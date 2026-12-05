@@ -6,7 +6,6 @@ import {
     CreatePaymentMethodInput,
     DeletionResponse,
     DeletionResult,
-    OrderType,
     Permission,
     RemovePaymentMethodsFromChannelInput,
     UpdatePaymentMethodInput,
@@ -132,14 +131,13 @@ export class PaymentMethodService {
     /**
      * @description
      * Whether the PaymentMethod's Market restriction allows the Market of the Order, or of the
-     * context when no Order is given or the Order is a seller Order. The method must have its `markets` relation loaded.
+     * context when no Order is given. A seller Order has the Market of its aggregate Order. The
+     * method must have its `markets` relation loaded.
      *
      * @since 4.0.0
      */
     isAvailableInMarket(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
-        // A seller Order's Market is in its seller's Store; the customer paid in the context's
-        const orderMarketId = order?.type === OrderType.Seller ? undefined : order?.marketId;
-        const marketId = orderMarketId ?? ctx.market?.id;
+        const marketId = order?.marketId ?? ctx.market?.id;
         return (
             !paymentMethod.markets?.length ||
             paymentMethod.markets.some(market => marketId != null && idsAreEqual(market.id, marketId))
@@ -536,22 +534,12 @@ export class PaymentMethodService {
     }
 
     /**
-     * The Store an Order was placed in, which it records. A seller Order belongs to its seller's
-     * Store, but the customer paid in the Store of its aggregate Order. An Order of a v3 database
-     * which `migrateOrdersToStores()` has not reached is in its one Channel besides the default,
-     * leaving out the Channels of the sellers of its lines.
+     * The Store an Order was placed in, which it records. A seller Order records the Store of its
+     * aggregate Order. An Order of a v3 database which `migrateOrdersToStores()` has not reached is
+     * in its one Channel besides the default, leaving out the Channels of the Sellers of its lines.
      */
     private async findStoreIdOfOrder(ctx: RequestContext, order: Order): Promise<ID | undefined> {
-        if (order.type === OrderType.Seller && order.aggregateOrderId != null) {
-            const aggregate = await this.connection.getRepository(ctx, Order).findOne({
-                where: { id: order.aggregateOrderId },
-                select: { id: true, storeId: true },
-                loadEagerRelations: false,
-            });
-            if (aggregate?.storeId != null) {
-                return aggregate.storeId;
-            }
-        } else if (order.storeId != null) {
+        if (order.storeId != null) {
             return order.storeId;
         }
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
@@ -561,12 +549,13 @@ export class PaymentMethodService {
         });
         const lines = await this.connection.getRepository(ctx, OrderLine).find({
             where: { order: { id: order.id } },
-            relations: { sellerChannel: true },
+            select: { id: true, sellerId: true },
+            loadEagerRelations: false,
         });
         const storeChannels = (loaded?.channels ?? []).filter(
             channel =>
                 !idsAreEqual(channel.id, defaultChannel.id) &&
-                !lines.some(line => idsAreEqual(line.sellerChannelId, channel.id)),
+                !lines.some(line => idsAreEqual(line.sellerId, channel.sellerId)),
         );
         if (storeChannels.length > 1) {
             return;

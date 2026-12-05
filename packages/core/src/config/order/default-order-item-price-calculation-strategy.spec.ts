@@ -114,6 +114,7 @@ describe('DefaultOrderItemPriceCalculationStrategy', () => {
                     data: { unitCode: 'BOX' },
                     buyer: expect.any(Object),
                     order: expect.any(Order),
+                    sellerId: null,
                 },
                 customerId: 42,
             },

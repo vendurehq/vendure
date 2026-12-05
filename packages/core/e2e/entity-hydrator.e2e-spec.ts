@@ -539,11 +539,12 @@ describe('Entity hydration', () => {
             .get(TransactionalConnection)
             .getRepository(ctx, OrderLine)
             .update(order!.lines[0].id, {
-                sellerChannelId: 1,
+                // The default Seller
+                sellerId: 1,
             });
 
         await server.app.get(EntityHydrator).hydrate(ctx, order!, {
-            relations: ['lines.sellerChannel'],
+            relations: ['lines.seller'],
         });
 
         for (const line of order?.lines ?? []) {

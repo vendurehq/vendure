@@ -1,4 +1,5 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
@@ -100,6 +101,11 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * shared cart. The {@link DefaultOrderItemPriceCalculationStrategy} passes it to
      * `ProductVariantService.calculateBuyerPriceForOrder()`. If it is not given, the price is for the
      * Customer of the Order.
+     *
+     * The optional `options.sellerId` argument (since v4.0.0) is the {@link Seller} of the
+     * OrderLine's offer, and `null` for the shop's own offer. Vendure passes it, and the
+     * `productVariant` then has the price of the Seller's offer, from the Seller's own lists. The
+     * {@link DefaultOrderItemPriceCalculationStrategy} passes it on to the buyer price strategy.
      */
     calculateUnitPrice(
         ctx: RequestContext,
@@ -107,7 +113,7 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         orderLineCustomFields: { [key: string]: any },
         order: Order,
         quantity: number,
-        options?: { buyer?: Buyer },
+        options?: { buyer?: Buyer; sellerId?: ID | null },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
 
     /**

@@ -38,12 +38,13 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { listSellerOffers } from './utils/seller-offers';
 
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
 
-// A seller Order is priced as a split run, in the seller's Channel, from the paid lines
-// of the aggregate Order
+// A seller Order is priced as a split run, in the Store and Market of the aggregate Order, from the
+// paid lines of the aggregate Order
 describe('Multi-vendor split pricing', () => {
     const strategy = new DefaultOrderPricingStrategy();
     const priceOrder = strategy.priceOrder.bind(strategy);
@@ -121,10 +122,26 @@ describe('Multi-vendor split pricing', () => {
         await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: alicesChannel.id, productIds: ['T_11'], priceFactor: 1 },
         });
+        const bobsSellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: bobsChannel.id,
+            variantIds: ['T_1'],
+        });
+        const alicesSellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: alicesChannel.id,
+            variantIds: ['T_22'],
+        });
 
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_22', quantity: 1 });
+        await shopClient.query(addItemToOrderDocument, {
+            productVariantId: 'T_1',
+            quantity: 1,
+            sellerId: bobsSellerId,
+        });
+        await shopClient.query(addItemToOrderDocument, {
+            productVariantId: 'T_22',
+            quantity: 1,
+            sellerId: alicesSellerId,
+        });
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '12 the street', postalCode: '123456', countryCode: 'GB' },
         });
@@ -157,7 +174,7 @@ describe('Multi-vendor split pricing', () => {
         }
     });
 
-    it("keeps the aggregate's line prices on a seller order in another tax zone", () => {
+    it("keeps the aggregate's line prices and taxes on a seller order, in the aggregate's Market", () => {
         const [bobs] = sellerOrders;
         const bobsLine = bobs.lines[0];
         const aggregateLine = aggregate.lines.find(l => l.productVariantId === bobsLine.productVariantId)!;
@@ -165,8 +182,10 @@ describe('Multi-vendor split pricing', () => {
         expect(bobsLine.listPrice).toBe(aggregateLine.listPrice);
         expect(bobsLine.listPriceIncludesTax).toBe(true);
         expect(bobsLine.unitPriceWithTax).toBe(aggregateLine.unitPriceWithTax);
+        // The seller Order is taxed in the aggregate's Market, not in the zone of Bob's Channel
+        expect(bobs.marketId).toBe(aggregate.marketId);
         expect(aggregateLine.taxRate).toBe(20);
-        expect(bobsLine.taxRate).toBe(0);
+        expect(bobsLine.taxRate).toBe(20);
     });
 
     it('adds the platform fee as a priced surcharge the order owns', () => {

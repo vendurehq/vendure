@@ -56,13 +56,20 @@ export const ORDER_RELATIONS_SKIPPED = new Set([
     'store',
     'market',
     'salesChannel',
+    'seller',
 ]);
-export const ORDER_RELATIONS_KEPT_BY_REFERENCE = new Set(['taxZone', 'store', 'market', 'salesChannel']);
+export const ORDER_RELATIONS_KEPT_BY_REFERENCE = new Set([
+    'taxZone',
+    'store',
+    'market',
+    'salesChannel',
+    'seller',
+]);
 export const LINE_RELATIONS_KEPT_BY_REFERENCE = new Set([
     'productVariant',
     'taxCategory',
     'featuredAsset',
-    'sellerChannel',
+    'seller',
 ]);
 export const LINE_RELATIONS_DROPPED = new Set([
     'order',

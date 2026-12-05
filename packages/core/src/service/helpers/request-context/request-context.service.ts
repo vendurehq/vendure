@@ -420,9 +420,10 @@ export class RequestContextService {
      * (which StockLocations apply, whether inventory is tracked) must follow the Order's own
      * Channel, not the Channel of whoever triggers the action.
      *
-     * The Order's Channel is its non-default Channel. If a plugin has assigned the Order to several
-     * non-default Channels, the one with the lowest id is used, so the choice is stable. The
-     * default Channel is used when it is the only one (e.g. a multivendor aggregate Order). The
+     * The Order's Channel is the Channel of its Store, also for a seller Order, which belongs to the
+     * Store of its aggregate Order. For an Order with no Store, it is its non-default Channel: if a
+     * plugin has assigned the Order to several, the one with the lowest id is used, so the choice is
+     * stable. The default Channel is used when it is the only one. The
      * context itself is returned when it is already in that Channel and Market, or the Order has
      * no Channel and no Market.
      *
@@ -447,12 +448,18 @@ export class RequestContextService {
         if (!order.channels?.length) {
             return ctx;
         }
+        // The Channel of the Order's Store. A seller Order belongs to the Store of its aggregate
+        // Order, and is also assigned to the Seller's own Channels, which do not decide its scope.
+        // TODO(v4-channels P11-2): relies on a Store having the id of its Channel.
+        const storeChannel =
+            order.storeId != null ? order.channels.find(c => idsAreEqual(c.id, order.storeId)) : undefined;
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        // TODO(v4-channels P6-3): picks the order's non-default Channel to re-scope the context; seller orders key on the seller and the order's Store instead.
+        // An Order with no Store: its non-default Channel, or the default Channel
         const nonDefault = order.channels
             .filter(c => !idsAreEqual(c.id, defaultChannel.id))
             .sort((a, b) => compareIdsForLockOrder(a.id, b.id));
-        const orderChannel = nonDefault[0] ?? order.channels.find(c => idsAreEqual(c.id, defaultChannel.id));
+        const orderChannel =
+            storeChannel ?? nonDefault[0] ?? order.channels.find(c => idsAreEqual(c.id, defaultChannel.id));
         if (!orderChannel || idsAreEqual(orderChannel.id, ctx.channelId)) {
             return ctx;
         }

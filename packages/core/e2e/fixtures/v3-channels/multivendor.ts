@@ -9,7 +9,8 @@ import { DEFAULT, FixtureDefinition } from './types';
 
 /**
  * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
- * "alices-wares" also has a storefront order of its own.
+ * "alices-wares" also has a storefront order of its own. The order of the default Channel buys
+ * from both sellers, and each order is split into the seller orders of its lines.
  */
 export const multivendor: FixtureDefinition = {
     name: 'multivendor',
@@ -64,6 +65,7 @@ export const multivendor: FixtureDefinition = {
             channel: DEFAULT,
             emailAddress: 'ann@example.com',
             products: ['mug', 'poster'],
+            sellers: { mug: 'bobs-parts', poster: 'alices-wares' },
             // The methods which the plugin created for the sellers of the lines
             shippingMethods: ['bobs-parts-shipping', 'alices-wares-shipping'],
             paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
@@ -72,6 +74,8 @@ export const multivendor: FixtureDefinition = {
             channel: 'alices-wares',
             emailAddress: 'ann@example.com',
             products: ['poster'],
+            // As v3 recorded it: the plugin gave the line the seller Channel of the variant
+            sellers: { poster: 'alices-wares' },
             shippingMethods: ['alices-wares-shipping'],
             paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
         },
