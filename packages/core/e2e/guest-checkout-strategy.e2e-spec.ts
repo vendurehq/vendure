@@ -33,6 +33,7 @@ import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
     getActiveOrderCustomerUserDocument,
+    getActiveOrderDocument,
     setCustomerDocument,
 } from './graphql/shop-definitions';
 
@@ -192,6 +193,35 @@ describe('GuestCheckoutStrategy', () => {
         orderResultGuard.assertSuccess(setCustomerForOrder);
         expect(setCustomerForOrder.customer?.emailAddress).toBe(customers[0].emailAddress);
         expect(setCustomerForOrder.customer?.id).toBe(customers[0].id);
+    });
+
+    it("keeps a guest's cart when the registered customer's session picks it up", async () => {
+        TestGuestCheckoutStrategy.allowGuestCheckoutForRegisteredCustomers = true;
+        const config = testConfig();
+        const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
+        const customer = customers[1];
+        const customerClient = new SimpleGraphQLClient(config, shopApiUrl);
+        await customerClient.asUserWithCredentials(customer.emailAddress, 'test');
+        const { activeOrder: before } = await customerClient.query(getActiveOrderDocument);
+        expect(before).toBeNull();
+
+        await shopClient.asAnonymousUser();
+        await addItemToOrder(shopClient);
+        const { setCustomerForOrder } = await shopClient.query(setCustomerDocument, {
+            input: {
+                emailAddress: customer.emailAddress,
+                firstName: customer.firstName,
+                lastName: customer.lastName,
+            },
+        });
+        orderResultGuard.assertSuccess(setCustomerForOrder);
+
+        // The order now belongs to the customer, so their session picks it up as its active order.
+        const { activeOrder: customerOrder } = await customerClient.query(getActiveOrderDocument);
+        expect(customerOrder?.id).toBe(setCustomerForOrder.id);
+
+        const { activeOrder: guestOrder } = await shopClient.query(getActiveOrderDocument);
+        expect(guestOrder?.id).toBe(setCustomerForOrder.id);
     });
 
     it('create new customer on email address conflict', async () => {

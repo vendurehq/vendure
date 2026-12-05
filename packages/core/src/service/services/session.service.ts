@@ -152,7 +152,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         }
     }
 
-    private deferActiveOrderCacheInvalidation(ctx: RequestContext, session: CachedSession): boolean {
+    private deferActiveOrderCacheInvalidation(ctx: RequestContext, session: { token: string }): boolean {
         const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
         if (!queryRunner?.isTransactionActive) {
             return false;
@@ -411,6 +411,32 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             }
         }
         return serializedSession;
+    }
+
+    /**
+     * @description
+     * Clears the active Order from every session whose active Order belongs to the given Customer.
+     * The sessions themselves stay valid.
+     *
+     * Called when a guest Customer becomes a registered account. Its Orders then belong to that
+     * account, and the account's User picks up the active one on login.
+     *
+     * @internal
+     */
+    async unsetActiveOrdersOfCustomer(ctx: RequestContext, customerId: ID): Promise<void> {
+        const sessions = await this.connection
+            .getRepository(ctx, Session)
+            .createQueryBuilder('session')
+            .innerJoin('session.activeOrder', 'order')
+            .where('order.customerId = :customerId', { customerId })
+            .getMany();
+        for (const session of sessions) {
+            session.activeOrder = null;
+            await this.connection.getRepository(ctx, Session).save(session, { reload: false });
+            if (!this.deferActiveOrderCacheInvalidation(ctx, session)) {
+                await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            }
+        }
     }
 
     /**

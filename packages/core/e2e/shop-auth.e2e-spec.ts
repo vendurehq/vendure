@@ -15,7 +15,12 @@ import {
     VendurePlugin,
     mergeConfig,
 } from '@vendure/core';
-import { ErrorResultGuard, createErrorResultGuard, createTestEnvironment } from '@vendure/testing';
+import {
+    ErrorResultGuard,
+    SimpleGraphQLClient,
+    createErrorResultGuard,
+    createTestEnvironment,
+} from '@vendure/testing';
 import path from 'path';
 import { Mock, afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,16 +36,21 @@ import {
     getCustomerListDocument,
 } from './graphql/shared-definitions';
 import {
+    activeOrderCustomerDocument,
     addItemToOrderDocument,
     currentUserFragment,
     getActiveCustomerDocument,
+    getActiveOrderDocument,
+    getActiveOrderShippingBillingDocument,
     refreshTokenDocument,
     registerAccountDocument,
     requestPasswordResetDocument,
     requestUpdateEmailAddressDocument,
     resetPasswordDocument,
     setCustomerDocument,
+    setShippingAddressDocument,
     updateEmailAddressDocument,
+    updatedOrderFragment,
     verifyEmailDocument,
 } from './graphql/shop-definitions';
 
@@ -75,6 +85,13 @@ class TestEmailPlugin implements OnModuleInit {
 const successErrorGuard: ErrorResultGuard<{ success: boolean }> = createErrorResultGuard(
     input => input.success != null,
 );
+
+const updatedOrderGuard: ErrorResultGuard<FragmentOf<typeof updatedOrderFragment>> = createErrorResultGuard(
+    input => input.active != null,
+);
+
+const activeOrderCustomerGuard: ErrorResultGuard<FragmentOf<typeof activeOrderCustomerDocument>> =
+    createErrorResultGuard(input => !!input.lines);
 
 type CurrentUserShopFragment = FragmentOf<typeof currentUserFragment>;
 
@@ -785,6 +802,115 @@ describe('Shop auth & accounts', () => {
                     },
                 },
             ]);
+        });
+    });
+
+    // When the email address on a guest cart is registered, the cart moves to the new account and
+    // the guest session stops using it.
+    describe('guest cart linked to an email address that registers later', () => {
+        const emailAddress = 'cart-claimed-later@test.com';
+        const password = 'claimed-later-pw';
+        const config = testConfig();
+        const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
+        const guestClient = new SimpleGraphQLClient(config, shopApiUrl);
+        const ownerClient = new SimpleGraphQLClient(config, shopApiUrl);
+        let guestOrderId: string;
+
+        beforeEach(() => {
+            sendEmailFn = vi.fn();
+        });
+
+        async function startGuestCart(client: SimpleGraphQLClient, email: string): Promise<string> {
+            await client.asAnonymousUser();
+            const { addItemToOrder } = await client.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            updatedOrderGuard.assertSuccess(addItemToOrder);
+            const { setCustomerForOrder } = await client.query(setCustomerDocument, {
+                input: { emailAddress: email, firstName: 'Guest', lastName: 'Shopper' },
+            });
+            activeOrderCustomerGuard.assertSuccess(setCustomerForOrder);
+            expect(setCustomerForOrder.customer?.emailAddress).toBe(email);
+            return addItemToOrder.id;
+        }
+
+        async function register(client: SimpleGraphQLClient, email: string): Promise<string> {
+            const verificationTokenPromise = getVerificationTokenPromise();
+            const { registerCustomerAccount } = await client.query(registerAccountDocument, {
+                input: { emailAddress: email },
+            });
+            successErrorGuard.assertSuccess(registerCustomerAccount);
+            return verificationTokenPromise;
+        }
+
+        async function verify(client: SimpleGraphQLClient, token: string) {
+            const { verifyCustomerAccount } = await client.query(verifyEmailDocument, { token, password });
+            currentUserErrorGuard.assertSuccess(verifyCustomerAccount);
+        }
+
+        it('the guest session stops using the cart once the email address is registered', async () => {
+            guestOrderId = await startGuestCart(guestClient, emailAddress);
+            const token = await register(ownerClient, emailAddress);
+
+            const { activeOrder } = await guestClient.query(getActiveOrderDocument);
+            expect(activeOrder).toBeNull();
+
+            await verify(ownerClient, token);
+            const { activeOrder: ownerOrder } = await ownerClient.query(getActiveOrderDocument);
+            expect(ownerOrder?.id).toBe(guestOrderId);
+        });
+
+        it('the guest session has no cart to update after the owner edits it', async () => {
+            await ownerClient.query(setShippingAddressDocument, {
+                input: {
+                    fullName: 'Account Owner',
+                    streetLine1: '1 Owner Street',
+                    countryCode: 'GB',
+                    phoneNumber: '+44 7700 900123',
+                },
+            });
+
+            const guestView = await guestClient.query(getActiveOrderShippingBillingDocument);
+            expect(guestView.activeOrder).toBeNull();
+
+            const { setOrderShippingAddress } = await guestClient.query(setShippingAddressDocument, {
+                input: { fullName: 'Guest', streetLine1: '2 Guest Road', countryCode: 'GB' },
+            });
+            expect((setOrderShippingAddress as any).errorCode).toBe(ErrorCode.NO_ACTIVE_ORDER_ERROR);
+
+            const ownerView = await ownerClient.query(getActiveOrderShippingBillingDocument);
+            expect(ownerView.activeOrder?.shippingAddress).toEqual(
+                expect.objectContaining({
+                    fullName: 'Account Owner',
+                    streetLine1: '1 Owner Street',
+                    phoneNumber: '+44 7700 900123',
+                }),
+            );
+        });
+
+        it("the owner's other devices keep sharing the cart", async () => {
+            const secondDevice = new SimpleGraphQLClient(config, shopApiUrl);
+            await secondDevice.asUserWithCredentials(emailAddress, password);
+            const { activeOrder: secondDeviceOrder } = await secondDevice.query(getActiveOrderDocument);
+            expect(secondDeviceOrder?.id).toBe(guestOrderId);
+
+            const { activeOrder: firstDeviceOrder } = await ownerClient.query(getActiveOrderDocument);
+            expect(firstDeviceOrder?.id).toBe(guestOrderId);
+        });
+
+        it('registering from the guest session releases the cart until the account logs in', async () => {
+            const ownEmailAddress = 'cart-registered-in-same-session@test.com';
+            const client = new SimpleGraphQLClient(config, shopApiUrl);
+            const orderId = await startGuestCart(client, ownEmailAddress);
+            const token = await register(client, ownEmailAddress);
+
+            const { activeOrder: beforeVerification } = await client.query(getActiveOrderDocument);
+            expect(beforeVerification).toBeNull();
+
+            await verify(client, token);
+            const { activeOrder: afterVerification } = await client.query(getActiveOrderDocument);
+            expect(afterVerification?.id).toBe(orderId);
         });
     });
 
