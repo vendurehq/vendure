@@ -216,8 +216,12 @@ export const CacheKey = {
     CatalogGateReasonLoader: 'ChannelEnabledChecker.catalogGateReasonLoader',
     ListedWithoutRowLoader: (entityName: string, storeId: ID) =>
         `ChannelEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
-    ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
-        `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
+    /** `promotionIds`: the ids of the Promotions that were checked, which include the Sellers' of an Order */
+    ExhaustedPromotions: (storeId: ID, customerId: ID | undefined, promotionIds: ID[]) =>
+        `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}:${promotionIds
+            .map(String)
+            .sort((a, b) => a.localeCompare(b))
+            .join(',')}`,
 };
 
 /**

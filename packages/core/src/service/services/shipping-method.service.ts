@@ -11,7 +11,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { IsNull } from 'typeorm';
+import { In, IsNull, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -107,7 +107,8 @@ export class ShippingMethodService {
     ): Promise<Translated<ShippingMethod> | undefined> {
         let shippingMethod: ShippingMethod | undefined | null;
         // Omitted, the read is an Admin API read, which in a global context is not limited to a
-        // Channel. `true` is for pricing, which only uses the methods of the context's Channel.
+        // Channel. `true` is for pricing, which uses the methods of the context's Channel and the
+        // Sellers' methods, which are assigned to no Channel and ship only their Seller's lines.
         const channelId =
             filterOnChannel === false
                 ? undefined
@@ -134,6 +135,16 @@ export class ShippingMethodService {
                     ...(includeDeleted === false ? { where: { deletedAt: IsNull() } } : {}),
                 },
             );
+            if (!shippingMethod && filterOnChannel === true) {
+                shippingMethod = await this.connection.getRepository(ctx, ShippingMethod).findOne({
+                    where: {
+                        id: shippingMethodId,
+                        ownerSellerId: Not(IsNull()),
+                        ...(includeDeleted ? {} : { deletedAt: IsNull() }),
+                    },
+                    relations: findOptionsArrayToObject<ShippingMethod>(relations),
+                });
+            }
         }
 
         return (shippingMethod && this.translator.translate(shippingMethod, ctx)) ?? undefined;
@@ -387,13 +398,25 @@ export class ShippingMethodService {
         return this.configArgService.getDefinitions('FulfillmentHandler').map(x => x.toGraphQlType(ctx));
     }
 
-    async getActiveShippingMethods(ctx: RequestContext): Promise<ShippingMethod[]> {
+    /**
+     * @description
+     * The ShippingMethods of the context's Store, and, since 4.0.0, those of the given Sellers: the
+     * Sellers of an Order's lines, whose methods ship only their own lines.
+     */
+    async getActiveShippingMethods(ctx: RequestContext, sellerIds: ID[] = []): Promise<ShippingMethod[]> {
         // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
+        const relations = { channels: true, customFields: true };
         const shippingMethods = await this.connection.findInChannel(ctx, ShippingMethod, ctx.storeId, {
             where: { deletedAt: IsNull() },
-            relations: { channels: true, customFields: true },
+            relations,
         });
-        return shippingMethods.map(m => this.translator.translate(m, ctx));
+        const sellerMethods = sellerIds.length
+            ? await this.connection.getRepository(ctx, ShippingMethod).find({
+                  where: { ownerSellerId: In(sellerIds), deletedAt: IsNull() },
+                  relations,
+              })
+            : [];
+        return [...shippingMethods, ...sellerMethods].map(m => this.translator.translate(m, ctx));
     }
 
     /**

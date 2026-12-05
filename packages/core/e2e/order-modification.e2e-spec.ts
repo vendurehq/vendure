@@ -1745,9 +1745,10 @@ describe('Order modification', () => {
 
     // https://github.com/vendurehq/vendure/issues/688 - 4th point
     it('correct additional payment when discounts applied', async () => {
+        // A coupon code is unique in a Store, so this one differs from the '5OFF' above
         await adminClient.query(createPromotionDocument, {
             input: {
-                couponCode: '5OFF',
+                couponCode: '5OFF-688',
                 enabled: true,
                 conditions: [],
                 actions: [
@@ -1766,7 +1767,7 @@ describe('Order modification', () => {
             quantity: 1,
         } as any);
         await shopClient.query(applyCouponCodeDocument, {
-            couponCode: '5OFF',
+            couponCode: '5OFF-688',
         });
         await proceedToArrangingPayment(shopClient);
         const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
