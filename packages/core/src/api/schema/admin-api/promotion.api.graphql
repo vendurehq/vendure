@@ -5,6 +5,13 @@ type Query {
     promotionActions: [ConfigurableOperationDefinition!]!
 }
 
+extend type Promotion {
+    """
+    The Store or Seller which owns the Promotion. Since 4.0.0
+    """
+    owner: Owner
+}
+
 type Mutation {
     createPromotion(input: CreatePromotionInput!): CreatePromotionResult!
     updatePromotion(input: UpdatePromotionInput!): UpdatePromotionResult!
@@ -26,6 +33,8 @@ input PromotionTranslationInput {
     description: String
 }
 input CreatePromotionInput {
+    "The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0"
+    owner: OwnerInput
     enabled: Boolean!
     startsAt: DateTime
     endsAt: DateTime
@@ -38,6 +47,8 @@ input CreatePromotionInput {
 }
 
 input UpdatePromotionInput {
+    "The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0"
+    owner: OwnerInput
     id: ID!
     enabled: Boolean
     startsAt: DateTime
