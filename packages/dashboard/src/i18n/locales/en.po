@@ -30,6 +30,10 @@ msgstr "Select items"
 #~ msgid "Uploading assets..."
 #~ msgstr "Uploading assets..."
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr "New Administrator"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -629,6 +633,7 @@ msgstr "We couldn't load the stock levels"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "City"
 
@@ -654,6 +659,10 @@ msgstr "Remove link"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "This field is readonly"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr "State/Province (optional)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1050,6 +1059,7 @@ msgstr "Add column after"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "Actions"
 
@@ -1098,6 +1108,10 @@ msgstr "Go to first page"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "Failed to create product"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr "Administration"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1526,6 +1540,10 @@ msgstr "Test your shipping methods by simulating a new order."
 msgid "No items selected"
 msgstr "No items selected"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr "Phone (optional)"
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1534,6 +1552,13 @@ msgstr ", {0} selected"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "No countries found"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr "Toggle sidebar"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3651,6 +3676,10 @@ msgstr "Save Changes"
 msgid "Search products..."
 msgstr "Search products..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr "Add a note..."
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Unknown product"
@@ -3832,6 +3861,10 @@ msgstr "Simple product"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Job Queue"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr "Apt 4B (optional)"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4631,6 +4664,10 @@ msgstr "No items match your current filters. Try clearing them to see more."
 msgid "Filter variants..."
 msgstr "Filter variants..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr "Add note"
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Add a price in another currency"
@@ -4660,6 +4697,10 @@ msgstr "Heading 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Failed to update stock location"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr "{range} of {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -6257,6 +6298,10 @@ msgstr "Token"
 msgid "Fulfilling..."
 msgstr "Fulfilling..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr "Company (optional)"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Search collections..."
@@ -6955,6 +7000,10 @@ msgstr "Add filters to preview the collection contents."
 msgid "Subtotal"
 msgstr "Subtotal"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr "Postal Code (optional)"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "is less than"
@@ -7335,6 +7384,7 @@ msgstr "Underline"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "Close"
 
@@ -7507,36 +7557,3 @@ msgstr "Successfully updated API key"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "These languages will be available for all channels to use"
-
-msgid "{range} of {total}"
-msgstr "{range} of {total}"
-
-msgid "Administration"
-msgstr "Administration"
-
-msgid "New Administrator"
-msgstr "New Administrator"
-
-msgid "Add note"
-msgstr "Add note"
-
-msgid "Add a note..."
-msgstr "Add a note..."
-
-msgid "Company (optional)"
-msgstr "Company (optional)"
-
-msgid "Phone (optional)"
-msgstr "Phone (optional)"
-
-msgid "Apt 4B (optional)"
-msgstr "Apt 4B (optional)"
-
-msgid "State/Province (optional)"
-msgstr "State/Province (optional)"
-
-msgid "Postal Code (optional)"
-msgstr "Postal Code (optional)"
-
-msgid "Toggle sidebar"
-msgstr "Toggle sidebar"

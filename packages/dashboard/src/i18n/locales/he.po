@@ -30,6 +30,10 @@ msgstr "בחר פריטים"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr "מנהל חדש"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -629,6 +633,7 @@ msgstr "לא הצלחנו לטעון את רמות המלאי"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "עיר"
 
@@ -654,6 +659,10 @@ msgstr "הסר קישור"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "שדה זה הוא לקריאה בלבד"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr "מדינה או מחוז (לא חובה)"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1050,6 +1059,7 @@ msgstr "הוסף עמודה אחרי"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "פעולות"
 
@@ -1098,6 +1108,10 @@ msgstr "עבור לעמוד הראשון"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "יצירת המוצר נכשלה"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr "ניהול"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1526,6 +1540,10 @@ msgstr "בדוק את שיטות המשלוח שלך על ידי סימולצי�
 msgid "No items selected"
 msgstr "לא נבחרו פריטים"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr "טלפון (לא חובה)"
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1534,6 +1552,13 @@ msgstr ", {0} נבחרו"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "לא נמצאו מדינות"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr "פתיחה או סגירה של סרגל הצד"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3651,6 +3676,10 @@ msgstr "שמור שינויים"
 msgid "Search products..."
 msgstr "חיפוש מוצרים..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr "הוסף הערה..."
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "מוצר לא ידוע"
@@ -3832,6 +3861,10 @@ msgstr "מוצר פשוט"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "תור משימות"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr "דירה 4ב׳ (לא חובה)"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4631,6 +4664,10 @@ msgstr "אין פריטים התואמים למסננים הנוכחיים של�
 msgid "Filter variants..."
 msgstr "סינון וריאנטים..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr "הוסף הערה"
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "הוסף מחיר במטבע אחר"
@@ -4660,6 +4697,10 @@ msgstr "כותרת 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "עדכון מיקום המלאי נכשל"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr "{range} מתוך {total}"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -6257,6 +6298,10 @@ msgstr "טוקן"
 msgid "Fulfilling..."
 msgstr "ממלא..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr "חברה (לא חובה)"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "חיפוש אוספים..."
@@ -6955,6 +7000,10 @@ msgstr "הוסף מסננים לתצוגה מקדימה של תכני האוסף
 msgid "Subtotal"
 msgstr "סכום ביניים"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr "מיקוד (לא חובה)"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "קטן מ"
@@ -7335,6 +7384,7 @@ msgstr "קו תחתון"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "סגירה"
 
@@ -7507,36 +7557,3 @@ msgstr "מפתח ה-API עודכן בהצלחה"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "שפות אלה יהיו זמינות לכל הערוצים לשימוש"
-
-msgid "{range} of {total}"
-msgstr "{range} מתוך {total}"
-
-msgid "Administration"
-msgstr "ניהול"
-
-msgid "New Administrator"
-msgstr "מנהל חדש"
-
-msgid "Add note"
-msgstr "הוסף הערה"
-
-msgid "Add a note..."
-msgstr "הוסף הערה..."
-
-msgid "Company (optional)"
-msgstr "חברה (לא חובה)"
-
-msgid "Phone (optional)"
-msgstr "טלפון (לא חובה)"
-
-msgid "Apt 4B (optional)"
-msgstr "דירה 4ב׳ (לא חובה)"
-
-msgid "State/Province (optional)"
-msgstr "מדינה או מחוז (לא חובה)"
-
-msgid "Postal Code (optional)"
-msgstr "מיקוד (לא חובה)"
-
-msgid "Toggle sidebar"
-msgstr "פתיחה או סגירה של סרגל הצד"
