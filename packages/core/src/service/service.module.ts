@@ -66,6 +66,7 @@ import { FacetService } from './services/facet.service';
 import { FulfillmentService } from './services/fulfillment.service';
 import { GlobalSettingsService } from './services/global-settings.service';
 import { HistoryService } from './services/history.service';
+import { MarketService } from './services/market.service';
 import { OrderTestingService } from './services/order-testing.service';
 import { OrderService } from './services/order.service';
 import { PaymentMethodService } from './services/payment-method.service';
@@ -79,6 +80,7 @@ import { PromotionService } from './services/promotion.service';
 import { ProvinceService } from './services/province.service';
 import { RoleAssignmentService } from './services/role-assignment.service';
 import { RoleService } from './services/role.service';
+import { SalesChannelService } from './services/sales-channel.service';
 import { SearchService } from './services/search.service';
 import { SellerService } from './services/seller.service';
 import { SessionService } from './services/session.service';
@@ -123,6 +125,8 @@ const services = [
     RoleAssignmentService,
     RoleService,
     SearchService,
+    MarketService,
+    SalesChannelService,
     SellerService,
     SessionService,
     ShippingMethodService,

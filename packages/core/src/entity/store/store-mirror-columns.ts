@@ -1,15 +1,16 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { Channel } from '../channel/channel.entity';
-import { Market } from '../market/market.entity';
-import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
 import { Store } from './store.entity';
 
 /**
  * While Channel still exists, each Channel is mirrored into one Store, one Market and one
- * SalesChannel, which all have the Channel's primary key. These are the mirrored columns, by the
- * entity and property they are written to, with the Channel value each one takes.
+ * SalesChannel. The Store has the Channel's primary key. The Market and SalesChannel are the
+ * Store's default ones, which have the Channel's key too unless another row held it when the
+ * Channel was created. These are the mirrored columns, by the entity and property they are written to,
+ * with the Channel value each one takes. The SalesChannel's default Market is set when it is
+ * created, and is its own setting from then on.
  *
  * @internal
  */
@@ -35,7 +36,6 @@ export const mirroredColumns = {
         storeId: (c: Channel) => c.id,
         code: (c: Channel) => c.code,
         token: (c: Channel) => c.token,
-        defaultMarketId: (c: Channel) => c.id,
     },
 } as const;
 
@@ -64,26 +64,16 @@ function zoneId(zone: unknown): ID | null {
 }
 
 /**
- * Builds the Store, Market and SalesChannel which mirror the given Channel from its columns
- * alone, without a query. The result has the mirror rows' ids and mirrored columns, but no
- * custom fields, and the Store has no pool. It is used where the rows cannot be loaded, such as
- * a RequestContext serialized before the scope fields existed.
+ * Builds the Store which mirrors the given Channel from its columns alone, without a query. The
+ * result has the Store's id and mirrored columns, but no custom fields and no pool. It is used where the rows cannot be loaded, such as a RequestContext built by
+ * hand from a Channel, or serialized before the scope fields existed.
+ *
+ * There is no Market or SalesChannel, and the Store names neither default: a Channel's Market and
+ * SalesChannel have the Channel's id only if no other row held that id when the Channel was
+ * created, so their ids can't be known without a query.
  *
  * @internal
  */
-export function storeMirrorFromChannel(channel: Channel): {
-    store: Store;
-    market: Market;
-    salesChannel: SalesChannel;
-} {
-    const market = new Market({ id: channel.id, ...mirrorValues('Market', channel) });
-    // The relations themselves, where the Channel has them, so that reads like
-    // `ctx.market.defaultTaxZone` see the same objects as `ctx.channel.defaultTaxZone`.
-    market.defaultTaxZone = channel.defaultTaxZone;
-    market.defaultShippingZone = channel.defaultShippingZone;
-    return {
-        store: new Store({ id: channel.id, ...mirrorValues('Store', channel) }),
-        market,
-        salesChannel: new SalesChannel({ id: channel.id, ...mirrorValues('SalesChannel', channel) }),
-    };
+export function storeMirrorFromChannel(channel: Channel): { store: Store } {
+    return { store: new Store({ id: channel.id, ...mirrorValues('Store', channel) }) };
 }

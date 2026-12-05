@@ -39,6 +39,11 @@ export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
+export {
+    PaymentMethodCopy,
+    PaymentMethodOwnersMigrationResult,
+    migratePaymentMethodOwners,
+} from './v4_0_payment_method_owners';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,
@@ -47,6 +52,11 @@ export {
 } from './v4_0_role_assignments_preview';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
+export {
+    SharedStockLocation,
+    StockLocationOwnersMigrationResult,
+    migrateStockLocationOwners,
+} from './v4_0_stock_location_owners';
 export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,

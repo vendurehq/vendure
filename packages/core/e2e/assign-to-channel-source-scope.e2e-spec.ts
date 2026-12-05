@@ -339,6 +339,8 @@ describe('assign-to-channel source Channel scoping', () => {
             input: { channelId: victimChannelId, productOptionGroupIds: [victimOptionGroupId] },
         });
 
+        // Created in the victim Channel, so that its Store owns it and sees it
+        adminClient.setChannelToken(VICTIM_CHANNEL_TOKEN);
         const { createPaymentMethod } = await adminClient.query(createPaymentMethodForScopeTestDocument, {
             input: {
                 code: 'victim-payment-method',
@@ -353,6 +355,7 @@ describe('assign-to-channel source Channel scoping', () => {
             },
         });
         victimPaymentMethodId = createPaymentMethod.id;
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
             input: {
@@ -949,7 +952,8 @@ describe('assign-to-channel source Channel scoping', () => {
         const { paymentMethod } = await adminClient.query(getPaymentMethodByIdDocument, {
             id: victimPaymentMethodId,
         });
-        expect(paymentMethod?.id).toBe(victimPaymentMethodId);
+        // Assigned, but still owned by the victim's Store, which alone sees it
+        expect(paymentMethod).toBeNull();
     });
 
     it('removeProductsFromChannel removes a variant which is no longer in the active Channel', async () => {

@@ -3,7 +3,7 @@ import { OwnerInput, OwnerKind, Permission } from '@vendure/common/lib/generated
 import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
@@ -12,7 +12,12 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
-import { canEditOwned, getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
+import {
+    canEditOwned,
+    getDefaultCreateOwner,
+    isReadableOwned,
+    OwnerColumnValues,
+} from '../utils/owner-scope';
 
 /**
  * @description
@@ -48,12 +53,58 @@ export class OwnerAccessChecker {
 
     /**
      * @description
+     * As {@link OwnerAccessChecker.canEdit}, but true for an entity without an owner, for entity
+     * types which are never global: no owner means a v3 row which has not been migrated yet.
+     */
+    async canEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const unmigrated = entity.ownerStoreId == null && entity.ownerSellerId == null;
+        return unmigrated || this.canEdit(ctx, entity, permissions);
+    }
+
+    /**
+     * @description
      * Throws a `ForbiddenError` unless the base data of the entity may be edited in the context.
      */
     async assertCanEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]): Promise<void> {
         if (!(await this.canEdit(ctx, entity, permissions))) {
             throw new ForbiddenError();
         }
+    }
+
+    /**
+     * @description
+     * As {@link OwnerAccessChecker.assertCanEdit}, but allows an entity without an owner, as
+     * {@link OwnerAccessChecker.canEditOrUnmigrated} does.
+     */
+    async assertCanEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<void> {
+        if (!(await this.canEditOrUnmigrated(ctx, entity, permissions))) {
+            throw new ForbiddenError();
+        }
+    }
+
+    /**
+     * @description
+     * Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
+     * if the context can't read it, and a `ForbiddenError` if it may not edit it.
+     */
+    async getEditableOrThrow<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: T,
+        permissions: Permission[],
+    ): Promise<T> {
+        if (!isReadableOwned(ctx, entity)) {
+            throw new EntityNotFoundError(entity.constructor.name, entity.id);
+        }
+        await this.assertCanEdit(ctx, entity, permissions);
+        return entity;
     }
 
     /**

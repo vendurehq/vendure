@@ -3,6 +3,8 @@ import {
     DEFAULT_APIKEY_HEADER_KEY,
     DEFAULT_AUTH_TOKEN_HEADER_KEY,
     DEFAULT_CHANNEL_TOKEN_KEY,
+    DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     INCLUDE_STACK_IN_ERRORS_ENV_VAR,
     SUPER_ADMIN_USER_IDENTIFIER,
     SUPER_ADMIN_USER_PASSWORD,
@@ -40,6 +42,7 @@ import { defaultEntityDuplicators } from './entity/entity-duplicators/index';
 import { defaultFulfillmentProcess } from './fulfillment/default-fulfillment-process';
 import { manualFulfillmentHandler } from './fulfillment/manual-fulfillment-handler';
 import { DefaultLogger } from './logger/default-logger';
+import { DefaultMarketResolutionStrategy } from './market/default-market-resolution-strategy';
 import { DefaultActiveOrderStrategy } from './order/default-active-order-strategy';
 import { DefaultChangedPriceHandlingStrategy } from './order/default-changed-price-handling-strategy';
 import { DefaultGuestCheckoutStrategy } from './order/default-guest-checkout-strategy';
@@ -92,7 +95,10 @@ export const defaultConfig: RuntimeVendureConfig = {
         shopApiPath: 'shop-api',
         shopListQueryLimit: 100,
         shopApiValidationRules: [],
+        salesChannelTokenKey: DEFAULT_SALES_CHANNEL_TOKEN_KEY,
         channelTokenKey: DEFAULT_CHANNEL_TOKEN_KEY,
+        marketCodeKey: DEFAULT_MARKET_CODE_KEY,
+        marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
         cors: {
             origin: false,
             credentials: true,

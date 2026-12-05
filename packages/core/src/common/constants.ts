@@ -1,5 +1,6 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import type { RequestContext } from '../api/common/request-context';
 
 import {
     CrudPermissionDefinition,
@@ -105,12 +106,14 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Market', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
     // Price lists are owned globally, by a Store or by a Seller
     new CrudPermissionDefinition('PriceList', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('SalesChannel', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),
@@ -175,7 +178,10 @@ export const CacheKey = {
     // Keyed by Order too: the Zone can depend on the Order, and a price with no Order must not
     // share the Zone of an Order priced in the same request.
     ActiveTaxZone: (channelId: ID, orderId?: ID) => `ActiveTaxZone:${channelId}:${orderId ?? ''}`,
-    ActiveTaxZone_PPA: (marketId: ID, orderId?: ID) => `ActiveTaxZone_PPA:${marketId}:${orderId ?? ''}`,
+    // By Store and Market: the search indexer switches both within one context. A context built
+    // by hand from a Channel has no Market, so the Market id may be missing.
+    ActiveTaxZone_PPA: (ctx: RequestContext, orderId?: ID) =>
+        `ActiveTaxZone_PPA:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',

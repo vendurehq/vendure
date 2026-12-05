@@ -1,5 +1,10 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
+import {
+    DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    SUPER_ADMIN_USER_IDENTIFIER,
+    SUPER_ADMIN_USER_PASSWORD,
+} from '@vendure/common/lib/shared-constants';
 import { VendureConfig } from '@vendure/core';
 import fs from 'fs';
 import { DocumentNode } from 'graphql';
@@ -59,13 +64,27 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Sets the authToken to be used in each GraphQL request.
+     * Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
+     * request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
+     * `null` stops sending the header.
      */
     setChannelToken(token: string | null) {
         this.channelToken = token;
-        if (this.vendureConfig.apiOptions.channelTokenKey) {
-            this.headers[this.vendureConfig.apiOptions.channelTokenKey] = this.channelToken;
-        }
+        this.setHeader(
+            this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+            token,
+        );
+    }
+
+    /**
+     * @description
+     * Sets the code of the Market which each subsequent request names in the Market header
+     * (`apiOptions.marketCodeKey`), or stops sending the header when passed `null`.
+     *
+     * @since 4.0.0
+     */
+    setMarketCode(code: string | null) {
+        this.setHeader(this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY, code);
     }
 
     /**

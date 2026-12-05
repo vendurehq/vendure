@@ -33,6 +33,7 @@ import { OrderModification } from '../order-modification/order-modification.enti
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -55,6 +56,20 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+
+    /**
+     * @description
+     * Where the customer collects the Order. Stock for the Order is then allocated from this
+     * StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
+    collectAtStockLocation?: StockLocation | null;
+
+    @EntityId({ nullable: true })
+    collectAtStockLocationId?: ID | null;
 
     @OneToMany(type => Order, sellerOrder => sellerOrder.aggregateOrder)
     sellerOrders: Order[];

@@ -15,6 +15,7 @@ import {
     SalesChannel,
     SellerService,
     ShippingMethodService,
+    StockLocation,
     StockLocationService,
     Store,
     StoreGlobalCatalog,
@@ -261,49 +262,48 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('a Store, Market or SalesChannel can not be inserted outside the mirror', async () => {
+    it('a Store can not be inserted outside the mirror, and a Market or SalesChannel can', async () => {
         const pool = await dataSource().getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
         const store = await dataSource()
             .getRepository(Store)
             .findOneByOrFail({ code: 'mirror-channel-renamed' });
-        const message = /A (Store|Market|SalesChannel) can't be created on its own yet/;
+        const message = /A Store can't be created on its own yet/;
 
         await expect(
             dataSource()
                 .getRepository(Store)
                 .save(new Store({ code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en })),
         ).rejects.toThrow(message);
-        await expect(
-            dataSource()
-                .getRepository(Market)
-                .save(
-                    new Market({
-                        store,
-                        code: 'unmirrored-market',
-                        currencyCode: CurrencyCode.USD,
-                        defaultLanguageCode: LanguageCode.en,
-                        availableLanguageCodes: [LanguageCode.en],
-                        pricesIncludeTax: false,
-                        taxCountryCode: null,
-                    }),
-                ),
-        ).rejects.toThrow(message);
-        await expect(
-            dataSource()
-                .getRepository(SalesChannel)
-                .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' })),
-        ).rejects.toThrow(message);
+        // A Market needn't have its Channel's id: it is a further Market of the Store. One in a
+        // currency of the Store's other Markets needs no further base PriceList.
+        const { currencyCode } = await dataSource().getRepository(Market).findOneByOrFail({ id: store.id });
+        const market = await dataSource()
+            .getRepository(Market)
+            .save(
+                new Market({
+                    store,
+                    code: 'unmirrored-market',
+                    currencyCode,
+                    defaultLanguageCode: LanguageCode.en,
+                    availableLanguageCodes: [LanguageCode.en],
+                    pricesIncludeTax: false,
+                    taxCountryCode: null,
+                }),
+            );
+        await expectNoDrift();
+        await dataSource().getRepository(Market).delete(market.id);
+        // Nor a SalesChannel: it is a further SalesChannel of the Store
+        const salesChannel = await dataSource()
+            .getRepository(SalesChannel)
+            .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' }));
+        await expectNoDrift();
+        await dataSource().getRepository(SalesChannel).delete(salesChannel.id);
         // Plain objects and query-builder inserts are rejected too.
         const plainStore = { code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en };
         await expect(dataSource().getRepository(Store).save(plainStore)).rejects.toThrow(message);
         await expect(dataSource().getRepository(Store).insert(plainStore)).rejects.toThrow(message);
         await expect(
             dataSource().createQueryBuilder().insert().into(Store).values(plainStore).execute(),
-        ).rejects.toThrow(message);
-        await expect(
-            dataSource()
-                .getRepository(SalesChannel)
-                .insert({ store, code: 'unmirrored', token: 'unmirrored-token' }),
         ).rejects.toThrow(message);
         await expectNoDrift();
     });
@@ -348,7 +348,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         const { channel } = await expectMirrorOf('orphan-channel');
         expect(String(channel.id)).not.toBe(String(orphanId));
         expect(await dataSource().getRepository(Store).findOneBy({ id: orphanId })).toBeNull();
-        expect(await dataSource().getRepository(Market).findOneBy({ id: orphanId })).toBeNull();
+        expect(await dataSource().getRepository(Market).findOneBy({ storeId: orphanId })).toBeNull();
         expect(await dataSource().getRepository(SalesChannel).findOneBy({ id: orphanId })).toBeNull();
         await expectNoDrift();
 
@@ -441,14 +441,16 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect((await findStoreMirrorDrift(dataSource().manager)).map(d => [d.entity, d.kind])).toEqual([
             ['Market', 'different'],
             ['SalesChannel', 'missing'],
+            ['PriceList', 'missing'],
         ]);
 
         const queryRunner = dataSource().createQueryRunner();
         try {
             const result = await migrateChannelsToStores(queryRunner);
+            // The Market, and the Store, whose default SalesChannel is the new one
             expect(result).toEqual({
                 created: 1,
-                updated: 1,
+                updated: 2,
                 deletedOrphans: [],
                 orphaned: [],
                 catalogAssignmentsCopied: { products: 0, collections: 0 },
@@ -479,6 +481,13 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
 
     async function deleteAllMirrorRows() {
         // A Store's PriceLists go with it, and are written again with it.
+        // A v3 database has no owners, which would also keep the Stores from being deleted.
+        await dataSource()
+            .getRepository(StockLocation)
+            .createQueryBuilder()
+            .update()
+            .set({ ownerStoreId: null })
+            .execute();
         for (const entity of [PriceList, SalesChannel, Market, Store]) {
             await dataSource().getRepository(entity).createQueryBuilder().delete().execute();
         }
@@ -540,7 +549,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect(deleteChannel.result).toBe('DELETED');
 
         expect(await dataSource().getRepository(Store).findOneBy({ id: channel.id })).toBeNull();
-        expect(await dataSource().getRepository(Market).findOneBy({ id: channel.id })).toBeNull();
+        expect(await dataSource().getRepository(Market).findOneBy({ storeId: channel.id })).toBeNull();
         expect(await dataSource().getRepository(SalesChannel).findOneBy({ id: channel.id })).toBeNull();
         await expectNoDrift();
         // The Store count cache was cleared when the Channel was deleted
@@ -603,8 +612,10 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await dataSource().getRepository(Market).update(channel.id, { currencyCode: CurrencyCode.JPY });
 
         await env.adminClient.query(updateChannelDocument, { input: { id, customFields: {} } });
+        // The Market's new currency has no base PriceList
         expect((await findStoreMirrorDrift(dataSource().manager)).map(d => [d.entity, d.field])).toEqual([
             ['Market', 'currencyCode'],
+            ['PriceList', undefined],
         ]);
 
         await env.adminClient.query(updateChannelDocument, { input: { id, pricesIncludeTax: true } });

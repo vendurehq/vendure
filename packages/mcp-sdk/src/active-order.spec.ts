@@ -1,13 +1,18 @@
-import { ActiveOrderService, IllegalOperationError, Injector, TransactionalConnection } from '@vendure/core';
+import {
+    ActiveOrderService,
+    IllegalOperationError,
+    Injector,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
 import { LockNotSupportedOnGivenDriverError } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { findOrCreateActiveOrder } from './active-order';
 
 /**
- * Stands in for RequestContext. The currency has to sit behind a getter over a private field, and
- * `copy()` has to keep that getter, because the helper changes a copy's currency by writing the
- * private field, which is what core itself does.
+ * Stands in for RequestContext. The currency sits behind a getter, as core's comes from the
+ * context's Market.
  */
 class FakeCtx {
     /** Set only by the transaction stub, so a test can tell the two contexts apart. */
@@ -66,9 +71,20 @@ function setup(order: unknown, connectionOptions: Parameters<typeof connectionSt
         }),
     };
     const connection = connectionStub(connectionOptions);
+    // Stands in for core's switch to a Market of the Store in the currency
+    const requestContextService = {
+        forCurrency: vi.fn((ctx: FakeCtx, currencyCode: string) =>
+            Promise.resolve(
+                ctx.currencyCode === currencyCode
+                    ? ctx
+                    : Object.assign(ctx.copy(), { _currencyCode: currencyCode }),
+            ),
+        ),
+    };
     const injector = {
         get: (token: unknown) => {
             if (token === ActiveOrderService) return activeOrderService;
+            if (token === RequestContextService) return requestContextService;
             if (token === TransactionalConnection) return connection;
             throw new Error(`Unexpected token ${String(token)}`);
         },

@@ -1,7 +1,7 @@
 import { ExecutionContext } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DEFAULT_CHANNEL_CODE, DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_CHANNEL_CODE, DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { TFunction } from 'i18next';
@@ -69,6 +69,7 @@ const SERIALIZED_SCOPE_COLUMNS = {
         'globalCatalog',
         'trackInventory',
         'outOfStockThreshold',
+        'defaultMarketId',
     ],
     market: [
         'id',
@@ -259,6 +260,8 @@ export function internal_getRequestContext(
         }
     }
     if (!item) {
+        // The rule misreads this: without the assertion, tsc infers that item may be undefined below
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
         item = req[REQUEST_CONTEXT_KEY] as RequestContextStore;
     }
     const transactionalCtx =
@@ -309,7 +312,8 @@ export function internal_getRequestContext(
 export class RequestContext {
     private readonly _languageCode: LanguageCode;
     private readonly _acceptedLanguageCodes: LanguageCode[];
-    private readonly _currencyCode: CurrencyCode;
+    /** The currency of a context without a Market, which only a hand-built context has. */
+    private readonly _currencyCode?: CurrencyCode;
     private readonly _channel: Channel;
     private readonly _store?: Store;
     private readonly _market?: Market;
@@ -357,9 +361,10 @@ export class RequestContext {
         this._market = scope.market;
         this._salesChannel = scope.salesChannel;
         this._session = session;
-        this._languageCode = languageCode || RequestContext.defaultLanguageCode(channel, scope.store);
+        this._languageCode = languageCode || RequestContext.defaultLanguageCode(channel, scope);
         this._acceptedLanguageCodes = options.acceptedLanguageCodes ?? [];
-        this._currencyCode = currencyCode || (channel && channel.defaultCurrencyCode);
+        // The Market's currency wins: a context with a Market has no other currency
+        this._currencyCode = scope.market ? undefined : currencyCode;
         this._isAuthorized = options.isAuthorized;
         this._authorizedAsOwnerOnly = options.authorizedAsOwnerOnly;
         this._translationFn = translationFn || (((key: string) => key) as any);
@@ -367,7 +372,8 @@ export class RequestContext {
     }
 
     /**
-     * The language of a context which was not given one: its Store's default language. A global
+     * The language of a context which was not given one: its Market's default language, else its
+     * Store's. A global
      * context in an installation with a single Store has that Store (the single-Store rule), and
      * so its language too. A global context without a Store should be given the default language
      * of the config, which {@link RequestContextService} does; this class has no access to the
@@ -376,14 +382,20 @@ export class RequestContext {
      * While Channel still exists, a context without a Store falls back to the Channel's default
      * language. Under the Channel mirror the two are the same.
      */
-    private static defaultLanguageCode(channel: Channel | undefined, store: Store | undefined): LanguageCode {
-        return (store?.defaultLanguageCode || channel?.defaultLanguageCode) as LanguageCode;
+    private static defaultLanguageCode(
+        channel: Channel | undefined,
+        scope: RequestContextScope,
+    ): LanguageCode {
+        return (scope.market?.defaultLanguageCode ||
+            scope.store?.defaultLanguageCode ||
+            channel?.defaultLanguageCode) as LanguageCode;
     }
 
     /**
      * The given scope, or, when none of its fields is set, the scope built from the Channel's
      * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
-     * same Store, Market and SalesChannel ids as one from {@link RequestContextService}. A context
+     * Store with the Channel's id, but no Market or SalesChannel: their ids can't be known without
+     * a query. `RequestContextService.create()` loads it. A context
      * created as global, and a Channel without an id, as in `RequestContext.empty()`, get no scope.
      */
     protected static scopeOf(
@@ -402,20 +414,21 @@ export class RequestContext {
     }
 
     /**
-     * TODO(v4-channels P11-2): while Channel still exists, a context's Store and SalesChannel are
-     * the ones which mirror its Channel, with the Channel's id. A scope of another Channel would
-     * mix two Channels in one context, so it throws. The Market is left out, because Markets are
-     * not one per Channel from P3-1 on. Remove this when Channel is removed.
+     * TODO(v4-channels P11-2): while Channel still exists, a context's Store is the one which
+     * mirrors its Channel, with the Channel's id, and its SalesChannel is one of that Store's. A
+     * scope of another Channel would mix two Channels in one context, so it throws. The Market is
+     * left out, because Markets are not one per Channel from P3-1 on. Remove this when Channel is
+     * removed.
      */
     private static assertMirrorsChannel(channel: Channel | undefined, scope: RequestContextScope) {
         if (channel?.id == null) {
             return;
         }
-        for (const [entity, row] of [
-            ['Store', scope.store],
-            ['SalesChannel', scope.salesChannel],
+        for (const [entity, row, storeId] of [
+            ['Store', scope.store, scope.store?.id],
+            ['SalesChannel', scope.salesChannel, scope.salesChannel?.storeId],
         ] as const) {
-            if (row && !idsAreEqual(row.id, channel.id)) {
+            if (row && !idsAreEqual(storeId, channel.id)) {
                 throw new InternalServerError('error.request-context-scope-mismatch', {
                     entity,
                     id: String(row.id),
@@ -507,7 +520,9 @@ export class RequestContext {
                 expires: session.expires && new Date(session.expires),
             } as DeserializedCachedSession,
             languageCode: ctxObject._languageCode,
-            currencyCode: ctxObject._currencyCode,
+            // A context serialized without a currency, before v4.0, was in its Channel's default
+            // currency. A context with a Market has the Market's.
+            currencyCode: ctxObject._currencyCode ?? channel.defaultCurrencyCode,
             acceptedLanguageCodes: ctxObject._acceptedLanguageCodes,
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
@@ -657,7 +672,7 @@ export class RequestContext {
             _salesChannel: pickColumns(this._salesChannel, SERIALIZED_SCOPE_COLUMNS.salesChannel),
             _isGlobal: this._isGlobal,
             _languageCode: this._languageCode,
-            _currencyCode: this._currencyCode,
+            _currencyCode: this.currencyCode,
             _acceptedLanguageCodes: this._acceptedLanguageCodes,
             _isAuthorized: this._isAuthorized,
             _authorizedAsOwnerOnly: this._authorizedAsOwnerOnly,
@@ -728,9 +743,11 @@ export class RequestContext {
      * A copy which is global and has no Store keeps its language, which for a context from
      * `RequestContextService.create()` is the `defaultLanguageCode` of the config.
      *
-     * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
-     * language. The copy's `market.currencyCode` is then the Market's, and may differ from the
-     * copy's `currencyCode`.
+     * With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's language. Its
+     * currency is always the currency of its Market: so the currency is kept only when the copy has
+     * no Market, or a Market in this context's currency. To keep the currency in another Store,
+     * pass a Market of that Store in the currency as part of the `scope`, which is what
+     * `RequestContextService.forChannel()` does.
      *
      * @example
      * ```ts
@@ -746,8 +763,9 @@ export class RequestContext {
         options?: {
             /**
              * @description
-             * Keeps the currency and language of this context, rather than switching them to the
-             * defaults of the channel. Since 4.0.0.
+             * Keeps the language of this context, rather than switching it to the default of the
+             * channel, and its currency when the copy has no Market. A copy with a Market is in
+             * the Market's currency. Since 4.0.0.
              */
             keepCurrencyAndLanguage?: boolean;
         },
@@ -777,9 +795,11 @@ export class RequestContext {
                       _languageCode:
                           isGlobal && !newScope.store
                               ? this._languageCode
-                              : RequestContext.defaultLanguageCode(channel, newScope.store),
-                      _currencyCode: channel.defaultCurrencyCode,
+                              : RequestContext.defaultLanguageCode(channel, newScope),
                   }),
+            // The currency is the new Market's
+            _currencyCode:
+                options?.keepCurrencyAndLanguage && !newScope.market ? this.currencyCode : undefined,
         });
     }
 
@@ -883,6 +903,18 @@ export class RequestContext {
 
     /**
      * @description
+     * The {@link RequestContext.market}, for work which needs one, such as calculating a price or
+     * a tax. Throws an error if the context has no Market.
+     *
+     * @since 4.0.0
+     */
+    requireMarket(): Market {
+        this.requireId(this.market, 'market', 'requireMarket()');
+        return this.market as Market;
+    }
+
+    /**
+     * @description
      * The {@link SalesChannel} this context is scoped to, if any.
      *
      * While {@link Channel} still exists, every context made from a Channel has one: the
@@ -972,11 +1004,11 @@ export class RequestContext {
     }
 
     /**
-     * The request header which names the Store. While Channel still exists, that is the header of
-     * the Channel token, whose Channel the Store mirrors.
+     * The request header which names the Store: the SalesChannel token header, whose SalesChannel
+     * belongs to the Store.
      */
     private static storeHeaderKey(): string {
-        return getConfig()?.apiOptions?.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY;
+        return getConfig()?.apiOptions?.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY;
     }
 
     get languageCode(): LanguageCode {
@@ -1004,8 +1036,32 @@ export class RequestContext {
         return this._acceptedLanguageCodes;
     }
 
-    get currencyCode(): CurrencyCode {
-        return this._currencyCode;
+    /**
+     * @description
+     * The currency of the context: the currency of its {@link RequestContext.market}. Since v4.0 a
+     * Market has one currency, so a storefront switches currency by switching Market, with the
+     * Market header (`apiOptions.marketCodeKey`).
+     *
+     * A context without a Market, such as a global context without a Store, has no currency,
+     * unless it was built by hand with one.
+     */
+    get currencyCode(): CurrencyCode | undefined {
+        return this._market?.currencyCode ?? this._currencyCode;
+    }
+
+    /**
+     * @description
+     * The {@link RequestContext.currencyCode}, for work which needs one, such as pricing an Order.
+     * Throws an error if the context has no Market and no currency.
+     *
+     * @since 4.0.0
+     */
+    requireCurrencyCode(): CurrencyCode {
+        const currencyCode = this.currencyCode;
+        if (!currencyCode) {
+            this.requireId(undefined, 'market', 'currencyCode');
+        }
+        return currencyCode as CurrencyCode;
     }
 
     /**

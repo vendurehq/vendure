@@ -11,6 +11,9 @@ import { ProductVariant } from '../product-variant/product-variant.entity';
  * @description
  * A TaxCategory defines what type of taxes to apply to a {@link ProductVariant}.
  *
+ * TaxCategories are always global: a ProductVariant has one, so a Store-owned TaxCategory could
+ * not be used on a global Product.
+ *
  * @docsCategory entities
  */
 @Entity()

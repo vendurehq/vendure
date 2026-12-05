@@ -5,6 +5,7 @@ import {
     CollectionStore,
     Listing,
     mergeConfig,
+    PaymentMethod,
     Product,
     ProductStore,
     ProductVariant,
@@ -148,7 +149,7 @@ const zoneCountry: Record<string, string> = { Europe: 'AT', Germany: 'DE', Switz
 
 async function buildFixture(
     fixture: FixtureDefinition,
-    { adminClient, shopClient }: Pick<LoadedFixture, 'adminClient' | 'shopClient'>,
+    { server, adminClient, shopClient }: Pick<LoadedFixture, 'server' | 'adminClient' | 'shopClient'>,
 ): Promise<LoadedFixture['channels']> {
     const channels: LoadedFixture['channels'] = {
         [DEFAULT]: { id: 'T_1', token: E2E_DEFAULT_CHANNEL_TOKEN },
@@ -436,6 +437,14 @@ async function buildFixture(
             );
         }
     }
+
+    // v3 PaymentMethods have no owner, and each is offered in every Channel it is assigned to
+    await server.app
+        .get(TransactionalConnection)
+        .rawConnection.createQueryBuilder()
+        .update(PaymentMethod)
+        .set({ ownerStoreId: null })
+        .execute();
 
     for (const {
         channel: code,

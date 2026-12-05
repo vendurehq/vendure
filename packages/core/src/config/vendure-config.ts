@@ -43,6 +43,7 @@ import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
 import { VendureLogger } from './logger/vendure-logger';
+import { MarketResolutionStrategy } from './market/market-resolution-strategy';
 import { ActiveOrderStrategy } from './order/active-order-strategy';
 import { ChangedPriceHandlingStrategy } from './order/changed-price-handling-strategy';
 import { GuestCheckoutStrategy } from './order/guest-checkout-strategy';
@@ -150,13 +151,52 @@ export interface ApiOptions {
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
     /**
      * @description
+     * The name of the request header, or query parameter, which contains the token of the
+     * request's {@link SalesChannel}, and so names its Store.
+     *
+     * A request which sends no token in it may send it in `channelTokenKey` instead, which is
+     * deprecated.
+     *
+     * A Shop API request which sends no token gets its Store's only SalesChannel. When the Store
+     * has several SalesChannels, such a request fails: it must name one. Admin API requests and
+     * custom routes without a token get the Store's default SalesChannel. A token in this key which
+     * names no SalesChannel and no Channel fails, also when there is a single Channel; one in the
+     * deprecated `channelTokenKey` then gives that Channel, as before v4.0.
+     *
+     * @default 'vendure-sales-channel-token'
+     * @since 4.0.0
+     */
+    salesChannelTokenKey?: string;
+    /**
+     * @description
      * The name of the property which contains the token of the
      * active channel. This property can be included either in
      * the request header or as a query string.
      *
+     * Since v4.0, a token names a {@link SalesChannel}, and is sent in `salesChannelTokenKey`.
+     * A token in this one is still read when there is none in `salesChannelTokenKey`.
+     *
      * @default 'vendure-token'
+     * @deprecated Send the token in `salesChannelTokenKey`.
      */
     channelTokenKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the request's
+     * {@link Market} by its code. The {@link DefaultMarketResolutionStrategy} reads it.
+     *
+     * @default 'vendure-market'
+     * @since 4.0.0
+     */
+    marketCodeKey?: string;
+    /**
+     * @description
+     * Picks the {@link Market} of each request which has a Store.
+     *
+     * @default DefaultMarketResolutionStrategy
+     * @since 4.0.0
+     */
+    marketResolutionStrategy?: MarketResolutionStrategy;
     /**
      * @description
      * Set the CORS handling for the server. See the [express CORS docs](https://github.com/expressjs/cors#configuration-options).

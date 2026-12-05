@@ -32,6 +32,7 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
+import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import {
@@ -47,6 +48,7 @@ import { AssetUsage } from '../../entity/asset/asset-usage';
 import { Asset } from '../../entity/asset/asset.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { Market } from '../../entity/market/market.entity';
 import { ProductOption } from '../../entity/product-option/product-option.entity';
 import { ProductVariantTranslation } from '../../entity/product-variant/product-variant-translation.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -592,8 +594,7 @@ export class ProductVariantService {
         if (await this.stockLevelService.hasUntrackedStock(ctx, variant, available)) {
             return Number.MAX_SAFE_INTEGER;
         }
-        // TODO(v4-channels P3-6): resolveOutOfStockThreshold(variant, channel) takes a Channel; pass ctx.store once it takes a Store.
-        return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, ctx.channel);
+        return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, getStockSettings(ctx));
     }
 
     /**
@@ -788,7 +789,6 @@ export class ProductVariantService {
         // Seed a StockLevel for the current channel's stock locations (idempotent), so that for a
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
-        // TODO(v4-channels P3-6): stock levels are created for the Channel's stock locations; resolve locations for ctx.storeId.
         await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.channelId);
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
@@ -1399,6 +1399,8 @@ export class ProductVariantService {
         await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
         // TODO(v4-channels P11-2): the Store of the target Channel has the Channel's id while Channel exists.
         const targetStoreId = targetChannel.id;
+        // The target Store sells in the currencies of its Markets, each with its tax basis
+        const targetMarkets = await this.marketPerCurrency(ctx, targetStoreId);
         // A Store's product has no price in a global context, so its owner's base price is copied
         const basePrices = await this.basePriceService.getPrices(
             ctx,
@@ -1411,26 +1413,24 @@ export class ProductVariantService {
             await this.applyChannelPriceAndTax(variant, ctx);
             await this.channelService.assignToChannels(ctx, Product, variant.productId, [input.channelId]);
             await this.channelService.assignToChannels(ctx, ProductVariant, variant.id, [input.channelId]);
-            const price =
-                (targetChannel.pricesIncludeTax ? variant.priceWithTax : variant.price) ??
-                this.basePriceInTaxBasis(
-                    ctx,
-                    variant,
-                    basePrices.get(String(variant.id)) ?? [],
-                    targetChannel,
-                );
-            // A variant with no price here is assigned without a price, not with a price of 0
-            if (price != null) {
-                // TODO(v4-channels P3-1): the price is written in the target Channel's default currency; it will be written per Market currency.
-                await this.basePriceService.setPrice(
-                    ctx,
-                    variant.id,
-                    {
-                        price: roundMoney(price * priceFactor),
-                        currencyCode: targetChannel.defaultCurrencyCode,
-                    },
-                    targetStoreId,
-                );
+            const prices = basePrices.get(String(variant.id)) ?? [];
+            for (const [index, market] of targetMarkets.entries()) {
+                // The default Market (first) takes the variant's price in the context, or its first
+                // base price; the others only a base price in their own currency
+                const price =
+                    index === 0
+                        ? ((market.pricesIncludeTax ? variant.priceWithTax : variant.price) ??
+                          this.basePriceInTaxBasis(ctx, variant, prices, market, true))
+                        : this.basePriceInTaxBasis(ctx, variant, prices, market, false);
+                // A variant with no price here is assigned without a price, not with a price of 0
+                if (price != null) {
+                    await this.basePriceService.setPrice(
+                        ctx,
+                        variant.id,
+                        { price: roundMoney(price * priceFactor), currencyCode: market.currencyCode },
+                        targetStoreId,
+                    );
+                }
             }
             const assetIds = variant.assets?.map(a => a.assetId) || [];
             await this.assignAssetsToChannelUnchecked(ctx, assetIds, input.channelId);
@@ -1484,21 +1484,24 @@ export class ProductVariantService {
     }
 
     /**
-     * The base price of the variant in the target Channel's currency, or else its first base price,
-     * converted to the target's tax basis with the variant's tax rate in the context.
+     * The base price of the variant in the target Market's currency, or with `orFirst` else its
+     * first base price, converted to the target's tax basis with the variant's tax rate in the
+     * context.
      */
     private basePriceInTaxBasis(
         ctx: RequestContext,
         variant: ProductVariant,
         prices: BasePrice[],
-        target: Channel,
+        target: Pick<Market, 'currencyCode' | 'pricesIncludeTax'>,
+        orFirst: boolean,
     ): number | undefined {
-        const base = prices.find(p => p.currencyCode === target.defaultCurrencyCode) ?? prices[0];
+        const base =
+            prices.find(p => p.currencyCode === target.currencyCode) ?? (orFirst ? prices[0] : undefined);
         if (!base) {
             return undefined;
         }
-        // TODO(v4-channels P3-1): the tax basis of a list without a setting is the Channel's until it moves to the Market.
-        const includesTax = base.entry.priceList.pricesIncludeTax ?? ctx.channel.pricesIncludeTax;
+        // A list without a setting has the tax basis of the Market it is read in
+        const includesTax = base.entry.priceList.pricesIncludeTax ?? ctx.market?.pricesIncludeTax ?? false;
         if (includesTax === target.pricesIncludeTax) {
             return base.price;
         }
@@ -1507,6 +1510,22 @@ export class ProductVariantService {
                 ? variant.taxRateApplied.netPriceOf(base.price)
                 : variant.taxRateApplied.grossPriceOf(base.price),
         );
+    }
+
+    /**
+     * One Market of the Store per currency, which decides the tax basis of its base list: the
+     * default Market first, then the first Market (by id) of each other currency.
+     */
+    private async marketPerCurrency(ctx: RequestContext, storeId: ID): Promise<Market[]> {
+        const { market: defaultMarket } = await this.channelService.getStoreMirror(ctx, storeId);
+        const markets = await this.channelService.getStoreMarkets(ctx, storeId);
+        const result = defaultMarket ? [defaultMarket] : [];
+        for (const market of markets) {
+            if (!result.some(m => m.currencyCode === market.currencyCode)) {
+                result.push(market);
+            }
+        }
+        return result;
     }
 
     /**

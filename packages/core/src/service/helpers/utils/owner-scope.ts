@@ -166,3 +166,24 @@ export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean
         sameId(entity.ownerStoreId, other.ownerStoreId) && sameId(entity.ownerSellerId, other.ownerSellerId)
     );
 }
+
+/**
+ * The Store of the context. A context without one has the Store of its Channel.
+ *
+ * @internal
+ */
+export function getStoreIdOfContext(ctx: RequestContext): ID {
+    // TODO(v4-channels P11-2): every context which needs a Store has one once Channel goes.
+    return ctx.store?.id ?? getStoreIdOfChannel(ctx.channelId);
+}
+
+/**
+ * @description
+ * The id of the Store of a Channel, which is the Channel's own id while a Store has the id of its Channel.
+ *
+ * @internal
+ */
+export function getStoreIdOfChannel(channelId: ID): ID {
+    // TODO(v4-channels P11-2): relies on a Store having the id of its Channel.
+    return channelId;
+}

@@ -43,6 +43,7 @@ import {
 } from './graphql/shared-definitions';
 import { setCurrencyCodeForOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { inCurrencyMarket } from './utils/currency-market';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
@@ -968,7 +969,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                             adjustOrderLines: [{ orderLineId: lineWithoutPriceId, quantity: 2 }],
                         },
                     },
-                    { currencyCode: CurrencyCode.GBP },
+                    inCurrencyMarket(CurrencyCode.GBP),
                 );
                 // There is no GBP price, so the reason is the missing price
                 expect(modifyOrder).toEqual(

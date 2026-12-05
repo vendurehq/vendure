@@ -309,19 +309,23 @@ describe('Entity hydration', () => {
             const channel = await server.app.get(ChannelService).getDefaultChannel();
             // This is ugly, but in our real life example we use a CTX constructed by Vendure
             const internalOrderId = +addItemToOrder.id.replace(/^\D+/g, '');
-            const ctx = new RequestContext({
+            // With the Channel's Store, Market and SalesChannel, which pricing needs
+            const ctx = await server.app.get(RequestContextService).forChannel(
+                new RequestContext({
+                    channel,
+                    authorizedAsOwnerOnly: true,
+                    apiType: 'shop',
+                    isAuthorized: true,
+                    session: {
+                        activeOrderId: internalOrderId,
+                        activeChannelId: 1,
+                        user: {
+                            id: 2,
+                        },
+                    } as any,
+                }),
                 channel,
-                authorizedAsOwnerOnly: true,
-                apiType: 'shop',
-                isAuthorized: true,
-                session: {
-                    activeOrderId: internalOrderId,
-                    activeChannelId: 1,
-                    user: {
-                        id: 2,
-                    },
-                } as any,
-            });
+            );
             order = await server.app.get(ActiveOrderService).getActiveOrder(ctx, undefined);
             await server.app.get(EntityHydrator).hydrate(ctx, order!, {
                 relations: ['lines.productVariant'],

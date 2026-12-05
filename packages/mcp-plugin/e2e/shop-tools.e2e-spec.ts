@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ActiveOrderService,
+    CachedSession,
     ChannelService,
     ConfigService,
     Customer,
@@ -679,23 +680,38 @@ describe('MCP built-in shop tools', () => {
     }
 
     /**
+     * A Shop API context of the session, in the default Channel's Market of `currencyCode`, or in
+     * its default Market.
+     */
+    async function shopContext(session: CachedSession | undefined, currencyCode?: CurrencyCode) {
+        const channel = await server.app.get(ChannelService).getDefaultChannel();
+        const requestContextService = server.app.get(RequestContextService);
+        const defaultScope = await requestContextService.create({ apiType: 'shop', channelOrToken: channel });
+        const { store, market, salesChannel } = currencyCode
+            ? await requestContextService.forCurrency(defaultScope, currencyCode)
+            : defaultScope;
+        return new RequestContext({
+            apiType: 'shop',
+            channel,
+            store,
+            market,
+            salesChannel,
+            session,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: true,
+        });
+    }
+
+    /**
      * Builds the cart a storefront request would build for a shopper browsing in `currencyCode`:
-     * the request carries that currency, so the order is stored in it. It holds one of the fixture
-     * variant.
+     * the request names the Market of that currency, so the order is stored in it. It holds one of
+     * the fixture variant.
      */
     async function storefrontCartIn(
         currencyCode: CurrencyCode,
     ): Promise<{ sessionToken: string; orderId: ID }> {
         const session = await server.app.get(SessionService).createAnonymousSession();
-        const channel = await server.app.get(ChannelService).getDefaultChannel();
-        const storefrontCtx = new RequestContext({
-            apiType: 'shop',
-            channel,
-            session,
-            currencyCode,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const storefrontCtx = await shopContext(session, currencyCode);
         const created = await server.app
             .get(ActiveOrderService)
             .getActiveOrder(storefrontCtx, undefined, true);
@@ -907,13 +923,7 @@ describe('MCP built-in shop tools', () => {
         const second = await allowSecondCurrency();
         const { sessionToken, orderId } = await storefrontCartIn(second);
         const session = await server.app.get(SessionService).getSessionFromToken(sessionToken);
-        const ctx = new RequestContext({
-            apiType: 'shop',
-            channel: await server.app.get(ChannelService).getDefaultChannel(),
-            session,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const ctx = await shopContext(session);
         expect(ctx.currencyCode).toBe(defaultCurrencyCode);
 
         const cart = await findOrCreateActiveOrder(ctx, new Injector(server.app.get(ModuleRef)));
@@ -1291,9 +1301,7 @@ describe('MCP built-in shop tools', () => {
     // The suite's only test of the answer to an unknown channel token: a looser duplicate in
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
     it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
-        // With a single Channel every token resolves to the default Channel, so this needs a
-        // second one. Created here rather than shared: the second channel is deleted by an
-        // earlier test.
+        // Created here rather than shared: the second channel is deleted by an earlier test.
         const created = await adminClient.query(
             gql`
                 mutation CreateInvalidTokenChannel($input: CreateChannelInput!) {
@@ -1325,7 +1333,8 @@ describe('MCP built-in shop tools', () => {
             expect(response.status).toBe(400);
             expect(response.body).toMatchObject({
                 statusCode: 400,
-                message: expect.stringContaining(CHANNEL_TOKEN_HEADER),
+                // The message names the SalesChannel token header, which the deprecated one aliases
+                message: expect.stringContaining('vendure-sales-channel-token'),
                 path: '/mcp/shop',
             });
             // An unusable channel token is a bad request, not a failed authentication, so the caller

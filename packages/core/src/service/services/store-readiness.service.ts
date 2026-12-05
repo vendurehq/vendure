@@ -9,17 +9,24 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
 import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { checkChannelTaxCountry } from '../helpers/store-readiness/channel-tax-country.check';
-import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
+import {
+    checkChannelTaxCountry,
+    checkMarketTaxCountry,
+} from '../helpers/store-readiness/channel-tax-country.check';
+import { checkDefaultZones, checkMarketDefaultZones } from '../helpers/store-readiness/default-zones.check';
 import { checkPaymentMethods } from '../helpers/store-readiness/payment-methods.check';
 import { checkPrices } from '../helpers/store-readiness/prices.check';
 import { checkSearchIndex } from '../helpers/store-readiness/search-index.check';
 import { findShippingZones } from '../helpers/store-readiness/shipping-zones';
 import { checkShipping } from '../helpers/store-readiness/shipping.check';
-import { checkStockLocations } from '../helpers/store-readiness/stock-locations.check';
+import {
+    checkMarketStockLocations,
+    checkStockLocations,
+} from '../helpers/store-readiness/stock-locations.check';
 import {
     ChannelReadinessInput,
     StoreReadinessFinding,
@@ -31,6 +38,7 @@ import { checkSuperadminCredentials } from '../helpers/store-readiness/superadmi
 import { checkTaxInclusiveRates } from '../helpers/store-readiness/tax-inclusive-rates.check';
 import { checkTaxRateOverlaps } from '../helpers/store-readiness/tax-rate-overlaps.check';
 import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
+import { getStoreIdOfChannel, getStoreIdOfContext } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { OrderTestingService } from './order-testing.service';
@@ -120,9 +128,9 @@ export class StoreReadinessService {
         let shippingZones: ChannelReadinessInput['shippingZones'] = [];
         await run('shipping-zones', async () => {
             allZones = await this.zoneService.getAllWithMembers(ctx);
-            const result = findShippingZones(allZones);
-            shippingZones = result.shippingZones;
-            return result.findings;
+            shippingZones = findShippingZones(allZones).shippingZones;
+            // Store-owned Zones are reported with their Channel, below
+            return findShippingZones(allZones.filter(zone => zone.ownerStoreId == null)).findings;
         });
         await run('tax-rate-overlaps', () => checkTaxRateOverlaps(ctx, this.taxRateService, taxZoneStrategy));
         // Whether the superadmin can be signed in to with the default password is only for a
@@ -138,16 +146,62 @@ export class StoreReadinessService {
         }
 
         for (const channel of await this.findChannelsToCheck(ctx, options.channelIds)) {
+            const channelCtx = await this.createChannelContext(ctx, channel);
+            // The Zones which apply in this Channel's Store, which may differ from the caller's
+            let channelZones = allZones;
+            let channelShippingZones = shippingZones;
+            await run(
+                'store-owned-zones',
+                async () => {
+                    channelZones = await this.zoneService.getAllWithMembers(channelCtx);
+                    channelShippingZones = findShippingZones(channelZones).shippingZones;
+                    const owned = channelZones.filter(zone => zone.ownerStoreId != null);
+                    return findShippingZones(owned).findings.map(finding => ({
+                        ...finding,
+                        channelId: channel.id,
+                    }));
+                },
+                channel,
+            );
+            const { store } = channelCtx;
+            if (store) {
+                await run(
+                    'store-tax-rate-overlaps',
+                    () =>
+                        checkTaxRateOverlaps(channelCtx, this.taxRateService, taxZoneStrategy, {
+                            channelId: channel.id,
+                            storeId: store.id,
+                        }),
+                    channel,
+                );
+            }
+            let markets: Market[] = [];
+            await run(
+                'markets',
+                async () => {
+                    // One query for all Markets of the Store, which the Market checks share
+                    markets = await this.connection.getRepository(channelCtx, Market).find({
+                        where: { storeId: getStoreIdOfChannel(channel.id) },
+                        relations: { stockLocations: true },
+                        order: { code: 'ASC' },
+                    });
+                    return [];
+                },
+                channel,
+            );
             const input: ChannelReadinessInput = {
-                ctx: await this.createChannelContext(ctx, channel),
-                // TODO(v4-channels P3-8): the readiness check is run per Channel and remembers the caller's Channel; run it per Store with the caller's ctx.storeId.
-                callerChannelId: ctx.channelId,
+                ctx: channelCtx,
+                callerStoreId: getStoreIdOfContext(ctx),
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,
-                allZones,
-                shippingZones,
+                allZones: channelZones,
+                shippingZones: channelShippingZones,
+                markets,
+                defaultMarketId: store?.defaultMarketId,
             };
             await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), channel);
+            await run('market-default-zones', () => Promise.resolve(checkMarketDefaultZones(input)), channel);
+            await run('market-tax-country', () => Promise.resolve(checkMarketTaxCountry(input)), channel);
             await run('prices', () => checkPrices(input, this.connection, this.priceListResolver), channel);
             await run('channel-tax-country', () => checkChannelTaxCountry(input, this.connection), channel);
             await run(
@@ -188,6 +242,11 @@ export class StoreReadinessService {
             await run(
                 'stock-locations',
                 () => checkStockLocations(input, this.stockLocationService),
+                channel,
+            );
+            await run(
+                'market-stock-locations',
+                () => checkMarketStockLocations(input, this.stockLocationService),
                 channel,
             );
             await run('search-index', () => checkSearchIndex(input, this.connection), channel);

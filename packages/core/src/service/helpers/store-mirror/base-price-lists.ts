@@ -1,45 +1,76 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, In, IsNull } from 'typeorm';
 
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { idsAreEqual } from '../../../common/utils';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { Market } from '../../../entity/market/market.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { globalDefaultPriceListCode, storeBaseListCode } from '../price-list/global-default-price-list';
 
 /**
- * The fields of a Channel which decide its Store's base lists.
- *
- * @internal
+ * The base list a Store needs in one currency: the tax basis comes from the Store's Markets in that
+ * currency.
  */
-export interface BaseListChannel {
-    id: ID;
-    code: string;
-    defaultCurrencyCode: CurrencyCode;
-    availableCurrencyCodes: CurrencyCode[];
+/** @internal */
+export interface NeededBaseList {
+    storeId: ID;
+    storeCode: string;
+    currencyCode: CurrencyCode;
     pricesIncludeTax: boolean;
 }
 
 /**
- * A base list that a Store lacks, or whose `pricesIncludeTax` differs from its Channel's.
+ * A base list that a Store lacks, or whose `pricesIncludeTax` differs from its Markets'.
  *
  * @internal
  */
 export interface BaseListDrift {
     storeId: ID;
-    channelCode: string;
+    storeCode: string;
     currencyCode: CurrencyCode;
     kind: 'missing' | 'different';
 }
 
 /**
- * The currencies a mirrored Store sells in: its Channel's default currency and its available ones.
+ * The base lists the Stores need: one per currency of their Markets. Two Markets in one currency
+ * (Germany and Austria in EUR) share the base list. Its `pricesIncludeTax` is the setting of the
+ * Store's default Market if that is in the currency, and otherwise of its first Market in the
+ * currency, by id.
  */
-// TODO(v4-channels P3-1): the currencies come from the Store's Markets once a multi-currency Channel becomes one Market per currency.
-function currenciesOf(channel: BaseListChannel): CurrencyCode[] {
-    return Array.from(new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]));
+async function loadNeededBaseLists(manager: EntityManager, storeIds: ID[]): Promise<NeededBaseList[]> {
+    if (!storeIds.length) {
+        return [];
+    }
+    const stores = await manager.getRepository(Store).find({
+        where: { id: In(storeIds) },
+        select: { id: true, code: true, defaultMarketId: true },
+    });
+    const markets = await manager.getRepository(Market).find({
+        where: { storeId: In(storeIds) },
+        select: { id: true, storeId: true, currencyCode: true, pricesIncludeTax: true },
+        order: { id: 'ASC' },
+    });
+    const needed: NeededBaseList[] = [];
+    for (const store of stores) {
+        const own = markets.filter(m => idsAreEqual(m.storeId, store.id));
+        for (const currencyCode of unique(own.map(m => m.currencyCode))) {
+            const inCurrency = own.filter(m => m.currencyCode === currencyCode);
+            const decides = inCurrency.find(m => idsAreEqual(m.id, store.defaultMarketId)) ?? inCurrency[0];
+            needed.push({
+                storeId: store.id,
+                storeCode: store.code,
+                currencyCode,
+                pricesIncludeTax: Boolean(decides.pricesIncludeTax),
+            });
+        }
+    }
+    return needed;
 }
 
 /**
@@ -69,62 +100,61 @@ export function newGlobalDefaultPriceList(currencyCode: CurrencyCode, pricesIncl
 }
 
 /**
- * Compares the base lists of the Channels' Stores with what the Channels need: one public base
- * list per currency, with the Channel's `pricesIncludeTax`.
+ * Compares the base lists of the Stores with what their Markets need: one public base list per
+ * currency, with the `pricesIncludeTax` of the Markets.
  *
  * @internal
  */
-export async function findBaseListDrift(
-    manager: EntityManager,
-    channels: BaseListChannel[],
-): Promise<BaseListDrift[]> {
-    return compareBaseLists(await loadBaseLists(manager, channels), channels);
+export async function findBaseListDrift(manager: EntityManager, storeIds: ID[]): Promise<BaseListDrift[]> {
+    return compareBaseLists(
+        await loadBaseLists(manager, storeIds),
+        await loadNeededBaseLists(manager, storeIds),
+    );
 }
 
-function compareBaseLists(existing: Map<string, PriceList>, channels: BaseListChannel[]): BaseListDrift[] {
+function compareBaseLists(existing: Map<string, PriceList>, needed: NeededBaseList[]): BaseListDrift[] {
     const drift: BaseListDrift[] = [];
-    for (const channel of channels) {
-        for (const currencyCode of currenciesOf(channel)) {
-            const list = existing.get(key(channel.id, currencyCode));
-            if (!list) {
-                drift.push({ storeId: channel.id, channelCode: channel.code, currencyCode, kind: 'missing' });
-            } else if (Boolean(list.pricesIncludeTax) !== Boolean(channel.pricesIncludeTax)) {
-                drift.push({
-                    storeId: channel.id,
-                    channelCode: channel.code,
-                    currencyCode,
-                    kind: 'different',
-                });
-            }
+    for (const n of needed) {
+        const list = existing.get(key(n.storeId, n.currencyCode));
+        const { storeId, storeCode, currencyCode } = n;
+        if (!list) {
+            drift.push({ storeId, storeCode, currencyCode, kind: 'missing' });
+        } else if (Boolean(list.pricesIncludeTax) !== n.pricesIncludeTax) {
+            drift.push({ storeId, storeCode, currencyCode, kind: 'different' });
         }
     }
     return drift;
 }
 
 /**
- * Writes the base lists of the Channels' Stores: each Store gets a public base list for each
- * currency of its Channel, owned by the Store, with priority 0 and the Channel's
- * `pricesIncludeTax`. An existing base list whose `pricesIncludeTax` differs is updated. A base
- * list for a currency the Channel no longer has is kept, with its entries.
+ * Writes the base lists of the Stores: each Store gets a public base list for each currency of its
+ * Markets, owned by the Store, with priority 0 and the Markets' `pricesIncludeTax`. An existing
+ * base list whose `pricesIncludeTax` differs is updated. A base list for a currency which no Market
+ * of the Store has any more is kept, with its entries.
  *
- * The Stores must exist. No events are published.
+ * The Stores and their Markets must exist. No events are published. `extra` names base lists to
+ * write besides those of the Markets, for the v3 migration, whose prices may be in a currency
+ * which no Market has.
  *
  * @internal
  */
 export async function writeBaseLists(
     manager: EntityManager,
-    channels: BaseListChannel[],
+    storeIds: ID[],
+    extra: NeededBaseList[] = [],
 ): Promise<{ created: number; updated: number }> {
-    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
-    if (defaultChannel) {
-        await syncGlobalDefaultLists(manager, defaultChannel.pricesIncludeTax);
+    const needed = await loadNeededBaseLists(manager, storeIds);
+    for (const n of extra) {
+        if (!needed.some(m => idsAreEqual(m.storeId, n.storeId) && m.currencyCode === n.currencyCode)) {
+            needed.push(n);
+        }
     }
-    const existing = await loadBaseLists(manager, channels);
-    const drift = compareBaseLists(existing, channels);
+    await syncGlobalDefaultLists(manager, storeIds);
+    const existing = await loadBaseLists(manager, storeIds);
+    const drift = compareBaseLists(existing, needed);
     if (!drift.length) {
         return { created: 0, updated: 0 };
     }
-    const channelById = new Map(channels.map(c => [String(c.id), c]));
     const repository = manager.getRepository(PriceList);
     const takenCodes = await loadCodes(
         manager,
@@ -133,10 +163,12 @@ export async function writeBaseLists(
     let created = 0;
     let updated = 0;
     for (const d of drift) {
-        const channel = channelById.get(String(d.storeId)) as BaseListChannel;
+        const { pricesIncludeTax } = needed.find(
+            n => idsAreEqual(n.storeId, d.storeId) && n.currencyCode === d.currencyCode,
+        ) as NeededBaseList;
         if (d.kind === 'different') {
             const list = existing.get(key(d.storeId, d.currencyCode)) as PriceList;
-            await repository.update(list.id, { pricesIncludeTax: channel.pricesIncludeTax });
+            await repository.update(list.id, { pricesIncludeTax });
             updated++;
             continue;
         }
@@ -148,7 +180,7 @@ export async function writeBaseLists(
                 name: `Base prices (${d.currencyCode})`,
                 code,
                 currencyCode: d.currencyCode,
-                pricesIncludeTax: channel.pricesIncludeTax,
+                pricesIncludeTax,
                 priority: 0,
                 validFrom: null,
                 validUntil: null,
@@ -165,12 +197,27 @@ export async function writeBaseLists(
 }
 
 /**
- * The global default lists take the `pricesIncludeTax` of the default Channel, as each Store's base
- * lists take their Channel's, so that a plain price entered in a global context keeps its meaning
- * when the setting changes.
+ * The global default lists take the `pricesIncludeTax` of the default Market of the default Store
+ * (the Store of the default Channel), as each Store's base lists take their Markets', so that a
+ * plain price entered in a global context keeps its meaning when the setting changes. Nothing is
+ * done unless the default Store is one of the given Stores.
  */
-// TODO(v4-channels P3-1): the global default lists follow the default Channel until pricesIncludeTax moves to the Market.
-async function syncGlobalDefaultLists(manager: EntityManager, pricesIncludeTax: boolean): Promise<void> {
+async function syncGlobalDefaultLists(manager: EntityManager, storeIds: ID[]): Promise<void> {
+    const defaultStore = await manager.getRepository(Store).findOne({
+        where: { id: In(storeIds), code: DEFAULT_CHANNEL_CODE },
+        select: { id: true, defaultMarketId: true },
+    });
+    const market =
+        defaultStore?.defaultMarketId != null
+            ? await manager.getRepository(Market).findOne({
+                  where: { id: defaultStore.defaultMarketId },
+                  select: { id: true, pricesIncludeTax: true },
+              })
+            : null;
+    if (!market) {
+        return;
+    }
+    const pricesIncludeTax = Boolean(market.pricesIncludeTax);
     const lists = await manager.getRepository(PriceList).find({
         where: { ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false },
         select: { id: true, code: true, currencyCode: true, pricesIncludeTax: true },
@@ -178,7 +225,7 @@ async function syncGlobalDefaultLists(manager: EntityManager, pricesIncludeTax: 
     const outdated = lists.filter(
         list =>
             list.code === globalDefaultPriceListCode(list.currencyCode) &&
-            Boolean(list.pricesIncludeTax) !== Boolean(pricesIncludeTax),
+            Boolean(list.pricesIncludeTax) !== pricesIncludeTax,
     );
     if (outdated.length) {
         await manager
@@ -188,9 +235,10 @@ async function syncGlobalDefaultLists(manager: EntityManager, pricesIncludeTax: 
 }
 
 /**
- * Moves a Store's base prices to its Channel's new default currency: its base list in the old
- * currency becomes the base list of the new one, unless the Store already has a base list there, and
- * then both are kept. The list's code follows the currency if that code is free. The global default
+ * Moves a Store's base prices to its Channel's new default currency, which is the currency of the
+ * Store's default Market: its base list in the old currency becomes the base list of the new one,
+ * unless the Store already has a base list there, or another Market of the Store keeps the old
+ * currency, and then both are kept. The list's code follows the currency if that code is free. The global default
  * lists are left alone, as other Stores may still sell in the old currency.
  *
  * @internal
@@ -205,6 +253,13 @@ export async function relabelBasePriceLists(
         repository.findOne({ where: { ownerStoreId: storeId, isBase: true, currencyCode } });
     const list = await findBaseList(oldCurrencyCode);
     if (!list || (await findBaseList(newCurrencyCode))) {
+        return;
+    }
+    // Another Market of the Store which keeps the old currency keeps its base list too
+    const marketsInOldCurrency = await manager
+        .getRepository(Market)
+        .count({ where: { storeId, currencyCode: oldCurrencyCode } });
+    if (1 < marketsInOldCurrency) {
         return;
     }
     const codeTaken = await repository.exists({
@@ -306,15 +361,12 @@ function key(storeId: ID, currencyCode: string): string {
     return `${String(storeId)}:${currencyCode}`;
 }
 
-async function loadBaseLists(
-    manager: EntityManager,
-    channels: BaseListChannel[],
-): Promise<Map<string, PriceList>> {
-    if (!channels.length) {
+async function loadBaseLists(manager: EntityManager, storeIds: ID[]): Promise<Map<string, PriceList>> {
+    if (!storeIds.length) {
         return new Map();
     }
     const lists = await manager.getRepository(PriceList).find({
-        where: { isBase: true, ownerStoreId: In(channels.map(c => c.id)) },
+        where: { isBase: true, ownerStoreId: In(storeIds) },
         select: { id: true, ownerStoreId: true, currencyCode: true, pricesIncludeTax: true },
     });
     return new Map(lists.map(list => [key(list.ownerStoreId as ID, list.currencyCode), list]));

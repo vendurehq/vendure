@@ -187,7 +187,7 @@ A TaxRate can now target a country as well as a Zone, and a country rate wins ov
 These additions need no change to your code:
 
 - **`TaxZoneStrategy.determineTaxCountryCode()`** is a new optional method, which chooses the country whose country rates apply. Without it, the country of the shipping address is used, as above. The new **`defaultTaxCountryCode()`** function exports that default, so a strategy can keep it for some cases. See [Choosing the tax country](/core-concepts/taxes/#choosing-the-tax-country).
-- **`Channel.taxCountryCode`** is a new optional field, the country whose rate the Channel's tax-inclusive prices include. **`channel`** has a new nullable column, `taxCountryCode`. The generated migration adds it. Channels that leave it unset behave as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Channel's tax country](/core-concepts/taxes/#the-channels-tax-country).
+- **`Channel.taxCountryCode`** is a new optional field, the country whose rate the Channel's tax-inclusive prices include. It is written to the Channel's own Market, which prices read it from: see [Currency and tax come from the Market](#currency-and-tax-come-from-the-market). **`channel`** has a new nullable column, `taxCountryCode`. The generated migration adds it. Channels that leave it unset behave as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Channel's tax country](/core-concepts/taxes/#the-channels-tax-country).
 - In a Channel whose prices include tax, when the tax Zone or the tax country of an active Order changes, every OrderLine is now priced again, as on a currency change, because its net price depends on the rate. Before, only the lines being edited were. The line's `initialListPrice` is converted between gross and net the same way, so the `ChangedPriceHandlingStrategy` is only called when the merchant changed the price. Order modifications keep the prices of the lines they do not change.
 
 ### Tax amounts from an external system
@@ -208,6 +208,20 @@ Vendure now adds up the order totals itself, from the prices of the Order's line
     - To change the total in another way, add an `OrderPricingStrategy` layer that adds a surcharge of type `rounding` or `fee` for the difference.
 - **`OrderTaxCalculationStrategy.taxRounding`** is a new optional member, `'line'` (the default) or `'rate-group'`. It chooses how Vendure rounds the tax when the amounts come from the rates. `OrderLevelTaxCalculationStrategy` sets `'rate-group'`. It also works when the strategy is wrapped in a `StrategyLayer`.
 - **With `OrderLevelTaxCalculationStrategy`**, the tax of each rate group is rounded once, as before, and then spread over the lines of the group, so that each line holds its share. The tax of a single line can differ by one minor unit from its net price times the rate. In a Channel whose prices exclude tax, the stored order totals and the tax summary stay as in v3.9. During a price calculation, promotion conditions and shipping eligibility see totals whose tax comes from the rates, rounded once per rate group, because the tax amounts from `calculateOrderTaxLines()` only arrive at the end of the calculation. In a Channel whose prices include tax, a line, shipping line or surcharge keeps its gross price and its net price takes the difference, so the gross totals are the sum of the gross prices and a net total can differ by one minor unit for each rate group. For example, a shipping price of 3.45 including 20% tax has a net price of 2.87, where it was 2.88.
+
+## Currency and tax come from the Market
+
+A Store sells into Markets, and each Market has one currency, a default language and its own tax settings. While Channels exist, the Store of a Channel has one Market for each of the Channel's currencies. The Channel's own Market (`Store.defaultMarket`) has its `defaultCurrencyCode`. Each other code in `availableCurrencyCodes` gets a Market with the code `<channel code>-<currency code in lower case>` and the settings of the Channel's own Market. `migrateChannelsToStores()` creates them.
+
+- **The `currencyCode` query parameter no longer chooses the currency.** A request is in the currency of its Market. Name the Market with its code in the `vendure-market` header (`apiOptions.marketCodeKey`) or in the query parameter of that name. A request which still sends `?currencyCode=` works only when it names the currency of its Market. Otherwise it fails with `error.currency-not-in-market`. A storefront which lets shoppers switch currency must switch the Market.
+- **`ctx.currencyCode` is the currency of `ctx.market`.** It is `undefined` in a context without a Market, such as one built with `new RequestContext()` from a Channel alone. There, the constructor's `currencyCode` option still sets it. Where a currency or a Market is needed, call `ctx.requireCurrencyCode()` or `ctx.requireMarket()`, which throw without one.
+- **Use `RequestContextService.forCurrency(ctx, currencyCode)` to work in another currency**, rather than setting the private currency field of a context. It returns a copy in a Market of the context's Store with that currency: the context's own Market, else the Store's default Market, else the Store's first Market in that currency. It throws `error.currency-not-available` when the Store has no Market in that currency.
+- **A request's default language is its Market's `defaultLanguageCode`.**
+- **Catalog prices read `pricesIncludeTax`, `taxCountryCode` and `defaultTaxZone` from `ctx.market`.** A base PriceList's `pricesIncludeTax` follows the Markets of its Store in its currency: the Store's default Market if it has that currency, else the Store's first Market in that currency.
+- **`TaxZoneStrategy.determineTaxZone(ctx, zones, market, order?)` takes the Market in place of the Channel**, and so does the optional `determineTaxCountryCode(ctx, market, zone, order)`. `defaultTaxCountryCode()` and `TaxRateService.findIncludedTaxRate(ctx, market, taxCategory)` take a Market too. `findIncludedTaxRate()` returns `undefined` when the Market has no default tax Zone.
+- **`MarketTaxSettingsEvent` replaces `ChannelTaxCountryEvent`.** It is published when the tax country, `pricesIncludeTax` or default tax Zone of a Market changes, with the changed settings and their previous values. A change on the Channel publishes it for the Channel's own Market.
+- **Changing a Channel's `availableCurrencyCodes`** creates a Market for each new currency and deletes the Market of each removed one. Removing a currency whose Market has Orders, or is the default Market of a SalesChannel, fails with `error.market-currency-in-use`.
+- **The `DefaultSearchPlugin` indexes the prices of the Channel's own Market**, and with `indexCurrencyCode`, those of the first Market in each other currency of the Store.
 
 ## Job workers and RequestContext
 
@@ -247,6 +261,28 @@ Products and Collections are assigned to Stores (see [Product and Collection ass
 - The events are published for every Product or Collection in the request, as `ProductChannelEvent` was, also when nothing changes. So `listed.before` and `listed.after` can be equal: assigning one which the Store already lists gives `true` for both, and removing one which it does not list gives `false` for both. Check `listed.before !== listed.after` to react only to changes.
 
 Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
+
+## Stock locations have an owner
+
+A StockLocation is owned by one Store and can be assigned to others. The locations which serve a request are those which its Store owns or is assigned to, narrowed by the stock locations of its Market if it lists any.
+
+- **Only the owner, or a global admin, edits a location and its stock.** An admin of a Store which has no location of its own can no longer change the stock at the default location, which the default Store owns. Create a location in that Store, or have a global admin set the stock.
+- **Duplicating a Product** copies no stock at locations which the admin may not edit.
+- **A location can't be removed from the Channel of its owner Store**, and a Channel whose Store owns a location can't be deleted.
+- **`migrateStockLocationOwners()` gives existing locations an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then a location has no owner and anyone who sees it can edit it. The default Channel had every location in v3, so a location in exactly one other Channel belongs to that Channel's Store. A location shared by several belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. The result lists the shared ones: check them.
+- **`StockLocationStrategy` is only passed the locations which serve the request.** `DefaultStockLocationStrategy` therefore no longer counts every location. `forAllocation()` gets an optional fifth argument with the collect-at location of the Order.
+- **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
+- **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
+
+## Payment methods are Store-owned
+
+A PaymentMethod belongs to one Store, and only that Store offers it.
+
+- **Assigning a method to another Channel no longer offers it there.** The assign and remove mutations are deprecated. Create a method in each Store which needs one.
+- **A method can be restricted to Markets** with `marketIds`. The restriction applies to listing, eligibility and `addPaymentToOrder`, not to settling, cancelling or refunding a payment. A Market which a method is restricted to can't be deleted.
+- **Deleting a method removes it entirely** and needs edit access in its owner Store. Pass `force` if other Channels use it.
+- **`migratePaymentMethodOwners()` gives existing methods an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. A method used by several Channels belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. Every other Store gets a copy with the same code, handler, checker, translations and custom fields, and the Channel's assignment moves to the copy. Many-to-many custom field relations, and relations of custom entities to the original, are not copied. The result lists the copies: check them.
+- **Until a method has an owner** it is offered wherever it is assigned, only a global admin can update or delete it, and a startup warning names it.
 
 ## Plugin entities scoped to Stores
 

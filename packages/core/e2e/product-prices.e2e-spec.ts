@@ -30,6 +30,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { inCurrencyMarket } from './utils/currency-market';
 
 // `input` is a list type. GraphQL input coercion accepts a single object where a list is expected.
 const asList = <T>(input: T) => input as unknown as T[];
@@ -129,7 +130,7 @@ describe('Product prices', () => {
                     ],
                 }),
             });
-        }, 'The currency "JPY" is not available in the current Channel'),
+        }, 'The currency "JPY" is not available in the current Store'),
     );
 
     it('updates ProductVariant with multiple prices', async () => {
@@ -184,13 +185,13 @@ describe('Product prices', () => {
             expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.USD);
         });
 
-        it('uses query string to select currency', async () => {
+        it('uses the Market header to select currency', async () => {
             const { product } = await adminClient.query(
                 getProductWithVariantsDocument,
                 {
                     id: multiPriceProduct.id,
                 },
-                { currencyCode: 'GBP' },
+                inCurrencyMarket('GBP'),
             );
 
             expect(product?.variants[0]?.price).toEqual(900);
@@ -198,8 +199,18 @@ describe('Product prices', () => {
             expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.GBP);
         });
 
+        it('accepts a currency code in the query string which is the currency of the Market', async () => {
+            const { product } = await adminClient.query(
+                getProductWithVariantsDocument,
+                { id: multiPriceProduct.id },
+                { ...inCurrencyMarket('GBP'), currencyCode: 'GBP' },
+            );
+
+            expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.GBP);
+        });
+
         it(
-            'throws if unrecognised currency code passed in query string',
+            'throws if the currency code in the query string is not the currency of the Market',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(
                     getProductWithVariantsDocument,
@@ -208,7 +219,7 @@ describe('Product prices', () => {
                     },
                     { currencyCode: 'JPY' },
                 );
-            }, 'The currency "JPY" is not available in the current Channel'),
+            }, 'The currency "JPY" was requested, but the Market of the request uses "USD"'),
         );
     });
 
@@ -274,7 +285,7 @@ describe('Product prices', () => {
                     },
                     { currencyCode: 'JPY' },
                 );
-            }, 'The currency "JPY" is not available in the current Channel'),
+            }, 'The currency "JPY" was requested, but the Market of the request uses "USD"'),
         );
 
         it('updating an order line with a new currency updates all lines to that currency', async () => {
@@ -285,7 +296,7 @@ describe('Product prices', () => {
                     orderLineId: activeOrder!.lines[0]?.id,
                     quantity: 2,
                 },
-                { currencyCode: 'GBP' },
+                inCurrencyMarket('GBP'),
             );
 
             orderResultGuard.assertSuccess(adjustOrderLine);
@@ -304,7 +315,7 @@ describe('Product prices', () => {
                     productVariantId: 'T_3',
                     quantity: 1,
                 },
-                { currencyCode: 'EUR' },
+                inCurrencyMarket('EUR'),
             );
 
             orderResultGuard.assertSuccess(addItemToOrder);

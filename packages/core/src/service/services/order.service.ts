@@ -171,6 +171,7 @@ import {
     getOrdersFromLines,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
+import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
@@ -186,6 +187,7 @@ import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
+import { StockLocationService } from './stock-location.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -278,6 +280,7 @@ export interface RepriceOrderInput {
 @Instrument()
 export class OrderService implements OnApplicationBootstrap {
     constructor(
+        private stockLocationService: StockLocationService,
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private productVariantService: ProductVariantService,
@@ -696,7 +699,7 @@ export class OrderService implements OnApplicationBootstrap {
             billingAddress: {},
             subTotal: 0,
             subTotalWithTax: 0,
-            currencyCode: ctx.currencyCode,
+            currencyCode: ctx.requireCurrencyCode(),
         });
     }
 
@@ -783,17 +786,12 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
 
-        // TODO(v4-channels P3-2): re-reads the Channel by its token for its currencies; check the currency against the order's Market instead.
-        const channel = await this.channelService.getChannelFromToken(ctx.channel.token);
-        if (!channel.availableCurrencyCodes.includes(currencyCode)) {
-            throw new UserInputError('error.currency-not-available', { currencyCode });
-        }
-
         const previousCurrencyCode = order.currencyCode;
 
-        // TODO(v4-channels P3-2): sets the private _currencyCode on a copy by hand; price the order in its own Market and currency instead.
-        const newCurrencyCtx = ctx.copy();
-        (newCurrencyCtx as any)._currencyCode = currencyCode;
+        // A Market has one currency, so the order is priced in a Market of the Store with the new
+        // one. Throws if the Store has none.
+        // TODO(v4-channels P3-2): the order records no Market yet; setOrderMarket replaces this with the order's own Market.
+        const newCurrencyCtx = await this.requestContextService.forCurrency(ctx, currencyCode);
 
         // A line with no price in the new currency cannot keep its price in the old one, so the
         // change fails before anything is written
@@ -822,6 +820,35 @@ export class OrderService implements OnApplicationBootstrap {
         });
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
+    }
+
+    /**
+     * @description
+     * Sets where the customer collects the Order, or clears it with `null`. Stock for the Order
+     * is then allocated from that StockLocation only. It must serve the context's Store, though
+     * it need not be in the list of the Market.
+     *
+     * @since 4.0.0
+     */
+    async setCollectAtStockLocation(
+        ctx: RequestContext,
+        orderId: ID,
+        stockLocationId: ID | null,
+    ): Promise<Order> {
+        const order = await this.getOrderOrThrow(ctx, orderId);
+        if (stockLocationId != null) {
+            const storeIds = await this.stockLocationService.getStoreStockLocationIds(
+                ctx,
+                getStoreIdOfContext(ctx),
+            );
+            if (!storeIds.some(id => idsAreEqual(id, stockLocationId))) {
+                throw new EntityNotFoundError('StockLocation', stockLocationId);
+            }
+        }
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { collectAtStockLocationId: stockLocationId });
+        return assertFound(this.findOne(ctx, order.id));
     }
 
     /**
@@ -1515,9 +1542,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -1540,9 +1567,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -1565,9 +1592,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -1590,9 +1617,9 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
 
@@ -2963,9 +2990,9 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
         // The tax Zone can depend on the Customer, as for a B2B reverse charge
-        // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
+        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, fullOrder, { reason: 'cart', changedLines: fullOrder.lines });
     }
 
