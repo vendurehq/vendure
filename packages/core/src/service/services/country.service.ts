@@ -6,6 +6,7 @@ import {
     UpdateCountryInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -149,10 +150,13 @@ export class CountryService {
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
         const repository = this.connection.getRepository(ctx, Channel);
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
+        if (!channels.length) {
+            return;
+        }
         await this.connection.bulkUpdate(
             ctx,
             Channel,
-            { taxCountryCode: previousCode },
+            { id: In(channels.map(channel => channel.id)) },
             { taxCountryCode: code },
         );
         for (const channel of channels) {

@@ -3438,7 +3438,7 @@ export class OrderService implements OnApplicationBootstrap {
             await this.connection.bulkUpdate(
                 ctx,
                 ShippingLine,
-                { id: In(removedShippingLineIds) },
+                { id: In(removedShippingLineIds), order: { id: order.id } },
                 { order: null },
             );
         }
