@@ -6,10 +6,15 @@ import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
+import { sellerPriceListCondition } from '../price-list/store-price-lists';
 
 import {
     ChannelReadinessInput,
@@ -30,6 +35,20 @@ export const missingPrices = defineError<{
     message: ({ channel, marketCode, currencyCode, missing }) =>
         `${missing} product variant(s) in channel "${channel.code}" have no price in ${currencyCode} ` +
         `in market "${marketCode}", so they cannot be bought there.`,
+});
+
+export const sellerListingsMissingPrices = defineError<{
+    channel: Channel;
+    sellerName: string;
+    currencyCode: CurrencyCode;
+    missing: number;
+}>({
+    code: 'store.channel.seller-listings-missing-prices',
+    exit: COMMAND_EXIT_CODES.failed,
+    message: ({ channel, sellerName, currencyCode, missing }) =>
+        `${missing} approved listing(s) of seller "${sellerName}" in channel "${channel.code}" have no ` +
+        `price in ${currencyCode} in the seller's price lists, so their offers may not be purchasable ` +
+        `in that currency.`,
 });
 
 export const noMarkets = defineError<{ channel: Channel }>({
@@ -56,7 +75,11 @@ export const RISING_PRICE_SAMPLE = 500;
 
 /**
  * Every variant which the Store lists has a catalog price in each of its Markets, in every currency
- * of the Channel, and no price rises with quantity.
+ * of the Channel, and no price rises with quantity: an error for a missing price, as the shop's own
+ * offer can't be bought. And every `APPROVED` Listing of a Seller in the Store has a price in each
+ * currency in the Seller's lists: a warning for each Seller, as the shop's offer, or another
+ * Seller's, may still sell the variant. The Markets, validity and buyer targets of the Seller's
+ * lists are not checked.
  *
  * Cost, per currency: one count query per Market for the missing prices, one query for the rises
  * within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE} tiered variants per
@@ -119,6 +142,56 @@ export async function checkPrices(
                 target,
             ),
         );
+    }
+    findings.push(...(await checkSellerListingPrices(ctx, connection, channel, currencies)));
+    return findings;
+}
+
+async function checkSellerListingPrices(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    channel: Channel,
+    currencies: Set<CurrencyCode>,
+): Promise<StoreReadinessFinding[]> {
+    const findings: StoreReadinessFinding[] = [];
+    for (const currencyCode of currencies) {
+        // One query per currency, counting the Listings without a price per Seller
+        const qb = connection.getRepository(ctx, Listing).createQueryBuilder('listing');
+        const priced = qb
+            .subQuery()
+            .select('1')
+            .from(PriceListEntry, 'price')
+            .innerJoin(PriceList, 'priceList', 'priceList.id = price.priceListId')
+            .where('price.productVariantId = listing.productVariantId')
+            .andWhere('price.minQuantity = 1')
+            .andWhere(sellerPriceListCondition(qb, 'priceList', 'listing.sellerId'))
+            .andWhere('priceList.currencyCode = :priceCurrencyCode')
+            .getQuery();
+        // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
+        const rows = await qb
+            .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
+            .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')
+            .where('listing.storeId = :storeId', { storeId: channel.id })
+            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
+            .andWhere('variant.deletedAt IS NULL')
+            .andWhere(`NOT EXISTS ${priced}`, { priceCurrencyCode: currencyCode })
+            .select('seller.id', 'sellerId')
+            .addSelect('seller.name', 'sellerName')
+            .addSelect('COUNT(DISTINCT listing.productVariantId)', 'missing')
+            .groupBy('seller.id')
+            .addGroupBy('seller.name')
+            .orderBy('seller.id', 'ASC')
+            .getRawMany<{ sellerId: string | number; sellerName: string; missing: string | number }>();
+        for (const { sellerName, missing } of rows) {
+            findings.push(
+                toFinding(
+                    sellerListingsMissingPrices,
+                    StoreReadinessSeverity.WARNING,
+                    { channel, sellerName, currencyCode, missing: Number(missing) },
+                    { channelId: channel.id },
+                ),
+            );
+        }
     }
     return findings;
 }
