@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { getFallbackLanguageCodes } from '../../../common/language-fallback';
 import { Translatable } from '../../../common/types/locale-types';
 import { ConfigService } from '../../../config';
 import { VendureEntity } from '../../../entity';
@@ -50,8 +51,7 @@ export class TranslatorService {
     ) {
         return translateDeep(
             translatable,
-            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-            [ctx.languageCode, ctx.channel.defaultLanguageCode, this.configService.defaultLanguageCode],
+            getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode),
             translatableRelations,
         );
     }
