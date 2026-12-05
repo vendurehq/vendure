@@ -1271,7 +1271,8 @@ export class ProductVariantService {
             this.getSaleableStockLevel(ctx, offerVariant, { sellerId }),
         ]);
         // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
-        // no catalog price here means none in the currency of the context
+        // no catalog price here means none in the currency of the context. A buyer price makes the
+        // offer purchasable also without a catalog price: the strategy may price it on its own.
         const reason: NotPurchasableReason | undefined = !buyerPrice
             ? offerVariant.listPrice == null
                 ? 'PRICE_MISSING'
