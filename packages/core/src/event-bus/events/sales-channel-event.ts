@@ -1,11 +1,19 @@
-import { CreateSalesChannelInput, UpdateSalesChannelInput } from '@vendure/common/lib/generated-types';
+import {
+    CreateSalesChannelInput,
+    SalesChannelAssortmentInput,
+    UpdateSalesChannelInput,
+} from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { VendureEntityEvent } from '../vendure-entity-event';
 
-type SalesChannelInputTypes = CreateSalesChannelInput | UpdateSalesChannelInput | ID;
+type SalesChannelInputTypes =
+    | CreateSalesChannelInput
+    | UpdateSalesChannelInput
+    | SalesChannelAssortmentInput
+    | ID;
 
 /**
  * @description

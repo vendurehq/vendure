@@ -131,6 +131,8 @@ export const CacheKey = {
     ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
     VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
+    CatalogGates: 'ChannelEnabledChecker.catalogGates',
+    CatalogGateReasonLoader: 'ChannelEnabledChecker.catalogGateReasonLoader',
     ListedWithoutRowLoader: (entityName: string, storeId: ID) =>
         `ChannelEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>

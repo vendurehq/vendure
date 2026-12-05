@@ -11,7 +11,12 @@ import {
     StockLocationService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createMarket, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createMarket,
+    createSalesChannel,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -293,6 +298,55 @@ describe('StockLocation owners and resolution', () => {
         const empty = await createMarket(adminClient, { code: 'all', currencyCode: CurrencyCode.USD });
         expect((await service.getUsableStockLocationIds(withMarket(decodeId(empty.id)))).sort()).toEqual(
             [defaultLocationId, warehouseId].map(id => decodeId(id)),
+        );
+    });
+
+    it("narrows the locations by the list of the SalesChannel too, within the Market's", async () => {
+        const service = server.app.get(StockLocationService);
+        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const { markets } = await adminClient.query(gql`
+            query {
+                markets {
+                    items {
+                        id
+                        code
+                    }
+                }
+            }
+        `);
+        const marketOf = (code: string) =>
+            decodeId(markets.items.find((m: { code: string }) => m.code === code).id);
+        const [pickup, all] = [marketOf('pickup'), marketOf('all')];
+        const till = await createSalesChannel(adminClient, {
+            code: 'till',
+            stockLocationIds: [defaultLocationId],
+        });
+        const at = (marketId: string | number, salesChannelId: string) =>
+            ({
+                channelId: ctx.channelId,
+                store: ctx.store,
+                market: { id: marketId },
+                salesChannel: { id: decodeId(salesChannelId) },
+                channel: ctx.channel,
+            }) as any;
+        expect(await service.getUsableStockLocationIds(at(all, till.id))).toEqual([
+            decodeId(defaultLocationId),
+        ]);
+        // The Market's list and the SalesChannel's have no location in common
+        expect(await service.getUsableStockLocationIds(at(pickup, till.id))).toEqual([]);
+        await expect(
+            createSalesChannel(adminClient, { code: 'nowhere', stockLocationIds: ['T_999'] }),
+        ).rejects.toThrow('No StockLocation with the id');
+        // Shop API requests in a Store with one SalesChannel need no token
+        await adminClient.query(
+            gql`
+                mutation ($id: ID!) {
+                    deleteSalesChannel(id: $id) {
+                        result
+                    }
+                }
+            `,
+            { id: till.id },
         );
     });
 
