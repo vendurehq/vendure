@@ -39,7 +39,7 @@ describe('ChannelEnabledChecker', () => {
         const variant = new ProductVariant({ id: 'v1', enabled: true });
         carriedCatalogPrices(variant).set(
             catalogPriceScopeKey({ storeId, marketId: 1, currencyCode: CurrencyCode.USD }),
-            priced ? price : null,
+            priced ? { shop: price, sellers: new Map() } : null,
         );
         return variant;
     }
