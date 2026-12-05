@@ -15,7 +15,9 @@
  *   read in Store 5.
  *
  * Each page is one `resolveCatalogPrices()` (or `resolveBuyerPrices()`) call, timed around the
- * service call, which is the query plus building it and mapping its rows. Run with:
+ * service call, which is the query plus building it and mapping its rows. Each catalog page is
+ * timed again as one `resolveCatalogOffers()` call (the `offers` rows), which also finds the
+ * Sellers' Listings of the page. Run with:
  *
  *   DB=postgres bun run bench -- e2e/price-list-resolution.bench.ts
  *
@@ -465,6 +467,12 @@ describe('Price-list resolution bench', () => {
                 record(
                     dataset,
                     await time(page => resolver.resolveCatalogPrices(ctx, page, scope), set.pages),
+                );
+                // The catalog read of the ProductPriceApplicator, which also finds the Sellers'
+                // Listings in the same query: with no Seller Listings it should match the line above
+                record(
+                    `${dataset} offers`,
+                    await time(page => resolver.resolveCatalogOffers(ctx, page, scope), set.pages),
                 );
                 if ('buyerPages' in set) {
                     const targetKeys = [

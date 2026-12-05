@@ -8,7 +8,10 @@ import {
     shareCarriedCatalogPrices,
 } from './carried-catalog-prices';
 
-const price = { price: 100, pricesIncludeTax: null, priceListId: 1, priceListCode: 'base' };
+const price = {
+    shop: { price: 100, pricesIncludeTax: null, priceListId: 1, priceListCode: 'base' },
+    sellers: new Map(),
+};
 const scope = (storeId: number, marketId = 1) => ({
     storeId,
     marketId,

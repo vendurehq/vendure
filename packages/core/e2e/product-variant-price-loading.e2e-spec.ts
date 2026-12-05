@@ -232,7 +232,7 @@ describe('ProductVariant price loading', () => {
             const result = await shopClient.query(getVariantListPricesShopDocument, { id });
             single.set(id, result.product?.variantList.items);
         }
-        const resolvePrices = vi.spyOn(server.app.get(PriceListResolver), 'resolveCatalogPrices');
+        const resolvePrices = vi.spyOn(server.app.get(PriceListResolver), 'resolveCatalogOffers');
         const listVariants = vi.spyOn(server.app.get(ProductVariantService), 'getVariantsByProductId');
 
         const { products } = await shopClient.query(getPageVariantPricesShopDocument, {
@@ -351,7 +351,7 @@ describe('ProductVariant price loading', () => {
     it('addItemToOrder resolves each catalog price once, with no other price query', async () => {
         const [variant, other] = product.variants;
         const resolver = server.app.get(PriceListResolver);
-        const resolveCatalog = vi.spyOn(resolver, 'resolveCatalogPrices');
+        const resolveCatalog = vi.spyOn(resolver, 'resolveCatalogOffers');
         const resolveBuyer = vi.spyOn(resolver, 'resolveBuyerPrices');
         const logQuery = vi.spyOn(server.app.get(TransactionalConnection).rawConnection.logger, 'logQuery');
         const priceQueries = () =>
