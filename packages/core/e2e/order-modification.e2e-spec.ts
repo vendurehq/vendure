@@ -14,14 +14,17 @@ import {
     ConfigService,
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
+    EventBus,
     freeShipping,
     mergeConfig,
     minimumOrderAmount,
     Order,
     OrderItemPriceCalculationStrategy,
     OrderLine,
+    OrderLineEvent,
     orderPercentageDiscount,
     PriceCalculationResult,
+    PriceListEntry,
     productsPercentageDiscount,
     ProductVariant,
     RequestContext,
@@ -604,6 +607,54 @@ describe('Order modification', () => {
 
             expect(modifyOrder.errorCode).toBe(ErrorCode.INSUFFICIENT_STOCK_ERROR);
             await assertOrderIsUnchanged(order!);
+        });
+
+        // A new line that cannot be bought fails the modification before anything is written
+        it('addItems variant that cannot be bought', async () => {
+            const { order } = await adminClient.query(getOrderDocument, { id: orderId });
+            const entries = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceListEntry);
+            const prices = await entries.find({ where: { productVariantId: 10 } });
+            await entries.remove(prices.map(price => entries.create({ ...price })));
+            // A blocking handler runs when the event is published, before the response, so it also
+            // sees an event whose transaction is rolled back later
+            const events: OrderLineEvent[] = [];
+            let recording = true;
+            server.app.get(EventBus).registerBlockingEventHandler({
+                event: OrderLineEvent,
+                id: 'modify-order-not-purchasable-recorder',
+                handler: event => {
+                    if (recording) {
+                        events.push(event);
+                    }
+                },
+            });
+            try {
+                const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId,
+                        addItems: [
+                            { productVariantId: 'T_4', quantity: 1 },
+                            { productVariantId: 'T_10', quantity: 1 },
+                        ],
+                    },
+                });
+                orderWithModificationsGuard.assertErrorResult(modifyOrder);
+
+                expect(modifyOrder.errorCode).toBe(ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR);
+                expect(events).toEqual([]);
+                await assertOrderIsUnchanged(order!);
+                const { order: withModifications } = await adminClient.query(
+                    getOrderWithModificationsDocument,
+                    { id: orderId },
+                );
+                expect(withModifications!.modifications).toEqual([]);
+            } finally {
+                recording = false;
+                await entries.save(prices);
+            }
         });
 
         it('adjustOrderLines insufficient stock', async () => {

@@ -1,6 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { UnpurchasableVariantError } from '../../../common/error/errors';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -175,6 +176,117 @@ describe('setOrderLinePrices()', () => {
                     [entry(20)],
                 ),
             ).rejects.toThrow(message);
+        });
+    });
+
+    describe('the applied price list', () => {
+        const ctx = () => createRequestContext({ pricesIncludeTax: false });
+        const baseList = { id: 1, code: 'base-usd' };
+        const groupList = { id: 7, code: 'trade' };
+
+        it('records the list of the price, and clears it for a price from no list', async () => {
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: (c, v, cf, o, quantity) =>
+                    quantity === 1
+                        ? { price: 500, priceIncludesTax: false, metadata: { appliedPriceList: baseList } }
+                        : { price: 100, priceIncludesTax: false, metadata: { priceRule: 'quote' } },
+            };
+            const entries = [entry(1), entry(2)];
+            entries[1].line.appliedPriceList = groupList;
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), entries);
+
+            expect(entries.map(({ line }) => line.appliedPriceList)).toEqual([baseList, null]);
+        });
+
+        it('records the list of a quote', async () => {
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => ({ price: 500, priceIncludesTax: false }),
+                calculateLinePrices: () => [
+                    { price: 2470, priceIncludesTax: false, metadata: { appliedPriceList: groupList } },
+                    { price: 2470, priceIncludesTax: false },
+                ],
+            };
+            const entries = [entry(20), entry(20)];
+            entries[1].line.appliedPriceList = baseList;
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), entries);
+
+            expect(entries.map(({ line }) => line.appliedPriceList)).toEqual([groupList, null]);
+        });
+
+        it('keeps the list of a line that keeps its price', async () => {
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => {
+                    throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                },
+            };
+            const existing = entry(1);
+            existing.line.listPrice = 500;
+            existing.line.appliedPriceList = baseList;
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), [{ ...existing, isNewLine: false }]);
+
+            expect(existing.line.appliedPriceList).toEqual(baseList);
+        });
+
+        it('takes the list from the result of the ChangedPriceHandlingStrategy', async () => {
+            const strategy: OrderItemPriceCalculationStrategy = {
+                calculateUnitPrice: () => ({
+                    price: 400,
+                    priceIncludesTax: false,
+                    metadata: { appliedPriceList: groupList },
+                }),
+            };
+            const latest = entry(1);
+            latest.line.initialListPrice = 500;
+            latest.line.appliedPriceList = baseList;
+            const kept = entry(1);
+            kept.line.initialListPrice = 500;
+            kept.line.listPrice = 500;
+            kept.line.appliedPriceList = baseList;
+
+            await setOrderLinePrices(ctx(), strategy, new Order(), [latest], {
+                changedPriceHandling: { handlePriceChange: (c, current) => current },
+            });
+            await setOrderLinePrices(ctx(), strategy, new Order(), [kept], {
+                changedPriceHandling: {
+                    handlePriceChange: (c, current, line) => ({
+                        price: line.listPrice,
+                        priceIncludesTax: line.listPriceIncludesTax,
+                        metadata: { appliedPriceList: line.appliedPriceList },
+                    }),
+                },
+            });
+
+            expect(latest.line.appliedPriceList).toEqual(groupList);
+            expect(kept.line.listPrice).toBe(500);
+            expect(kept.line.appliedPriceList).toEqual(baseList);
+        });
+
+        it('stores only the id and code, and rejects a malformed value', async () => {
+            const withExtra = {
+                calculateUnitPrice: () => ({
+                    price: 500,
+                    priceIncludesTax: false,
+                    metadata: { appliedPriceList: { ...baseList, name: 'Base' } },
+                }),
+            };
+            const malformed = {
+                calculateUnitPrice: () => ({
+                    price: 500,
+                    priceIncludesTax: false,
+                    metadata: { appliedPriceList: 'base-usd' },
+                }),
+            };
+            const line = entry(1);
+
+            await setOrderLinePrices(ctx(), withExtra, new Order(), [line]);
+
+            expect(line.line.appliedPriceList).toEqual(baseList);
+            await expect(setOrderLinePrices(ctx(), malformed, new Order(), [entry(1)])).rejects.toThrow(
+                'must be an object with an id and a code',
+            );
         });
     });
 });

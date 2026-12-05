@@ -1,14 +1,22 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
+    DefaultOrderItemPriceCalculationStrategy,
     mergeConfig,
     Order,
     OrderLine,
     PluginCommonModule,
+    PriceCalculationResult,
+    PriceList,
+    PriceListTarget,
+    ProductVariant,
+    RequestContext,
     TransactionalConnection,
     VendureEntity,
     VendurePlugin,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { Column, DeepPartial, Entity } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,12 +26,19 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { TestCustomFieldWritingPriceStrategy } from './fixtures/test-order-item-price-calculation-strategy';
 import { FragmentOf } from './graphql/graphql-shop';
-import { getProductWithVariantsDocument } from './graphql/shared-definitions';
+import {
+    addCustomersToGroupDocument,
+    createCustomerGroupDocument,
+    getCustomerListDocument,
+    getOrderLinePriceListsDocument,
+    getProductWithVariantsDocument,
+} from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
     adjustOrderLineCustomFieldsDocument,
     orderWithLinesAndItemsFragment,
 } from './graphql/shop-definitions';
+import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
 
 @Entity()
 class TestCompany extends VendureEntity {
@@ -40,6 +55,44 @@ class TestCompany extends VendureEntity {
     entities: [TestCompany],
 })
 class TestCompanyPlugin {}
+
+/**
+ * Prices as {@link TestCustomFieldWritingPriceStrategy} does, or, with `layered`, as an outer layer
+ * over the default strategy, which replaces the price of a gift-wrapped line with 100.
+ */
+class LayeredPriceStrategy extends DefaultOrderItemPriceCalculationStrategy {
+    static layered = false;
+    private custom = new TestCustomFieldWritingPriceStrategy();
+
+    async calculateUnitPrice(
+        ctx: RequestContext,
+        productVariant: ProductVariant,
+        orderLineCustomFields: { [key: string]: any },
+        order: Order,
+        quantity: number,
+    ): Promise<PriceCalculationResult> {
+        if (!LayeredPriceStrategy.layered) {
+            return this.custom.calculateUnitPrice(
+                ctx,
+                productVariant,
+                orderLineCustomFields,
+                order,
+                quantity,
+            );
+        }
+        const inner = await super.calculateUnitPrice(
+            ctx,
+            productVariant,
+            orderLineCustomFields,
+            order,
+            quantity,
+        );
+        // An outer layer that replaces the price without naming a list, so the line records none
+        return orderLineCustomFields.giftWrap
+            ? { price: 100, priceIncludesTax: inner.priceIncludesTax }
+            : inner;
+    }
+}
 
 describe('custom OrderItemPriceCalculationStrategy', () => {
     let variantId: string;
@@ -58,7 +111,7 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
                 ],
             },
             orderOptions: {
-                orderItemPriceCalculationStrategy: new TestCustomFieldWritingPriceStrategy(),
+                orderItemPriceCalculationStrategy: new LayeredPriceStrategy(),
             },
         }),
     );
@@ -193,5 +246,134 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
         const order = await connection.getRepository(Order).findOneOrFail({ where: { id: orderId } });
         expect((order.customFields as any).company?.id).toBe(company.id);
         expect((order.customFields as any).company?.name).toBe('Acme');
+    });
+
+    describe('the applied price list of an OrderLine', () => {
+        const groupListCode = 'line-attribution-trade';
+        let groupListId: string;
+        let customerEmailAddress: string;
+
+        async function linePriceLists(shopOrderId: string) {
+            const { order } = await adminClient.query(getOrderLinePriceListsDocument, { id: shopOrderId });
+            return (order?.lines ?? []).map(line => ({
+                unitPrice: line.unitPrice,
+                list: line.appliedPriceList,
+            }));
+        }
+
+        beforeAll(async () => {
+            LayeredPriceStrategy.layered = true;
+            const dataSource = server.app.get(TransactionalConnection).rawConnection;
+            const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
+                input: { name: 'Trade' },
+            });
+            const { customers } = await adminClient.query(getCustomerListDocument);
+            const customer = customers.items[1];
+            customerEmailAddress = customer.emailAddress;
+            await adminClient.query(addCustomersToGroupDocument, {
+                groupId: createCustomerGroup.id,
+                customerIds: [customer.id],
+            });
+            const list = await savePriceList(dataSource, {
+                code: groupListCode,
+                ownerStoreId: null,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                priority: 10,
+                targets: [
+                    new PriceListTarget({
+                        type: 'customerGroup',
+                        targetId: createCustomerGroup.id.replace('T_', ''),
+                    }),
+                ],
+            });
+            groupListId = `T_${String(list.id)}`;
+            await insertPriceListEntries(dataSource, [
+                { priceListId: list.id, variantId: variantId.replace('T_', ''), price: 777 },
+            ]);
+        });
+
+        afterAll(async () => {
+            LayeredPriceStrategy.layered = false;
+            await shopClient.asAnonymousUser();
+        });
+
+        it('records the list of a catalog price, and no list for a quoted price', async () => {
+            // The populated prices were set in a global context, so they are in the global default list
+            const baseList = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceList)
+                .findOneOrFail({ where: { code: 'default-usd' } });
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderCustomFieldsDocument, {
+                productVariantId: variantId,
+                quantity: 1,
+                customFields: { giftWrap: false },
+            } as any);
+            const { addItemToOrder } = await shopClient.query(addItemToOrderCustomFieldsDocument, {
+                productVariantId: variantId,
+                quantity: 1,
+                customFields: { giftWrap: true },
+            } as any);
+            orderGuard.assertSuccess(addItemToOrder);
+
+            expect(await linePriceLists(addItemToOrder.id)).toEqual([
+                { unitPrice: variantPrice, list: { id: `T_${String(baseList.id)}`, code: baseList.code } },
+                { unitPrice: 100, list: null },
+            ]);
+        });
+
+        it('records the list of a customer group', async () => {
+            // A new session, so that no guest Order is merged into the Customer's
+            await shopClient.asAnonymousUser();
+            await shopClient.asUserWithCredentials(customerEmailAddress, 'test');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderCustomFieldsDocument, {
+                productVariantId: variantId,
+                quantity: 1,
+                customFields: { giftWrap: false },
+            } as any);
+            orderGuard.assertSuccess(addItemToOrder);
+
+            expect(await linePriceLists(addItemToOrder.id)).toEqual([
+                { unitPrice: 777, list: { id: groupListId, code: groupListCode } },
+            ]);
+        });
+
+        it('clears the list when a quote replaces the price of a line', async () => {
+            const { activeOrder } = await shopClient.query(gql`
+                query {
+                    activeOrder {
+                        id
+                        lines {
+                            id
+                        }
+                    }
+                }
+            `);
+            const { adjustOrderLine } = await shopClient.query(adjustOrderLineCustomFieldsDocument, {
+                orderLineId: activeOrder.lines[0].id,
+                quantity: 1,
+                customFields: { giftWrap: true },
+            } as any);
+            orderGuard.assertSuccess(adjustOrderLine);
+
+            expect(await linePriceLists(adjustOrderLine.id)).toEqual([{ unitPrice: 100, list: null }]);
+        });
+
+        it('is not in the Shop API', async () => {
+            await expect(
+                shopClient.query(gql`
+                    query {
+                        activeOrder {
+                            lines {
+                                appliedPriceList {
+                                    id
+                                }
+                            }
+                        }
+                    }
+                `),
+            ).rejects.toThrow('Cannot query field "appliedPriceList" on type "OrderLine"');
+        });
     });
 });

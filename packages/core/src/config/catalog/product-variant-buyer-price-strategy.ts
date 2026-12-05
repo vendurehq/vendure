@@ -106,7 +106,9 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  *
  * The result can carry `metadata`, for example the price rule that applied. An outer layer over the
  * OrderItemPriceCalculationStrategy can read it from the result of `inner`, and a plugin can read it
- * in a field resolver for the `BuyerPrice` GraphQL type.
+ * in a field resolver for the `BuyerPrice` GraphQL type. When the price is for an OrderLine, the line
+ * records `metadata.appliedPriceList`, the {@link PriceList} that the price comes from, as its
+ * `appliedPriceList`. A layer that replaces the price of an inner layer must not pass that key on.
  *
  * ### Performance
  *

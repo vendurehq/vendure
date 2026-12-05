@@ -467,6 +467,7 @@ export function orderPricingFingerprint(
             l.initialListPrice,
             l.quotedLinePrice,
             l.quotedQuantity,
+            l.appliedPriceList ? [String(l.appliedPriceList.id), l.appliedPriceList.code] : null,
             adjustments(l.adjustments),
             taxLines(l.taxLines),
             (l.charges ?? []).map(c => [c.adjustmentSource, c.amount, c.amountWithTax, taxLines(c.taxLines)]),

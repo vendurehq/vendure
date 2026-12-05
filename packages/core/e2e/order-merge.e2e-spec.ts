@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     MergedOrderLine,
@@ -146,7 +146,7 @@ describe('Order merging', () => {
         await server.init({
             initialData,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 14,
+            customerCount: 15,
         });
         await adminClient.asSuperAdmin();
         const result = await adminClient.query(getCustomerListDocument);
@@ -457,6 +457,36 @@ describe('Order merging', () => {
             });
             await adminClient.query(updateChannelDocument, {
                 input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+            });
+        }
+    });
+
+    // An out-of-stock variant is still listed, so its guest line doesn't fail the merge.
+    // addItemsToOrder gives an InsufficientStockError for it, not a VariantNotPurchasableError.
+    it('MergeOrdersStrategy leaves out a guest line that is out of stock', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        try {
+            await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_7', quantity: 1 });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_7', stockOnHand: 0, trackInventory: GlobalFlag.TRUE }],
+            });
+
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[14].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(getActiveOrderWithCustomFieldsDocument);
+            expect(activeOrder?.lines.map(line => line.productVariant.id).sort()).toEqual(['T_1', 'T_4']);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_7', stockOnHand: 100, trackInventory: GlobalFlag.INHERIT }],
             });
         }
     });

@@ -257,6 +257,20 @@ export type PaymentMetadata = {
 
 /**
  * @description
+ * The {@link PriceList} that a price comes from, by its ID and code. An OrderLine keeps it as
+ * `appliedPriceList`, with no foreign key, so a past order keeps the attribution after the list is
+ * deleted.
+ *
+ * @docsCategory Common
+ * @since 4.0.0
+ */
+export interface AppliedPriceList {
+    id: ID;
+    code: string;
+}
+
+/**
+ * @description
  * The result of the price calculation from the {@link ProductVariantPriceCalculationStrategy}, the
  * {@link ProductVariantBuyerPriceStrategy} or the {@link OrderItemPriceCalculationStrategy}.
  *
@@ -267,10 +281,14 @@ export type PriceCalculationResult = {
     priceIncludesTax: boolean;
     /**
      * @description
-     * Optional data about the calculation, for example the price rule that applied. Vendure does not
-     * save it. The {@link DefaultOrderItemPriceCalculationStrategy} returns the metadata of the
-     * {@link ProductVariantBuyerPriceStrategy}, so an outer layer can read it, for example to write it
-     * to the OrderLine custom fields.
+     * Optional data about the calculation, for example the price rule that applied. Vendure saves
+     * only `appliedPriceList`, an {@link AppliedPriceList}: when the result prices an OrderLine, the
+     * line records it as its `appliedPriceList`, and a result without it clears the line's. The
+     * {@link DefaultProductVariantBuyerPriceStrategy} sets it to the list that the price comes from.
+     * The {@link DefaultOrderItemPriceCalculationStrategy} returns the metadata of the
+     * {@link ProductVariantBuyerPriceStrategy}, so an outer layer can read it, for example to write
+     * the rest to the OrderLine custom fields. An outer layer that replaces the price should leave
+     * `appliedPriceList` out, or name its own list.
      *
      * @since 4.0.0
      */
