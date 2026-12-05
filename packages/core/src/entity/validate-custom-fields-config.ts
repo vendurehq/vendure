@@ -5,6 +5,7 @@ import { DataSourceOptions, getMetadataArgsStorage } from 'typeorm';
 import {
     CustomFieldConfig,
     CustomFields,
+    getStoreScopedCustomFields,
     isLocalizedCustomFieldType,
     isStoreScopedCustomField,
 } from '../config/custom-field/custom-field-types';
@@ -324,8 +325,34 @@ export function validateCustomFieldsConfig(
             errors = errors.concat(validateCustomFieldsForEntity(entity, customEntityFields, dbEngine));
         }
     }
+    errors = errors.concat(validateListingCustomFields(customFieldConfig));
     return {
         valid: errors.length === 0,
         errors,
     };
+}
+
+/**
+ * A Listing's own custom fields share the `customFields` embedded of the Listing table with the
+ * ProductVariant's Store-scoped custom fields, which the shop's Listing holds. So their names can't
+ * overlap.
+ */
+function validateListingCustomFields(customFieldConfig: CustomFields): string[] {
+    const listingFields = customFieldConfig.Listing ?? [];
+    if (!listingFields.length) {
+        return [];
+    }
+    const errors: string[] = [];
+    const variantNames = new Set(
+        getStoreScopedCustomFields(customFieldConfig, 'ProductVariant').map(field => field.name),
+    );
+    for (const field of listingFields) {
+        if (variantNames.has(field.name)) {
+            errors.push(
+                `The Listing custom field "${field.name}" has the name of a Store-scoped custom field of ` +
+                    'ProductVariant, whose values the Listing table holds too. Rename one of them',
+            );
+        }
+    }
+    return errors;
 }
