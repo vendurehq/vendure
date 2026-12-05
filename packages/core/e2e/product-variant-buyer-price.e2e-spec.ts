@@ -174,6 +174,19 @@ const getActiveOrderLinesDocument = graphql(
     [orderLinesFragment],
 );
 
+const lineReasonsDocument = graphql(`
+    query ActiveOrderLineReasonsForBuyerPrice {
+        activeOrder {
+            lines {
+                productVariant {
+                    id
+                }
+                notPurchasableReason
+            }
+        }
+    }
+`);
+
 const setCustomerForOrderDocument = graphql(`
     mutation SetGuestCustomerForBuyerPrice($input: CreateCustomerInput!) {
         setCustomerForOrder(input: $input) {
@@ -831,9 +844,10 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
         });
 
-        it('is not merged when a login merges the guest order into the order of the customer', async () => {
+        it('is kept with its reason when a login merges the guest order into the order of the customer', async () => {
             // The login customer has an active order from an earlier test. The guest line without
-            // a price is a new line in that order, so it is not added. The other guest line is merged.
+            // a price for the customer is kept at the guest's price, with its reason, and blocks the
+            // checkout until it is removed. The other guest line is merged at the customer's price.
             const { product } = await shopClient.query(getVariantsDocument, { id: 'T_2' });
             const [withPrice, withoutPrice] = product!.variants;
             noPriceSkusForFixedPriceCustomers.add(withoutPrice.sku);
@@ -851,6 +865,13 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             expect(activeOrder!.lines.map(l => [l.productVariant.id, l.unitPrice])).toEqual([
                 [channelPrices[0].id, FIXED_UNIT_PRICE],
                 [withPrice.id, FIXED_UNIT_PRICE],
+                [withoutPrice.id, withoutPrice.price],
+            ]);
+            const { activeOrder: reasons } = await shopClient.query(lineReasonsDocument);
+            expect(reasons!.lines.map(l => [l.productVariant.id, l.notPurchasableReason])).toEqual([
+                [channelPrices[0].id, null],
+                [withPrice.id, null],
+                [withoutPrice.id, 'PRICE_ON_REQUEST'],
             ]);
         });
     });

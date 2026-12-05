@@ -4,6 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import type { NotPurchasableReason } from '../../common/error/errors';
 import { PricedAdjustment, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     isQuotedLine,
@@ -214,6 +215,16 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+
+    /**
+     * @description
+     * Why the line can't be bought, as found by the last check of the line, or `null` when it can.
+     * It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
 
     // The stored prices. The OrderPricingStrategy sets them and nothing derives them on read.
 

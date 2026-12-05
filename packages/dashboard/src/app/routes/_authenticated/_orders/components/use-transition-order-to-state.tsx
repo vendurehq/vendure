@@ -17,6 +17,25 @@ import { useState } from 'react';
 
 import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.graphql.js';
 
+type TransitionResult = ResultOf<typeof transitionOrderToStateDocument>['transitionOrderToState'];
+
+/**
+ * The error of a transition that did not happen, or undefined when the Order moved. An
+ * OrderLinesNotPurchasableError lists the lines that block it, with the reason of each.
+ */
+function getTransitionError(result: TransitionResult): string | undefined {
+    if (result?.__typename === 'OrderStateTransitionError') {
+        return result.transitionError;
+    }
+    if (result?.__typename === 'OrderLinesNotPurchasableError') {
+        const lines = result.lines
+            .map(line => `line ${line.orderLineId} (variant ${line.productVariantId}): ${line.reason}`)
+            .join('; ');
+        return `${result.message}: ${lines}`;
+    }
+    return undefined;
+}
+
 /**
  * Returns the state the order was in before it entered 'Modifying'.
  * @param orderId The order ID
@@ -51,9 +70,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
                 id: orderId,
                 state,
             });
-            if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                return transitionOrderToState.transitionError;
-            }
+            return getTransitionError(transitionOrderToState);
         }
         return undefined;
     };
@@ -70,8 +87,9 @@ export function useTransitionOrderToState(orderId: string | undefined) {
         const manuallyTransition = useMutation({
             mutationFn: api.mutate(transitionOrderToStateDocument),
             onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
-                if (result.transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                    setTransitionError(result.transitionOrderToState.transitionError);
+                const errorMessage = getTransitionError(result.transitionOrderToState);
+                if (errorMessage) {
+                    setTransitionError(errorMessage);
                 } else {
                     setTransitionError(undefined);
                     setSelectStateOpen(false);
@@ -107,7 +125,13 @@ export function useTransitionOrderToState(orderId: string | undefined) {
                     <DialogDescription>
                         <Trans>Select the next state for the order</Trans>
                     </DialogDescription>
-                    <Select items={Object.fromEntries(props.availableStates.map(state => [state, state]))} value={selectedState} onValueChange={(value) => { if (value != null) setSelectedState(value) }}>
+                    <Select
+                        items={Object.fromEntries(props.availableStates.map(state => [state, state]))}
+                        value={selectedState}
+                        onValueChange={value => {
+                            if (value != null) setSelectedState(value);
+                        }}
+                    >
                         <SelectTrigger>
                             <SelectValue placeholder="Select a state" />
                         </SelectTrigger>

@@ -1476,10 +1476,11 @@ describe('Stock control', () => {
             const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
                 state: 'ArrangingPayment',
             });
-            expect(transitionOrderToState).not.toBeNull();
-            expect((transitionOrderToState as any).transitionError).toBe(
-                'Cannot transition Order to the "ArrangingPayment" state due to insufficient stock of Laptop 13 inch 8GB',
-            );
+            // The line has no saleable stock left, so the check of the Order's lines refuses it
+            expect(transitionOrderToState).toMatchObject({
+                errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                lines: [{ productVariantId: variantId, reason: 'OUT_OF_STOCK' }],
+            });
         });
     });
 
