@@ -212,6 +212,57 @@ export class BillingAddressTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
 
 `AddressBasedTaxZoneStrategy` still picks the Zone from the shipping address, so a billing country with no country rate gets the zone rate of the shipping address's Zone. Override `determineTaxZone()` as well if the Zone should follow the billing address too.
 
+### A Seller's tax origin
+
+In a marketplace, a Seller's goods can be taxed from the Seller's own country. A [Seller](/reference/typescript-api/entities/seller/) has a `countryCode`, its default tax origin, and can have a different origin in each Market, set with `taxOrigins` in the Admin API `createSeller` and `updateSeller` mutations:
+
+```graphql
+mutation {
+    updateSeller(input: { id: "2", countryCode: "AT", taxOrigins: [{ marketId: "3", countryCode: "DE" }] }) {
+        id
+        taxOrigins {
+            market {
+                code
+            }
+            countryCode
+        }
+    }
+}
+```
+
+A `countryCode` of `null` in `taxOrigins` removes the origin of that Market, so that the Seller's own `countryCode` applies there again.
+
+For the order lines of a Seller, and for the prices of a Seller's offers, both methods of the TaxZoneStrategy receive a [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy/#taxorigin) as their last argument: the `sellerId` and the Seller's origin in the Market. The built-in strategies ignore it, so a Seller's lines are taxed like the shop's. A strategy that taxes them from the origin returns its country:
+
+```ts title="src/seller-origin-tax-zone-strategy.ts"
+import {
+    AddressBasedTaxZoneStrategy,
+    defaultTaxCountryCode,
+    Market,
+    Order,
+    RequestContext,
+    TaxOrigin,
+    Zone,
+} from '@vendure/core';
+
+export class SellerOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ) {
+        if (origin?.countryCode) {
+            return origin.countryCode;
+        }
+        return defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+```
+
+The tax country of a Seller's lines is not stored on the Order: `Order.taxCountryCode` is the country of the shop's lines. Whether a Seller's prices include tax comes from the Seller's own price list, as for any [PriceList](/reference/typescript-api/entities/price-list/).
+
 ### Tax amounts from an external system
 
 By default, Vendure derives the tax of an order from the rates of its TaxLines. An external system such as an ERP may calculate the tax with its own rounding, for example rounding a tax of 199.4875 to 199.50 rather than 199.49. If the tax in Vendure must match it exactly, implement `calculateOrderTaxLines()` on your TaxLineCalculationStrategy and return the external system's result for every part of the order:
