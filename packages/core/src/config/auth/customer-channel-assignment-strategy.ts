@@ -68,7 +68,7 @@ export interface CustomerChannelAssignmentStrategy extends InjectableStrategy {
      * Triggered when an authenticated Customer's request targets a different
      * Channel than the one currently active on their session. This doesn't run on the default Channel,
      * if the Customer is already a member of the Channel, or if the Channel is outside the
-     * Customer's identity scope.
+     * Customer's CustomerPool.
      */
     canAssignCustomerToChannel(
         ctx: RequestContext,
