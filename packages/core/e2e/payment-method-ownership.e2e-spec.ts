@@ -355,6 +355,32 @@ describe('PaymentMethod owners and Market restriction', () => {
         }
     });
 
+    it('gives a v3 method in no Channel the default Store, and leaves it unassigned', async () => {
+        const connection = server.app.get(TransactionalConnection);
+        const repository = connection.rawConnection.getRepository(PaymentMethod);
+        const orphan = await repository.save(
+            new PaymentMethod({
+                code: 'no-channel',
+                enabled: true,
+                handler: { code: accountHandler.code, args: [{ name: 'account', value: 'x' }] },
+                channels: [],
+                translations: [],
+            }),
+        );
+        const queryRunner = connection.rawConnection.createQueryRunner();
+        const result = await migratePaymentMethodOwners(queryRunner);
+        await queryRunner.release();
+
+        expect(result).toEqual({ migrated: 1, copies: [] });
+        const migrated = await repository.findOneOrFail({
+            where: { id: orphan.id },
+            relations: { channels: true },
+        });
+        expect(`T_${String(migrated.ownerStoreId)}`).toBe(defaultStoreId);
+        expect(migrated.channels).toEqual([]);
+        await repository.remove(migrated);
+    });
+
     it('refunds with the method of the Order Store, not one with the same code', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const connection = server.app.get(TransactionalConnection);
