@@ -28,6 +28,7 @@ import { PasswordValidationStrategy } from './auth/password-validation-strategy'
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
+import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
@@ -1012,6 +1013,16 @@ export interface CatalogOptions {
      * @since 4.0.0
      */
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
+    /**
+     * @description
+     * Selects the default offer of a ProductVariant among the shop's offer and the offers of the
+     * Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
+     * `ProductVariant.defaultOffer`; the variant's own price stays the shop's.
+     *
+     * @default DefaultOfferSelectionStrategy
+     * @since 4.0.0
+     */
+    offerSelectionStrategy?: OfferSelectionStrategy;
     /**
      * @description
      * Defines how the `ProductVariant.stockLevel` value is obtained. It is usually not desirable

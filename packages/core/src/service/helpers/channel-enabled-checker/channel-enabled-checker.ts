@@ -427,9 +427,10 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Throws unless the shop may assign the Products, or the variants, to a Store. The shop never sells
-     * a Product a Seller owns, so it is not assigned to a Store: that would write a price to the
-     * Store's base list and a shop Listing.
+     * Throws unless the shop may assign the Products, or the variants, to a Channel. The shop never
+     * sells a Product a Seller owns, so it is not assigned to any Channel: that would write a price to
+     * the Store's base list and a shop Listing. A Seller sells in a Store through its Listings, not
+     * through a Channel, so this refuses every Channel, also one which the Seller is linked to.
      */
     async assertNotSellerOwned(
         ctx: RequestContext,
