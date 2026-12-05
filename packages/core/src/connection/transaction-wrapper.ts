@@ -69,6 +69,9 @@ export class TransactionWrapper {
             entityManager?.queryRunner && !entityManager.queryRunner.isReleased
                 ? entityManager.queryRunner
                 : undefined;
+        const transactionApiInput =
+            apiInput ??
+            (inheritedQueryRunner ? this.getRunningTransaction(inheritedQueryRunner)?.apiInput : undefined);
         let queryRunner = inheritedQueryRunner ?? connection.createQueryRunner();
         const effectiveIsolationLevel = this.resolveIsolationLevel(isolationLevel, connection);
         if (mode === 'auto') {
@@ -83,7 +86,7 @@ export class TransactionWrapper {
 
         try {
             const result = await this.runWithRetries(
-                () => this.runAttempt(ctx, queryRunner, apiInput, work),
+                () => this.runAttempt(ctx, queryRunner, transactionApiInput, work),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -143,7 +146,7 @@ export class TransactionWrapper {
         const transaction: RunningTransaction = {
             ctx,
             queryRunner,
-            apiInput: apiInput ?? this.getRunningTransaction(queryRunner)?.apiInput,
+            apiInput,
             workIsRunning: true,
         };
         try {

@@ -244,7 +244,9 @@ export class TransactionalConnection {
      * The rows are loaded without a lock, so a row which another transaction writes between the
      * load and the update can be changed without the interceptors seeing it. A relation which
      * `values` sets always counts as changed. To compare it with the stored value, set its
-     * foreign key column instead, for example `{ shippingLineId: null }`.
+     * foreign key column instead, for example `{ shippingLineId: null }`. A value which is a
+     * function, such as `() => 'count + 1'`, reaches the interceptors as that function, not as the
+     * value the database computes.
      *
      * @example
      * ```ts
@@ -268,10 +270,12 @@ export class TransactionalConnection {
 
     /**
      * @description
-     * Adds `value` to a numeric column of every row of `target` which matches `where`, with one
-     * UPDATE statement which computes the new value in the database, as `Repository.increment()`
-     * does. A negative `value` decrements. It first calls `willUpdate()` of the
+     * Adds `value` to the numeric column at `propertyPath` of every row of `target` which matches
+     * `where`, with one UPDATE statement which computes the new value in the database, as
+     * `Repository.increment()` does. The path can name an embedded column, such as
+     * `customFields.points`. A negative `value` decrements. It first calls `willUpdate()` of the
      * {@link EntityInterceptor}s of `target` for each row, which gets the row with the new value.
+     * A column which is `null` stays `null`.
      * The row is loaded without a lock, so the stored value can differ from that new value when
      * another transaction changes it at the same time.
      *
@@ -281,13 +285,13 @@ export class TransactionalConnection {
         ctx: RequestContext,
         target: ObjectType<T>,
         where: FindOptionsWhere<T>,
-        property: keyof T & string,
+        propertyPath: string,
         value: number,
     ): Promise<UpdateResult> {
         return this.entityInterceptorRunner.bulkIncrement(
             this.getRepositoryWithoutAccessControl(ctx, target),
             where,
-            property,
+            propertyPath,
             value,
         );
     }

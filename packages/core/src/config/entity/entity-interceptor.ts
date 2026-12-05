@@ -59,9 +59,9 @@ export interface EntityInterceptorContext {
 export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends EntityInterceptorContext {
     /**
      * @description
-     * The entity as it is stored in the database before the update. It has every column of the
-     * entity. A relation is only there when the saved entity also has it, and then it only has
-     * the `id` of the related entity.
+     * The entity as it was loaded from the database for the update, without a lock. It has every
+     * column of the entity apart from columns with `select: false`. A relation is only there when
+     * the saved entity also has it, and then it only has the `id` of the related entity.
      */
     before: Partial<T>;
     /**

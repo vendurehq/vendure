@@ -10,6 +10,7 @@ import {
     PriceListTarget,
     Product,
     ProductOption,
+    ProductTranslation,
     RequestContext,
     Session,
     StockLevel,
@@ -26,7 +27,9 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import {
     EntityInterceptorTestPlugin,
+    InterceptedEvent,
     InterceptedNote,
+    InterceptedSubEvent,
 } from './fixtures/test-plugins/entity-interceptor-test-plugin';
 import {
     createTagDocument,
@@ -46,10 +49,11 @@ import {
     getCustomerDocument,
     getOptionGroupDocument,
     getProductSimpleDocument,
+    updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 
-type Intercepted = Tag | InterceptedNote;
+type Intercepted = Tag | InterceptedNote | InterceptedEvent;
 
 interface InterceptorCall {
     interceptor: string;
@@ -61,17 +65,21 @@ interface InterceptorCall {
 }
 
 const calls: InterceptorCall[] = [];
+const noteUpdates: Array<{ value: string; count: number | null; hits: number; changedFields: string[] }> = [];
 
 const FIRST_REJECTION = 'The first interceptor rejects this value. Use another one.';
 const SECOND_REJECTION = 'The second interceptor rejects this value.';
 
 class FirstInterceptor implements EntityInterceptor<Intercepted> {
-    entities = [Tag, InterceptedNote];
+    entities = [Tag, InterceptedNote, InterceptedSubEvent];
 
     willCreate(ctx: RequestContext, entity: Intercepted, { apiInput }: EntityInterceptorContext) {
         this.record('willCreate', entity, apiInput);
         if (entity.value === 'blocked-create') {
             return FIRST_REJECTION;
+        }
+        if (entity.value === 'blocked-without-message') {
+            return '';
         }
     }
 
@@ -81,6 +89,10 @@ class FirstInterceptor implements EntityInterceptor<Intercepted> {
         { apiInput, before, changedFields }: EntityInterceptorUpdateContext<Intercepted>,
     ) {
         this.record('willUpdate', entity, apiInput, { before: { ...before }, changedFields });
+        if (entity instanceof InterceptedNote) {
+            const { value, count, stats } = entity;
+            noteUpdates.push({ value, count, hits: stats.hits, changedFields });
+        }
         if (entity.value === 'blocked-update') {
             return FIRST_REJECTION;
         }
@@ -191,6 +203,18 @@ class PriceListTargetInterceptor implements EntityInterceptor<PriceListTarget> {
     }
 }
 
+const TRANSLATION_REJECTION = 'This translation is locked.';
+
+class ProductTranslationInterceptor implements EntityInterceptor<ProductTranslation> {
+    entities = [ProductTranslation];
+
+    willCreate(ctx: RequestContext, translation: ProductTranslation) {
+        if (translation.name === 'Locked translation') {
+            return TRANSLATION_REJECTION;
+        }
+    }
+}
+
 const TAX_CATEGORY_REJECTION = 'The locked tax category must stay the default.';
 const taxCategoryUpdates: Array<{
     name: string;
@@ -252,6 +276,7 @@ describe('EntityInterceptor', () => {
                     new TaxCategoryInterceptor(),
                     new StockLevelInterceptor(),
                     new PriceListTargetInterceptor(),
+                    new ProductTranslationInterceptor(),
                 ],
             },
         }),
@@ -275,6 +300,7 @@ describe('EntityInterceptor', () => {
         taxCategoryUpdates.length = 0;
         stockLevelUpdates.length = 0;
         deletedPriceListTargets.length = 0;
+        noteUpdates.length = 0;
     });
 
     async function tagValues() {
@@ -416,6 +442,29 @@ describe('EntityInterceptor', () => {
             });
             expect(priceList.targets).toEqual(targets);
         });
+
+        it('rejects a translation which updateProduct adds with the message of the interceptor', async () => {
+            const error = await adminClient
+                .query(updateProductDocument, {
+                    input: {
+                        id: 'T_1',
+                        translations: [
+                            {
+                                languageCode: LanguageCode.de,
+                                name: 'Locked translation',
+                                slug: 'locked-translation',
+                                description: '',
+                            },
+                        ],
+                    },
+                })
+                .catch(e => e);
+
+            expect(error.response.errors[0]).toMatchObject({
+                message: TRANSLATION_REJECTION,
+                extensions: { code: 'USER_INPUT_ERROR' },
+            });
+        });
     });
 
     describe('plugin entity', () => {
@@ -467,6 +516,30 @@ describe('EntityInterceptor', () => {
                     },
                 },
             ]);
+        });
+
+        it('rejects a create when the interceptor returns an empty message', async () => {
+            await expect(createNotes(['blocked-without-message'])).rejects.toThrow();
+
+            expect(await noteValues()).not.toContain('blocked-without-message');
+        });
+
+        it('calls willUpdate() for a recover(), which clears deletedAt', async () => {
+            const [note] = await createNotes(['recoverable']);
+            await adminClient.query(softRemoveInterceptedNoteDocument, { id: note.id });
+            calls.length = 0;
+
+            await adminClient.query(recoverInterceptedNoteDocument, { id: note.id });
+
+            expect(calls.map(c => `${c.hook} ${c.value}`)).toEqual(['willUpdate recoverable']);
+            expect(calls[0].update?.changedFields).toEqual(['deletedAt']);
+            expect(await noteValues()).toContain('recoverable');
+        });
+
+        it('runs a subclass interceptor for a subclass row inserted through its parent class', async () => {
+            await adminClient.query(insertInterceptedSubEventThroughParentDocument, { value: 'sub-event' });
+
+            expect(calls.map(c => `${c.hook} ${c.value}`)).toEqual(['willCreate sub-event']);
         });
     });
 
@@ -523,6 +596,44 @@ describe('EntityInterceptor', () => {
             const values = await noteValues();
             expect(values).not.toContain('bulk-deletable');
             expect(values).toContain('protected');
+        });
+
+        it('runs the interceptors of a bulk update and a bulk delete also for soft-deleted rows', async () => {
+            const [, softDeleted] = await createNotes(['soft-deletable', 'soft-deletable']);
+            await adminClient.query(softRemoveInterceptedNoteDocument, { id: softDeleted.id });
+            calls.length = 0;
+
+            await adminClient.query(bulkRenameInterceptedNotesDocument, {
+                from: 'soft-deletable',
+                to: 'soft-renamed',
+            });
+            await adminClient.query(bulkDeleteInterceptedNotesDocument, { value: 'soft-renamed' });
+
+            expect(calls.map(c => `${c.hook} ${c.value}`)).toEqual([
+                'willUpdate soft-renamed',
+                'willUpdate soft-renamed',
+                'willDelete soft-renamed',
+                'willDelete soft-renamed',
+            ]);
+        });
+
+        it('passes willUpdate() the value a bulk increment stores, also for an embedded or NULL column', async () => {
+            await createNotes(['counted']);
+
+            await adminClient.query(incrementInterceptedNotesDocument, {
+                value: 'counted',
+                propertyPath: 'stats.hits',
+                by: 3,
+            });
+            await adminClient.query(incrementInterceptedNotesDocument, {
+                value: 'counted',
+                propertyPath: 'count',
+                by: 5,
+            });
+
+            expect(noteUpdates).toEqual([
+                { value: 'counted', count: null, hits: 3, changedFields: ['stats.hits'] },
+            ]);
         });
 
         it('logs a warning for a repository update which skips the interceptors', async () => {
@@ -608,6 +719,16 @@ describe('EntityInterceptor', () => {
             await adminClient.query(interceptedNoteSavedByQueryDocument, { value: 'from-query' });
 
             const call = calls.find(c => c.value === 'from-query');
+            expect(call?.hook).toBe('willCreate');
+            expect(call?.apiInput).toBeUndefined();
+        });
+
+        it('is undefined for a write in withTransaction() without a RequestContext inside a mutation', async () => {
+            await adminClient.query(createInterceptedNoteInContextFreeTransactionDocument, {
+                value: 'context-free',
+            });
+
+            const call = calls.find(c => c.value === 'context-free');
             expect(call?.hook).toBe('willCreate');
             expect(call?.apiInput).toBeUndefined();
         });
@@ -757,5 +878,41 @@ const priceListTargetsDocument = gql`
                 targetId
             }
         }
+    }
+`;
+
+const softRemoveInterceptedNoteDocument = gql`
+    mutation SoftRemoveInterceptedNote($id: ID!) {
+        softRemoveInterceptedNote(id: $id)
+    }
+`;
+
+const recoverInterceptedNoteDocument = gql`
+    mutation RecoverInterceptedNote($id: ID!) {
+        recoverInterceptedNote(id: $id)
+    }
+`;
+
+const bulkRenameInterceptedNotesDocument = gql`
+    mutation BulkRenameInterceptedNotes($from: String!, $to: String!) {
+        bulkRenameInterceptedNotes(from: $from, to: $to)
+    }
+`;
+
+const incrementInterceptedNotesDocument = gql`
+    mutation IncrementInterceptedNotes($value: String!, $propertyPath: String!, $by: Int!) {
+        incrementInterceptedNotes(value: $value, propertyPath: $propertyPath, by: $by)
+    }
+`;
+
+const createInterceptedNoteInContextFreeTransactionDocument = gql`
+    mutation CreateInterceptedNoteInContextFreeTransaction($value: String!) {
+        createInterceptedNoteInContextFreeTransaction(value: $value)
+    }
+`;
+
+const insertInterceptedSubEventThroughParentDocument = gql`
+    mutation InsertInterceptedSubEventThroughParent($value: String!) {
+        insertInterceptedSubEventThroughParent(value: $value)
     }
 `;

@@ -109,15 +109,19 @@ export class EntityInterceptorRunner {
     async bulkIncrement<T extends ObjectLiteral>(
         repository: Repository<T>,
         where: FindOptionsWhere<T>,
-        property: string,
+        propertyPath: string,
         value: number,
     ): Promise<UpdateResult> {
-        await this.runUpdateHooks(
-            repository,
-            where,
-            before => ({ [property]: Number(before[property as keyof T]) + value }) as DeepPartial<T>,
-        );
-        return this.interceptedBulkWrite.run(true, () => repository.increment(where, property, value));
+        const column = repository.metadata.findColumnWithPropertyPath(propertyPath);
+        if (column) {
+            await this.runUpdateHooks(repository, where, before => {
+                const stored = column.getEntityValue(before);
+                return column.createValueMap(
+                    stored == null ? null : Number(stored) + value,
+                ) as DeepPartial<T>;
+            });
+        }
+        return this.interceptedBulkWrite.run(true, () => repository.increment(where, propertyPath, value));
     }
 
     async bulkDelete<T extends ObjectLiteral>(
@@ -126,7 +130,11 @@ export class EntityInterceptorRunner {
     ): Promise<DeleteResult> {
         const { queryRunner } = repository.manager;
         if (this.isIntercepted(queryRunner, repository.metadata.target)) {
-            for (const row of await repository.find({ where, loadEagerRelations: false })) {
+            for (const row of await repository.find({
+                where,
+                withDeleted: true,
+                loadEagerRelations: false,
+            })) {
                 await this.willDelete(queryRunner, row.constructor, row);
             }
         }
@@ -163,7 +171,7 @@ export class EntityInterceptorRunner {
         if (!this.isIntercepted(manager.queryRunner, repository.metadata.target)) {
             return;
         }
-        for (const before of await repository.find({ where, loadEagerRelations: false })) {
+        for (const before of await repository.find({ where, withDeleted: true, loadEagerRelations: false })) {
             const rowClass = before.constructor as ObjectType<T>;
             const values = getValues(before);
             const changedFields = getChangedFields(manager.connection.getMetadata(rowClass), before, values);
@@ -210,7 +218,7 @@ export class EntityInterceptorRunner {
         );
         for (const interceptor of interceptors) {
             const rejection = await callHook(interceptor, ctx, { apiInput });
-            if (rejection) {
+            if (typeof rejection === 'string') {
                 throw new UserInputError(rejection);
             }
         }

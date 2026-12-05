@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { EntitySubscriberInterface, InsertEvent, RemoveEvent, SoftRemoveEvent, UpdateEvent } from 'typeorm';
+import {
+    EntityMetadata,
+    EntitySubscriberInterface,
+    InsertEvent,
+    ObjectLiteral,
+    RecoverEvent,
+    RemoveEvent,
+    SoftRemoveEvent,
+    UpdateEvent,
+} from 'typeorm';
 
 import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { TransactionalConnection } from './transactional-connection';
@@ -17,7 +26,11 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         if (event.entity === undefined) {
             return;
         }
-        await this.runner.willCreate(event.queryRunner, event.metadata.target, event.entity);
+        await this.runner.willCreate(
+            event.queryRunner,
+            getRowTarget(event.metadata, event.entity),
+            event.entity,
+        );
     }
 
     async beforeUpdate(event: UpdateEvent<any>) {
@@ -59,4 +72,32 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
     async beforeSoftRemove(event: SoftRemoveEvent<any>) {
         await this.beforeRemove(event);
     }
+
+    async beforeRecover(event: RecoverEvent<any>) {
+        const { entity, databaseEntity, queryRunner, metadata, manager } = event;
+        const deleteDateColumn = metadata.deleteDateColumn;
+        // TypeORM passes no entity for restore(), and clears the delete date of the entity only
+        // after this event.
+        if (entity === undefined || databaseEntity === undefined || !deleteDateColumn) {
+            this.runner.warnOfSkippedBulkWrite(queryRunner, metadata.target, 'update');
+            return;
+        }
+        const recovered = manager.merge(metadata.target, manager.create(metadata.target), entity);
+        deleteDateColumn.setEntityValue(recovered, null);
+        await this.runner.willUpdate(queryRunner, metadata.target, recovered, databaseEntity, [
+            deleteDateColumn.propertyPath,
+        ]);
+    }
+}
+
+/**
+ * The class of a row which is inserted through the repository of a parent class with single
+ * table inheritance, which TypeORM only gives as the value of the discriminator column.
+ */
+function getRowTarget(metadata: EntityMetadata, row: ObjectLiteral): EntityMetadata['target'] {
+    const discriminator = metadata.discriminatorColumn?.getEntityValue(row);
+    const child = metadata.childEntityMetadatas.find(
+        ({ discriminatorValue }) => discriminatorValue === discriminator,
+    );
+    return child?.target ?? metadata.target;
 }
