@@ -123,11 +123,12 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         const transition = await this.orderService.transitionToState(txCtx, current.id, 'ArrangingPayment');
         if (isGraphQlErrorResult(transition)) {
             if (
+                transition.__typename === 'OrderStateTransitionError' &&
                 transition.transitionError ===
-                txCtx.translate('message.cannot-transition-to-payment-without-customer', {
-                    fromState: current.state,
-                    toState: 'ArrangingPayment',
-                })
+                    txCtx.translate('message.cannot-transition-to-payment-without-customer', {
+                        fromState: current.state,
+                        toState: 'ArrangingPayment',
+                    })
             ) {
                 throw new UserInputError(
                     'This cart has no customer yet. For a guest checkout call ' +

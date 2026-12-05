@@ -6993,6 +6993,10 @@ msgstr "Bestelregel bijgewerkt"
 msgid "New Payment Method"
 msgstr "Nieuwe betaalmethode"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales channel changed"
+msgstr "Verkoopkanaal gewijzigd"
+
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Dubbele waarde \"{trimmed}\" bestaat al"
