@@ -106,16 +106,14 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
-    // TODO(v4-channels P4-4): tag the Market permissions with the global and Store scopes.
-    new CrudPermissionDefinition('Market'),
+    new CrudPermissionDefinition('Market', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
     // Price lists are owned globally, by a Store or by a Seller
     new CrudPermissionDefinition('PriceList', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
-    // TODO(v4-channels P4-4): tag the SalesChannel permissions with the global and Store scopes.
-    new CrudPermissionDefinition('SalesChannel'),
+    new CrudPermissionDefinition('SalesChannel', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),

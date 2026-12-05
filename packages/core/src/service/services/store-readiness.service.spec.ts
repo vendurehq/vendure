@@ -44,7 +44,7 @@ function build(overrides: Record<string, unknown> = {}) {
         connection: {
             getRepository: () => ({
                 createQueryBuilder: () => queryBuilder,
-                find: () => Promise.resolve([{ id: 1, code: 'main' }]),
+                find: () => Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
             }),
             rawConnection: { hasMetadata: () => false },
         },
