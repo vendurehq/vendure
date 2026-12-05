@@ -46,6 +46,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
+| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal` | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected). |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -83,6 +84,10 @@ export const wishlist = new CrudPermissionDefinition('Wishlist', {
 ```
 
 The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
+
+## Order pricing
+
+Vendure v4 stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. [Order pricing](/developer-guide/migrating-from-v3/order-pricing) is the upgrade guide for it: how to tell if you're affected, a recipe for each replacement of `OrderTaxCalculationStrategy`, code that writes prices, `subTotal` without surcharges, and the backfill of the existing Orders. The sections below list the changed APIs.
 
 ## Order item pricing
 
