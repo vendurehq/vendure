@@ -54,6 +54,7 @@ export class FulltextSearchService {
         input: SearchInput,
         enabledOnly: boolean = false,
     ): Promise<Omit<Omit<SearchResponse, 'facetValues'>, 'collections'>> {
+        // TODO(v4-channels P7-3): the index knows no Market exclusions or SalesChannel assortment, so the search returns variants they hide.
         const items = await this._searchStrategy.getSearchResults(ctx, input, enabledOnly);
         const totalItems = await this._searchStrategy.getTotalCount(ctx, input, enabledOnly);
         await this.eventBus.publish(new SearchEvent(ctx, input));

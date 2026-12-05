@@ -83,6 +83,10 @@ export interface CreateSalesChannelHelperInput {
     defaultMarketId?: string;
     /** Defaults to every Market of the Store */
     allowedMarketIds?: string[];
+    /** Defaults to `ALL_EXCEPT` */
+    assortment?: 'ALL_EXCEPT' | 'ONLY';
+    /** Defaults to all of the Store's */
+    stockLocationIds?: string[];
 }
 
 const CREATE_SALES_CHANNEL = gql`

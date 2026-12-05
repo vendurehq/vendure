@@ -10,6 +10,7 @@ import {
     UpdateStockLocationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -23,6 +24,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { EventBus, StockLocationEvent } from '../../event-bus/index';
@@ -32,6 +34,7 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { getStoreIdOfChannel, getStoreIdOfContext } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -65,34 +68,53 @@ export class StockLocationService {
     /**
      * @description
      * Returns the ids of the StockLocations which serve the request: those which its Store owns
-     * or is assigned to, narrowed by the list of its Market. An empty list narrows nothing.
+     * or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
+     * empty list narrows nothing.
      *
      * @since 4.0.0
      */
     getUsableStockLocationIds(ctx: RequestContext): Promise<ID[]> {
         // TODO(v4-channels P3-2): inside an order, the Market is the order's.
         const marketId = ctx.market?.id;
-        // TODO(v4-channels P3-S): narrow by the list of the SalesChannel too.
+        const salesChannelId = ctx.salesChannel?.id;
         const storeId = getStoreIdOfContext(ctx);
         return this.requestContextCache.get(
             ctx,
-            `StockLocationService.usable:${String(storeId)}:${String(marketId)}`,
+            `StockLocationService.usable:${String(storeId)}:${String(marketId)}:${String(salesChannelId)}`,
             async () => {
-                const ids = await this.getStoreStockLocationIds(ctx, storeId);
-                if (marketId == null) {
-                    return ids;
-                }
-                const listed: StockLocation[] = await this.connection
-                    .getRepository(ctx, Market)
-                    .createQueryBuilder()
-                    .relation(Market, 'stockLocations')
-                    .of(marketId)
-                    .loadMany();
-                return listed.length
-                    ? ids.filter(id => listed.some(location => idsAreEqual(location.id, id)))
-                    : ids;
+                const [ids, marketList, salesChannelList] = await Promise.all([
+                    this.getStoreStockLocationIds(ctx, storeId),
+                    marketId == null ? [] : this.getStockLocationList(ctx, Market, marketId),
+                    salesChannelId == null
+                        ? []
+                        : this.getStockLocationList(ctx, SalesChannel, salesChannelId),
+                ]);
+                return ids.filter(
+                    id =>
+                        isInStockLocationList(marketList, id) && isInStockLocationList(salesChannelList, id),
+                );
             },
         );
+    }
+
+    /**
+     * @description
+     * Returns the stock location list of a Market or SalesChannel, which narrows the locations
+     * that serve it. An empty list narrows nothing.
+     *
+     * @since 4.0.0
+     */
+    getStockLocationList(
+        ctx: RequestContext,
+        owner: typeof Market | typeof SalesChannel,
+        id: ID,
+    ): Promise<StockLocation[]> {
+        return this.connection
+            .getRepository(ctx, owner)
+            .createQueryBuilder()
+            .relation(owner, 'stockLocations')
+            .of(id)
+            .loadMany();
     }
 
     /**
@@ -110,6 +132,24 @@ export class StockLocationService {
             .where('channel.id = :storeId OR stockLocation.ownerStoreId = :storeId', { storeId })
             .getMany();
         return locations.map(location => location.id);
+    }
+
+    /**
+     * @description
+     * Returns references to the given StockLocations, for the stock location list of a Market or
+     * SalesChannel of the Store. Throws EntityNotFoundError for a location which the Store neither
+     * owns nor is assigned to.
+     *
+     * @since 4.0.0
+     */
+    async getStoreStockLocationRefs(ctx: RequestContext, storeId: ID, ids: ID[]): Promise<StockLocation[]> {
+        const uniqueIds = unique(ids.map(String));
+        const storeLocationIds = await this.getStoreStockLocationIds(ctx, storeId);
+        const foreign = uniqueIds.find(id => !storeLocationIds.some(other => idsAreEqual(other, id)));
+        if (foreign) {
+            throw new EntityNotFoundError('StockLocation', foreign);
+        }
+        return uniqueIds.map(id => ({ id }) as StockLocation);
     }
 
     findOne(ctx: RequestContext, stockLocationId: ID): Promise<StockLocation | undefined> {
