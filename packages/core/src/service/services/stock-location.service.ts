@@ -528,14 +528,19 @@ export class StockLocationService {
     /**
      * @description
      * Returns the locations and quantities to use for allocating stock when an OrderLine is created.
-     * This uses the configured {@link StockLocationStrategy}.
+     * This uses the configured {@link StockLocationStrategy}. A line of a {@link Seller}'s offer
+     * draws on the Seller's own locations, and the shop's lines on those which serve the Store.
      */
     async getAllocationLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) {
         const { stockLocationStrategy } = this.configService.catalogOptions;
-        const collectAtStockLocation = await this.getCollectAtStockLocation(ctx, orderLine);
+        // A Seller's line is served from the Seller's own locations, which are not where the Order
+        // of the Store is collected
+        const sellerId = orderLine.sellerId ?? null;
+        const collectAtStockLocation =
+            sellerId == null ? await this.getCollectAtStockLocation(ctx, orderLine) : undefined;
         const usableIds = collectAtStockLocation
             ? [collectAtStockLocation.id]
-            : await this.getUsableStockLocationIds(ctx);
+            : await this.getUsableStockLocationIds(ctx, sellerId);
         const stockLocations = (await this.getAllStockLocations(ctx)).filter(location =>
             usableIds.some(id => idsAreEqual(id, location.id)),
         );

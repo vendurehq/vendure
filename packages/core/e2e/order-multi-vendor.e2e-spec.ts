@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { mergeConfig } from '@vendure/core';
+import { ListingStatus } from '@vendure/common/lib/generated-types';
+import { Channel, mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -25,6 +27,8 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { createListingDocument, setListingStatusDocument } from './utils/marketplace-fixture';
+import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
@@ -32,6 +36,19 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
         maxPrice: number;
     }
 }
+
+const GET_VARIANT_OFFERS = gql`
+    query ($id: ID!) {
+        productVariant(id: $id) {
+            id
+            price
+            offers {
+                sellerId
+                price
+            }
+        }
+    }
+`;
 
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
@@ -48,8 +65,8 @@ describe('Multi-vendor orders', () => {
         }),
     );
 
-    let bobsPartsChannel: { id: string; token: string; variantIds: string[] };
-    let alicesWaresChannel: { id: string; token: string; variantIds: string[] };
+    let bobsPartsChannel: { id: string; token: string; variantIds: string[]; sellerId: string };
+    let alicesWaresChannel: { id: string; token: string; variantIds: string[]; sellerId: string };
     let orderId: string;
 
     type OrderSuccessResult =
@@ -134,15 +151,29 @@ describe('Multi-vendor orders', () => {
         expect(alicesWaresChannel.variantIds).toEqual(['T_22']);
     });
 
+    it("lists the sellers' offers in the default Store", async () => {
+        bobsPartsChannel.sellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: bobsPartsChannel.id,
+            variantIds: bobsPartsChannel.variantIds,
+        });
+        alicesWaresChannel.sellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: alicesWaresChannel.id,
+            variantIds: alicesWaresChannel.variantIds,
+        });
+        expect(bobsPartsChannel.sellerId).not.toBe(alicesWaresChannel.sellerId);
+    });
+
     it('adds items and sets shipping methods', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: bobsPartsChannel.variantIds[0],
             quantity: 1,
+            sellerId: bobsPartsChannel.sellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: alicesWaresChannel.variantIds[0],
             quantity: 1,
+            sellerId: alicesWaresChannel.sellerId,
         });
 
         await shopClient.query(setShippingAddressDocument, {
@@ -202,6 +233,21 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.length).toBe(2);
     });
 
+    it('each seller Order is in the Store and Market of the aggregate, with its Seller', async () => {
+        const { order } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+            id: orderId,
+        });
+
+        expect(order?.sellerOrders?.map(o => [o.storeId, o.marketId, o.sellerId])).toEqual([
+            [order?.storeId, order?.marketId, bobsPartsChannel.sellerId],
+            [order?.storeId, order?.marketId, alicesWaresChannel.sellerId],
+        ]);
+        expect(order?.lines.map(l => l.sellerId)).toEqual([
+            bobsPartsChannel.sellerId,
+            alicesWaresChannel.sellerId,
+        ]);
+    });
+
     it('order lines get split', async () => {
         const { order } = await adminClient.query(getOrderWithSellerOrdersDocument, {
             id: orderId,
@@ -222,5 +268,55 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.[1]?.shippingLines.length).toBe(1);
         expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod?.code).toBe('bobs-parts-shipping');
         expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod?.code).toBe('alices-wares-shipping');
+    });
+
+    // The plugin prices a Seller's offer when a Store approves its Listing, so that the dev server
+    // needs no manual price list setup
+    it("prices a new Seller's approved offer at the shop's price", async () => {
+        const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
+            input: sellerInput({
+                shopName: "Carol's Crafts",
+                seller: {
+                    firstName: 'Carol',
+                    lastName: 'Crafter',
+                    emailAddress: 'carol@carols-crafts.com',
+                    password: 'test',
+                },
+            }),
+        });
+        const channelId = Number((registerNewSeller as { id: string }).id.replace('T_', ''));
+        const channel = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Channel)
+            .findOneOrFail({ where: { id: channelId } });
+        const sellerId = `T_${String(channel.sellerId)}`;
+        const variantId = 'T_3';
+        const { createListing } = await adminClient.query(createListingDocument, {
+            input: { productVariantId: variantId, storeId: 'T_1', sellerId },
+        });
+        await adminClient.query(setListingStatusDocument, {
+            id: createListing.id,
+            status: ListingStatus.APPROVED,
+        });
+
+        // The price is copied once the approval's event is handled
+        type Offers = {
+            productVariant: {
+                price: number;
+                offers: Array<{ sellerId: string | null; price: number | null }>;
+            };
+        };
+        let variant: Offers['productVariant'] | undefined;
+        const deadline = Date.now() + 5000;
+        do {
+            ({ productVariant: variant } = await adminClient.query<Offers>(GET_VARIANT_OFFERS, {
+                id: variantId,
+            }));
+            if (variant.offers.find(o => o.sellerId === sellerId)?.price != null) {
+                break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 50));
+        } while (Date.now() < deadline);
+        expect(variant?.offers.find(o => o.sellerId === sellerId)?.price).toBe(variant?.price);
     });
 });
