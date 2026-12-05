@@ -161,7 +161,7 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         });
         sellerVariantId = assignProductsToChannel[0].variants[0].id;
         sellerId = await listSellerOffers(server, adminClient, {
-            sellerChannelId,
+            seller: { sellerChannelId },
             variantIds: [sellerVariantId],
         });
 
