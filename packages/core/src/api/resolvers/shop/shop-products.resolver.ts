@@ -97,6 +97,7 @@ export class ShopProductsResolver {
                 productVariantId: args.productVariantId,
                 quantity: args.quantity ?? 1,
                 data: args.customFields ?? undefined,
+                sellerId: args.sellerId ?? null,
             },
         ]);
         return result;
@@ -123,6 +124,7 @@ export class ShopProductsResolver {
                 productVariantId: input.productVariantId,
                 quantity: input.quantity ?? 1,
                 data: input.customFields ?? undefined,
+                sellerId: input.sellerId ?? null,
             })),
         );
     }

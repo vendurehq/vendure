@@ -26,7 +26,8 @@ export type PriceListResolverTable =
     | 'priceListTarget'
     | 'priceListEntry'
     | 'productVariant'
-    | 'product';
+    | 'product'
+    | 'listing';
 
 /**
  * @internal
@@ -38,6 +39,17 @@ export interface PriceListResolutionSqlInput {
     quantities: number[];
     /** The number of target keys. Each gets the parameters `targetType<n>` and `targetId<n>`. */
     targetCount: number;
+    /**
+     * Resolves the offer of the Seller in the parameter `sellerId` instead of the shop's: only the
+     * Seller's lists apply, and its base is the Seller's base list (RFC 6.7 rule 1).
+     */
+    seller?: boolean;
+    /**
+     * Also returns a row for each `APPROVED` Listing of a Seller of the variants in the Store, with
+     * `qty` 0, no price, the Listing in `list_id` and the Seller in `seller_id`, so that the catalog query reports the
+     * Sellers' offers without another query. Needs the parameter `approved`.
+     */
+    withSellerListings?: boolean;
 }
 
 /**
@@ -62,7 +74,7 @@ const WHOLE = 100 * PERCENTAGE_DECIMALS;
  * @internal
  */
 export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput): string {
-    const { dialect, names, quantities, targetCount } = input;
+    const { dialect, names, quantities, targetCount, seller = false, withSellerListings = false } = input;
     if (!quantities.length) {
         throw new Error('At least one quantity is needed');
     }
@@ -89,8 +101,13 @@ export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput):
         .map(
             (qty, i) => `
     SELECT ${qty} AS qty, v.${c('productVariant', 'id')} AS variant_id,
-      CASE WHEN p.${c('product', 'ownerStoreId')} IS NULL AND p.${c('product', 'ownerSellerId')} IS NULL
-        THEN 1 ELSE 0 END AS is_global
+      ${
+          seller
+              ? // A Seller's offer has no global base: only its own base list
+                '0'
+              : `CASE WHEN p.${c('product', 'ownerStoreId')} IS NULL AND p.${c('product', 'ownerSellerId')} IS NULL
+        THEN 1 ELSE 0 END`
+      } AS is_global
     FROM ${t('productVariant')} v
     JOIN ${t('product')} p ON p.${c('product', 'id')} = v.${c('productVariant', 'productId')}
     WHERE v.${c('productVariant', 'id')} IN (:...variantIds${i})`,
@@ -112,12 +129,16 @@ pl AS ${mat}(
   SELECT ${l('id')} AS list_id, ${l('code')} AS list_code, ${l('priority')} AS priority,
     ${l('isBase')} AS is_base, ${l('createdAt')} AS created_at, ${l('pricesIncludeTax')} AS pit,
     ${scaled(l('percentageAdjustment'))} AS pct4,
-    CASE WHEN ${l('ownerStoreId')} IS NULL THEN 0 ELSE 1 END AS own
+    ${seller ? '1' : `CASE WHEN ${l('ownerStoreId')} IS NULL THEN 0 ELSE 1 END`} AS own
   FROM ${t('priceList')} l
   WHERE ${l('currencyCode')} = :currencyCode
     AND ${l('enabled')} = :yes
-    AND ${l('ownerSellerId')} IS NULL
-    AND (${l('ownerStoreId')} = :storeId OR ${l('ownerStoreId')} IS NULL)
+    AND ${
+        seller
+            ? `${l('ownerSellerId')} = :sellerId`
+            : `${l('ownerSellerId')} IS NULL
+    AND (${l('ownerStoreId')} = :storeId OR ${l('ownerStoreId')} IS NULL)`
+    }
     AND (${l('validFrom')} IS NULL OR ${l('validFrom')} <= :now)
     AND (${l('validUntil')} IS NULL OR ${l('validUntil')} > :now)
     AND EXISTS (SELECT 1 FROM ${t('priceListTarget')} tg
@@ -178,9 +199,30 @@ cand AS (
   WHERE n.kind = :fixed
     OR (b.price IS NOT NULL AND (n.kind = :percentage OR (n.kind IS NULL AND p.pct4 IS NOT NULL)))
 )
-SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax FROM (
+SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax${
+        withSellerListings ? ', NULL AS seller_id' : ''
+    } FROM (
   SELECT cand.*, ROW_NUMBER() OVER (PARTITION BY qty, variant_id
                                     ORDER BY priority DESC, price, created_at, list_id) AS rn
   FROM cand
-) x WHERE rn = 1`;
+) x WHERE rn = 1${withSellerListings ? sellerListingRows(c, t) : ''}`;
+}
+
+/**
+ * The rows of the Sellers' `APPROVED` Listings of the variants in the Store: `qty` 0, the Listing
+ * in `list_id` and the Seller in `seller_id`, after the price rows.
+ */
+function sellerListingRows(
+    c: (table: PriceListResolverTable, column: string) => string,
+    t: (table: PriceListResolverTable) => string,
+): string {
+    const ls = (column: string) => `ls.${c('listing', column)}`;
+    return `
+UNION ALL
+SELECT 0, ${ls('productVariantId')}, NULL, ${ls('id')}, NULL, NULL, ${ls('sellerId')}
+FROM ${t('listing')} ls
+WHERE ${ls('productVariantId')} IN (:...allVariantIds)
+  AND ${ls('storeId')} = :storeId
+  AND ${ls('sellerId')} IS NOT NULL
+  AND ${ls('status')} = :approved`;
 }

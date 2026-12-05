@@ -6,6 +6,7 @@ import { RequestContextCacheService } from '../../../cache/request-context-cache
 import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
+import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
@@ -24,6 +25,11 @@ import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 import { resolveChannelsOfMember, resolveEnabledInStore } from './store-membership-fields';
+
+/**
+ * The parent object of the GraphQL `Offer` type: an offer with its variant.
+ */
+export type OfferResult = ProductVariantOffer & { productVariant: ProductVariant };
 
 @Resolver('ProductVariant')
 export class ProductVariantEntityResolver {
@@ -53,6 +59,24 @@ export class ProductVariantEntityResolver {
         @Parent() productVariant: ProductVariant,
     ): Promise<number | null> {
         return this.productVariantService.hydratePriceFields(ctx, productVariant, 'price');
+    }
+
+    @ResolveField()
+    async offers(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+    ): Promise<OfferResult[]> {
+        const offers = await this.productVariantService.getOffers(ctx, productVariant);
+        return offers.map(offer => ({ ...offer, productVariant }));
+    }
+
+    @ResolveField()
+    async defaultOffer(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+    ): Promise<OfferResult | undefined> {
+        const offer = await this.productVariantService.getDefaultOffer(ctx, productVariant);
+        return offer && { ...offer, productVariant };
     }
 
     @ResolveField()

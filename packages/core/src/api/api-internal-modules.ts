@@ -79,6 +79,7 @@ import { FulfillmentLineEntityResolver } from './resolvers/entity/fulfillment-li
 import { JobEntityResolver } from './resolvers/entity/job-entity.resolver';
 import { ListingEntityResolver } from './resolvers/entity/listing-entity.resolver';
 import { MarketEntityResolver } from './resolvers/entity/market-entity.resolver';
+import { OfferEntityResolver } from './resolvers/entity/offer-entity.resolver';
 import { OrderAdminEntityResolver, OrderEntityResolver } from './resolvers/entity/order-entity.resolver';
 import { OrderLineEntityResolver } from './resolvers/entity/order-line-entity.resolver';
 import {
@@ -200,6 +201,7 @@ export const entityResolvers = [
     ProductOptionEntityResolver,
     ProductOptionGroupEntityResolver,
     ProductVariantEntityResolver,
+    OfferEntityResolver,
     RefundEntityResolver,
     RefundLineEntityResolver,
     ShippingLineEntityResolver,
