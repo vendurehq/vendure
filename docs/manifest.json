@@ -1902,7 +1902,7 @@
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-09-21T15:40:19+02:00"
+                  "lastModified": "2026-12-05T08:22:13+01:00"
                 },
                 {
                   "title": "OrderableAsset",
@@ -4159,12 +4159,13 @@
                   "title": "Layouts",
                   "slug": "layouts",
                   "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx",
-                  "lastModified": "2026-12-02T09:38:28+01:00"
+                  "lastModified": "2026-12-05T08:22:13+01:00"
                 },
                 {
                   "title": "PreBackfillOrderPricingSnapshot",
                   "slug": "pre-backfill-order-pricing-snapshot",
-                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot.mdx"
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot.mdx",
+                  "lastModified": "2026-12-05T08:22:13+01:00"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
@@ -4173,7 +4174,7 @@
                   "lastModified": "2026-12-02T09:38:28+01:00"
                 }
               ],
-              "lastModified": "2026-12-02T09:38:28+01:00"
+              "lastModified": "2026-12-05T08:22:13+01:00"
             }
           ],
           "lastModified": "2026-12-02T09:38:28+01:00"
