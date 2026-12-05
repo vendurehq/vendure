@@ -3,6 +3,7 @@ import {
     ActiveOrderResult,
     ApplyCouponCodeResult,
     RemoveOrderItemsResult,
+    SetOrderMarketResult,
     SetOrderShippingMethodResult,
     UpdateOrderItemsResult,
 } from '@vendure/common/lib/generated-shop-types';
@@ -18,6 +19,7 @@ import {
     MutationSetCustomerForDraftOrderArgs,
     MutationSetDraftOrderBillingAddressArgs,
     MutationSetDraftOrderCustomFieldsArgs,
+    MutationSetDraftOrderMarketArgs,
     MutationSetDraftOrderShippingAddressArgs,
     MutationSetDraftOrderShippingMethodArgs,
     MutationUnsetDraftOrderBillingAddressArgs,
@@ -36,6 +38,7 @@ import { CustomerService } from '../../../service/services/customer.service';
 import { OrderService } from '../../../service/services/order.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
+import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
 
@@ -165,6 +168,21 @@ export class DraftOrderResolver {
         }
 
         return this.orderService.addCustomerToOrder(ctx, args.orderId, customer);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.CreateOrder)
+    async setDraftOrderMarket(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationSetDraftOrderMarketArgs,
+        @Relations({ entity: Order, omit: ['aggregateOrder', 'sellerOrders'] })
+        relations: RelationPaths<Order>,
+    ): Promise<ErrorResultUnion<SetOrderMarketResult, Order>> {
+        return this.orderService.setOrderMarket(ctx, args.orderId, args.marketId, {
+            removeUnpurchasable: args.removeUnpurchasable ?? false,
+            relations,
+        });
     }
 
     @Transaction()

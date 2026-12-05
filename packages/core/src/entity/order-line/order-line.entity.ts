@@ -501,7 +501,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      *
      * @example
      * ```ts
-     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
      * return -unitPrice * (args.discount / 100);
      * ```
      *

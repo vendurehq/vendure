@@ -3,8 +3,10 @@ import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/c
 import { GraphQLResolveInfo } from 'graphql';
 
 import { assertFound, idsAreEqual } from '../../../common/utils';
+import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
+import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { ApiType } from '../../common/get-api-type';
@@ -115,7 +117,22 @@ export class OrderEntityResolver {
 
 @Resolver('Order')
 export class OrderAdminEntityResolver {
-    constructor(private orderService: OrderService) {}
+    constructor(
+        private orderService: OrderService,
+        private channelService: ChannelService,
+    ) {}
+
+    @ResolveField()
+    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
+        if (order.market) {
+            return order.market;
+        }
+        if (order.marketId == null || order.storeId == null) {
+            return null;
+        }
+        const markets = await this.channelService.getStoreMarkets(ctx, order.storeId);
+        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
+    }
 
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {

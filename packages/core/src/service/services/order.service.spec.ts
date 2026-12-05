@@ -67,6 +67,7 @@ describe('OrderService pricing reasons', () => {
                     runs.push(run);
                 },
             },
+            requestContextService: { forOrderMarket: async (ctx: RequestContext) => ctx },
             applyChangesToShippingLines: async () => undefined,
             getOrderOrThrow: async () => createOrder(),
             findOne: async () => createOrder(),
