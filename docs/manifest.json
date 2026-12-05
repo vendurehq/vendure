@@ -4165,7 +4165,7 @@
                   "title": "PreBackfillOrderPricingSnapshot",
                   "slug": "pre-backfill-order-pricing-snapshot",
                   "file": "docs/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-05T08:22:13+01:00"
+                  "lastModified": "2026-12-05T07:23:20Z"
                 },
                 {
                   "title": "V4UpgradePluginOptions",
