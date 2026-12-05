@@ -1037,8 +1037,16 @@ input PaymentInput {
   languageCode: StringOperators
   sku: StringOperators
   name: StringOperators
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
   price: NumberOperators
   currencyCode: StringOperators
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
   priceWithTax: NumberOperators
   stockLevel: StringOperators
   _and: [ProductVariantFilterParameter!]
@@ -1092,7 +1100,15 @@ input PaymentInput {
   updatedAt: SortOrder
   sku: SortOrder
   name: SortOrder
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
   price: SortOrder
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
   priceWithTax: SortOrder
   stockLevel: SortOrder
 }`}

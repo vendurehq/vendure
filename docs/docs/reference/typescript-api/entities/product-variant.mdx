@@ -20,11 +20,11 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
     @Index()
     @Column()
     sku: string;
-    listPrice: number;
+    listPrice: number | null;
     listPriceIncludesTax: boolean;
     currencyCode: CurrencyCode;
-    price: number
-    priceWithTax: number
+    price: number | null
+    priceWithTax: number | null
     taxRateApplied: TaxRate;
     @Index()
     @ManyToOne(type => Asset, asset => asset.featuredInVariants, { onDelete: 'SET NULL' })
@@ -108,7 +108,7 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 
 ### listPrice
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### listPriceIncludesTax
@@ -123,12 +123,12 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 
 ### price
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### priceWithTax
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### taxRateApplied

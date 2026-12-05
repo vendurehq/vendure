@@ -1292,6 +1292,8 @@ type CustomFields {
   ProductOptionGroup: [CustomFieldConfig!]!
   ProductVariant: [CustomFieldConfig!]!
   ProductVariantPrice: [CustomFieldConfig!]!
+  PriceList: [CustomFieldConfig!]!
+  PriceListEntry: [CustomFieldConfig!]!
   Promotion: [CustomFieldConfig!]!
   Refund: [CustomFieldConfig!]!
   Region: [CustomFieldConfig!]!
@@ -2653,6 +2655,7 @@ type MissingPasswordError {
     OrderLimitError: '/reference/graphql-api/admin/object-types#orderlimiterror',
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
     CouponCodeExpiredError: '/reference/graphql-api/admin/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/admin/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
@@ -2661,7 +2664,7 @@ type MissingPasswordError {
     OrderPricingEstimateError: '/reference/graphql-api/admin/object-types#orderpricingestimateerror',
   }}
 >
-{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError | OrderPricingEstimateError`}
+{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | VariantNotPurchasableError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError | OrderPricingEstimateError`}
 </GraphQLDoc>
 
 <a name="money"></a>
@@ -3669,6 +3672,153 @@ type PaymentStateTransitionError {
 }`}
 </GraphQLDoc>
 
+<a name="pricelist"></a>
+
+## PriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceList"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    PriceListTarget: '/reference/graphql-api/admin/object-types#pricelisttarget',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A list of prices for ProductVariants in one currency. See the PriceList entity.
+
+@since 4.0.0
+"""
+type PriceList {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """The owner of the list. Null for a list owned by a Seller."""
+  owner: Owner
+  name: String!
+  code: String!
+  currencyCode: CurrencyCode!
+  """The Markets the list applies in. Empty means every Market of its currency within its owner's reach."""
+  marketIds: [ID!]!
+  """Whether the amounts include tax. Null means the Market's setting applies."""
+  pricesIncludeTax: Boolean
+  priority: Int!
+  validFrom: DateTime
+  validUntil: DateTime
+  enabled: Boolean!
+  """True for the base list of its owner and currency"""
+  isBase: Boolean!
+  """A percentage applied to the base price of every variant without an entry. A positive number is a discount."""
+  percentageAdjustment: Float
+  targets: [PriceListTarget!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentry"></a>
+
+## PriceListEntry
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntry"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntry {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  priceListId: ID!
+  productVariantId: ID!
+  productVariant: ProductVariant
+  type: PriceListEntryType!
+  """The price of a FIXED_PRICE entry"""
+  price: Money
+  """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
+  percentage: Float
+  minQuantity: Int!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrylist"></a>
+
+## PriceListEntryList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryList"
+  typeLinks={{
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type PriceListEntryList {
+  items: [PriceListEntry!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistlist"></a>
+
+## PriceListList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type PriceListList {
+  items: [PriceList!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="pricelisttarget"></a>
+
+## PriceListTarget
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListTarget"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Who a PriceList is for. \`type\` is \`public\`, \`customerGroup\`, \`customer\` or \`salesChannel\`, and
+\`targetId\` is the id of the targeted entity, or null for \`public\`.
+
+@since 4.0.0
+"""
+type PriceListTarget {
+  type: String!
+  targetId: ID
+}`}
+</GraphQLDoc>
+
 <a name="pricerange"></a>
 
 ## PriceRange
@@ -4011,6 +4161,7 @@ type PriceRange {
     Asset: '/reference/graphql-api/admin/object-types#asset',
     Money: '/reference/graphql-api/admin/object-types#money',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
     TaxRate: '/reference/graphql-api/admin/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/admin/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/admin/object-types#productoption',
@@ -4058,9 +4209,19 @@ type PriceRange {
   name: String!
   featuredAsset: Asset
   assets: [Asset!]!
-  price: Money!
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
+  price: Money
   currencyCode: CurrencyCode!
-  priceWithTax: Money!
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
+  priceWithTax: Money
+  """Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0"""
+  purchasable: PurchasableStatus!
   stockLevel: String!
   taxRateApplied: TaxRate!
   taxCategory: TaxCategory!
@@ -4260,6 +4421,26 @@ type PriceRange {
 {`type ProvinceList {
   items: [Province!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="purchasablestatus"></a>
+
+## PurchasableStatus
+
+<GraphQLDoc
+  type="type"
+  typeName="PurchasableStatus"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0"""
+type PurchasableStatus {
+  isPurchasable: Boolean!
+  """The reason the ProductVariant cannot be bought, or null when it can"""
+  reason: NotPurchasableReason
 }`}
 </GraphQLDoc>
 
@@ -6239,10 +6420,11 @@ type Success {
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
   }}
 >
 {`"""Union type of all possible errors that can occur when adding or removing items from an Order."""
-union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="updateorderitemsresult"></a>
@@ -6259,9 +6441,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
   }}
 >
-{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="updatepromotionresult"></a>
@@ -6324,6 +6507,33 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   lastLogin: DateTime
   authenticationMethods: [AuthenticationMethod!]!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="variantnotpurchasableerror"></a>
+
+## VariantNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="VariantNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""
+Returned when a ProductVariant cannot be bought, for example because it has no price. The \`reason\`
+says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+the Order's currency changes. Since 4.0.0
+"""
+type VariantNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
 }`}
 </GraphQLDoc>
 

@@ -7,11 +7,11 @@ generated: true
 <GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="16" packageName="@vendure/core" since="4.0.0" />
 
 The default [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy). It returns the Channel price of the
-ProductVariant for every buyer and quantity.
+ProductVariant for every buyer and quantity, and no price when the variant has no Channel price.
 
 ```ts title="Signature"
 class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
-    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant) => PriceCalculationResult;
+    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant) => PriceCalculationResult | undefined;
 }
 ```
 * Implements: [`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
@@ -22,7 +22,7 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 
 ### calculateUnitPrice
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined`}   />
 
 
 
@@ -30,7 +30,7 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 </div>
 ## ProductVariantBuyerPriceStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="111" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="119" packageName="@vendure/core" since="4.0.0" />
 
 The ProductVariantBuyerPriceStrategy calculates the unit price of a ProductVariant for a buyer and
 a quantity. By default the [DefaultProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy) is used, which returns the
@@ -59,6 +59,12 @@ ProductVariant that Vendure loads and for the search index, and it gives the `pr
 The ProductVariantBuyerPriceStrategy runs after it, and receives the variant with the Channel price
 in `listPrice`. Use it for a price that depends on the buyer, the quantity or pricing data, for
 example a price per Customer group, quantity tiers, or a base price from an external system.
+
+`listPrice` is `null` when the variant has a price in the Channel, but not in the currency of the
+context. The calculation strategy is not called for it. A strategy that returns a price for such a
+variant makes it purchasable, for example by converting the price from another currency. Otherwise
+its reason is `PRICE_MISSING`. A variant with no price at all in the Channel is not available
+there, and the strategy does not run for it.
 
 ### The buyer
 
@@ -104,10 +110,11 @@ or a custom [TaxLineCalculationStrategy](/reference/typescript-api/tax/tax-line-
 ### No price and metadata
 
 The strategy returns `undefined` when there is no price for this buyer, for example for "price on
-request" or "log in to see prices". The `buyerPrice` query then gives `null`. In the cart,
-`ProductVariantService.calculateBuyerPriceForOrder()` throws a [NoBuyerPriceError](/reference/typescript-api/errors/error-types#nobuyerpriceerror). Then:
+request" or "log in to see prices". The `buyerPrice` query then gives `null`, and the variant's
+`purchasable` field gives the reason `NO_BUYER_PRICE` (`PRICE_ON_REQUEST` in the Shop API). In the cart,
+`ProductVariantService.calculateBuyerPriceForOrder()` throws an [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror). Then:
 
-* A new OrderLine is not added.
+* A new OrderLine is not added: the mutation returns a `VariantNotPurchasableError`.
 * An OrderLine that is already in the Order keeps its current price, for example when the Customer
   of the Order changes, an address is set, the quantity changes, or an administrator modifies a
   placed Order.
@@ -149,13 +156,14 @@ interface ProductVariantBuyerPriceStrategy extends InjectableStrategy {
 
 Returns the price of a single unit, or `undefined` if there is no price for this buyer. The
 `productVariant` has the Channel price and the tax rate applied: `listPrice`,
-`listPriceIncludesTax`, `taxRateApplied` and `currencyCode` are set.
+`listPriceIncludesTax`, `taxRateApplied` and `currencyCode` are set. `listPrice` is `null` when
+the variant has no Channel price.
 
 
 </div>
 ## ProductVariantBuyerPriceArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="134" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="143" packageName="@vendure/core" since="4.0.0" />
 
 The arguments passed to the `calculateUnitPrice` method of the configured
 [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy).
@@ -195,7 +203,7 @@ The buyer that the price is for.
 </div>
 ## Buyer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="167" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="176" packageName="@vendure/core" since="4.0.0" />
 
 The buyer that a [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) calculates the price for. It loads nothing
 until a method is called, and each Customer is loaded once for each request. The

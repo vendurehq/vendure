@@ -4,7 +4,7 @@ generated: true
 ---
 ## InternalServerError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="14" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="15" packageName="@vendure/core" />
 
 This error should be thrown when some unexpected and exceptional case is encountered.
 
@@ -24,7 +24,7 @@ class InternalServerError extends I18nError {
 </div>
 ## UserInputError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="27" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="28" packageName="@vendure/core" />
 
 This error should be thrown when user input is not as expected.
 
@@ -44,7 +44,7 @@ class UserInputError extends I18nError {
 </div>
 ## IllegalOperationError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="41" packageName="@vendure/core" />
 
 This error should be thrown when an operation is attempted which is not allowed.
 
@@ -62,19 +62,34 @@ class IllegalOperationError extends I18nError {
 
 
 </div>
-## NoBuyerPriceError
+## NotPurchasableReason
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
 
-This error is thrown when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) gives no price for the buyer of
-an OrderLine, see `ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price
-is not added. An OrderLine that is already in the Order keeps its current price.
-
-It is an [IllegalOperationError](/reference/typescript-api/errors/error-types#illegaloperationerror), so the GraphQL error code is `ILLEGAL_OPERATION`.
+The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` enum
+gives it. The Shop API gives fewer reasons.
 
 ```ts title="Signature"
-class NoBuyerPriceError extends IllegalOperationError {
-    constructor(productVariantId: ID)
+type NotPurchasableReason = `${AdminNotPurchasableReason}`
+```
+## UnpurchasableVariantError
+
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="75" packageName="@vendure/core" since="4.0.0" />
+
+This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
+when it has no price in the Channel (`PRICE_MISSING`), or when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
+gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see
+`ProductVariantService.calculateBuyerPriceForOrder()`. A new OrderLine with no price is not added.
+An OrderLine that is already in the Order keeps its current price.
+
+The mutations that add items to an Order check this before they write anything, and return a
+`VariantNotPurchasableError` ErrorResult with the reason instead. In the Shop API the reason is
+shortened: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`. Elsewhere, it is an
+[IllegalOperationError](/reference/typescript-api/errors/error-types#illegaloperationerror), so the GraphQL error code is `ILLEGAL_OPERATION`.
+
+```ts title="Signature"
+class UnpurchasableVariantError extends IllegalOperationError {
+    constructor(productVariantId: ID, reason: NotPurchasableReason)
 }
 ```
 * Extends: [`IllegalOperationError`](/reference/typescript-api/errors/error-types#illegaloperationerror)
@@ -88,7 +103,7 @@ class NoBuyerPriceError extends IllegalOperationError {
 </div>
 ## UnauthorizedError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="71" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="91" packageName="@vendure/core" />
 
 This error should be thrown when the user's authentication credentials do not match.
 
@@ -108,7 +123,7 @@ class UnauthorizedError extends I18nError {
 </div>
 ## ForbiddenError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="85" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="105" packageName="@vendure/core" />
 
 This error should be thrown when a user attempts to access a resource which is outside of
 his or her privileges.
@@ -129,7 +144,7 @@ class ForbiddenError extends I18nError {
 </div>
 ## UnverifiedExternalEmailError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="102" packageName="@vendure/core" since="3.7.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="122" packageName="@vendure/core" since="3.7.0" />
 
 This error should be thrown when an external authentication attempt presents an email
 address which already belongs to an existing account, but the external provider has not
@@ -152,7 +167,7 @@ class UnverifiedExternalEmailError extends I18nError {
 </div>
 ## ChannelNotFoundError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="121" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="136" packageName="@vendure/core" />
 
 This error should be thrown when a [Channel](/reference/typescript-api/entities/channel#channel) cannot be found based on the provided
 channel token.
@@ -173,7 +188,7 @@ class ChannelNotFoundError extends I18nError {
 </div>
 ## EntityNotFoundError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="135" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="150" packageName="@vendure/core" />
 
 This error should be thrown when an entity cannot be found in the database, i.e. no entity of
 the given entityName (Product, User etc.) exists with the provided id.

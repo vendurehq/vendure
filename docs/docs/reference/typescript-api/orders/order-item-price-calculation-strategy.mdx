@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderItemPriceCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="78" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="79" packageName="@vendure/core" />
 
 The OrderItemPriceCalculationStrategy defines the listPrice of an OrderLine when adding an item to an Order. By default the
 [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) is used.
@@ -31,9 +31,10 @@ your VendureConfig.
 * when the Customer of an active Order or a draft Order changes, for example with setCustomerForOrder,
   setCustomerForDraftOrder, or a login that gives the guest Order to a Customer (on all order lines)
 
-When the strategy throws a [NoBuyerPriceError](/reference/typescript-api/errors/error-types#nobuyerpriceerror) for an order line that is already in the Order, the line
-keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a new
-order line, the error is thrown.
+When the strategy throws an [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror) for an order line that is already in the Order, the
+line keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a
+new order line, the line is not added: `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder`
+return a `VariantNotPurchasableError` with the reason of the error.
 
 ### OrderItemPriceCalculationStrategy vs Promotions
 Both the OrderItemPriceCalculationStrategy and Promotions can be used to alter the price paid for a product.
@@ -166,7 +167,7 @@ export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStr
 </div>
 ## LinePriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="179" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="180" packageName="@vendure/core" since="4.0.0" />
 
 The price of a whole line, returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`.
 `price` is the line total before any discount. The optional `adjustments` and `charges` are the
@@ -215,7 +216,7 @@ Each `adjustmentSource` must be unique within the line.
 </div>
 ## LinePriceAdjustment
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="210" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="211" packageName="@vendure/core" since="4.0.0" />
 
 A discount in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult).
 
@@ -255,7 +256,7 @@ interface LinePriceAdjustment {
 </div>
 ## LinePriceCharge
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="228" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="229" packageName="@vendure/core" since="4.0.0" />
 
 A charge in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult). Without `taxLines` it is taxed like its line, and its tax
 is part of the line's tax lines. With `taxLines` it is taxed on its own at those rates, such as

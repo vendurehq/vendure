@@ -13,6 +13,7 @@ interface ChannelsToStoresMigrationResult {
     deletedOrphans: DeletedStoreMirrorOrphan[];
     orphaned: StoreMirrorDrift[];
     catalogAssignmentsCopied: { products: number; collections: number };
+    basePriceLists: { created: number; updated: number };
 }
 ```
 
@@ -41,6 +42,11 @@ interface ChannelsToStoresMigrationResult {
 ### catalogAssignmentsCopied
 
 <MemberInfo kind="property" type={`{ products: number; collections: number }`}   />
+
+
+### basePriceLists
+
+<MemberInfo kind="property" type={`{ created: number; updated: number }`}   />
 
 
 

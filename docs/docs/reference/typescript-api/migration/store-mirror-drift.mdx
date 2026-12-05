@@ -2,7 +2,7 @@
 title: "StoreMirrorDrift"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/store-mirror/store-mirror.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-mirror/store-mirror.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
 
 A difference between a Channel and its mirrored Store, Market or SalesChannel.
 
@@ -12,13 +12,14 @@ A difference between a Channel and its mirrored Store, Market or SalesChannel.
 
 ```ts title="Signature"
 interface StoreMirrorDrift {
-    entity: 'Store' | 'Market' | 'SalesChannel';
+    entity: 'Store' | 'Market' | 'SalesChannel' | 'PriceList';
     id: ID;
     code: string;
     kind: 'missing' | 'different' | 'orphaned';
     field?: string;
     expected?: unknown;
     found?: unknown;
+    currencyCode?: string;
 }
 ```
 
@@ -26,7 +27,7 @@ interface StoreMirrorDrift {
 
 ### entity
 
-<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/store#store'>Store</a>' | '<a href='/reference/typescript-api/entities/market#market'>Market</a>' | '<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>'`}   />
+<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/store#store'>Store</a>' | '<a href='/reference/typescript-api/entities/market#market'>Market</a>' | '<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>' | '<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>'`}   />
 
 
 ### id
@@ -57,6 +58,11 @@ interface StoreMirrorDrift {
 ### found
 
 <MemberInfo kind="property" type={`unknown`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`string`}   />
 
 
 

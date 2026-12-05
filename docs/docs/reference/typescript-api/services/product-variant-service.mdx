@@ -2,7 +2,7 @@
 title: "ProductVariantService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="157" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="158" packageName="@vendure/core" />
 
 Contains methods relating to [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) entities.
 
@@ -30,9 +30,10 @@ class ProductVariantService {
     hydratePriceFields(ctx: RequestContext, variant: ProductVariant, priceField: F) => Promise<ProductVariant[F]>;
     calculateBuyerPrice(ctx: RequestContext, variant: ProductVariant, options: BuyerPriceOptions = {}) => Promise<BuyerPriceResult | undefined>;
     calculateBuyerPrices(ctx: RequestContext, inputs: Array<BuyerPriceOptions & { productVariantId: ID }>) => Promise<Array<BuyerPriceResult | undefined>>;
+    getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
     calculateBuyerPriceForOrder(ctx: RequestContext, productVariant: ProductVariant, order: Order, options: BuyerPriceForOrderOptions) => Promise<PriceCalculationResult>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
-    applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order, throwIfNoPriceFound:  = false) => Promise<ProductVariant>;
+    applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
     assignProductVariantsToChannel(ctx: RequestContext, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<ProductVariant>>>;
     removeProductVariantsFromChannel(ctx: RequestContext, input: RemoveProductVariantsFromChannelInput) => Promise<Array<Translated<ProductVariant>>>;
 }
@@ -187,6 +188,23 @@ Calculates the buyer prices of several ProductVariants, as `ProductVariantServic
 strategy once for each input. The result has one item for each input, in the order of the inputs.
 An item is `undefined` if the variant does not exist in the active Channel or is deleted, and for
 the same reasons as in `calculateBuyerPrice()`.
+### getPurchasableStatus
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> } = {}) => Promise<{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }>`}  since="4.0.0"  />
+
+Whether the ProductVariant can be bought in the active Channel and, if not, the first reason
+in this order:
+
+* `NOT_LISTED`: the variant or its Product is not enabled in the active Channel. A variant
+  with no price at all in the Channel counts as not enabled there.
+* `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
+  context, and the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) gives none either.
+* `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
+* `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
+
+The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
+and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
+pricing data, so a line with OrderLine custom fields can still get a price in the cart.
 ### calculateBuyerPriceForOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, options: <a href='/reference/typescript-api/services/buyer-price-for-order-options#buyerpricefororderoptions'>BuyerPriceForOrderOptions</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />
@@ -202,9 +220,10 @@ Buyer of the Customer of the Order, and the OrderLine custom fields as the `data
 receives a copy of the variant and a shallow copy of the custom fields, so the given objects do not
 change. The result includes the `metadata` of the strategy.
 
-If the strategy gives no price for this buyer, this method throws a [NoBuyerPriceError](/reference/typescript-api/errors/error-types#nobuyerpriceerror). Then
-Vendure does not add a new OrderLine, and an OrderLine that is already in the Order keeps its
-current price.
+If the strategy gives no price for this buyer, this method throws an [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror):
+its reason is `PRICE_MISSING` when the variant has a price in the Channel but not in the active
+currency (its `listPrice` is `null`), and `NO_BUYER_PRICE` otherwise. Then Vendure does not add a new OrderLine, and an
+OrderLine that is already in the Order keeps its current price.
 ### preloadChannelPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variants: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]) => Promise<void>`}  since="4.0.0"  />
@@ -214,9 +233,10 @@ variants one after another with `applyChannelPriceAndTax()`, e.g. in a loop whic
 one. See `ProductPriceApplicator.preloadChannelPrices`.
 ### applyChannelPriceAndTax
 
-<MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, throwIfNoPriceFound:  = false) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}   />
+<MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}   />
 
-Populates the `price` field with the price for the specified channel.
+Populates the `price` field with the price for the specified channel. The price fields are
+`null` when the variant has no price, see [ProductPriceApplicator](/reference/typescript-api/service-helpers/product-price-applicator#productpriceapplicator).
 ### assignProductVariantsToChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>>`}   />

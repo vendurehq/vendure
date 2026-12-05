@@ -7,7 +7,7 @@ generated: true
 This helper is used to apply the correct price to a ProductVariant based on the current context
 including active Channel, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
 directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
-always be `0` until you use the `applyChannelPriceAndTax()` method:
+always be `null` until you use the `applyChannelPriceAndTax()` method:
 
 *Example*
 
@@ -32,7 +32,7 @@ export class MyCustomService {
 ```ts title="Signature"
 class ProductPriceApplicator {
     constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, connection: TransactionalConnection)
-    applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order, throwIfNoPriceFound:  = false) => Promise<ProductVariant>;
+    applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
 }
 ```
@@ -41,7 +41,7 @@ class ProductPriceApplicator {
 
 ### applyChannelPriceAndTax
 
-<MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, throwIfNoPriceFound:  = false) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}   />
+<MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}   />
 
 Populates the `price` field with the price for the specified channel. Make sure that
 the ProductVariant being passed in has its `taxCategory` relation joined.
@@ -51,8 +51,10 @@ batched with the other variants priced in the same tick. `ProductVariant.product
 is not an eager relation, so a query which only loads a variant to price it need not request
 it. Rows of other Channels which the variant already carries are kept.
 
-If the `throwIfNoPriceFound` option is set to `true`, then an error will be thrown if no
-price is found for the given Channel.
+When the variant has no price in the Channel and currency of `ctx`, its `listPrice`, `price` and
+`priceWithTax` are `null`, never 0, and the [ProductVariantPriceCalculationStrategy](/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy) is not
+called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
+cart gives a `PRICE_MISSING` [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror).
 ### preloadChannelPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variants: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]) => Promise<void>`}  since="4.0.0"  />
