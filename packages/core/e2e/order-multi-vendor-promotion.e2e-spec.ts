@@ -11,7 +11,6 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { FragmentOf } from './graphql/graphql-shop';
-import { assignProductToChannelDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -193,8 +192,9 @@ describe('Multi-vendor order promotions', () => {
 
     let bobsSellerId: string;
     let alicesSellerId: string;
-    let bobsPartsChannel: { id: string; token: string; variantIds: string[] };
-    let alicesWaresChannel: { id: string; token: string; variantIds: string[] };
+    // The Sellers sell existing variants of the shop's catalog in the default Store
+    const bobsVariantIds = ['T_1', 'T_2', 'T_3', 'T_4'];
+    const alicesVariantIds = ['T_22'];
     let orderId: string;
 
     type OrderSuccessResult =
@@ -231,8 +231,6 @@ describe('Multi-vendor order promotions', () => {
                 },
             }),
         });
-        bobsPartsChannel = result1.registerNewSeller as typeof bobsPartsChannel;
-
         const result2 = await shopClient.query(registerSellerDocument, {
             input: sellerInput({
                 shopName: "Alice's Wares",
@@ -244,26 +242,13 @@ describe('Multi-vendor order promotions', () => {
                 },
             }),
         });
-        alicesWaresChannel = result2.registerNewSeller as typeof alicesWaresChannel;
-    });
-
-    it('assign products to sellers', async () => {
-        const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: bobsPartsChannel.id, productIds: ['T_1'], priceFactor: 1 },
-        });
-        bobsPartsChannel.variantIds = assignProductsToChannel[0].variants.map(v => v.id);
-
-        const { assignProductsToChannel: result2 } = await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: alicesWaresChannel.id, productIds: ['T_11'], priceFactor: 1 },
-        });
-        alicesWaresChannel.variantIds = result2[0].variants.map(v => v.id);
         bobsSellerId = await listSellerOffers(server, adminClient, {
-            sellerChannelId: bobsPartsChannel.id,
-            variantIds: bobsPartsChannel.variantIds,
+            seller: { sellerId: (result1.registerNewSeller as { id: string }).id },
+            variantIds: bobsVariantIds,
         });
         alicesSellerId = await listSellerOffers(server, adminClient, {
-            sellerChannelId: alicesWaresChannel.id,
-            variantIds: alicesWaresChannel.variantIds,
+            seller: { sellerId: (result2.registerNewSeller as { id: string }).id },
+            variantIds: alicesVariantIds,
         });
     });
 
@@ -300,12 +285,12 @@ describe('Multi-vendor order promotions', () => {
     it('adds items from both sellers and sets shipping methods', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
-            productVariantId: bobsPartsChannel.variantIds[0],
+            productVariantId: bobsVariantIds[0],
             quantity: 1,
             sellerId: bobsSellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
-            productVariantId: alicesWaresChannel.variantIds[0],
+            productVariantId: alicesVariantIds[0],
             quantity: 1,
             sellerId: alicesSellerId,
         });
@@ -420,8 +405,8 @@ describe('Multi-vendor order promotions', () => {
             const { customers } = await adminClient.query(GET_CUSTOMER_EMAILS);
             await shopClient.asUserWithCredentials(customers.items[1].emailAddress, 'test');
             for (const [variantId, sellerId] of [
-                [bobsPartsChannel.variantIds[0], bobsSellerId],
-                [alicesWaresChannel.variantIds[0], alicesSellerId],
+                [bobsVariantIds[0], bobsSellerId],
+                [alicesVariantIds[0], alicesSellerId],
             ]) {
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: variantId,
