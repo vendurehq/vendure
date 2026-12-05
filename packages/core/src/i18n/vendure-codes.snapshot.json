@@ -60,6 +60,7 @@
         "core.customer-has-no-user-account",
         "core.database-not-supported-by-default-search-plugin",
         "core.default-channel-not-found",
+        "core.duplicate-coupon-code-error",
         "core.duplicate-entity-error",
         "core.email-address-already-exists-for-administrator",
         "core.email-address-conflict-error",

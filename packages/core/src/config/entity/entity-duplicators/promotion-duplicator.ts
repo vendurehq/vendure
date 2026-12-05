@@ -6,6 +6,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 
 import { isGraphQlErrorResult } from '../../../common/error/error-result';
+import { DuplicateCouponCodeError } from '../../../common/error/generated-graphql-admin-errors';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -16,6 +17,8 @@ import { EntityDuplicator } from '../entity-duplicator';
 let channelAssignmentService: ChannelAssignmentService;
 let connection: TransactionalConnection;
 let promotionService: PromotionService;
+/** How many suffixed coupon codes a copy tries before it gives up */
+const MAX_COUPON_CODE_ATTEMPTS = 20;
 
 /**
  * @description
@@ -69,10 +72,26 @@ export const promotionDuplicator = new EntityDuplicator({
             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Promotion, promotion),
         };
 
-        const duplicatedPromotion = await promotionService.createPromotion(ctx, promotionInput);
-        if (isGraphQlErrorResult(duplicatedPromotion)) {
-            throw new Error(duplicatedPromotion.message);
+        // A coupon code is unique in a Store, so the copy takes the first free one of
+        // "<code>-COPY", "<code>-COPY-2" and so on
+        for (let attempt = 1; ; attempt++) {
+            const couponCode = promotion.couponCode
+                ? `${promotion.couponCode}-COPY${attempt === 1 ? '' : `-${attempt}`}`
+                : promotion.couponCode;
+            const duplicatedPromotion = await promotionService.createPromotion(ctx, {
+                ...promotionInput,
+                couponCode,
+            });
+            if (
+                duplicatedPromotion instanceof DuplicateCouponCodeError &&
+                attempt < MAX_COUPON_CODE_ATTEMPTS
+            ) {
+                continue;
+            }
+            if (isGraphQlErrorResult(duplicatedPromotion)) {
+                throw new Error(duplicatedPromotion.message);
+            }
+            return duplicatedPromotion;
         }
-        return duplicatedPromotion;
     },
 });

@@ -1104,7 +1104,7 @@ export class OrderModifier {
 
         const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
-        const promotions = await this.getPromotionCandidates(ctx, activePromotionsPre);
+        const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
         const shippingMethodSelections = input.shippingMethods ?? input.shippingMethodIds;
         // An empty list is no shipping change, as noChangesSpecified() treats it
         let shippingMethodsSet: SetShippingMethodsResult | undefined;
@@ -1356,12 +1356,17 @@ export class OrderModifier {
     }
 
     /**
-     * The Promotions to re-test a modified Order against: those active in the Channel, plus those
-     * already on the Order. The customer paid with the latter, so one which has been disabled since
-     * still applies as long as its conditions pass. Soft-deleted Promotions are left out.
+     * The Promotions to re-test a modified Order against: those active in the Store and those of the
+     * Sellers of its lines, plus those already on the Order. The customer paid with the latter, so
+     * one which has been disabled since still applies as long as its conditions pass. Soft-deleted
+     * Promotions are left out.
      */
-    private async getPromotionCandidates(ctx: RequestContext, onOrder: Promotion[]): Promise<Promotion[]> {
-        const activeInChannel = await this.promotionService.getActivePromotionsInChannel(ctx);
+    private async getPromotionCandidates(
+        ctx: RequestContext,
+        order: Order,
+        onOrder: Promotion[],
+    ): Promise<Promotion[]> {
+        const activeInChannel = await this.promotionService.getActivePromotionsForOrder(ctx, order);
         const missingIds = onOrder
             .filter(p => !activeInChannel.some(active => idsAreEqual(active.id, p.id)))
             .map(p => p.id);

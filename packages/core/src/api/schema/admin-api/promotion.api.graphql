@@ -12,6 +12,23 @@ extend type Promotion {
     owner: Owner
 }
 
+extend type Adjustment {
+    """
+    Who funds the discount: the Store or Seller which owns its Promotion. Null for an adjustment
+    which is not a Promotion's, and for one recorded before 4.0. Since 4.0.0
+    """
+    funder: Owner
+}
+
+extend type Discount {
+    """
+    Who funds the discount: the Store or Seller which owns its Promotion. A Store's Promotion
+    funds its discounts on the Sellers' lines too. Null for a discount which is not a Promotion's,
+    and for one recorded before 4.0. Since 4.0.0
+    """
+    funder: Owner
+}
+
 type Mutation {
     createPromotion(input: CreatePromotionInput!): CreatePromotionResult!
     updatePromotion(input: UpdatePromotionInput!): UpdatePromotionResult!
@@ -77,5 +94,16 @@ type MissingConditionsError implements ErrorResult {
     message: String!
 }
 
-union CreatePromotionResult = Promotion | MissingConditionsError
-union UpdatePromotionResult = Promotion | MissingConditionsError
+"""
+Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
+Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+in it. Codes which differ only in case are the same. Since 4.0.0
+"""
+type DuplicateCouponCodeError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    couponCode: String!
+}
+
+union CreatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError
+union UpdatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError

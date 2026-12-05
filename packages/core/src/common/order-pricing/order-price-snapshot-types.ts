@@ -1,4 +1,4 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, Owner } from '@vendure/common/lib/generated-types';
 
 /**
  * @description
@@ -39,6 +39,12 @@ export interface PricedAdjustment {
     amount: number;
     amountWithTax: number;
     data?: any;
+    /**
+     * The Store or Seller that funds a Promotion's discount: the owner of the Promotion.
+     *
+     * @since 4.0.0
+     */
+    funder?: Owner;
 }
 
 /**

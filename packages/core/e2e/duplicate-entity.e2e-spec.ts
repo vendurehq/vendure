@@ -953,7 +953,8 @@ describe('Duplicating entities', () => {
 
                 expect(promotion?.startsAt).toBe(testPromotion.startsAt);
                 expect(promotion?.endsAt).toBe(testPromotion.endsAt);
-                expect(promotion?.couponCode).toBe(testPromotion.couponCode);
+                // A coupon code is unique in a Store, so the copy has its own
+                expect(promotion?.couponCode).toBe(`${testPromotion.couponCode}-COPY`);
                 expect(promotion?.perCustomerUsageLimit).toBe(testPromotion.perCustomerUsageLimit);
                 expect(promotion?.usageLimit).toBe(testPromotion.usageLimit);
             });

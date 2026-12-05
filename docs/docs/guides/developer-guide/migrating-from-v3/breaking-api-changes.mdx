@@ -228,6 +228,19 @@ In v3 an `OrderSellerStrategy` decided the seller of each line, after the line w
 
 Search your code for `sellerChannel`, `setOrderLineSellerChannel` and `SplitOrderContents`. The data of existing orders is migrated by `prepareOrderLineSellers` and `migrateOrderLineSellers` (see [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers)).
 
+## Promotions and shipping methods of Sellers
+
+A Promotion or ShippingMethod is owned by a Store or a Seller. A Seller's own Promotions and ShippingMethods apply to the Seller's lines on the Aggregate Order, so the customer sees them at checkout. In v3 a seller Channel's Promotion applied only to the seller Order.
+
+- **A Seller's Promotion tests and discounts only that Seller's lines.** Its conditions and actions get a view of the Order made of those lines, with its own `subTotal` and `shipping`: "€10 off over €50" counts only the Seller's lines, and an order discount is shared over them only. A shipping action discounts only a ShippingLine that ships the Seller's lines alone. It applies only to an Order with a line of the Seller. `Promotion.appliesToLine()` and `Promotion.viewOfOrder()` give the same view to custom code. `PromotionService.getActivePromotionsForOrder()` returns the Store's Promotions and those of the Sellers of the Order's lines; OrderService prices with it.
+- **The seller Orders keep the discounts of the Sellers' Promotions** from the Aggregate Order, as they keep the Store's. No Promotion is applied to a seller Order again.
+- **Each discount records who funds it.** A Promotion's adjustments carry its owner as `funder`, and the Admin API's `Discount.funder` gives it, for example a Store's Promotion on a Seller's line. `PricedAdjustment.funder` carries it through an `OrderPricingStrategy`.
+- **A coupon code is unique in a Store**, case-insensitively: among the Store's own Promotions and those of the Sellers with an approved Listing in it. `createPromotion` and `updatePromotion` return the new `DuplicateCouponCodeError` otherwise, and the Promotion duplicator gives a copy the code `<code>-COPY`. `validateCouponCode` looks up the code among the same Promotions. Two Promotions which shared a code in v3 kept it after the migration; give one of them a new code.
+- **A ShippingMethod ships the lines of its owner.** A Store's method ships the shop's own lines, and also the Sellers' lines when it is `availableToSellers`. A Seller's method ships only that Seller's lines. Its checker and calculator get a view of those lines (`ShippingMethod.viewOfOrder()`), and it is not eligible for an Order with none of them. So a Store's method that shipped every line in v3 is no longer offered for an Order of only Sellers' lines: mark it `availableToSellers` where the marketplace ships the Sellers' goods.
+- **`DefaultShippingLineAssignmentStrategy` assigns a ShippingLine the lines its method ships** (`ShippingMethod.shipsLine()`), which is still every line of an Order without Seller lines.
+- **`ShippingMethodService.getActiveShippingMethods(ctx, sellerIds)`** also returns the methods of the given Sellers, and `findOne()` with `filterOnChannel: true` finds a Seller's method too.
+- **The `ExhaustedPromotions` cache key takes the ids of the Promotions checked.**
+
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.
