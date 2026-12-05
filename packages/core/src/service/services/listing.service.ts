@@ -187,6 +187,27 @@ export class ListingService {
         return getStoreIdsOfSeller(ctx, this.connection, this.requestContextCache, sellerId);
     }
 
+    /**
+     * @description
+     * Whether the Seller's offer of the ProductVariant is on sale in the Store: the Seller's Listing
+     * of the variant there is `APPROVED`. A customer buys that offer by passing the Seller's id when
+     * adding the variant to an Order. Cached for the request.
+     */
+    isSellerOfferListed(
+        ctx: RequestContext,
+        offer: { productVariantId: ID; storeId: ID; sellerId: ID },
+    ): Promise<boolean> {
+        const { productVariantId, storeId, sellerId } = offer;
+        return this.requestContextCache.get(
+            ctx,
+            `ListingService.sellerOffer:${String(productVariantId)}:${String(storeId)}:${String(sellerId)}`,
+            () =>
+                this.connection.getRepository(ctx, Listing).exists({
+                    where: { productVariantId, storeId, sellerId, status: ListingStatus.APPROVED },
+                }),
+        );
+    }
+
     private async publish(
         ctx: RequestContext,
         listing: Listing,

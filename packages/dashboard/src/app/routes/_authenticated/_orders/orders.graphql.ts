@@ -188,9 +188,11 @@ export const orderDetailFragment = graphql(
                 id
                 code
                 seller {
+                    id
                     name
                 }
             }
+            sellerId
             code
             state
             nextStates
@@ -863,6 +865,7 @@ export const sellerOrdersDocument = graphql(`
                 orderPlacedAt
                 currencyCode
                 totalWithTax
+                sellerId
                 channels {
                     id
                     code

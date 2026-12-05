@@ -79,6 +79,7 @@ import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
 import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
+import { ListingService } from './listing.service';
 import { RoleService } from './role.service';
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 import { StockMovementService } from './stock-movement.service';
@@ -146,6 +147,14 @@ export interface BuyerPriceForOrderOptions {
      * own Buyer, for example the Customer of a company for a shared cart.
      */
     buyer?: Buyer;
+    /**
+     * @description
+     * The {@link Seller} of the OrderLine's offer, whose own lists price it. `null` or omitted is the
+     * shop's own offer.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**
@@ -191,6 +200,7 @@ export class ProductVariantService {
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
         private basePriceService: BasePriceService,
+        private listingService: ListingService,
     ) {}
 
     async findAll(
@@ -1183,6 +1193,10 @@ export class ProductVariantService {
      * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
      * * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
      *
+     * With the `sellerId` option, the status is that of the {@link Seller}'s offer: it is listed by the
+     * Seller's approved {@link Listing} in the Store, and its stock is in the Seller's own
+     * StockLocations. Without it, it is the shop's own offer.
+     *
      * The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
      * and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
      * pricing data, so a line with OrderLine custom fields can still get a price in the cart.
@@ -1192,14 +1206,17 @@ export class ProductVariantService {
     async getPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
-        options: { buyer?: Buyer } = {},
+        options: { buyer?: Buyer; sellerId?: ID | null } = {},
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        const sellerId = options.sellerId ?? null;
         if (options.buyer) {
-            return this.findPurchasableStatus(ctx, variant, options.buyer);
+            return this.findPurchasableStatus(ctx, variant, options.buyer, sellerId);
         }
-        // Once for each variant and request, for the default buyer
-        return this.requestCache.get(ctx, `ProductVariantService.purchasable(${variant.id})`, () =>
-            this.findPurchasableStatus(ctx, variant, this.getDefaultBuyer(ctx)),
+        // Once for each variant, offer and request, for the default buyer
+        return this.requestCache.get(
+            ctx,
+            `ProductVariantService.purchasable(${variant.id}:${String(sellerId)})`,
+            () => this.findPurchasableStatus(ctx, variant, this.getDefaultBuyer(ctx), sellerId),
         );
     }
 
@@ -1404,16 +1421,26 @@ export class ProductVariantService {
         ctx: RequestContext,
         variant: ProductVariant,
         buyer: Buyer,
+        sellerId: ID | null,
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
-        if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
+        // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
+        const listed =
+            sellerId == null
+                ? await this.isAvailableInActiveChannel(ctx, variant)
+                : await this.listingService.isSellerOfferListed(ctx, {
+                      productVariantId: variant.id,
+                      storeId: ctx.storeId,
+                      sellerId,
+                  });
+        if (!listed) {
             return notPurchasable('NOT_LISTED');
         }
         const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
         if (gateReason) {
             return notPurchasable(gateReason);
         }
-        return (await this.checkOffer(ctx, variant, null, buyer)).purchasable;
+        return (await this.checkOffer(ctx, variant, sellerId, buyer)).purchasable;
     }
 
     /**
@@ -1446,6 +1473,7 @@ export class ProductVariantService {
             quantity,
             orderLineCustomFields,
             buyer = this.buyerIdentityService.forCustomer(ctx, order.customerId),
+            sellerId = null,
         } = options;
         const { productVariantBuyerPriceStrategy } = this.configService.catalogOptions;
         const result = await productVariantBuyerPriceStrategy.calculateUnitPrice(
@@ -1456,6 +1484,7 @@ export class ProductVariantService {
                 data: { ...orderLineCustomFields },
                 buyer,
                 order,
+                sellerId,
             },
         );
         if (!result) {
@@ -1566,6 +1595,26 @@ export class ProductVariantService {
         order?: Order,
     ): Promise<ProductVariant> {
         return this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx, order);
+    }
+
+    /**
+     * @description
+     * Returns the variant with the price and tax of an offer applied: the {@link Seller}'s offer,
+     * priced from the Seller's own lists, or with a `sellerId` of `null` the shop's own offer, as
+     * `applyChannelPriceAndTax()` gives it. An OrderLine is priced with the offer of its Seller.
+     *
+     * @since 4.0.0
+     */
+    async applyOfferPriceAndTax(
+        variant: ProductVariant,
+        ctx: RequestContext,
+        sellerId: ID | null,
+        order?: Order,
+    ): Promise<ProductVariant> {
+        const shopVariant = await this.applyChannelPriceAndTax(variant, ctx, order);
+        return sellerId == null
+            ? shopVariant
+            : this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId, order);
     }
 
     /**
