@@ -60,6 +60,8 @@ function ShippingMethodDetailPage() {
         pageId,
         queryDocument: shippingMethodDetailDocument,
         createDocument: createShippingMethodDocument,
+        // The form has no owner fields; without one, the server gives the active Store
+        transformCreateInput: values => ({ ...values, owner: undefined }),
         updateDocument: updateShippingMethodDocument,
         transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {

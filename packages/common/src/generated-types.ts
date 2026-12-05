@@ -1222,6 +1222,8 @@ export type CreatePromotionInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   enabled: Scalars['Boolean']['input'];
   endsAt?: InputMaybe<Scalars['DateTime']['input']>;
+  /** The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   perCustomerUsageLimit?: InputMaybe<Scalars['Int']['input']>;
   startsAt?: InputMaybe<Scalars['DateTime']['input']>;
   translations: Array<PromotionTranslationInput>;
@@ -1271,11 +1273,15 @@ export type CreateSellerInput = {
 };
 
 export type CreateShippingMethodInput = {
+  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0 */
+  availableToSellers?: InputMaybe<Scalars['Boolean']['input']>;
   calculator: ConfigurableOperationInput;
   checker: ConfigurableOperationInput;
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   fulfillmentHandler: Scalars['String']['input'];
+  /** The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   translations: Array<ShippingMethodTranslationInput>;
 };
 
@@ -5322,6 +5328,8 @@ export enum OrderType {
 export type Owner = {
   __typename?: 'Owner';
   kind: OwnerKind;
+  /** The id of the owning Seller, when `kind` is `SELLER` */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   /** The id of the owning Store, when `kind` is `STORE` */
   storeId?: Maybe<Scalars['ID']['output']>;
 };
@@ -5334,6 +5342,8 @@ export type Owner = {
  */
 export type OwnerInput = {
   kind: OwnerKind;
+  /** Required when `kind` is `SELLER` */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
   /** Required when `kind` is `STORE` */
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
@@ -5346,6 +5356,8 @@ export type OwnerInput = {
 export enum OwnerKind {
   /** Owned globally: only a global admin may edit it */
   GLOBAL = 'GLOBAL',
+  /** Owned by a Seller: an admin of that Seller, or a global admin, may edit it */
+  SELLER = 'SELLER',
   /** Owned by a Store: an admin of that Store, or a global admin, may edit it */
   STORE = 'STORE'
 }
@@ -6512,6 +6524,8 @@ export type Promotion = Node & {
   endsAt?: Maybe<Scalars['DateTime']['output']>;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The Store or Seller which owns the Promotion. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   perCustomerUsageLimit?: Maybe<Scalars['Int']['output']>;
   startsAt?: Maybe<Scalars['DateTime']['output']>;
   translations: Array<PromotionTranslation>;
@@ -7990,6 +8004,8 @@ export type ShippingLine = {
 
 export type ShippingMethod = Node & {
   __typename?: 'ShippingMethod';
+  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0 */
+  availableToSellers: Scalars['Boolean']['output'];
   calculator: ConfigurableOperation;
   checker: ConfigurableOperation;
   code: Scalars['String']['output'];
@@ -8000,6 +8016,8 @@ export type ShippingMethod = Node & {
   id: Scalars['ID']['output'];
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
+  /** The Store or Seller which owns the ShippingMethod. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   translations: Array<ShippingMethodTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -8007,6 +8025,8 @@ export type ShippingMethod = Node & {
 export type ShippingMethodFilterParameter = {
   _and?: InputMaybe<Array<ShippingMethodFilterParameter>>;
   _or?: InputMaybe<Array<ShippingMethodFilterParameter>>;
+  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0 */
+  availableToSellers?: InputMaybe<BooleanOperators>;
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
   description?: InputMaybe<StringOperators>;
@@ -8982,6 +9002,8 @@ export type UpdatePromotionInput = {
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
   endsAt?: InputMaybe<Scalars['DateTime']['input']>;
   id: Scalars['ID']['input'];
+  /** The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   perCustomerUsageLimit?: InputMaybe<Scalars['Int']['input']>;
   startsAt?: InputMaybe<Scalars['DateTime']['input']>;
   translations?: InputMaybe<Array<PromotionTranslationInput>>;
@@ -9033,12 +9055,16 @@ export type UpdateSellerInput = {
 };
 
 export type UpdateShippingMethodInput = {
+  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0 */
+  availableToSellers?: InputMaybe<Scalars['Boolean']['input']>;
   calculator?: InputMaybe<ConfigurableOperationInput>;
   checker?: InputMaybe<ConfigurableOperationInput>;
   code?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   fulfillmentHandler?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
+  /** The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0 */
+  owner?: InputMaybe<OwnerInput>;
   translations: Array<ShippingMethodTranslationInput>;
 };
 
