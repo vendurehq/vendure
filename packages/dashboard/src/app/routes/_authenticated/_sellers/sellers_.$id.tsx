@@ -47,6 +47,9 @@ function SellerDetailPage() {
         queryDocument: sellerDetailDocument,
         createDocument: createSellerDocument,
         updateDocument: updateSellerDocument,
+        // The page doesn't edit the tax origin. The create form seeds a list input with one blank
+        // entry, which would name no Market, and an empty list leaves the origins unchanged.
+        transformCreateInput: values => ({ ...values, countryCode: undefined, taxOrigins: undefined }),
         transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {
             return {
@@ -54,6 +57,7 @@ function SellerDetailPage() {
                 name: entity.name,
                 translations: entity.translations,
                 customFields: entity.customFields,
+                taxOrigins: [],
             };
         },
         params: { id: params.id },

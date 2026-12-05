@@ -1299,8 +1299,12 @@ export type CreateSalesChannelInput = {
 };
 
 export type CreateSellerInput = {
+  /** Since 4.0.0 */
+  countryCode?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   name: Scalars['String']['input'];
+  /** Since 4.0.0 */
+  taxOrigins?: InputMaybe<Array<SellerTaxOriginInput>>;
   translations?: InputMaybe<Array<SellerTranslationInput>>;
 };
 
@@ -8051,10 +8055,14 @@ export type SearchResultSortParameter = {
 
 export type Seller = Node & {
   __typename?: 'Seller';
+  /** The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0 */
+  countryCode?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
+  /** The Seller's tax origins in single Markets, which override countryCode there. Since 4.0.0 */
+  taxOrigins: Array<SellerTaxOrigin>;
   translations: Array<SellerTranslation>;
   updatedAt: Scalars['DateTime']['output'];
 };
@@ -8062,6 +8070,8 @@ export type Seller = Node & {
 export type SellerFilterParameter = {
   _and?: InputMaybe<Array<SellerFilterParameter>>;
   _or?: InputMaybe<Array<SellerFilterParameter>>;
+  /** The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0 */
+  countryCode?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
   id?: InputMaybe<IdOperators>;
   name?: InputMaybe<StringOperators>;
@@ -8088,10 +8098,35 @@ export type SellerListOptions = {
 };
 
 export type SellerSortParameter = {
+  /** The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0 */
+  countryCode?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
+};
+
+/**
+ * The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
+ * are sold there.
+ *
+ * @since 4.0.0
+ */
+export type SellerTaxOrigin = {
+  __typename?: 'SellerTaxOrigin';
+  countryCode: Scalars['String']['output'];
+  market: Market;
+};
+
+/**
+ * Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
+ * Seller's own countryCode applies there.
+ *
+ * @since 4.0.0
+ */
+export type SellerTaxOriginInput = {
+  countryCode?: InputMaybe<Scalars['String']['input']>;
+  marketId: Scalars['ID']['input'];
 };
 
 /**
@@ -9266,9 +9301,13 @@ export type UpdateScheduledTaskInput = {
 };
 
 export type UpdateSellerInput = {
+  /** Null clears it. Since 4.0.0 */
+  countryCode?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+  /** Sets or removes the tax origins of the given Markets. The others are unchanged. Since 4.0.0 */
+  taxOrigins?: InputMaybe<Array<SellerTaxOriginInput>>;
   translations?: InputMaybe<Array<SellerTranslationInput>>;
 };
 
