@@ -7,7 +7,13 @@ import { roundMoney } from '../round-money';
 import { grossPriceOf, netPriceOf, sumTaxAmounts } from '../tax-utils';
 
 import { priceReadState } from './frozen-price-reads';
-import { ChargeTaxLines, PricedCharge, SnapshotTaxLine, TaxRateLine } from './order-price-snapshot-types';
+import {
+    ChargeTaxLines,
+    isTaxedLikeLine,
+    PricedCharge,
+    SnapshotTaxLine,
+    TaxRateLine,
+} from './order-price-snapshot-types';
 import { cachedPriceValues, memoizedRateTaxLines } from './part-price-cache';
 import {
     orderLinePriceValues,
@@ -76,13 +82,13 @@ export function groupRoundedTax(order: Order, withCharges = true): GroupRoundedT
     const lineParts: Part[] = [];
     for (const line of order.lines ?? []) {
         const lineCharges = withCharges ? priceChargesFromRates(line) : [];
-        const taxedLikeLine = lineCharges.filter(c => !c.taxLines?.length);
+        const taxedLikeLine = lineCharges.filter(isTaxedLikeLine);
         lineParts.push({
             key: line,
             taxLines: line.taxLines ?? [],
             net: lineValues(line, epoch).proratedLinePrice + summate(taxedLikeLine, 'amount'),
         });
-        for (const charge of lineCharges.filter(c => c.taxLines?.length)) {
+        for (const charge of lineCharges.filter(c => !isTaxedLikeLine(c))) {
             const key = {};
             ownTaxCharges.push({ line, key, adjustmentSource: charge.adjustmentSource });
             lineParts.push({ key, taxLines: charge.taxLines ?? [], net: charge.amount });
@@ -222,7 +228,7 @@ export function lineRateTaxLines(order: Order, line: OrderLine): SnapshotTaxLine
 /** The tax of the line's prorated value, with the charges taxed like it, split over its rates. */
 function lineTaxFromRates(line: OrderLine, epoch: number | undefined): SnapshotTaxLine[] {
     const v = lineValues(line, epoch);
-    const taxedLikeLine = priceChargesFromRates(line).filter(c => !c.taxLines?.length);
+    const taxedLikeLine = priceChargesFromRates(line).filter(isTaxedLikeLine);
     const chargeTax = summate(taxedLikeLine, 'amountWithTax') - summate(taxedLikeLine, 'amount');
     return splitTax(line.taxLines, v.proratedLinePriceWithTax - v.proratedLinePrice + chargeTax);
 }
@@ -285,7 +291,8 @@ function sameRates(taxLines: readonly TaxRateLine[], amounts: readonly SnapshotT
 export function priceChargesFromRates(line: OrderLine): PricedCharge[] {
     const gross = !!line.listPriceIncludesTax;
     return (line.charges ?? []).map(charge => {
-        const own = charge.taxLines?.length ? charge.taxLines : undefined;
+        // Without tax lines of its own, a charge is taxed like its line. An empty array is no tax.
+        const own = charge.taxLines;
         const rate = (own ?? line.taxLines ?? []).reduce((total, t) => total + t.taxRate, 0);
         const kept = gross ? charge.amountWithTax : charge.amount;
         const other = roundMoney(gross ? netPriceOf(kept, rate) : grossPriceOf(kept, rate));

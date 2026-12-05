@@ -72,7 +72,7 @@ export interface OrderPriceSnapshot {
 }
 
 export interface OrderPricingViolation {
-    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'intent-surcharge';
+    invariant: 'I1' | 'I2' | 'I3' | 'I4' | 'I5' | 'I6' | 'I7' | 'intent-surcharge' | 'strategy-part';
     part: string;
     message: string;
 }
