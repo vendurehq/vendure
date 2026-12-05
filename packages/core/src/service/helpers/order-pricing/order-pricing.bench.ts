@@ -156,7 +156,11 @@ describe('order pricing run', () => {
                             id: 'T_1',
                             test: () => true,
                             applyQuotes: () => [
-                                { price: 500, priceIncludesTax: ctx.channel.pricesIncludeTax, taxRate: 20 },
+                                {
+                                    price: 500,
+                                    priceIncludesTax: ctx.requireMarket().pricesIncludeTax,
+                                    taxRate: 20,
+                                },
                             ],
                         }),
                     },

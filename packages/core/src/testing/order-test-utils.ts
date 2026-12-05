@@ -228,8 +228,7 @@ export function createOrder(
                 quantity,
                 orderPlacedQuantity: 0,
                 listPrice,
-                // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
-                listPriceIncludesTax: orderConfig.ctx.channel.pricesIncludeTax,
+                listPriceIncludesTax: orderConfig.ctx.requireMarket().pricesIncludeTax,
                 taxLines: [],
                 adjustments: [],
             }),

@@ -25,9 +25,9 @@ import {
     getActiveOrderDocument,
     removeAllOrderLinesDocument,
     removeItemFromOrderDocument,
-    setCurrencyCodeForOrderDocument,
+    setOrderMarketDocument,
 } from './graphql/shop-definitions';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 class Interceptor1 implements OrderInterceptor {
     willAddItemToOrderSpy = vi.fn();
@@ -387,7 +387,7 @@ describe('Order interceptor', () => {
         }
     });
 
-    it('a currency change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
+    it('a Market change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
         await adminClient.query(updateChannelDocument, {
             input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
         });
@@ -405,14 +405,16 @@ describe('Order interceptor', () => {
             events.length = 0;
             interceptor1.willAdjustOrderLineSpy.mockClear();
 
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: CurrencyCode.GBP,
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: currencyMarketCode(CurrencyCode.GBP),
             });
 
-            expect(setCurrencyCodeForOrder).toEqual({
-                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
-                message: 'The ProductVariant cannot be bought: it is not available',
-            });
+            expect(setOrderMarket).toEqual(
+                expect.objectContaining({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    lines: [expect.objectContaining({ productVariantId: 'T_1', reason: 'UNAVAILABLE' })],
+                }),
+            );
             await new Promise(resolve => setTimeout(resolve, 200));
             expect(events).toEqual([]);
             expect(interceptor1.willAdjustOrderLineSpy).not.toHaveBeenCalled();

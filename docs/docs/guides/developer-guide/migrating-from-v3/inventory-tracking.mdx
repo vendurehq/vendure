@@ -1,7 +1,7 @@
 ---
-title: "Inventory Tracking"
-metaTitle: "Vendure v4 Inventory Tracking - Migration Guide"
-metaDescription: "Vendure v4 sets inventory tracking per stock level, per variant and per channel, and the out-of-stock threshold per channel, instead of globally. How the data is migrated, and what to change in plugins and custom stock strategies."
+title: 'Inventory Tracking'
+metaTitle: 'Vendure v4 Inventory Tracking - Migration Guide'
+metaDescription: 'Vendure v4 sets inventory tracking per stock level, per variant and per channel, and the out-of-stock threshold per channel, instead of globally. How the data is migrated, and what to change in plugins and custom stock strategies.'
 order: 8
 ---
 
@@ -10,7 +10,8 @@ import { Callout } from '@vendure-io/docs-provider/components';
 Vendure v4 lets you track inventory for some channels or stock locations and not others, and set a different out-of-stock threshold per channel. The global settings are gone, and the channel decides instead.
 
 <Callout type="warning">
-Upgrade with `synchronize: false` and run the data migrations from your v4 migration. Vendure v4 refuses to start until they have run.
+    Upgrade with `synchronize: false` and run the data migrations from your v4 migration. Vendure v4 refuses
+    to start until they have run.
 </Callout>
 
 ## What changes
@@ -69,7 +70,12 @@ Until the values have been copied, Vendure v4 refuses to start. Otherwise each C
 ### During a rolling deployment
 
 <Callout type="warning">
-Stop every v3 server and worker before the migration runs, if your shop depends on either setting. Once the helpers have copied a setting, they clear its v3 column, and the v3 servers which are still running read it as empty: `trackInventory` as `false`, and `outOfStockThreshold` as `0`. Until the last v3 server stops, those servers stop tracking inventory for variants set to `INHERIT`, sell a variant's reserve, or refuse backorders allowed by a negative threshold. The Global Settings page of v3 also fails to load, because v3 requires both fields.
+    Stop every v3 server and worker before the migration runs, if your shop depends on either setting. Once
+    the helpers have copied a setting, they clear its v3 column, and the v3 servers which are still running
+    read it as empty: `trackInventory` as `false`, and `outOfStockThreshold` as `0`. Until the last v3 server
+    stops, those servers stop tracking inventory for variants set to `INHERIT`, sell a variant's reserve, or
+    refuse backorders allowed by a negative threshold. The Global Settings page of v3 also fails to load,
+    because v3 requires both fields.
 </Callout>
 
 If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers follow the empty values above until they stop. v3 servers also keep recording stock movements without the `tracked` state, and a v3 server which saves the Global Settings writes the v3 columns again, after which the next v4 server refuses to start. Once the last v3 server and worker have stopped, run both helpers again from a later migration. `migrateTrackInventoryToChannels` fills the movements recorded in between, and each helper copies its setting again if a v3 server saved it.
@@ -82,15 +88,15 @@ If you run v3 and v4 side by side anyway, the stock decisions of the v3 servers 
 
 ## Updating your code
 
-| If your code… | Do this |
-|---|---|
-| Reads or writes `GlobalSettings.trackInventory` (Admin API, `GlobalSettingsService`, the entity) | Use `Channel.trackInventory`. Per variant and location, use `ProductVariant.trackInventory` and `StockLevel.trackInventory`. |
-| Reads or writes `GlobalSettings.outOfStockThreshold` (Admin API, `GlobalSettingsService`, the entity) | Use `Channel.outOfStockThreshold`. To get the threshold of a variant, call `resolveOutOfStockThreshold(variant, ctx.store)`. |
-| Overrides `getVariantStockSettings()` of `DefaultStockLocationStrategy` or `MultiChannelStockLocationStrategy` | `effectiveOutOfStockThreshold` is now taken from `ctx.channel`, not the GlobalSettings. |
-| Decides whether a variant is tracked from `variant.trackInventory` alone | Use `StockLevelService.isInventoryTracked(ctx, variant, stockLevel?)`, or the Admin API's resolved `ProductVariant.tracksInventory` and `StockLevel.tracksInventory`. A StockLevel can override the variant. |
-| Implements or extends `StockLocationStrategy` | `getAvailableStock()` gets an optional fourth argument, the variant, and should report `hasUntrackedStock`. Results of `forAllocation()` and the other methods can say whether each part is `tracked`. To apply your own tracking rules, implement `isInventoryTracked()`. |
-| Calls `DefaultStockLocationStrategy.getAvailableStock()` with three arguments | It now returns a Promise. Await it, or pass the variant. |
-| Subscribes to `StockMovementEvent` (for example an ERP sync) | One movement can be split into a tracked and an untracked row. Read `StockMovement.tracked`, not the variant setting. |
-| Has a custom `FulfillmentProcess` copied from the default one | When a Fulfillment is cancelled, call `stockMovementService.reverseSalesForOrderLines()` instead of `createCancellationsForOrderLines()` followed by `createAllocationsForOrderLines()`. |
-| Sends `StockLevelInput` in `updateProductVariants` | `stockOnHand` is optional, so you can change `trackInventory` without writing the stock. |
-| Adds `trackInventory` to `StockLevel` or `StockLevelInput` through an API extension | Remove the extension. The field is part of the schema now. |
+| If your code…                                                                                                  | Do this                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reads or writes `GlobalSettings.trackInventory` (Admin API, `GlobalSettingsService`, the entity)               | Use `Channel.trackInventory`. Per variant and location, use `ProductVariant.trackInventory` and `StockLevel.trackInventory`.                                                                                                                                               |
+| Reads or writes `GlobalSettings.outOfStockThreshold` (Admin API, `GlobalSettingsService`, the entity)          | Use `Channel.outOfStockThreshold`. To get the threshold of a variant, call `resolveOutOfStockThreshold(variant, ctx.store)`.                                                                                                                                               |
+| Overrides `getVariantStockSettings()` of `DefaultStockLocationStrategy` or `MultiChannelStockLocationStrategy` | `effectiveOutOfStockThreshold` is now taken from `ctx.channel`, not the GlobalSettings.                                                                                                                                                                                    |
+| Decides whether a variant is tracked from `variant.trackInventory` alone                                       | Use `StockLevelService.isInventoryTracked(ctx, variant, stockLevel?)`, or the Admin API's resolved `ProductVariant.tracksInventory` and `StockLevel.tracksInventory`. A StockLevel can override the variant.                                                               |
+| Implements or extends `StockLocationStrategy`                                                                  | `getAvailableStock()` gets an optional fourth argument, the variant, and should report `hasUntrackedStock`. Results of `forAllocation()` and the other methods can say whether each part is `tracked`. To apply your own tracking rules, implement `isInventoryTracked()`. |
+| Calls `DefaultStockLocationStrategy.getAvailableStock()` with three arguments                                  | It now returns a Promise. Await it, or pass the variant.                                                                                                                                                                                                                   |
+| Subscribes to `StockMovementEvent` (for example an ERP sync)                                                   | One movement can be split into a tracked and an untracked row. Read `StockMovement.tracked`, not the variant setting.                                                                                                                                                      |
+| Has a custom `FulfillmentProcess` copied from the default one                                                  | When a Fulfillment is cancelled, call `stockMovementService.reverseSalesForOrderLines()` instead of `createCancellationsForOrderLines()` followed by `createAllocationsForOrderLines()`.                                                                                   |
+| Sends `StockLevelInput` in `updateProductVariants`                                                             | `stockOnHand` is optional, so you can change `trackInventory` without writing the stock.                                                                                                                                                                                   |
+| Adds `trackInventory` to `StockLevel` or `StockLevelInput` through an API extension                            | Remove the extension. The field is part of the schema now.                                                                                                                                                                                                                 |

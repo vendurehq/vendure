@@ -6,6 +6,7 @@ import {
     CreatePaymentMethodInput,
     DeletionResponse,
     DeletionResult,
+    OrderType,
     Permission,
     RemovePaymentMethodsFromChannelInput,
     UpdatePaymentMethodInput,
@@ -130,14 +131,15 @@ export class PaymentMethodService {
 
     /**
      * @description
-     * Whether the PaymentMethod's Market restriction allows the Market of the context. The method
-     * must have its `markets` relation loaded.
+     * Whether the PaymentMethod's Market restriction allows the Market of the Order, or of the
+     * context when no Order is given or the Order is a seller Order. The method must have its `markets` relation loaded.
      *
      * @since 4.0.0
      */
-    isAvailableInMarket(ctx: RequestContext, paymentMethod: PaymentMethod): boolean {
-        // TODO(v4-channels P3-2): use the Market of the Order, not of the request.
-        const marketId = ctx.market?.id;
+    isAvailableInMarket(ctx: RequestContext, paymentMethod: PaymentMethod, order?: Order): boolean {
+        // A seller Order's Market is in its seller's Store; the customer paid in the context's
+        const orderMarketId = order?.type === OrderType.Seller ? undefined : order?.marketId;
+        const marketId = orderMarketId ?? ctx.market?.id;
         return (
             !paymentMethod.markets?.length ||
             paymentMethod.markets.some(market => marketId != null && idsAreEqual(market.id, marketId))
@@ -424,7 +426,7 @@ export class PaymentMethodService {
             relations: { channels: true, markets: true },
         });
         const results: PaymentMethodQuote[] = [];
-        const paymentMethodsInChannel = this.offeredInContext(ctx, paymentMethods).map(p =>
+        const paymentMethodsInChannel = this.offeredInContext(ctx, paymentMethods, order).map(p =>
             this.translator.translate(p, ctx),
         );
         for (const method of paymentMethodsInChannel) {
@@ -519,19 +521,39 @@ export class PaymentMethodService {
             .map(p => this.translator.translate(p, ctx));
     }
 
-    /** The methods which the context's Store owns, and which are not restricted to other Markets. */
-    private offeredInContext(ctx: RequestContext, paymentMethods: PaymentMethod[]): PaymentMethod[] {
+    /**
+     * The methods which the context's Store owns, and which are not restricted to Markets other than
+     * the Order's.
+     */
+    private offeredInContext(
+        ctx: RequestContext,
+        paymentMethods: PaymentMethod[],
+        order: Order,
+    ): PaymentMethod[] {
         return paymentMethods.filter(
-            method => isVisibleInStore(method, ctx.store?.id) && this.isAvailableInMarket(ctx, method),
+            method => isVisibleInStore(method, ctx.store?.id) && this.isAvailableInMarket(ctx, method, order),
         );
     }
 
     /**
-     * The Store an Order was placed in: its one Channel besides the default, leaving out the
-     * Channels of the sellers of its lines.
+     * The Store an Order was placed in, which it records. A seller Order belongs to its seller's
+     * Store, but the customer paid in the Store of its aggregate Order. An Order of a v3 database
+     * which `migrateOrdersToStores()` has not reached is in its one Channel besides the default,
+     * leaving out the Channels of the sellers of its lines.
      */
     private async findStoreIdOfOrder(ctx: RequestContext, order: Order): Promise<ID | undefined> {
-        // TODO(v4-channels P3-2): read the Store which the Order records.
+        if (order.type === OrderType.Seller && order.aggregateOrderId != null) {
+            const aggregate = await this.connection.getRepository(ctx, Order).findOne({
+                where: { id: order.aggregateOrderId },
+                select: { id: true, storeId: true },
+                loadEagerRelations: false,
+            });
+            if (aggregate?.storeId != null) {
+                return aggregate.storeId;
+            }
+        } else if (order.storeId != null) {
+            return order.storeId;
+        }
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const loaded = await this.connection.getRepository(ctx, Order).findOne({
             where: { id: order.id },

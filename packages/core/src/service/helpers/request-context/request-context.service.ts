@@ -21,6 +21,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { User } from '../../../entity/user/user.entity';
 import { ChannelService } from '../../services/channel.service';
@@ -384,14 +385,16 @@ export class RequestContextService {
         if (market || !scope.market) {
             return market ?? scope.market;
         }
-        // TODO(v4-channels P3-2): a seller Order in a currency its Store has no Market for; record and price the order's own Market.
+        // Only for prices in this context: the Market is not stored, and no Order records it. A
+        // seller Order gets a real Market of its Store in the currency before its context is made.
         return new Market({ ...scope.market, currencyCode });
     }
 
     /**
      * @description
-     * Returns a copy of the context, scoped to the Channel the Order belongs to and to its Store,
-     * Market and SalesChannel, as {@link RequestContextService.forChannel} does. It keeps the
+     * Returns a copy of the context, scoped to the Channel the Order belongs to and to its Store
+     * and SalesChannel, as {@link RequestContextService.forChannel} does, and to the Market the
+     * Order records, as {@link RequestContextService.forOrderMarket} does. It keeps the
      * transaction, user and session of the given context.
      *
      * Every Order is also assigned to the default Channel, so an Administrator working in the
@@ -402,7 +405,8 @@ export class RequestContextService {
      * The Order's Channel is its non-default Channel. If a plugin has assigned the Order to several
      * non-default Channels, the one with the lowest id is used, so the choice is stable. The
      * default Channel is used when it is the only one (e.g. a multivendor aggregate Order). The
-     * context itself is returned when it is already in that Channel, or the Order has no Channel.
+     * context itself is returned when it is already in that Channel and Market, or the Order has
+     * no Channel and no Market.
      *
      * The Channel is taken from the ChannelService cache, so it is fully loaded (zones, seller,
      * custom fields), just like `ctx.channel` of a normal request.
@@ -415,7 +419,14 @@ export class RequestContextService {
             relations: { channels: true },
             loadEagerRelations: false,
         });
-        if (!order?.channels?.length) {
+        if (!order) {
+            return ctx;
+        }
+        return this.forOrderMarket(await this.forOrderChannel(ctx, order), order);
+    }
+
+    private async forOrderChannel<T extends RequestContext>(ctx: T, order: Order): Promise<T> {
+        if (!order.channels?.length) {
             return ctx;
         }
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
@@ -429,6 +440,69 @@ export class RequestContextService {
         }
         const channel = await this.channelService.getChannelFromToken(ctx, orderChannel.token);
         return this.forChannel(ctx, channel);
+    }
+
+    /**
+     * @description
+     * Returns a copy of the context in the Market and SalesChannel the Order records, so that its
+     * prices, currency, promotions, shipping and taxes are those of the Order's Market, whichever
+     * Market the request is in. The context itself is returned when it is already in them, or the
+     * Order records none (an Order of a v3 database which `migrateOrdersToStores()` has not
+     * reached, or one created in a context without a Store).
+     *
+     * A context in another Store, such as an Administrator's in the default Channel acting on an
+     * Order of another Channel, is first scoped to the Order's Store, as
+     * {@link RequestContextService.forChannel} does.
+     *
+     * @since 4.0.0
+     */
+    async forOrderMarket<T extends RequestContext>(
+        ctx: T,
+        order: Pick<Order, 'marketId' | 'storeId'> & Partial<Pick<Order, 'salesChannelId'>>,
+    ): Promise<T> {
+        const { marketId, storeId, salesChannelId } = order;
+        const inMarket = marketId == null || idsAreEqual(ctx.market?.id, marketId);
+        const inSalesChannel = salesChannelId == null || idsAreEqual(ctx.salesChannel?.id, salesChannelId);
+        if (inMarket && inSalesChannel) {
+            return ctx;
+        }
+        let storeCtx = ctx;
+        if (storeId != null && !idsAreEqual(ctx.store?.id, storeId)) {
+            // TODO(v4-channels P11-2): the Store's Channel has the Store's id; scope to the Store itself once Channel goes.
+            const channel = await this.connection.getRepository(ctx, Channel).findOne({
+                where: { id: storeId },
+                select: { id: true, token: true },
+                loadEagerRelations: false,
+            });
+            if (channel) {
+                const fullChannel = await this.channelService.getChannelFromToken(ctx, channel.token);
+                storeCtx = await this.forChannel(ctx, fullChannel, { withStore: true });
+            }
+        }
+        const market =
+            marketId == null
+                ? storeCtx.market
+                : storeCtx.store &&
+                  (await this.channelService.getStoreMarkets(ctx, storeCtx.store.id)).find(m =>
+                      idsAreEqual(m.id, marketId),
+                  );
+        if (marketId != null && !market) {
+            throw new InternalServerError('error.entity-with-id-not-found', {
+                entityName: 'Market',
+                id: marketId,
+            });
+        }
+        // The SalesChannel the Order was placed through, while it is one of the Store's
+        const salesChannel =
+            salesChannelId == null ||
+            idsAreEqual(storeCtx.salesChannel?.id, salesChannelId) ||
+            !storeCtx.store
+                ? storeCtx.salesChannel
+                : ((await this.connection.getRepository(ctx, SalesChannel).findOne({
+                      where: { id: salesChannelId, storeId: storeCtx.store.id },
+                  })) ?? storeCtx.salesChannel);
+        const scope = { store: storeCtx.store, market, salesChannel };
+        return storeCtx.copy(storeCtx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
 
     /**

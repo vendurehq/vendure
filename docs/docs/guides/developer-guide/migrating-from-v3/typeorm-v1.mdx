@@ -1,7 +1,7 @@
 ---
-title: "TypeORM v1"
-metaTitle: "Vendure v4 TypeORM v1 - Migration Guide"
-metaDescription: "Vendure v4 installs TypeORM v1 by default and still runs on TypeORM 0.3. What plugin authors with custom entities, queries or migrations must change."
+title: 'TypeORM v1'
+metaTitle: 'Vendure v4 TypeORM v1 - Migration Guide'
+metaDescription: 'Vendure v4 installs TypeORM v1 by default and still runs on TypeORM 0.3. What plugin authors with custom entities, queries or migrations must change.'
 order: 6
 ---
 
@@ -10,7 +10,8 @@ import { Callout } from '@vendure-io/docs-provider/components';
 Vendure v4 depends on TypeORM v1 by default. `@vendure/core` declares `typeorm` as `^0.3.21 || ^1.1.2`, so a fresh install resolves to v1, and a project whose lockfile pins TypeORM 0.3 can stay on it.
 
 <Callout type="info">
-Vendure supports both versions from the same source. If your plugins work on both, you do not have to move at the same time as the Vendure upgrade.
+    Vendure supports both versions from the same source. If your plugins work on both, you do not have to move
+    at the same time as the Vendure upgrade.
 </Callout>
 
 ## Moving to TypeORM v1

@@ -2009,6 +2009,7 @@ export enum ErrorCode {
   NO_CHANGES_SPECIFIED_ERROR = 'NO_CHANGES_SPECIFIED_ERROR',
   ORDER_INTERCEPTOR_ERROR = 'ORDER_INTERCEPTOR_ERROR',
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
+  ORDER_LINES_NOT_PURCHASABLE_ERROR = 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_MODIFICATION_STATE_ERROR = 'ORDER_MODIFICATION_STATE_ERROR',
   ORDER_PRICING_ESTIMATE_ERROR = 'ORDER_PRICING_ESTIMATE_ERROR',
@@ -3489,6 +3490,13 @@ export type Mutation = {
   setDraftOrderBillingAddress: Order;
   /** Allows any custom fields to be set for the active order */
   setDraftOrderCustomFields: Order;
+  /**
+   * Moves a draft Order to another Market of its Store and prices every line there, in the Market's
+   * currency. If some lines can't be bought in the new Market, it returns an
+   * `OrderLinesNotPurchasableError` listing them and changes nothing, unless `removeUnpurchasable`
+   * is true, which removes them. Since 4.0.0
+   */
+  setDraftOrderMarket: SetOrderMarketResult;
   /** Sets the shipping address for a draft Order */
   setDraftOrderShippingAddress: Order;
   /** Sets the shipping method by id, which can be obtained with the `eligibleShippingMethodsForDraftOrder` query */
@@ -4332,6 +4340,13 @@ export type MutationSetDraftOrderCustomFieldsArgs = {
 };
 
 
+export type MutationSetDraftOrderMarketArgs = {
+  marketId: Scalars['ID']['input'];
+  orderId: Scalars['ID']['input'];
+  removeUnpurchasable?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
 export type MutationSetDraftOrderShippingAddressArgs = {
   input: CreateAddressInput;
   orderId: Scalars['ID']['input'];
@@ -4702,6 +4717,9 @@ export type Order = Node & {
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
   lines: Array<OrderLine>;
+  /** The Market whose prices, currency and taxes the Order has. Since 4.0.0 */
+  market?: Maybe<Market>;
+  marketId?: Maybe<Scalars['ID']['output']>;
   modifications: Array<OrderModification>;
   nextStates: Array<Scalars['String']['output']>;
   /**
@@ -4722,12 +4740,16 @@ export type Order = Node & {
   pricingStatus: OrderPricingStatus;
   /** Promotions applied to the order. Only gets populated after the payment process has completed. */
   promotions: Array<Promotion>;
+  /** The SalesChannel the Order was placed through. Since 4.0.0 */
+  salesChannelId?: Maybe<Scalars['ID']['output']>;
   sellerOrders?: Maybe<Array<Order>>;
   shipping: Scalars['Money']['output'];
   shippingAddress?: Maybe<OrderAddress>;
   shippingLines: Array<ShippingLine>;
   shippingWithTax: Scalars['Money']['output'];
   state: Scalars['String']['output'];
+  /** The Store the Order belongs to. Since 4.0.0 */
+  storeId?: Maybe<Scalars['ID']['output']>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
@@ -4793,6 +4815,7 @@ export type OrderFilterParameter = {
   currencyCode?: InputMaybe<StringOperators>;
   customerLastName?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
+  marketId?: InputMaybe<IdOperators>;
   /**
    * The date & time that the Order was placed, i.e. the Customer
    * completed the checkout and the Order is no longer "active"
@@ -4803,9 +4826,13 @@ export type OrderFilterParameter = {
    * unavailable, and `FINAL` once they are settled.
    */
   pricingStatus?: InputMaybe<StringOperators>;
+  /** The SalesChannel the Order was placed through. Since 4.0.0 */
+  salesChannelId?: InputMaybe<IdOperators>;
   shipping?: InputMaybe<NumberOperators>;
   shippingWithTax?: InputMaybe<NumberOperators>;
   state?: InputMaybe<StringOperators>;
+  /** The Store the Order belongs to. Since 4.0.0 */
+  storeId?: InputMaybe<IdOperators>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
@@ -4917,6 +4944,18 @@ export type OrderLineInput = {
   quantity: Scalars['Int']['input'];
 };
 
+/**
+ * Returned when an Order can't move to another Market because some of its lines can't be bought
+ * there, for example because they have no price in its currency. Nothing is changed. Pass
+ * `removeUnpurchasable: true` to remove these lines and move the Order. Since 4.0.0
+ */
+export type OrderLinesNotPurchasableError = ErrorResult & {
+  __typename?: 'OrderLinesNotPurchasableError';
+  errorCode: ErrorCode;
+  lines: Array<UnpurchasableOrderLine>;
+  message: Scalars['String']['output'];
+};
+
 export type OrderList = PaginatedList & {
   __typename?: 'OrderList';
   items: Array<Order>;
@@ -5016,14 +5055,19 @@ export type OrderSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   customerLastName?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  marketId?: InputMaybe<SortOrder>;
   /**
    * The date & time that the Order was placed, i.e. the Customer
    * completed the checkout and the Order is no longer "active"
    */
   orderPlacedAt?: InputMaybe<SortOrder>;
+  /** The SalesChannel the Order was placed through. Since 4.0.0 */
+  salesChannelId?: InputMaybe<SortOrder>;
   shipping?: InputMaybe<SortOrder>;
   shippingWithTax?: InputMaybe<SortOrder>;
   state?: InputMaybe<SortOrder>;
+  /** The Store the Order belongs to. Since 4.0.0 */
+  storeId?: InputMaybe<SortOrder>;
   /**
    * The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
    * discounts which have been prorated (proportionally distributed) amongst the items of each OrderLine.
@@ -7503,6 +7547,8 @@ export type SetOrderCustomerInput = {
   orderId: Scalars['ID']['input'];
 };
 
+export type SetOrderMarketResult = Order | OrderLinesNotPurchasableError | OrderModificationError;
+
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
 
 export type SetSettingsStoreValueResult = {
@@ -8232,6 +8278,17 @@ export type TransitionFulfillmentToStateResult = Fulfillment | FulfillmentStateT
 export type TransitionOrderToStateResult = Order | OrderStateTransitionError;
 
 export type TransitionPaymentToStateResult = Payment | PaymentStateTransitionError;
+
+/**
+ * A line of an Order which can't be bought in the Market the Order would move to. See
+ * `OrderLinesNotPurchasableError`. Since 4.0.0
+ */
+export type UnpurchasableOrderLine = {
+  __typename?: 'UnpurchasableOrderLine';
+  orderLineId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
+};
 
 export type UpdateActiveAdministratorInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
