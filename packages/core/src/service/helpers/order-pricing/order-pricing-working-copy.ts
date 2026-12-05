@@ -14,6 +14,7 @@ import {
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
 import { recordStoredLineValues } from '../../../common/order-pricing/stored-line-values';
+import { removeStrategyDiscounts, removeStrategyParts } from '../../../common/order-pricing/strategy-parts';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -179,6 +180,7 @@ export function createPricingWorkingCopy(order: Order): Order {
     copy.shippingLines = (order.shippingLines ?? []).map(shippingLine => {
         const slCopy = new ShippingLine();
         copyData(shippingLine, slCopy, key => SHIPPING_LINE_RELATIONS_SKIPPED.has(key));
+        removeStrategyDiscounts(slCopy);
         slCopy.shippingMethod = shippingLine.shippingMethod;
         shippingLineCopies.set(shippingLine, mark(slCopy));
         return slCopy;
@@ -199,7 +201,8 @@ export function createPricingWorkingCopy(order: Order): Order {
             lineCopy.shippingLine = shippingLineCopies.get(line.shippingLine) ?? line.shippingLine;
         }
         Object.assign(lineCopy, lineQuoteOf(line));
-        recordStoredLineValues(lineCopy, line);
+        // The strategy's own parts from the last run are its output (see strategy-parts.ts)
+        recordStoredLineValues(lineCopy, line, removeStrategyParts(lineCopy));
         return mark(lineCopy);
     });
     // The strategy's own parts from the last run aren't part of what the customer asked for: the

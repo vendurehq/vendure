@@ -231,7 +231,8 @@ export interface LinePriceCharge {
     amount: number;
     /**
      * @description
-     * The charge's own tax rates. Each rate must be a finite number, zero or more.
+     * The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
+     * the charge is taxed like its line; an empty array means the charge has no tax.
      */
     taxLines?: Array<{ description: string; taxRate: number }>;
 }

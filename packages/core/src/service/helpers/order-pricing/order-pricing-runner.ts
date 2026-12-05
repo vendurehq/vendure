@@ -8,6 +8,16 @@ import { InternalServerError } from '../../../common/error/errors';
 import { OrderTotalWouldBeNegativeError } from '../../../common/error/generated-graphql-admin-errors';
 import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
 import { applyRoundingPartLimit } from '../../../common/order-pricing/rounding-part-limit';
+import {
+    addStrategyPartsToUnitPrices,
+    markStrategyDiscounts,
+    markStrategyParts,
+    OwnedParts,
+    ownedParts,
+    quotedParts,
+    strategyPartViolations,
+    withoutStrategyParts,
+} from '../../../common/order-pricing/strategy-parts';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
@@ -162,6 +172,8 @@ export class OrderPricingRunner {
             return { runResult: copyRunResult(cached), violations: [] };
         }
         const workingCopy = run.workingCopy ?? createPricingWorkingCopy(order);
+        // What the lines own before the run: anything else on them after it is the strategy's own
+        const ownedBefore = ownedPartsOf(workingCopy);
         const result = await strategy.priceOrder(ctx, {
             order: workingCopy,
             changedLineIds: run.changedLineIds,
@@ -170,11 +182,30 @@ export class OrderPricingRunner {
             reason: run.reason,
             options: run.options,
             promotions: run.promotions,
-            ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
+            ...(run.keptLines?.length
+                ? { keptLines: keptLinesWithoutStrategyParts(workingCopy, structuredClone(run.keptLines)) }
+                : {}),
             ...(run.previous ? { previous: structuredClone(run.previous) } : {}),
             fingerprint,
         });
-        const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
+        result.lines = markStrategyParts(result.lines, orderLineId => {
+            const line = workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId));
+            const quote = line && quotedParts(line);
+            const before = ownedBefore.lines.get(String(orderLineId));
+            return [...(before ? [before] : []), ...(quote ? [quote] : [])];
+        });
+        // The prorated unit prices include the strategy's parts, by their per-unit value
+        result.lines = addStrategyPartsToUnitPrices(
+            result.lines,
+            orderLineId => workingCopy.lines?.find(l => idsAreEqual(l.id, orderLineId))?.quantity ?? 0,
+        );
+        result.shippingLines = markStrategyDiscounts(result.shippingLines, shippingLineId =>
+            ownedBefore.shippingLines.get(String(shippingLineId)),
+        );
+        const sourceViolations = [
+            ...assignSurchargeSources(workingCopy, result.surcharges),
+            ...strategyPartViolations(result).map(v => ({ invariant: 'strategy-part' as const, ...v })),
+        ];
         const lines = workingCopy.lines ?? [];
         const snapshot = assembleOrderPriceSnapshot(result, {
             grossPricedLineIds: lines.filter(line => line.listPriceIncludesTax).map(line => line.id),
@@ -556,4 +587,36 @@ export function orderPricingFingerprint(
         promotions: (run.promotions ?? []).map(p => [id(p.id), p.updatedAt?.valueOf() ?? null]),
     };
     return createHash('sha256').update(JSON.stringify(intent)).digest('hex');
+}
+
+/**
+ * The kept lines without the strategy's own parts from the last run, which the run returns again,
+ * as the working copy leaves them out.
+ */
+function keptLinesWithoutStrategyParts(
+    order: Order,
+    keptLines: OrderLinePriceResult[],
+): OrderLinePriceResult[] {
+    return keptLines.map(kept =>
+        withoutStrategyParts(
+            kept,
+            order.lines?.find(line => idsAreEqual(line.id, kept.orderLineId))?.quantity ?? 0,
+        ),
+    );
+}
+
+/** The parts that each line and shipping line of the working copy has before a run. */
+function ownedPartsOf(order: Order): {
+    lines: Map<string, OwnedParts>;
+    shippingLines: Map<string, OwnedParts>;
+} {
+    return {
+        lines: new Map((order.lines ?? []).map(line => [String(line.id), ownedParts(line)])),
+        shippingLines: new Map(
+            (order.shippingLines ?? []).map(sl => [
+                String(sl.id),
+                ownedParts({ adjustments: sl.adjustments }),
+            ]),
+        ),
+    };
 }

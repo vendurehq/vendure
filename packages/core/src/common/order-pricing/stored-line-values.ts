@@ -11,11 +11,21 @@ export interface StoredLineValues {
 
 const values = new WeakMap<object, StoredLineValues>();
 
-/** Records the stored values of `source` for its working copy `copy`. */
-export function recordStoredLineValues(copy: object, source: object) {
+/**
+ * Records the stored values of `source` for its working copy `copy`, less `removed`: the value of
+ * the parts that the copy leaves out, the strategy's own parts from the last run.
+ */
+export function recordStoredLineValues(
+    copy: object,
+    source: object,
+    removed: { net: number; gross: number } = { net: 0, gross: 0 },
+) {
     const stored = values.get(source) ?? ownValues(source);
     if (stored) {
-        values.set(copy, stored);
+        values.set(copy, {
+            proratedLinePrice: stored.proratedLinePrice - removed.net,
+            proratedLinePriceWithTax: stored.proratedLinePriceWithTax - removed.gross,
+        });
     }
 }
 

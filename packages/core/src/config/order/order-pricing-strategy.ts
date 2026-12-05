@@ -113,7 +113,9 @@ export interface OrderPricingOptions {
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
  * Its surcharges are the ones an admin or plugin added (`source` `INTENT`): the strategy's own
- * parts from the last run aren't in it.
+ * parts from the last run aren't in it. Nor are the charges and non-promotion adjustments that the
+ * strategy added to its lines and shipping lines (`source` `PRICING`, see {@link PricedPartSource}):
+ * they hold the stored values without them.
  */
 export interface OrderPricingInput {
     order: Order;
@@ -208,6 +210,13 @@ export interface OrderLinePriceResult {
      * adjustments and distributed shares.
      */
     adjustments: PricedAdjustment[];
+    /**
+     * Positive amounts on the line that aren't part of its price, such as a deposit. A charge that
+     * the line didn't have when the run started, nor got from a quote, is the strategy's own:
+     * Vendure marks it `PRICING` and leaves it out of the next run's input, so the strategy
+     * returns it on every run. The same applies to a non-promotion adjustment, and to a
+     * non-promotion discount of a shipping line. See {@link PricedPartSource}.
+     */
     charges: PricedCharge[];
     /**
      * The tax of the line's prorated value, without the tax of a charge that has its own tax
@@ -217,7 +226,9 @@ export interface OrderLinePriceResult {
     taxLines: SnapshotTaxLine[];
     /**
      * For display only. Never read back into a calculation. The prorated unit prices include the
-     * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't.
+     * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't. A
+     * strategy that adds a charge or an adjustment to a line must return the prorated unit prices
+     * without those parts: Vendure adds their per-unit value. Including them counts them twice.
      */
     unitPrice: number;
     unitPriceWithTax: number;
