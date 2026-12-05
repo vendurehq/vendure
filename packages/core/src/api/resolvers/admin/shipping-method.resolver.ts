@@ -18,6 +18,7 @@ import { PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { Translated } from '../../../common/types/locale-types';
 import { ShippingMethod } from '../../../entity/shipping-method/shipping-method.entity';
+import { getAdminReadChannelId } from '../../../service/helpers/utils/owner-scope';
 import { OrderTestingService } from '../../../service/services/order-testing.service';
 import { ShippingMethodService } from '../../../service/services/shipping-method.service';
 import { RequestContext } from '../../common/request-context';
@@ -50,7 +51,13 @@ export class ShippingMethodResolver {
         @Args() args: QueryShippingMethodArgs,
         @Relations(ShippingMethod) relations: RelationPaths<ShippingMethod>,
     ): Promise<ShippingMethod | undefined> {
-        return this.shippingMethodService.findOne(ctx, args.id, false, relations);
+        return this.shippingMethodService.findOne(
+            ctx,
+            args.id,
+            false,
+            relations,
+            getAdminReadChannelId(ctx) != null,
+        );
     }
 
     @Query()

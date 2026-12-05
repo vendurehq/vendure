@@ -130,6 +130,8 @@ describe('ChannelService cache', () => {
                 Promise.resolve(committed.find(c => c.id === id)),
             getRepository: () => ({
                 delete: () => Promise.resolve(),
+                // ChannelService.delete() takes the owner off soft-deleted rows
+                update: () => Promise.resolve(),
                 // ChannelService.delete() checks the Orders of the Store first: these Channels have none
                 createQueryBuilder: () => {
                     const qb: any = {

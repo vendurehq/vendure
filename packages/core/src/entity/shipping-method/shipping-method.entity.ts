@@ -1,11 +1,11 @@
 import { ConfigurableOperation } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { roundMoney } from '../../common/round-money';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -23,6 +23,9 @@ import {
 import { Channel } from '../channel/channel.entity';
 import { CustomShippingMethodFields } from '../custom-entity-fields';
 import { Order } from '../order/order.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ShippingMethodTranslation } from './shipping-method-translation.entity';
 
@@ -34,12 +37,16 @@ import { ShippingMethodTranslation } from './shipping-method-translation.entity'
  * the ShippingMethod can be applied and the `calculator` is used to determine the price of
  * shipping.
  *
+ *
+ * A ShippingMethod is owned by a Store or a Seller, never globally.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class ShippingMethod
     extends VendureEntity
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable
+    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
 {
     private readonly allCheckers: { [code: string]: ShippingEligibilityChecker } = {};
     private readonly allCalculators: { [code: string]: ShippingCalculator } = {};
@@ -51,6 +58,11 @@ export class ShippingMethod
         this.allCheckers = checkers.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
         this.allCalculators = calculators.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -67,6 +79,15 @@ export class ShippingMethod
 
     @Column()
     fulfillmentHandlerCode: string;
+
+    /**
+     * @description
+     * Whether a Store-owned method also ships the lines of Sellers.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: false })
+    availableToSellers: boolean;
 
     @ManyToMany(type => Channel, channel => channel.shippingMethods)
     // The junction table is owned by the channel assignment entity, which manages its schema.

@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { Brackets, EntityManager, FindOptionsWhere, In, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -38,10 +38,12 @@ import { Customer } from '../../entity/customer/customer.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
+import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
@@ -1198,6 +1200,14 @@ export class ChannelService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('error.cannot-delete-default-channel'),
             };
+
+        // Soft-deleted rows can't be edited or reassigned, so they give up their owner rather
+        // than block the deletion.
+        for (const entity of [Promotion, ShippingMethod]) {
+            await this.connection
+                .getRepository(ctx, entity)
+                .update({ ownerStoreId: id, deletedAt: Not(IsNull()) }, { ownerStoreId: null });
+        }
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
         // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
