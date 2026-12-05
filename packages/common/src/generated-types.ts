@@ -257,6 +257,13 @@ export type ApiKeyTranslation = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+/** The PriceList that a price comes from, by its ID and code. The list may have been deleted since. */
+export type AppliedPriceList = {
+  __typename?: 'AppliedPriceList';
+  code: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+};
+
 export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order;
 
 export type Asset = Node & {
@@ -4710,6 +4717,12 @@ export type OrderLimitError = ErrorResult & {
 
 export type OrderLine = Node & {
   __typename?: 'OrderLine';
+  /**
+   * The PriceList that the line's price comes from. A quote records the list that it names. Null
+   * when the price comes from no list, such as a price that an outer layer replaced without naming
+   * a list, or for a line priced before v4.0.
+   */
+  appliedPriceList?: Maybe<AppliedPriceList>;
   charges: Array<Charge>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;

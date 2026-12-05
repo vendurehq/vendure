@@ -611,3 +611,18 @@ union ModifyOrderResult =
     | OrderTotalWouldBeNegativeError
 union AddManualPaymentToOrderResult = Order | ManualPaymentStateError
 union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError
+
+"The PriceList that a price comes from, by its ID and code. The list may have been deleted since."
+type AppliedPriceList {
+    id: ID!
+    code: String!
+}
+
+extend type OrderLine {
+    """
+    The PriceList that the line's price comes from. A quote records the list that it names. Null
+    when the price comes from no list, such as a price that an outer layer replaced without naming
+    a list, or for a line priced before v4.0.
+    """
+    appliedPriceList: AppliedPriceList
+}

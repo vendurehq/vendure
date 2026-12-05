@@ -4,7 +4,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { roundMoney } from '../../../common/round-money';
-import { PriceCalculationResult } from '../../../common/types/common-types';
+import { AppliedPriceList, PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
 import {
     LinePriceCalculationInput,
@@ -49,6 +49,10 @@ export interface SetOrderLinePricesOptions {
  * quote, with a single call for all of them. The others are priced by `calculateUnitPrice`, through
  * {@link calculateOrderLineUnitPrice}: a line already in the Order that has no buyer price now keeps
  * its current price.
+ *
+ * Each priced line records the `metadata.appliedPriceList` of the result that sets its price: the
+ * buyer price, the quote, or the result of the ChangedPriceHandlingStrategy. A line that keeps its
+ * current price keeps its attribution.
  *
  * When the strategy has `calculateLinePrices`, a priced line's own discounts and charges are those
  * of its quote, replacing the previous ones. A line priced without a quote, or whose quote a
@@ -104,7 +108,11 @@ async function applyPrice(
     { changedPriceHandling, currencyChanged = false, beforePriceComparison }: SetOrderLinePricesOptions,
 ) {
     const calculated = quote
-        ? { price: roundMoney(quote.price / line.quantity), priceIncludesTax: quote.priceIncludesTax }
+        ? {
+              price: roundMoney(quote.price / line.quantity),
+              priceIncludesTax: quote.priceIncludesTax,
+              metadata: quote.metadata,
+          }
         : await calculateOrderLineUnitPrice(ctx, strategy, order, line, variant, {
               isNewLine,
               currencyChanged,
@@ -125,12 +133,31 @@ async function applyPrice(
     }
     line.listPrice = price.price;
     line.listPriceIncludesTax = price.priceIncludesTax;
+    line.appliedPriceList = appliedPriceListOf(price);
     const keepQuote = quote && price.price === unitPrice && price.priceIncludesTax === quote.priceIncludesTax;
     line.quotedLinePrice = keepQuote ? quote.price : null;
     line.quotedQuantity = keepQuote ? line.quantity : null;
     if (strategy.calculateLinePrices) {
         setLineParts(line, keepQuote ? quote : undefined);
     }
+}
+
+/**
+ * The `metadata.appliedPriceList` of the result that sets a line's price, as the line stores it.
+ * A result without it gives `null`, so a layer that replaces the price clears the attribution.
+ */
+function appliedPriceListOf(result: PriceCalculationResult): AppliedPriceList | null {
+    const value = result.metadata?.appliedPriceList;
+    if (value == null) {
+        return null;
+    }
+    const { id, code } = value as Partial<AppliedPriceList>;
+    if ((typeof id !== 'string' && typeof id !== 'number') || typeof code !== 'string') {
+        throw new InternalServerError(
+            'The metadata.appliedPriceList of a price calculation must be an object with an id and a code',
+        );
+    }
+    return { id, code };
 }
 
 /**

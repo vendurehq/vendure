@@ -1,10 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     ChangedPriceHandlingStrategy,
     mergeConfig,
     OrderLine,
     PriceCalculationResult,
+    PriceList,
     RequestContext,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
@@ -13,12 +16,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { updateProductVariantsDocument } from './graphql/shared-definitions';
+import { getOrderLinePriceListsDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     getActiveOrderDocument,
 } from './graphql/shop-definitions';
+import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
 
 class TestChangedPriceStrategy implements ChangedPriceHandlingStrategy {
     static spy = vi.fn();
@@ -36,6 +40,7 @@ class TestChangedPriceStrategy implements ChangedPriceHandlingStrategy {
             return {
                 price: orderLine.listPrice,
                 priceIncludesTax: orderLine.listPriceIncludesTax,
+                metadata: { appliedPriceList: orderLine.appliedPriceList },
             };
         }
     }
@@ -193,6 +198,88 @@ describe('ChangedPriceHandlingStrategy', () => {
             expect(activeOrder?.lines[1].unitPriceChangeSinceAdded).toBe(0);
             expect(activeOrder?.lines[1].unitPrice).toBe(ORIGINAL_PRICE);
             expect(TestChangedPriceStrategy.spy).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('the applied price list of an OrderLine', () => {
+        let defaultList: { id: string; code: string };
+        let saleList: { id: string; code: string };
+
+        async function firstLine() {
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            const { order } = await adminClient.query(getOrderLinePriceListsDocument, {
+                id: activeOrder!.id,
+            });
+            return { lineId: activeOrder!.lines[0].id, ...order!.lines[0] };
+        }
+
+        beforeAll(async () => {
+            const dataSource = server.app.get(TransactionalConnection).rawConnection;
+            // The populated prices were set in a global context, so they are in the global default list
+            const list = await dataSource
+                .getRepository(PriceList)
+                .findOneOrFail({ where: { code: 'default-usd' } });
+            defaultList = { id: `T_${String(list.id)}`, code: list.code };
+            const sale = await savePriceList(dataSource, {
+                code: 'changed-price-sale',
+                ownerStoreId: null,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                priority: 10,
+                enabled: false,
+            });
+            saleList = { id: `T_${String(sale.id)}`, code: sale.code };
+            await insertPriceListEntries(dataSource, [
+                { priceListId: sale.id, variantId: 14, price: 1000 },
+                { priceListId: sale.id, variantId: 15, price: 1000 },
+            ]);
+        });
+
+        async function startSale() {
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceList)
+                .update(saleList.id.replace('T_', ''), { enabled: true });
+        }
+
+        afterAll(() => {
+            TestChangedPriceStrategy.useLatestPrice = true;
+        });
+
+        it('moves to the list of the latest price', async () => {
+            TestChangedPriceStrategy.useLatestPrice = true;
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_14', quantity: 1 });
+            expect((await firstLine()).appliedPriceList).toEqual(defaultList);
+
+            await startSale();
+            await shopClient.query(adjustItemQuantityDocument, {
+                orderLineId: (await firstLine()).lineId,
+                quantity: 2,
+            });
+
+            const line = await firstLine();
+            expect(line.unitPrice).toBe(1000);
+            expect(line.appliedPriceList).toEqual(saleList);
+        });
+
+        it('keeps the list of a price that the strategy keeps', async () => {
+            TestChangedPriceStrategy.useLatestPrice = false;
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(PriceList)
+                .update(saleList.id.replace('T_', ''), { enabled: false });
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_15', quantity: 1 });
+            const added = await firstLine();
+            expect(added.appliedPriceList).toEqual(defaultList);
+
+            await startSale();
+            await shopClient.query(adjustItemQuantityDocument, { orderLineId: added.lineId, quantity: 2 });
+
+            const line = await firstLine();
+            expect(line.unitPrice).toBe(added.unitPrice);
+            expect(line.appliedPriceList).toEqual(defaultList);
         });
     });
 });
