@@ -151,6 +151,10 @@ export class ListingService {
      * or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
      * it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
      * `enabledInChannel` instead.
+     *
+     * Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
+     * Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the
+     * Store's enabled Promotion wins the code.
      */
     async setStatus(ctx: RequestContext, id: ID, status: ListingStatus): Promise<Listing> {
         const listing = await this.findOne(ctx, id);

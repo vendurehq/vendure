@@ -14,7 +14,8 @@ extend type ShippingMethod {
     """
     owner: Owner
     """
-    Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0
+    Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+    shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
     """
     availableToSellers: Boolean!
 }
@@ -49,7 +50,7 @@ input ShippingMethodTranslationInput {
 input CreateShippingMethodInput {
     "The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0"
     owner: OwnerInput
-    "Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"
+    "Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"
     availableToSellers: Boolean
     code: String!
     fulfillmentHandler: String!
@@ -61,7 +62,7 @@ input CreateShippingMethodInput {
 input UpdateShippingMethodInput {
     "The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0"
     owner: OwnerInput
-    "Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"
+    "Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"
     availableToSellers: Boolean
     id: ID!
     code: String
