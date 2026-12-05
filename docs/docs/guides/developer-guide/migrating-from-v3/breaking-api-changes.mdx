@@ -183,6 +183,22 @@ v4 adds `ctx.isGlobal`. A global context works on global data rather than on one
 - **`create({ isGlobal: true })` has no Store when there are several Stores**, so its `storeId`, `marketId` and `salesChannelId` throw `error.request-context-global-without-store`. Adding a second Store changes such a context, and Vendure logs this once. Use `isGlobal: true` only for work on global data. `isGlobal: true` with the default Channel as `channelOrToken` keeps the default Channel's Store.
 - **A global context is always in the default Channel.** `isGlobal: true` with any other Channel throws `error.global-context-in-non-default-channel`, in `create()` and in the `RequestContext` constructor. `ctx.copy(channel)` and `RequestContextService.forChannel(ctx, channel)` to another Channel give a context which is not global, with that Channel's Store. To the default Channel, the copy is global.
 
+## Customers are linked to Stores
+
+A Customer is no longer assigned to Channels. It is linked to the Stores it uses, through the new `CustomerStore` entity.
+
+- `Customer.channels` is removed, and so is the `CustomerChannel` entity. To find the Customers of a Store, query `CustomerStore` by `storeId`. Use `CustomerStoreLinkService` to check, add or remove a link: `isLinked()`, `linkToStore()` and `unlinkFromStore()`. It replaces `CustomerChannelAssignmentService`.
+- `CustomerChannelAssignmentStrategy` is renamed to [`CustomerStoreLinkStrategy`](/reference/typescript-api/auth/customer-store-link-strategy), and its `canAssignCustomerToChannel()` method to `canLinkCustomerToStore()`. Configure it with `authOptions.customerStoreLinkStrategy`.
+- Linking and unlinking publish a `CustomerStoreEvent` instead of a `ChangeChannelEvent`.
+- `OrderService.updateOrderCustomer()` (the `setOrderCustomer` mutation) requires the Customer to be in the pool of the Order's Store, instead of in every Channel of the Order. The error key `error.target-customer-not-assigned-to-order-channels` is replaced by `error.target-customer-not-in-order-pool`.
+- Customers are no longer added to the default Channel as well. An administrator of a Store sees the Customers linked to it. The new `ReadPoolCustomers` permission shows every Customer of the Store's pool instead, and `UpdatePoolCustomers` allows changing the email address of a Customer who is linked to other Stores too. SuperAdmins hold both.
+- Store-scoped custom fields of a Customer belong to its link to each Store. A new link starts with the fields' default values; values are not copied from another Store.
+- `createCustomer` with the email address of a Customer of the pool who is not linked to the Store links that Customer and returns it, if the administrator has `ReadPoolCustomers`. It does not overwrite the Customer's profile. Without the permission, it returns an `EmailAddressConflictError`.
+- In a Store, changing or deleting a Customer who is also linked to other Stores of the pool needs `UpdatePoolCustomers`: its profile, addresses and email address are shared. Its Store-scoped custom fields belong to the Store, so `UpdateCustomer` is enough for them. Without `UpdatePoolCustomers`, `deleteCustomer` only unlinks the Customer from the Store: it returns `DELETED` with a message which says so.
+- A registered Customer is linked to the Store once their account is verified, and only if the `CustomerStoreLinkStrategy` allows it.
+
+To move the v3 Channel memberships to Store links, call [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) from your migration, after `migrateCustomersToPools`. It skips the memberships of the default Channel, which v3 gave every Customer. If your default Channel is a storefront, pass `{ defaultChannelIsStorefront: true }` to link the Customers who placed an order there. The generated migration keeps the v3 `customer_channels_channel` table, which v3 servers still read. Once the last v3 server has stopped, drop it with [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table), which refuses while memberships have not been copied.
+
 ## Facets, Assets and Collections have an owner
 
 Facets, FacetValues, Assets and Collections now have an owner: global, or a Store. While Channels still exist, each Channel has one Store.

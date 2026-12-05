@@ -7,6 +7,7 @@ import {
     CustomerPool,
     CustomerPoolsMigrationResult,
     CustomerSplit,
+    CustomerStore,
     migrateCustomersToPools,
     Store,
 } from '@vendure/core';
@@ -272,7 +273,7 @@ describe('migrateCustomersToPools', () => {
                 );
                 const defaultPool = await ds.getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
                 // A Customer without a Channel, and a guest on "app" with Carl's email address
-                await ds.getRepository(Customer).save([
+                const [, guestCarl] = await ds.getRepository(Customer).save([
                     new Customer({
                         emailAddress: 'nobody@example.com',
                         firstName: 'No',
@@ -284,9 +285,11 @@ describe('migrateCustomersToPools', () => {
                         firstName: 'Guest',
                         lastName: 'Carl',
                         poolId: defaultPool.id,
-                        channels: [{ id: id('app') }],
                     }),
                 ]);
+                await ds
+                    .getRepository(CustomerStore)
+                    .insert({ customerId: guestCarl.id, storeId: id('app') });
                 // Two guests with the same email address and creation time, both on "web" and "app"
                 const twins = await ds.getRepository(Customer).save(
                     [1, 2].map(
@@ -296,10 +299,16 @@ describe('migrateCustomersToPools', () => {
                                 firstName: `Twin ${n}`,
                                 lastName: 'Guest',
                                 poolId: defaultPool.id,
-                                channels: [{ id: id('web') }, { id: id('app') }],
                             }),
                     ),
                 );
+                await ds
+                    .getRepository(CustomerStore)
+                    .insert(
+                        twins.flatMap(twin =>
+                            ['web', 'app'].map(code => ({ customerId: twin.id, storeId: id(code) })),
+                        ),
+                    );
                 await ds.getRepository(Customer).update(twins[1].id, { createdAt: twins[0].createdAt });
             }
 

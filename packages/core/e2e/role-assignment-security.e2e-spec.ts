@@ -7,6 +7,8 @@ import {
 import {
     Administrator,
     AuthenticationStrategy,
+    Channel,
+    CustomerStore,
     ExternalAuthenticationService,
     Injector,
     RequestContext,
@@ -42,7 +44,6 @@ import {
     createRoleDocument,
     deleteAdministratorDocument,
     getAdministratorsDocument,
-    getCustomerListDocument,
     getProductListDocument,
     MeDocument,
     removeRolesFromUserDocument,
@@ -1124,16 +1125,19 @@ describe('RoleAssignment security matrix (OSS-792)', () => {
             record(S, 'lowA products on B', 'deny', r);
         });
 
-        // The DefaultCustomerChannelAssignmentStrategy joins the customer to B on their first
-        // request there, so activeCustomer resolves because the customer is now a member. A
-        // declined channel resolves them as a guest instead (customer-channel-assignment-strategy
-        // e2e).
+        // The DefaultCustomerStoreLinkStrategy links the customer to B's Store on their first
+        // request there, so activeCustomer resolves because the customer is now linked. A
+        // declined Store resolves them as a guest instead (customer-store-link-strategy e2e).
         it('customer on channel B (shop API) is auto-joined by the default strategy', async () => {
             async function isMemberOfB() {
-                superClient.setChannelToken(B_TOKEN);
-                const { customers } = await superClient.query(getCustomerListDocument);
-                superClient.setChannelToken(A_TOKEN);
-                return customers.items.some(c => c.emailAddress === customer.email);
+                const channelB = await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(Channel)
+                    .findOneByOrFail({ token: B_TOKEN });
+                return server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(CustomerStore)
+                    .exists({ where: { storeId: channelB.id, customer: { emailAddress: customer.email } } });
             }
             expect(await isMemberOfB()).toBe(false);
 

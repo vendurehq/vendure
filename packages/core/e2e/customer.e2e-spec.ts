@@ -33,7 +33,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { requestCustomerPasswordResetDocument } from './graphql/admin-definitions';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { FragmentOf as FragmentOfShop } from './graphql/graphql-shop';
 import {
     addNoteToCustomerDocument,
@@ -932,12 +932,16 @@ describe('Customer resolver', () => {
             subscription.unsubscribe();
         });
 
-        it('is refused for a Customer in another Channel', async () => {
-            // `verifyCustomerAccount` loads the Customer scoped by `ctx.channelId`, so an
-            // administrator on another Channel must not be able to reach it by id.
+        it('is refused for a Customer in another customer pool', async () => {
+            // verifyCustomerAccount loads the Customer from the active pool, so an administrator
+            // on a Store with its own pool must not be able to reach it by id.
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'verify-scope-pool' },
+            });
             const { createChannel } = await adminClient.query(createChannelDocument, {
                 input: {
                     code: 'verify-scope-channel',
+                    customerPoolId: createCustomerPool.id,
                     token: 'verify-scope-channel-token',
                     defaultLanguageCode: LanguageCode.en,
                     defaultCurrencyCode: CurrencyCode.USD,
@@ -1208,3 +1212,11 @@ describe('Customer resolver', () => {
         });
     });
 });
+
+const createCustomerPoolDocument = graphql(`
+    mutation CreateCustomerPoolForVerify($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+        }
+    }
+`);

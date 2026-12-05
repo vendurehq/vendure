@@ -65,6 +65,21 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         assignable: true,
         internal: false,
     }),
+    // TODO(v4-channels P4-4): tag ReadPoolCustomers and UpdatePoolCustomers Store-only; a global assignment already sees every pool.
+    new PermissionDefinition({
+        name: 'ReadPoolCustomers',
+        description:
+            'Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store',
+        assignable: true,
+        internal: false,
+    }),
+    new PermissionDefinition({
+        name: 'UpdatePoolCustomers',
+        description:
+            'Grants permission to change the email address of a Customer who is also linked to another Store of the pool',
+        assignable: true,
+        internal: false,
+    }),
     new CrudPermissionDefinition(
         'Catalog',
         operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
