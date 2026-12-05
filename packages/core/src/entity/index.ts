@@ -22,6 +22,7 @@ export * from './collection/collection.entity';
 export * from './custom-entity-fields';
 export * from './customer-group/customer-group.entity';
 export * from './customer-pool/customer-pool.entity';
+export * from './customer-store/customer-store.entity';
 export * from './customer/customer.entity';
 export * from './entity-id.decorator';
 export * from './facet-value/facet-value-translation.entity';

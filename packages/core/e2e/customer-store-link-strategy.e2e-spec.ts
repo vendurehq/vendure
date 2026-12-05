@@ -1,8 +1,20 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { CustomerChannelAssignmentStrategy, mergeConfig, RequestContext } from '@vendure/core';
+import {
+    AccountRegistrationEvent,
+    ChannelService,
+    Customer,
+    CustomerStore,
+    CustomerStoreLinkService,
+    CustomerStoreLinkStrategy,
+    EventBus,
+    mergeConfig,
+    RequestContext,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -18,7 +30,9 @@ import {
     addItemToOrderDocument,
     getActiveCustomerDocument,
     getProductsTake3Document,
+    registerAccountDocument,
     setCustomerDocument,
+    verifyEmailDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
@@ -29,22 +43,22 @@ const OPEN_CHANNEL_TOKEN = 'open_channel_token';
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 
 /**
- * Declines the auto-join for the no-autojoin channel, which denies customers access to it. Every
- * other channel behaves as the default (auto-join).
+ * Declines the link to the no-autojoin channel's Store, which denies customers access to it. Every
+ * other Store behaves as the default (links on sign-in).
  */
-class TestCustomerChannelAssignmentStrategy implements CustomerChannelAssignmentStrategy {
-    canAssignCustomerToChannel(ctx: RequestContext): boolean {
+class TestCustomerStoreLinkStrategy implements CustomerStoreLinkStrategy {
+    canLinkCustomerToStore(ctx: RequestContext): boolean {
         return ctx.channel.code !== NO_AUTOJOIN_CHANNEL_CODE;
     }
 }
 
 type CustomerListItem = ResultOf<typeof getCustomerListDocument>['customers']['items'][number];
 
-describe('CustomerChannelAssignmentStrategy', () => {
+describe('CustomerStoreLinkStrategy', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             authOptions: {
-                customerChannelAssignmentStrategy: new TestCustomerChannelAssignmentStrategy(),
+                customerStoreLinkStrategy: new TestCustomerStoreLinkStrategy(),
             },
         }),
     );
@@ -88,10 +102,14 @@ describe('CustomerChannelAssignmentStrategy', () => {
         await server.destroy();
     });
 
+    /** The email addresses of the Customers linked to the Store of the Channel with the given token. */
     async function channelMembers(token: string) {
-        adminClient.setChannelToken(token);
-        const { customers } = await adminClient.query(getCustomerListDocument);
-        return customers.items.map(c => c.emailAddress);
+        const channel = await server.app.get(ChannelService).getChannelFromToken(token);
+        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const linked = await server.app
+            .get(CustomerStoreLinkService)
+            .isLinked(ctx, customer.id.replace('T_', ''), channel.id);
+        return linked ? [customer.emailAddress] : [];
     }
 
     it('denies a customer-scoped operation on a no-autojoin channel without persisting membership', async () => {
@@ -119,7 +137,7 @@ describe('CustomerChannelAssignmentStrategy', () => {
     // gated on Permission.Owner need a session and nothing else, so they still run on the
     // declined channel, but the Customer record is resolved per channel and the session is
     // treated as a guest there. This records the contract described on
-    // CustomerChannelAssignmentStrategy.
+    // CustomerStoreLinkStrategy.
     it('an Owner-gated operation treats the customer as a guest on a no-autojoin channel', async () => {
         shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
@@ -151,7 +169,7 @@ describe('CustomerChannelAssignmentStrategy', () => {
 
     // The session is still signed in on a declined channel, so it is not a guest session and
     // cannot check out as one. This records the contract described on
-    // CustomerChannelAssignmentStrategy.
+    // CustomerStoreLinkStrategy.
     it('a signed-in customer cannot check out on a no-autojoin channel', async () => {
         shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
@@ -198,6 +216,35 @@ describe('CustomerChannelAssignmentStrategy', () => {
         expect(Array.isArray(products.items)).toBe(true);
     });
 
+    it('does not link a Customer which registers on a no-autojoin channel', async () => {
+        const events: AccountRegistrationEvent[] = [];
+        const subscription = server.app
+            .get(EventBus)
+            .ofType(AccountRegistrationEvent)
+            .subscribe(event => events.push(event));
+        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        await shopClient.asAnonymousUser();
+        await shopClient.query(registerAccountDocument, { input: { emailAddress: 'invitee@test.com' } });
+        await vi.waitFor(() => expect(events).toHaveLength(1));
+        subscription.unsubscribe();
+        await shopClient.query(verifyEmailDocument, {
+            token: events[0].user.getNativeAuthenticationMethod().verificationToken!,
+            password: 'test-password',
+        });
+
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        const invitee = await rawConnection
+            .getRepository(Customer)
+            .findOneOrFail({ where: { emailAddress: 'invitee@test.com' }, relations: { user: true } });
+        expect(invitee.user?.verified).toBe(true);
+        const channel = await server.app.get(ChannelService).getChannelFromToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        expect(
+            await rawConnection
+                .getRepository(CustomerStore)
+                .exists({ where: { customerId: invitee.id, storeId: channel.id } }),
+        ).toBe(false);
+    });
+
     it('skips an authenticated user that has no Customer record', async () => {
         // The SuperAdmin user has no Customer, so the auto-join path must skip it on a non-default
         // channel rather than failing.
@@ -208,15 +255,15 @@ describe('CustomerChannelAssignmentStrategy', () => {
 });
 
 describe('default channel is never gated', () => {
-    class NeverAssignStrategy implements CustomerChannelAssignmentStrategy {
-        canAssignCustomerToChannel(): boolean {
+    class NeverLinkStrategy implements CustomerStoreLinkStrategy {
+        canLinkCustomerToStore(): boolean {
             return false;
         }
     }
 
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            authOptions: { customerChannelAssignmentStrategy: new NeverAssignStrategy() },
+            authOptions: { customerStoreLinkStrategy: new NeverLinkStrategy() },
         }),
     );
     let email: string;
@@ -236,7 +283,7 @@ describe('default channel is never gated', () => {
         await server.destroy();
     });
 
-    it('still authenticates on the default channel under a never-assign strategy', async () => {
+    it('still authenticates on the default channel under a never-link strategy', async () => {
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(email, 'test');
         const { me } = await shopClient.query(MeDocument);

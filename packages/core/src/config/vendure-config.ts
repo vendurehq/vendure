@@ -21,7 +21,7 @@ import { AssetNamingStrategy } from './asset-naming-strategy/asset-naming-strate
 import { AssetPreviewStrategy } from './asset-preview-strategy/asset-preview-strategy';
 import { AssetStorageStrategy } from './asset-storage-strategy/asset-storage-strategy';
 import { AuthenticationStrategy } from './auth/authentication-strategy';
-import { CustomerChannelAssignmentStrategy } from './auth/customer-channel-assignment-strategy';
+import { CustomerStoreLinkStrategy } from './auth/customer-store-link-strategy';
 import { EntityAccessControlStrategy } from './auth/entity-access-control-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
@@ -683,14 +683,14 @@ export interface AuthOptions {
     entityAccessControlStrategy?: EntityAccessControlStrategy;
     /**
      * @description
-     * Determines whether an authenticated Customer is auto-assigned to the active Channel.
-     * This is skipped for the default channel, `disableAuth`, and registration/checkout flows.
-     * The default strategy always assigns.
+     * Determines whether an authenticated Customer is linked to the active Store of its pool when
+     * it signs in there. It is not consulted in a global context, under `disableAuth`, or when a
+     * Customer is created in the Store. The default strategy always links.
      *
-     * @default DefaultCustomerChannelAssignmentStrategy
-     * @since 3.7.0
+     * @default DefaultCustomerStoreLinkStrategy
+     * @since 4.0.0
      */
-    customerChannelAssignmentStrategy?: CustomerChannelAssignmentStrategy;
+    customerStoreLinkStrategy?: CustomerStoreLinkStrategy;
     /**
      * @description
      * When set to `true`, the `User.lastLogin` field is not updated when a user logs in.

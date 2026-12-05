@@ -1,9 +1,8 @@
 // The writes of migrateCustomersToPools(): raw SQL that works on every supported database, and the
 // copy of a Customer which a split creates.
-import { EntityMetadata, QueryRunner, Table } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 
 import { Address } from '../entity/address/address.entity';
-import { CustomerChannel } from '../entity/channel-assignment/channel-assignment.entities';
 import { Customer } from '../entity/customer/customer.entity';
 import { User } from '../entity/user/user.entity';
 
@@ -469,10 +468,11 @@ export class Sql {
     }
 
     /**
-     * Copies the Customer's membership of a Channel to another Customer, with the Store-scoped
-     * custom field values stored on it and the join rows of Store-scoped list relation custom
-     * fields. With `move`, the original membership is removed afterwards. It can be repeated: a
-     * membership which is already there is not copied again, and one which has moved is left.
+     * Copies the Customer's membership of a Channel, a row of the v3 `customer_channels_channel`
+     * table, to another Customer, with any other column of the row. With `move`, the original
+     * membership is removed afterwards. It can be repeated: a membership which is already there is
+     * not copied again, and one which has moved is left. `migrateCustomerStoreLinks()` turns the
+     * memberships into Store links afterwards.
      */
     async copyMembership(
         fromCustomerId: any,
@@ -480,13 +480,15 @@ export class Sql {
         channelId: any,
         { move }: { move: boolean },
     ) {
-        const metadata = this.queryRunner.connection.getMetadata(CustomerChannel);
-        const customerColumn = this.joinColumnOf(metadata, 'customer');
-        const channelColumn = this.joinColumnOf(metadata, 'channel');
-        const table = this.queryRunner.connection.driver.escape(metadata.tableName);
-        const columns = metadata.columns.map(col => col.databaseName);
+        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
+        const legacyTable = await this.queryRunner.getTable(`${prefix}customer_channels_channel`);
+        if (!legacyTable) {
+            return;
+        }
+        const table = this.t('customer_channels_channel');
+        const columns = legacyTable.columns.map(col => col.name);
         const where = (first: number) =>
-            `WHERE ${this.c(customerColumn)} = ${this.p(first)} AND ${this.c(channelColumn)} = ${this.p(first + 1)}`;
+            `WHERE ${this.c('customerId')} = ${this.p(first)} AND ${this.c('channelId')} = ${this.p(first + 1)}`;
         const exists = async (customerId: any) =>
             (
                 await this.query(`SELECT 1 AS ${this.c('found')} FROM ${table} ${where(1)}`, [
@@ -500,59 +502,14 @@ export class Sql {
         if (!(await exists(toCustomerId))) {
             await this.query(
                 `INSERT INTO ${table} (${columns.map(col => this.c(col)).join(', ')})
-                 SELECT ${columns.map(col => (col === customerColumn ? this.p(1) : this.c(col))).join(', ')}
+                 SELECT ${columns.map(col => (col === 'customerId' ? this.p(1) : this.c(col))).join(', ')}
                  FROM ${table} ${where(2)}`,
                 [toCustomerId, fromCustomerId, channelId],
             );
         }
-        const junctions = metadata.manyToManyRelations
-            .filter(r => r.isOwning && r.propertyPath.startsWith('customFields.'))
-            .map(r => r.junctionEntityMetadata)
-            .filter(junction => junction !== undefined);
-        for (const junction of junctions) {
-            const ownerCustomer = junction.ownerColumns.find(
-                col => col.referencedColumn?.databaseName === customerColumn,
-            );
-            const ownerChannel = junction.ownerColumns.find(
-                col => col.referencedColumn?.databaseName === channelColumn,
-            );
-            if (!ownerCustomer || !ownerChannel) {
-                continue;
-            }
-            const junctionTable = this.queryRunner.connection.driver.escape(junction.tableName);
-            const junctionColumns = [...junction.ownerColumns, ...junction.inverseColumns].map(
-                col => col.databaseName,
-            );
-            const junctionWhere = (first: number) =>
-                `WHERE ${this.c(ownerCustomer.databaseName)} = ${this.p(first)} ` +
-                `AND ${this.c(ownerChannel.databaseName)} = ${this.p(first + 1)}`;
-            await this.query(`DELETE FROM ${junctionTable} ${junctionWhere(1)}`, [toCustomerId, channelId]);
-            await this.query(
-                `INSERT INTO ${junctionTable} (${junctionColumns.map(col => this.c(col)).join(', ')})
-                 SELECT ${junctionColumns
-                     .map(col => (col === ownerCustomer.databaseName ? this.p(1) : this.c(col)))
-                     .join(', ')}
-                 FROM ${junctionTable} ${junctionWhere(2)}`,
-                [toCustomerId, fromCustomerId, channelId],
-            );
-            if (move) {
-                await this.query(`DELETE FROM ${junctionTable} ${junctionWhere(1)}`, [
-                    fromCustomerId,
-                    channelId,
-                ]);
-            }
-        }
         if (move) {
             await this.query(`DELETE FROM ${table} ${where(1)}`, [fromCustomerId, channelId]);
         }
-    }
-
-    private joinColumnOf(metadata: EntityMetadata, relationProperty: string): string {
-        const column = metadata.findRelationWithPropertyPath(relationProperty)?.joinColumns[0]?.databaseName;
-        if (!column) {
-            throw new Error(`${metadata.name} has no ${relationProperty} column`);
-        }
-        return column;
     }
 
     /**
