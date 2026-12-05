@@ -11,8 +11,11 @@ import {
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../entity/store/store.entity';
 
 /**
  * @description
@@ -157,6 +160,25 @@ export interface OrderPricingInput {
      * A stable hash of the intent, used as the request cache key.
      */
     fingerprint: string;
+    /**
+     * The Store of the Order. Missing only for an Order of a context without a Store.
+     *
+     * @since 4.0.0
+     */
+    store?: Store;
+    /**
+     * The Market of the Order, in which it is priced: its currency, `pricesIncludeTax` and tax
+     * settings. Missing only for an Order which has no Market yet and a context without one.
+     *
+     * @since 4.0.0
+     */
+    market?: Market;
+    /**
+     * The SalesChannel of the Order. Missing only for an Order of a context without one.
+     *
+     * @since 4.0.0
+     */
+    salesChannel?: SalesChannel;
 }
 
 /**
