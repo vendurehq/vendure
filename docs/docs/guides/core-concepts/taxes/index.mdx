@@ -325,7 +325,7 @@ Promotions and their conditions judge the order on the tax that the rates give, 
 
 `calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout and order modifications. If it throws, the operation fails, so while the external system is down an administrator can't modify an order either. Cancellations don't call it.
 
-A strategy can fall back to the rates instead: return each part's tax from its rate, for example `Math.round(line.proratedLinePrice * taxRate / 100)` for a net-priced line. On a placed order, the unchanged lines keep the tax that was paid whatever the strategy returns, so the fallback only affects the parts that take a new answer, listed above. To keep customers from paying an estimated tax, remember in your strategy that it fell back, and refuse the transition to `ArrangingPayment` in a custom [OrderProcess](/reference/typescript-api/orders/order-process/) until the external system answers again.
+To keep the cart working instead, add [`EstimateOnErrorLayer`](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down) to the `OrderPricingStrategy`. When the strategy throws an error that the layer accepts, it prices the order with Vendure's own steps, taking the tax from the rates, and marks the prices as an `estimate`. The default [OrderProcess](/reference/typescript-api/orders/order-process/#defaultorderprocessoptions) refuses the transition to `ArrangingPayment` while the prices are an estimate, so customers never pay an estimated tax. A placed order is never estimated: the modification fails, and the paid tax stays.
 
 ## Calculating tax on shipping
 
