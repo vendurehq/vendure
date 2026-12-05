@@ -573,7 +573,7 @@ type RefundDestination {
     availableForPaymentIds: [ID!]!
 }
 
-union TransitionOrderToStateResult = Order | OrderStateTransitionError
+union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError
 union SettlePaymentResult =
     | Payment
     | SettlePaymentError

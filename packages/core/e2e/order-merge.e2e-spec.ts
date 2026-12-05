@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     MergedOrderLine,
@@ -147,7 +147,7 @@ describe('Order merging', () => {
         await server.init({
             initialData,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 14,
+            customerCount: 15,
         });
         await adminClient.asSuperAdmin();
         const result = await adminClient.query(getCustomerListDocument);
@@ -458,6 +458,57 @@ describe('Order merging', () => {
             });
             await adminClient.query(updateChannelDocument, {
                 input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+            });
+        }
+    });
+
+    // A guest line that the Customer can't buy is kept with its reason, rather than dropped
+    it('MergeOrdersStrategy keeps a guest line that fails the check at login, with its reason', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        const lineReasonsDocument = graphql(`
+            query MergedLineReasons {
+                activeOrder {
+                    lines {
+                        quantity
+                        productVariant {
+                            id
+                        }
+                        notPurchasableReason
+                    }
+                }
+            }
+        `);
+        await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.asAnonymousUser();
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_10', quantity: 2 });
+        // The variant sells out before the guest logs in
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [{ id: 'T_10', trackInventory: GlobalFlag.TRUE, stockOnHand: 0 }],
+        });
+        try {
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[14].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(lineReasonsDocument);
+            expect(
+                activeOrder?.lines
+                    .map(line => ({
+                        id: line.productVariant.id,
+                        quantity: line.quantity,
+                        reason: line.notPurchasableReason,
+                    }))
+                    .sort(sortById),
+            ).toEqual([
+                { id: 'T_1', quantity: 1, reason: null },
+                { id: 'T_10', quantity: 2, reason: 'OUT_OF_STOCK' },
+            ]);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_10', trackInventory: GlobalFlag.INHERIT }],
             });
         }
     });
