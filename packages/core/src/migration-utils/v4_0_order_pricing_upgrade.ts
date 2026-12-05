@@ -9,6 +9,11 @@ import {
     OrderPricingSnapshotColumn,
     V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
 } from './v4_0_order_pricing_snapshot_columns';
+import {
+    dropV39QuoteColumns,
+    restoreV39QuoteColumns,
+    withV39QuoteColumns,
+} from './v4_0_order_pricing_v39_columns';
 
 // The v4 upgrade of the order pricing (Linear OSS-1835): the generated migration adds the snapshot
 // columns nullable, runs backfillOrderPricingSnapshot() in a migration of its own, then sets the
@@ -49,7 +54,8 @@ function constrainedColumnsByTable(t: BackfillTables): Map<EntityMetadata, Colum
 
 /**
  * Runs `fn` with the order pricing snapshot columns declared nullable and without a default, as
- * the v4 schema migration adds them to a v3 database. The metadata is restored afterwards.
+ * the v4 schema migration adds them to a v3 database, and with the 3.9 quote columns that the
+ * backfill reads, when the database has them. The metadata is restored afterwards.
  *
  * @internal
  */
@@ -68,7 +74,7 @@ export async function withSnapshotColumnsNullable<T>(
         column.default = undefined;
     }
     try {
-        return await fn();
+        return await withV39QuoteColumns(dataSource, fn);
     } finally {
         for (const { column, isNullable, default: defaultValue } of saved) {
             column.isNullable = isNullable;
@@ -111,9 +117,11 @@ const BACKFILL_HELP =
  * v4 entities declare them. The v4 migration from 3.x adds these columns nullable, so that
  * {@link backfillOrderPricingSnapshot} can find the orders it hasn't converted yet; this runs in
  * the migration after it. It refuses while an order has no `total`, which means the backfill
- * hasn't finished.
+ * hasn't finished. It then drops the `quotedLinePrice` and `quotedQuantity` columns of 3.9, which
+ * only the backfill reads.
  *
- * Run it in a migration with a transaction (the default). On SQLite each table is rebuilt once.
+ * Run it in a migration with a transaction (the default). On SQLite each table is rebuilt once,
+ * and `order_line` a second time when it still has the 3.9 quote columns.
  *
  * @example
  * ```ts
@@ -143,6 +151,26 @@ export async function finishOrderPricingSnapshotColumns(queryRunner: QueryRunner
         );
     }
     await changeColumns(queryRunner, t, column => column);
+    await dropV39QuoteColumns(queryRunner);
+}
+
+/**
+ * @description
+ * The options of {@link revertOrderPricingSnapshotColumns}.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface RevertOrderPricingSnapshotColumnsOptions {
+    /**
+     * @description
+     * Adds back the `quotedLinePrice` and `quotedQuantity` columns of 3.9, which
+     * {@link finishOrderPricingSnapshotColumns} dropped. They come back empty. The migration that
+     * `vendure migrate generate` writes sets it when the database had them.
+     *
+     * @default false
+     */
+    restoreQuoteColumns?: boolean;
 }
 
 /**
@@ -153,7 +181,13 @@ export async function finishOrderPricingSnapshotColumns(queryRunner: QueryRunner
  * @docsCategory migration
  * @since 4.0.0
  */
-export async function revertOrderPricingSnapshotColumns(queryRunner: QueryRunner): Promise<void> {
+export async function revertOrderPricingSnapshotColumns(
+    queryRunner: QueryRunner,
+    options: RevertOrderPricingSnapshotColumnsOptions = {},
+): Promise<void> {
+    if (options.restoreQuoteColumns) {
+        await restoreV39QuoteColumns(queryRunner);
+    }
     const t = new BackfillTables(queryRunner);
     await changeColumns(queryRunner, t, column => {
         column.isNullable = true;

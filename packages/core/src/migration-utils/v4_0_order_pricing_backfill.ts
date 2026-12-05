@@ -27,7 +27,7 @@ import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot
 
 /**
  * The row of the `v4_upgrade_state` table that holds the high-water mark of the order pricing
- * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x (OSS-1836).
+ * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x.
  */
 const UPGRADE_STATE_TABLE = 'v4_upgrade_state';
 const UPGRADE_STATE_KEY = 'orderPricingBackfill';

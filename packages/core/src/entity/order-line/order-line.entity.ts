@@ -130,23 +130,22 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The line total returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`, in the
-     * same tax basis as `listPrice`. When set, the line prices derive from this total rather than
-     * from `listPrice`, which then holds the rounded unit price for display only.
+     * The line total that `OrderItemPriceCalculationStrategy.calculateLinePrices` returned in this
+     * request, in the same tax basis as `listPrice`, for `quotedQuantity` units. While the line has
+     * that quantity, its prices derive from this total rather than from `listPrice`, which then holds
+     * the rounded unit price. It isn't stored: a line read from the database is priced from its
+     * stored line price.
      *
      * @internal
      */
-    @Money({ nullable: true })
     quotedLinePrice?: number | null;
 
     /**
      * @description
-     * The quantity that `quotedLinePrice` covers. It is kept when units are cancelled, so the
-     * quote can be scaled to the remaining quantity without requesting a new one.
+     * The quantity that `quotedLinePrice` covers.
      *
      * @internal
      */
-    @Column({ type: 'int', nullable: true })
     quotedQuantity?: number | null;
 
     /**
@@ -415,8 +414,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         if (includesTax === this.listPriceIncludesTax) {
             return roundMoney(amount);
         }
-        // Promotions run while absolute tax amounts are detached (see OrderCalculator), so the
-        // conversion always uses the rate.
+        // Promotions run while absolute tax amounts are detached (see DefaultOrderPricingStrategy),
+        // so the conversion always uses the rate.
         return roundMoney(
             includesTax ? netPriceOf(amount, this.taxRate) : grossPriceOf(amount, this.taxRate),
         );

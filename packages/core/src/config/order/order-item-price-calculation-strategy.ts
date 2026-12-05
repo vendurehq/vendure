@@ -127,8 +127,8 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * array with one entry per line, in the same order. An entry of `undefined` prices that line
      * with `calculateUnitPrice` instead.
      *
-     * Vendure applies tax and promotions to the line total. A partial cancellation scales the
-     * existing quote to the remaining units without calling this method. The quote is stored on the
+     * Vendure applies tax and promotions to the line total. A partial cancellation keeps the paid
+     * value of the remaining units without calling this method. The line total is stored on the
      * OrderLine, so placed Orders keep their prices if this method is later removed.
      *
      * A result can also carry the line's own discounts and charges, as an ERP returns them, so
@@ -231,7 +231,8 @@ export interface LinePriceCharge {
     amount: number;
     /**
      * @description
-     * The charge's own tax rates. Each rate must be a finite number, zero or more.
+     * The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
+     * the charge is taxed like its line; an empty array means the charge has no tax.
      */
     taxLines?: Array<{ description: string; taxRate: number }>;
 }

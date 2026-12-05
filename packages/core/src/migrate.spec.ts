@@ -497,6 +497,16 @@ describe('getOrderPricingConstraintsTemplate()', () => {
         expect(template).toContain('await revertOrderPricingSnapshotColumns(queryRunner);');
         expect(template).not.toContain('transaction = false');
     });
+
+    // OSS-1839: the constraints migration drops the 3.9 quote columns, which its down() adds back.
+    it('adds back the 3.9 quote columns on revert, when the database had them', () => {
+        const template = getOrderPricingConstraintsTemplate('v4-order-pricing-constraints', 1700000000002, {
+            restoreQuoteColumns: true,
+        });
+        expect(template).toContain(
+            'await revertOrderPricingSnapshotColumns(queryRunner, { restoreQuoteColumns: true });',
+        );
+    });
 });
 
 describe('getTimestamptzMigrationTemplate()', () => {

@@ -14,12 +14,11 @@ import { MockConfigService } from '../../../config/config.service.mock';
 import { DefaultOrderLineDiscountDistributionStrategy } from '../../../config/order/default-order-line-discount-distribution-strategy';
 import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
 import { OrderLineDiscountDistributionStrategy } from '../../../config/order/order-line-discount-distribution-strategy';
+import { OrderPricingOptions, OrderPricingReason } from '../../../config/order/order-pricing-strategy';
 import { PromotionAction } from '../../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../../config/promotion/promotion-condition';
-import { DefaultOrderTaxCalculationStrategy } from '../../../config/tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../../../config/tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
-import { OrderLevelTaxCalculationStrategy } from '../../../config/tax/order-level-tax-calculation-strategy';
 import {
     CalculateTaxLinesArgs,
     TaxLineCalculationStrategy,
@@ -43,27 +42,29 @@ import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
-import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
-import { capShippingDiscounts } from '../order-pricing/order-pricing-steps';
 import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
-import { OrderCalculator } from './order-calculator';
+import { OrderPricingRunner } from './order-pricing-runner';
+import { capShippingDiscounts } from './order-pricing-steps';
+import { OrderTaxTargetResolver } from './order-tax-target-resolver';
 
 const mockShippingMethodId = 'T_1';
 
-describe('OrderCalculator', () => {
-    let orderCalculator: OrderCalculator;
+describe('Order pricing with the default OrderPricingStrategy', () => {
+    let priceOrder: PriceOrder;
+    let taxTarget: OrderTaxTargetResolver;
     let mockConfigService: MockConfigService;
 
     beforeAll(async () => {
         await ensureConfigLoaded();
         const module = await createTestModule();
-        orderCalculator = module.get(OrderCalculator);
+        priceOrder = priceOrderWith(module);
+        taxTarget = module.get(OrderTaxTargetResolver);
         mockConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
         mockConfigService.taxOptions = {
             taxZoneStrategy: new DefaultTaxZoneStrategy(),
             taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-            orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+            taxRounding: 'line',
         };
     });
 
@@ -80,7 +81,7 @@ describe('OrderCalculator', () => {
                     },
                 ],
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.subTotal).toBe(123);
             expect(order.subTotalWithTax).toBe(148);
@@ -98,7 +99,7 @@ describe('OrderCalculator', () => {
                     },
                 ],
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.subTotal).toBe(369);
             expect(order.subTotalWithTax).toBe(443);
@@ -110,17 +111,17 @@ describe('OrderCalculator', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
             expect(order.lines[0].taxRate).toBe(20);
             expect(order.taxCountryCode).toBe('');
 
             order.shippingAddress = { countryCode: 'XC' };
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
             expect(order.lines[0].taxRate).toBe(19);
             expect(order.taxCountryCode).toBe('XC');
 
             order.shippingAddress = {};
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
             expect(order.lines[0].taxRate).toBe(20);
         });
 
@@ -130,13 +131,13 @@ describe('OrderCalculator', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
             // An Order placed before the column existed: tax Zone set, no tax country. A placed
             // Order keeps its paid rates.
             order.orderPlacedAt = new Date();
             order.taxCountryCode = null;
             order.shippingAddress = { countryCode: 'XC' };
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
             expect(order.lines[0].taxRate).toBe(20);
             expect(order.taxCountryCode).toBe('XC');
         });
@@ -147,11 +148,11 @@ describe('OrderCalculator', () => {
                 ctx,
                 lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
             });
-            expect(await orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(false);
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
-            expect(await orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(false);
+            expect(await taxTarget.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(false);
+            await priceOrder(ctx, order, []);
+            expect(await taxTarget.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(false);
             order.shippingAddress = { countryCode: 'XC' };
-            expect(await orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(true);
+            expect(await taxTarget.taxTargetChangedSinceLastCalculation(ctx, order)).toBe(true);
         });
 
         describe('convertInitialListPrice()', () => {
@@ -170,7 +171,7 @@ describe('OrderCalculator', () => {
 
             it('converts a gross price to net', async () => {
                 const { ctx, line } = lineAddedAt(999, true);
-                await orderCalculator.convertInitialListPrice(ctx, line, {
+                await taxTarget.convertInitialListPrice(ctx, line, {
                     price: 833,
                     priceIncludesTax: false,
                 });
@@ -179,7 +180,7 @@ describe('OrderCalculator', () => {
 
             it('converts an unchanged net price back to the exact gross price', async () => {
                 const { ctx, line } = lineAddedAt(833, false);
-                await orderCalculator.convertInitialListPrice(ctx, line, {
+                await taxTarget.convertInitialListPrice(ctx, line, {
                     price: 999,
                     priceIncludesTax: true,
                 });
@@ -188,7 +189,7 @@ describe('OrderCalculator', () => {
 
             it('converts a net price to gross when the price changed, within one unit', async () => {
                 const { ctx, line } = lineAddedAt(833, false);
-                await orderCalculator.convertInitialListPrice(ctx, line, {
+                await taxTarget.convertInitialListPrice(ctx, line, {
                     price: 1200,
                     priceIncludesTax: true,
                 });
@@ -197,7 +198,7 @@ describe('OrderCalculator', () => {
 
             it('leaves a price in the same form unchanged', async () => {
                 const { ctx, line } = lineAddedAt(999, true);
-                await orderCalculator.convertInitialListPrice(ctx, line, {
+                await taxTarget.convertInitialListPrice(ctx, line, {
                     price: 1200,
                     priceIncludesTax: true,
                 });
@@ -208,7 +209,7 @@ describe('OrderCalculator', () => {
         describe('TaxZoneStrategy.determineTaxCountryCode()', () => {
             const defaultTaxOptions = () => ({
                 taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-                orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+                taxRounding: 'line',
             });
 
             afterEach(() => {
@@ -234,7 +235,7 @@ describe('OrderCalculator', () => {
                     lines: [{ listPrice: 100, taxCategory: taxCategoryStandard, quantity: 1 }],
                 });
                 order.shippingAddress = { countryCode: 'XC' };
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The zone rate, not the 19% country rate for XC
                 expect(order.lines[0].taxRate).toBe(20);
@@ -263,12 +264,12 @@ describe('OrderCalculator', () => {
                 });
                 order.shippingAddress = {};
                 order.billingAddress = { countryCode: 'XC' };
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
                 expect(order.lines[0].taxRate).toBe(19);
                 expect(order.taxCountryCode).toBe('XC');
 
                 order.billingAddress = {};
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
                 expect(order.lines[0].taxRate).toBe(20);
                 expect(order.taxCountryCode).toBe('');
             });
@@ -281,7 +282,7 @@ describe('OrderCalculator', () => {
                 lines: [],
                 subTotal: 148,
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.subTotal).toBe(0);
         });
@@ -305,7 +306,7 @@ describe('OrderCalculator', () => {
                     shippingMethodId: mockShippingMethodId,
                 }),
             ];
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.subTotal).toBe(100);
             expect(order.shipping).toBe(500);
@@ -332,7 +333,7 @@ describe('OrderCalculator', () => {
                     shippingMethodId: mockShippingMethodId,
                 }),
             ];
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.subTotal).toBe(83);
             expect(order.shipping).toBe(417);
@@ -362,7 +363,7 @@ describe('OrderCalculator', () => {
                     shippingMethodId: mockShippingMethodId,
                 }),
             ];
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.shippingLines.length).toBe(2);
             expect(order.subTotal).toBe(100);
@@ -377,7 +378,7 @@ describe('OrderCalculator', () => {
             const deletedShippingMethodId = 'T_deleted';
             const module = await Test.createTestingModule({
                 providers: [
-                    OrderCalculator,
+                    OrderTaxTargetResolver,
                     OrderPricingRunner,
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
@@ -414,12 +415,12 @@ describe('OrderCalculator', () => {
             }).compile();
             await withDefaultPricingStrategy(module);
 
-            const calc = module.get(OrderCalculator);
+            const localPriceOrder = priceOrderWith(module);
             const localConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
             localConfigService.taxOptions = {
                 taxZoneStrategy: new DefaultTaxZoneStrategy(),
                 taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-                orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+                taxRounding: 'line',
             };
 
             const ctx = createRequestContext({ pricesIncludeTax: false });
@@ -435,11 +436,11 @@ describe('OrderCalculator', () => {
             });
             order.shippingLines = [
                 new ShippingLine({
-                    shippingMethodId: deletedShippingMethodId as any,
+                    shippingMethodId: deletedShippingMethodId,
                 }),
             ];
 
-            await calc.applyPriceAdjustments(ctx, order, []);
+            await localPriceOrder(ctx, order, []);
 
             expect(order.shippingLines.length).toBe(0);
             expect(order.shipping).toBe(0);
@@ -470,7 +471,7 @@ describe('OrderCalculator', () => {
                 }),
             ];
 
-            await orderCalculator.applyPriceAdjustments(ctx, order, []);
+            await priceOrder(ctx, order, []);
 
             expect(order.shippingLines.length).toBe(1);
             expect(order.shippingLines[0].listPrice).toBe(500);
@@ -591,7 +592,7 @@ describe('OrderCalculator', () => {
                     },
                 ],
             });
-            await orderCalculator.applyPriceAdjustments(ctx, order, [hasEmptyStringCouponCode]);
+            await priceOrder(ctx, order, [hasEmptyStringCouponCode]);
 
             expect(order.discounts.length).toBe(1);
             expect(order.discounts[0].description).toBe(hasEmptyStringCouponCode.name);
@@ -625,7 +626,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     expect(order.subTotal).toBe(4167);
                     expect(order.subTotalWithTax).toBe(5000);
@@ -652,7 +653,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     expect(order.subTotal).toBe(1174);
                     expect(order.subTotalWithTax).toBe(1350);
@@ -697,7 +698,7 @@ describe('OrderCalculator', () => {
                     const promotion = createPromotion(minimum);
                     const results: Array<{ subTotal: number; discounted: boolean[] }> = [];
                     for (let i = 0; i < passes; i++) {
-                        await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                        await priceOrder(ctx, order, [promotion]);
                         results.push({
                             subTotal: order.subTotal,
                             discounted: order.lines.map(line => line.adjustments.length > 0),
@@ -767,7 +768,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     // simulate order placement: the line's orderPlacedQuantity is fixed at 20
                     order.lines[0].orderPlacedQuantity = 20;
@@ -775,11 +776,11 @@ describe('OrderCalculator', () => {
                     expect(order.lines[0].proratedLinePriceWithTax).toBe(35700);
 
                     // Simulate `modifyOrder` reducing the quantity from 20 to 2 - the same
-                    // `OrderCalculator.applyPriceAdjustments()` call that a real `modifyOrder`
+                    // pricing run that a real `modifyOrder`
                     // mutation makes, which clears and freshly recomputes `adjustments` against the
                     // new, already-reduced quantity.
                     order.lines[0].quantity = 2;
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     expect(order.lines[0].quantity).toBe(2);
                     expect(order.lines[0].orderPlacedQuantity).toBe(20);
@@ -812,7 +813,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(420);
                     expect(order.totalWithTax).toBe(504);
@@ -831,7 +832,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(350);
                     expect(order.totalWithTax).toBe(420);
@@ -860,7 +861,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(730);
                     expect(order.totalWithTax).toBe(876);
@@ -884,7 +885,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.totalWithTax).toBe(3500);
                     assertOrderTotalsAddUp(order);
@@ -918,7 +919,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(500);
                     expect(order.subTotalWithTax).toBe(600);
@@ -928,7 +929,7 @@ describe('OrderCalculator', () => {
                     // condition.
                     order.lines[0].quantity = 2;
 
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     expect(order.subTotalWithTax).toBe(504);
                     // Now the fixedPriceOrderAction should be in effect
@@ -950,7 +951,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(417);
                     expect(order.subTotalWithTax).toBe(500);
@@ -960,7 +961,7 @@ describe('OrderCalculator', () => {
                     // condition.
                     order.lines[0].quantity = 2;
 
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion], [order.lines[0]]);
+                    await priceOrder(ctx, order, [promotion], [order.lines[0]]);
 
                     expect(order.subTotalWithTax).toBe(420);
                     // Now the fixedPriceOrderAction should be in effect
@@ -998,7 +999,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(50);
                     expect(order.discounts.length).toBe(1);
@@ -1019,7 +1020,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(42);
                     expect(order.discounts.length).toBe(1);
@@ -1040,7 +1041,7 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(50);
                     expect(order.discounts.length).toBe(1);
@@ -1081,7 +1082,7 @@ describe('OrderCalculator', () => {
                         },
                     ],
                 });
-                await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                await priceOrder(ctx, order, [promotion]);
 
                 expect(order.subTotalWithTax).toBe(500);
                 expect(order.discounts.length).toBe(1);
@@ -1132,7 +1133,7 @@ describe('OrderCalculator', () => {
                 // simulate order placement: each line was placed at its current quantity
                 order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [fiveOffOrder]);
+                await priceOrder(ctx, order, [fiveOffOrder]);
 
                 // baseline: the $5 order discount is distributed proportionally to line price
                 expect(order.lines[0].proratedLinePriceWithTax).toBe(750);
@@ -1141,7 +1142,7 @@ describe('OrderCalculator', () => {
 
                 // cancel the third line
                 order.lines[2].quantity = 0;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [fiveOffOrder]);
+                await priceOrder(ctx, order, [fiveOffOrder]);
 
                 // today's behaviour: the cancelled line gets weight 0, so its share is redistributed
                 // across the survivors and their prorated prices drop below the placement baseline.
@@ -1167,14 +1168,14 @@ describe('OrderCalculator', () => {
                 // simulate order placement: each line was placed at its current quantity
                 order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [fiveOffOrder]);
+                await priceOrder(ctx, order, [fiveOffOrder]);
 
                 const baseline = order.lines.map(l => l.proratedLinePriceWithTax);
                 expect(baseline).toEqual([750, 450, 300]);
 
                 // cancel the third line; its placed quantity is retained
                 order.lines[2].quantity = 0;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [fiveOffOrder]);
+                await priceOrder(ctx, order, [fiveOffOrder]);
 
                 // the surviving lines keep exactly their placement-time prorated prices; only the
                 // cancelled line's share is reclaimed (it contributes 0 to the live order).
@@ -1221,7 +1222,7 @@ describe('OrderCalculator', () => {
                             adjustments: [],
                         }),
                     ];
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(100);
                     expect(order.discounts.length).toBe(0);
@@ -1229,7 +1230,7 @@ describe('OrderCalculator', () => {
                     assertOrderTotalsAddUp(order);
 
                     order.couponCodes = [couponCode];
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(100);
                     expect(order.discounts.length).toBe(1);
@@ -1258,7 +1259,7 @@ describe('OrderCalculator', () => {
                             adjustments: [],
                         }),
                     ];
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(83);
                     expect(order.discounts.length).toBe(0);
@@ -1266,7 +1267,7 @@ describe('OrderCalculator', () => {
                     assertOrderTotalsAddUp(order);
 
                     order.couponCodes = [couponCode];
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
 
                     expect(order.subTotal).toBe(83);
                     expect(order.discounts.length).toBe(1);
@@ -1301,12 +1302,12 @@ describe('OrderCalculator', () => {
 
                 it('keeps existing adjustments when shipping is not recalculated', async () => {
                     const { ctx, order } = createDiscountedOrder();
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
                     expect(order.shipping).toBe(0);
 
                     // The Promotion is no longer active, but the caller asked for the existing
                     // ShippingLines to be left alone, so the discount stands.
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [], [], {
+                    await priceOrder(ctx, order, [], [], {
                         recalculateShipping: false,
                     });
 
@@ -1316,10 +1317,10 @@ describe('OrderCalculator', () => {
 
                 it('revalidates adjustments when recalculateShippingPromotions is set', async () => {
                     const { ctx, order } = createDiscountedOrder();
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                    await priceOrder(ctx, order, [promotion]);
                     expect(order.shipping).toBe(0);
 
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [], [], {
+                    await priceOrder(ctx, order, [], [], {
                         recalculateShipping: false,
                         recalculateShippingPromotions: true,
                     });
@@ -1402,10 +1403,7 @@ describe('OrderCalculator', () => {
                 });
 
                 // initially the order is $100, so the second promotion applies
-                await orderCalculator.applyPriceAdjustments(ctx, order, [
-                    buy3Get50pcOffOrder,
-                    spend1000Get10pcOffOrder,
-                ]);
+                await priceOrder(ctx, order, [buy3Get50pcOffOrder, spend1000Get10pcOffOrder]);
 
                 expect(order.subTotal).toBe(900);
                 expect(order.discounts.length).toBe(1);
@@ -1417,7 +1415,7 @@ describe('OrderCalculator', () => {
                 // bring the order total below the threshold for the second promotion.
                 order.lines[0].quantity = 3;
 
-                await orderCalculator.applyPriceAdjustments(
+                await priceOrder(
                     ctx,
                     order,
                     [buy3Get50pcOffOrder, spend1000Get10pcOffOrder],
@@ -1446,10 +1444,7 @@ describe('OrderCalculator', () => {
                     });
 
                     // initially the order is over $10, so the second promotion applies
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [
-                        buy3Get50pcOffOrder,
-                        spend1000Get10pcOffOrder,
-                    ]);
+                    await priceOrder(ctx, order, [buy3Get50pcOffOrder, spend1000Get10pcOffOrder]);
 
                     expect(order.subTotal).toBe(1440);
                     expect(order.discounts.length).toBe(1);
@@ -1460,7 +1455,7 @@ describe('OrderCalculator', () => {
                     // increase the quantity to 3, which will trigger both promotions
                     order.lines[0].quantity = 3;
 
-                    await orderCalculator.applyPriceAdjustments(
+                    await priceOrder(
                         ctx,
                         order,
                         [buy3Get50pcOffOrder, spend1000Get10pcOffOrder],
@@ -1486,7 +1481,7 @@ describe('OrderCalculator', () => {
                         ],
                     });
 
-                    await orderCalculator.applyPriceAdjustments(
+                    await priceOrder(
                         ctx,
                         order,
                         [buy3Get50pcOffOrder, spend1000Get10pcOffOrder],
@@ -1543,18 +1538,18 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
 
                     // Apply the item-level discount
                     order.couponCodes.push('ITEM10');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
                     expect(order.subTotal).toBe(140292);
                     expect(order.subTotalWithTax).toBe(168350);
                     assertOrderTotalsAddUp(order);
 
                     // Apply the order-level discount
                     order.couponCodes.push('ORDER10');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
                     expect(order.subTotal).toBe(126263);
                     expect(order.subTotalWithTax).toBe(151516);
                     assertOrderTotalsAddUp(order);
@@ -1572,18 +1567,18 @@ describe('OrderCalculator', () => {
                             },
                         ],
                     });
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
 
                     // Apply the item-level discount
                     order.couponCodes.push('ITEM10');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
                     expect(order.subTotal).toBe(116910);
                     expect(order.subTotalWithTax).toBe(140292);
                     assertOrderTotalsAddUp(order);
 
                     // Apply the order-level discount
                     order.couponCodes.push('ORDER10');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [orderPromo, itemPromo]);
+                    await priceOrder(ctx, order, [orderPromo, itemPromo]);
                     expect(order.subTotal).toBe(105219);
                     expect(order.subTotalWithTax).toBe(126263);
                     assertOrderTotalsAddUp(order);
@@ -1660,10 +1655,7 @@ describe('OrderCalculator', () => {
                         ],
                     });
                     order.couponCodes.push('PROMO1', 'PROMO2');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [
-                        fifteenPcOff$10Items,
-                        $5OffOrderPromo,
-                    ]);
+                    await priceOrder(ctx, order, [fifteenPcOff$10Items, $5OffOrderPromo]);
 
                     expect(order.subTotal).toBe(5719);
                     expect(order.subTotalWithTax).toBe(6446);
@@ -1693,10 +1685,7 @@ describe('OrderCalculator', () => {
                         ],
                     });
                     order.couponCodes.push('PROMO1', 'PROMO2');
-                    await orderCalculator.applyPriceAdjustments(ctx, order, [
-                        fifteenPcOff$10Items,
-                        $5OffOrderPromo,
-                    ]);
+                    await priceOrder(ctx, order, [fifteenPcOff$10Items, $5OffOrderPromo]);
                     // console.table([
                     //     {
                     //         unitPrice: order.lines[0].unitPrice,
@@ -1798,12 +1787,12 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [discountAllUndiscountedItems]);
+                await priceOrder(ctx, order, [discountAllUndiscountedItems]);
                 // everything gets discounted by 50
                 expect(order.subTotal).toBe(900);
                 // should still be discounted after changing quantity
                 order.lines[0].quantity = 3;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [discountAllUndiscountedItems]);
+                await priceOrder(ctx, order, [discountAllUndiscountedItems]);
                 expect(order.subTotal).toBe(1350);
             });
         });
@@ -1903,12 +1892,12 @@ describe('OrderCalculator', () => {
             it('re-tests the conditions by default', async () => {
                 const ctx = createRequestContext({ pricesIncludeTax: false });
                 const order = createDiscountedOrder(ctx);
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder]);
+                await priceOrder(ctx, order, [tenPercentOffOrder]);
 
                 expect(order.subTotal).toBe(900);
 
                 conditionPasses = false;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder]);
+                await priceOrder(ctx, order, [tenPercentOffOrder]);
 
                 expect(order.subTotal).toBe(1000);
                 expect(order.discounts.length).toBe(0);
@@ -1918,12 +1907,12 @@ describe('OrderCalculator', () => {
             it('preserves the discount when a condition no longer passes', async () => {
                 const ctx = createRequestContext({ pricesIncludeTax: false });
                 const order = createDiscountedOrder(ctx);
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder]);
+                await priceOrder(ctx, order, [tenPercentOffOrder]);
 
                 expect(order.subTotal).toBe(900);
 
                 conditionPasses = false;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder], [], {
+                await priceOrder(ctx, order, [tenPercentOffOrder], [], {
                     freezePromotions: true,
                 });
 
@@ -1937,13 +1926,13 @@ describe('OrderCalculator', () => {
             it('preserves the discount of a Promotion which is no longer passed in', async () => {
                 const ctx = createRequestContext({ pricesIncludeTax: false });
                 const order = createDiscountedOrder(ctx);
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder]);
+                await priceOrder(ctx, order, [tenPercentOffOrder]);
 
                 expect(order.subTotal).toBe(900);
 
                 // A disabled Promotion is not returned by getActivePromotionsInChannel(), so it
-                // never reaches the OrderCalculator at all.
-                await orderCalculator.applyPriceAdjustments(ctx, order, [], [], {
+                // never reaches order pricing at all.
+                await priceOrder(ctx, order, [], [], {
                     freezePromotions: true,
                 });
 
@@ -1973,12 +1962,12 @@ describe('OrderCalculator', () => {
                         adjustments: [],
                     }),
                 ];
-                await orderCalculator.applyPriceAdjustments(ctx, order, [freeShipping]);
+                await priceOrder(ctx, order, [freeShipping]);
 
                 expect(order.shipping).toBe(0);
 
                 order.couponCodes = [];
-                await orderCalculator.applyPriceAdjustments(ctx, order, [freeShipping], [], {
+                await priceOrder(ctx, order, [freeShipping], [], {
                     freezePromotions: true,
                 });
 
@@ -1990,13 +1979,13 @@ describe('OrderCalculator', () => {
             it('still applies taxes and updated line prices', async () => {
                 const ctx = createRequestContext({ pricesIncludeTax: false });
                 const order = createDiscountedOrder(ctx);
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder]);
+                await priceOrder(ctx, order, [tenPercentOffOrder]);
 
                 expect(order.subTotalWithTax).toBe(1080);
 
                 conditionPasses = false;
                 order.lines[0].listPrice = 2000;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [tenPercentOffOrder], order.lines, {
+                await priceOrder(ctx, order, [tenPercentOffOrder], order.lines, {
                     freezePromotions: true,
                 });
 
@@ -2074,9 +2063,7 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [
-                    createPromotion(discountExpensiveItemsAction),
-                ]);
+                await priceOrder(ctx, order, [createPromotion(discountExpensiveItemsAction)]);
 
                 expect(order.discounts.length).toBe(0);
                 expect(order.promotions).toEqual([]);
@@ -2100,9 +2087,7 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [
-                    createPromotion(discountExpensiveItemsAction),
-                ]);
+                await priceOrder(ctx, order, [createPromotion(discountExpensiveItemsAction)]);
 
                 expect(order.discounts.length).toBe(1);
                 expect(order.promotions.map(p => p.id)).toEqual([1]);
@@ -2121,7 +2106,7 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [
+                await priceOrder(ctx, order, [
                     createPromotion(discountExpensiveItemsAction, 1),
                     createPromotion(neverDiscountAction, 2),
                 ]);
@@ -2144,11 +2129,11 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                await priceOrder(ctx, order, [promotion]);
                 expect(order.promotions.map(p => p.id)).toEqual([1]);
 
                 order.lines[0].listPrice = 100;
-                await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                await priceOrder(ctx, order, [promotion]);
 
                 expect(order.discounts.length).toBe(0);
                 expect(order.promotions).toEqual([]);
@@ -2181,7 +2166,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+                await priceOrder(ctx, order, [promotion]);
 
                 expect(order.shipping).toBe(0);
                 expect(order.promotions.map(p => p.id)).toEqual([2]);
@@ -2200,7 +2185,7 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [createPromotion(sideEffectAction)]);
+                await priceOrder(ctx, order, [createPromotion(sideEffectAction)]);
 
                 expect(order.discounts.length).toBe(0);
                 expect(order.promotions.map(p => p.id)).toEqual([1]);
@@ -2219,9 +2204,7 @@ describe('OrderCalculator', () => {
                     ],
                 });
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, [
-                    createPromotion(sideEffectOrderAction),
-                ]);
+                await priceOrder(ctx, order, [createPromotion(sideEffectOrderAction)]);
 
                 expect(order.discounts.length).toBe(0);
                 expect(order.promotions.map(p => p.id)).toEqual([1]);
@@ -2258,7 +2241,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(5739);
@@ -2293,7 +2276,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(5088);
@@ -2330,7 +2313,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(1240);
@@ -2365,7 +2348,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(1033);
@@ -2402,7 +2385,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(760);
@@ -2437,7 +2420,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(633);
@@ -2472,7 +2455,7 @@ describe('OrderCalculator', () => {
                     }),
                 ];
 
-                await orderCalculator.applyPriceAdjustments(ctx, order, []);
+                await priceOrder(ctx, order, []);
 
                 // The subTotal is the lines only. Surcharges are in Order.surchargeTotal.
                 expect(order.subTotal + order.surchargeTotal).toBe(800);
@@ -2483,8 +2466,8 @@ describe('OrderCalculator', () => {
     });
 });
 
-describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
-    let orderCalculator: OrderCalculator;
+describe('Order pricing with a custom TaxLineCalculationStrategy', () => {
+    let priceOrder: PriceOrder;
     const newYorkStateTaxLine: TaxRateLine = {
         description: 'New York state sales tax',
         taxRate: 4,
@@ -2518,12 +2501,12 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
 
     beforeAll(async () => {
         const module = await createTestModule();
-        orderCalculator = module.get(OrderCalculator);
+        priceOrder = priceOrderWith(module);
         const mockConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
         mockConfigService.taxOptions = {
             taxZoneStrategy: new DefaultTaxZoneStrategy(),
             taxLineCalculationStrategy: new CustomTaxLineCalculationStrategy(),
-            orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
+            taxRounding: 'line',
         };
     });
 
@@ -2544,7 +2527,7 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
                 },
             ],
         });
-        await orderCalculator.applyPriceAdjustments(ctx, order, []);
+        await priceOrder(ctx, order, []);
 
         expect(order.subTotal).toBe(5499);
         expect(order.subTotalWithTax).toBe(5499);
@@ -2575,7 +2558,7 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
             city: 'Rochester',
             province: 'New York',
         };
-        await orderCalculator.applyPriceAdjustments(ctx, order, []);
+        await priceOrder(ctx, order, []);
 
         expect(order.subTotal).toBe(5499);
         expect(order.subTotalWithTax).toBe(5719);
@@ -2613,7 +2596,7 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
             city: 'New York City',
             province: 'New York',
         };
-        await orderCalculator.applyPriceAdjustments(ctx, order, []);
+        await priceOrder(ctx, order, []);
 
         expect(order.subTotal).toBe(5499);
         expect(order.subTotalWithTax).toBe(5966);
@@ -2637,25 +2620,24 @@ describe('OrderCalculator with custom TaxLineCalculationStrategy', () => {
     });
 });
 
-describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
-    let orderCalculator: OrderCalculator;
+describe("Order pricing with taxRounding 'rate-group'", () => {
+    let priceOrder: PriceOrder;
 
     beforeAll(async () => {
         const module = await createTestModule();
-        orderCalculator = module.get(OrderCalculator);
+        priceOrder = priceOrderWith(module);
         const mockConfigService = module.get<ConfigService, MockConfigService>(ConfigService);
         mockConfigService.taxOptions = {
             taxZoneStrategy: new DefaultTaxZoneStrategy(),
             taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-            orderTaxCalculationStrategy: new OrderLevelTaxCalculationStrategy(),
+            taxRounding: 'rate-group',
         };
     });
 
     // Note: taxCategoryStandard uses a 20% rate, which means these inputs (102, 215)
-    // produce the same result for both OrderLevelTaxCalculationStrategy and
-    // DefaultOrderTaxCalculationStrategy. This test serves as a regression/integration
-    // smoke-check. See order-tax-calculation-strategy.spec.ts for tests with a 21%
-    // rate that demonstrate the actual rounding difference between strategies.
+    // produce the same result with 'line' and 'rate-group' rounding. This test serves as a
+    // regression/integration smoke-check. See order-tax-rounding.spec.ts for tests with a 21%
+    // rate that demonstrate the actual rounding difference.
     it('calculates order-level totals using grouped rounding', async () => {
         const ctx = createRequestContext({ pricesIncludeTax: false });
         const order = createOrder({
@@ -2665,7 +2647,7 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
                 { listPrice: 215, taxCategory: taxCategoryStandard, quantity: 1 },
             ],
         });
-        await orderCalculator.applyPriceAdjustments(ctx, order, []);
+        await priceOrder(ctx, order, []);
 
         // Both lines have 20% standard tax rate.
         // Order-level: round((102+215)*0.20) = round(63.4) = 63
@@ -2689,7 +2671,7 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
                 shippingMethodId: mockShippingMethodId,
             }),
         ];
-        await orderCalculator.applyPriceAdjustments(ctx, order, []);
+        await priceOrder(ctx, order, []);
 
         expect(order.subTotal).toBe(100);
         expect(order.shipping).toBe(500);
@@ -2738,7 +2720,7 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
                 { listPrice: 215, taxCategory: taxCategoryStandard, quantity: 1 },
             ],
         });
-        await orderCalculator.applyPriceAdjustments(ctx, order, [promotion]);
+        await priceOrder(ctx, order, [promotion]);
 
         // subTotal before promo = 317, 50% off = -158, so subTotal = 159
         expect(order.subTotal).toBe(159);
@@ -2753,7 +2735,7 @@ describe('OrderCalculator with OrderLevelTaxCalculationStrategy', () => {
 async function createTestModule() {
     const module = await Test.createTestingModule({
         providers: [
-            OrderCalculator,
+            OrderTaxTargetResolver,
             OrderPricingRunner,
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
@@ -2787,7 +2769,7 @@ async function createTestModule() {
 }
 
 /**
- * Configures the default OrderPricingStrategy, which OrderCalculator prices with.
+ * Configures the default OrderPricingStrategy, which the OrderPricingRunner prices with.
  */
 async function withDefaultPricingStrategy(module: TestingModule) {
     const strategy = new DefaultOrderPricingStrategy();
@@ -2795,6 +2777,33 @@ async function withDefaultPricingStrategy(module: TestingModule) {
     const config = module.get<ConfigService, MockConfigService>(ConfigService);
     (config.orderOptions as any).orderPricingStrategy = strategy;
     return module;
+}
+
+type PriceOrder = (
+    ctx: RequestContext,
+    order: Order,
+    promotions: Promotion[],
+    updatedOrderLines?: OrderLine[],
+    options?: OrderPricingOptions,
+    reason?: OrderPricingReason,
+) => Promise<Order>;
+
+/**
+ * Prices the Order and writes the prices to it, as a cart change by default. The list prices of
+ * the lines are kept: only the `updatedOrderLines` are rated again.
+ */
+function priceOrderWith(module: TestingModule): PriceOrder {
+    const runner = module.get(OrderPricingRunner);
+    return async (ctx, order, promotions, updatedOrderLines = [], options = {}, reason = 'cart') => {
+        await runner.priceAndStore(ctx, order, {
+            changedLineIds: updatedOrderLines.map(line => line.id),
+            priceLines: false,
+            reason,
+            options,
+            promotions,
+        });
+        return order;
+    };
 }
 
 /**

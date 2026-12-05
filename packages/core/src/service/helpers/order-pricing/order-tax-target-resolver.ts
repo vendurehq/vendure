@@ -9,77 +9,29 @@ import { Instrument } from '../../../common/instrument-decorator';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
-import { OrderPricingOptions, OrderPricingReason } from '../../../config/order/order-pricing-strategy';
 import { OrderLine, TaxRate } from '../../../entity';
 import { Order } from '../../../entity/order/order.entity';
-import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
-import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
-import { OrderPricingRunner } from '../order-pricing/order-pricing-runner';
-import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
  * @description
- * Options passed to {@link OrderService.repriceOrder} and {@link OrderCalculator.applyPriceAdjustments}.
+ * Resolves the tax target of an Order, the tax Zone and the tax country, and the tax rates that
+ * apply in it. The default order pricing pipeline uses it to rate the lines of an Order.
  *
- * @docsCategory orders
- * @docsPage OrderRecalculationStrategy
- * @since 3.8.0
- */
-export type ApplyPriceAdjustmentsOptions = OrderPricingOptions;
-
-/**
- * @description
- * Prices an Order with the configured {@link OrderPricingStrategy}, and resolves the tax target
- * that pricing uses.
- *
- * @docsCategory service-helpers
+ * @internal
  */
 @Injectable()
 @Instrument()
-export class OrderCalculator {
+export class OrderTaxTargetResolver {
     constructor(
         private configService: ConfigService,
         private zoneService: ZoneService,
         private taxRateService: TaxRateService,
-        private shippingMethodService: ShippingMethodService,
-        private shippingCalculator: ShippingCalculator,
         private requestContextCache: RequestContextCacheService,
-        private orderPricingRunner: OrderPricingRunner,
     ) {}
-
-    /**
-     * @description
-     * Prices the Order with the configured {@link OrderPricingStrategy} and writes the prices to
-     * the Order and its parts. The list prices of the lines are kept as they are: only the
-     * `updatedOrderLines` are rated again. Mutates the order object; nothing is saved. Save the
-     * Surcharges with {@link saveSurchargePrices}: the strategy's own surcharges can be new rows.
-     *
-     * The `reason` is passed to the strategy, and defaults to `cart`. This method doesn't call
-     * {@link OrderPricingStrategy}.afterPricing, so the strategy's own lines aren't added or
-     * removed, and it saves nothing. {@link OrderService.repriceOrder} is the full path, which
-     * also saves the Order.
-     */
-    async applyPriceAdjustments(
-        ctx: RequestContext,
-        order: Order,
-        promotions: Promotion[],
-        updatedOrderLines: OrderLine[] = [],
-        options?: ApplyPriceAdjustmentsOptions,
-        reason: OrderPricingReason = 'cart',
-    ): Promise<Order> {
-        await this.orderPricingRunner.priceAndStore(ctx, order, {
-            changedLineIds: updatedOrderLines.map(line => line.id),
-            priceLines: false,
-            reason,
-            options: options ?? {},
-            promotions,
-        });
-        return order;
-    }
 
     /**
      * @description

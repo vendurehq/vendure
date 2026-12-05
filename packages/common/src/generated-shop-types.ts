@@ -210,7 +210,7 @@ export type Channel = Node & {
 };
 
 /**
- * A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+ * A positive amount on an OrderLine that is not part of its price, such as a
  * deposit or an eco fee. It counts towards the prorated price of the line.
  */
 export type Charge = PriceAdjustment & {
@@ -2153,7 +2153,7 @@ export type Order = Node & {
   /** An order is active as long as the payment process has not been completed */
   active: Scalars['Boolean']['output'];
   billingAddress?: Maybe<OrderAddress>;
-  /** The charges on the OrderLines and ShippingLines, such as deposits or eco fees */
+  /** The charges on the OrderLines, such as deposits or eco fees */
   charges: Array<Charge>;
   /** A unique code for the Order */
   code: Scalars['String']['output'];
@@ -3534,7 +3534,6 @@ export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoAct
 
 export type ShippingLine = {
   __typename?: 'ShippingLine';
-  charges: Array<Charge>;
   customFields?: Maybe<Scalars['JSON']['output']>;
   discountedPrice: Scalars['Money']['output'];
   discountedPriceWithTax: Scalars['Money']['output'];
