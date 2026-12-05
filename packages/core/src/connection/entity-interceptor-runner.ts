@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import {
     DeepPartial,
     DeleteResult,
+    EntityManager,
     EntityMetadata,
     FindOptionsWhere,
     ObjectLiteral,
@@ -79,6 +80,21 @@ export class EntityInterceptorRunner {
         return this.run(queryRunner, target, (interceptor, ctx, context) =>
             interceptor.willDelete?.(ctx, entity as VendureEntity, context),
         );
+    }
+
+    /**
+     * Calls `willDelete()` for the row with the id, which is loaded first. TypeORM passes only the id
+     * of a row which save() deletes because it was removed from a relation with
+     * `orphanedRowAction: 'delete'`.
+     */
+    async willDeleteById(manager: EntityManager, target: EntityTarget, id: ObjectLiteral) {
+        if (!this.isIntercepted(manager.queryRunner, target)) {
+            return;
+        }
+        const row = await manager.findOne(target, { where: id, loadEagerRelations: false });
+        if (row) {
+            await this.willDelete(manager.queryRunner, row.constructor, row);
+        }
     }
 
     async bulkUpdate<T extends ObjectLiteral>(

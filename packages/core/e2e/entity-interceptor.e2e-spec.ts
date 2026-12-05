@@ -7,6 +7,7 @@ import {
     EntityInterceptorUpdateContext,
     Logger,
     mergeConfig,
+    PriceListTarget,
     Product,
     ProductOption,
     RequestContext,
@@ -176,6 +177,20 @@ class CustomerDeleteInterceptor implements EntityInterceptor<Customer> {
     }
 }
 
+const PRICE_LIST_TARGET_REJECTION = 'The customer group target cannot be removed from a price list.';
+const deletedPriceListTargets: string[] = [];
+
+class PriceListTargetInterceptor implements EntityInterceptor<PriceListTarget> {
+    entities = [PriceListTarget];
+
+    willDelete(ctx: RequestContext, target: PriceListTarget) {
+        deletedPriceListTargets.push(target.type);
+        if (target.type === 'customerGroup') {
+            return PRICE_LIST_TARGET_REJECTION;
+        }
+    }
+}
+
 const TAX_CATEGORY_REJECTION = 'The locked tax category must stay the default.';
 const taxCategoryUpdates: Array<{
     name: string;
@@ -236,6 +251,7 @@ describe('EntityInterceptor', () => {
                     new CustomerDeleteInterceptor(),
                     new TaxCategoryInterceptor(),
                     new StockLevelInterceptor(),
+                    new PriceListTargetInterceptor(),
                 ],
             },
         }),
@@ -258,6 +274,7 @@ describe('EntityInterceptor', () => {
         calls.length = 0;
         taxCategoryUpdates.length = 0;
         stockLevelUpdates.length = 0;
+        deletedPriceListTargets.length = 0;
     });
 
     async function tagValues() {
@@ -366,6 +383,38 @@ describe('EntityInterceptor', () => {
             ).rejects.toThrow(PRODUCT_OPTION_DELETE_REJECTION);
             const { productOptionGroup } = await adminClient.query(getOptionGroupDocument, { id: group.id });
             expect(productOptionGroup?.options.map(o => o.code)).toEqual(['protected-option']);
+        });
+
+        it('rejects the delete of a row which save() removes from a relation', async () => {
+            const groupIds: string[] = [];
+            for (const name of ['Wholesale', 'Retail']) {
+                const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
+                    input: { name },
+                });
+                groupIds.push(createCustomerGroup.id);
+            }
+            const targets = groupIds.map(targetId => ({ type: 'customerGroup', targetId }));
+            const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                input: {
+                    owner: { kind: 'STORE', storeId: 'T_1' },
+                    name: 'Wholesale',
+                    code: 'wholesale',
+                    currencyCode: 'USD',
+                    targets,
+                },
+            });
+
+            await expect(
+                adminClient.query(updatePriceListDocument, {
+                    input: { id: createPriceList.id, targets: [targets[1]] },
+                }),
+            ).rejects.toThrow(PRICE_LIST_TARGET_REJECTION);
+
+            expect(deletedPriceListTargets).toEqual(['customerGroup']);
+            const { priceList } = await adminClient.query(priceListTargetsDocument, {
+                id: createPriceList.id,
+            });
+            expect(priceList.targets).toEqual(targets);
         });
     });
 
@@ -675,3 +724,38 @@ const deleteProductOptionDocument = graphql(`
         }
     }
 `);
+
+const createCustomerGroupDocument = gql`
+    mutation CreateCustomerGroup($input: CreateCustomerGroupInput!) {
+        createCustomerGroup(input: $input) {
+            id
+        }
+    }
+`;
+
+const createPriceListDocument = gql`
+    mutation CreatePriceList($input: CreatePriceListInput!) {
+        createPriceList(input: $input) {
+            id
+        }
+    }
+`;
+
+const updatePriceListDocument = gql`
+    mutation UpdatePriceList($input: UpdatePriceListInput!) {
+        updatePriceList(input: $input) {
+            id
+        }
+    }
+`;
+
+const priceListTargetsDocument = gql`
+    query PriceListTargets($id: ID!) {
+        priceList(id: $id) {
+            targets {
+                type
+                targetId
+            }
+        }
+    }
+`;

@@ -40,14 +40,20 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
 
     async beforeRemove(event: RemoveEvent<any> | SoftRemoveEvent<any>) {
         const target = event.metadata.target;
-        // TypeORM passes no entity for delete() and softDelete(). For an orphaned row which save()
-        // deletes, it passes only the stored row.
+        // TypeORM passes neither an entity nor an id for delete() and softDelete(), and only the id
+        // for an orphaned row which save() deletes.
         const entity = event.entity ?? event.databaseEntity;
-        if (entity === undefined) {
+        if (entity !== undefined) {
+            await this.runner.willDelete(event.queryRunner, target, entity);
+        } else if (event.entityId !== undefined) {
+            await this.runner.willDeleteById(
+                event.manager,
+                target,
+                event.metadata.ensureEntityIdMap(event.entityId),
+            );
+        } else {
             this.runner.warnOfSkippedBulkWrite(event.queryRunner, target, 'delete');
-            return;
         }
-        await this.runner.willDelete(event.queryRunner, target, entity);
     }
 
     async beforeSoftRemove(event: SoftRemoveEvent<any>) {
