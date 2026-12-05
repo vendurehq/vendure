@@ -1,8 +1,10 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
+    MutationAddToSalesChannelAssortmentArgs,
     MutationCreateSalesChannelArgs,
     MutationDeleteSalesChannelArgs,
+    MutationRemoveFromSalesChannelAssortmentArgs,
     MutationUpdateSalesChannelArgs,
     Permission,
     QuerySalesChannelArgs,
@@ -69,5 +71,25 @@ export class SalesChannelResolver {
         @Args() args: MutationDeleteSalesChannelArgs,
     ): Promise<DeletionResponse> {
         return this.salesChannelService.delete(ctx, args.id);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateSettings, Permission.UpdateSalesChannel)
+    async addToSalesChannelAssortment(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationAddToSalesChannelAssortmentArgs,
+    ): Promise<SalesChannel> {
+        return this.salesChannelService.addToAssortment(ctx, args.input);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateSettings, Permission.UpdateSalesChannel)
+    async removeFromSalesChannelAssortment(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationRemoveFromSalesChannelAssortmentArgs,
+    ): Promise<SalesChannel> {
+        return this.salesChannelService.removeFromAssortment(ctx, args.input);
     }
 }

@@ -23,8 +23,10 @@ import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createChannelDocument,
+    createPromotionDocument,
     createRoleDocument,
     deleteChannelDocument,
+    deletePromotionDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
@@ -443,6 +445,242 @@ describe('SalesChannels', () => {
                     }),
                 "is not a Market of the SalesChannel's Store",
             );
+        });
+    });
+
+    describe('assortment', () => {
+        const assortmentDocument = graphql(`
+            mutation AddToSalesChannelAssortment($input: SalesChannelAssortmentInput!) {
+                addToSalesChannelAssortment(input: $input) {
+                    id
+                    assortment
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const removeFromAssortmentDocument = graphql(`
+            mutation RemoveFromSalesChannelAssortment($input: SalesChannelAssortmentInput!) {
+                removeFromSalesChannelAssortment(input: $input) {
+                    id
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const updateAssortmentDocument = graphql(`
+            mutation UpdateSalesChannelAssortment($input: UpdateSalesChannelInput!) {
+                updateSalesChannel(input: $input) {
+                    id
+                    assortment
+                    assortmentProductIds
+                    assortmentVariantIds
+                }
+            }
+        `);
+        const adminPurchasableDocument = graphql(`
+            query VariantPurchasableInSalesChannel($id: ID!) {
+                productVariant(id: $id) {
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
+                }
+            }
+        `);
+        const shopCatalogDocument = gql`
+            query ShopCatalogOfSalesChannel {
+                product(id: "T_1") {
+                    variants {
+                        id
+                    }
+                }
+                products {
+                    totalItems
+                }
+            }
+        `;
+        const activeOrderDiscountsDocument = gql`
+            query ActiveOrderDiscounts {
+                activeOrder {
+                    discounts {
+                        description
+                    }
+                }
+            }
+        `;
+        let kiosk: { id: string; token: string };
+        let outlet: { id: string; token: string };
+
+        async function shopCatalog(token: string) {
+            shopClient.setChannelToken(token);
+            const result = await shopClient.query(shopCatalogDocument);
+            return {
+                variantIds: result.product?.variants.map((v: { id: string }) => v.id) ?? null,
+                totalItems: result.products.totalItems,
+            };
+        }
+
+        beforeAll(async () => {
+            kiosk = await addSalesChannel(adminClient, { code: 'kiosk', assortment: 'ONLY' });
+            outlet = await addSalesChannel(adminClient, { code: 'outlet' });
+        });
+
+        it('offers nothing through an ONLY SalesChannel with an empty list', async () => {
+            expect(await shopCatalog(kiosk.token)).toEqual({ variantIds: null, totalItems: 0 });
+        });
+
+        it('offers only the Products and variants of the list of an ONLY SalesChannel', async () => {
+            const { addToSalesChannelAssortment } = await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: kiosk.id, productVariantIds: ['T_1', 'T_3'] },
+            });
+            expect(addToSalesChannelAssortment).toMatchObject({
+                assortment: 'ONLY',
+                assortmentVariantIds: ['T_1', 'T_3'],
+            });
+            expect(await shopCatalog(kiosk.token)).toEqual({ variantIds: ['T_1', 'T_3'], totalItems: 1 });
+
+            // A Product stands for all its variants
+            await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: kiosk.id, productIds: ['T_1'] },
+            });
+            expect((await shopCatalog(kiosk.token)).variantIds).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
+            const { removeFromSalesChannelAssortment } = await adminClient.query(
+                removeFromAssortmentDocument,
+                { input: { salesChannelId: kiosk.id, productIds: ['T_1'] } },
+            );
+            expect(removeFromSalesChannelAssortment).toMatchObject({
+                assortmentProductIds: [],
+                assortmentVariantIds: ['T_1', 'T_3'],
+            });
+        });
+
+        it('hides the Products and variants of the list of an ALL_EXCEPT SalesChannel', async () => {
+            await adminClient.query(assortmentDocument, {
+                input: { salesChannelId: outlet.id, productVariantIds: ['T_4'] },
+            });
+            expect(await shopCatalog(outlet.token)).toEqual({
+                variantIds: ['T_1', 'T_2', 'T_3'],
+                totalItems: 1,
+            });
+            // Another SalesChannel of the Store is not affected
+            expect((await shopCatalog(E2E_DEFAULT_CHANNEL_TOKEN)).variantIds).toHaveLength(4);
+        });
+
+        it('gives the Admin reason NOT_IN_SALES_CHANNEL, and UNAVAILABLE to a shopper', async () => {
+            adminClient.setChannelToken(outlet.token);
+            try {
+                const { productVariant } = await adminClient.query(adminPurchasableDocument, { id: 'T_4' });
+                expect(productVariant?.purchasable).toEqual({
+                    isPurchasable: false,
+                    reason: 'NOT_IN_SALES_CHANNEL',
+                });
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+            shopClient.setChannelToken(outlet.token);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_4',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toMatchObject({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                reason: 'UNAVAILABLE',
+            });
+        });
+
+        it('empties the list when the assortment changes, as its meaning is reversed', async () => {
+            const { updateSalesChannel } = await adminClient.query(updateAssortmentDocument, {
+                input: { id: outlet.id, assortment: 'ONLY' },
+            });
+            expect(updateSalesChannel).toMatchObject({ assortment: 'ONLY', assortmentVariantIds: [] });
+            expect(await shopCatalog(outlet.token)).toEqual({ variantIds: null, totalItems: 0 });
+            await adminClient.query(updateAssortmentDocument, {
+                input: { id: outlet.id, assortment: 'ALL_EXCEPT' },
+            });
+            expect((await shopCatalog(outlet.token)).variantIds).toHaveLength(4);
+        });
+
+        it("refuses a ProductVariant which is not in the Store's catalog", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(assortmentDocument, {
+                        input: { salesChannelId: kiosk.id, productVariantIds: ['T_999'] },
+                    }),
+                'No ProductVariant with the id',
+            );
+        });
+
+        it('lets a promotion apply through some SalesChannels only', async () => {
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: true,
+                    conditions: [
+                        {
+                            code: 'sales_channel',
+                            arguments: [{ name: 'salesChannelIds', value: JSON.stringify([kiosk.id]) }],
+                        },
+                    ],
+                    actions: [
+                        {
+                            code: 'order_percentage_discount',
+                            arguments: [{ name: 'discount', value: '10' }],
+                        },
+                    ],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Kiosk deal' }],
+                },
+            });
+            const discountsThrough = async (token: string) => {
+                shopClient.setChannelToken(token);
+                await shopClient.asAnonymousUser();
+                await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                const { activeOrder } = await shopClient.query(activeOrderDiscountsDocument);
+                return activeOrder.discounts.map((d: { description: string }) => d.description);
+            };
+            // A draft Order made through the kiosk keeps its SalesChannel, so the discount stays
+            // when an Admin request in another SalesChannel prices it again
+            const addToDraft = async (orderId: string, productVariantId: string) => {
+                const { addItemToDraftOrder } = await adminClient.query(
+                    gql`
+                        mutation AddToDraftInSalesChannel($orderId: ID!, $input: AddItemToDraftOrderInput!) {
+                            addItemToDraftOrder(orderId: $orderId, input: $input) {
+                                ... on Order {
+                                    discounts {
+                                        description
+                                    }
+                                }
+                                ... on ErrorResult {
+                                    message
+                                }
+                            }
+                        }
+                    `,
+                    { orderId, input: { productVariantId, quantity: 1 } },
+                );
+                return addItemToDraftOrder.discounts.map((d: { description: string }) => d.description);
+            };
+            try {
+                expect(await discountsThrough(kiosk.token)).toEqual(['Kiosk deal']);
+                expect(await discountsThrough(outlet.token)).toEqual([]);
+
+                adminClient.setChannelToken(kiosk.token);
+                const { createDraftOrder } = await adminClient.query(gql`
+                    mutation {
+                        createDraftOrder {
+                            id
+                        }
+                    }
+                `);
+                expect(await addToDraft(createDraftOrder.id, 'T_1')).toEqual(['Kiosk deal']);
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                expect(await addToDraft(createDraftOrder.id, 'T_3')).toEqual(['Kiosk deal']);
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(deletePromotionDocument, {
+                    id: (createPromotion as { id: string }).id,
+                });
+            }
         });
     });
 

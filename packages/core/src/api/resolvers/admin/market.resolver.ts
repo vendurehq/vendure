@@ -1,8 +1,10 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
+    MutationAddMarketExclusionsArgs,
     MutationCreateMarketArgs,
     MutationDeleteMarketArgs,
+    MutationRemoveMarketExclusionsArgs,
     MutationUpdateMarketArgs,
     Permission,
     QueryMarketArgs,
@@ -60,5 +62,25 @@ export class MarketResolver {
         @Args() args: MutationDeleteMarketArgs,
     ): Promise<DeletionResponse> {
         return this.marketService.delete(ctx, args.id);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
+    async addMarketExclusions(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationAddMarketExclusionsArgs,
+    ): Promise<Market> {
+        return this.marketService.addExclusions(ctx, args.input);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateSettings, Permission.UpdateMarket)
+    async removeMarketExclusions(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationRemoveMarketExclusionsArgs,
+    ): Promise<Market> {
+        return this.marketService.removeExclusions(ctx, args.input);
     }
 }
