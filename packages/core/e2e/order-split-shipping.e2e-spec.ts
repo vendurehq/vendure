@@ -42,6 +42,15 @@ const GET_SHIPPING_METHODS = gql`
     }
 `;
 
+const MAKE_AVAILABLE_TO_SELLERS = gql`
+    mutation ($id: ID!) {
+        updateShippingMethod(input: { id: $id, availableToSellers: true, translations: [] }) {
+            id
+            availableToSellers
+        }
+    }
+`;
+
 const CREATE_PROMOTION = gql`
     mutation ($input: CreatePromotionInput!) {
         createPromotion(input: $input) {
@@ -161,6 +170,11 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         const inDefault = await adminClient.query(GET_SHIPPING_METHODS);
         expect(inDefault.shippingMethods.items.length).toBeGreaterThan(0);
         shippingMethodCode = inDefault.shippingMethods.items[0].code;
+        // A Store's ShippingMethod ships the lines of Sellers only when it is available to them
+        for (const { id } of inDefault.shippingMethods.items) {
+            const { updateShippingMethod } = await adminClient.query(MAKE_AVAILABLE_TO_SELLERS, { id });
+            expect(updateShippingMethod.availableToSellers).toBe(true);
+        }
 
         adminClient.setChannelToken('seller-channel-token');
         const inSeller = await adminClient.query(GET_SHIPPING_METHODS);

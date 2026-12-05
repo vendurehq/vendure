@@ -167,7 +167,8 @@ export async function applyOrderPromotions(
             const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
             const adjustment = await promotion.apply(ctx, { order }, state);
             if (adjustment && adjustment.amount !== 0) {
-                await distributeOrderDiscount(deps, ctx, order, adjustment);
+                // A Seller's Promotion shares its discount over the Seller's lines only
+                await distributeOrderDiscount(deps, ctx, promotion.viewOfOrder(order), adjustment);
                 deps.recalculateTotals(order);
             }
             addPromotion(order, promotion);
@@ -178,7 +179,9 @@ export async function applyOrderPromotions(
 
 /**
  * Splits an order-level discount over the order lines by the weights of the
- * OrderLineDiscountDistributionStrategy, and adds each share to its line.
+ * OrderLineDiscountDistributionStrategy, and adds each share to its line. For a Seller's Promotion,
+ * `order` is the view of the Seller's lines (see `Promotion.viewOfOrder()`), whose lines are the
+ * Order's own.
  *
  * A line takes no more discount than its prorated price. What a line can't take goes to the
  * other lines by their weights, until the whole discount is placed or no line with a weight can
@@ -240,6 +243,7 @@ export async function distributeOrderDiscount(
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
             type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
         });
     });
     deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
