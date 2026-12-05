@@ -65,7 +65,7 @@ The `RequestContext` is the one of the transaction which the write is made in. W
 
 For `willUpdate()` the context object also has:
 
-- `before`: the entity as it is stored in the database when the write runs. It has every column. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity. When a service saves the same entity twice in one mutation, the second `willUpdate()` gets the result of the first save as `before`, not the entity as it was when the request started.
+- `before`: the entity as `save()` loaded it from the database, without a lock. It has every column apart from columns with `select: false`, such as the password hash of a `NativeAuthenticationMethod`. When another request changes the same row at the same time, `before` can be out of date, so a rule which compares with it, such as a value which may only be set once, needs the service to lock the row with `TransactionalConnection.lockRow()` before it loads the entity. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity. When a service saves the same entity twice in one mutation, the second `willUpdate()` gets the result of the first save as `before`, not the entity as it was when the request started.
 - `changedFields`: the property paths of the columns and relations which change, for example `['emailAddress', 'customFields.externalId']`.
 
 In `willCreate()` the entity has no `id` yet when the database generates it.
@@ -97,11 +97,15 @@ Interceptors also run for the writes of a `modifyOrder` mutation with `dryRun: t
 
 Interceptors run inside the transaction of the request, which keeps its database connection and row locks until the interceptor returns. An interceptor can call an external system, for example to ask an ERP whether a change is allowed, but a slow call slows down every request which waits for those locks.
 
+SQLite and sql.js give every request the same database connection, so a second request does not wait: its transaction runs inside the transaction of the first. When an interceptor awaits a slow call on these databases, a rejection of one request can undo the writes of the other, or leave its own writes saved. A hook which is still running when another hook of the same `save()` rejects can also save what it writes. Use these databases for development and tests only, and don't await slow calls in an interceptor there.
+
 ## Bulk writes
 
-TypeORM only passes the entity to interceptors for `save()`, `remove()` and `softRemove()`. A call to `update()`, `delete()`, `increment()` or `decrement()` of a repository, and an update or delete built with the QueryBuilder, change rows without loading them, so interceptors do not see them. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `increment()`, `decrement()` or `restore()` of a repository, and an update or delete built with the QueryBuilder, change rows without loading them, so interceptors do not see them. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
 
 Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
+
+A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
 
 To change rows without loading them and still run the interceptors, use the bulk methods of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/):
 
@@ -131,7 +135,7 @@ export class LoyaltyService {
 }
 ```
 
-Each method makes the same single UPDATE or DELETE statement as the repository method. When an interceptor is registered for the entity, it first loads the rows which match `where` and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. When no interceptor is registered, the rows are not loaded.
+Each method makes the same single UPDATE or DELETE statement as the repository method. When an interceptor is registered for the entity, it first loads the rows which match `where` and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. A value which is a function, an SQL expression such as `() => 'count * 2'`, reaches `willUpdate()` as that function. When no interceptor is registered, the rows are not loaded.
 
 The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `bulkIncrement()` passes to `willUpdate()` can differ from the stored result.
 
@@ -173,6 +177,10 @@ TypeORM only counts a change to a column, or to a relation which has its own col
 
 The name, slug and description of a translatable entity are stored on its translation entity, for example `ProductTranslation` for a `Product`. To check a change of a Product's name, list `ProductTranslation` in `entities`.
 
+### Store-scoped custom fields
+
+A custom field with `scope: 'store'` is stored on the assignment entity of the entity in each Store, for example `ProductStore` for a Product, not on the entity itself. To check a change of such a field, list the assignment entity in `entities`.
+
 ### Delete mutations which return a result instead of an error
 
 These Admin API mutations catch the error which a rejection in `willDelete()` throws. They return `result: NOT_DELETED` with your message instead, and the transaction is committed:
@@ -181,6 +189,10 @@ These Admin API mutations catch the error which a rejection in `willDelete()` th
 - `deleteCustomerNote` and `deleteOrderNote`
 
 The entity is not deleted, but the writes which the mutation made before the deletion are saved. For example, when `deleteStockLocation` gets a `transferToLocationId`, it first moves the stock levels to that location, and they stay there.
+
+### Merging orders at login
+
+When a Customer with a guest order logs in, Vendure merges the guest order into the Customer's active order. When an interceptor rejects a write of the merge, Vendure logs the error, keeps the Customer's order as it was, and the login succeeds.
 
 ### Other gaps
 
