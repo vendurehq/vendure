@@ -1,18 +1,24 @@
+import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../api/common/request-context';
 import { EntityInterceptor } from '../config/entity/entity-interceptor';
+import { VendureEntity } from '../entity/base/base.entity';
 
 import { EntityInterceptorRunner } from './entity-interceptor-runner';
 
-class Note {
-    id: number;
+class Note extends VendureEntity {
+    constructor(input?: DeepPartial<Note>) {
+        super(input);
+    }
+
     isDefault: boolean;
     deletedAt: Date | null;
 }
 
-function note(values: Partial<Note>): Note {
-    return Object.assign(new Note(), { deletedAt: null, ...values });
+function note(values: DeepPartial<Note>): Note {
+    return new Note({ deletedAt: null, ...values });
 }
 
 function column(propertyPath: keyof Note) {
@@ -44,7 +50,12 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         find: vi.fn(() => Promise.resolve(rows)),
         update: vi.fn(() => Promise.resolve({ affected: rows.length })),
     };
-    return { runner, repository: repository as any, find: repository.find, update: repository.update };
+    return {
+        runner,
+        repository: repository as unknown as Repository<Note>,
+        find: repository.find,
+        update: repository.update,
+    };
 }
 
 describe('EntityInterceptorRunner', () => {
