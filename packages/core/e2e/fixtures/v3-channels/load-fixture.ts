@@ -48,6 +48,7 @@ import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
     createFixtureApiKeyDocument,
+    createFixtureCustomerPoolDocument,
     createPaymentMethodDocument,
     getFixtureFacetsDocument,
     getFixtureProductsDocument,
@@ -182,7 +183,14 @@ async function buildFixture(
     // setup() may change the session of the client
     await adminClient.asSuperAdmin();
 
+    const poolIds: Record<string, string> = {};
     for (const c of fixture.channels ?? []) {
+        if (c.customerPool && !poolIds[c.customerPool]) {
+            const { createCustomerPool } = await adminClient.query(createFixtureCustomerPoolDocument, {
+                code: c.customerPool,
+            });
+            poolIds[c.customerPool] = createCustomerPool.id;
+        }
         const currencyCode = c.currencyCode ?? CurrencyCode.USD;
         const extraCurrencies = Object.entries(c.extraCurrencies ?? {}) as Array<[CurrencyCode, number]>;
         const token = `${c.code}-token`;
@@ -200,6 +208,7 @@ async function buildFixture(
                 pricesIncludeTax: true,
                 defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
                 defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
+                customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
             },
         });
         if (!('token' in createChannel)) {

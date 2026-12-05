@@ -23,6 +23,7 @@ import {
     UserInputError,
 } from '../../../common';
 import { Instrument } from '../../../common/instrument-decorator';
+import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService, CustomFields, Logger } from '../../../config';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection';
@@ -39,6 +40,7 @@ import {
     StoreCatalogCondition,
 } from '../channel-assignment/channel-assignment.service';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { isPoolScoped, restrictToPool, restrictToReadPool } from '../utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -131,6 +133,17 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @since 4.0.0
      */
     owners?: readonly EntityOwner[];
+    /**
+     * @description
+     * Which {@link CustomerPool} a list of {@link PoolScoped} entities is limited to. By default,
+     * with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
+     * the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
+     * to list another pool, or `null` to list every pool, for example in a job that works on
+     * global data. Only use it with entities declared with {@link PoolScopedColumn}.
+     *
+     * @since 4.0.0
+     */
+    poolId?: ID | null;
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     /**
@@ -408,7 +421,6 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
         // the rows of the active Store (or Channel) without restricting the list to it. A global
         // context without a Store joins no row, as its reads of Store-scoped fields give null.
-        // TODO(v4-channels P5-1): Customer is listed by ctx.pool, not by its channels.
         const contextScopeId =
             extendedOptions.channelId == null
                 ? this.getContextScopeId(entity, extendedOptions.ctx)
@@ -488,6 +500,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             applyOwnerFilter(qb, extendedOptions.owners);
         }
         storeOption.restrict?.(qb);
+        this.restrictPool(qb, entity, extendedOptions);
 
         if (extendedOptions.channelId) {
             this.joinChannel(qb, entity, extendedOptions.channelId, channelAssignmentJoin, sortParams, {
@@ -1095,6 +1108,33 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
+     * Limits a list of a {@link PoolScoped} entity to the pool of the `poolId` option, or by
+     * default to the pool which the context reads. Lists without a `ctx` are not limited.
+     */
+    private restrictPool<T extends VendureEntity>(
+        qb: SelectQueryBuilder<T>,
+        entity: Type<T>,
+        { poolId, ctx }: ExtendedListQueryOptions<T>,
+    ) {
+        const poolScoped = isPoolScoped(this.connection.rawConnection.getMetadata(entity));
+        if (!poolScoped) {
+            if (poolId != null) {
+                throw new InternalServerError(
+                    `${entity.name} is not PoolScoped, so it cannot be listed with poolId`,
+                );
+            }
+            return;
+        }
+        if (poolId !== undefined) {
+            if (poolId !== null) {
+                restrictToPool(qb, qb.alias, poolId);
+            }
+        } else if (ctx) {
+            restrictToReadPool(qb, qb.alias, ctx);
+        }
+    }
+
+    /**
      * The id of the Store (or Channel) whose assignment rows a list in the context reads:
      * `undefined` without a context Channel, and `null` in a global context without a Store.
      */
@@ -1325,9 +1365,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             qb.andWhere(
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
-                    const defaultLanguageCode =
-                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-                        ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
+                    const defaultLanguageCode = ctx
+                        ? getContextDefaultLanguageCode(ctx, this.configService.defaultLanguageCode)
+                        : this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {
                         // If the current languageCode is not the default, then we create a more

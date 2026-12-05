@@ -24,6 +24,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
+| [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | Runs on startup |
@@ -62,6 +63,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    import {
        migrateCatalogAssignmentsToStores,
        migrateChannelsToStores,
+       migrateCustomersToPools,
        migrateOutOfStockThresholdToChannels,
        migrateProductVariantPricesToPriceLists,
        migrateRoleAssignmentData,
@@ -95,6 +97,10 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // Collection assignments of each Channel to its new Store. Call it after the helpers
            // above, because it copies Channel values which they set
            await migrateChannelsToStores(queryRunner);
+           // Customer pools: puts every Customer and CustomerGroup on the default pool, then
+           // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores. Pass
+           // poolForChannel to give the Stores separate customer bases
+           await migrateCustomersToPools(queryRunner);
            // Product and Collection assignments of Channels which already had a Store. On a
            // normal upgrade there are none, and it copies nothing
            await migrateCatalogAssignmentsToStores(queryRunner);
@@ -134,6 +140,7 @@ Set `dbConnectionOptions.synchronize` to `false` for the upgrade and follow [Wit
 Several v4 changes need a data migration that `synchronize` cannot do, so Vendure v4 refuses to start with a v3 database until they have run:
 
 - The [inventory tracking and out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#with-synchronize-true) migrations, on every database. `synchronize` keeps the v3 data, so nothing is lost.
+- The [customer pools](#customer-pools) migration, when the database has Customers or CustomerGroups. Synchronizing would add their `poolId` columns NOT NULL, which fails on the existing rows, so Vendure refuses before synchronizing.
 - The [id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-synchronize-true) migration. Vendure refuses to start while rows refer to deleted Zones or Channels. With UUID ids on PostgreSQL or MariaDB 10.7+, it also refuses until the id columns are converted. It checks both before synchronizing.
 - On PostgreSQL, the [date columns](/developer-guide/migrating-from-v3/date-time-columns#with-synchronize-true). Here Vendure refuses before synchronizing, because the schema change would delete the dates.
 
@@ -251,6 +258,43 @@ On startup, Vendure checks the rows:
 - When a Channel takes a code or token which the out-of-date rows of another Channel still hold, Vendure corrects the rows of both Channels.
 
 While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id. Vendure rejects any other insert of these entities through TypeORM, whether by `save()` or `insert()` with an entity or a plain object, or by a query builder. It can't check inserts in raw SQL, or query-builder inserts with `callListeners(false)`.
+
+## Customer pools
+
+In v4 every Customer and CustomerGroup belongs to one CustomerPool, and an email address identifies one Customer per pool. Every Store is on a pool, and Stores on the same pool share their customers and logins. A migrated database has one pool, `default`, which `migrateChannelsToStores` puts every Store on. So all Customers stay one customer base, as in v3.
+
+The generated migration adds the `poolId` columns of the `customer` and `customer_group` tables nullable, with their foreign keys to `customer_pool`, and says so in a comment at its top. [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) gives every row without a pool its pool, and then makes the columns NOT NULL. Call it after `migrateChannelsToStores`.
+
+### One customer base
+
+Without options, the helper puts every Customer and CustomerGroup on the default pool. No Customer is changed otherwise, and every Customer signs in on the same Channels as before.
+
+### Separate customer bases
+
+If your Channels should not share their customers in v4, for example one customer base per brand or per Seller, pass `poolForChannel`. It returns a pool code for each Channel, and Channels which return the same code share one customer base:
+
+```ts
+await migrateCustomersToPools(queryRunner, {
+    // One customer base per Seller
+    poolForChannel: channel => `seller-${channel.sellerId}`,
+});
+```
+
+The helper creates the pools, moves the Store of each Channel to its pool, and works out the pools of each Customer from the Channels the Customer has joined:
+
+- A Customer whose Channels are all on one pool is put on that pool.
+- A Customer without a Channel is put on the pool of the default Channel.
+- A Customer whose Channels are on several pools is split, one Customer per pool. The original keeps the pool with most of its Orders. Each copy gets a copy of the User with the same password and external logins, the Addresses, custom fields and the CustomerGroup memberships of its pool, and takes over the Channel memberships and Orders of its pool. A Seller Order stays with the Customer of its aggregate Order. Pending verification, password reset and email change tokens stay with the original. Plugin data is not copied: use the `onCustomerSplit` callback to copy or move it. The callback runs once per copy, after the Orders have moved to the copy. Its writes through the QueryRunner it receives are committed together with the helper's record of the call. It must not run DDL, such as creating a table.
+- v3 joins every Customer to the default Channel. That membership counts only if it is the Customer's only one, or if the Customer has placed a non-draft Order on the default Channel only. Set `defaultChannelIsStorefront: false` if the default Channel is not a storefront.
+- A CustomerGroup goes to the pool of most of its members. Members without a Customer in that pool are removed from the group. The result lists them in `customerGroupsSpanningPools`, so you can put them in a group of their own pool.
+
+Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a unique custom field. Run the helper with `dryRun: true` first: it returns the same report without writing anything, also before the schema migration. The report has the Customers and CustomerGroups by pool, the Stores by pool, the splits, and the email addresses which several Customers of one pool share (merge or rename those).
+
+Rows of other pool-scoped tables, such as those of plugins, go to the pool of the default Channel.
+
+The helper can be run again with the same options: it only handles rows without a pool. On MySQL and MariaDB the DDL of the migration commits its transaction, so a helper call that fails part-way leaves its writes so far. The helper records the progress of each split, one step at a time, in a scratch table named `v4_customer_pool_split`, and the pool of each Channel in `v4_customer_pool_split_pools`. Run it again with the same options and it continues each split from its recorded step. It refuses to continue with a `poolForChannel` that gives other pools. It drops both tables once every split is complete. Vendure refuses to start while a Customer or CustomerGroup has no pool, or the `poolId` columns are missing.
+
+**Done when:** `migrateCustomersToPools` has returned its report, its `assigned` counts match the number of Customers (including deleted ones) and CustomerGroups, you have handled its `duplicateEmails` and `customerGroupsSpanningPools`, and Vendure v4 starts.
 
 ## Product and Collection assignments
 

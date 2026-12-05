@@ -26,7 +26,7 @@ describe('permission scopes', () => {
 
         expect(namesWith('global')).toEqual(
             [
-                ...crud('Country', 'System', 'TaxCategory'),
+                ...crud('Country', 'CustomerPool', 'System', 'TaxCategory'),
                 'CreateChannel',
                 'DeleteChannel',
                 'CreateSeller',
