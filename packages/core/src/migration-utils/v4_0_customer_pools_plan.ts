@@ -136,10 +136,10 @@ export async function loadCustomerData(sql: Sql, hasPoolColumns: boolean): Promi
     const poolColumn = hasPoolColumns ? `, ${sql.c('poolId')}` : '';
     const customerRows: Array<MigrationCustomer & { poolId?: any }> = await sql.query(
         `SELECT ${sql.c('id')}, ${sql.c('emailAddress')}, ${sql.c('userId')}, ${sql.c('deletedAt')}${poolColumn}
-         FROM ${sql.t('customer')}`,
+         FROM ${sql.t('customer')} ORDER BY ${sql.c('id')}`,
     );
     const groupRows: Array<{ id: any; name: string; poolId?: any }> = await sql.query(
-        `SELECT ${sql.c('id')}, ${sql.c('name')}${poolColumn} FROM ${sql.t('customer_group')}`,
+        `SELECT ${sql.c('id')}, ${sql.c('name')}${poolColumn} FROM ${sql.t('customer_group')} ORDER BY ${sql.c('id')}`,
     );
     const memberships: Array<{ customerId: any; channelId: any }> = await sql.query(
         `SELECT ${sql.c('customerId')}, ${sql.c('channelId')} FROM ${sql.t('customer_channels_channel')}`,
