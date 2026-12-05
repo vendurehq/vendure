@@ -21,6 +21,10 @@ type Mutation {
     updateMarket(input: UpdateMarketInput!): Market!
     "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"
     deleteMarket(id: ID!): DeletionResponse!
+    "Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0"
+    addMarketExclusions(input: MarketExclusionsInput!): Market!
+    "Sell excluded Products and ProductVariants in a Market again. Since 4.0.0"
+    removeMarketExclusions(input: MarketExclusionsInput!): Market!
 }
 
 """
@@ -49,6 +53,10 @@ type Market implements Node {
     countries: [Country!]!
     "The stock locations the Market is narrowed to. Empty means all of the Store's"
     stockLocations: [StockLocation!]!
+    "The Products which are not sold in the Market, with all their variants"
+    excludedProductIds: [ID!]!
+    "The ProductVariants which are not sold in the Market"
+    excludedVariantIds: [ID!]!
 }
 
 type MarketList implements PaginatedList {
@@ -86,4 +94,11 @@ input UpdateMarketInput {
     defaultShippingZoneId: ID
     countryIds: [ID!]
     stockLocationIds: [ID!]
+}
+
+input MarketExclusionsInput {
+    marketId: ID!
+    "Products of the Store's catalog, with all their variants"
+    productIds: [ID!]
+    productVariantIds: [ID!]
 }

@@ -6,6 +6,8 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomMarketFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Product } from '../product/product.entity';
 import { Country } from '../region/country.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
@@ -100,6 +102,28 @@ export class Market extends VendureEntity implements HasCustomFields {
     @ManyToMany(type => StockLocation)
     @JoinTable()
     stockLocations: StockLocation[];
+
+    /**
+     * @description
+     * The Products which are not sold in the Market, with all their variants. Not loaded with the
+     * Market: use `MarketService.getExclusions()`.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => Product)
+    @JoinTable()
+    excludedProducts: Product[];
+
+    /**
+     * @description
+     * The ProductVariants which are not sold in the Market. Not loaded with the Market: use
+     * `MarketService.getExclusions()`.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => ProductVariant)
+    @JoinTable()
+    excludedVariants: ProductVariant[];
 
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;

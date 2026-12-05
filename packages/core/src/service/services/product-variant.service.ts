@@ -258,13 +258,13 @@ export class ProductVariantService {
             .then(variants => this.applyPricesAndTranslateVariants(ctx, variants));
     }
 
-    getVariantsByProductId(
+    async getVariantsByProductId(
         ctx: RequestContext,
         productId: ID,
         options: ListQueryOptions<ProductVariant> = {},
         relations?: RelationPaths<ProductVariant>,
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
-        const qb = this.buildProductVariantsQuery(ctx, options, relations)
+        const qb = (await this.buildProductVariantsQuery(ctx, options, relations))
             // Not selected: the join is only here to constrain the query to one Product. Selecting
             // it would populate `productvariant.product` with a Product carrying none of its own
             // relations, which then takes precedence over the fully-loaded one when `product` is
@@ -324,11 +324,11 @@ export class ProductVariantService {
         productIds: readonly ID[],
         relations?: RelationPaths<ProductVariant>,
     ): Promise<Array<Array<Translated<ProductVariant>>>> {
-        const qb = this.buildProductVariantsQuery(ctx, {}, relations, true).andWhere(
+        const qb = (await this.buildProductVariantsQuery(ctx, {}, relations, true)).andWhere(
             'productvariant.productId IN (:...productIds)',
             { productIds },
         );
-        this.limitVariantsPerProduct(ctx, qb, productIds);
+        await this.limitVariantsPerProduct(ctx, qb, productIds);
         const variants = await qb.getMany();
         const items = await this.applyPricesAndTranslateVariants(ctx, variants);
         const byProductId = new Map<string, Array<Translated<ProductVariant>>>();
@@ -345,13 +345,13 @@ export class ProductVariantService {
      * the database, so that the variants over the limit are not loaded. The variants of a Product
      * are ranked in the order of the list, by a subquery with the same restrictions as `qb`.
      */
-    private limitVariantsPerProduct(
+    private async limitVariantsPerProduct(
         ctx: RequestContext,
         qb: SelectQueryBuilder<ProductVariant>,
         productIds: readonly ID[],
-    ): void {
+    ): Promise<void> {
         const { shopListQueryLimit, adminListQueryLimit } = this.configService.apiOptions;
-        const ranked = this.buildProductVariantsQuery(ctx, {}, [], true)
+        const ranked = (await this.buildProductVariantsQuery(ctx, {}, [], true))
             .andWhere('productvariant.productId IN (:...productIds)', { productIds })
             .select('productvariant.id', 'id')
             .addSelect(
@@ -378,7 +378,7 @@ export class ProductVariantService {
         });
     }
 
-    private buildProductVariantsQuery(
+    private async buildProductVariantsQuery(
         ctx: RequestContext,
         options: ListQueryOptions<ProductVariant>,
         relations?: RelationPaths<ProductVariant>,
@@ -397,7 +397,7 @@ export class ProductVariantService {
 
         if (ctx.apiType === 'shop') {
             // Also restricts the query to the active Channel
-            this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
         } else {
             this.channelAssignmentService.restrictToChannel(
                 qb,
@@ -413,7 +413,7 @@ export class ProductVariantService {
      * @description
      * Returns a {@link PaginatedList} of all ProductVariants associated with the given Collection.
      */
-    getVariantsByCollectionId(
+    async getVariantsByCollectionId(
         ctx: RequestContext,
         collectionId: ID,
         options: ListQueryOptions<ProductVariant>,
@@ -439,8 +439,8 @@ export class ProductVariantService {
 
         if (isShop) {
             // Both the Product and the variant must be available in the active Channel
-            this.channelEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
-            this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
         }
 
         return qb.getManyAndCount().then(async ([variants, totalItems]) => {
@@ -1020,8 +1020,9 @@ export class ProductVariantService {
      * The buyer is the `buyer` option, or else the Buyer of the active User from the
      * {@link BuyerIdentityService}.
      *
-     * Returns `undefined` if the variant or its Product is not available in the active Channel (see
-     * {@link ChannelEnabledChecker}). Then the strategy does not run. It also returns `undefined` if
+     * Returns `undefined` if the variant or its Product is not available in the active Channel, or
+     * the request's Market or SalesChannel hides it (see {@link ChannelEnabledChecker}). Then the
+     * strategy does not run. It also returns `undefined` if
      * the strategy gives no price for this buyer. The result has the `metadata`
      * of the strategy result. It is not a field of the GraphQL `BuyerPrice` type, but a field resolver
      * of a plugin can read it from the parent object.
@@ -1043,7 +1044,10 @@ export class ProductVariantService {
         if (!Number.isInteger(quantity) || quantity < 1) {
             throw new UserInputError('error.buyer-price-quantity-must-be-positive');
         }
-        if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
+        if (
+            !(await this.isAvailableInActiveChannel(ctx, variant)) ||
+            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant))
+        ) {
             return undefined;
         }
         return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer });
@@ -1116,6 +1120,8 @@ export class ProductVariantService {
      *
      * * `NOT_LISTED`: the variant or its Product is not enabled in the active Channel. A variant
      *   with no price at all in the Channel counts as not enabled there.
+     * * `MARKET_EXCLUDED`: the request's Market excludes the variant or its Product.
+     * * `NOT_IN_SALES_CHANNEL`: the assortment of the request's SalesChannel does not offer it.
      * * `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
      *   context, and the {@link ProductVariantBuyerPriceStrategy} gives none either.
      * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
@@ -1155,6 +1161,10 @@ export class ProductVariantService {
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
         if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
             return notPurchasable('NOT_LISTED');
+        }
+        const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+        if (gateReason) {
+            return notPurchasable(gateReason);
         }
         const buyerPrice = await this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer });
         if (!buyerPrice) {

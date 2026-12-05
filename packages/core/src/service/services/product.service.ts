@@ -131,6 +131,10 @@ export class ProductService {
             // `enabled: false`.
             storeCatalogCondition: ctx.apiType === 'shop' ? 'listed' : 'member',
         });
+        if (ctx.apiType === 'shop') {
+            // Nor a Product which the Market and SalesChannel hide: one with no variant they offer
+            await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+        }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
                 this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
