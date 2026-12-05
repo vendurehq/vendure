@@ -94,8 +94,11 @@ type PublicShippingMethod {
 }
 
 type Mutation {
-    "Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available."
-    addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+    """
+    Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+    `sellerId` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+    """
+    addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
     "Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items."
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
     "Remove an OrderLine from the Order"
@@ -375,6 +378,8 @@ type BuyerPrice {
 input AddItemInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 """

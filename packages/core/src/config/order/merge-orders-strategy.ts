@@ -1,6 +1,7 @@
 import { RequestContext } from '../../api/common/request-context';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
+import { isSameSeller } from '../../service/helpers/utils/order-utils';
 
 import { MergedOrderLine, OrderMergeStrategy, toMergedOrderLine } from './order-merge-strategy';
 
@@ -36,6 +37,7 @@ export class MergeOrdersStrategy implements OrderMergeStrategy {
             line =>
                 line.pricingKey == null &&
                 line.productVariant.id === guestLine.productVariant.id &&
+                isSameSeller(line.sellerId, guestLine.sellerId) &&
                 JSON.stringify(line.customFields) === JSON.stringify(guestLine.customFields),
         );
     }

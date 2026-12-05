@@ -61,6 +61,15 @@ export interface StockLevelReadOptions {
      * @since 4.0.0
      */
     productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
+    /**
+     * @description
+     * The {@link Seller} whose offer the stock is for: the StockLocations of that Seller count, as
+     * {@link StockLocationService.getOfferStockLocationIds} gives them. `null` or missing reads the
+     * stock of the shop's own offer, from the StockLocations which serve the Store.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**
@@ -170,7 +179,15 @@ export class StockLevelService {
             options?.productVariant?.trackInventory != null
                 ? options.productVariant
                 : await this.getVariantTrackingLoader(ctx).load(productVariantId);
-        const usableIds = await this.stockLocationService.getUsableStockLocationIds(ctx);
+        const usableIds =
+            options?.sellerId == null
+                ? await this.stockLocationService.getUsableStockLocationIds(ctx)
+                : await this.stockLocationService.getOfferStockLocationIds(ctx, {
+                      storeId: ctx.storeId,
+                      marketId: ctx.market?.id,
+                      salesChannelId: ctx.salesChannel?.id,
+                      sellerId: options.sellerId,
+                  });
         return stockLocationStrategy.getAvailableStock(
             ctx,
             productVariantId,

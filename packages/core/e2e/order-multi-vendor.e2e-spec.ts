@@ -25,6 +25,7 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
@@ -48,8 +49,8 @@ describe('Multi-vendor orders', () => {
         }),
     );
 
-    let bobsPartsChannel: { id: string; token: string; variantIds: string[] };
-    let alicesWaresChannel: { id: string; token: string; variantIds: string[] };
+    let bobsPartsChannel: { id: string; token: string; variantIds: string[]; sellerId: string };
+    let alicesWaresChannel: { id: string; token: string; variantIds: string[]; sellerId: string };
     let orderId: string;
 
     type OrderSuccessResult =
@@ -134,15 +135,29 @@ describe('Multi-vendor orders', () => {
         expect(alicesWaresChannel.variantIds).toEqual(['T_22']);
     });
 
+    it("lists the sellers' offers in the default Store", async () => {
+        bobsPartsChannel.sellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: bobsPartsChannel.id,
+            variantIds: bobsPartsChannel.variantIds,
+        });
+        alicesWaresChannel.sellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: alicesWaresChannel.id,
+            variantIds: alicesWaresChannel.variantIds,
+        });
+        expect(bobsPartsChannel.sellerId).not.toBe(alicesWaresChannel.sellerId);
+    });
+
     it('adds items and sets shipping methods', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: bobsPartsChannel.variantIds[0],
             quantity: 1,
+            sellerId: bobsPartsChannel.sellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: alicesWaresChannel.variantIds[0],
             quantity: 1,
+            sellerId: alicesWaresChannel.sellerId,
         });
 
         await shopClient.query(setShippingAddressDocument, {
@@ -200,6 +215,21 @@ describe('Multi-vendor orders', () => {
         orderId = order!.id;
 
         expect(order?.sellerOrders?.length).toBe(2);
+    });
+
+    it('each seller Order is in the Store and Market of the aggregate, with its Seller', async () => {
+        const { order } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+            id: orderId,
+        });
+
+        expect(order?.sellerOrders?.map(o => [o.storeId, o.marketId, o.sellerId])).toEqual([
+            [order?.storeId, order?.marketId, bobsPartsChannel.sellerId],
+            [order?.storeId, order?.marketId, alicesWaresChannel.sellerId],
+        ]);
+        expect(order?.lines.map(l => l.sellerId)).toEqual([
+            bobsPartsChannel.sellerId,
+            alicesWaresChannel.sellerId,
+        ]);
     });
 
     it('order lines get split', async () => {

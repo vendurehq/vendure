@@ -17,6 +17,14 @@ import { PaymentState } from '../payment-state-machine/payment-state';
 /**
  * Returns true if the Order total is covered by Payments in the specified state.
  */
+/**
+ * Whether two OrderLines are of the same offer: the same Seller, or the shop's own offer for both
+ * (no Seller).
+ */
+export function isSameSeller(a: ID | null | undefined, b: ID | null | undefined): boolean {
+    return a == null ? b == null : idsAreEqual(a, b);
+}
+
 export function orderTotalIsCovered(order: Order, state: PaymentState | PaymentState[]): boolean {
     const paymentsTotal = totalCoveredByPayments(order, state);
     return paymentsTotal >= order.totalWithTax;

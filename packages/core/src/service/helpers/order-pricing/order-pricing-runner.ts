@@ -21,8 +21,10 @@ import {
     OrderPricingReason,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 
 import {
@@ -101,7 +103,10 @@ export interface OrderPricingRunResult {
  */
 @Injectable()
 export class OrderPricingRunner {
-    constructor(private readonly configService: ConfigService) {}
+    constructor(
+        private readonly configService: ConfigService,
+        private readonly connection: TransactionalConnection,
+    ) {}
 
     async priceOrder(
         ctx: RequestContext,
@@ -174,6 +179,7 @@ export class OrderPricingRunner {
             ...(run.previous ? { previous: structuredClone(run.previous) } : {}),
             fingerprint,
             ...orderScope(ctx, order),
+            ...(order.sellerId != null ? { seller: await this.findSeller(ctx, order.sellerId) } : {}),
         });
         const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
         const lines = workingCopy.lines ?? [];
@@ -194,6 +200,14 @@ export class OrderPricingRunner {
      * `ROUNDING_LIMIT_EXCEEDED` problem, so the Order can't be paid until the difference is
      * explained.
      */
+    /** The Seller of a seller Order */
+    private async findSeller(ctx: RequestContext, sellerId: ID): Promise<Seller | undefined> {
+        const seller = await this.connection
+            .getRepository(ctx, Seller)
+            .findOne({ where: { id: sellerId }, loadEagerRelations: false });
+        return seller ?? undefined;
+    }
+
     private async applyRoundingPartLimit(
         ctx: RequestContext,
         pricedOrder: Order,
