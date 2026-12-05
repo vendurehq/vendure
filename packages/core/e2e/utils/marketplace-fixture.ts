@@ -53,7 +53,7 @@ export interface MarketplaceSeller {
 
 export const MARKETPLACE_PRICES = { shop: 3000, acme: 2700, bolt: 2900 } as const;
 
-const createSellerDocument = graphql(`
+export const createSellerDocument = graphql(`
     mutation MarketplaceCreateSeller($input: CreateSellerInput!) {
         createSeller(input: $input) {
             id
@@ -69,7 +69,7 @@ const createStockLocationDocument = graphql(`
     }
 `);
 
-const createPriceListDocument = graphql(`
+export const createPriceListDocument = graphql(`
     mutation MarketplaceCreatePriceList($input: CreatePriceListInput!) {
         createPriceList(input: $input) {
             id
@@ -77,7 +77,7 @@ const createPriceListDocument = graphql(`
     }
 `);
 
-const upsertEntriesDocument = graphql(`
+export const upsertEntriesDocument = graphql(`
     mutation MarketplaceUpsertEntries($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
         upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
             id

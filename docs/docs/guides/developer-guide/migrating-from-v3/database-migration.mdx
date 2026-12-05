@@ -32,6 +32,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | `migrateStockLocationOwners` (runs **after** `migrateChannelsToStores`) | [Stock locations have an owner](/developer-guide/migrating-from-v3/breaking-api-changes#stock-locations-have-an-owner) | None | None | Not run. Call it from a migration |
 | `migratePaymentMethodOwners` (runs **after** `migrateChannelsToStores`) | [Payment methods are Store-owned](/developer-guide/migrating-from-v3/breaking-api-changes#payment-methods-are-store-owned) | None | None | Not run. Call it from a migration |
 | `migrateOrdersToStores` (runs **after** `migrateChannelsToStores`) | [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel) | None | None | Not run. Call it from a migration |
+| `prepareOrderLineSellers` (runs **before** the generated statements) and `migrateOrderLineSellers` (runs **before** `migrateOrdersToStores`) | [Order lines record their Seller](/developer-guide/migrating-from-v3/breaking-api-changes#order-lines-record-their-seller) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`prepareEntityIdForeignKeys`](/reference/typescript-api/migration/prepare-entity-id-foreign-keys) (runs **before** the generated statements) | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 
 Each helper's guide explains what it does, how it checks its result, and any steps after go-live.
@@ -69,6 +70,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateChannelsToStores,
        migrateCustomersToPools,
        migrateCustomerStoreLinks,
+       migrateOrderLineSellers,
        migrateOrdersToStores,
        migrateOutOfStockThresholdToChannels,
        migrateProductVariantPricesToPriceLists,
@@ -76,6 +78,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateStoreCatalog,
        migrateTrackInventoryToChannels,
        prepareEntityIdForeignKeys,
+       prepareOrderLineSellers,
        removeLegacyCatalogAssignmentTables,
        removeLegacyCustomerChannelTable,
        removeLegacyProductVariantPriceTable,
@@ -87,6 +90,9 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // Removes references to deleted rows, which the new foreign keys would reject, and
            // converts id columns to uuid where needed. Must run before the generated statements.
            await prepareEntityIdForeignKeys(queryRunner);
+           // Copies the Seller of each order line's seller Channel, before the generated
+           // statements drop the order_line.sellerChannelId column
+           await prepareOrderLineSellers(queryRunner);
 
            // --- Auto-generated DDL ---
            // ...
@@ -117,8 +123,11 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // The Store catalog: owners of the catalog rows, ALL or SELECTED Stores, and the
            // Listings of the ProductVariants. Call it after the catalog assignments are copied
            await migrateStoreCatalog(queryRunner);
-           // Orders: the Store, Market and SalesChannel each Order was placed in. Orders whose
-           // Store has no Market in their currency are logged and returned in `withoutMarket`
+           // The Seller of each order line and seller Order. Call it before migrateOrdersToStores
+           await migrateOrderLineSellers(queryRunner);
+           // Orders: the Store, Market and SalesChannel each Order was placed in. A seller Order
+           // gets those of its Aggregate Order. Orders whose Store has no Market in their
+           // currency are logged and returned in `withoutMarket`
            await migrateOrdersToStores(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyCatalogAssignmentTables(queryRunner);
@@ -191,6 +200,8 @@ export class V4DataMigration1234567890 implements MigrationInterface {
     }
 }
 ```
+
+With seller Orders in the database, `synchronize` has dropped the `sellerChannelId` column of `order_line`, which recorded the seller of each line, so the Seller of those lines can't be found any more. `migrateOrderLineSellers` then throws. Restore the v3 backup and follow [With migrations](#with-migrations).
 
 **Done when:** the migration command succeeds and Vendure v4 starts.
 

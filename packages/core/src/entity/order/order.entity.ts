@@ -34,6 +34,7 @@ import { OrderModification } from '../order-modification/order-modification.enti
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
 import { SalesChannel } from '../sales-channel/sales-channel.entity';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
@@ -131,6 +132,21 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @EntityId({ nullable: true })
     aggregateOrderId?: ID;
+
+    /**
+     * @description
+     * The {@link Seller} of a seller Order, which holds the lines of that Seller split from its
+     * aggregate Order. A seller Order belongs to the Store and Market of its aggregate Order. `null`
+     * for any other Order.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
+
+    @EntityId({ nullable: true })
+    sellerId?: ID | null;
 
     /**
      * @description

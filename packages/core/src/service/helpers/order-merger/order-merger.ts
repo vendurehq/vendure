@@ -23,6 +23,8 @@ export type MergeResult = {
         quantity: number;
         customFields?: any;
         guestOrderLineId?: ID;
+        /** The Seller of the guest's line, see `OrderLine.sellerId` */
+        sellerId?: ID | null;
     }>;
     linesToModify?: Array<{ orderLineId: ID; quantity: number; customFields?: any }>;
     linesToDelete?: Array<{ orderLineId: ID }>;
@@ -75,7 +77,13 @@ export class OrderMerger {
         guestOrder: Order,
         existingOrder: Order,
         mergedLines: MergedOrderLine[],
-    ): Array<{ productVariantId: ID; quantity: number; customFields?: any; guestOrderLineId: ID }> {
+    ): Array<{
+        productVariantId: ID;
+        quantity: number;
+        customFields?: any;
+        guestOrderLineId: ID;
+        sellerId: ID | null;
+    }> {
         return guestOrder.lines
             .map(guestLine => {
                 const mergedLine = mergedLines.find(ml => idsAreEqual(ml.orderLineId, guestLine.id));
@@ -87,6 +95,7 @@ export class OrderMerger {
                     quantity: mergedLine.quantity,
                     customFields: mergedLine.customFields,
                     guestOrderLineId: guestLine.id,
+                    sellerId: guestLine.sellerId ?? null,
                 };
             })
             .filter(notNullOrUndefined);
