@@ -46,6 +46,24 @@ function createResolver(stored: Array<{ variantId: string; storeId: string; pric
     return { resolver, queries };
 }
 
+type CatalogPricesResolver = {
+    resolveCatalogPrices: (...args: any[]) => Promise<Map<string, unknown>>;
+};
+
+/**
+ * Gives a stand-in that resolves the shop's catalog prices `resolveCatalogOffers()` too, with no
+ * Seller offers, as the applicator reads them.
+ */
+function withCatalogOffers(resolver: CatalogPricesResolver) {
+    return {
+        ...resolver,
+        resolveCatalogOffers: (...args: any[]) =>
+            resolver
+                .resolveCatalogPrices(...args)
+                .then(prices => new Map([...prices].map(([id, shop]) => [id, { shop, sellers: new Map() }]))),
+    };
+}
+
 describe('ProductPriceApplicator', () => {
     function createApplicator(
         resolver: unknown = createResolver([
@@ -76,7 +94,7 @@ describe('ProductPriceApplicator', () => {
             mockTaxRateService,
             mockZoneService,
             requestCache,
-            resolver,
+            withCatalogOffers(resolver as CatalogPricesResolver),
         ) as ProductPriceApplicator;
 
         return applicator;

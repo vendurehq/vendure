@@ -53,18 +53,35 @@ type ProductVariant implements Node {
     """
     The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
     price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+
+    It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+    ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
     """
     price: Money
     currencyCode: CurrencyCode!
     """
     The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-    price. Since 4.0.0 it is nullable.
+    price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
     """
     priceWithTax: Money
     """
-    Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    status of the shop's own offer, as for `price`. Since 4.0.0
     """
     purchasable: PurchasableStatus!
+    """
+    The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+    sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+    """
+    offers: [Offer!]!
+    """
+    The offer which the configured OfferSelectionStrategy selects among `offers` (the "buy box"): by
+    default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+    tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+    no offer. Since 4.0.0
+    """
+    defaultOffer: Offer
+    "The stock level of the shop's own offer, as for `price`"
     stockLevel: String!
     taxRateApplied: TaxRate!
     taxCategory: TaxCategory!
@@ -79,6 +96,37 @@ type ProductVariantTranslation {
     updatedAt: DateTime!
     languageCode: LanguageCode!
     name: String!
+}
+
+"""
+An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+an approved Listing. Since 4.0.0
+"""
+type Offer {
+    "The Seller of the offer. Null for the shop's own offer"
+    sellerId: ID
+    seller: Seller
+    "The Listing of the offer. Null for a shop offer which the Store lists without a Listing row"
+    listingId: ID
+    "The catalog price without tax. Null when the offer has no price in the active Market"
+    price: Money
+    "The catalog price with tax. Null when the offer has no price in the active Market"
+    priceWithTax: Money
+    "The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"
+    stockLevel: String!
+    purchasable: PurchasableStatus!
+    "The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"
+    buyerPrice: BuyerPrice
+}
+
+"The unit price of a ProductVariant for the active Customer"
+type BuyerPrice {
+    "The id of the ProductVariant that the price is for"
+    productVariantId: ID!
+    "The price of a single unit, excluding tax"
+    price: Money!
+    "The price of a single unit, including tax"
+    priceWithTax: Money!
 }
 
 """
