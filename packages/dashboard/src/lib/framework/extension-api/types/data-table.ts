@@ -1,6 +1,6 @@
 import { DataDisplayComponent } from '@/vdb/framework/component-registry/component-registry.js';
 import { Table } from '@tanstack/react-table';
-import { CellContext, ColumnOrderState, VisibilityState } from '@tanstack/table-core';
+import { CellContext, ColumnOrderState, SortingState, VisibilityState } from '@tanstack/table-core';
 import { DocumentNode } from 'graphql';
 import React from 'react';
 
@@ -180,11 +180,32 @@ export type BulkActionsInput = BulkAction[] | Array<BulkAction[] | BulkActionGro
 
 /**
  * @description
- * Allows you to define default view options (currently column visibility and order) for data tables in the dashboard.
+ * Allows you to define default view options (column visibility and order, and the default sort)
+ * for data tables in the dashboard.
  */
 export type DashboardDataTableViewOptionDefaults = {
     columnVisibility?: VisibilityState;
     columnOrder?: ColumnOrderState;
+    /**
+     * @description
+     * The sort applied by `ListPage` when the URL has no active sort.
+     * Applies to the default `list-table` block only. Other data tables manage
+     * their own sorting and do not consume this option. Field ids must be supported
+     * by the list query sorting input, including sortable custom field names.
+     * A non-empty URL sort always takes precedence, so a sort chosen by the
+     * user is never overridden while that sort is active. Clearing all sorting
+     * reapplies the default, matching the `ListPage.defaultSort` prop. An empty
+     * array disables the extension and page defaults. When both an extension
+     * default and a page-level `defaultSort` are present, the extension default wins.
+     *
+     * @example
+     * ```ts
+     * defaultSort: [{ id: 'createdAt', desc: true }]
+     * ```
+     *
+     * @since 3.9.0
+     */
+    defaultSort?: SortingState;
 };
 
 /**
@@ -225,13 +246,14 @@ export interface DashboardDataTableExtensionDefinition {
     displayComponents?: DashboardDataTableDisplayComponent[];
     /**
      * @description
-     * Initial column visibility and order for this data table. These are
-     * applied as defaults before the user has interacted with the column
-     * settings — once a user customizes their view, their saved preferences
-     * take precedence over these values.
+     * Initial column visibility and order for this data table. Saved user column
+     * preferences take precedence over these defaults. For `ListPage` only,
+     * `defaultSort` supplies the sorting when the URL has no active sort.
+     * A non-empty `?sort=` URL param takes precedence over `defaultSort`.
      *
      * Use this to surface a custom field as a visible column out of the box,
-     * or to hide a column from a list view by default.
+     * hide a column from a list view by default, or open a list sorted by a
+     * sensible field.
      */
     viewOptionDefaults?: DashboardDataTableViewOptionDefaults;
 }
