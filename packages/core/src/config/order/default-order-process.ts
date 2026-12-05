@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UnpurchasableOrderLinesError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -105,6 +106,18 @@ export interface DefaultOrderProcessOptions {
      * @default true
      */
     arrangingPaymentRequiresStock?: boolean;
+    /**
+     * @description
+     * Prevents the transition from `AddingItems` to `ArrangingPayment` while a line of the Order
+     * can't be bought, as `OrderService.checkOrderLines()` finds. Each such line records why in its
+     * `notPurchasableReason`, and `OrderService.transitionToState()` returns an
+     * `OrderLinesNotPurchasableError` listing them. A line with no saleable stock (`OUT_OF_STOCK`)
+     * blocks only while `arrangingPaymentRequiresStock` is on.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresPurchasableLines?: boolean;
     /**
      * @description
      * Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
@@ -347,6 +360,21 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     (!order.shippingLines || order.shippingLines.length === 0)
                 ) {
                     return 'message.cannot-transition-to-payment-without-shipping-method';
+                }
+                if (
+                    options.arrangingPaymentRequiresPurchasableLines !== false &&
+                    fromState === 'AddingItems'
+                ) {
+                    const failingLines = await orderService.checkOrderLines(ctx, order);
+                    // TODO(v4-channels P6-6): provisional: no saleable stock fails the line check, giving OrderLinesNotPurchasableError, not the stock message.
+                    // Without the stock requirement, a line with no saleable stock does not block
+                    const blockingLines =
+                        options.arrangingPaymentRequiresStock === false
+                            ? failingLines.filter(line => line.notPurchasableReason !== 'OUT_OF_STOCK')
+                            : failingLines;
+                    if (blockingLines.length) {
+                        throw new UnpurchasableOrderLinesError(blockingLines);
+                    }
                 }
                 // Recalculate prices, promotions and shipping promotions for every transition to
                 // ArrangingPayment — including shipping-less checkouts — so payment always runs

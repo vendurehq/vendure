@@ -1346,6 +1346,7 @@ export enum HistoryEntryType {
   ORDER_NOTE = 'ORDER_NOTE',
   ORDER_PAYMENT_TRANSITION = 'ORDER_PAYMENT_TRANSITION',
   ORDER_REFUND_TRANSITION = 'ORDER_REFUND_TRANSITION',
+  ORDER_SALES_CHANNEL_UPDATED = 'ORDER_SALES_CHANNEL_UPDATED',
   ORDER_STATE_TRANSITION = 'ORDER_STATE_TRANSITION'
 }
 
@@ -2377,6 +2378,13 @@ export type OrderLine = Node & {
   linePriceWithTax: Scalars['Money']['output'];
   /** The total tax on this line */
   lineTax: Scalars['Money']['output'];
+  /**
+   * Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+   * not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+   * in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
+   * Since 4.0.0
+   */
+  notPurchasableReason?: Maybe<NotPurchasableReason>;
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
@@ -2413,9 +2421,11 @@ export type OrderLine = Node & {
 };
 
 /**
- * Returned when an Order can't move to another Market because some of its lines can't be bought
- * there, for example because they have no price in its currency. Nothing is changed. Pass
- * `removeUnpurchasable: true` to remove these lines and move the Order. Since 4.0.0
+ * Returned when some lines of an Order can't be bought. `setOrderMarket` returns it for the lines that
+ * can't be bought in the new Market, for example because they have no price in its currency, and
+ * changes nothing; pass `removeUnpurchasable: true` to remove these lines and move the Order. The
+ * transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+ * (see `OrderLine.notPurchasableReason`); remove them to check out. Since 4.0.0
  */
 export type OrderLinesNotPurchasableError = ErrorResult & {
   __typename?: 'OrderLinesNotPurchasableError';
@@ -3952,11 +3962,11 @@ export type TextStructFieldConfig = StructField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type TransitionOrderToStateResult = Order | OrderStateTransitionError;
+export type TransitionOrderToStateResult = Order | OrderLinesNotPurchasableError | OrderStateTransitionError;
 
 /**
- * A line of an Order which can't be bought in the Market the Order would move to. See
- * `OrderLinesNotPurchasableError`. Since 4.0.0
+ * A line of an Order which can't be bought, with the reason. See `OrderLinesNotPurchasableError`.
+ * Since 4.0.0
  */
 export type UnpurchasableOrderLine = {
   __typename?: 'UnpurchasableOrderLine';
