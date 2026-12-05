@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     mergeConfig,
     migrateStockLocationOwners,
     Order,
@@ -74,6 +75,10 @@ describe('StockLocation owners and resolution', () => {
     let storeBId: string;
     let defaultLocationId: string;
     let warehouseId: string;
+
+    function decodeId(id: string) {
+        return Number(server.app.get(ConfigService).entityOptions.entityIdStrategy.decodeId(id));
+    }
 
     beforeAll(async () => {
         await server.init({
@@ -217,6 +222,12 @@ describe('StockLocation owners and resolution', () => {
     });
 
     it('refuses to remove a location from the Channel of its owner', async () => {
+        // The default Channel refuses every removal, so the owner here is another Store.
+        adminClient.setChannelToken(STORE_B_TOKEN);
+        const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
+            input: { name: 'Owned by B' },
+        });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await expect(
             adminClient.query(
                 gql`
@@ -226,9 +237,13 @@ describe('StockLocation owners and resolution', () => {
                         }
                     }
                 `,
-                { input: { stockLocationIds: [warehouseId], channelId: defaultStoreId } },
+                { input: { stockLocationIds: [createStockLocation.id], channelId: storeBId } },
             ),
-        ).rejects.toThrow();
+        ).rejects.toThrow('A StockLocation cannot be removed from the Channel of the Store which owns it');
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(StockLocation)
+            .delete(decodeId(createStockLocation.id));
     });
 
     it('refuses a Market list with a location of another Store', async () => {
@@ -244,19 +259,21 @@ describe('StockLocation owners and resolution', () => {
             .get(TransactionalConnection)
             .rawConnection.createQueryBuilder()
             .relation(StockLocation, 'channels')
-            .of(Number(storeBOnly.replace('T_', '')))
-            .remove(Number(defaultStoreId.replace('T_', '')));
+            .of(decodeId(storeBOnly))
+            .remove(decodeId(defaultStoreId));
         await expect(
             createMarket(adminClient, {
                 code: 'foreign',
                 currencyCode: CurrencyCode.USD,
+                defaultLanguageCode: LanguageCode.en,
+                pricesIncludeTax: false,
                 stockLocationIds: [storeBOnly],
-            } as any),
+            }),
         ).rejects.toThrow('No StockLocation with the id');
         await server.app
             .get(TransactionalConnection)
             .rawConnection.getRepository(StockLocation)
-            .delete(Number(storeBOnly.replace('T_', '')));
+            .delete(decodeId(storeBOnly));
     });
 
     it('narrows the locations to the list of the Market, and an empty list inherits', async () => {
@@ -264,19 +281,19 @@ describe('StockLocation owners and resolution', () => {
             code: 'pickup',
             currencyCode: CurrencyCode.USD,
             stockLocationIds: [warehouseId],
-        } as any);
+        });
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const service = server.app.get(StockLocationService);
         const withMarket = (id: string | number) =>
             ({ channelId: ctx.channelId, store: ctx.store, market: { id }, channel: ctx.channel }) as any;
-        const marketId = Number(market.id.replace('T_', ''));
+        const marketId = decodeId(market.id);
         expect(await service.getUsableStockLocationIds(withMarket(marketId))).toEqual([
-            Number(warehouseId.replace('T_', '')),
+            decodeId(warehouseId),
         ]);
         const empty = await createMarket(adminClient, { code: 'all', currencyCode: CurrencyCode.USD });
-        expect(
-            (await service.getUsableStockLocationIds(withMarket(Number(empty.id.replace('T_', ''))))).sort(),
-        ).toEqual([defaultLocationId, warehouseId].map(id => Number(id.replace('T_', ''))));
+        expect((await service.getUsableStockLocationIds(withMarket(decodeId(empty.id)))).sort()).toEqual(
+            [defaultLocationId, warehouseId].map(id => decodeId(id)),
+        );
     });
 
     it('allocates an order for collection from the collect-at location only', async () => {
@@ -286,7 +303,7 @@ describe('StockLocation owners and resolution', () => {
         const order = await connection.rawConnection
             .getRepository(Order)
             .findOneOrFail({ where: {}, order: { id: 'DESC' }, relations: { lines: true } });
-        const warehouse = Number(warehouseId.replace('T_', ''));
+        const warehouse = decodeId(warehouseId);
         const orderService = server.app.get(OrderService);
         const locations = server.app.get(StockLocationService);
         await orderService.setCollectAtStockLocation(ctx, order.id, warehouse);
@@ -298,14 +315,14 @@ describe('StockLocation owners and resolution', () => {
             order.lines[0],
             1,
         );
-        const defaultLocation = Number(defaultLocationId.replace('T_', ''));
+        const defaultLocation = decodeId(defaultLocationId);
         expect(delivered.map(l => l.location.id)).toEqual([defaultLocation]);
 
         // A collect-at location which no longer serves the Store is ignored
         const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
             input: { name: 'Pop-up' },
         });
-        const popUp = Number(createStockLocation.id.replace('T_', ''));
+        const popUp = decodeId(createStockLocation.id);
         await orderService.setCollectAtStockLocation(ctx, order.id, popUp);
         await connection.rawConnection
             .createQueryBuilder()
@@ -340,8 +357,8 @@ describe('StockLocation owners and resolution', () => {
             .find({ order: { id: 'ASC' } });
         // The warehouse is in exactly one Channel besides the default one, so it belongs there.
         expect(locations.map(l => String(l.ownerStoreId))).toEqual([
-            defaultStoreId.replace('T_', ''),
-            storeBId.replace('T_', ''),
+            String(decodeId(defaultStoreId)),
+            String(decodeId(storeBId)),
         ]);
     });
 
@@ -372,13 +389,13 @@ describe('StockLocation owners and resolution', () => {
         await adminClient.query(ASSIGN_LOCATIONS, {
             input: { stockLocationIds: [warehouseId], channelId: createChannel.id },
         });
-        const warehouse = Number(warehouseId.replace('T_', ''));
+        const warehouse = decodeId(warehouseId);
         await connection.rawConnection.getRepository(StockLocation).update(warehouse, { ownerStoreId: null });
         const queryRunner = connection.rawConnection.createQueryRunner();
         const result = await migrateStockLocationOwners(queryRunner);
         await queryRunner.release();
         expect(result.shared.map(l => [l.stockLocationId, l.ownerStoreId, l.storeIds.length])).toEqual([
-            [warehouse, Number(defaultStoreId.replace('T_', '')), 3],
+            [warehouse, decodeId(defaultStoreId), 3],
         ]);
     });
 });
