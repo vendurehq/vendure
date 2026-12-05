@@ -1,17 +1,27 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { escapeTablePath } from '../../../connection/escape-table-path';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
 import { Store } from '../../../entity/store/store.entity';
 import { copyLegacyCatalogAssignmentsOfChannels } from '../../../migration-utils/v4_0_stores_catalog_rows';
 
+import {
+    deletePriceListsOfStores,
+    findBaseListDrift,
+    removeMarketsFromPriceLists,
+    writeBaseLists,
+} from './base-price-lists';
 import { markMirrorRows } from './store-mirror-guard';
 
 /**
@@ -59,7 +69,7 @@ const mirrorEntities: Record<MirrorEntityName, typeof Store | typeof Market | ty
  * @docsCategory migration
  */
 export interface StoreMirrorDrift {
-    entity: 'Store' | 'Market' | 'SalesChannel';
+    entity: 'Store' | 'Market' | 'SalesChannel' | 'PriceList';
     id: ID;
     /** The code of the Channel, or of the orphaned row. */
     code: string;
@@ -67,6 +77,8 @@ export interface StoreMirrorDrift {
     field?: string;
     expected?: unknown;
     found?: unknown;
+    /** For a `PriceList`: the currency of the Store's base list. */
+    currencyCode?: string;
 }
 
 /**
@@ -97,6 +109,8 @@ export interface StoreMirrorWriteResult {
      * created, while the v3 tables still exist.
      */
     catalogAssignmentsCopied: { products: number; collections: number };
+    /** The base PriceLists created, and those whose `pricesIncludeTax` was set from the Channel. */
+    basePriceLists: { created: number; updated: number };
 }
 
 /** @internal */
@@ -150,6 +164,7 @@ export async function writeStoreMirror(
         updated: 0,
         deletedOrphans: [],
         catalogAssignmentsCopied: { products: 0, collections: 0 },
+        basePriceLists: { created: 0, updated: 0 },
     };
     if (!channels.length) {
         return result;
@@ -211,6 +226,21 @@ export async function writeStoreMirror(
                 );
             }
         }
+        if (entityName === 'Market') {
+            // A list in the old currency which names the Market must not widen to every Market.
+            await removeMarketsFromPriceLists(
+                manager,
+                {
+                    currencyChanged: updates
+                        .filter(({ values }) => 'currencyCode' in values)
+                        .map(({ id, values }) => ({
+                            marketId: id,
+                            currencyCode: values.currencyCode as CurrencyCode,
+                        })),
+                },
+                warn,
+            );
+        }
         for (const { id, values } of updates) {
             await repository.update(id, values);
             result.updated++;
@@ -235,6 +265,8 @@ export async function writeStoreMirror(
             result.updated += await setDefaultMarkets(manager, ids, marketIdByChannel, createdStoreIds);
         }
     }
+    // After the Stores, which own them.
+    result.basePriceLists = await writeBaseLists(manager, channels);
     const { products, collections } = result.catalogAssignmentsCopied;
     if (products || collections) {
         info(
@@ -342,7 +374,8 @@ async function deleteCollidingOrphans(
     const channelIdByCode = new Map(channels.map(c => [c.code, c.id]));
     const storeOrphans = await findOrphans(manager, Store, 'code', [...channelIdByCode.keys()]);
     for (const row of [...storeOrphans]) {
-        const ownedTables = await findTablesOwnedBy(manager, { kind: 'store', storeId: row.id });
+        // A Store's PriceLists are deleted with it.
+        const ownedTables = await findTablesOwnedBy(manager, { kind: 'store', storeId: row.id }, [PriceList]);
         const recordTables = await findTablesWithStoreRecords(manager, row.id);
         if (ownedTables.length || recordTables.length) {
             const reasons = [
@@ -360,7 +393,9 @@ async function deleteCollidingOrphans(
     if (storeOrphans.length) {
         const orphanIds = storeOrphans.map(row => row.id);
         await manager.getRepository(SalesChannel).delete({ storeId: In(orphanIds) });
+        await removeMarketsOfStores(manager, orphanIds, warn);
         await manager.getRepository(Market).delete({ storeId: In(orphanIds) });
+        await deletePriceListsOfStores(manager, orphanIds);
         await manager.getRepository(Store).delete({ id: In(orphanIds) });
         for (const row of storeOrphans) {
             const channelId = takenBy(channelIdByCode, row.value);
@@ -399,14 +434,36 @@ function takenBy(channelIdByValue: Map<string, ID>, value: string): ID {
 }
 
 /**
- * Deletes the Store, Market and SalesChannel which mirror the given Channel.
+ * Deletes the Store, Market and SalesChannel which mirror the given Channel, and the Store's
+ * PriceLists.
  *
  * @internal
  */
 export async function deleteStoreMirror(manager: EntityManager, channelId: ID): Promise<void> {
     await manager.getRepository(SalesChannel).delete({ storeId: channelId });
+    await removeMarketsOfStores(manager, [channelId]);
     await manager.getRepository(Market).delete({ storeId: channelId });
+    await deletePriceListsOfStores(manager, [channelId]);
     await manager.getRepository(Store).delete(channelId);
+}
+
+/**
+ * Removes the Markets of the Stores from the PriceLists of other owners which name them, before
+ * the Markets are deleted.
+ */
+async function removeMarketsOfStores(
+    manager: EntityManager,
+    storeIds: ID[],
+    warn?: (message: string) => void,
+): Promise<void> {
+    const markets = await manager
+        .getRepository(Market)
+        .find({ where: { storeId: In(storeIds) }, select: { id: true } });
+    await removeMarketsFromPriceLists(
+        manager,
+        { deleted: markets.map(m => m.id), exceptOwnerStoreIds: storeIds },
+        warn,
+    );
 }
 
 /**
@@ -470,6 +527,21 @@ export async function findStoreMirrorDrift(manager: EntityManager): Promise<Stor
             });
         }
     }
+    // Only for the Channels whose Store exists: a missing Store is drift already, and its base
+    // lists are written with it.
+    const withStore = channels.filter(
+        c => !drift.some(d => d.entity === 'Store' && d.kind === 'missing' && idsAreEqual(d.id, c.id)),
+    );
+    for (const d of await findBaseListDrift(manager, withStore)) {
+        drift.push({
+            entity: 'PriceList',
+            id: d.storeId,
+            code: d.channelCode,
+            kind: d.kind,
+            currencyCode: d.currencyCode,
+            ...(d.kind === 'different' ? { field: 'pricesIncludeTax' } : {}),
+        });
+    }
     return drift;
 }
 
@@ -491,7 +563,10 @@ export async function isStoreMirrorEmpty(manager: EntityManager): Promise<boolea
 export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
     return drift
         .map(d => {
-            const label = `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
+            const label =
+                d.entity === 'PriceList'
+                    ? `The ${d.currencyCode ?? ''} base PriceList of Store ${String(d.id)} (Channel "${d.code}")`
+                    : `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
             switch (d.kind) {
                 case 'missing':
                     return `- ${label} is missing`;
@@ -516,6 +591,7 @@ async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel
             defaultLanguageCode: true,
             availableLanguageCodes: true,
             defaultCurrencyCode: true,
+            availableCurrencyCodes: true,
             pricesIncludeTax: true,
             taxCountryCode: true,
             trackInventory: true,
@@ -733,10 +809,7 @@ async function advancePostgresSequence(manager: EntityManager, metadata: EntityM
         return;
     }
     const driver = manager.connection.driver;
-    const table = metadata.tablePath
-        .split('.')
-        .map(part => driver.escape(part))
-        .join('.');
+    const table = escapeTablePath(driver, metadata.tablePath);
     const id = driver.escape(primary.databaseName);
     // Never moves the sequence back, so that keys handed out before stay unique.
     await manager.query(

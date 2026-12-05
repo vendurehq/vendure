@@ -31,6 +31,7 @@ import { JobResolver } from './resolvers/admin/job.resolver';
 import { MarketResolver } from './resolvers/admin/market.resolver';
 import { OrderResolver } from './resolvers/admin/order.resolver';
 import { PaymentMethodResolver } from './resolvers/admin/payment-method.resolver';
+import { PriceListResolver } from './resolvers/admin/price-list.resolver';
 import { ProductOptionResolver } from './resolvers/admin/product-option.resolver';
 import { ProductResolver } from './resolvers/admin/product.resolver';
 import { PromotionResolver } from './resolvers/admin/promotion.resolver';
@@ -78,6 +79,10 @@ import {
     PaymentEntityResolver,
 } from './resolvers/entity/payment-entity.resolver';
 import { PaymentMethodAdminEntityResolver } from './resolvers/entity/payment-method-entity.resolver';
+import {
+    PriceListAdminEntityResolver,
+    PriceListEntryAdminEntityResolver,
+} from './resolvers/entity/price-list-entity.resolver';
 import {
     ProductAdminEntityResolver,
     ProductEntityResolver,
@@ -133,6 +138,7 @@ const adminResolvers = [
     SettingsStoreAdminResolver,
     OrderResolver,
     PaymentMethodResolver,
+    PriceListResolver,
     ProductOptionResolver,
     ProductResolver,
     PromotionResolver,
@@ -202,6 +208,8 @@ export const adminEntityResolvers = [
     OrderAdminEntityResolver,
     FulfillmentAdminEntityResolver,
     PaymentAdminEntityResolver,
+    PriceListAdminEntityResolver,
+    PriceListEntryAdminEntityResolver,
     ProductVariantAdminEntityResolver,
     ProductAdminEntityResolver,
     ProductOptionGroupAdminEntityResolver,

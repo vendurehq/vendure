@@ -467,11 +467,12 @@ export type CustomFields = {
     OrderLine?: CustomFieldConfig[];
     Payment?: CustomFieldConfig[];
     PaymentMethod?: CustomFieldConfig[];
+    PriceList?: CustomFieldConfig[];
+    PriceListEntry?: CustomFieldConfig[];
     Product?: CustomFieldConfig[];
     ProductOption?: CustomFieldConfig[];
     ProductOptionGroup?: CustomFieldConfig[];
     ProductVariant?: CustomFieldConfig[];
-    ProductVariantPrice?: CustomFieldConfig[];
     Promotion?: CustomFieldConfig[];
     Refund?: CustomFieldConfig[];
     Region?: CustomFieldConfig[];

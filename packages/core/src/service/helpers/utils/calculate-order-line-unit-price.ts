@@ -1,5 +1,5 @@
 import { RequestContext } from '../../../api/common/request-context';
-import { NoBuyerPriceError } from '../../../common/error/errors';
+import { UnpurchasableVariantError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -10,7 +10,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
  * Calculates the unit price of an OrderLine with the OrderItemPriceCalculationStrategy. Every path that
  * prices OrderLines uses this function, so that one rule applies to a line with no buyer price:
  *
- * * A new line with no price is not added: the {@link NoBuyerPriceError} is thrown.
+ * * A new line with no price is not added: the {@link UnpurchasableVariantError} is thrown.
  * * A line that is already in the Order keeps its current price: the function returns `undefined`.
  * * After a currency change, the current price is in the old currency, so the error is thrown.
  *
@@ -33,7 +33,7 @@ export async function calculateOrderLineUnitPrice(
             orderLine.quantity,
         );
     } catch (e) {
-        if (e instanceof NoBuyerPriceError && !options.isNewLine && !options.currencyChanged) {
+        if (e instanceof UnpurchasableVariantError && !options.isNewLine && !options.currencyChanged) {
             return undefined;
         }
         throw e;

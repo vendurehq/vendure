@@ -1,5 +1,5 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { Type } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,8 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { Market } from '../../../entity/market/market.entity';
+import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store } from '../../../entity/store/store.entity';
@@ -47,7 +49,15 @@ describe('store mirror', () => {
     });
 
     beforeEach(async () => {
-        for (const entity of [SalesChannel, Market, Store, CustomerPool, Channel]) {
+        for (const entity of [
+            PriceListTarget,
+            PriceList,
+            SalesChannel,
+            Market,
+            Store,
+            CustomerPool,
+            Channel,
+        ]) {
             await dataSource.getRepository(entity).clear();
         }
     });
@@ -77,6 +87,7 @@ describe('store mirror', () => {
             updated: 0,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
+            basePriceLists: { created: 2, updated: 0 },
         });
 
         const stores = await dataSource.getRepository(Store).find({ order: { id: 'ASC' } });
@@ -144,12 +155,14 @@ describe('store mirror', () => {
                 found: 'EUR',
             },
             { entity: 'SalesChannel', id: a.id, code: 'a2', kind: 'missing' },
+            { entity: 'PriceList', id: a.id, code: 'a2', kind: 'missing', currencyCode: 'GBP' },
         ]);
         expect(await writeStoreMirror(dataSource.manager, [a.id])).toEqual({
             created: 1,
             updated: 2,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
+            basePriceLists: { created: 1, updated: 0 },
         });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
     });
@@ -164,6 +177,7 @@ describe('store mirror', () => {
             updated: 0,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
+            basePriceLists: { created: 0, updated: 0 },
         });
     });
 
@@ -177,6 +191,8 @@ describe('store mirror', () => {
         expect(await dataSource.getRepository(Store).count()).toBe(1);
         expect(await dataSource.getRepository(Market).count()).toBe(1);
         expect(await dataSource.getRepository(SalesChannel).count()).toBe(1);
+        // The Store's base list goes with it.
+        expect((await dataSource.getRepository(PriceList).find()).map(l => l.ownerStoreId)).toEqual([b.id]);
 
         await dataSource.getRepository(Channel).delete(b.id);
         expect((await findStoreMirrorDrift(dataSource.manager)).map(d => [d.entity, d.id, d.kind])).toEqual([
@@ -201,6 +217,7 @@ describe('store mirror', () => {
                 { entity: 'Store', id: a.id, field: 'code', value: 'a', channelId: b.id },
             ],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
+            basePriceLists: { created: 1, updated: 0 },
         });
         expect(warn).toHaveBeenCalledTimes(1);
         expect(warn.mock.calls[0][0]).toContain(
@@ -227,6 +244,7 @@ describe('store mirror', () => {
             updated: 3,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
+            basePriceLists: { created: 1, updated: 0 },
         });
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
         expect(await dataSource.getRepository(Store).findOneByOrFail({ id: a.id })).toMatchObject({
@@ -235,6 +253,120 @@ describe('store mirror', () => {
         expect(await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: b.id })).toMatchObject({
             token: 'a-token',
         });
+    });
+
+    /** A EUR list of the Store, saved without the mirror. */
+    function storeList(storeId: ID, code: string, isBase: boolean) {
+        return new PriceList({
+            ownerStoreId: storeId,
+            ownerSellerId: null,
+            name: code,
+            code,
+            currencyCode: CurrencyCode.EUR,
+            isBase,
+            targets: [],
+            markets: [],
+        });
+    }
+
+    it('gives each Store a public base PriceList per currency of its Channel', async () => {
+        const a = await saveChannel('a', {
+            availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.USD],
+            pricesIncludeTax: false,
+        });
+        await writeStoreMirror(dataSource.manager);
+
+        const lists = await dataSource
+            .getRepository(PriceList)
+            .find({ relations: { targets: true, markets: true }, order: { currencyCode: 'ASC' } });
+        expect(lists.map(l => [l.code, l.currencyCode, l.ownerStoreId, l.ownerSellerId])).toEqual([
+            ['base-eur', 'EUR', a.id, null],
+            ['base-usd', 'USD', a.id, null],
+        ]);
+        for (const list of lists) {
+            expect(list).toMatchObject({
+                isBase: true,
+                baseCurrencyCode: list.currencyCode,
+                priority: 0,
+                enabled: true,
+                pricesIncludeTax: false,
+                validFrom: null,
+                validUntil: null,
+                percentageAdjustment: null,
+                markets: [],
+            });
+            expect(list.targets.map(t => [t.type, t.targetId])).toEqual([['public', '']]);
+        }
+    });
+
+    it('adds the base list of a new currency, follows pricesIncludeTax, and keeps the old lists', async () => {
+        const a = await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        await dataSource.getRepository(Channel).update(a.id, {
+            defaultCurrencyCode: CurrencyCode.GBP,
+            availableCurrencyCodes: [CurrencyCode.GBP],
+            pricesIncludeTax: false,
+        });
+
+        expect(
+            (await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity === 'PriceList'),
+        ).toEqual([{ entity: 'PriceList', id: a.id, code: 'a', kind: 'missing', currencyCode: 'GBP' }]);
+        expect((await writeStoreMirror(dataSource.manager, [a.id])).basePriceLists).toEqual({
+            created: 1,
+            updated: 0,
+        });
+        const lists = await dataSource.getRepository(PriceList).find({ order: { currencyCode: 'ASC' } });
+        // The EUR list is no longer the Channel's, so its pricesIncludeTax is left as it was.
+        expect(lists.map(l => [l.currencyCode, l.pricesIncludeTax])).toEqual([
+            ['EUR', true],
+            ['GBP', false],
+        ]);
+
+        await dataSource.getRepository(Channel).update(a.id, { pricesIncludeTax: true });
+        expect(
+            (await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity === 'PriceList'),
+        ).toEqual([
+            {
+                entity: 'PriceList',
+                id: a.id,
+                code: 'a',
+                kind: 'different',
+                field: 'pricesIncludeTax',
+                currencyCode: 'GBP',
+            },
+        ]);
+        expect((await writeStoreMirror(dataSource.manager, [a.id])).basePriceLists).toEqual({
+            created: 0,
+            updated: 1,
+        });
+        expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+    });
+
+    it('gives a base list a free code when another list of the Store has its code', async () => {
+        const a = await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        await dataSource.getRepository(PriceList).save(storeList(a.id, 'base-usd', false));
+        await dataSource
+            .getRepository(Channel)
+            .update(a.id, { availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.USD] });
+
+        await writeStoreMirror(dataSource.manager, [a.id]);
+        const usd = await dataSource
+            .getRepository(PriceList)
+            .findOneByOrFail({ isBase: true, currencyCode: CurrencyCode.USD });
+        expect(usd.code).toBe('base-usd-2');
+    });
+
+    it('allows one base list per owner and currency', async () => {
+        const a = await saveChannel('a');
+        await writeStoreMirror(dataSource.manager);
+        const second = () => dataSource.getRepository(PriceList).save(storeList(a.id, 'another-base', true));
+        await expect(second()).rejects.toThrow(/UNIQUE constraint failed/);
+        // Lists which are not base lists don't collide.
+        for (const code of ['sale-1', 'sale-2']) {
+            await dataSource.getRepository(PriceList).save(storeList(a.id, code, false));
+        }
+        expect(await dataSource.getRepository(PriceList).count()).toBe(3);
     });
 
     it('rejects a Store or SalesChannel inserted outside the mirror', async () => {
