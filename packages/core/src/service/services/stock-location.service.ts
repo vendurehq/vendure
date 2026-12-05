@@ -73,17 +73,18 @@ export class StockLocationService {
      * @description
      * Returns the ids of the StockLocations which serve the request: those which its Store owns
      * or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
-     * empty list narrows nothing.
+     * empty list narrows nothing. With a `sellerId`, those which serve that Seller's offer in the
+     * request's Store instead (see `getOfferStockLocationIds()`).
      *
      * @since 4.0.0
      */
-    getUsableStockLocationIds(ctx: RequestContext): Promise<ID[]> {
+    getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null): Promise<ID[]> {
         // Order work runs in a context of the Order's Market (RequestContextService.forOrder)
         return this.getOfferStockLocationIds(ctx, {
             storeId: getStoreIdOfContext(ctx),
             marketId: ctx.market?.id,
             salesChannelId: ctx.salesChannel?.id,
-            sellerId: null,
+            sellerId,
         });
     }
 

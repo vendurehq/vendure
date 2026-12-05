@@ -31,6 +31,7 @@ import { GlobalIdentityScopeStrategy } from './auth/identity-scope-strategy';
 import { NativeAuthenticationStrategy } from './auth/native-authentication-strategy';
 import { defaultBuyerTargetStrategies } from './catalog/default-buyer-target-strategies';
 import { defaultCollectionFilters } from './catalog/default-collection-filters';
+import { DefaultOfferSelectionStrategy } from './catalog/default-offer-selection-strategy';
 import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
 import { DefaultProductVariantPriceSelectionStrategy } from './catalog/default-product-variant-price-selection-strategy';
@@ -154,6 +155,7 @@ export const defaultConfig: RuntimeVendureConfig = {
             syncPricesAcrossChannels: false,
         }),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
+        offerSelectionStrategy: new DefaultOfferSelectionStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),

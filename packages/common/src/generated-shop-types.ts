@@ -183,6 +183,8 @@ export type BuyerPrice = {
 export type BuyerPriceInput = {
   productVariantId: Scalars['ID']['input'];
   quantity?: InputMaybe<Scalars['Int']['input']>;
+  /** The Seller whose offer the price is for. Omit it for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type Channel = Node & {
@@ -2190,6 +2192,28 @@ export type NumberRange = {
   start: Scalars['Float']['input'];
 };
 
+/**
+ * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+ * an approved Listing. Since 4.0.0
+ */
+export type Offer = {
+  __typename?: 'Offer';
+  /** The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API */
+  buyerPrice?: Maybe<BuyerPrice>;
+  /** The Listing of the offer. Null for a shop offer which the Store lists without a Listing row */
+  listingId?: Maybe<Scalars['ID']['output']>;
+  /** The catalog price without tax. Null when the offer has no price in the active Market */
+  price?: Maybe<Scalars['Money']['output']>;
+  /** The catalog price with tax. Null when the offer has no price in the active Market */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
+  purchasable: PurchasableStatus;
+  seller?: Maybe<Seller>;
+  /** The Seller of the offer. Null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  /** The stock level of the offer's stock locations, as the StockDisplayStrategy gives it */
+  stockLevel: Scalars['String']['output'];
+};
+
 export type Order = Node & {
   __typename?: 'Order';
   /** An order is active as long as the payment process has not been completed */
@@ -3090,27 +3114,46 @@ export type ProductVariant = Node & {
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * The offer which the configured OfferSelectionStrategy selects among `offers` (the "buy box"): by
+   * default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+   * tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+   * no offer. Since 4.0.0
+   */
+  defaultOffer?: Maybe<Offer>;
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
+  /**
+   * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+   * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+   */
+  offers: Array<Offer>;
   options: Array<ProductOption>;
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
    */
   price?: Maybe<Scalars['Money']['output']>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
    */
   priceWithTax?: Maybe<Scalars['Money']['output']>;
   product: Product;
   productId: Scalars['ID']['output'];
-  /** Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0 */
+  /**
+   * Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+   * status of the shop's own offer, as for `price`. Since 4.0.0
+   */
   purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel: Scalars['String']['output'];
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
@@ -3129,15 +3172,19 @@ export type ProductVariantFilterParameter = {
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
    */
   price?: InputMaybe<NumberOperators>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
    */
   priceWithTax?: InputMaybe<NumberOperators>;
   productId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
@@ -3168,15 +3215,19 @@ export type ProductVariantSortParameter = {
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
    */
   price?: InputMaybe<SortOrder>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
    */
   priceWithTax?: InputMaybe<SortOrder>;
   productId?: InputMaybe<SortOrder>;
   sku?: InputMaybe<SortOrder>;
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
@@ -3310,6 +3361,9 @@ export type Query = {
    * This is the base unit price of the buyer, not a guarantee of the final cart price. For
    * example, the tax rate comes from the tax zone of the session, and the cart uses the tax zone
    * of the Order.
+   *
+   * The price is that of the shop's own offer, or with `sellerId` that of the Seller's offer (see
+   * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store.
    */
   buyerPrice?: Maybe<BuyerPrice>;
   /**
@@ -3359,6 +3413,7 @@ export type Query = {
 export type QueryBuyerPriceArgs = {
   productVariantId: Scalars['ID']['input'];
   quantity?: InputMaybe<Scalars['Int']['input']>;
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 

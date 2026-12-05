@@ -30,6 +30,7 @@ import { roundMoney } from '../../common/round-money';
 import { ListQueryOptions, PriceCalculationResult } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
+import { ProductVariantOffer } from '../../config/catalog/offer-selection-strategy';
 import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { getStockSettings } from '../../config/catalog/stock-settings';
@@ -109,6 +110,14 @@ export interface BuyerPriceOptions {
      * `BuyerIdentityService.forActiveUser()`.
      */
     buyer?: Buyer;
+    /**
+     * @description
+     * The Seller whose offer the price is for, or `null`/omitted for the shop's own offer. The Seller
+     * needs an `APPROVED` Listing of the variant in the Store of the context.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**
@@ -953,17 +962,41 @@ export class ProductVariantService {
         variant: ProductVariant,
         options: BuyerPriceOptions = {},
     ): Promise<BuyerPriceResult | undefined> {
-        const { quantity = 1, data, buyer = this.buyerIdentityService.forActiveUser(ctx) } = options;
+        const {
+            quantity = 1,
+            data,
+            buyer = this.buyerIdentityService.forActiveUser(ctx),
+            sellerId = null,
+        } = options;
         if (!Number.isInteger(quantity) || quantity < 1) {
             throw new UserInputError('error.buyer-price-quantity-must-be-positive');
         }
         if (
-            !(await this.isAvailableInActiveChannel(ctx, variant)) ||
+            !(await this.hasOffer(ctx, variant, sellerId)) ||
             (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant))
         ) {
             return undefined;
         }
-        return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer });
+        return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer, sellerId });
+    }
+
+    /**
+     * True if the variant has the offer in the Store of the context: the shop's, if the Store sells
+     * it, or the Seller's, if the Seller has an `APPROVED` Listing of it there.
+     */
+    private async hasOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+    ): Promise<boolean> {
+        if (sellerId == null) {
+            return this.isAvailableInActiveChannel(ctx, variant);
+        }
+        const offers = await this.productPriceApplicator.getCatalogOffers(
+            ctx,
+            await this.getVariantWithPrices(ctx, variant),
+        );
+        return !!offers?.sellers.has(String(sellerId));
     }
 
     /**
@@ -972,14 +1005,23 @@ export class ProductVariantService {
     private async runBuyerPriceStrategy(
         ctx: RequestContext,
         variant: ProductVariant,
-        { quantity, data, buyer }: { quantity: number; data?: Record<string, unknown>; buyer: Buyer },
+        {
+            quantity,
+            data,
+            buyer,
+            sellerId = null,
+        }: { quantity: number; data?: Record<string, unknown>; buyer: Buyer; sellerId?: ID | null },
     ): Promise<BuyerPriceResult | undefined> {
-        const hydratedVariant = await this.getVariantWithPrices(ctx, variant);
+        const shopVariant = await this.getVariantWithPrices(ctx, variant);
+        const hydratedVariant =
+            sellerId == null
+                ? shopVariant
+                : await this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId);
         const { productVariantBuyerPriceStrategy } = this.configService.catalogOptions;
         const result = await productVariantBuyerPriceStrategy.calculateUnitPrice(
             ctx,
             new ProductVariant(hydratedVariant),
-            { quantity, data: structuredClone(data), buyer },
+            { quantity, data: structuredClone(data), buyer, sellerId },
         );
         if (!result) {
             return undefined;
@@ -1056,13 +1098,204 @@ export class ProductVariantService {
         }
         // Once for each variant and request, for the default buyer
         return this.requestCache.get(ctx, `ProductVariantService.purchasable(${variant.id})`, () =>
-            this.findPurchasableStatus(
-                ctx,
-                variant,
-                ctx.apiType === 'shop'
-                    ? this.buyerIdentityService.forActiveUser(ctx)
-                    : this.buyerIdentityService.forCustomer(ctx, undefined),
-            ),
+            this.findPurchasableStatus(ctx, variant, this.getDefaultBuyer(ctx)),
+        );
+    }
+
+    /**
+     * @description
+     * The offers of the ProductVariant in the Store and Market of the context: the shop's own, if the
+     * Store sells it, and one for each Seller with an `APPROVED` Listing of it in the Store. Each has
+     * its catalog price, the saleable stock of its stock locations, whether it can be bought, and,
+     * when the request has a buyer, its buyer price at a quantity of 1. A variant which the request's
+     * Market or SalesChannel hides has no offers.
+     *
+     * The Sellers' Listings are found by the query of the shop's prices, so a Store without Seller
+     * offers needs no other query.
+     *
+     * @since 4.0.0
+     */
+    async getOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer } = {},
+    ): Promise<ProductVariantOffer[]> {
+        if (options.buyer) {
+            return this.findOffers(ctx, variant, options.buyer, true);
+        }
+        return this.requestCache.get(ctx, `ProductVariantService.offers(${variant.id})`, () =>
+            this.findOffers(ctx, variant, this.getDefaultBuyer(ctx), this.getOfferBuyer(ctx) != null),
+        );
+    }
+
+    /**
+     * @description
+     * The default offer of the ProductVariant, which the configured {@link OfferSelectionStrategy}
+     * selects among its offers (see `getOffers()`), or `undefined` for none. Only a variant with an
+     * offer of a Seller needs the strategy: otherwise the default offer is the shop's.
+     *
+     * The strategy compares the buyer prices of the `buyer` option or, without it, of the logged-in
+     * Customer in the Shop API: the same buyer whose prices `getOffers()` gives.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer } = {},
+    ): Promise<ProductVariantOffer | undefined> {
+        const offers = await this.getOffers(ctx, variant, options);
+        if (!offers.some(offer => offer.sellerId != null)) {
+            return offers[0];
+        }
+        const { offerSelectionStrategy } = this.configService.catalogOptions;
+        return offerSelectionStrategy.selectOffer(
+            ctx,
+            variant,
+            offers,
+            options.buyer ?? this.getOfferBuyer(ctx),
+        );
+    }
+
+    /**
+     * The buyer of the request's offers when no buyer is given: the logged-in Customer in the Shop
+     * API. An anonymous request, and the Admin API, have none, so their offers have no buyer price.
+     */
+    private getOfferBuyer(ctx: RequestContext): Buyer | undefined {
+        return ctx.apiType === 'shop' && ctx.activeUserId != null
+            ? this.buyerIdentityService.forActiveUser(ctx)
+            : undefined;
+    }
+
+    /**
+     * The buyer for which an offer's purchasable status is checked when no buyer is given: the Buyer
+     * of the active User in the Shop API, and a buyer without a Customer in the Admin API.
+     */
+    private getDefaultBuyer(ctx: RequestContext): Buyer {
+        return ctx.apiType === 'shop'
+            ? this.buyerIdentityService.forActiveUser(ctx)
+            : this.buyerIdentityService.forCustomer(ctx, undefined);
+    }
+
+    private async findOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        buyer: Buyer,
+        withBuyerPrice: boolean,
+    ): Promise<ProductVariantOffer[]> {
+        if (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) {
+            return [];
+        }
+        const shopVariant = await this.getVariantWithPrices(ctx, variant);
+        const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, shopVariant);
+        if (!catalogOffers) {
+            return [];
+        }
+        const sources: Array<{ sellerId: ID | null; listingId: ID | null }> = [];
+        if (await this.isAvailableInActiveChannel(ctx, variant)) {
+            sources.push({
+                sellerId: null,
+                listingId: await this.getShopListingLoader(ctx).load(variant.id),
+            });
+        }
+        for (const { sellerId, listingId } of catalogOffers.sellers.values()) {
+            sources.push({ sellerId, listingId });
+        }
+        return Promise.all(
+            sources.map(async ({ sellerId, listingId }) => {
+                const { offerVariant, buyerPrice, saleableStock, purchasable } = await this.checkOffer(
+                    ctx,
+                    variant,
+                    sellerId,
+                    buyer,
+                );
+                return {
+                    sellerId,
+                    listingId,
+                    price: offerVariant.price,
+                    priceWithTax: offerVariant.priceWithTax,
+                    saleableStock,
+                    purchasable,
+                    buyerPrice:
+                        withBuyerPrice && buyerPrice
+                            ? { price: buyerPrice.price, priceWithTax: buyerPrice.priceWithTax }
+                            : undefined,
+                };
+            }),
+        );
+    }
+
+    /**
+     * Whether the buyer can buy an offer of a variant which the Store or Seller offers in the
+     * request's Market and SalesChannel, and, if not, the first reason: `PRICE_MISSING` or
+     * `NO_BUYER_PRICE` when the strategy gives no buyer price, then `OUT_OF_STOCK`. Used for the
+     * shop's purchasable status and for each offer, so both check in the same order.
+     */
+    private async checkOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+        buyer: Buyer,
+    ): Promise<{
+        offerVariant: ProductVariant;
+        buyerPrice?: BuyerPriceResult;
+        saleableStock: number;
+        purchasable: { isPurchasable: boolean; reason?: NotPurchasableReason };
+    }> {
+        const shopVariant = await this.getVariantWithPrices(ctx, variant);
+        const offerVariant =
+            sellerId == null
+                ? shopVariant
+                : await this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId);
+        // StockLevelService.getAvailableStock() reads through its stock level DataLoader, so the
+        // variants of the same tick load their stock levels in one query
+        const [buyerPrice, saleableStock] = await Promise.all([
+            this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer, sellerId }),
+            this.getSaleableStockLevel(ctx, offerVariant, { sellerId }),
+        ]);
+        // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
+        // no catalog price here means none in the currency of the context
+        const reason: NotPurchasableReason | undefined = !buyerPrice
+            ? offerVariant.listPrice == null
+                ? 'PRICE_MISSING'
+                : 'NO_BUYER_PRICE'
+            : saleableStock <= 0
+              ? 'OUT_OF_STOCK'
+              : undefined;
+        return {
+            offerVariant,
+            buyerPrice,
+            saleableStock,
+            purchasable: reason ? { isPurchasable: false, reason } : { isPurchasable: true },
+        };
+    }
+
+    /**
+     * The id of the shop's own Listing of each variant in the Store, or `null` when the Store lists
+     * it without a row. Batches the variants of one tick into one query, and is not memoized, like
+     * the stock level loader.
+     */
+    private getShopListingLoader(ctx: RequestContext): DataLoader<ID, ID | null> {
+        return this.requestCache.get(
+            ctx,
+            'ProductVariantService.shopListingIds',
+            () =>
+                new DataLoader<ID, ID | null>(
+                    async ids => {
+                        const listings = await this.connection.getRepository(ctx, Listing).find({
+                            where: {
+                                productVariantId: In(ids as ID[]),
+                                storeId: ctx.storeId,
+                                sellerId: IsNull(),
+                            },
+                            select: { id: true, productVariantId: true },
+                        });
+                        return ids.map(
+                            id => listings.find(l => idsAreEqual(l.productVariantId, id))?.id ?? null,
+                        );
+                    },
+                    { cache: false },
+                ),
         );
     }
 
@@ -1079,19 +1312,7 @@ export class ProductVariantService {
         if (gateReason) {
             return notPurchasable(gateReason);
         }
-        const buyerPrice = await this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer });
-        if (!buyerPrice) {
-            // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
-            // no catalog price here means none in the currency of the context
-            const hydratedVariant = await this.getVariantWithPrices(ctx, variant);
-            return notPurchasable(hydratedVariant.listPrice == null ? 'PRICE_MISSING' : 'NO_BUYER_PRICE');
-        }
-        // StockLevelService.getAvailableStock() reads through its stock level DataLoader, so the
-        // variants of the same tick load their stock levels in one query
-        if ((await this.getSaleableStockLevel(ctx, variant)) <= 0) {
-            return notPurchasable('OUT_OF_STOCK');
-        }
-        return { isPurchasable: true };
+        return (await this.checkOffer(ctx, variant, null, buyer)).purchasable;
     }
 
     /**

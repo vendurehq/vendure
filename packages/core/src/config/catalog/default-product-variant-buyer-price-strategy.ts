@@ -37,8 +37,11 @@ import {
  * catalog price (`listPrice`). The result's `metadata` names the list that the price comes from, as
  * `appliedPriceList: { id, code }`.
  *
- * It needs no query for a quantity of 1 when no list of the Store targets a buyer. Otherwise the
- * buyer prices of one tick are resolved in one query.
+ * For a Seller's offer (`sellerId`), the lists are the Seller's own, and the base is the Seller's
+ * base list.
+ *
+ * It needs no query for a quantity of 1 when no list of the Store, or of the Seller, targets a
+ * buyer. Otherwise the buyer prices of one tick are resolved in one query.
  *
  * @docsCategory products & stock
  * @docsPage ProductVariantBuyerPriceStrategy
@@ -70,14 +73,16 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     async calculateUnitPrice(
         ctx: RequestContext,
         productVariant: ProductVariant,
-        { quantity: requestedQuantity, buyer, order }: ProductVariantBuyerPriceArgs,
+        { quantity: requestedQuantity, buyer, order, sellerId }: ProductVariantBuyerPriceArgs,
     ): Promise<PriceCalculationResult | undefined> {
         // An invalid quantity, which the caller rejects after pricing, is priced as a single unit
         const quantity = Number.isInteger(requestedQuantity) && requestedQuantity > 1 ? requestedQuantity : 1;
-        const scope = priceScopeOf(ctx);
-        if (!scope) {
+        const storeScope = priceScopeOf(ctx);
+        if (!storeScope) {
             return undefined;
         }
+        // A Seller's offer is priced from the Seller's lists only
+        const scope: PriceListResolutionScope = { ...storeScope, sellerId: sellerId ?? null };
         const targetKeys = await this.getTargetKeys(ctx, scope, buyer);
         if (quantity === 1 && !targetKeys.length) {
             return this.catalogPrice(productVariant);
@@ -139,7 +144,9 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     private getTargetKeysInUse(ctx: RequestContext, scope: PriceListResolutionScope): Promise<Set<string>> {
         return this.requestCache.get(
             ctx,
-            `DefaultProductVariantBuyerPriceStrategy.targets.${String(scope.storeId)}.${scope.currencyCode}`,
+            `DefaultProductVariantBuyerPriceStrategy.targets.${String(scope.storeId)}.${String(
+                scope.sellerId ?? '',
+            )}.${scope.currencyCode}`,
             async () => {
                 const qb = this.connection
                     .getRepository(ctx, PriceListTarget)
@@ -150,9 +157,11 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
                     .distinct(true)
                     .where('target.type != :public', { public: PUBLIC_BUYER_TARGET_TYPE })
                     .andWhere('list.currencyCode = :currencyCode', { currencyCode: scope.currencyCode });
-                const rows = await qb
-                    .andWhere(storePriceListCondition(qb, 'list', scope.storeId))
-                    .getRawMany<BuyerTargetKey>();
+                const rows = await (
+                    scope.sellerId != null
+                        ? qb.andWhere('list.ownerSellerId = :sellerId', { sellerId: scope.sellerId })
+                        : qb.andWhere(storePriceListCondition(qb, 'list', scope.storeId))
+                ).getRawMany<BuyerTargetKey>();
                 return new Set(rows.map(row => targetKeyString(row)));
             },
         );
@@ -171,6 +180,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
             String(scope.storeId),
             String(scope.marketId),
             scope.currencyCode,
+            String(scope.sellerId ?? ''),
             ...targetKeys.map(targetKeyString).sort(),
         ].join('\u0001');
         return this.requestCache.get(

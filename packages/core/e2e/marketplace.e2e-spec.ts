@@ -9,13 +9,20 @@ import {
 } from '@vendure/common/lib/generated-types';
 import {
     BasePriceService,
+    Buyer,
+    DefaultOfferSelectionStrategy,
     EventBus,
     Listing,
     ListingStatus as ListingEntityStatus,
     ListingEvent,
     mergeConfig,
+    OfferSelectionStrategy,
     PriceListEntry,
+    ProductVariant,
+    ProductVariantOffer,
+    RequestContext,
     RequestContextService,
+    StockLevel,
     StockLocationService,
     TransactionalConnection,
     User,
@@ -202,6 +209,70 @@ const priceListEntriesDocument = graphql(`
     }
 `);
 
+const adminVariantOffersDocument = graphql(`
+    query MarketplaceAdminVariantOffers($id: ID!) {
+        productVariant(id: $id) {
+            id
+            offers {
+                sellerId
+                buyerPrice {
+                    priceWithTax
+                }
+            }
+        }
+    }
+`);
+
+const shopOffersDocument = shopGraphql(`
+    query MarketplaceShopOffers($id: ID!) {
+        product(id: $id) {
+            id
+            variants {
+                id
+                price
+                priceWithTax
+                defaultOffer {
+                    sellerId
+                    priceWithTax
+                    buyerPrice {
+                        priceWithTax
+                    }
+                }
+                offers {
+                    sellerId
+                    listingId
+                    priceWithTax
+                    stockLevel
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
+                    buyerPrice {
+                        priceWithTax
+                    }
+                }
+            }
+        }
+    }
+`);
+
+const shopBuyerPriceDocument = shopGraphql(`
+    query MarketplaceBuyerPrice($productVariantId: ID!, $sellerId: ID) {
+        buyerPrice(productVariantId: $productVariantId, sellerId: $sellerId) {
+            priceWithTax
+        }
+    }
+`);
+
+const adminVariantPriceDocument = graphql(`
+    query MarketplaceAdminVariantPrice($id: ID!) {
+        productVariant(id: $id) {
+            id
+            priceWithTax
+        }
+    }
+`);
+
 const shopProductDocument = shopGraphql(`
     query MarketplaceShopProduct($id: ID!) {
         product(id: $id) {
@@ -216,9 +287,34 @@ const shopProductDocument = shopGraphql(`
 
 // The RFC's section 7 example "Marketplace with the shop's own stock", built by marketplace-fixture.ts.
 // Each later step of the Seller work adds a describe block here.
+/**
+ * A "shop first" OfferSelectionStrategy, as a plugin would configure it: the shop's own offer
+ * whenever it has one. Off by default, so that the other tests see the default strategy.
+ */
+class ShopFirstOfferSelectionStrategy implements OfferSelectionStrategy {
+    shopFirst = false;
+    private defaultStrategy = new DefaultOfferSelectionStrategy();
+
+    selectOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        offers: ProductVariantOffer[],
+        buyer?: Buyer,
+    ): ProductVariantOffer | undefined {
+        const shopOffer = offers.find(offer => offer.sellerId == null && offer.priceWithTax != null);
+        if (this.shopFirst && shopOffer) {
+            return shopOffer;
+        }
+        return this.defaultStrategy.selectOffer(ctx, variant, offers, buyer);
+    }
+}
+
+const offerSelection = new ShopFirstOfferSelectionStrategy();
+
 describe('Marketplace', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
+            catalogOptions: { offerSelectionStrategy: offerSelection },
             customFields: {
                 Listing: [{ name: 'sellerSku', type: 'string' }],
                 ProductVariant: [{ name: 'storeNote', type: 'string', scope: 'store' }],
@@ -354,14 +450,13 @@ describe('Marketplace', () => {
                 quantity: 1,
             });
             expect(addItemToOrder).toEqual(expect.objectContaining({ errorCode: expect.any(String) }));
-            // MegaMart's shop still sells its own offer at its own price
+            // MegaMart's shop still sells its own offer at its own price, next to the Sellers' offers
             asChannel(m.megaMart.token);
-            const { product: megaMartProduct } = await shopClient.query(shopProductDocument, {
+            const { product: megaMartProduct } = await shopClient.query(shopOffersDocument, {
                 id: m.kettle.productId,
             });
-            expect(megaMartProduct?.variants).toEqual([
-                { id: m.kettle.variantId, priceWithTax: MARKETPLACE_PRICES.shop },
-            ]);
+            const shopOffer = requireItem(megaMartProduct?.variants[0]).offers.find(o => o.sellerId == null);
+            expect(shopOffer?.priceWithTax).toBe(MARKETPLACE_PRICES.shop);
         });
 
         it('approving needs ApproveListing in the Listing Store', async () => {
@@ -898,6 +993,250 @@ describe('Marketplace', () => {
                 () => sellerList('acme-default-buyer', m.acme.id, 'customer', 'T_1'),
                 'is not within reach',
             );
+        });
+    });
+
+    describe('offers', () => {
+        /** Sets the stock of a variant at a stock location, as a stock take would */
+        async function setStock(variantId: string, stockLocationId: string, stockOnHand: number) {
+            const repository = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(StockLevel);
+            const where = {
+                productVariantId: numericId(variantId),
+                stockLocationId: numericId(stockLocationId),
+            };
+            const existing = await repository.findOne({ where });
+            await repository.save(new StockLevel({ ...existing, ...where, stockOnHand, stockAllocated: 0 }));
+        }
+
+        async function kettleInShop() {
+            asChannel(m.megaMart.token);
+            const { product } = await shopClient.query(shopOffersDocument, { id: m.kettle.productId });
+            return requireItem(product?.variants[0]);
+        }
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            await setStock(m.kettle.variantId, m.acme.stockLocationId, 10);
+            await setStock(m.kettle.variantId, m.bolt.stockLocationId, 10);
+        });
+
+        it('an anonymous shopper sees the offer of the shop and of each Seller, and the buy box is the cheapest', async () => {
+            await shopClient.asAnonymousUser();
+            const kettle = await kettleInShop();
+            expect(
+                kettle.offers.map(offer => ({ sellerId: offer.sellerId, priceWithTax: offer.priceWithTax })),
+            ).toEqual([
+                { sellerId: null, priceWithTax: MARKETPLACE_PRICES.shop },
+                { sellerId: m.acme.id, priceWithTax: MARKETPLACE_PRICES.acme },
+                { sellerId: m.bolt.id, priceWithTax: MARKETPLACE_PRICES.bolt },
+            ]);
+            const acmeOffer = kettle.offers.find(offer => offer.sellerId === m.acme.id);
+            expect(acmeOffer?.listingId).toBe(m.acme.kettleListingId);
+            expect(acmeOffer?.purchasable).toEqual({ isPurchasable: true, reason: null });
+            expect(acmeOffer?.stockLevel).toBe('IN_STOCK');
+            // An anonymous shopper has no buyer prices
+            expect(acmeOffer?.buyerPrice).toBeNull();
+            expect(kettle.defaultOffer?.sellerId).toBe(m.acme.id);
+            expect(kettle.defaultOffer?.priceWithTax).toBe(MARKETPLACE_PRICES.acme);
+            // The variant's own price stays the shop's, which the cart charges
+            expect(kettle.priceWithTax).toBe(MARKETPLACE_PRICES.shop);
+            // The Admin API gives the shop's own price
+            asChannel(m.megaMart.token);
+            const { productVariant } = await adminClient.query(adminVariantPriceDocument, {
+                id: m.kettle.variantId,
+            });
+            expect(productVariant?.priceWithTax).toBe(MARKETPLACE_PRICES.shop);
+        });
+
+        it('with the cheapest Seller out of stock, the buy box is the next one with stock', async () => {
+            await setStock(m.kettle.variantId, m.acme.stockLocationId, 0);
+            try {
+                const kettle = await kettleInShop();
+                const acmeOffer = kettle.offers.find(offer => offer.sellerId === m.acme.id);
+                expect(acmeOffer?.purchasable).toEqual({ isPurchasable: false, reason: 'OUT_OF_STOCK' });
+                expect(kettle.defaultOffer?.sellerId).toBe(m.bolt.id);
+                expect(kettle.defaultOffer?.priceWithTax).toBe(MARKETPLACE_PRICES.bolt);
+            } finally {
+                await setStock(m.kettle.variantId, m.acme.stockLocationId, 10);
+            }
+        });
+
+        it('a plugin strategy can put the shop first', async () => {
+            offerSelection.shopFirst = true;
+            try {
+                const kettle = await kettleInShop();
+                expect(kettle.defaultOffer?.sellerId).toBeNull();
+                expect(kettle.defaultOffer?.priceWithTax).toBe(MARKETPLACE_PRICES.shop);
+            } finally {
+                offerSelection.shopFirst = false;
+            }
+        });
+
+        let drill: { productId: string; variantId: string };
+
+        // RFC section 7, "A buyer with a contract on a marketplace": the operator sells a drill at
+        // 100, a partner Seller at 95, and the partner gives a buyer a contract price of 80
+        it('a buyer with a contract with a Seller gets the contract price of that Seller', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createProduct } = await adminClient.query(createOwnedProductDocument, {
+                input: {
+                    translations: [
+                        { languageCode: LanguageCode.en, name: 'Drill', slug: 'drill', description: '' },
+                    ],
+                },
+            });
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: 'DRILL',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Drill' }],
+                    },
+                ],
+            });
+            const drillId = requireItem(createProductVariants[0]).id;
+            drill = { productId: createProduct.id, variantId: drillId };
+            await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: m.megaMart.id, productIds: [createProduct.id] },
+            });
+            asChannel(m.megaMart.token);
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: drillId, price: 10000 }],
+            });
+            // The partner is Acme: its base price is 95, with stock
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: m.acme.baseListId,
+                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 }],
+            });
+            await setStock(drillId, m.acme.stockLocationId, 10);
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: drillId, storeId: m.megaMart.id, sellerId: m.acme.id },
+            });
+            await adminClient.query(setListingStatusDocument, {
+                id: createListing.id,
+                status: ListingStatus.APPROVED,
+            });
+            // The contract: a list of Acme which targets the buyer
+            asChannel(m.megaMart.token);
+            const { createCustomer } = await adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Contract', lastName: 'Buyer', emailAddress: 'contract@megamart.test' },
+                password: 'test',
+            });
+            const customerId = (createCustomer as { id: string }).id;
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                input: {
+                    owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
+                    name: 'Acme contract',
+                    code: 'acme-contract',
+                    currencyCode: CurrencyCode.EUR,
+                    pricesIncludeTax: true,
+                    targets: [{ type: 'customer', targetId: customerId }],
+                },
+            });
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: createPriceList.id,
+                entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 8000 }],
+            });
+
+            // Anonymous: the buy box is the partner's catalog price
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            const anonymous = await shopClient.query(shopOffersDocument, { id: createProduct.id });
+            const anonymousDrill = requireItem(anonymous.product?.variants[0]);
+            expect(anonymousDrill.defaultOffer).toEqual({
+                sellerId: m.acme.id,
+                priceWithTax: 9500,
+                buyerPrice: null,
+            });
+
+            // The buyer: the partner's offer has the contract price, and is the default offer
+            await shopClient.asUserWithCredentials('contract@megamart.test', 'test');
+            const asBuyer = await shopClient.query(shopOffersDocument, { id: createProduct.id });
+            const buyerDrill = requireItem(asBuyer.product?.variants[0]);
+            expect(
+                buyerDrill.offers.map(o => ({ sellerId: o.sellerId, buyer: o.buyerPrice?.priceWithTax })),
+            ).toEqual([
+                { sellerId: null, buyer: 10000 },
+                { sellerId: m.acme.id, buyer: 8000 },
+            ]);
+            expect(buyerDrill.defaultOffer?.sellerId).toBe(m.acme.id);
+            expect(buyerDrill.defaultOffer?.buyerPrice?.priceWithTax).toBe(8000);
+            const withSeller = await shopClient.query(shopBuyerPriceDocument, {
+                productVariantId: drillId,
+                sellerId: m.acme.id,
+            });
+            expect(withSeller.buyerPrice?.priceWithTax).toBe(8000);
+            // Without a Seller, the buyer price is the shop's own
+            const withoutSeller = await shopClient.query(shopBuyerPriceDocument, {
+                productVariantId: drillId,
+            });
+            expect(withoutSeller.buyerPrice?.priceWithTax).toBe(10000);
+            await shopClient.asAnonymousUser();
+        });
+
+        it('the buy box of a buyer compares buyer prices, also when they reverse the catalog order', async () => {
+            // Bolt offers the drill at 90: cheaper than Acme's 95 in the catalog, dearer than the
+            // buyer's contract price of 80 with Acme
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: m.bolt.baseListId,
+                entries: [
+                    { productVariantId: drill.variantId, type: PriceListEntryType.FIXED_PRICE, price: 9000 },
+                ],
+            });
+            await setStock(drill.variantId, m.bolt.stockLocationId, 10);
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: drill.variantId, storeId: m.megaMart.id, sellerId: m.bolt.id },
+            });
+            await adminClient.query(setListingStatusDocument, {
+                id: createListing.id,
+                status: ListingStatus.APPROVED,
+            });
+
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            const anonymous = await shopClient.query(shopOffersDocument, { id: drill.productId });
+            expect(requireItem(anonymous.product?.variants[0]).defaultOffer?.sellerId).toBe(m.bolt.id);
+
+            await shopClient.asUserWithCredentials('contract@megamart.test', 'test');
+            try {
+                const asBuyer = await shopClient.query(shopOffersDocument, { id: drill.productId });
+                const buyerDrill = requireItem(asBuyer.product?.variants[0]);
+                expect(
+                    buyerDrill.offers.map(o => ({ sellerId: o.sellerId, buyer: o.buyerPrice?.priceWithTax })),
+                ).toEqual([
+                    { sellerId: null, buyer: 10000 },
+                    { sellerId: m.acme.id, buyer: 8000 },
+                    { sellerId: m.bolt.id, buyer: 9000 },
+                ]);
+                expect(buyerDrill.defaultOffer?.sellerId).toBe(m.acme.id);
+            } finally {
+                await shopClient.asAnonymousUser();
+            }
+        });
+
+        it('the Admin API gives no buyer prices of offers', async () => {
+            asChannel(m.megaMart.token);
+            const { productVariant } = await adminClient.query(adminVariantOffersDocument, {
+                id: drill.variantId,
+            });
+            expect(productVariant?.offers.map(o => o.buyerPrice)).toEqual([null, null, null]);
+        });
+
+        it('a Seller without a Listing in the Store has no buyer price there', async () => {
+            asChannel(m.megaMart.token);
+            const { buyerPrice } = await shopClient.query(shopBuyerPriceDocument, {
+                productVariantId: m.kettle.variantId,
+                sellerId: 'T_999',
+            });
+            expect(buyerPrice).toBeNull();
         });
     });
 });

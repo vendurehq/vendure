@@ -5,8 +5,8 @@ import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { Customer } from '../../entity/customer/customer.entity';
+import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { getStoreIdsInReach } from '../../service/helpers/seller-access/seller-store-ids';
 
