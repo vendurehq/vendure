@@ -9,10 +9,10 @@ import {
     MutationAdjustOrderLineArgs,
     MutationApplyCouponCodeArgs,
     MutationRemoveOrderLineArgs,
-    MutationSetCurrencyCodeForOrderArgs,
     MutationSetCustomerForOrderArgs,
     MutationSetOrderBillingAddressArgs,
     MutationSetOrderCustomFieldsArgs,
+    MutationSetOrderMarketArgs,
     MutationSetOrderShippingAddressArgs,
     MutationSetOrderShippingMethodArgs,
     MutationTransitionOrderToStateArgs,
@@ -22,6 +22,7 @@ import {
     QueryOrderByCodeArgs,
     RemoveOrderItemsResult,
     SetCustomerForOrderResult,
+    SetOrderMarketResult,
     SetOrderShippingMethodResult,
     ShippingMethodQuote,
     TransitionOrderToStateResult,
@@ -43,6 +44,7 @@ import { Order } from '../../../entity/order/order.entity';
 import { Session } from '../../../entity/session/session.entity';
 import { ActiveOrderService, CountryService } from '../../../service';
 import { OrderState } from '../../../service/helpers/order-state-machine/order-state';
+import { ChannelService } from '../../../service/services/channel.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SessionService } from '../../../service/services/session.service';
@@ -64,6 +66,7 @@ export class ShopOrderResolver {
         private activeOrderService: ActiveOrderService,
         private configService: ConfigService,
         private connection: TransactionalConnection,
+        private channelService: ChannelService,
     ) {}
 
     @Query()
@@ -385,18 +388,32 @@ export class ShopOrderResolver {
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateOrder, Permission.Owner)
-    async setCurrencyCodeForOrder(
+    async setOrderMarket(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationSetCurrencyCodeForOrderArgs & ActiveOrderArgs,
+        @Args() args: MutationSetOrderMarketArgs & ActiveOrderArgs,
         @Relations({ entity: Order, omit: ['aggregateOrder', 'sellerOrders'] })
         relations: RelationPaths<Order>,
-    ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
+    ): Promise<ErrorResultUnion<SetOrderMarketResult, Order>> {
         const order = await this.activeOrderService.getActiveOrder(
             ctx,
             args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             true,
         );
-        return this.orderService.updateOrderCurrency(ctx, order.id, args.currencyCode, relations);
+        const market = ctx.store
+            ? (await this.channelService.getStoreMarkets(ctx, ctx.store.id)).find(
+                  m => m.code === args.marketCode,
+              )
+            : undefined;
+        if (!market) {
+            throw new UserInputError('error.market-code-not-found', {
+                storeCode: ctx.store?.code ?? '',
+                marketCode: args.marketCode,
+            });
+        }
+        return this.orderService.setOrderMarket(ctx, order.id, market.id, {
+            removeUnpurchasable: args.removeUnpurchasable ?? false,
+            relations,
+        });
     }
 
     @Transaction()

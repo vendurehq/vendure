@@ -130,6 +130,21 @@ describe('ChannelService cache', () => {
                 Promise.resolve(committed.find(c => c.id === id)),
             getRepository: () => ({
                 delete: () => Promise.resolve(),
+                // ChannelService.delete() checks the Orders of the Store first: these Channels have none
+                createQueryBuilder: () => {
+                    const qb: any = {
+                        where: () => qb,
+                        andWhere: () => qb,
+                        select: () => qb,
+                        getQuery: () => '',
+                        setParameter: () => qb,
+                        orderBy: () => qb,
+                        take: () => qb,
+                        getExists: () => Promise.resolve(false),
+                        getMany: () => Promise.resolve([]),
+                    };
+                    return qb;
+                },
                 // ChannelService.delete() also deletes the Channel's Store, Market and SalesChannel,
                 // after checking that the Store owns no entities, and removes its Market from lists
                 manager: {

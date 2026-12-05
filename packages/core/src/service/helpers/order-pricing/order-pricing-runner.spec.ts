@@ -16,6 +16,7 @@ import {
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -589,7 +590,7 @@ describe('OrderPricingRunner', () => {
             expect(calls).toBe(2);
         });
 
-        it('misses for a channel with another price basis or currency', async () => {
+        it('misses for a Market with another price basis, or another currency', async () => {
             reset();
             const req = {};
             await runner.priceOrder(createContext(req), fullOrder(), baseRun());
@@ -597,6 +598,7 @@ describe('OrderPricingRunner', () => {
                 req: req as any,
                 apiType: 'shop',
                 channel: new Channel({ id: 1, pricesIncludeTax: true }),
+                market: new Market({ id: 1, pricesIncludeTax: true, currencyCode: 'USD' as any }),
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,
                 isAuthorized: true,

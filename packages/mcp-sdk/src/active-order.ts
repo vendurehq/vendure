@@ -110,7 +110,8 @@ export async function findOrCreateActiveOrder(
     session.activeOrderId = order.id;
     // Bound to the request context, not the transaction context: the transaction's query runner is
     // released when the transaction ends.
-    return { order, ctx: await injector.get(RequestContextService).forCurrency(ctx, order.currencyCode) };
+    // In the cart's own Market, in which core prices it
+    return { order, ctx: await injector.get(RequestContextService).forOrderMarket(ctx, order) };
 }
 
 // The lock holds until the transaction ends, so a second call waits here and then reads the order

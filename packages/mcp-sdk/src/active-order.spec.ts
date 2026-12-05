@@ -71,9 +71,9 @@ function setup(order: unknown, connectionOptions: Parameters<typeof connectionSt
         }),
     };
     const connection = connectionStub(connectionOptions);
-    // Stands in for core's switch to a Market of the Store in the currency
+    // Stands in for core's switch to the cart's Market, here by its currency
     const requestContextService = {
-        forCurrency: vi.fn((ctx: FakeCtx, currencyCode: string) =>
+        forOrderMarket: vi.fn((ctx: FakeCtx, { currencyCode }: { currencyCode: string }) =>
             Promise.resolve(
                 ctx.currencyCode === currencyCode
                     ? ctx
