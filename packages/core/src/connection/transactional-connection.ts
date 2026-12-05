@@ -568,7 +568,7 @@ export class TransactionalConnection {
                 (entity as T & SoftDeletable).deletedAt !== null &&
                 options.includeSoftDeleted !== true)
         ) {
-            throw new EntityNotFoundError(entityType.name as any, id);
+            throw new EntityNotFoundError(entityType.name, id);
         }
         return entity;
     }
@@ -644,6 +644,14 @@ export class TransactionalConnection {
      * entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
      * its Store, or every pool in a global context outside the Shop API. Throws an error for an
      * entity which is not pool-scoped.
+     *
+     * It limits by pool only. For an entity with Store links, a Store's administrators should also
+     * see only the linked rows: use {@link restrictToVisibleInStore}.
+     *
+     * @example
+     * ```ts
+     * const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
+     * ```
      *
      * @since 4.0.0
      */
@@ -871,7 +879,7 @@ export class TransactionalConnection {
                     return (options: FindOneOptions<Entity> | FindManyOptions<Entity> = {}) => {
                         const alias = obj.metadata.name;
                         const qb = obj.createQueryBuilder(alias);
-                        qb.setFindOptions(options as FindManyOptions<Entity>);
+                        qb.setFindOptions(options);
                         strategy.applyAccessControl?.(qb as SelectQueryBuilder<any>, target as any, ctx);
                         switch (prop) {
                             case 'find':

@@ -245,6 +245,7 @@
         "core.slug-taken-in-store",
         "core.stock-location-cannot-be-removed-from-owner",
         "core.stockonhand-cannot-be-negative",
+        "core.store-link-other-pool",
         "core.store-mirror-not-found",
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",
