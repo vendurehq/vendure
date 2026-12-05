@@ -302,7 +302,7 @@ export class ProductVariantService {
             scope?.marketId,
             scope?.currencyCode,
             ctx.languageCode,
-            ...(relations ?? ['*']).slice().sort(),
+            ...(relations ?? ['*']).slice().sort((a, b) => a.localeCompare(b)),
         ];
         return this.requestCache
             .get(
