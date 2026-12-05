@@ -105,6 +105,7 @@ export function setShippingLineOption(
     }
     // Shipping promotions run before the Order's tax amounts are next set, so the line gets the
     // tax of its list price now.
+    // TODO(v4-channels P6-5): the rate is the calculator's, so a Seller's shipping line is not taxed from the Seller's tax origin, as its order lines are.
     shippingLine.taxLines = [
         listPriceTaxLine('shipping tax', result.taxRate, result.price, shippingLine.listPriceIncludesTax),
     ];
