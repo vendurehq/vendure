@@ -717,7 +717,7 @@ export class CustomerService {
     async requestPasswordReset(ctx: RequestContext, emailAddress: string): Promise<void> {
         const user = await this.userService.setPasswordResetToken(ctx, emailAddress);
         if (user) {
-            // The User was found in the active identity scope, so its Customer may act on this
+            // The User was found in the active CustomerPool, so its Customer may act on this
             // Channel even if it has not joined it yet (it joins on its first authenticated request).
             const customer = await this.findOneByUserId(ctx, user.id, false);
             if (!customer) {
