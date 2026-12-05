@@ -1,7 +1,7 @@
 ---
-title: "Storefront Migration"
-metaTitle: "Vendure v4 Storefront Migration - Shop API Breaking Changes"
-metaDescription: "Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields."
+title: 'Storefront Migration'
+metaTitle: 'Vendure v4 Storefront Migration - Shop API Breaking Changes'
+metaDescription: 'Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields.'
 order: 4
 ---
 
@@ -38,17 +38,21 @@ For details, see [Variants that can't be bought](/developer-guide/migrating-from
 
 A shipping address must be in a country of the order's Market. Otherwise `setOrderShippingAddress` fails with `error.shipping-country-not-in-market`.
 
+## Lines that can't be bought at checkout
+
+The active order follows the shopper across the SalesChannels of the Store, and its lines are checked when they log in, when it moves, and at checkout. A line that can't be bought stays in the order with its `notPurchasableReason` (`UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`). Show the reason on the line. While such a line is in the order, `transitionOrderToState(state: "ArrangingPayment")` returns an `OrderLinesNotPurchasableError` with the lines and their reasons: add `... on OrderLinesNotPurchasableError { lines { orderLineId reason } }` to the mutation, and let the shopper remove the lines.
+
 For details, see [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel).
 
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:
 
-| Removed | Use instead |
-|---|---|
+| Removed                                                          | Use instead                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode` | `Channel.defaultCurrencyCode` |
-| `Fulfillment.summary` | `Fulfillment.lines` |
+| `Channel.currencyCode`                                           | `Channel.defaultCurrencyCode`                                                                                                                    |
+| `Fulfillment.summary`                                            | `Fulfillment.lines`                                                                                                                              |
 
 ## Next steps
 
