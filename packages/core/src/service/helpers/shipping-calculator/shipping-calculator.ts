@@ -173,7 +173,7 @@ export class ShippingCalculator {
         order: Order,
         shippingMethodId: ID,
     ): Promise<ShippingMethod | undefined> {
-        const method = await this.shippingMethodService.findOne(ctx, shippingMethodId);
+        const method = await this.shippingMethodService.findOne(ctx, shippingMethodId, false, [], true);
         if (method) {
             const eligible = await method.test(ctx, order);
             if (eligible) {

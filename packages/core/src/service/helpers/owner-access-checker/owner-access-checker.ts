@@ -10,11 +10,13 @@ import { ConfigService } from '../../../config/config.service';
 import { CustomFields, getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
 import {
     canEditOwned,
     getDefaultCreateOwner,
+    getStoreIdOfContext,
     isReadableOwned,
     OwnerColumnValues,
 } from '../utils/owner-scope';
@@ -129,18 +131,32 @@ export class OwnerAccessChecker {
      * The owner columns of an entity created in the context. With no input, the owner comes from
      * the context: global in a global context, and the context's Store otherwise. An owner other
      * than the context's own needs a global admin.
+     *
+     * With `neverGlobal`, for entity types which a Store or a Seller always owns, the default
+     * is the context's Store, a global owner is refused and a Seller owner is accepted.
      */
     async resolveCreateOwner(
         ctx: RequestContext,
         input: OwnerInput | null | undefined,
         permissions: Permission[],
+        options: { neverGlobal?: boolean } = {},
     ): Promise<OwnerColumnValues> {
-        const defaultOwner = getDefaultCreateOwner(ctx);
+        const defaultOwner = options.neverGlobal
+            ? { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null }
+            : getDefaultCreateOwner(ctx);
         if (!input) {
             return defaultOwner;
         }
         let owner: OwnerColumnValues;
-        if (input.kind === OwnerKind.GLOBAL) {
+        if (input.kind === OwnerKind.SELLER || input.sellerId != null) {
+            if (!options.neverGlobal) {
+                throw new UserInputError('error.owner-input-seller-not-supported');
+            }
+            owner = await this.resolveSellerOwner(ctx, input);
+        } else if (input.kind === OwnerKind.GLOBAL) {
+            if (options.neverGlobal) {
+                throw new UserInputError('error.owner-input-global-not-allowed');
+            }
             if (input.storeId != null) {
                 throw new UserInputError('error.owner-input-store-id-not-allowed');
             }
@@ -179,6 +195,18 @@ export class OwnerAccessChecker {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
+    }
+
+    private async resolveSellerOwner(ctx: RequestContext, input: OwnerInput): Promise<OwnerColumnValues> {
+        if (input.sellerId == null || input.kind !== OwnerKind.SELLER) {
+            throw new UserInputError('error.owner-input-seller-id-required');
+        }
+        if (input.storeId != null) {
+            throw new UserInputError('error.owner-input-store-id-not-allowed');
+        }
+        await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
+        // TODO(v4-channels P4-3): a Seller context creates for its own Seller; until then only global admins do.
+        return { ownerStoreId: null, ownerSellerId: input.sellerId };
     }
 
     private async changesBaseData(ctx: RequestContext, options: OwnedUpdateCheck): Promise<boolean> {

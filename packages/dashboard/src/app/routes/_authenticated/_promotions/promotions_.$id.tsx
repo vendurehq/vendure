@@ -64,6 +64,8 @@ function PromotionDetailPage() {
         transformCreateInput: values => {
             return {
                 ...values,
+                // The form has no owner fields; without one, the server gives the active Store
+                owner: undefined,
                 startsAt: values.startsAt || undefined,
                 endsAt: values.endsAt || undefined,
                 conditions: values.conditions.filter(c => c.code !== ''),
