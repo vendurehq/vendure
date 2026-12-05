@@ -57,6 +57,11 @@ export {
     PoolScopedEntityMigrationResult,
     migratePoolScopedEntity,
 } from './v4_0_pool_scoped_entity';
+export {
+    PromotionAndShippingOwnersMigrationResult,
+    PromotionOrShippingMethodCopy,
+    migratePromotionAndShippingOwners,
+} from './v4_0_promotion_shipping_owners';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,

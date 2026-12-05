@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { Brackets, EntityManager, FindOptionsWhere, In, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -39,10 +39,12 @@ import { CustomerStore } from '../../entity/customer-store/customer-store.entity
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
+import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
@@ -1219,8 +1221,15 @@ export class ChannelService {
         const ownedTables = await findTablesOwnedBy(
             this.connection.getRepository(ctx, Channel).manager,
             { kind: 'store', storeId: id },
-            [PriceList],
+            [PriceList, Promotion, ShippingMethod],
         );
+        // Soft-deleted Promotions and ShippingMethods do not block the deletion
+        for (const entity of [Promotion, ShippingMethod]) {
+            const repository = this.connection.getRepository(ctx, entity);
+            if (await repository.count({ where: { ownerStoreId: id, deletedAt: IsNull() } })) {
+                ownedTables.push(repository.metadata.tableName);
+            }
+        }
         if (ownedTables.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -1258,6 +1267,15 @@ export class ChannelService {
                     tables: 'order',
                 }),
             };
+        }
+
+        // Soft-deleted rows can't be edited or reassigned, and are never global, so the default
+        // Store takes them over. This is after every check which can refuse the deletion.
+        const defaultStoreId = getStoreIdOfChannel((await this.getDefaultChannel(ctx)).id);
+        for (const entity of [Promotion, ShippingMethod]) {
+            await this.connection
+                .getRepository(ctx, entity)
+                .update({ ownerStoreId: id, deletedAt: Not(IsNull()) }, { ownerStoreId: defaultStoreId });
         }
 
         const deletedChannel = new Channel(channel);

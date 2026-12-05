@@ -509,7 +509,13 @@ async function priceShippingLine(
     shippingLine: ShippingLine,
     shippingMethodId: ID,
 ): Promise<boolean> {
-    const currentShippingMethod = await deps.shippingMethodService.findOne(ctx, shippingMethodId);
+    const currentShippingMethod = await deps.shippingMethodService.findOne(
+        ctx,
+        shippingMethodId,
+        false,
+        [],
+        true,
+    );
     if (!currentShippingMethod) {
         return false;
     }

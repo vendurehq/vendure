@@ -456,10 +456,8 @@ describe('PaymentMethod resolver', () => {
             expect(eligiblePayment.map(m => m.code)).toEqual(['channel-2-method']);
             const activeShipping = await shippingMethodService.getActiveShippingMethods(secondCtx);
             expect(activeShipping.map(m => m.code)).toEqual(['channel-2-shipping']);
-            expect(activeShipping[0].channels.map(c => c.code).sort()).toEqual([
-                '__default_channel__',
-                'second-channel',
-            ]);
+            // A ShippingMethod is assigned to its owner Store's Channel only
+            expect(activeShipping[0].channels.map(c => c.code)).toEqual(['second-channel']);
 
             const thirdCtx = await ctxFor(THIRD_CHANNEL_TOKEN);
             expect(await paymentMethodService.getEligiblePaymentMethods(thirdCtx, new Order({}))).toEqual([]);
