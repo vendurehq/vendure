@@ -119,8 +119,8 @@ type VariantNotPurchasableError implements ErrorResult {
 }
 
 """
-A line of an Order which can't be bought in the Market the Order would move to. See
-`OrderLinesNotPurchasableError`. Since 4.0.0
+A line of an Order which can't be bought, with the reason. See `OrderLinesNotPurchasableError`.
+Since 4.0.0
 """
 type UnpurchasableOrderLine {
     orderLineId: ID!
@@ -129,9 +129,11 @@ type UnpurchasableOrderLine {
 }
 
 """
-Returned when an Order can't move to another Market because some of its lines can't be bought
-there, for example because they have no price in its currency. Nothing is changed. Pass
-`removeUnpurchasable: true` to remove these lines and move the Order. Since 4.0.0
+Returned when some lines of an Order can't be bought. `setOrderMarket` returns it for the lines that
+can't be bought in the new Market, for example because they have no price in its currency, and
+changes nothing; pass `removeUnpurchasable: true` to remove these lines and move the Order. The
+transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+(see `OrderLine.notPurchasableReason`); remove them to check out. Since 4.0.0
 """
 type OrderLinesNotPurchasableError implements ErrorResult {
     errorCode: ErrorCode!
