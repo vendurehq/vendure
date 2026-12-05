@@ -70,6 +70,7 @@ export * from './region/region.entity';
 export * from './role-assignment/role-assignment.entity';
 export * from './sales-channel/sales-channel.entity';
 export * from './role/role.entity';
+export * from './seller/seller-market-tax-origin.entity';
 export * from './seller/seller-translation.entity';
 export * from './seller/seller.entity';
 export * from './session/anonymous-session.entity';

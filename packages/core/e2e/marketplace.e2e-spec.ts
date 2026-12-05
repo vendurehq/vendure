@@ -11,12 +11,16 @@ import {
     BasePriceService,
     Buyer,
     DefaultOfferSelectionStrategy,
+    defaultTaxCountryCode,
+    DefaultTaxZoneStrategy,
     EventBus,
     Listing,
     ListingStatus as ListingEntityStatus,
     ListingEvent,
+    Market,
     mergeConfig,
     OfferSelectionStrategy,
+    Order,
     OrderLine,
     OrderService,
     OrderSplitter,
@@ -28,8 +32,10 @@ import {
     StockLevel,
     StockLevelService,
     StockLocationService,
+    TaxOrigin,
     TransactionalConnection,
     User,
+    Zone,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -49,6 +55,8 @@ import {
     createCustomerDocument,
     createProductVariantsDocument,
     createRoleDocument,
+    createTaxRateDocument,
+    getCountryListDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -316,6 +324,84 @@ class ShopFirstOfferSelectionStrategy implements OfferSelectionStrategy {
 
 const offerSelection = new ShopFirstOfferSelectionStrategy();
 
+/**
+ * Taxes a Seller's lines at the rates of the Seller's tax origin, and the shop's as the default
+ * strategy does. It records the origins it receives.
+ */
+class SellerOriginTaxZoneStrategy extends DefaultTaxZoneStrategy {
+    origins: TaxOrigin[] = [];
+
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ): string | undefined {
+        if (origin) {
+            this.origins.push(origin);
+            return origin.countryCode;
+        }
+        return defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+
+const taxZoneStrategy = new SellerOriginTaxZoneStrategy();
+
+const sellerTaxOriginDocument = graphql(`
+    query MarketplaceSellerTaxOrigin($id: ID!) {
+        seller(id: $id) {
+            id
+            countryCode
+            taxOrigins {
+                market {
+                    id
+                }
+                countryCode
+            }
+        }
+    }
+`);
+
+const updateSellerTaxOriginDocument = graphql(`
+    mutation MarketplaceUpdateSellerTaxOrigin($input: UpdateSellerInput!) {
+        updateSeller(input: $input) {
+            id
+            countryCode
+            taxOrigins {
+                market {
+                    id
+                }
+                countryCode
+            }
+        }
+    }
+`);
+
+const variantTaxCategoryDocument = graphql(`
+    query MarketplaceVariantTaxCategory($id: ID!) {
+        productVariant(id: $id) {
+            id
+            taxCategory {
+                id
+            }
+        }
+    }
+`);
+
+const activeOrderTaxDocument = shopGraphql(`
+    query MarketplaceActiveOrderTax {
+        activeOrder {
+            id
+            lines {
+                sellerId
+                unitPrice
+                taxRate
+            }
+        }
+    }
+`);
+
 const activeOrderPricesDocument = shopGraphql(`
     query MarketplaceActiveOrderPrices {
         activeOrder {
@@ -332,6 +418,7 @@ describe('Marketplace', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             catalogOptions: { offerSelectionStrategy: offerSelection },
+            taxOptions: { taxZoneStrategy },
             customFields: {
                 Listing: [{ name: 'sellerSku', type: 'string' }],
                 ProductVariant: [{ name: 'storeNote', type: 'string', scope: 'store' }],
@@ -1434,6 +1521,134 @@ describe('Marketplace', () => {
             expect(shopOffer).toEqual(
                 expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
             );
+        });
+    });
+
+    describe('tax origin', () => {
+        // The kettle's prices include tax at the 20% zone rate of each Store's Market, so its net
+        // price is 2250 at Acme's 2700, whichever rate applies to the line
+        const acmeNetPrice = 2250;
+
+        async function addKettle(token: string, sellerId?: string) {
+            asChannel(token);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+                sellerId,
+            });
+            if (!('id' in addItemToOrder)) {
+                throw new Error(`Could not add the kettle: ${JSON.stringify(addItemToOrder)}`);
+            }
+        }
+
+        async function activeOrderTax() {
+            const { activeOrder } = await shopClient.query(activeOrderTaxDocument);
+            return requireItem(activeOrder).lines;
+        }
+
+        beforeAll(async () => {
+            // Country rates for the kettle's tax category: Austria 13% and the United Kingdom 7%
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { productVariant } = await adminClient.query(variantTaxCategoryDocument, {
+                id: m.kettle.variantId,
+            });
+            const categoryId = requireItem(productVariant).taxCategory.id;
+            for (const [code, value] of [
+                ['AT', 13],
+                ['GB', 7],
+            ] as const) {
+                const { countries } = await adminClient.query(getCountryListDocument, {
+                    options: { filter: { code: { eq: code } } },
+                });
+                await adminClient.query(createTaxRateDocument, {
+                    input: {
+                        name: `Kettle ${code}`,
+                        categoryId,
+                        regionId: requireItem(countries.items[0]).id,
+                        enabled: true,
+                        value,
+                    },
+                });
+            }
+        });
+
+        it('a Seller has a country, and a tax origin per Market that overrides it there', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { updateSeller } = await adminClient.query(updateSellerTaxOriginDocument, {
+                input: {
+                    id: m.acme.id,
+                    countryCode: 'AT',
+                    taxOrigins: [{ marketId: m.outlet.id, countryCode: 'GB' }],
+                },
+            });
+            expect(updateSeller).toEqual({
+                id: m.acme.id,
+                countryCode: 'AT',
+                taxOrigins: [{ market: { id: m.outlet.id }, countryCode: 'GB' }],
+            });
+        });
+
+        it("a Seller's line is taxed from its country, in a Market without an override", async () => {
+            taxZoneStrategy.origins = [];
+            // The shop's own line keeps the zone rate
+            await addKettle(m.megaMart.token);
+            expect(await activeOrderTax()).toEqual([{ sellerId: null, unitPrice: 2500, taxRate: 20 }]);
+            await addKettle(m.megaMart.token, m.acme.id);
+            expect(await activeOrderTax()).toEqual([
+                { sellerId: m.acme.id, unitPrice: acmeNetPrice, taxRate: 13 },
+            ]);
+            expect(taxZoneStrategy.origins).toContainEqual({
+                sellerId: numericId(m.acme.id),
+                countryCode: 'AT',
+            });
+        });
+
+        it("a Seller's line is taxed from the override, in the Market that has one", async () => {
+            await addKettle(m.outlet.token, m.acme.id);
+            expect(await activeOrderTax()).toEqual([
+                { sellerId: m.acme.id, unitPrice: acmeNetPrice, taxRate: 7 },
+            ]);
+        });
+
+        it('removing the override taxes the line from the Seller country again', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { updateSeller } = await adminClient.query(updateSellerTaxOriginDocument, {
+                input: { id: m.acme.id, taxOrigins: [{ marketId: m.outlet.id, countryCode: null }] },
+            });
+            expect(updateSeller.taxOrigins).toEqual([]);
+            expect(updateSeller.countryCode).toBe('AT');
+            await addKettle(m.outlet.token, m.acme.id);
+            expect(await activeOrderTax()).toEqual([
+                { sellerId: m.acme.id, unitPrice: acmeNetPrice, taxRate: 13 },
+            ]);
+        });
+
+        it('a country code must be the code of a Country, and a Market is given once', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await expectThrows(
+                () =>
+                    adminClient.query(updateSellerTaxOriginDocument, {
+                        input: { id: m.acme.id, countryCode: 'XX' },
+                    }),
+                'The countryCode "XX" was not recognized',
+            );
+            await expectThrows(
+                () =>
+                    adminClient.query(updateSellerTaxOriginDocument, {
+                        input: {
+                            id: m.acme.id,
+                            taxOrigins: [
+                                { marketId: m.outlet.id, countryCode: 'GB' },
+                                { marketId: m.outlet.id, countryCode: 'AT' },
+                            ],
+                        },
+                    }),
+                'is given more than once',
+            );
+            const { seller } = await adminClient.query(sellerTaxOriginDocument, { id: m.acme.id });
+            expect(seller).toEqual({ id: m.acme.id, countryCode: 'AT', taxOrigins: [] });
         });
     });
 });

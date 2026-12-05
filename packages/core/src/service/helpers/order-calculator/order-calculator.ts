@@ -10,6 +10,7 @@ import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderPricingOptions, OrderPricingReason } from '../../../config/order/order-pricing-strategy';
+import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { OrderLine, TaxRate } from '../../../entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -85,25 +86,29 @@ export class OrderCalculator {
      * @description
      * Returns the active tax Zone and the tax country of the Order, from the configured
      * {@link TaxZoneStrategy}. The country is resolved on every call, so that it always reflects
-     * the current state of the Order.
+     * the current state of the Order. With an `origin`, they are those of the lines of that
+     * Seller, and the Zone is not cached on the request.
      *
      * @internal
      */
     async determineTaxTarget(
         ctx: RequestContext,
         order: Order,
+        origin?: TaxOrigin,
     ): Promise<{ zone: Zone; countryCode: string | undefined }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
         const zones = await this.zoneService.getAllWithMembers(ctx);
         // The Order is priced in a context of its own Market: see RequestContextService.forOrderMarket()
         const market = ctx.requireMarket();
-        const zone = await this.requestContextCache.get(ctx, CacheKey.ActiveTaxZone(ctx, order.id), () =>
-            taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
-        );
+        const zone = origin
+            ? await taxZoneStrategy.determineTaxZone(ctx, zones, market, order, origin)
+            : await this.requestContextCache.get(ctx, CacheKey.ActiveTaxZone(ctx, order.id), () =>
+                  taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
+              );
         if (!zone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
-        const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, zone, order);
+        const countryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, zone, order, origin);
         return { zone, countryCode };
     }
 

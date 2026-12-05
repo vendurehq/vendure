@@ -3,18 +3,24 @@ import {
     CreateSellerInput,
     DeletionResponse,
     DeletionResult,
+    SellerTaxOriginInput,
     SellerTranslationInput,
     UpdateSellerInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Market } from '../../entity/market/market.entity';
+import { Country } from '../../entity/region/country.entity';
+import { SellerMarketTaxOrigin } from '../../entity/seller/seller-market-tax-origin.entity';
 import { SellerTranslation } from '../../entity/seller/seller-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { EventBus, SellerEvent } from '../../event-bus/index';
@@ -39,6 +45,7 @@ export class SellerService {
         private customFieldRelationService: CustomFieldRelationService,
         private translatableSaver: TranslatableSaver,
         private translator: TranslatorService,
+        private requestCache: RequestContextCacheService,
     ) {}
 
     async initSellers() {
@@ -66,12 +73,18 @@ export class SellerService {
     }
 
     async create(ctx: RequestContext, input: CreateSellerInput): Promise<Translated<Seller>> {
+        const { taxOrigins, countryCode, ...rest } = input;
+        const validCountryCode = (await this.validCountryCode(ctx, countryCode)) ?? null;
         const seller = await this.translatableSaver.create({
             ctx,
-            input: { ...input, translations: this.withoutBlankTranslations(input.translations) },
+            input: { ...rest, translations: this.withoutBlankTranslations(input.translations) },
             entityType: Seller,
             translationType: SellerTranslation,
+            beforeSave: s => {
+                s.countryCode = validCountryCode;
+            },
         });
+        await this.setTaxOrigins(ctx, seller.id, taxOrigins);
         const createdSeller = await assertFound(this.findOne(ctx, seller.id));
         await this.customFieldRelationService.updateRelations(ctx, Seller, input, createdSeller);
         await this.eventBus.publish(new SellerEvent(ctx, createdSeller, 'created', input));
@@ -80,15 +93,24 @@ export class SellerService {
 
     async update(ctx: RequestContext, input: UpdateSellerInput): Promise<Translated<Seller>> {
         const existing = await this.connection.getEntityOrThrow(ctx, Seller, input.id);
+        const { taxOrigins, countryCode, ...rest } = input;
+        const validCountryCode = await this.validCountryCode(ctx, countryCode);
         const seller = await this.translatableSaver.update({
             ctx,
             input: {
-                ...input,
+                ...rest,
                 translations: this.withoutBlankTranslations(input.translations, existing.translations),
             },
             entityType: Seller,
             translationType: SellerTranslation,
+            beforeSave: s => {
+                if (validCountryCode !== undefined) {
+                    s.countryCode = validCountryCode;
+                }
+            },
         });
+        await this.setTaxOrigins(ctx, seller.id, taxOrigins);
+        this.requestCache.set(ctx, taxOriginCacheKey(seller.id, ctx.market?.id), undefined);
         const updatedSeller = await assertFound(this.findOne(ctx, seller.id));
         await this.customFieldRelationService.updateRelations(ctx, Seller, input, updatedSeller);
         await this.eventBus.publish(new SellerEvent(ctx, updatedSeller, 'updated', input));
@@ -119,6 +141,102 @@ export class SellerService {
         };
     }
 
+    /**
+     * @description
+     * The tax origins of the Seller in single Markets, with their Market joined.
+     *
+     * @since 4.0.0
+     */
+    getTaxOrigins(ctx: RequestContext, sellerId: ID): Promise<SellerMarketTaxOrigin[]> {
+        return this.connection.getRepository(ctx, SellerMarketTaxOrigin).find({
+            where: { sellerId },
+            relations: { market: true },
+            order: { id: 'ASC' },
+        });
+    }
+
+    /**
+     * @description
+     * The country the Seller's goods are taxed from in the Market of the context: the Seller's
+     * {@link SellerMarketTaxOrigin} for that Market, otherwise its own `countryCode`. `undefined`
+     * when the Seller has neither. It is cached for the request.
+     *
+     * @since 4.0.0
+     */
+    async getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID): Promise<string | undefined> {
+        const marketId = ctx.market?.id;
+        return this.requestCache.get(ctx, taxOriginCacheKey(sellerId, marketId), async () => {
+            const override =
+                marketId == null
+                    ? undefined
+                    : await this.connection
+                          .getRepository(ctx, SellerMarketTaxOrigin)
+                          .findOne({ where: { sellerId, marketId } });
+            if (override) {
+                return override.countryCode;
+            }
+            const seller = await this.connection
+                .getRepository(ctx, Seller)
+                .findOne({ where: { id: sellerId }, select: { id: true, countryCode: true } });
+            return seller?.countryCode ?? undefined;
+        });
+    }
+
+    /**
+     * Sets or removes the tax origins of the given Markets. A Market may appear once.
+     */
+    private async setTaxOrigins(
+        ctx: RequestContext,
+        sellerId: ID,
+        inputs: SellerTaxOriginInput[] | null | undefined,
+    ) {
+        const repository = this.connection.getRepository(ctx, SellerMarketTaxOrigin);
+        const seen = new Set<string>();
+        for (const input of inputs ?? []) {
+            const market = await this.connection.getEntityOrThrow(ctx, Market, input.marketId);
+            if (seen.has(String(market.id))) {
+                throw new UserInputError('error.seller-tax-origin-market-repeated', { marketId: market.id });
+            }
+            seen.add(String(market.id));
+            const countryCode = await this.validCountryCode(ctx, input.countryCode);
+            const existing = await repository.findOne({ where: { sellerId, marketId: market.id } });
+            if (!countryCode) {
+                if (existing) {
+                    await repository.remove(existing);
+                }
+            } else {
+                await repository.save(
+                    existing
+                        ? Object.assign(existing, { countryCode })
+                        : new SellerMarketTaxOrigin({ sellerId, marketId: market.id, countryCode }),
+                );
+            }
+        }
+    }
+
+    /**
+     * A country code is stored with no foreign key, so it is checked to be the code of a Country.
+     * `null` or an empty string clears it, and `undefined` leaves it unchanged.
+     */
+    private async validCountryCode(
+        ctx: RequestContext,
+        countryCode?: string | null,
+    ): Promise<string | null | undefined> {
+        if (countryCode === undefined) {
+            return undefined;
+        }
+        if (!countryCode) {
+            return null;
+        }
+        const country = await this.connection
+            .getRepository(ctx, Country)
+            .findOne({ where: { code: countryCode } });
+        if (!country) {
+            throw new UserInputError('error.country-code-not-valid', { countryCode });
+        }
+        return countryCode;
+    }
+
     // Needed only because a SellerTranslation holds nothing but custom field values for now. A row with
     // none of them set says nothing, and both admin UIs submit such rows anyway. A language which
     // already has a row is kept even when every value is blank, because clearing them is how a
@@ -147,4 +265,8 @@ export class SellerService {
             );
         }
     }
+}
+
+function taxOriginCacheKey(sellerId: ID, marketId: ID | undefined) {
+    return `SellerTaxOrigin:${String(sellerId)}:${String(marketId ?? '')}`;
 }

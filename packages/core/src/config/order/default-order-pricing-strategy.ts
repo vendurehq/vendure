@@ -4,6 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
+import type { SellerService } from '../../service/services/seller.service';
 import type { ConfigService } from '../config.service';
 import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
 
@@ -46,6 +47,7 @@ import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
+import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { isUnsavedSurchargeKey } from '../../service/helpers/order-pricing/order-price-snapshot';
 import { Logger } from '../logger/vendure-logger';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
@@ -111,6 +113,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private configService: ConfigService;
     private orderCalculator: OrderCalculator;
     private productVariantService: ProductVariantService;
+    private sellerService: SellerService;
     private stepDeps: OrderPricingStepDeps;
     private steps: StepsModule;
 
@@ -126,6 +129,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             await import('../../service/helpers/order-calculator/order-calculator.js');
         const { ProductVariantService: ProductVariantServiceType } =
             await import('../../service/services/product-variant.service.js');
+        const { SellerService: SellerServiceType } = await import('../../service/services/seller.service.js');
         const { ShippingMethodService } = await import('../../service/services/shipping-method.service.js');
         const { ShippingCalculator } =
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
@@ -133,6 +137,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         this.configService = injector.get(ConfigServiceType);
         this.orderCalculator = injector.get(OrderCalculatorType);
         this.productVariantService = injector.get(ProductVariantServiceType);
+        this.sellerService = injector.get(SellerServiceType);
         this.stepDeps = {
             configService: this.configService,
             shippingMethodService: injector.get(ShippingMethodService),
@@ -256,11 +261,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         storedCharges: Map<OrderLine, PricedCharge[]>,
     ): Promise<Map<OrderLine, PaidTax>> {
         const { order } = input;
-        const getTaxRate = this.orderCalculator.createTaxRateGetter(
-            ctx,
-            taxTarget.zone,
-            taxTarget.countryCode,
-        );
+        const getTaxRate = this.taxRateGetter(ctx, order, taxTarget);
         const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
         // A placed order keeps the rates it was paid with: only the lines that changed, and lines
         // without a rate, are rated again, unless `recalculateTax` is set or the tax target
@@ -283,7 +284,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 rates.set(line, withoutTaxAmounts(line.taxLines));
                 continue;
             }
-            const applicableTaxRate = await getTaxRate(line.taxCategoryId);
+            const applicableTaxRate = await getTaxRate(line);
             const taxLines = await taxLineCalculationStrategy.calculate({
                 ctx,
                 applicableTaxRate,
@@ -300,6 +301,44 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         this.recalculateTotals(order, rates);
         return paidTaxLines;
+    }
+
+    /**
+     * Returns the TaxRate of a line: from the Order's tax target, or for a Seller's line from the
+     * target that the TaxZoneStrategy gives for the Seller's tax origin.
+     */
+    private taxRateGetter(
+        ctx: RequestContext,
+        order: Order,
+        taxTarget: TaxTarget,
+    ): (line: OrderLine) => Promise<TaxRate> {
+        const shopGetter = this.orderCalculator.createTaxRateGetter(
+            ctx,
+            taxTarget.zone,
+            taxTarget.countryCode,
+        );
+        const sellerGetters = new Map<string, Promise<(taxCategoryId: ID) => Promise<TaxRate>>>();
+        const sellerGetter = async (sellerId: ID) => {
+            const countryCode = await this.sellerService.getTaxOriginCountryCode(ctx, sellerId);
+            const { zone, countryCode: taxCountryCode } = await this.orderCalculator.determineTaxTarget(
+                ctx,
+                order,
+                { sellerId, countryCode },
+            );
+            return this.orderCalculator.createTaxRateGetter(ctx, zone, taxCountryCode);
+        };
+        return async line => {
+            if (line.sellerId == null) {
+                return shopGetter(line.taxCategoryId);
+            }
+            const key = String(line.sellerId);
+            let getter = sellerGetters.get(key);
+            if (!getter) {
+                getter = sellerGetter(line.sellerId);
+                sellerGetters.set(key, getter);
+            }
+            return (await getter)(line.taxCategoryId);
+        };
     }
 
     /**

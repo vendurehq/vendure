@@ -18,6 +18,7 @@ import { storeOrderPriceSnapshot } from '../../service/helpers/order-pricing/ord
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
 import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
 import { ProductVariantService } from '../../service/services/product-variant.service';
+import { SellerService } from '../../service/services/seller.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -83,6 +84,7 @@ describe('DefaultOrderPricingStrategy', () => {
                     },
                 },
                 { provide: ProductVariantService, useValue: {} },
+                { provide: SellerService, useValue: {} },
                 { provide: ListQueryBuilder, useValue: {} },
                 { provide: ConfigService, useClass: MockConfigService },
                 { provide: EventBus, useValue: { publish: () => ({}) } },

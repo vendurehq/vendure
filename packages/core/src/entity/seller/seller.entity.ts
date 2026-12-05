@@ -8,6 +8,7 @@ import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import { CustomSellerFields } from '../custom-entity-fields';
 
+import { SellerMarketTaxOrigin } from './seller-market-tax-origin.entity';
 import { SellerTranslation } from './seller-translation.entity';
 
 /**
@@ -27,6 +28,26 @@ export class Seller extends VendureEntity implements SoftDeletable, HasCustomFie
     deletedAt: Date | null;
 
     @Column() name: string;
+
+    /**
+     * @description
+     * The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax
+     * origin. A {@link SellerMarketTaxOrigin} overrides it in one Market. The
+     * {@link TaxZoneStrategy} receives the origin of a Seller's order lines.
+     *
+     * @since 4.0.0
+     */
+    @Column('varchar', { length: 8, nullable: true })
+    countryCode: string | null;
+
+    /**
+     * @description
+     * The Seller's tax origins in single Markets, which override `countryCode` there.
+     *
+     * @since 4.0.0
+     */
+    @OneToMany(type => SellerMarketTaxOrigin, origin => origin.seller)
+    taxOrigins: SellerMarketTaxOrigin[];
 
     @OneToMany(type => SellerTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Seller>>;
