@@ -454,11 +454,20 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         const entries = [];
         for (const line of lines) {
-            const variant = await this.productVariantService.applyChannelPriceAndTax(
-                line.productVariant,
-                ctx,
-                order,
-            );
+            // A Seller's line is priced with the Seller's offer
+            const variant =
+                line.sellerId == null
+                    ? await this.productVariantService.applyChannelPriceAndTax(
+                          line.productVariant,
+                          ctx,
+                          order,
+                      )
+                    : await this.productVariantService.applyOfferPriceAndTax(
+                          line.productVariant,
+                          ctx,
+                          line.sellerId,
+                          order,
+                      );
             entries.push({ line, variant, isNewLine: line.initialListPrice == null });
         }
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {

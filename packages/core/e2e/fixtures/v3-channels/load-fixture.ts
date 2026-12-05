@@ -1,22 +1,28 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    Channel,
     Collection,
     CollectionStore,
     Listing,
     mergeConfig,
     PaymentMethod,
+    PriceList,
+    PriceListEntry,
     Product,
     ProductStore,
     ProductVariant,
     Promotion,
     SettingsStoreScopes,
     ShippingMethod,
+    StockLocation,
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
+import { In, IsNull, Not } from 'typeorm';
 
 import { initialData } from '../../../../../e2e-common/e2e-initial-data';
 import {
@@ -47,6 +53,7 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
+import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
@@ -457,10 +464,27 @@ async function buildFixture(
             .execute();
     }
 
+    // The Listings of the Sellers whose products the orders buy, in the Store of each order
+    const sellerIds = new Map<string, string>();
+    for (const order of orders) {
+        for (const [slug, sellerCode] of Object.entries(order.sellers ?? {})) {
+            const key = `${order.channel}:${sellerCode}:${slug}`;
+            if (sellerCode && !sellerIds.has(key)) {
+                const sellerId = await listSellerOffers(server, adminClient, {
+                    sellerChannelId: channel(sellerCode).id,
+                    variantIds: [product(slug as ProductSlug).variants[0].id],
+                    storeId: channel(order.channel).id,
+                });
+                sellerIds.set(key, sellerId);
+            }
+        }
+    }
+
     for (const {
         channel: code,
         emailAddress,
         products: slugs,
+        sellers = {},
         shippingMethods = [`${code}-shipping`],
         paymentMethod,
     } of orders) {
@@ -469,9 +493,11 @@ async function buildFixture(
         // Logging in switches the client to the first Channel of the user
         shopClient.setChannelToken(channel(code).token);
         for (const slug of slugs) {
+            const sellerCode = sellers[slug];
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: product(slug).variants[0].id,
                 quantity: 1,
+                sellerId: sellerCode ? sellerIds.get(`${code}:${sellerCode}:${slug}`) : undefined,
             });
         }
         await shopClient.query(setShippingAddressDocument, {
@@ -503,6 +529,41 @@ async function buildFixture(
         await shopClient.asAnonymousUser();
     }
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    await rewindSellersToV3(server.app.get(TransactionalConnection));
 
     return channels;
+}
+
+/**
+ * Gives the data of the Sellers its v3 shape, once the orders are placed: v3 had no Listings or
+ * price lists of Sellers, and the multivendor plugin created a Seller's warehouse in the default
+ * Channel's Store and assigned it to the Seller's Channel and the default Channel.
+ */
+async function rewindSellersToV3(connection: TransactionalConnection) {
+    const manager = connection.rawConnection.manager;
+    await manager.createQueryBuilder().delete().from(Listing).where('sellerId IS NOT NULL').execute();
+    const sellerLists = await manager.find(PriceList, { where: { ownerSellerId: Not(IsNull()) } });
+    if (sellerLists.length) {
+        const listIds = sellerLists.map(list => list.id);
+        await manager.delete(PriceListEntry, { priceListId: In(listIds) });
+        await manager.delete(PriceList, { id: In(listIds) });
+    }
+    const sellerLocations = await manager.find(StockLocation, { where: { ownerSellerId: Not(IsNull()) } });
+    for (const location of sellerLocations) {
+        // v3 assigned it to the default Channel as well
+        const sellerChannels = await manager.find(Channel, {
+            where: [{ sellerId: location.ownerSellerId ?? undefined }, { code: DEFAULT_CHANNEL_CODE }],
+        });
+        await manager
+            .createQueryBuilder()
+            .update(StockLocation)
+            .set({ ownerSellerId: null, ownerStoreId: 1 })
+            .where({ id: location.id })
+            .execute();
+        await manager
+            .createQueryBuilder()
+            .relation(StockLocation, 'channels')
+            .of(location.id)
+            .add(sellerChannels.map(c => c.id));
+    }
 }

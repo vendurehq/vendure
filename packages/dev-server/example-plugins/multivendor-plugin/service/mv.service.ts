@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
+import { ID } from '@vendure/common/lib/shared-types';
 import {
     AdministratorService,
     Channel,
@@ -16,7 +17,6 @@ import {
     SellerService,
     ShippingMethod,
     ShippingMethodService,
-    StockLocation,
     StockLocationService,
     TaxSetting,
     TransactionalConnection,
@@ -44,7 +44,10 @@ export class MultivendorService {
         const superAdminCtx = await this.getSuperAdminContext(ctx);
         const channel = await this.createSellerChannelRoleAdmin(superAdminCtx, input);
         await this.createSellerShippingMethod(superAdminCtx, input.shopName, channel);
-        await this.createSellerStockLocation(superAdminCtx, input.shopName, channel);
+        if (channel.sellerId == null) {
+            throw new InternalServerError(`The Channel ${channel.code} has no Seller`);
+        }
+        await this.createSellerStockLocation(superAdminCtx, input.shopName, channel.sellerId);
         return channel;
     }
 
@@ -97,11 +100,15 @@ export class MultivendorService {
         ]);
     }
 
-    private async createSellerStockLocation(ctx: RequestContext, shopName: string, sellerChannel: Channel) {
-        const stockLocation = await this.stockLocationService.create(ctx, {
+    /**
+     * The Seller's own warehouse, from which its lines are allocated. A Seller's StockLocation is
+     * assigned to no Channel.
+     */
+    private async createSellerStockLocation(ctx: RequestContext, shopName: string, sellerId: ID) {
+        await this.stockLocationService.create(ctx, {
             name: `${shopName} Warehouse`,
+            owner: { kind: OwnerKind.SELLER, sellerId },
         });
-        await this.channelService.assignToChannels(ctx, StockLocation, stockLocation.id, [sellerChannel.id]);
     }
 
     private async createSellerChannelRoleAdmin(

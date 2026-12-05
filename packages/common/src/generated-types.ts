@@ -24,11 +24,15 @@ export type AddFulfillmentToOrderResult = CreateFulfillmentError | EmptyOrderLin
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type AddItemToDraftOrderInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type AddManualPaymentToOrderResult = ManualPaymentStateError | Order;
@@ -4999,6 +5003,8 @@ export type Order = Node & {
   promotions: Array<Promotion>;
   /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: Maybe<Scalars['ID']['output']>;
+  /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   sellerOrders?: Maybe<Array<Order>>;
   shipping: Scalars['Money']['output'];
   shippingAddress?: Maybe<OrderAddress>;
@@ -5085,6 +5091,8 @@ export type OrderFilterParameter = {
   pricingStatus?: InputMaybe<StringOperators>;
   /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<IdOperators>;
+  /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
+  sellerId?: InputMaybe<IdOperators>;
   shipping?: InputMaybe<NumberOperators>;
   shippingWithTax?: InputMaybe<NumberOperators>;
   state?: InputMaybe<StringOperators>;
@@ -5190,6 +5198,8 @@ export type OrderLine = Node & {
   proratedUnitPriceWithTax: Scalars['Money']['output'];
   /** The quantity of items purchased */
   quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** The price of a single unit, excluding tax and discounts */
@@ -5329,6 +5339,8 @@ export type OrderSortParameter = {
   orderPlacedAt?: InputMaybe<SortOrder>;
   /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: InputMaybe<SortOrder>;
+  /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
+  sellerId?: InputMaybe<SortOrder>;
   shipping?: InputMaybe<SortOrder>;
   shippingWithTax?: InputMaybe<SortOrder>;
   state?: InputMaybe<SortOrder>;
