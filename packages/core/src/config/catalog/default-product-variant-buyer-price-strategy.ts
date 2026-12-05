@@ -102,6 +102,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
             productVariant,
             resolved,
             order,
+            sellerId,
         );
         return {
             price,
