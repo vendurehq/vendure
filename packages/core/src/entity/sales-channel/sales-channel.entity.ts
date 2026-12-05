@@ -6,14 +6,21 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomSalesChannelFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
+import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Product } from '../product/product.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
 import { Store } from '../store/store.entity';
 
 /**
  * @description
- * Which products a {@link SalesChannel} offers out of its {@link Store}'s catalog: `ALL_EXCEPT`
- * or `ONLY`.
+ * Which products a {@link SalesChannel} offers out of its {@link Store}'s catalog. The Products
+ * and ProductVariants of its assortment list (`assortmentProducts`, `assortmentVariants`) are:
  *
- * Reserved: not read yet. Phase 3 uses it.
+ * - `ALL_EXCEPT`: the ones it does not offer. It offers everything else the Store sells, including
+ *   new products.
+ * - `ONLY`: the only ones it offers, like a publication. A new product waits until it is added.
+ *
+ * A Product in the list stands for all of its variants, including new ones.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -90,11 +97,43 @@ export class SalesChannel extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * Which of the Store's products the SalesChannel offers. See {@link SalesChannelAssortment}.
-     *
-     * Reserved: not read yet. Phase 3 uses it.
      */
     @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
     assortment: SalesChannelAssortment;
+
+    /**
+     * @description
+     * The Products of the assortment list, with all their variants: the ones the SalesChannel does
+     * not offer under `ALL_EXCEPT`, and the only ones it offers under `ONLY`. Not loaded with the
+     * SalesChannel: use `SalesChannelService.getAssortment()`.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => Product)
+    @JoinTable()
+    assortmentProducts: Product[];
+
+    /**
+     * @description
+     * The ProductVariants of the assortment list. See `assortmentProducts`.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => ProductVariant)
+    @JoinTable()
+    assortmentVariants: ProductVariant[];
+
+    /**
+     * @description
+     * Narrows the stock locations which serve the SalesChannel, such as the one shop of a till.
+     * Empty means all of the Store's. The locations which serve a request are those of the
+     * Store, narrowed by both the Market's list and this one.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => StockLocation)
+    @JoinTable()
+    stockLocations: StockLocation[];
 
     @Column(type => CustomSalesChannelFields)
     customFields: CustomSalesChannelFields;
