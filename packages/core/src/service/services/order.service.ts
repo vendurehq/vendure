@@ -3694,9 +3694,9 @@ export class OrderService implements OnApplicationBootstrap {
         // A seller Order is a share of its aggregate Order, priced in the aggregate's Store and
         // Market. It keeps what the aggregate Order charged for its lines and ShippingLines: their
         // list prices and their adjustments, including each line's share of the order-level
-        // discounts. The Store's Promotions are not tested again on it, so that the seller Orders
-        // add up to the aggregate Order: a fixed discount would otherwise be given once per
-        // seller Order. Only the tax is worked out again, from the copied values.
+        // discounts. No Promotion is tested again on it, the Store's nor the Seller's, so that the
+        // seller Orders add up to the aggregate Order: a fixed discount would otherwise be given
+        // once per seller Order. Only the tax is worked out again, from the copied values.
         const isSellerOrder = order.type === OrderType.Seller;
         const reason = isSellerOrder ? 'split' : input.reason;
         const options: ApplyPriceAdjustmentsOptions = isSellerOrder
@@ -3707,19 +3707,25 @@ export class OrderService implements OnApplicationBootstrap {
                   freezePromotions: true,
               }
             : (input.options ?? {});
-        const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
+        // The Store's Promotions, and those of the Sellers of the Order's lines
+        const allPromotions = await this.promotionService.getActivePromotionsForOrder(ctx, order);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
 
         // Filter out auto-applied promotions that have exceeded their usage limits.
         // Coupon-based promotions are already validated in validateCouponCode().
-        // Safe to cache per-request: the active promotion list (allPromotions) is stable
-        // within a single request, so the exhausted set won't change mid-request.
+        // Safe to cache per-request: the key names the Promotions that were checked, and their usage
+        // doesn't change mid-request.
         const customerId = order.customerId;
-        const cacheKey = CacheKey.ExhaustedPromotions(ctx.storeId, customerId);
+        const cacheKey = CacheKey.ExhaustedPromotions(
+            ctx.storeId,
+            customerId,
+            allPromotions.map(p => p.id),
+        );
         const exhaustedIds = await this.requestCache.get(ctx, cacheKey, () =>
             this.promotionService.getExhaustedPromotionIds(ctx, allPromotions, customerId),
         );
-        // TODO(v4-channels P6-4): a seller Order gets no Promotions until the Seller's own Promotions apply to its lines.
+        // A seller Order keeps the discounts of the Store's and the Seller's own Promotions, which
+        // were applied to its lines on the aggregate Order
         const promotions = isSellerOrder ? [] : allPromotions.filter(p => !exhaustedIds.has(p.id.toString()));
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after

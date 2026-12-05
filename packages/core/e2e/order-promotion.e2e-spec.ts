@@ -2581,7 +2581,8 @@ describe('Promotions applied to Orders', () => {
     describe('prevents negative line price', () => {
         const TAX_INCLUDED_CHANNEL_TOKEN_2 = 'tax_included_channel_2';
         const couponCode1 = '100%_off';
-        const couponCode2 = '100%_off';
+        // A coupon code is unique in a Store, so the two Promotions have their own codes
+        const couponCode2 = '20%_off';
         let taxIncludedChannel: ChannelFragment;
 
         beforeAll(async () => {
