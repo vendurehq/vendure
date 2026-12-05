@@ -1,6 +1,7 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
+    Channel,
     ChannelService,
     idsAreEqual,
     Order,
@@ -74,13 +75,20 @@ export const multivendorOrderProcess: OrderProcess<any> = {
         if (order.type === OrderType.Seller) {
             const aggregateOrder = await orderService.getAggregateOrder(ctx, order);
             if (aggregateOrder) {
-                // Create a new RequestContext on the default Channel, since the current
-                // RequestContext may be scoped to the Seller channel, and will not be able to
-                // update the AggregateOrder.
-                const defaultChannel = await channelService.getDefaultChannel();
-                const defaultChannelCtx = await requestContextService.create({
+                // A context of the aggregate Order's Store, which also holds the seller Orders.
+                // The current context may be that of the Seller's legacy Channel, in which the
+                // Seller's admin works (see the MultivendorService), and which can't update the
+                // aggregate Order.
+                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
+                const storeChannel =
+                    aggregateOrder.storeId != null
+                        ? await connection
+                              .getRepository(ctx, Channel)
+                              .findOneOrFail({ where: { id: aggregateOrder.storeId } })
+                        : await channelService.getDefaultChannel(ctx);
+                const storeCtx = await requestContextService.create({
                     apiType: 'admin',
-                    channelOrToken: defaultChannel,
+                    channelOrToken: storeChannel,
                     req: ctx.req,
                     languageCode: ctx.languageCode,
                     user: ctx.activeUserId ? new User({ id: ctx.activeUserId }) : undefined,
@@ -94,21 +102,13 @@ export const multivendorOrderProcess: OrderProcess<any> = {
 
                 const sellerOrderStates = [...otherSellerOrders.map(so => so.state), toState];
                 if (sellerOrderStates.every(state => state === 'Shipped')) {
-                    await orderService.transitionToState(defaultChannelCtx, aggregateOrder.id, 'Shipped');
+                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Shipped');
                 } else if (sellerOrderStates.every(state => state === 'Delivered')) {
-                    await orderService.transitionToState(defaultChannelCtx, aggregateOrder.id, 'Delivered');
+                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'Delivered');
                 } else if (sellerOrderStates.some(state => state === 'Delivered')) {
-                    await orderService.transitionToState(
-                        defaultChannelCtx,
-                        aggregateOrder.id,
-                        'PartiallyDelivered',
-                    );
+                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyDelivered');
                 } else if (sellerOrderStates.some(state => state === 'Shipped')) {
-                    await orderService.transitionToState(
-                        defaultChannelCtx,
-                        aggregateOrder.id,
-                        'PartiallyShipped',
-                    );
+                    await orderService.transitionToState(storeCtx, aggregateOrder.id, 'PartiallyShipped');
                 }
             }
         }
