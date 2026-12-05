@@ -152,7 +152,7 @@ describe('EmailPlugin', () => {
         const getStoreMirror = vi.spyOn(channelService, 'getStoreMirror').mockResolvedValue({
             store: new Store({ id: 1, code: 'full-store', customFields: { brand: 'acme' } }),
             market: new Market({ id: 1, code: 'full-market' }),
-            salesChannel: new SalesChannel({ id: 1, code: 'full-sales-channel', token: 'token' }),
+            salesChannel: new SalesChannel({ id: 1, storeId: 1, code: 'full-sales-channel', token: 'token' }),
         });
 
         await eventBus.publish(new MockEvent(ctx, true));

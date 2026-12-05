@@ -22,7 +22,6 @@ import {
 } from '@nestjs/common';
 import {
     ChannelNotFoundError,
-    ChannelService,
     ConfigService,
     ExceptionLoggerFilter,
     I18nRequest,
@@ -72,7 +71,8 @@ export class McpChannelTokenExceptionFilter extends ExceptionLoggerFilter {
 
     constructor(configService: ConfigService) {
         super(configService);
-        this.channelTokenHeader = configService.apiOptions.channelTokenKey;
+        const { salesChannelTokenKey, channelTokenKey } = configService.apiOptions;
+        this.channelTokenHeader = salesChannelTokenKey ?? channelTokenKey;
     }
 
     catch(exception: ChannelNotFoundError, host: ArgumentsHost) {
@@ -107,7 +107,6 @@ export class McpTransportController {
         private readonly configService: ConfigService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
         private readonly shopSession: McpShopSessionService,
-        private readonly channelService: ChannelService,
         private readonly oauthMetadata: McpOauthMetadataService,
         private readonly localTrust: LocalTrustService,
         private readonly requestContextService: RequestContextService,
@@ -515,22 +514,25 @@ export class McpTransportController {
         if (resolution.kind === 'refused') {
             throw new UnauthorizedException(resolution.message);
         }
-        const channel = await this.channelService.getChannelFromToken(channelToken ?? '');
-        // With the full Store, Market and SalesChannel of the Channel, in the requested language
-        return this.requestContextService.forChannel(
-            new RequestContext({
-                apiType: 'shop',
-                channel,
-                languageCode: getLanguageCodeFromQuery(req),
-                session: resolution.session,
-                isAuthorized: false,
-                authorizedAsOwnerOnly: true,
-                req,
-                translationFn: req.t,
-            }),
-            channel,
-            { keepCurrencyAndLanguage: true },
-        );
+        // The token may name any SalesChannel, as in a Shop API request. The context has its Store,
+        // its SalesChannel and that SalesChannel's default Market, in the requested language.
+        const base = await this.requestContextService.create({
+            apiType: 'shop',
+            channelOrToken: channelToken || undefined,
+        });
+        return new RequestContext({
+            apiType: 'shop',
+            channel: base.channel,
+            store: base.store,
+            market: base.market,
+            salesChannel: base.salesChannel,
+            languageCode: getLanguageCodeFromQuery(req),
+            session: resolution.session,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: true,
+            req,
+            translationFn: req.t,
+        });
     }
 
     private getVendureSessionToken(
@@ -547,15 +549,24 @@ export class McpTransportController {
         }
     }
 
-    /** Same precedence as core's RequestContextService: the query parameter wins over the header. */
+    /**
+     * Same precedence as core's RequestContextService: the SalesChannel token key, then the
+     * deprecated Channel token key, and for each the query parameter before the header.
+     */
     private getChannelToken(req: I18nRequest): string | undefined {
-        const key = this.configService.apiOptions.channelTokenKey;
-        const fromQuery = req.query?.[key];
-        if (typeof fromQuery === 'string' && fromQuery) {
-            return fromQuery;
+        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
+        for (const key of [salesChannelTokenKey, channelTokenKey]) {
+            if (!key) {
+                continue;
+            }
+            const fromQuery = req.query?.[key];
+            const value =
+                typeof fromQuery === 'string' && fromQuery ? fromQuery : this.getHeader(req.headers, key);
+            if (value) {
+                return value;
+            }
         }
-        const value = this.getHeader(req.headers, key);
-        return value || undefined;
+        return undefined;
     }
 
     private getHeader(

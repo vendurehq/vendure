@@ -159,9 +159,10 @@ describe('store mirror', () => {
             // base list follows once the Market has the currency.
             { entity: 'Market', id: a.id, code: 'a2', kind: 'missing', currencyCode: 'EUR' },
         ]);
+        // The Store's default SalesChannel is set on the new SalesChannel, a third update
         expect(await writeStoreMirror(dataSource.manager, [a.id])).toEqual({
             created: 2,
-            updated: 2,
+            updated: 3,
             deletedOrphans: [],
             catalogAssignmentsCopied: { products: 0, collections: 0 },
             basePriceLists: { created: 1, updated: 0 },
@@ -390,7 +391,7 @@ describe('store mirror', () => {
         expect(await dataSource.getRepository(PriceList).count()).toBe(3);
     });
 
-    it('rejects a Store, Market or SalesChannel inserted outside the mirror', async () => {
+    it('rejects a Store inserted outside the mirror', async () => {
         await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
         const error = /A Store can't be created on its own yet/;
@@ -402,9 +403,6 @@ describe('store mirror', () => {
         await expect(
             dataSource.createQueryBuilder().insert().into(Store).values(store).execute(),
         ).rejects.toThrow(error);
-        await expect(
-            dataSource.getRepository(SalesChannel).insert({ code: 'x', storeId: 1, token: 'x' }),
-        ).rejects.toThrow(/A SalesChannel can't be created on its own yet/);
         expect(await dataSource.getRepository(Store).count()).toBe(1);
     });
 
@@ -464,7 +462,7 @@ describe('store mirror', () => {
             expect(String(ctx.storeId)).toBe(String(b.id));
             expect(ctx.market).toBeUndefined();
             expect(ctx.store?.defaultMarketId).toBeUndefined();
-            expect(ctx.salesChannel?.defaultMarketId).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
             expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
             expect(CacheKey.ActiveTaxZone_PPA(ctx, 9)).toBe(`ActiveTaxZone_PPA:${String(b.id)}::9`);
 
@@ -497,6 +495,76 @@ describe('store mirror', () => {
             ]);
             const result = await writeStoreMirror(dataSource.manager);
             expect(result.updated).toBe(1);
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+        });
+    });
+
+    describe('SalesChannels with ids of their own', () => {
+        function saveSalesChannel(storeId: unknown, code: string) {
+            return dataSource
+                .getRepository(SalesChannel)
+                .save(new SalesChannel({ storeId: storeId as string, code, token: `${code}-sc-token` }));
+        }
+
+        it("sets each Store's default SalesChannel to its Channel's SalesChannel", async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            const store = await dataSource.getRepository(Store).findOneByOrFail({ id: a.id });
+            expect(String(store.defaultSalesChannelId)).toBe(String(a.id));
+        });
+
+        it("gives a new Channel's SalesChannel another id when a SalesChannel has the Channel's id", async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            // Takes the next id, which the next Channel takes too
+            const extra = await saveSalesChannel(a.id, 'app');
+            const b = await saveChannel('b');
+            expect(String(extra.id)).toBe(String(b.id));
+
+            await writeStoreMirror(dataSource.manager, [b.id]);
+
+            const store = await dataSource.getRepository(Store).findOneByOrFail({ id: b.id });
+            expect(String(store.defaultSalesChannelId)).not.toBe(String(b.id));
+            const own = await dataSource
+                .getRepository(SalesChannel)
+                .findOneByOrFail({ id: store.defaultSalesChannelId as string });
+            expect(own).toMatchObject({ code: 'b', token: 'b-token' });
+            expect(String(own.storeId)).toBe(String(b.id));
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+
+            // A Channel update writes its own SalesChannel, not the one with its id
+            await dataSource.getRepository(Channel).update(b.id, { token: 'b2-token' });
+            await writeStoreMirror(dataSource.manager, [b.id]);
+            expect((await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: own.id })).token).toBe(
+                'b2-token',
+            );
+            expect(
+                (await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: extra.id })).token,
+            ).toBe('app-sc-token');
+        });
+
+        it('does not report a further SalesChannel of a Store as orphaned, nor delete it', async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            await saveSalesChannel(a.id, 'app');
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
+            await writeStoreMirror(dataSource.manager);
+            expect(await dataSource.getRepository(SalesChannel).count()).toBe(2);
+        });
+
+        it('reports and backfills a Store without its default SalesChannel', async () => {
+            const a = await saveChannel('a');
+            await writeStoreMirror(dataSource.manager);
+            await dataSource.getRepository(Store).update(a.id, { defaultSalesChannelId: null });
+
+            expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([
+                expect.objectContaining({
+                    entity: 'Store',
+                    kind: 'different',
+                    field: 'defaultSalesChannelId',
+                }),
+            ]);
+            expect((await writeStoreMirror(dataSource.manager)).updated).toBe(1);
             expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
         });
     });
