@@ -4,6 +4,7 @@ import {
     EventBus,
     Order,
     OrderLine,
+    Seller,
     ShippingLine,
     TransactionalConnection,
 } from '@vendure/core';
@@ -711,6 +712,17 @@ describe('storeReadiness', () => {
             });
             expect(finding.message).toContain('"shared10"');
             expect(finding.message).toContain('"Coupon Seller"');
+
+            // A soft-deleted Seller's promotions are left out
+            const sellers = server.app.get(TransactionalConnection).rawConnection.getRepository(Seller);
+            const sellerId = Number(createSeller.id.replace('T_', ''));
+            await sellers.update(sellerId, { deletedAt: new Date() });
+            try {
+                expect(await clashes()).toEqual([]);
+            } finally {
+                await sellers.update(sellerId, { deletedAt: null });
+            }
+            expect(await clashes()).toHaveLength(1);
         } finally {
             await setStatus('PAUSED');
         }

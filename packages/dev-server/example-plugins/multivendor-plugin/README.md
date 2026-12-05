@@ -1,6 +1,7 @@
 # Example multi-vendor marketplace plugin
 
-This is an example plugin which demonstrates how to build a multi-vendor marketplace with Vendure. It uses new APIs and features introduced in Vendure v2.0.
+This is an example plugin which demonstrates how to build a multi-vendor marketplace with Vendure, on Sellers and their
+Listings.
 
 The parts of the plugin are documented with explanations, and the overall guide can be found in the [Multi-vendor marketplace](https://docs.vendure.io/guides/how-to/multi-vendor-marketplaces/) section of the Vendure docs.
 
@@ -21,7 +22,8 @@ import { MultivendorPlugin } from './plugins/multivendor-plugin/multivendor.plug
 
 ## Create a Seller
 
-Now you can create new sellers with the following mutation in the Shop API:
+Now you can create new sellers with the following mutation in the Shop API. The Store of the
+request is the marketplace, in which the Seller sells:
 
 ```graphql
 mutation RegisterSeller {
@@ -33,10 +35,10 @@ mutation RegisterSeller {
       emailAddress: "bob@bobs-parts.com"
       password: "test",
     }
+    productVariantIds: ["1", "2"]
   }) {
     id
-    code
-    token
+    name
   }
 }
 ```
@@ -44,26 +46,58 @@ mutation RegisterSeller {
 This mutation will:
 
 - Create a new Seller representing the shop "Bob's Parts"
-- Create a new Channel and associate it with the new Seller
-- Create a Role & Administrator for Bob to access his shop admin account
-- Create a ShippingMethod for Bob's shop
-- Create a StockLocation for Bob's shop
+- Create a StockLocation owned by Bob's Seller, from which his lines are allocated
+- Create a base price list owned by Bob's Seller, which prices his offers
+- Create a ShippingMethod owned by Bob's Seller, which ships only his lines
+- Create Bob's offers on the given variants: a Listing of each in the marketplace Store, which
+  this example approves at once
+- Create a Role & Administrator for Bob to access his shop admin account. Until Roles can be
+  scoped to a Seller, the Role is granted on a Channel of Bob's Seller, which is used for
+  nothing else.
 
-Bob can then go and sign in to the Admin UI using the provided emailAddress & password credentials, and start
-creating some products.
+The returned Seller id is what the storefront passes to `addItemToOrder` to buy Bob's offer.
 
 Repeat this process for more Sellers.
 
+## Listings
+
+A Seller sells a variant in a Store through a Listing, which the Store approves. A Seller can
+offer more variants later:
+
+```graphql
+mutation {
+  createListing(input: { productVariantId: "42", storeId: "1", sellerId: "2" }) { id }
+}
+mutation {
+  setListingStatus(id: "1", status: APPROVED) { id }
+}
+```
+
+The Seller's offer is priced from the Seller's own price lists. When a Store approves a Listing,
+the plugin copies the shop's price of the variant into the Seller's base list, unless the Seller
+already priced it there. The Seller can change its prices with `upsertPriceListEntries`, and its
+stock is held at its own StockLocation.
+
 ## Storefront
 
-To create a multivendor Order, use the default Channel in the storefront and add variants to an Order from
-various Sellers.
+To create a multivendor Order, use the marketplace Store in the storefront and add variants to an
+Order from various Sellers, passing the Seller of each. The `defaultOffer` of a ProductVariant
+gives the Seller of the buy box; without a `sellerId` the line is the shop's own offer:
+
+```graphql
+mutation {
+  addItemToOrder(productVariantId: "42", quantity: 1, sellerId: "2") {
+    ... on Order { id }
+  }
+}
+```
 
 ### Shipping
 
-When it comes to setting the shipping method, the `eligibleShippingMethods` query should just return the
-shipping methods for the shops from which the OrderLines come. So assuming the Order contains items from 3 different
-Sellers, there should be at least 3 eligible ShippingMethods (plus any global ones from the default Channel).
+When it comes to setting the shipping method, the `eligibleShippingMethods` query returns the
+shipping methods of the Sellers from which the OrderLines come, read from `OrderLine.sellerId`. So
+assuming the Order contains items from 3 different Sellers, there should be at least 3 eligible
+ShippingMethods (plus the Store's own ones, if the Order has lines of the shop's own offer).
 
 You should now select the IDs of all the Seller-specific ShippingMethods:
 
@@ -79,7 +113,7 @@ mutation {
 
 ### Payment
 
-This plugin automatically creates a "connected payment method" in the default Channel, which is a simple simulation
+This plugin automatically creates a "connected payment method" in every Channel, which is a simple simulation
 of something like Stripe Connect.
 
 ```graphql
@@ -97,5 +131,6 @@ mutation {
 }
 ```
 
-After that, you should be able to see that the Order has been split into an "aggregate" order in the default Channel,
-and then one or more "seller" orders in each Channel from which the customer bought items.
+After that, you should be able to see that the Order has been split into an "aggregate" order
+and one "seller" order for each Seller from which the customer bought items, all in the
+marketplace Store. Core splits the Order by the Seller of each line.

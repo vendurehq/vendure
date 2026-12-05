@@ -10,10 +10,13 @@ import {
 import {
     BasePriceService,
     Buyer,
+    ConfigService,
     DefaultOfferSelectionStrategy,
+    defaultShippingEligibilityChecker,
     defaultTaxCountryCode,
     DefaultTaxZoneStrategy,
     EventBus,
+    Injector,
     Listing,
     ListingStatus as ListingEntityStatus,
     ListingEvent,
@@ -22,6 +25,7 @@ import {
     OfferSelectionStrategy,
     Order,
     OrderLine,
+    OrderSellerStrategy,
     OrderService,
     OrderSplitter,
     PriceListEntry,
@@ -29,6 +33,7 @@ import {
     ProductVariantOffer,
     RequestContext,
     RequestContextService,
+    ShippingLineAssignmentStrategy,
     StockLevel,
     StockLevelService,
     StockLocationService,
@@ -38,9 +43,13 @@ import {
     Zone,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
+import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
+import { MultivendorShippingLineAssignmentStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-line-assignment-strategy';
+import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import gql from 'graphql-tag';
 import path from 'path';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -604,6 +613,13 @@ describe('Marketplace', () => {
         mergeConfig(testConfig(), {
             catalogOptions: { offerSelectionStrategy: offerSelection },
             taxOptions: { taxZoneStrategy },
+            // The multivendor example plugin's checker, for its block below
+            shippingOptions: {
+                shippingEligibilityCheckers: [
+                    defaultShippingEligibilityChecker,
+                    multivendorShippingEligibilityChecker,
+                ],
+            },
             customFields: {
                 Listing: [{ name: 'sellerSku', type: 'string' }],
                 ProductVariant: [{ name: 'storeNote', type: 'string', scope: 'store' }],
@@ -2273,6 +2289,138 @@ describe('Marketplace', () => {
                 couponCode: 'BOLT5',
             });
             expect(outlet).toEqual(expect.objectContaining({ errorCode: 'COUPON_CODE_INVALID_ERROR' }));
+        });
+    });
+
+    // The multivendor example plugin of the dev-server, on this marketplace: its strategies read the
+    // Seller of each line, and core splits the Order by it
+    describe('the multivendor example plugin', () => {
+        const configService = () => server.app.get(ConfigService);
+        let previous: { seller: OrderSellerStrategy; lineAssignment: ShippingLineAssignmentStrategy };
+        let orderId: string;
+
+        beforeAll(async () => {
+            const { orderOptions, shippingOptions } = configService();
+            previous = {
+                seller: orderOptions.orderSellerStrategy,
+                lineAssignment: shippingOptions.shippingLineAssignmentStrategy,
+            };
+            const sellerStrategy = new MultivendorSellerStrategy();
+            // The plugin provides its options; this suite does not install the plugin
+            sellerStrategy.init({
+                get: (token: unknown) =>
+                    token === MULTIVENDOR_PLUGIN_OPTIONS
+                        ? { platformFeePercent: 10, platformFeeSKU: 'FEE' }
+                        : server.app.get(token as string, { strict: false }),
+            } as Injector);
+            orderOptions.orderSellerStrategy = sellerStrategy;
+            shippingOptions.shippingLineAssignmentStrategy = new MultivendorShippingLineAssignmentStrategy();
+
+            // Each Seller's own method, with the plugin's checker, as the plugin creates them
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            for (const [code, seller] of [
+                ['acme-mv-shipping', m.acme],
+                ['bolt-mv-shipping', m.bolt],
+            ] as const) {
+                await adminClient.query(createShippingMethodDocument, {
+                    input: {
+                        ...flatRateShippingMethod(code, 400),
+                        checker: { code: multivendorShippingEligibilityChecker.code, arguments: [] },
+                        owner: { kind: OwnerKind.SELLER, sellerId: seller.id },
+                    },
+                });
+            }
+        });
+
+        afterAll(() => {
+            const { orderOptions, shippingOptions } = configService();
+            orderOptions.orderSellerStrategy = previous.seller;
+            shippingOptions.shippingLineAssignmentStrategy = previous.lineAssignment;
+        });
+
+        it("offers each Seller's method for the Seller's lines, and assigns it to them", async () => {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            for (const sellerId of [m.acme.id, m.bolt.id, undefined]) {
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId,
+                });
+            }
+            const { eligibleShippingMethods } = await shopClient.query(shopEligibleShippingMethodsDocument);
+            const codes = eligibleShippingMethods.map(sm => sm.code);
+            expect(codes).toEqual(expect.arrayContaining(['acme-mv-shipping', 'bolt-mv-shipping']));
+
+            // The Store's own method first: the plugin's strategy gives it only the shop's line
+            const ids = ['megamart-shipping', 'acme-mv-shipping', 'bolt-mv-shipping'].map(
+                code => requireItem(eligibleShippingMethods.find(sm => sm.code === code)).id,
+            );
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            if (setOrderShippingMethod.__typename !== 'Order') {
+                throw new Error(JSON.stringify(setOrderShippingMethod));
+            }
+            orderId = setOrderShippingMethod.id;
+            const lines = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .find({
+                    where: { order: { id: numericId(orderId) } },
+                    relations: { shippingLine: { shippingMethod: true } },
+                    order: { id: 'ASC' },
+                });
+            expect(
+                lines.map(l => ({
+                    seller: l.sellerId == null ? null : `T_${String(l.sellerId)}`,
+                    method: l.shippingLine?.shippingMethod?.code,
+                })),
+            ).toEqual([
+                { seller: m.acme.id, method: 'acme-mv-shipping' },
+                { seller: m.bolt.id, method: 'bolt-mv-shipping' },
+                { seller: null, method: 'megamart-shipping' },
+            ]);
+        });
+
+        it("splits the Order into a seller Order per Seller in MegaMart's Store, with the Seller's method", async () => {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+            const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(orderId)));
+            const created = await server.app.get(OrderSplitter).createSellerOrders(ctx, order);
+            const sellerOrders = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .find({
+                    where: { id: In(created.map(o => o.id)) },
+                    relations: { lines: true, shippingLines: { shippingMethod: true } },
+                    order: { id: 'ASC' },
+                });
+
+            expect(
+                sellerOrders.map(o => ({
+                    storeId: String(o.storeId),
+                    sellerId: `T_${String(o.sellerId)}`,
+                    state: o.state,
+                    lines: o.lines.map(l => `T_${String(l.sellerId)}`),
+                    shipping: o.shippingLines.map(sl => sl.shippingMethod?.code),
+                })),
+            ).toEqual([
+                {
+                    storeId: String(numericId(m.megaMart.id)),
+                    sellerId: m.acme.id,
+                    state: 'ArrangingPayment',
+                    lines: [m.acme.id],
+                    shipping: ['acme-mv-shipping'],
+                },
+                {
+                    storeId: String(numericId(m.megaMart.id)),
+                    sellerId: m.bolt.id,
+                    state: 'ArrangingPayment',
+                    lines: [m.bolt.id],
+                    shipping: ['bolt-mv-shipping'],
+                },
+            ]);
         });
     });
 });

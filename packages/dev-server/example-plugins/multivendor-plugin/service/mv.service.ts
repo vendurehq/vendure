@@ -12,6 +12,7 @@ import {
     InternalServerError,
     isGraphQlErrorResult,
     ListingEvent,
+    ListingService,
     ListingStatus,
     Logger,
     manualFulfillmentHandler,
@@ -23,8 +24,8 @@ import {
     RequestContext,
     RequestContextService,
     RoleService,
+    Seller,
     SellerService,
-    ShippingMethod,
     ShippingMethodService,
     StockLocationService,
     TaxSetting,
@@ -33,7 +34,7 @@ import {
 } from '@vendure/core';
 
 import { multivendorShippingEligibilityChecker } from '../config/mv-shipping-eligibility-checker';
-import { CreateSellerInput } from '../types';
+import { RegisterSellerInput } from '../types';
 
 @Injectable()
 export class MultivendorService {
@@ -49,23 +50,55 @@ export class MultivendorService {
         private connection: TransactionalConnection,
         private priceListService: PriceListService,
         private productVariantService: ProductVariantService,
+        private listingService: ListingService,
     ) {}
 
-    async registerNewSeller(ctx: RequestContext, input: { shopName: string; seller: CreateSellerInput }) {
+    /**
+     * Registers a Seller of the marketplace: the Seller with its own warehouse, base price list and
+     * shipping method, an Administrator for it, and its offers on the given variants in the Store
+     * of the request, the marketplace. The Seller's offers are its Listings in that Store.
+     */
+    async registerNewSeller(ctx: RequestContext, input: RegisterSellerInput): Promise<Seller> {
         const superAdminCtx = await this.getSuperAdminContext(ctx);
-        const channel = await this.createSellerChannelRoleAdmin(superAdminCtx, input);
-        await this.createSellerShippingMethod(superAdminCtx, input.shopName, channel);
-        if (channel.sellerId == null) {
-            throw new InternalServerError(`The Channel ${channel.code} has no Seller`);
-        }
-        await this.createSellerStockLocation(superAdminCtx, input.shopName, channel.sellerId);
+        const defaultChannel = await this.channelService.getDefaultChannel(superAdminCtx);
+        const seller = await this.sellerService.create(superAdminCtx, {
+            name: input.shopName,
+            customFields: {
+                // This simulates a connection to a payment provider,
+                // which would supply the connected account ID.
+                // In this case we just use a pseudo-random string
+                connectedAccountId: Math.random().toString(30).substring(3),
+            },
+        });
+        await this.createSellerAdministrator(superAdminCtx, input, seller);
+        await this.createSellerShippingMethod(superAdminCtx, input.shopName, seller.id);
+        await this.createSellerStockLocation(superAdminCtx, input.shopName, seller.id);
         await this.createSellerBaseList(
             superAdminCtx,
-            channel.sellerId,
-            channel.defaultCurrencyCode,
-            channel.pricesIncludeTax,
+            seller.id,
+            defaultChannel.defaultCurrencyCode,
+            defaultChannel.pricesIncludeTax,
         );
-        return channel;
+        await this.createSellerListings(superAdminCtx, seller.id, ctx.storeId, input.productVariantIds ?? []);
+        return seller;
+    }
+
+    /**
+     * The Seller's offers in the marketplace Store. A Seller's Listing starts `PENDING`, and the
+     * marketplace decides whether it goes on sale. This example approves every offer at once; a
+     * real marketplace would review them first. Approving the Listing prices the offer (see
+     * `copyShopPriceToSellerOffer()`).
+     */
+    private async createSellerListings(
+        ctx: RequestContext,
+        sellerId: ID,
+        storeId: ID,
+        productVariantIds: ID[],
+    ) {
+        for (const productVariantId of productVariantIds) {
+            const listing = await this.listingService.create(ctx, { productVariantId, storeId, sellerId });
+            await this.listingService.setStatus(ctx, listing.id, ListingStatus.APPROVED);
+        }
     }
 
     /**
@@ -156,8 +189,11 @@ export class MultivendorService {
         });
     }
 
-    private async createSellerShippingMethod(ctx: RequestContext, shopName: string, sellerChannel: Channel) {
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+    /**
+     * The Seller's own shipping method, which ships only the Seller's lines. A Seller's method is
+     * assigned to no Channel: it is offered wherever the Seller's lines are.
+     */
+    private async createSellerShippingMethod(ctx: RequestContext, shopName: string, sellerId: ID) {
         const { shippingEligibilityCheckers, shippingCalculators, fulfillmentHandlers } =
             this.configService.shippingOptions;
         const shopCode = normalizeString(shopName, '-');
@@ -177,12 +213,9 @@ export class MultivendorService {
         if (!fulfillmentHandler) {
             throw new InternalServerError('Could not find a suitable FulfillmentHandler for the seller');
         }
-        const shippingMethod = await this.shippingMethodService.create(ctx, {
+        await this.shippingMethodService.create(ctx, {
             code: `${shopCode}-shipping`,
-            // A Store method ships only the shop's own lines unless it is available to Sellers. Its
-            // checker and the plugin's ShippingLineAssignmentStrategy narrow it to this Seller's lines.
-            // TODO(v4-channels P6-7): a Seller-owned method, which ships only its Seller's lines, replaces this.
-            availableToSellers: true,
+            owner: { kind: OwnerKind.SELLER, sellerId },
             checker: {
                 code: checker.code,
                 arguments: [],
@@ -198,15 +231,11 @@ export class MultivendorService {
             fulfillmentHandler: fulfillmentHandler.code,
             translations: [
                 {
-                    languageCode: defaultChannel.defaultLanguageCode,
+                    languageCode: ctx.languageCode,
                     name: `Standard Shipping for ${shopName}`,
                 },
             ],
         });
-
-        await this.channelService.assignToChannels(ctx, ShippingMethod, shippingMethod.id, [
-            sellerChannel.id,
-        ]);
     }
 
     /**
@@ -220,21 +249,13 @@ export class MultivendorService {
         });
     }
 
-    private async createSellerChannelRoleAdmin(
-        ctx: RequestContext,
-        input: { shopName: string; seller: CreateSellerInput },
-    ) {
+    /**
+     * An Administrator for the Seller, who signs in to the Dashboard to manage the Seller's shop.
+     */
+    private async createSellerAdministrator(ctx: RequestContext, input: RegisterSellerInput, seller: Seller) {
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const shopCode = normalizeString(input.shopName, '-');
-        const seller = await this.sellerService.create(ctx, {
-            name: input.shopName,
-            customFields: {
-                // This simulates a connection to a payment provider,
-                // which would supply the connected account ID.
-                // In this case we just use a pseudo-random string
-                connectedAccountId: Math.random().toString(30).substring(3),
-            },
-        });
+        // TODO(v4-channels P4-3): a Seller-scoped role replaces this legacy seller Channel, which only scopes the Seller admin's Store role.
         const channel = await this.channelService.create(ctx, {
             code: shopCode,
             sellerId: seller.id,
@@ -282,7 +303,6 @@ export class MultivendorService {
             password: input.seller.password,
             roleAssignments: [{ roleId: role.id, channelId: channel.id }],
         });
-        return channel;
     }
 
     private async getSuperAdminContext(ctx: RequestContext): Promise<RequestContext> {

@@ -24,6 +24,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import {
     assignProductToChannelDocument,
+    getChannelsDocument,
     getTaxRatesListDocument,
     getZonesDocument,
     updateChannelDocument,
@@ -102,10 +103,16 @@ describe('Multi-vendor split pricing', () => {
                     seller: { firstName, lastName: 'Seller', emailAddress, password: 'test' },
                 }),
             });
-            return result.registerNewSeller as { id: string; token: string };
+            return result.registerNewSeller as { id: string };
         };
-        bobsChannel = await register("Bob's Parts", 'Bob', 'bob@bobs-parts.com');
-        alicesChannel = await register("Alice's Wares", 'Alice', 'alice@alices-wares.com');
+        const bob = await register("Bob's Parts", 'Bob', 'bob@bobs-parts.com');
+        const alice = await register("Alice's Wares", 'Alice', 'alice@alices-wares.com');
+        // The plugin still gives each Seller a Channel, for the Seller's admin. Its zone and prices
+        // must not apply to the Seller's lines.
+        const { channels } = await adminClient.query(getChannelsDocument);
+        const channelOf = (code: string) => channels.items.find(c => c.code === code)!;
+        bobsChannel = channelOf('bobs-parts');
+        alicesChannel = channelOf('alices-wares');
         // Bob's Channel is in the Americas, where the standard rate is set to 0%
         const { taxRates } = await adminClient.query(getTaxRatesListDocument, {
             options: { filter: { name: { eq: 'Standard Tax Americas' } } },
@@ -123,11 +130,11 @@ describe('Multi-vendor split pricing', () => {
             input: { channelId: alicesChannel.id, productIds: ['T_11'], priceFactor: 1 },
         });
         const bobsSellerId = await listSellerOffers(server, adminClient, {
-            sellerChannelId: bobsChannel.id,
+            seller: { sellerId: bob.id },
             variantIds: ['T_1'],
         });
         const alicesSellerId = await listSellerOffers(server, adminClient, {
-            sellerChannelId: alicesChannel.id,
+            seller: { sellerId: alice.id },
             variantIds: ['T_22'],
         });
 
