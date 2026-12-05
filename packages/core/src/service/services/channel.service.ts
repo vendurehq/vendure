@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { EntityManager, FindOptionsWhere, In, Not, Repository } from 'typeorm';
+import { Brackets, EntityManager, FindOptionsWhere, In, Not, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -49,6 +49,7 @@ import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event'
 import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import {
@@ -718,8 +719,8 @@ export class ChannelService {
 
     /**
      * The Markets of the Store in currencies which the Channel no longer has are deleted, as the
-     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or in whose
-     * currency the Channel has Orders, is refused.
+     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or which has
+     * Orders, is refused.
      */
     private async deleteMarketsOfRemovedCurrencies(
         ctx: RequestContext,
@@ -740,7 +741,7 @@ export class ChannelService {
         if (!markets.length) {
             return [];
         }
-        const withOrders = await this.marketsTakingCurrencyWithOrders(ctx, channel.id, markets);
+        const withOrders = await this.marketsWithOrders(ctx, markets);
         const usedBySalesChannel = await this.connection.getRepository(ctx, SalesChannel).find({
             where: { defaultMarketId: In(markets.map(m => m.id)) },
             select: { id: true, defaultMarketId: true },
@@ -763,43 +764,112 @@ export class ChannelService {
     }
 
     /**
+     * A query of the Orders of the Store, or of one of its Markets.
+     */
+    private ordersOfStore(ctx: RequestContext, storeId: ID) {
+        const marketsOfStore = this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .select('market.id')
+            .where('market.storeId = :storeId')
+            .getQuery();
+        return this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .where(
+                new Brackets(qb =>
+                    qb
+                        .where('order.storeId = :storeId', { storeId })
+                        .orWhere(`order.marketId IN (${marketsOfStore})`),
+                ),
+            )
+            .setParameter('storeId', storeId);
+    }
+
+    /**
+     * Deletes the Orders of the Store which were never placed, such as carts and draft Orders,
+     * after removing them from the Sessions whose active Order they are, as
+     * `OrderService.deleteOrder()` does. Their lines and other parts are deleted with them. They
+     * are deleted in batches, which stays within the bound parameter limit of the database.
+     */
+    private async deleteUnplacedOrders(ctx: RequestContext, storeId: ID): Promise<Order[]> {
+        const deleted: Order[] = [];
+        for (;;) {
+            const orders = await this.ordersOfStore(ctx, storeId)
+                .andWhere('order.orderPlacedAt IS NULL')
+                .orderBy('order.id', 'ASC')
+                .take(500)
+                .getMany();
+            if (!orders.length) {
+                return deleted;
+            }
+            const ids = orders.map(order => order.id);
+            await this.connection
+                .getRepository(ctx, Session)
+                .update({ activeOrderId: In(ids) }, { activeOrderId: null as any });
+            await this.connection.getRepository(ctx, Order).delete({ id: In(ids) });
+            deleted.push(...orders);
+        }
+    }
+
+    /**
+     * The default Market of the Store, if it has Orders. The default currency of a Channel is the
+     * currency of this Market, so when it changes, the Orders move to the Market of their currency.
+     */
+    private async findDefaultMarketWithOrders(ctx: RequestContext, storeId: ID): Promise<Market | undefined> {
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
+        const market =
+            store?.defaultMarketId != null
+                ? await this.connection
+                      .getRepository(ctx, Market)
+                      .findOne({ where: { id: store.defaultMarketId } })
+                : null;
+        return market ? (await this.marketsWithOrders(ctx, [market]))[0] : undefined;
+    }
+
+    /**
+     * Moves the Orders of the Store's default Market which are in the given currency, its currency
+     * before a change of the Channel's default currency, to the Store's Market in that currency,
+     * which the Store mirror created with the same settings. They keep their currency and prices.
+     */
+    private async moveOrdersToCurrencyMarket(
+        ctx: RequestContext,
+        defaultMarket: Market,
+        currencyCode: CurrencyCode,
+    ): Promise<void> {
+        const target = await this.connection.getRepository(ctx, Market).findOne({
+            where: { storeId: defaultMarket.storeId, currencyCode, id: Not(defaultMarket.id) },
+            order: { id: 'ASC' },
+        });
+        if (!target) {
+            throw new InternalServerError('error.currency-not-available', { currencyCode });
+        }
+        await this.connection
+            .getRepository(ctx, Order)
+            .update({ marketId: defaultMarket.id, currencyCode }, { marketId: target.id });
+    }
+
+    /**
      * @description
-     * Of the given Markets of the Store, those which would take a currency away from the Store
-     * when they are deleted or change currency, while the Store's Channel has Orders in it: no
-     * other Market of the Store has the currency.
+     * Of the given Markets, those which have Orders. Such a Market can't be deleted, and its
+     * currency can't change: its Orders are priced in it, in their own currency.
      *
      * @internal
      */
-    async marketsTakingCurrencyWithOrders(
-        ctx: RequestContext,
-        storeId: ID,
-        markets: Market[],
-    ): Promise<Market[]> {
+    async marketsWithOrders(ctx: RequestContext, markets: Market[]): Promise<Market[]> {
         if (!markets.length) {
             return [];
         }
-        // TODO(v4-channels P3-2): check the Orders of each Market once Orders record their Market.
-        const keptCurrencies = (
-            await this.connection.getRepository(ctx, Market).find({
-                where: { storeId, id: Not(In(markets.map(m => m.id))) },
-                select: { id: true, currencyCode: true },
-            })
-        ).map(m => m.currencyCode);
-        const leaving = markets.filter(m => !keptCurrencies.includes(m.currencyCode));
-        if (!leaving.length) {
-            return [];
-        }
-        const withOrders = await this.connection
+        const rows = await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
-            .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId: storeId })
-            .where('order.currencyCode IN (:...currencies)', {
-                currencies: unique(leaving.map(m => m.currencyCode)),
-            })
-            .select('order.currencyCode', 'currencyCode')
+            .select('order.marketId', 'marketId')
+            .where('order.marketId IN (:...marketIds)', { marketIds: markets.map(m => m.id) })
             .distinct(true)
-            .getRawMany<{ currencyCode: CurrencyCode }>();
-        return leaving.filter(m => withOrders.some(o => o.currencyCode === m.currencyCode));
+            .getRawMany<{ marketId: ID }>();
+        return markets.filter(m => rows.some(row => idsAreEqual(row.marketId, m.id)));
     }
 
     findAll(
@@ -936,6 +1006,7 @@ export class ChannelService {
         if (input.token && input.token !== channel.token) {
             await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { token: input.token });
         }
+        let defaultMarketWithOrders: Market | undefined;
         if (input.defaultCurrencyCode) {
             const newCurrencyCode = input.defaultCurrencyCode;
             updatedChannel.availableCurrencyCodes = unique([
@@ -943,6 +1014,7 @@ export class ChannelService {
                 updatedChannel.defaultCurrencyCode,
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
+                defaultMarketWithOrders = await this.findDefaultMarketWithOrders(ctx, channel.id);
                 // The default currency is the currency of the Store's default Market, whose prices
                 // move with it, before the Store mirror below adds a base list for the new currency
                 await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
@@ -960,6 +1032,16 @@ export class ChannelService {
                 defaultCurrencyCode: updatedChannel.defaultCurrencyCode,
             });
         }
+        if (
+            defaultMarketWithOrders &&
+            !updatedChannel.availableCurrencyCodes.includes(originalDefaultCurrencyCode)
+        ) {
+            // Its Orders move to the Market of their currency, which the Channel must keep
+            throw new UserInputError('error.market-currency-in-use', {
+                currencyCode: originalDefaultCurrencyCode,
+                code: defaultMarketWithOrders.code,
+            });
+        }
         const deletedMarkets = await this.deleteMarketsOfRemovedCurrencies(
             ctx,
             channel,
@@ -973,6 +1055,9 @@ export class ChannelService {
             input.availableCurrencyCodes !== undefined
         ) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        }
+        if (defaultMarketWithOrders) {
+            await this.moveOrdersToCurrencyMarket(ctx, defaultMarketWithOrders, originalDefaultCurrencyCode);
         }
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
@@ -1146,13 +1231,32 @@ export class ChannelService {
             };
         }
 
+        // An Order belongs to its Store and Market. Placed Orders keep the Store, and carts and
+        // draft Orders, which can no longer be completed, are deleted with it.
+        const hasPlacedOrders = await this.ordersOfStore(ctx, id)
+            .andWhere('order.orderPlacedAt IS NOT NULL')
+            .getExists();
+        if (hasPlacedOrders) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-store-with-records', {
+                    ownerType: 'Channel',
+                    tables: 'order',
+                }),
+            };
+        }
+
         const deletedChannel = new Channel(channel);
+        const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
         this.clearCache(ctx);
+        for (const order of orders) {
+            await this.eventBus.publish(new OrderEvent(ctx, order, 'deleted'));
+        }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
 

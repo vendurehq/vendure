@@ -36,7 +36,7 @@ export interface ShippingCalculatorConfig<T extends ConfigArgs> extends Configur
  *     return {
  *       price: args.rate,
  *       taxRate: args.taxRate,
- *       priceIncludesTax: ctx.channel.pricesIncludeTax,
+ *       priceIncludesTax: ctx.requireMarket().pricesIncludeTax,
  *     };
  *   },
  * });

@@ -2,10 +2,10 @@ import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import {
     AddPaymentToOrderResult,
     ApplyCouponCodeResult,
-    CurrencyCode,
     PaymentInput,
     PaymentMethodQuote,
     RemoveOrderItemsResult,
+    SetOrderMarketResult,
     SetOrderShippingMethodResult,
     UpdateOrderItemsResult,
 } from '@vendure/common/lib/generated-shop-types';
@@ -87,11 +87,13 @@ import {
     NegativeQuantityError,
     OrderInterceptorError,
     OrderLimitError,
+    OrderLinesNotPurchasableError,
     OrderModificationError,
     OrderPaymentStateError,
     OrderStateTransitionError,
     PaymentDeclinedError,
     PaymentFailedError,
+    ShippingCountryNotInMarketError,
     VariantNotPurchasableError,
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
@@ -100,6 +102,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { marketSellsInto } from '../../config/market/market-resolution-strategy';
 import {
     OrderPricingPrevious,
     OrderPricingProblem,
@@ -113,6 +116,7 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
+import { Market } from '../../entity/market/market.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -450,15 +454,17 @@ export class OrderService implements OnApplicationBootstrap {
             }
 
             if (wantsLineVariant) {
+                // The variants of the lines show the prices of the Order's Market
+                const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
                 await this.productVariantService.preloadChannelPrices(
-                    ctx,
+                    orderCtx,
                     order.lines.map(line => line.productVariant),
                 );
                 for (const line of order.lines) {
                     line.productVariant = this.translator.translate(
                         await this.productVariantService.applyChannelPriceAndTax(
                             line.productVariant,
-                            ctx,
+                            orderCtx,
                             order,
                         ),
                         ctx,
@@ -672,7 +678,43 @@ export class OrderService implements OnApplicationBootstrap {
             subTotal: 0,
             subTotalWithTax: 0,
             currencyCode: ctx.requireCurrencyCode(),
+            storeId: ctx.store?.id ?? null,
+            marketId: ctx.market?.id ?? null,
+            salesChannelId: ctx.salesChannel?.id ?? null,
         });
+    }
+
+    /**
+     * A Shop API Order without lines follows the Market of the request, as an Order created in
+     * this request would be in it. Once it has lines its Market is fixed, and only
+     * `setOrderMarket()` moves it.
+     */
+    private async followRequestMarketWhileEmpty(ctx: RequestContext, order: Order): Promise<void> {
+        const market = ctx.market;
+        if (
+            ctx.apiType !== 'shop' ||
+            !market ||
+            order.lines.length ||
+            idsAreEqual(order.marketId, market.id) ||
+            (order.storeId != null && !idsAreEqual(order.storeId, market.storeId))
+        ) {
+            return;
+        }
+        // An Order with a shipping address which the Market does not ship to stays in its Market
+        const countryCode = order.shippingAddress?.countryCode;
+        if (countryCode && !(await this.shipsToCountry(ctx, order, market, countryCode))) {
+            return;
+        }
+        // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
+        await this.connection.getRepository(ctx, Order).update(order.id, {
+            storeId: market.storeId,
+            marketId: market.id,
+            currencyCode: market.currencyCode,
+        });
+        order.storeId = market.storeId;
+        order.marketId = market.id;
+        order.market = market;
+        order.currencyCode = market.currencyCode;
     }
 
     /**
@@ -737,59 +779,102 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Updates the currency code of an Order. This will recalculate all prices
-     * in the new currency using `repriceOrder`.
+     * Moves an Order to another Market of its Store and prices every line there, in the Market's
+     * currency. Once an Order has lines, this is the only way its Market changes: a request in
+     * another Market does not move it.
      *
-     * @since 3.3.0
+     * The lines are checked in the new Market before anything is written. If some can't be
+     * bought there, for example because they have no price in its currency, an
+     * `OrderLinesNotPurchasableError` lists them, unless `removeUnpurchasable` is true, in which case
+     * they are removed from the Order, after the OrderInterceptors' `willRemoveItemFromOrder()`.
+     * An Order whose shipping address is in a country the new Market does not ship to gets a
+     * `ShippingCountryNotInMarketError`. The Order must be in the `AddingItems` or `Draft` state.
+     *
+     * @since 4.0.0
      */
-    async updateOrderCurrency(
+    async setOrderMarket(
         ctx: RequestContext,
         orderId: ID,
-        currencyCode: CurrencyCode,
-        relations?: RelationPaths<Order>,
-    ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
+        marketId: ID,
+        options: { removeUnpurchasable?: boolean; relations?: RelationPaths<Order> } = {},
+    ): Promise<ErrorResultUnion<SetOrderMarketResult, Order>> {
         const order = await this.getOrderOrThrow(ctx, orderId);
         const validationError = this.assertAddingItemsState(order);
         if (validationError) {
             return validationError;
         }
-
-        if (order.currencyCode === currencyCode) {
+        if (idsAreEqual(order.marketId, marketId)) {
             return order;
         }
-
-        const previousCurrencyCode = order.currencyCode;
-
-        // A Market has one currency, so the order is priced in a Market of the Store with the new
-        // one. Throws if the Store has none.
-        // TODO(v4-channels P3-2): the order records no Market yet; setOrderMarket replaces this with the order's own Market.
-        const newCurrencyCtx = await this.requestContextService.forCurrency(ctx, currencyCode);
-
-        // A line with no price in the new currency cannot keep its price in the old one, so the
-        // change fails before anything is written
-        const unpurchasable = await this.findUnpurchasableLine(
-            newCurrencyCtx,
-            order,
-            this.linesToPrice(order),
-        );
-        if (unpurchasable) {
-            return this.toNotPurchasableResult(ctx, unpurchasable);
+        const storeId = order.storeId ?? ctx.store?.id;
+        const market =
+            storeId != null &&
+            (await this.channelService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
+        if (!market) {
+            throw new EntityNotFoundError('Market', marketId);
         }
-        // repriceOrder() sets the new currency code
-        const updatedOrder = await this.repriceOrder(newCurrencyCtx, order, {
+        const previousCurrencyCode = order.currencyCode;
+        // The lines are checked as the Order would be in the new Market
+        const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
+        const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        for (const line of order.lines.filter(l => l.quantity > 0)) {
+            const error = await this.findUnpurchasableLine(
+                ctx,
+                order,
+                [{ variant: line.productVariant, quantity: line.quantity, customFields: line.customFields }],
+                target,
+            );
+            if (error) {
+                unpurchasable.push({ line, error });
+            }
+        }
+        if (unpurchasable.length && !options.removeUnpurchasable) {
+            return new OrderLinesNotPurchasableError({
+                lines: unpurchasable.map(({ line, error }) => ({
+                    orderLineId: line.id,
+                    productVariantId: error.productVariantId,
+                    reason: toApiNotPurchasableReason(ctx, error.reason),
+                })),
+            });
+        }
+        const countryCode = order.shippingAddress?.countryCode;
+        if (countryCode && !(await this.shipsToCountry(ctx, order, market, countryCode))) {
+            return new ShippingCountryNotInMarketError({ countryCode, marketCode: market.code });
+        }
+        const removedLines = unpurchasable.map(({ line }) => line);
+        const interceptorError = await this.interceptLineRemovals(ctx, order, removedLines);
+        if (interceptorError) {
+            return interceptorError;
+        }
+        // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
+        await this.connection.getRepository(ctx, Order).update(order.id, {
+            storeId: market.storeId,
+            marketId: market.id,
+            currencyCode: market.currencyCode,
+        });
+        order.storeId = market.storeId;
+        order.marketId = market.id;
+        order.market = market;
+        order.currencyCode = market.currencyCode;
+        const input: RepriceOrderInput = {
             reason: 'cart',
             changedLines: order.lines,
-            relations,
-        });
-        await this.historyService.createHistoryEntryForOrder({
-            ctx,
-            orderId: order.id,
-            type: HistoryEntryType.ORDER_CURRENCY_UPDATED,
-            data: {
-                previousCurrency: previousCurrencyCode,
-                newCurrency: currencyCode,
-            },
-        });
+            relations: options.relations,
+        };
+        const updatedOrder = removedLines.length
+            ? await this.removeLinesAndReprice(ctx, order, removedLines, input)
+            : await this.repriceOrder(ctx, order, input);
+        if (previousCurrencyCode !== market.currencyCode) {
+            await this.historyService.createHistoryEntryForOrder({
+                ctx,
+                orderId: order.id,
+                type: HistoryEntryType.ORDER_CURRENCY_UPDATED,
+                data: {
+                    previousCurrency: previousCurrencyCode,
+                    newCurrency: market.currencyCode,
+                },
+            });
+        }
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
     }
@@ -872,6 +957,7 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
     ): Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        await this.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
         let stockCtx: RequestContext | undefined;
@@ -1030,10 +1116,13 @@ export class OrderService implements OnApplicationBootstrap {
      * event. Each variant must have its TaxCategory.
      */
     private async findUnpurchasableLine(
-        ctx: RequestContext,
+        requestCtx: RequestContext,
         order: Order,
         lines: Array<{ variant: ProductVariant; quantity: number; customFields?: { [key: string]: any } }>,
+        market: Pick<Order, 'storeId' | 'marketId' | 'salesChannelId'> = order,
     ): Promise<UnpurchasableVariantError | undefined> {
+        // In the Order's Market, or the Market it would move to
+        const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
         for (const { variant, quantity, customFields } of lines) {
             const pricedVariant = await this.productVariantService.applyChannelPriceAndTax(
                 variant,
@@ -1159,6 +1248,7 @@ export class OrderService implements OnApplicationBootstrap {
         relations?: RelationPaths<Order>,
     ): Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        await this.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
         let stockCtx: RequestContext | undefined;
@@ -1304,10 +1394,27 @@ export class OrderService implements OnApplicationBootstrap {
         if (validationError) {
             return validationError;
         }
-        const orderLinesToDelete: OrderLine[] = [];
-        for (const orderLineId of orderLineIds) {
-            const orderLine = this.getOrderLineOrThrow(order, orderLineId);
-            const { orderInterceptors } = this.configService.orderOptions;
+        const orderLinesToDelete = orderLineIds.map(orderLineId =>
+            this.getOrderLineOrThrow(order, orderLineId),
+        );
+        const interceptorError = await this.interceptLineRemovals(ctx, order, orderLinesToDelete);
+        if (interceptorError) {
+            return interceptorError;
+        }
+        return this.removeLinesAndReprice(ctx, order, orderLinesToDelete, { reason: 'cart' });
+    }
+
+    /**
+     * Asks the OrderInterceptors whether each of the lines may be removed, and returns the first
+     * refusal.
+     */
+    private async interceptLineRemovals(
+        ctx: RequestContext,
+        order: Order,
+        orderLines: OrderLine[],
+    ): Promise<OrderInterceptorError | undefined> {
+        const { orderInterceptors } = this.configService.orderOptions;
+        for (const orderLine of orderLines) {
             for (const interceptor of orderInterceptors) {
                 if (interceptor.willRemoveItemFromOrder) {
                     const error = await interceptor.willRemoveItemFromOrder(ctx, order, orderLine);
@@ -1316,17 +1423,26 @@ export class OrderService implements OnApplicationBootstrap {
                     }
                 }
             }
-            orderLinesToDelete.push(orderLine);
         }
+    }
 
-        order.lines = order.lines.filter(line => !orderLineIds.find(olId => idsAreEqual(line.id, olId)));
+    /**
+     * Removes the given lines from the Order, prices it and deletes the lines.
+     */
+    private async removeLinesAndReprice(
+        ctx: RequestContext,
+        order: Order,
+        orderLinesToDelete: OrderLine[],
+        input: RepriceOrderInput,
+    ): Promise<Order> {
+        order.lines = order.lines.filter(line => !orderLinesToDelete.some(l => idsAreEqual(line.id, l.id)));
         recordRefusedLines(order, orderLinesToDelete);
         // Persist the orderLine removal before applying price adjustments
         // so that any hydration of the Order entity during the course of the
         // `repriceOrder()` (e.g. in a ShippingEligibilityChecker etc)
         // will not re-add the OrderLine.
         await this.connection.getRepository(ctx, Order).save(order, { reload: false });
-        const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
+        const updatedOrder = await this.repriceOrder(ctx, order, input);
         for (const orderLine of orderLinesToDelete) {
             const deletedOrderLine = new OrderLine(orderLine);
             await this.connection.getRepository(ctx, OrderLine).remove(orderLine);
@@ -1382,11 +1498,11 @@ export class OrderService implements OnApplicationBootstrap {
         surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>,
     ): Promise<Order | OrderTotalWouldBeNegativeError> {
         const order = await this.getOrderOrThrow(ctx, orderId);
+        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
         const surcharge = new Surcharge({
             taxLines: [],
             sku: '',
-            // TODO(v4-channels P3-2): the Surcharge keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
-            listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+            listPriceIncludesTax: orderCtx.requireMarket().pricesIncludeTax,
             ...surchargeInput,
             source: SurchargeSource.INTENT,
         });
@@ -1495,6 +1611,7 @@ export class OrderService implements OnApplicationBootstrap {
     async setShippingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput): Promise<Order> {
         const order = await this.getOrderOrThrow(ctx, orderId);
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
+        await this.assertShipsToCountry(ctx, order, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
         await this.connection
             .getRepository(ctx, Order)
@@ -1507,10 +1624,44 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
+    }
+
+    /**
+     * An Order is shipped to a country of its Market, unless the MarketResolutionStrategy accepts
+     * others: see `MarketResolutionStrategy.acceptsShippingCountry()`.
+     */
+    private async assertShipsToCountry(
+        ctx: RequestContext,
+        order: Order,
+        countryCode: string,
+    ): Promise<void> {
+        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
+        const market = orderCtx.market;
+        if (market && !(await this.shipsToCountry(orderCtx, order, market, countryCode))) {
+            throw new UserInputError('error.shipping-country-not-in-market', {
+                countryCode,
+                marketCode: market.code,
+            });
+        }
+    }
+
+    /**
+     * Whether the Market ships the Order to the country, which is the case for a country of the
+     * Market, or one which `MarketResolutionStrategy.acceptsShippingCountry()` accepts.
+     */
+    private async shipsToCountry(
+        ctx: RequestContext,
+        order: Order,
+        market: Market,
+        countryCode: string,
+    ): Promise<boolean> {
+        const { marketResolutionStrategy } = this.configService.apiOptions;
+        return marketResolutionStrategy.acceptsShippingCountry
+            ? marketResolutionStrategy.acceptsShippingCountry(ctx, market, countryCode, order)
+            : marketSellsInto(market, countryCode);
     }
 
     /**
@@ -1532,8 +1683,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
@@ -1557,8 +1707,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
@@ -1582,8 +1731,7 @@ export class OrderService implements OnApplicationBootstrap {
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
         // as needed.
-        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
     }
@@ -1598,7 +1746,8 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getEligibleShippingMethods(ctx: RequestContext, orderId: ID): Promise<ShippingMethodQuote[]> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        const eligibleMethods = await this.shippingCalculator.getEligibleShippingMethods(ctx, order);
+        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
+        const eligibleMethods = await this.shippingCalculator.getEligibleShippingMethods(orderCtx, order);
         return eligibleMethods.map(eligible => ({
             ...toShippingMethodQuote(eligible),
             customFields: eligible.method.customFields,
@@ -1611,7 +1760,8 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getEligiblePaymentMethods(ctx: RequestContext, orderId: ID): Promise<PaymentMethodQuote[]> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        return this.paymentMethodService.getEligiblePaymentMethods(ctx, order);
+        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
+        return this.paymentMethodService.getEligiblePaymentMethods(orderCtx, order);
     }
 
     /**
@@ -2395,7 +2545,8 @@ export class OrderService implements OnApplicationBootstrap {
             }
             // Mirrors the line, shipping and totals updates made by cancelOrderByOrderLines, which
             // stores this pricing.
-            pricing = await this.orderPricingRunner.priceCancellation(ctx, order, {
+            const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
+            pricing = await this.orderPricingRunner.priceCancellation(orderCtx, order, {
                 cancelled: lineInputs
                     .filter(lineInput => 0 < lineInput.quantity)
                     .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
@@ -2955,8 +3106,7 @@ export class OrderService implements OnApplicationBootstrap {
             return order;
         }
         // The tax Zone can depend on the Customer, as for a B2B reverse charge
-        // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+        this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
         this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         return this.repriceOrder(ctx, fullOrder, { reason: 'cart', changedLines: fullOrder.lines });
     }
@@ -3164,6 +3314,8 @@ export class OrderService implements OnApplicationBootstrap {
         input: RepriceOrderInput,
         newSurcharges: Surcharge[] = [],
     ): Promise<Order | OrderTotalWouldBeNegativeError> {
+        // The Order is priced in its own Market, whichever Market the request is in
+        ctx = await this.requestContextService.forOrderMarket(ctx, order);
         const { changedLines, relations, previous } = input;
         // A seller Order keeps the list prices of the aggregate Order, and the prices of the
         // ShippingLines copied from it, where they were already calculated. ShippingMethod
