@@ -47,8 +47,8 @@ export function storeListsInCurrency(
 
 /**
  * Joins, at the alias `price`, the variant's entries at quantity 1 in the lists of
- * `storeListsInCurrency()`: those that can give it a catalog price there. The resolver's other
- * rules (Markets, start of validity, targets) are not checked.
+ * `storeListsInCurrency()`. This is looser than the resolver: such a list may not have started yet,
+ * or may be limited to other Markets or to particular buyers.
  */
 export function joinPriceInCurrency(
     qb: SelectQueryBuilder<ProductVariant>,

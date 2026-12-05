@@ -14,7 +14,7 @@ import { checkDefaultZones } from './default-zones.check';
 import * as paymentMethodsModule from './payment-methods.check';
 import { checkPaymentMethods } from './payment-methods.check';
 import * as pricesModule from './prices.check';
-import { checkPrices } from './prices.check';
+import { checkPrices, findRisingPrices } from './prices.check';
 import * as searchIndexModule from './search-index.check';
 import { checkSearchIndex } from './search-index.check';
 import * as shippingZonesModule from './shipping-zones';
@@ -122,7 +122,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(18);
+        expect(codes.length).toBe(19);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -682,24 +682,19 @@ describe('checkTaxRateOverlaps', () => {
 });
 
 describe('checkPrices', () => {
-    // The tier queries find nothing, and the other query lists variants 1 to 3
-    function connection() {
-        let distinct = false;
+    // No variant has tiers, and every count of unpriced variants is the one for its currency
+    function connection(markets: Array<{ id: number; code: string }>, unpriced: Record<string, number>) {
+        let currency = '';
         const builder: any = new Proxy(
             {},
             {
                 get: (_target, prop) => {
-                    if (prop === 'getRawMany') {
-                        return () => {
-                            const rows = distinct ? [] : [{ id: 1 }, { id: 2 }, { id: 3 }];
-                            distinct = false;
-                            return Promise.resolve(rows);
-                        };
-                    }
+                    if (prop === 'getRawMany') return () => Promise.resolve([]);
+                    if (prop === 'getCount') return () => Promise.resolve(unpriced[currency] ?? 0);
                     if (prop === 'getQuery') return () => '(subquery)';
-                    if (prop === 'distinct') {
-                        return () => {
-                            distinct = true;
+                    if (prop === 'setParameters') {
+                        return (parameters: { currencyCode?: string }) => {
+                            currency = parameters.currencyCode ?? currency;
                             return builder;
                         };
                     }
@@ -710,22 +705,16 @@ describe('checkPrices', () => {
         return {
             getRepository: () => ({
                 createQueryBuilder: () => builder,
-                find: () => Promise.resolve([{ id: 1, code: 'main' }]),
+                find: () => Promise.resolve(markets),
             }),
         } as any;
     }
 
     it('reports each channel currency in which some variants have no price', async () => {
-        const resolver = {
-            resolveCatalogPrices: (_ctx: unknown, _ids: unknown, scope: { currencyCode: CurrencyCode }) =>
-                Promise.resolve(
-                    new Map(Array.from({ length: scope.currencyCode === 'EUR' ? 1 : 3 }, (_, i) => [i, {}])),
-                ),
-        } as any;
         const findings = await checkPrices(
             input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection(),
-            resolver,
+            connection([{ id: 1, code: 'main' }], { EUR: 2 }),
+            {} as any,
         );
         expect(findings).toEqual([
             expect.objectContaining({
@@ -735,6 +724,59 @@ describe('checkPrices', () => {
             }),
         ]);
         expect(findings[0].message).toMatch(/^2 product variant\(s\) .* in EUR in market "main"/);
+    });
+
+    it('reports a store with no market', async () => {
+        const findings = await checkPrices(input(), connection([], {}), {} as any);
+        expect(findings).toEqual([
+            expect.objectContaining({ code: 'store.channel.no-market', severity: 'ERROR', channelId: 1 }),
+        ]);
+    });
+});
+
+describe('findRisingPrices', () => {
+    const scope = { storeId: 1, marketId: 1, currencyCode: CurrencyCode.USD };
+    const resolver = (prices: Record<string, number>) =>
+        ({
+            resolveBuyerPrices: (
+                _ctx: unknown,
+                items: Array<{ productVariantId: number; quantity: number }>,
+            ) =>
+                Promise.resolve(
+                    items.map(({ productVariantId, quantity }) => {
+                        const price = prices[`${productVariantId}:${quantity}`];
+                        return price === undefined ? undefined : { price };
+                    }),
+                ),
+        }) as any;
+
+    it('finds the variants whose price rises from one tier quantity to a higher one', async () => {
+        const rising = await findRisingPrices(
+            {} as any,
+            resolver({
+                // falls
+                '1:1': 100,
+                '1:10': 90,
+                // rises only between the two tiers, listed out of order
+                '2:1': 100,
+                '2:10': 80,
+                '2:20': 90,
+                // equal
+                '3:1': 100,
+                '3:10': 100,
+                // no price at 1, then falls
+                '4:10': 100,
+                '4:20': 90,
+            }),
+            scope,
+            new Map([
+                [1, [10]],
+                [2, [20, 10]],
+                [3, [10]],
+                [4, [10, 20]],
+            ]),
+        );
+        expect(rising).toEqual(['2']);
     });
 });
 

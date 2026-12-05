@@ -2,6 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     AddressBasedTaxZoneStrategy,
     EventBus,
+    Market,
     Order,
     OrderLine,
     ShippingLine,
@@ -511,14 +512,6 @@ describe('storeReadiness', () => {
         }
     });
 
-    const upsertEntries = gql`
-        mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
-            upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
-                id
-            }
-        }
-    `;
-
     it('reports the listed variants with no price in a market', async () => {
         expect(codes(await check())).not.toContain('store.channel.missing-prices');
         const { createProduct } = await adminClient.query(gql`
@@ -555,7 +548,12 @@ describe('storeReadiness', () => {
         try {
             const report = await check();
             const finding = report.findings.find(f => f.code === 'store.channel.missing-prices');
-            expect(finding?.message).toMatch(/^1 product variant\(s\) .* in USD in market/);
+            const market = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Market)
+                .findOneByOrFail({ storeId: 1 });
+            expect(finding?.message).toMatch(/^1 product variant\(s\) .* in USD in market "/);
+            expect(finding?.message).toContain(`in market "${market.code}",`);
         } finally {
             await adminClient.query(
                 gql`
@@ -581,7 +579,11 @@ describe('storeReadiness', () => {
             }
         `);
 
-        async function createList(name: string, entries: Array<[string, number, number]>) {
+        async function createList(
+            name: string,
+            entries: Array<[string, number, number]>,
+            type: 'FIXED_PRICE' | 'PERCENTAGE_DISCOUNT' = 'FIXED_PRICE',
+        ) {
             const { createPriceList } = await adminClient.query(
                 gql`
                     mutation ($input: CreatePriceListInput!) {
@@ -612,9 +614,9 @@ describe('storeReadiness', () => {
                     priceListId: createPriceList.id,
                     entries: entries.map(([productVariantId, minQuantity, price]) => ({
                         productVariantId,
-                        type: 'FIXED_PRICE',
+                        type,
                         minQuantity,
-                        price,
+                        [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
                     })),
                 },
             );
@@ -634,10 +636,20 @@ describe('storeReadiness', () => {
             ['T_3', 10, 99_999_900],
         ]);
 
+        // T_4 takes less off at 10
+        await createList(
+            'less-off-in-bulk',
+            [
+                ['T_4', 1, 20],
+                ['T_4', 10, 10],
+            ],
+            'PERCENTAGE_DISCOUNT',
+        );
+
         const report = await check();
         const finding = report.findings.find(f => f.code === code);
         expect(finding?.severity).toBe('WARNING');
-        expect(finding?.message).toMatch(/^2 product variant\(s\)/);
+        expect(finding?.message).toMatch(/^3 product variant\(s\)/);
     });
 
     it('reports each zone for which no shipping method is eligible', async () => {
