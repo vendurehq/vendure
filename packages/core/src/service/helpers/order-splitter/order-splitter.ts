@@ -13,6 +13,7 @@ import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ChannelService } from '../../services/channel.service';
+import { MarketService } from '../../services/market.service';
 import { OrderService } from '../../services/order.service';
 import { readStoredLinePriceResult } from '../order-pricing/order-cancellation';
 import { RequestContextService } from '../request-context/request-context.service';
@@ -25,6 +26,7 @@ export class OrderSplitter {
         private channelService: ChannelService,
         private orderService: OrderService,
         private requestContextService: RequestContextService,
+        private marketService: MarketService,
     ) {}
 
     async createSellerOrders(ctx: RequestContext, order: Order): Promise<Order[]> {
@@ -58,9 +60,21 @@ export class OrderSplitter {
                 }
                 shippingLines.push(newShippingLine);
             }
+            // The seller Order belongs to the seller's Store, and keeps the customer's currency in a
+            // Market of that Store
+            // TODO(v4-channels P11-2): the seller Channel's Store has its id.
+            const sellerMarket = await this.marketService.findOrCreateForCurrency(
+                ctx,
+                partialOrder.channelId,
+                order.currencyCode,
+            );
+            const sellerCtx = await this.createSellerChannelContext(ctx, partialOrder.channelId);
             const sellerOrder = await this.connection.getRepository(ctx, Order).save(
                 new Order({
                     type: OrderType.Seller,
+                    storeId: sellerMarket.storeId,
+                    marketId: sellerMarket.id,
+                    salesChannelId: sellerCtx.salesChannel?.id ?? null,
                     aggregateOrderId: order.id,
                     code: await this.configService.orderOptions.orderCodeStrategy.generate(ctx),
                     active: false,
@@ -90,7 +104,6 @@ export class OrderSplitter {
                 .relation('sellerOrders')
                 .of(order)
                 .add(sellerOrder);
-            const sellerCtx = await this.createSellerChannelContext(ctx, partialOrder.channelId);
             // OrderService prices a seller Order as a split run: see its `priceAndSave()`.
             await this.orderService.repriceOrder(sellerCtx, sellerOrder, {
                 reason: 'split',

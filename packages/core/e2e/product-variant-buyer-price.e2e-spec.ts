@@ -41,9 +41,9 @@ import {
     getCustomerListDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
-import { setCurrencyCodeForOrderDocument } from './graphql/shop-definitions';
+import { setOrderMarketDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
@@ -761,18 +761,18 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             expect(await getLinePrices()).toEqual(before);
         });
 
-        it('is not kept after a currency change, so the currency change fails', async () => {
+        it('is not kept after a currency change, so the Market change fails', async () => {
             const before = await getLinePrices();
             await adminClient.query(updateChannelDocument, {
                 input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
             });
             try {
                 // The current price is in the old currency
-                const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                    currencyCode: CurrencyCode.GBP,
+                const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: currencyMarketCode(CurrencyCode.GBP),
                 });
-                expect(setCurrencyCodeForOrder).toEqual(
-                    expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
+                expect(setOrderMarket).toEqual(
+                    expect.objectContaining({ errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
                 await adminClient.query(updateChannelDocument, {

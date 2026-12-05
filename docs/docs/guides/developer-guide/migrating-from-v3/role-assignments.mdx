@@ -1,7 +1,7 @@
 ---
-title: "Role Assignments"
-metaTitle: "Vendure v4 Role Assignments - Migration Guide"
-metaDescription: "Migrate from v3 Roles scoped to Channels to v4 role assignments: preview and run the data migration, and update plugins, API clients and storefronts."
+title: 'Role Assignments'
+metaTitle: 'Vendure v4 Role Assignments - Migration Guide'
+metaDescription: 'Migrate from v3 Roles scoped to Channels to v4 role assignments: preview and run the data migration, and update plugins, API clients and storefronts.'
 order: 5
 ---
 
@@ -50,7 +50,8 @@ await queryRunner.release();
 ```
 
 <Callout type="warning">
-With `synchronize: true`, starting Vendure v4 migrates the data straight away. Run the preview before you start v4 for the first time.
+    With `synchronize: true`, starting Vendure v4 migrates the data straight away. Run the preview before you
+    start v4 for the first time.
 </Callout>
 
 The report has these sections:
@@ -137,11 +138,20 @@ Do not change Roles, Administrators, API keys or Channels while both run. v4 log
 Retiring the v3 servers is also a security step. Every v3 server still applies the v3 rules, for instance Role changes under `UpdateAdministrator`, against the `role` table which v4 reads too. A permission added to a shared Role on a v3 server reaches its v4 holders on every Channel where v4 assigned it, which the v3 check never sees. Keep the rolling window short, and do not give Administrators access to a v3 server once v4 serves traffic.
 
 <Callout type="info">
-A Customer who registers on a v4 server while v3 servers still run gets no v3 Customer role, so v3 servers refuse their customer-scoped requests, such as `activeCustomer`, with a `ForbiddenError`. Requests which reach a v4 server work. Once the last v3 server is replaced, everything works again without the Customer logging in anew. Existing Customers and guest checkouts are not affected. To avoid it, replace the v3 servers at a quiet time, or route each session to one server (sticky sessions).
+    A Customer who registers on a v4 server while v3 servers still run gets no v3 Customer role, so v3 servers
+    refuse their customer-scoped requests, such as `activeCustomer`, with a `ForbiddenError`. Requests which
+    reach a v4 server work. Once the last v3 server is replaced, everything works again without the Customer
+    logging in anew. Existing Customers and guest checkouts are not affected. To avoid it, replace the v3
+    servers at a quiet time, or route each session to one server (sticky sessions).
 </Callout>
 
 <Callout type="info">
-If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStrategy` over Redis or the database, v3 servers also refuse most requests of a SuperAdmin with a `ForbiddenError`, for up to `sessionCacheTTL` each time a v4 server caches their session. v4 caches SuperAdmin access in `globalPermissions`, which v3 does not read. Requests which reach a v4 server work, and other Administrators are not affected. To avoid it, replace the v3 servers at a quiet time, or use sticky sessions.
+    If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStrategy` over Redis or the
+    database, v3 servers also refuse most requests of a SuperAdmin with a `ForbiddenError`, for up to
+    `sessionCacheTTL` each time a v4 server caches their session. v4 caches SuperAdmin access in
+    `globalPermissions`, which v3 does not read. Requests which reach a v4 server work, and other
+    Administrators are not affected. To avoid it, replace the v3 servers at a quiet time, or use sticky
+    sessions.
 </Callout>
 
 ## After migrating
@@ -217,9 +227,9 @@ You do not need to change:
 ### Entities
 
 - `User.roles` and `Role.channels` are removed. Reading either is a compile error, and loading either through `relations` makes TypeORM throw.
-  - To read the Roles of a User, use [`RoleAssignmentService.resolveUserRoles(ctx, userId)`](/reference/typescript-api/services/role-assignment-service#resolveuserroles).
-  - To find where a Role is granted, query the `RoleAssignment` entity, for example `{ where: { roleId } }`.
-  - Queries that join `user_roles_role` or `role_channels_channel` must join `role_assignment` instead.
+    - To read the Roles of a User, use [`RoleAssignmentService.resolveUserRoles(ctx, userId)`](/reference/typescript-api/services/role-assignment-service#resolveuserroles).
+    - To find where a Role is granted, query the `RoleAssignment` entity, for example `{ where: { roleId } }`.
+    - Queries that join `user_roles_role` or `role_channels_channel` must join `role_assignment` instead.
 - `Role` is no longer `ChannelAware`. `ChannelService.assignToChannels()` and `removeFromChannels()` no longer accept a Role.
 - `Role` has a new `channel` / `channelId`: the owning Channel. `RoleService.create()` sets it to the active Channel. A Role saved directly through a repository without an owner cannot be granted until the next server start, which makes it a shared Role.
 - The new `RoleAssignment` entity has `userId`, `roleId` and `channelId`.
@@ -234,13 +244,13 @@ To grant or revoke a Role on a Channel, use [`RoleAssignmentService.assign()`](/
 + await this.roleAssignmentService.assign(ctx, userId, [{ roleId, channelId }]);
 ```
 
-| v3 | v4 |
-|---|---|
-| `RoleService.getChannelsForRole()` | Query the `RoleAssignment` entity by `roleId`. |
-| `RoleService.assignRoleToChannel()` | `RoleAssignmentService.assign()` |
-| `RoleService.getCustomerRole()` | Removed. There is no Customer role. |
-| `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)` | Takes `(roleId, channelId)` pairs. |
-| `UserService.createApiKeyUser(ctx, identifier, roles)` | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`. |
+| v3                                                           | v4                                                                                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `RoleService.getChannelsForRole()`                           | Query the `RoleAssignment` entity by `roleId`.                                                                                                                                                                                                                                                                                                                                             |
+| `RoleService.assignRoleToChannel()`                          | `RoleAssignmentService.assign()`                                                                                                                                                                                                                                                                                                                                                           |
+| `RoleService.getCustomerRole()`                              | Removed. There is no Customer role.                                                                                                                                                                                                                                                                                                                                                        |
+| `RoleService.assertActiveUserCanGrantRoles(ctx, roleIds)`    | Takes `(roleId, channelId)` pairs.                                                                                                                                                                                                                                                                                                                                                         |
+| `UserService.createApiKeyUser(ctx, identifier, roles)`       | `createApiKeyUser(ctx, identifier)`, then `RoleAssignmentService.assign()`.                                                                                                                                                                                                                                                                                                                |
 | `ExternalAuthenticationService.createAdministratorAndUser()` | Pass `roleAssignments: [{ role, channelId }]` to name the Channel of each grant. The deprecated `roles` grants a Role owned by a non-default Channel on that Channel, and a shared Role on the active Channel, which the client chooses with the `vendure-token` header. A Role is never granted on a Channel where it may not be assigned. In v3 the Roles applied on their own Channels. |
 
 ### Events

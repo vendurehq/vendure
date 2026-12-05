@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     CreateMarketInput,
+    CurrencyCode,
     DeletionResponse,
     DeletionResult,
     LanguageCode,
@@ -14,9 +15,15 @@ import { In } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import {
+    EntityNotFoundError,
+    ForbiddenError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
@@ -206,12 +213,75 @@ export class MarketService {
 
     /**
      * @description
+     * Returns a Market of the Store in the given currency: the Store's default Market if it has the
+     * currency, else the first such Market by id. A Store without one gets a new Market in that
+     * currency, with the settings and countries of its default Market, as a Channel gets one for
+     * each of its currencies.
+     *
+     * A seller Order needs it: it records a Market of the seller's Store, and keeps the currency
+     * the customer paid in.
+     *
+     * @internal
+     */
+    async findOrCreateForCurrency(
+        ctx: RequestContext,
+        storeId: ID,
+        currencyCode: CurrencyCode,
+    ): Promise<Market> {
+        const markets = await this.channelService.getStoreMarkets(ctx, storeId);
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
+        const defaultMarket = markets.find(m => idsAreEqual(m.id, store?.defaultMarketId)) ?? markets[0];
+        const existing =
+            defaultMarket?.currencyCode === currencyCode
+                ? defaultMarket
+                : markets.find(m => m.currencyCode === currencyCode);
+        if (existing) {
+            return existing;
+        }
+        if (!defaultMarket) {
+            throw new InternalServerError('error.entity-with-id-not-found', {
+                entityName: 'Store',
+                id: storeId,
+            });
+        }
+        const taken = new Set(markets.map(m => m.code));
+        let code = `${defaultMarket.code}-${currencyCode.toLowerCase()}`;
+        for (let i = 2; taken.has(code); i++) {
+            code = `${defaultMarket.code}-${currencyCode.toLowerCase()}-${i}`;
+        }
+        const saved = await this.connection.getRepository(ctx, Market).save(
+            new Market({
+                storeId,
+                code,
+                currencyCode,
+                defaultLanguageCode: defaultMarket.defaultLanguageCode,
+                availableLanguageCodes: defaultMarket.availableLanguageCodes,
+                pricesIncludeTax: defaultMarket.pricesIncludeTax,
+                taxCountryCode: defaultMarket.taxCountryCode,
+                defaultTaxZoneId: defaultMarket.defaultTaxZoneId,
+                defaultShippingZoneId: defaultMarket.defaultShippingZoneId,
+                countries: defaultMarket.countries,
+            }),
+        );
+        await this.channelService.syncStoreWithMarkets(ctx, storeId);
+        await this.eventBus.publish(new MarketEvent(ctx, saved, 'created'));
+        Logger.info(`Created the Market "${code}" in the currency ${currencyCode} for a seller Order`);
+        // With its zones and countries, as the context of a request has its Market
+        const created = (await this.channelService.getStoreMarkets(ctx, storeId)).find(m =>
+            idsAreEqual(m.id, saved.id),
+        );
+        return created ?? saved;
+    }
+
+    /**
+     * @description
      * Updates a Market. The settings of a Store's default Market are its Channel's, so they are
      * written with {@link ChannelService}`.update()`, which needs the `UpdateChannel` permission
      * on the Channel. The default Market's code is its Channel's code, and can't be changed here.
      * `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-     * A Market can't move away from a currency in which the Store has Orders, unless another Market
-     * of the Store has it.
+     * A Market with Orders can't change its currency.
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
@@ -274,8 +344,8 @@ export class MarketService {
 
     /**
      * @description
-     * Deletes a Market. A Store's default Market, the default Market of a SalesChannel, and the
-     * last Market of the Store in a currency in which it has Orders can't be deleted.
+     * Deletes a Market. A Store's default Market, the default Market of a SalesChannel, and a
+     * Market with Orders can't be deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const market = await this.getAccessibleOrThrow(ctx, id);
@@ -310,13 +380,10 @@ export class MarketService {
                 }),
             };
         }
-        if (await this.takesCurrencyWithOrders(ctx, market)) {
+        if (await this.hasOrders(ctx, market)) {
             return {
                 result: DeletionResult.NOT_DELETED,
-                message: ctx.translate('error.market-currency-in-use', {
-                    currencyCode: market.currencyCode,
-                    code: market.code,
-                }),
+                message: ctx.translate('message.cannot-delete-market-with-orders', { code: market.code }),
             };
         }
         const deletedMarket = new Market(market);
@@ -328,23 +395,13 @@ export class MarketService {
         return { result: DeletionResult.DELETED };
     }
 
-    /**
-     * Whether the Store would lose the Market's currency without it while it has Orders in that
-     * currency, which then could not be priced again.
-     */
-    private async takesCurrencyWithOrders(ctx: RequestContext, market: Market): Promise<boolean> {
-        const markets = await this.channelService.marketsTakingCurrencyWithOrders(ctx, market.storeId, [
-            market,
-        ]);
-        return markets.length > 0;
+    private async hasOrders(ctx: RequestContext, market: Market): Promise<boolean> {
+        return (await this.channelService.marketsWithOrders(ctx, [market])).length > 0;
     }
 
     private async assertCurrencyRemovable(ctx: RequestContext, market: Market): Promise<void> {
-        if (await this.takesCurrencyWithOrders(ctx, market)) {
-            throw new UserInputError('error.market-currency-in-use', {
-                currencyCode: market.currencyCode,
-                code: market.code,
-            });
+        if (await this.hasOrders(ctx, market)) {
+            throw new UserInputError('error.market-with-orders-currency-change', { code: market.code });
         }
     }
 

@@ -66,6 +66,13 @@ type Mutation {
         customerId: ID
         input: CreateCustomerInput
     ): SetCustomerForDraftOrderResult!
+    """
+    Moves a draft Order to another Market of its Store and prices every line there, in the Market's
+    currency. If some lines can't be bought in the new Market, it returns an
+    `OrderLinesNotPurchasableError` listing them and changes nothing, unless `removeUnpurchasable`
+    is true, which removes them. Since 4.0.0
+    """
+    setDraftOrderMarket(orderId: ID!, marketId: ID!, removeUnpurchasable: Boolean): SetOrderMarketResult!
     "Sets the shipping address for a draft Order"
     setDraftOrderShippingAddress(orderId: ID!, input: CreateAddressInput!): Order!
     "Sets the billing address for a draft Order"

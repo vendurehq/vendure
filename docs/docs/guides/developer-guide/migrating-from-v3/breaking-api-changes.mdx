@@ -192,6 +192,22 @@ A Store sells into Markets, and each Market has one currency, a default language
 - **Changing a Channel's `availableCurrencyCodes`** creates a Market for each new currency and deletes the Market of each removed one. Removing a currency whose Market has Orders, or is the default Market of a SalesChannel, fails with `error.market-currency-in-use`.
 - **The `DefaultSearchPlugin` indexes the prices of the Channel's own Market**, and with `indexCurrencyCode`, those of the first Market in each other currency of the Store.
 
+## Orders belong to a Store, Market and SalesChannel
+
+An Order records the Store, Market and SalesChannel it was placed in, in the new `storeId`, `marketId` and `salesChannelId` columns. Its prices, promotions, shipping and tax are worked out in its own Market, not in the Market of the request.
+
+- **`setOrderMarket(marketCode, removeUnpurchasable)` replaces `setCurrencyCodeForOrder`** in the Shop API. To change the currency of an order, move it to a Market of the Store in that currency. When some lines have no price in the new Market, it returns an `OrderLinesNotPurchasableError` which lists them, and changes nothing. Call it again with `removeUnpurchasable: true` to remove those lines and move the order.
+- **`setDraftOrderMarket(orderId, marketId, removeUnpurchasable)` does the same for a draft order in the Admin API.**
+- **`OrderService.setOrderMarket(ctx, orderId, marketId, options)` replaces `updateOrderCurrency()`.**
+- **An order keeps its Market once it has lines.** An empty Shop API order follows the Market of the request. After its first line, a request in another Market does not move it: call `setOrderMarket`.
+- **Work on an Order in its own Market with `RequestContextService.forOrder(ctx, orderId)`**, or `forOrderMarket(ctx, order)` when you have the Order. Promotion actions and conditions, `ShippingCalculator`s and `OrderItemPriceCalculationStrategy`s are called in the Order's Market. Read `pricesIncludeTax` from `ctx.requireMarket()` in them, not from `ctx.channel`. In a context without a Market, `requireMarket()` throws.
+- **A shipping address must be in a country of the order's Market.** `setOrderShippingAddress` fails with `error.shipping-country-not-in-market` otherwise. A Market with no countries accepts every country. To relax the rule, implement `acceptsShippingCountry(ctx, market, countryCode, order)` in your `MarketResolutionStrategy`.
+- **A Market with Orders can't be deleted, and its currency can't change.** When a Channel's `defaultCurrencyCode` changes, the Orders of the Channel's own Market move to the Market of their old currency, which keeps its settings, so they keep their currency and prices. Removing the old currency from `availableCurrencyCodes` at the same time fails with `error.market-currency-in-use` when the Channel's own Market has Orders.
+- **A Channel whose Store has placed Orders can't be deleted.** `deleteChannel` returns `NOT_DELETED`. Its carts and draft Orders are deleted with it. In v3 the Orders stayed in the default Channel.
+- **A seller Order belongs to its seller's Store**, and to that Store's Market in the currency of the Aggregate Order, which Vendure creates if the Store has none. Its payment methods are still those of the Aggregate Order's Store.
+- **The `ActiveTaxZone` cache key takes the Order's id**, and is per Store and Market.
+- **`migrateOrdersToStores()` fills the columns of existing Orders.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then an Order has no Market and is priced in the Market of the request. See [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers).
+
 ## Job workers and RequestContext
 
 - **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.

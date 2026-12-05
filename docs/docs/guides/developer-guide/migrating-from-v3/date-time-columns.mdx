@@ -1,7 +1,7 @@
 ---
-title: "Date and Time Columns"
-metaTitle: "Vendure v4 Date and Time Columns - Migration Guide"
-metaDescription: "Vendure v4 stores dates as timestamptz on PostgreSQL and pins the MySQL session time zone to UTC. How to convert existing PostgreSQL data, and what plugin authors must check."
+title: 'Date and Time Columns'
+metaTitle: 'Vendure v4 Date and Time Columns - Migration Guide'
+metaDescription: 'Vendure v4 stores dates as timestamptz on PostgreSQL and pins the MySQL session time zone to UTC. How to convert existing PostgreSQL data, and what plugin authors must check.'
 order: 7
 ---
 
@@ -57,32 +57,34 @@ await queryRunner.release();
 
 1. Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
 2. **Delete the generated statements for the date columns.** TypeORM changes a column type by dropping the column and adding it again, which deletes every stored date. For each date column the generated file holds a pair like this, in `up()` and in `down()`:
-   ```ts
-   await queryRunner.query(`ALTER TABLE "order" DROP COLUMN "orderPlacedAt"`);
-   await queryRunner.query(`ALTER TABLE "order" ADD "orderPlacedAt" TIMESTAMP WITH TIME ZONE`);
-   ```
-   Delete every pair that drops and re-adds a column as `TIMESTAMP WITH TIME ZONE` (or as `TIMESTAMP` in `down()`), together with any `DROP INDEX` and `CREATE INDEX` statements for those columns.
+    ```ts
+    await queryRunner.query(`ALTER TABLE "order" DROP COLUMN "orderPlacedAt"`);
+    await queryRunner.query(`ALTER TABLE "order" ADD "orderPlacedAt" TIMESTAMP WITH TIME ZONE`);
+    ```
+    Delete every pair that drops and re-adds a column as `TIMESTAMP WITH TIME ZONE` (or as `TIMESTAMP` in `down()`), together with any `DROP INDEX` and `CREATE INDEX` statements for those columns.
 3. After the generated statements, call [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
-   ```ts
-   import { MigrationInterface, QueryRunner } from 'typeorm';
-   import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core';
 
-   export class V4Upgrade1234567890 implements MigrationInterface {
-       public async up(queryRunner: QueryRunner): Promise<any> {
-           // --- Auto-generated DDL, without the date column pairs ---
-           // ...
+    ```ts
+    import { MigrationInterface, QueryRunner } from 'typeorm';
+    import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core';
 
-           await migrateTimestampColumnsToTimestamptz(queryRunner);
-       }
+    export class V4Upgrade1234567890 implements MigrationInterface {
+        public async up(queryRunner: QueryRunner): Promise<any> {
+            // --- Auto-generated DDL, without the date column pairs ---
+            // ...
 
-       public async down(queryRunner: QueryRunner): Promise<any> {
-           await revertTimestamptzMigration(queryRunner);
+            await migrateTimestampColumnsToTimestamptz(queryRunner);
+        }
 
-           // --- Auto-generated reverse DDL, without the date column pairs ---
-           // ...
-       }
-   }
-   ```
+        public async down(queryRunner: QueryRunner): Promise<any> {
+            await revertTimestamptzMigration(queryRunner);
+
+            // --- Auto-generated reverse DDL, without the date column pairs ---
+            // ...
+        }
+    }
+    ```
+
 4. Run the migration with `npx vendure migrate run`.
 
 Both timezones default to those of the process and the database session that run the migration. That is right when you run it from the same deployment as your server. Otherwise pass them:
@@ -108,7 +110,8 @@ Set `dbConnectionOptions.synchronize` to `false` for the upgrade, and convert th
 TypeORM would synchronize the new column type by dropping and re-adding every date column, which deletes the data. So while any date column has a different type from the one the config asks for, Vendure v4 refuses to start with `synchronize: true`. This also applies if you set `timestampColumnType: 'timestamp'` after converting. See [Rolling back](#rolling-back).
 
 <Callout type="warning">
-Never synchronize a v4 schema with a v3 database outside Vendure, for example with TypeORM's own CLI. TypeORM would drop and re-add every date column.
+    Never synchronize a v4 schema with a v3 database outside Vendure, for example with TypeORM's own CLI.
+    TypeORM would drop and re-add every date column.
 </Callout>
 
 ### Startup check
@@ -171,13 +174,13 @@ Vendure sets the session `time_zone` on every pooled connection, including those
 
 Entities need no change in most cases. On PostgreSQL:
 
-| Column declaration | v4 column type |
-|---|---|
-| `@CreateDateColumn()`, `@UpdateDateColumn()`, `@DeleteDateColumn()` | `timestamptz` |
-| `@Column() placedAt: Date`, `@Column({ type: Date })` | `timestamptz` |
-| `@Column({ type: 'timestamp' })` | `timestamp`, unchanged |
-| `@Column({ type: 'timestamptz' })` | `timestamptz`, unchanged |
-| `@Column({ type: 'date' })` | `date`, unchanged |
+| Column declaration                                                  | v4 column type           |
+| ------------------------------------------------------------------- | ------------------------ |
+| `@CreateDateColumn()`, `@UpdateDateColumn()`, `@DeleteDateColumn()` | `timestamptz`            |
+| `@Column() placedAt: Date`, `@Column({ type: Date })`               | `timestamptz`            |
+| `@Column({ type: 'timestamp' })`                                    | `timestamp`, unchanged   |
+| `@Column({ type: 'timestamptz' })`                                  | `timestamptz`, unchanged |
+| `@Column({ type: 'date' })`                                         | `date`, unchanged        |
 
 Use `type: Date` for new date columns. It works on every database. An explicit `type: 'timestamp'` keeps the v3 behaviour, and an explicit `type: 'timestamptz'` does not work on MySQL or SQLite.
 

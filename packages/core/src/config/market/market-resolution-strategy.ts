@@ -1,8 +1,10 @@
 import { Request } from 'express';
 
 import { ApiType } from '../../api/common/get-api-type';
+import type { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { Market } from '../../entity/market/market.entity';
+import type { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../entity/store/store.entity';
 
@@ -84,4 +86,33 @@ export interface MarketResolutionStrategy extends InjectableStrategy {
      * default Market. Throws an error to reject the request.
      */
     resolveMarket(input: MarketResolutionInput): Market | undefined | Promise<Market | undefined>;
+
+    /**
+     * @description
+     * Whether an Order in the Market may be shipped to the country, which is checked when its
+     * shipping address is set. An address that is refused is not stored, and the request fails
+     * with an error.
+     *
+     * Without this method, the country must be one of the Market's `countries`, and a Market
+     * without countries accepts every country, as {@link DefaultMarketResolutionStrategy} does.
+     * Implement it to relax the rule, for example for a Market which ships worldwide but is picked
+     * by country.
+     *
+     * @since 4.0.0
+     */
+    acceptsShippingCountry?(
+        ctx: RequestContext,
+        market: Market,
+        countryCode: string,
+        order: Order,
+    ): boolean | Promise<boolean>;
+}
+
+/**
+ * Whether the Market sells into the country: it has no countries, or the country is one of them.
+ *
+ * @internal
+ */
+export function marketSellsInto(market: Market, countryCode: string): boolean {
+    return !market.countries?.length || market.countries.some(country => country.code === countryCode);
 }

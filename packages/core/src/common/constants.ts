@@ -113,7 +113,10 @@ export const CacheKey = {
     AllZones: 'AllZones',
     // Keyed by Order too: the Zone can depend on the Order, and a price with no Order must not
     // share the Zone of an Order priced in the same request.
-    ActiveTaxZone: (channelId: ID, orderId?: ID) => `ActiveTaxZone:${channelId}:${orderId ?? ''}`,
+    // By Store and Market: an Order is priced in a copy of the context in its own Market, whose
+    // cache starts empty, so a key of the request's scope is never read for another Market.
+    ActiveTaxZone: (ctx: RequestContext, orderId?: ID) =>
+        `ActiveTaxZone:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     // By Store and Market: the search indexer switches both within one context. A context built
     // by hand from a Channel has no Market, so the Market id may be missing.
     ActiveTaxZone_PPA: (ctx: RequestContext, orderId?: ID) =>

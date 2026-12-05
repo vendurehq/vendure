@@ -310,6 +310,7 @@ union UpdateOrderItemsResult =
     | OrderInterceptorError
     | VariantNotPurchasableError
 
+union SetOrderMarketResult = Order | OrderModificationError | OrderLinesNotPurchasableError
 union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
 union SetOrderShippingMethodResult =
     | Order

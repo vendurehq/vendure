@@ -101,7 +101,7 @@ describe('distributeOrderDiscount()', () => {
             convertEveryPromotionAmount,
             onOrderLevelDiscount: (_: string, placed: number) => reported.push(placed),
         } as unknown as OrderPricingStepDeps;
-        const ctx = { channel: { pricesIncludeTax } } as RequestContext;
+        const ctx = { requireMarket: () => ({ pricesIncludeTax }) } as unknown as RequestContext;
         await distributeOrderDiscount(deps, ctx, new Order({ lines }), discount(amount));
         return {
             shares: lines.map(line =>
@@ -406,7 +406,7 @@ describe('the promotions step and the discounts of a price strategy', () => {
     const promotionItem = adjustment('PROMOTION:1', AdjustmentType.PROMOTION);
     const promotionShare = adjustment('PROMOTION:2', AdjustmentType.DISTRIBUTED_ORDER_PROMOTION);
     const deps = { recalculateTotals: () => undefined } as unknown as OrderPricingStepDeps;
-    const ctx = { channel: { pricesIncludeTax: false } } as RequestContext;
+    const ctx = { requireMarket: () => ({ pricesIncludeTax: false }) } as unknown as RequestContext;
     const orderWithAllFour = () =>
         new Order({
             lines: [new OrderLine({ adjustments: [erpItem, promotionItem, erpShare, promotionShare] })],

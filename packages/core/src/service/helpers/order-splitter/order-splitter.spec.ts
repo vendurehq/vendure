@@ -16,6 +16,12 @@ import { RequestContextService } from '../request-context/request-context.servic
 import { OrderSplitter } from './order-splitter';
 
 describe('OrderSplitter', () => {
+    // A seller Order records a Market of the seller's Store in the Order's currency
+    const sellerMarketService = {
+        findOrCreateForCurrency: async (_ctx: RequestContext, storeId: number, currencyCode: CurrencyCode) =>
+            new Market({ id: storeId, storeId, currencyCode }),
+    } as any;
+
     // #2649 — the chosen ShippingOption must be kept on the seller Orders
     it('copies the chosen ShippingOption onto the ShippingLines of seller Orders', async () => {
         const savedShippingLines: ShippingLine[] = [];
@@ -70,6 +76,7 @@ describe('OrderSplitter', () => {
             channelService,
             { repriceOrder: async () => undefined } as any,
             new RequestContextService(channelService, {} as any, {} as any, {} as any),
+            sellerMarketService,
         );
 
         await splitter.createSellerOrders(createRequestContext({ pricesIncludeTax: false }), {
@@ -133,6 +140,7 @@ describe('OrderSplitter', () => {
                 },
             } as any,
             new RequestContextService(channelService, {} as any, {} as any, {} as any),
+            sellerMarketService,
         );
         const aggregateCtx = createRequestContext({ pricesIncludeTax: false });
 
@@ -221,6 +229,7 @@ describe('OrderSplitter', () => {
                 },
             } as any,
             new RequestContextService(channelService, {} as any, {} as any, {} as any),
+            sellerMarketService,
         );
 
         await splitter.createSellerOrders(createRequestContext({ pricesIncludeTax: false }), {
