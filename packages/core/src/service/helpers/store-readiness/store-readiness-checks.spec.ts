@@ -8,9 +8,9 @@ import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-str
 import { checkFailed } from '../../services/store-readiness.service';
 
 import * as channelTaxCountryModule from './channel-tax-country.check';
-import { checkChannelTaxCountry } from './channel-tax-country.check';
+import { checkChannelTaxCountry, checkMarketTaxCountry } from './channel-tax-country.check';
 import * as defaultZonesModule from './default-zones.check';
-import { checkDefaultZones } from './default-zones.check';
+import { checkDefaultZones, checkMarketDefaultZones } from './default-zones.check';
 import * as paymentMethodsModule from './payment-methods.check';
 import { checkPaymentMethods } from './payment-methods.check';
 import * as pricesModule from './prices.check';
@@ -22,7 +22,7 @@ import { findShippingZones, sampleCountryCode } from './shipping-zones';
 import * as shippingModule from './shipping.check';
 import { checkShipping } from './shipping.check';
 import * as stockLocationsModule from './stock-locations.check';
-import { checkStockLocations } from './stock-locations.check';
+import { checkMarketStockLocations, checkStockLocations } from './stock-locations.check';
 import { ChannelReadinessInput } from './store-readiness-types';
 import * as superadminModule from './superadmin-credentials.check';
 import { checkSuperadminCredentials } from './superadmin-credentials.check';
@@ -70,11 +70,13 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
     const zones = [zone('z1', [country('DE')])];
     const result: ChannelReadinessInput = {
         ctx,
-        callerChannelId: 1,
+        callerStoreId: 1,
         newContext: () => Promise.resolve(freshCtx),
         channel: channel(),
         allZones: zones,
         shippingZones: zones,
+        markets: [],
+        defaultMarketId: 'm-default',
         ...overrides,
     };
     // The context of the check is in the Channel's default Market, which has the Channel's tax settings
@@ -124,7 +126,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(17);
+        expect(codes.length).toBe(20);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -802,7 +804,7 @@ describe('checkShipping', () => {
 
     it("starts the fixes by switching channel when the finding is not about the caller's channel", async () => {
         const [other] = await checkShipping(
-            input({ callerChannelId: 2 }),
+            input({ callerStoreId: 2 }),
             services({ methods: 0, variant: { id: 'v1' } }),
         );
         expect(other.fixes.map(fix => fix.path[0])).toEqual([
@@ -901,5 +903,44 @@ describe('checkSuperadminCredentials', () => {
     it('reports nothing once the password is changed, or when there is no superadmin login', async () => {
         expect(await checkSuperadminCredentials(ctx, deps('hash', false).services)).toEqual([]);
         expect(await checkSuperadminCredentials(ctx, deps(undefined, true).services)).toEqual([]);
+    });
+});
+
+describe('Market checks', () => {
+    function market(id: string, overrides: Record<string, unknown> = {}) {
+        return {
+            id,
+            code: id,
+            pricesIncludeTax: false,
+            taxCountryCode: null,
+            defaultTaxZoneId: 'z1',
+            stockLocations: [],
+            ...overrides,
+        } as any;
+    }
+
+    it('leave the tax settings of the default Market to the Channel checks', () => {
+        const incomplete = { defaultTaxZoneId: null, pricesIncludeTax: true };
+        const markets = [market('m-default', incomplete), market('eu', incomplete)];
+        expect(checkMarketDefaultZones(input({ markets }))).toMatchObject([
+            { code: 'store.market.no-default-tax-zone', severity: 'ERROR', channelId: 1 },
+        ]);
+        const [finding, ...rest] = checkMarketTaxCountry(input({ markets }));
+        expect(finding).toMatchObject({ code: 'store.market.no-tax-country', severity: 'WARNING' });
+        expect(finding.message).toContain('Market "eu"');
+        expect(rest).toEqual([]);
+    });
+
+    it("report a Market whose stock locations are none of the Store's, the default Market too", async () => {
+        const stockLocationService = { getStoreStockLocationIds: () => Promise.resolve([1]) } as any;
+        const markets = [
+            market('all'),
+            market('m-default', { stockLocations: [{ id: 2 }] }),
+            market('overlap', { stockLocations: [{ id: 1 }, { id: 2 }] }),
+        ];
+        const findings = await checkMarketStockLocations(input({ markets }), stockLocationService);
+        expect(findings).toHaveLength(1);
+        expect(findings[0]).toMatchObject({ code: 'store.market.no-stock-location', severity: 'ERROR' });
+        expect(findings[0].message).toContain('Market "m-default"');
     });
 });

@@ -77,6 +77,21 @@ export class OwnerAccessChecker {
 
     /**
      * @description
+     * As {@link OwnerAccessChecker.assertCanEdit}, but allows an entity without an owner, as
+     * {@link OwnerAccessChecker.canEditOrUnmigrated} does.
+     */
+    async assertCanEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<void> {
+        if (!(await this.canEditOrUnmigrated(ctx, entity, permissions))) {
+            throw new ForbiddenError();
+        }
+    }
+
+    /**
+     * @description
      * Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
      * if the context can't read it, and a `ForbiddenError` if it may not edit it.
      */
