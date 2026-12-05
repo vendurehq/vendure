@@ -12,6 +12,7 @@ import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
 
 import { getIdsPricedInStore, pricedInStoreCondition } from './variant-price-rule';
 
@@ -125,9 +126,10 @@ export class ChannelEnabledChecker {
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
      * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
      * global list. So an `ALL` Store sells a global variant without a Listing, at its global price
-     * until the Store sets its own. The row lookups of calls made in the same tick are batched into
-     * one query per entity type, and so are the price lookups and the lookups of the entities
-     * without a row.
+     * until the Store sets its own. A ProductVariant object which the {@link ProductPriceApplicator}
+     * has already priced in the Store needs no price lookup. The row lookups of calls made in the
+     * same tick are batched into one query per entity type, and so are the price lookups and the
+     * lookups of the entities without a row.
      */
     async isEnabled(
         ctx: RequestContext,
@@ -137,7 +139,7 @@ export class ChannelEnabledChecker {
         if (!entity.enabled) {
             return false;
         }
-        if (entityType === ProductVariant && !(await this.hasPriceInStore(ctx, entity.id))) {
+        if (entityType === ProductVariant && !(await this.hasPriceInStore(ctx, entity))) {
             return false;
         }
         const assignment = await this.channelAssignmentService.getAssignment<ProductStore | Listing>(
@@ -214,9 +216,13 @@ export class ChannelEnabledChecker {
         }
     }
 
-    // The checks of one tick are batched into one query. Nothing is cached, so a price added later
-    // in the request is seen.
-    private hasPriceInStore(ctx: RequestContext, variantId: ID): Promise<boolean> {
+    // A variant object priced in the Store already shows that it has a price there. Otherwise the
+    // checks of one tick are batched into one query. Nothing is cached, so a price added later in
+    // the request is seen.
+    private async hasPriceInStore(ctx: RequestContext, variant: { id: ID }): Promise<boolean> {
+        if (carriesCatalogPriceInStore(variant, ctx.storeId)) {
+            return true;
+        }
         return this.requestContextCache
             .get(
                 ctx,
@@ -230,7 +236,7 @@ export class ChannelEnabledChecker {
                         { cache: false },
                     ),
             )
-            .load(variantId);
+            .load(variant.id);
     }
 
     /**

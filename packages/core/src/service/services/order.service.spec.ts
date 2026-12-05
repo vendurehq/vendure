@@ -70,6 +70,7 @@ describe('OrderService pricing reasons', () => {
             applyChangesToShippingLines: async () => undefined,
             getOrderOrThrow: async () => createOrder(),
             findOne: async () => createOrder(),
+            findOneWithPricedLines: async () => createOrder(),
         });
         return { service, runs };
     }

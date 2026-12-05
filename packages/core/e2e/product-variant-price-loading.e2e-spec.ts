@@ -289,8 +289,10 @@ describe('ProductVariant price loading', () => {
         const { adminListQueryLimit } = apiOptions;
         try {
             Object.assign(apiOptions, { adminListQueryLimit: 2 });
-            const { product } = await adminClient.query(getProductWithVariantsDocument, { id: 'T_1' });
-            expect(product?.variants.map(v => v.id)).toEqual(['T_1', 'T_2']);
+            const { product: limited } = await adminClient.query(getProductWithVariantsDocument, {
+                id: 'T_1',
+            });
+            expect(limited?.variants.map(v => v.id)).toEqual(['T_1', 'T_2']);
         } finally {
             Object.assign(apiOptions, { adminListQueryLimit });
         }
@@ -344,6 +346,54 @@ describe('ProductVariant price loading', () => {
         expect(secondChannelProduct?.variants.map(v => v.priceWithTax)).toEqual(
             product.variants.map(v => expectedSecondChannelPrice(v.priceWithTax)),
         );
+    });
+
+    it('addItemToOrder resolves each catalog price once, with no other price query', async () => {
+        const [variant, other] = product.variants;
+        const resolver = server.app.get(PriceListResolver);
+        const resolveCatalog = vi.spyOn(resolver, 'resolveCatalogPrices');
+        const resolveBuyer = vi.spyOn(resolver, 'resolveBuyerPrices');
+        const logQuery = vi.spyOn(server.app.get(TransactionalConnection).rawConnection.logger, 'logQuery');
+        const priceQueries = () =>
+            logQuery.mock.calls.filter(([query]) => String(query).includes('price_list_entry')).length;
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await shopClient.asAnonymousUser();
+
+        // A new line in a new Order: only the added variant is priced
+        const first = await shopClient.query(addItemToOrderDocument, {
+            productVariantId: variant.id,
+            quantity: 1,
+        });
+        orderGuard.assertSuccess(first.addItemToOrder);
+        expect(resolveCatalog).toHaveBeenCalledTimes(1);
+        expect(resolveCatalog.mock.calls[0][1]).toHaveLength(1);
+        expect(resolveBuyer).not.toHaveBeenCalled();
+        expect(priceQueries()).toBe(1);
+
+        // A second line: the Order's lines in one query, then the added variant
+        resolveCatalog.mockClear();
+        logQuery.mockClear();
+        const second = await shopClient.query(addItemToOrderDocument, {
+            productVariantId: other.id,
+            quantity: 1,
+        });
+        orderGuard.assertSuccess(second.addItemToOrder);
+        expect(resolveCatalog).toHaveBeenCalledTimes(2);
+        expect(resolveBuyer).not.toHaveBeenCalled();
+        expect(priceQueries()).toBe(2);
+
+        // More of a line in the Order: its variant carries its price, and the new quantity needs a
+        // buyer price
+        resolveCatalog.mockClear();
+        logQuery.mockClear();
+        const third = await shopClient.query(addItemToOrderDocument, {
+            productVariantId: variant.id,
+            quantity: 1,
+        });
+        orderGuard.assertSuccess(third.addItemToOrder);
+        expect(resolveCatalog).toHaveBeenCalledTimes(1);
+        expect(resolveBuyer).toHaveBeenCalledTimes(1);
+        expect(priceQueries()).toBe(2);
     });
 
     it('an order line is priced in the Channel of its order', async () => {

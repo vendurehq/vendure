@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
-import { Brackets, In, IsNull } from 'typeorm';
+import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
@@ -15,7 +15,11 @@ import { CustomFieldRelationService } from '../custom-field-relation/custom-fiel
 import { newGlobalDefaultPriceList } from '../store-mirror/base-price-lists';
 import { isWriteConflict } from '../store-mirror/store-mirror';
 
-import { globalDefaultPriceListCode, isGlobalDefaultPriceList } from './global-default-price-list';
+import {
+    GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
+    globalDefaultPriceListCode,
+    isGlobalDefaultPriceList,
+} from './global-default-price-list';
 
 /**
  * @description
@@ -162,21 +166,26 @@ export class BasePriceService {
             .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE })
             .andWhere('list.ownerSellerId IS NULL');
         if (ctx.isGlobal) {
-            // A global Product's prices are the global default lists', a Store Product's its owner's
-            qb.innerJoin('entry.productVariant', 'variant')
+            // The candidate lists first, so that the entries are read from these lists only, rather
+            // than from the base list of every Store which prices the variants
+            const owners = qb
+                .subQuery()
+                .select('ownerProduct.ownerStoreId')
+                .from(ProductVariant, 'ownerVariant')
+                .innerJoin('ownerVariant.product', 'ownerProduct')
+                .where('ownerVariant.id IN (:...productVariantIds)')
+                .getQuery();
+            const candidateLists = qb
+                .subQuery()
+                .select('candidate.id')
+                .from(PriceList, 'candidate')
+                .where('candidate.ownerSellerId IS NULL')
+                .andWhere(baseListCondition(qb, 'candidate', `IN ${owners}`))
+                .getQuery();
+            qb.andWhere(`entry.priceListId IN ${candidateLists}`)
+                .innerJoin('entry.productVariant', 'variant')
                 .innerJoin('variant.product', 'product')
-                .andWhere(
-                    new Brackets(where =>
-                        where
-                            .where(
-                                'list.ownerStoreId IS NULL AND list.isBase = :no AND list.code LIKE :defaultCode',
-                                { no: false, defaultCode: 'default-%' },
-                            )
-                            .orWhere('list.isBase = :yes AND list.ownerStoreId = product.ownerStoreId', {
-                                yes: true,
-                            }),
-                    ),
-                );
+                .andWhere(baseListCondition(qb, 'list', '= product.ownerStoreId'));
         } else {
             qb.andWhere('list.isBase = :yes AND list.ownerStoreId = :storeId', {
                 yes: true,
@@ -185,6 +194,7 @@ export class BasePriceService {
         }
         const entries = await qb.orderBy('entry.id', 'ASC').getMany();
         for (const entry of entries) {
+            // The query matches the global default lists by their code prefix, this by the whole code
             if (entry.priceList.ownerStoreId == null && !isGlobalDefaultPriceList(entry.priceList)) {
                 continue;
             }
@@ -289,4 +299,22 @@ export class BasePriceService {
             return raced;
         }
     }
+}
+
+/**
+ * Adds the parameters of an SQL condition to the query, and returns the condition: that the
+ * {@link PriceList} at `alias` is one that holds base prices in a global context, by the owner rule
+ * of {@link BasePriceService}. That is a global default list, or the base list of the Store which
+ * owns the variant's Product, where `ownerStore` completes the comparison with that Store, such as
+ * `= product.ownerStoreId`.
+ */
+function baseListCondition(qb: SelectQueryBuilder<ObjectLiteral>, alias: string, ownerStore: string): string {
+    qb.setParameter('baseListIsBase', true);
+    qb.setParameter('baseListIsNotBase', false);
+    qb.setParameter('baseListDefaultCode', `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`);
+    return (
+        `((${alias}.ownerStoreId IS NULL AND ${alias}.isBase = :baseListIsNotBase AND ` +
+        `${alias}.code LIKE :baseListDefaultCode) OR ` +
+        `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerStoreId ${ownerStore}))`
+    );
 }
