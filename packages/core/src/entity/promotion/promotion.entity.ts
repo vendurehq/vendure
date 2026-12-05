@@ -1,11 +1,11 @@
 import { Adjustment, AdjustmentType, ConfigurableOperation } from '@vendure/common/lib/generated-types';
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { roundMoney } from '../../common/round-money';
 import { AdjustmentSource } from '../../common/types/adjustment-source';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -26,7 +26,10 @@ import { Channel } from '../channel/channel.entity';
 import { CustomPromotionFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { Store } from '../store/store.entity';
 
 import { PromotionTranslation } from './promotion-translation.entity';
 
@@ -61,12 +64,15 @@ export type PromotionTestResult = boolean | PromotionState;
  * Each assigned {@link PromotionCondition} is checked against the Order, and if they all return `true`,
  * then each assign {@link PromotionItemAction} / {@link PromotionLineAction} / {@link PromotionOrderAction} / {@link PromotionShippingAction} is applied to the Order.
  *
+ * A Promotion is owned by a Store or a Seller, never globally.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class Promotion
     extends AdjustmentSource
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable
+    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
 {
     type = AdjustmentType.PROMOTION;
     private readonly allConditions: { [code: string]: PromotionCondition } = {};
@@ -92,6 +98,11 @@ export class Promotion
         this.allConditions = conditions.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
         this.allActions = actions.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;

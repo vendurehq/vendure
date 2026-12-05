@@ -84,3 +84,11 @@ export const createFixtureCustomerPoolDocument = graphql(`
         }
     }
 `);
+
+export const assignFixtureShippingMethodsDocument = graphql(`
+    mutation AssignFixtureShippingMethods($input: AssignShippingMethodsToChannelInput!) {
+        assignShippingMethodsToChannel(input: $input) {
+            id
+        }
+    }
+`);
