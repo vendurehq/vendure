@@ -77,6 +77,7 @@ import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
 import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
+import { ListingService } from './listing.service';
 import { RoleService } from './role.service';
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 import { StockMovementService } from './stock-movement.service';
@@ -181,6 +182,7 @@ export class ProductVariantService {
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
         private basePriceService: BasePriceService,
+        private listingService: ListingService,
     ) {}
 
     async findAll(
@@ -1040,6 +1042,10 @@ export class ProductVariantService {
      * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
      * * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
      *
+     * With the `sellerId` option, the status is that of the {@link Seller}'s offer: it is listed by the
+     * Seller's approved {@link Listing} in the Store, and its stock is in the Seller's own
+     * StockLocations. Without it, it is the shop's own offer.
+     *
      * The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
      * and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
      * pricing data, so a line with OrderLine custom fields can still get a price in the cart.
@@ -1049,20 +1055,25 @@ export class ProductVariantService {
     async getPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
-        options: { buyer?: Buyer } = {},
+        options: { buyer?: Buyer; sellerId?: ID | null } = {},
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        const sellerId = options.sellerId ?? null;
         if (options.buyer) {
-            return this.findPurchasableStatus(ctx, variant, options.buyer);
+            return this.findPurchasableStatus(ctx, variant, options.buyer, sellerId);
         }
-        // Once for each variant and request, for the default buyer
-        return this.requestCache.get(ctx, `ProductVariantService.purchasable(${variant.id})`, () =>
-            this.findPurchasableStatus(
-                ctx,
-                variant,
-                ctx.apiType === 'shop'
-                    ? this.buyerIdentityService.forActiveUser(ctx)
-                    : this.buyerIdentityService.forCustomer(ctx, undefined),
-            ),
+        // Once for each variant, offer and request, for the default buyer
+        return this.requestCache.get(
+            ctx,
+            `ProductVariantService.purchasable(${variant.id}:${String(sellerId)})`,
+            () =>
+                this.findPurchasableStatus(
+                    ctx,
+                    variant,
+                    ctx.apiType === 'shop'
+                        ? this.buyerIdentityService.forActiveUser(ctx)
+                        : this.buyerIdentityService.forCustomer(ctx, undefined),
+                    sellerId,
+                ),
         );
     }
 
@@ -1070,15 +1081,26 @@ export class ProductVariantService {
         ctx: RequestContext,
         variant: ProductVariant,
         buyer: Buyer,
+        sellerId: ID | null,
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
-        if (!(await this.isAvailableInActiveChannel(ctx, variant))) {
+        // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
+        const listed =
+            sellerId == null
+                ? await this.isAvailableInActiveChannel(ctx, variant)
+                : await this.listingService.isSellerOfferListed(ctx, {
+                      productVariantId: variant.id,
+                      storeId: ctx.storeId,
+                      sellerId,
+                  });
+        if (!listed) {
             return notPurchasable('NOT_LISTED');
         }
         const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
         if (gateReason) {
             return notPurchasable(gateReason);
         }
+        // TODO(v4-channels P6-2): a Seller's offer is priced as the shop's offer until offers are priced from the Seller's own lists.
         const buyerPrice = await this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer });
         if (!buyerPrice) {
             // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
@@ -1088,7 +1110,7 @@ export class ProductVariantService {
         }
         // StockLevelService.getAvailableStock() reads through its stock level DataLoader, so the
         // variants of the same tick load their stock levels in one query
-        if ((await this.getSaleableStockLevel(ctx, variant)) <= 0) {
+        if ((await this.getSaleableStockLevel(ctx, variant, { sellerId })) <= 0) {
             return notPurchasable('OUT_OF_STOCK');
         }
         return { isPurchasable: true };
