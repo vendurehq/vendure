@@ -44,6 +44,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { DEFAULT_REFUND_DESTINATION_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
+import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, In, IsNull, Not } from 'typeorm';
 import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 
@@ -51,7 +52,12 @@ import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { LocalizedStringArray } from '../../common/configurable-operation';
-import { CacheKey, DEFAULT_LANGUAGE_CODE, TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import {
+    CacheKey,
+    DEFAULT_LANGUAGE_CODE,
+    TRANSACTION_MANAGER_KEY,
+    UNPURCHASABLE_LINES_TRANSITION_MESSAGE,
+} from '../../common/constants';
 import {
     ErrorResultUnion,
     GraphQLErrorResult,
@@ -61,6 +67,7 @@ import {
 import {
     EntityNotFoundError,
     InternalServerError,
+    NotPurchasableReason,
     UnpurchasableVariantError,
     UserInputError,
 } from '../../common/error/errors';
@@ -180,6 +187,7 @@ import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations'
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
+import { BuyerIdentityService } from './buyer-identity.service';
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
@@ -309,6 +317,7 @@ export class OrderService implements OnApplicationBootstrap {
         private stockLevelService: StockLevelService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
+        private buyerIdentityService: BuyerIdentityService,
     ) {}
 
     /** @internal */
@@ -611,12 +620,10 @@ export class OrderService implements OnApplicationBootstrap {
             const activeOrder = await this.connection
                 .getRepository(ctx, Order)
                 .createQueryBuilder('order')
-                .innerJoinAndSelect('order.channels', 'channel', 'channel.id = :channelId', {
-                    channelId: ctx.storeId,
-                })
                 .leftJoinAndSelect('order.customer', 'customer')
                 .leftJoinAndSelect('order.shippingLines', 'shippingLines')
                 .where('order.active = :active', { active: true })
+                .andWhere('order.storeId = :storeId', { storeId: ctx.store.id })
                 .andWhere('order.customer.id = :customerId', { customerId: customer.id })
                 .orderBy('order.createdAt', 'DESC')
                 .getOne();
@@ -877,6 +884,90 @@ export class OrderService implements OnApplicationBootstrap {
         }
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
+    }
+
+    /**
+     * @description
+     * Checks each line of the Order against every gate that decides whether its ProductVariant can be
+     * bought, as `ProductVariantService.getPurchasableStatus()` does: the listing in the Store, the
+     * Market and SalesChannel, a price for the buyer, and stock. The check runs in the Store, Market
+     * and SalesChannel the Order records, for the Customer of the Order.
+     *
+     * A line that fails stays in the Order with its price, and its `notPurchasableReason` records
+     * why. A line that passes has its reason cleared. Nothing is removed. The lines that the
+     * {@link OrderPricingStrategy} owns are not checked. Returns the lines that fail.
+     *
+     * Vendure checks the lines when the customer logs in and their Orders merge, when an active
+     * Order moves to another SalesChannel of its Store, and on the transition from `AddingItems` to
+     * `ArrangingPayment`, which returns an `OrderLinesNotPurchasableError` while a line fails.
+     *
+     * @since 4.0.0
+     */
+    async checkOrderLines(ctx: RequestContext, order: Order): Promise<OrderLine[]> {
+        const lines = order.lines ?? (await this.getOrderOrThrow(ctx, order.id)).lines;
+        const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
+        const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
+        const linesToCheck = lines.filter(line => line.quantity > 0 && line.pricingKey == null);
+        // A variant that is deleted or not in the Order's Store is not found, and is NOT_LISTED
+        const variants = await this.connection.findByIdsInChannel(
+            orderCtx,
+            ProductVariant,
+            unique(linesToCheck.map(line => line.productVariantId)),
+            orderCtx.storeId,
+            { relations: ['product', 'taxCategory'], where: { deletedAt: IsNull() } },
+        );
+        const failing: OrderLine[] = [];
+        for (const line of lines) {
+            let reason: NotPurchasableReason | null = null;
+            if (linesToCheck.includes(line)) {
+                const variant = variants.find(v => idsAreEqual(v.id, line.productVariantId));
+                reason = variant
+                    ? ((await this.productVariantService.getPurchasableStatus(orderCtx, variant, { buyer }))
+                          .reason ?? null)
+                    : 'NOT_LISTED';
+            }
+            if ((line.notPurchasableReason ?? null) !== reason) {
+                await this.connection
+                    .getRepository(ctx, OrderLine)
+                    .update(line.id, { notPurchasableReason: reason });
+                line.notPurchasableReason = reason;
+            }
+            if (reason) {
+                failing.push(line);
+            }
+        }
+        return failing;
+    }
+
+    /**
+     * @description
+     * An active Order follows the customer across the SalesChannels of its Store. When a Shop API
+     * request comes through another SalesChannel of the Order's Store, the Order records that
+     * SalesChannel, and its lines are checked there with `checkOrderLines()`. The Order keeps its
+     * Market. An Order that is not in the `AddingItems` state, or that belongs to another Store, is
+     * returned as it is.
+     *
+     * @since 4.0.0
+     */
+    async followRequestSalesChannel(ctx: RequestContext, order: Order): Promise<Order> {
+        const salesChannel = ctx.salesChannel;
+        if (
+            ctx.apiType !== 'shop' ||
+            !salesChannel ||
+            !order.active ||
+            order.state !== 'AddingItems' ||
+            idsAreEqual(order.salesChannelId, salesChannel.id) ||
+            order.storeId == null ||
+            !idsAreEqual(order.storeId, salesChannel.storeId)
+        ) {
+            return order;
+        }
+        // TODO(v4-channels P6-6): provisional: the Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
+        await this.connection.getRepository(ctx, Order).update(order.id, { salesChannelId: salesChannel.id });
+        order.salesChannelId = salesChannel.id;
+        order.salesChannel = salesChannel;
+        await this.checkOrderLines(ctx, order);
+        return order;
     }
 
     /**
@@ -1207,6 +1298,23 @@ export class OrderService implements OnApplicationBootstrap {
         return new VariantNotPurchasableError({
             productVariantId: String(error.productVariantId),
             reason: toApiNotPurchasableReason(ctx, error.reason),
+        });
+    }
+
+    /**
+     * The ErrorResult for lines of the Order that cannot be bought, each with the reason of its last
+     * check in the API of the context.
+     */
+    private toOrderLinesNotPurchasableError(
+        ctx: RequestContext,
+        lines: OrderLine[],
+    ): OrderLinesNotPurchasableError {
+        return new OrderLinesNotPurchasableError({
+            lines: lines.map(line => ({
+                orderLineId: line.id,
+                productVariantId: line.productVariantId,
+                reason: toApiNotPurchasableReason(ctx, line.notPurchasableReason ?? 'NOT_LISTED'),
+            })),
         });
     }
 
@@ -1823,7 +1931,7 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         orderId: ID,
         state: OrderState,
-    ): Promise<Order | OrderStateTransitionError> {
+    ): Promise<Order | OrderStateTransitionError | OrderLinesNotPurchasableError> {
         // Wrapped in withTransaction so that the in-memory state mutation, the
         // first save, the onTransitionEnd hooks (which themselves perform DB
         // writes — stock allocations, history entries, OrderPlacedStrategy
@@ -1841,6 +1949,13 @@ export class OrderService implements OnApplicationBootstrap {
                 const result = await this.orderStateMachine.transition(txCtx, order, state);
                 finalize = result.finalize;
             } catch (e: any) {
+                if (e.message === UNPURCHASABLE_LINES_TRANSITION_MESSAGE) {
+                    // The OrderProcess has checked the lines, and each failing line has its reason
+                    return this.toOrderLinesNotPurchasableError(
+                        txCtx,
+                        order.lines.filter(line => line.notPurchasableReason != null),
+                    );
+                }
                 const transitionError = txCtx.translate(e.message, { fromState, toState: state });
                 return new OrderStateTransitionError({ transitionError, fromState, toState: state });
             }
@@ -3039,20 +3154,34 @@ export class OrderService implements OnApplicationBootstrap {
                 }
                 if (order && linesToInsert) {
                     const orderId = order.id;
-                    for (const line of linesToInsert) {
-                        // A guest line that has no price for the Customer, or none in the currency
-                        // of the Order, is not merged, nor is one which the Market or SalesChannel
-                        // of the request hides (MARKET_EXCLUDED, NOT_IN_SALES_CHANNEL). A variant
-                        // that is no longer listed fails the merge, which then keeps the Customer's
-                        // Order as it was.
+                    for (const { guestOrderLineId, ...line } of linesToInsert) {
                         const result = await this.addItemsToOrder(txCtx, orderId, [line]);
                         const notPurchasable = result.errorResults.some(
                             e => e instanceof VariantNotPurchasableError,
                         );
                         if (notPurchasable && (await this.isNotListed(txCtx, line.productVariantId))) {
+                            // A variant that is no longer listed fails the merge, which then keeps
+                            // the Customer's Order as it was
                             throw new EntityNotFoundError('ProductVariant', line.productVariantId);
                         }
                         order = result.order;
+                        const outOfStock = result.errorResults.some(
+                            e => e instanceof InsufficientStockError && e.quantityAvailable === 0,
+                        );
+                        const guestLine = freshGuestOrder?.lines.find(l =>
+                            idsAreEqual(l.id, guestOrderLineId),
+                        );
+                        if ((notPurchasable || outOfStock) && freshGuestOrder && guestLine) {
+                            // A guest line which the Customer can't buy, for example one with no
+                            // price for the Customer or one which the Market or SalesChannel hides,
+                            // is kept, and the check of the lines below gives its reason
+                            order = await this.keepUnpurchasableGuestLine(
+                                txCtx,
+                                order,
+                                { line: guestLine, currencyCode: freshGuestOrder.currencyCode },
+                                line,
+                            );
+                        }
                     }
                 }
                 if (order && linesToModify) {
@@ -3084,6 +3213,10 @@ export class OrderService implements OnApplicationBootstrap {
                         order = await this.applyPriceAdjustmentsForNewCustomer(txCtx, order);
                     }
                 }
+                if (order?.active) {
+                    // The lines are checked for the Customer: the guest's lines are now theirs
+                    await this.checkOrderLines(txCtx, order);
+                }
                 return order;
             });
         } catch (e: unknown) {
@@ -3098,6 +3231,41 @@ export class OrderService implements OnApplicationBootstrap {
             Logger.error(`Failed to merge orders: ${error.message}`, undefined, error.stack);
             return existingOrder;
         }
+    }
+
+    /**
+     * Adds a guest's line which can't be bought to the Customer's Order as it is, with the guest's
+     * price, rather than dropping it when the Orders merge. The line keeps that price while the
+     * Customer has none, as a line already in an Order does, and the check of the Order's lines
+     * gives its reason. A line in another currency can't keep its price, so it is not added.
+     */
+    private async keepUnpurchasableGuestLine(
+        ctx: RequestContext,
+        order: Order,
+        guest: { line: OrderLine; currencyCode: string },
+        line: { productVariantId: ID; quantity: number; customFields?: any },
+    ): Promise<Order> {
+        const fullOrder = await this.getOrderOrThrow(ctx, order.id);
+        // TODO(v4-channels P6-6): provisional: a guest line in another currency is dropped, since its price can't carry over; decide whether to keep it unpriced.
+        if (guest.currencyCode !== fullOrder.currencyCode) {
+            return order;
+        }
+        const guestLine = guest.line;
+        const orderLine = await this.orderModifier.getOrCreateOrderLine(
+            ctx,
+            fullOrder,
+            line.productVariantId,
+            line.customFields,
+        );
+        if (orderLine.quantity > 0) {
+            // The Customer already has the line, which keeps its own price
+            return order;
+        }
+        orderLine.listPrice = guestLine.listPrice;
+        orderLine.listPriceIncludesTax = guestLine.listPriceIncludesTax;
+        orderLine.initialListPrice = guestLine.initialListPrice ?? guestLine.listPrice;
+        await this.orderModifier.updateOrderLineQuantity(ctx, orderLine, line.quantity, fullOrder);
+        return this.repriceOrder(ctx, fullOrder, { reason: 'cart', changedLines: [orderLine] });
     }
 
     /**
@@ -3141,9 +3309,9 @@ export class OrderService implements OnApplicationBootstrap {
      * See {@link TransactionalConnection.lockRow}.
      */
     private async lockOrders(ctx: RequestContext, orderIds: ID[]): Promise<void> {
-        const unique = [...new Map(orderIds.map(id => [String(id), id])).values()];
-        unique.sort(compareIdsForLockOrder);
-        for (const id of unique) {
+        const uniqueIds = [...new Map(orderIds.map(id => [String(id), id])).values()];
+        uniqueIds.sort(compareIdsForLockOrder);
+        for (const id of uniqueIds) {
             await this.connection.lockRow(ctx, Order, id, READ_COMMITTED_LOCK);
         }
     }

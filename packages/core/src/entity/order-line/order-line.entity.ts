@@ -4,6 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import type { NotPurchasableReason } from '../../common/error/errors';
 import { PricedAdjustment, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     isQuotedLine,
@@ -199,6 +200,18 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+
+    /**
+     * @description
+     * Why the line can't be bought, as found by the last check of the Order's lines, or `null` when
+     * it can. Vendure checks the lines when the customer logs in and their Orders merge, when an
+     * active Order moves to another SalesChannel of its Store, and on the transition to
+     * `ArrangingPayment`, which a line with a reason blocks. See `OrderService.checkOrderLines()`.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
 
     // The stored prices. The OrderPricingStrategy sets them and nothing derives them on read.
 

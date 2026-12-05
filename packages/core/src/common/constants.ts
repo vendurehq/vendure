@@ -149,3 +149,13 @@ export const CacheKey = {
  * @since 4.0.0
  */
 export const PUBLIC_BUYER_TARGET_TYPE = 'public';
+
+/**
+ * The message with which the default OrderProcess refuses the transition to ArrangingPayment while
+ * a line can't be bought. OrderService.transitionToState() returns an OrderLinesNotPurchasableError
+ * for it, listing those lines.
+ *
+ * @internal
+ */
+export const UNPURCHASABLE_LINES_TRANSITION_MESSAGE =
+    'message.cannot-transition-to-payment-with-unpurchasable-lines';

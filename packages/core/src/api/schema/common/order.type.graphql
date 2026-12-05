@@ -256,6 +256,13 @@ type OrderLine implements Node {
     taxLines: [TaxLine!]!
     order: Order!
     fulfillmentLines: [FulfillmentLine!]
+    """
+    Why the line can't be bought, as found by the last check of the Order's lines, or null when it
+    can. The lines are checked when the customer logs in, when the Order moves to another
+    SalesChannel, and on the transition to ArrangingPayment, which a line with a reason blocks with an
+    `OrderLinesNotPurchasableError`. The line stays in the Order until it is removed. Since 4.0.0
+    """
+    notPurchasableReason: NotPurchasableReason
 }
 
 type Payment implements Node {
