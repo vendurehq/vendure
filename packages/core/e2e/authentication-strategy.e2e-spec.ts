@@ -8,12 +8,15 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
+    ChannelService,
     Customer,
-    CustomerChannelAssignmentStrategy,
+    CustomerStoreLinkService,
+    CustomerStoreLinkStrategy,
     ExternalAuthenticationMethod,
     mergeConfig,
     NativeAuthenticationMethod,
     NativeAuthenticationStrategy,
+    RequestContextService,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -87,16 +90,16 @@ const customerGuard: ErrorResultGuard<CustomerFragmentType> = createErrorResultG
 // Custom authentication strategies add their own keys to the AuthenticationInput at runtime.
 const authInput = (input: Record<string, unknown>) => input as AuthenticationInput;
 
-class TestCustomerChannelAssignmentStrategy implements CustomerChannelAssignmentStrategy {
+class TestCustomerStoreLinkStrategy implements CustomerStoreLinkStrategy {
     canAssign = true;
 
-    canAssignCustomerToChannel() {
+    canLinkCustomerToStore() {
         return this.canAssign;
     }
 }
 
 describe('AuthenticationStrategy', () => {
-    const customerChannelAssignmentStrategy = new TestCustomerChannelAssignmentStrategy();
+    const customerStoreLinkStrategy = new TestCustomerStoreLinkStrategy();
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             authOptions: {
@@ -108,7 +111,7 @@ describe('AuthenticationStrategy', () => {
                     new TestSSOStrategyShopChannelScoped(),
                     new TestUnverifiedEmailStrategy(),
                 ],
-                customerChannelAssignmentStrategy,
+                customerStoreLinkStrategy,
                 adminAuthenticationStrategy: [
                     new NativeAuthenticationStrategy(),
                     new TestSSOStrategyAdmin(),
@@ -787,11 +790,20 @@ describe('AuthenticationStrategy', () => {
                 return authenticate;
             }
 
+            /** The Customers with the email address which are linked to the Channel's Store. */
             async function getCustomerIdsInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(channelToken);
-                const customers = await getCustomersByEmail(emailAddress);
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                return customers.map(c => c.id);
+                const customers = await getCustomersByEmail(emailAddress);
+                const channel = await server.app.get(ChannelService).getChannelFromToken(channelToken);
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                const linkService = server.app.get(CustomerStoreLinkService);
+                const linked: string[] = [];
+                for (const c of customers) {
+                    if (await linkService.isLinked(ctx, c.id.replace('T_', ''), channel.id)) {
+                        linked.push(c.id);
+                    }
+                }
+                return linked;
             }
 
             it('links a Customer of another Channel and assigns it to the current Channel', async () => {
@@ -824,13 +836,13 @@ describe('AuthenticationStrategy', () => {
                 }
             });
 
-            it('does not assign a linked Customer when the CustomerChannelAssignmentStrategy declines', async () => {
+            it('does not assign a linked Customer when the CustomerStoreLinkStrategy declines', async () => {
                 const strategy = 'test_sso_strategy_shop_channel_scoped';
                 const customer = await createCustomerInChannel(
                     THIRD_CHANNEL_TOKEN,
                     'Gated.Channel@test-domain.com',
                 );
-                customerChannelAssignmentStrategy.canAssign = false;
+                customerStoreLinkStrategy.canAssign = false;
                 try {
                     const first = await authenticateInSecondChannel(
                         'gated.channel@test-domain.com',
@@ -845,7 +857,7 @@ describe('AuthenticationStrategy', () => {
                     expect(first.id).toBe(customer.user?.id);
                     expect(second.id).toBe(customer.user?.id);
                 } finally {
-                    customerChannelAssignmentStrategy.canAssign = true;
+                    customerStoreLinkStrategy.canAssign = true;
                 }
                 expect(
                     await getCustomerIdsInChannel(SECOND_CHANNEL_TOKEN, 'gated.channel@test-domain.com'),

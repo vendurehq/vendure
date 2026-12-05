@@ -5706,6 +5706,8 @@ export enum Permission {
   ReadOrder = 'ReadOrder',
   /** Grants permission to read PaymentMethod */
   ReadPaymentMethod = 'ReadPaymentMethod',
+  /** Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store */
+  ReadPoolCustomers = 'ReadPoolCustomers',
   /** Grants permission to read PriceList */
   ReadPriceList = 'ReadPriceList',
   /** Grants permission to read Product */
@@ -5772,6 +5774,8 @@ export enum Permission {
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
   UpdatePaymentMethod = 'UpdatePaymentMethod',
+  /** Grants permission to change the email address of a Customer who is also linked to another Store of the pool */
+  UpdatePoolCustomers = 'UpdatePoolCustomers',
   /** Grants permission to update PriceList */
   UpdatePriceList = 'UpdatePriceList',
   /** Grants permission to update Product */

@@ -15,6 +15,13 @@ export {
     CustomerSplit,
     migrateCustomersToPools,
 } from './v4_0_customer_pools';
+export {
+    CustomerStoreLinksMigrationOptions,
+    CustomerStoreLinksMigrationResult,
+    LegacyCustomerChannelTableRemovalResult,
+    migrateCustomerStoreLinks,
+    removeLegacyCustomerChannelTable,
+} from './v4_0_customer_store_links';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export {
     OrderPricingBackfillOptions,

@@ -35,7 +35,7 @@ import { AuthenticatedSession } from '../../entity/session/authenticated-session
 import { Session } from '../../entity/session/session.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
+import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { RoleEvent } from '../../event-bus/events/role-event';
 import { JobQueue } from '../../job-queue/job-queue';
@@ -88,16 +88,12 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .subscribe(() => {
                 void this.withTimeout(this.sessionCacheStrategy.clear());
             });
-        // A Customer holds Authenticated on the Channels it is a member of, so leaving a Channel
-        // removes a permission. Channel membership is a join table, which the entity subscriber
-        // below does not observe, so the Customer's cached sessions are evicted here.
-        // TODO(v4-channels P5-2): Customer is pool-scoped, not StoreAware; the Customer-Store link's event replaces this.
-        this.eventBus
-            .ofType(ChangeChannelEvent)
-            .pipe(filter(event => event.type === 'removed' && event.entityType === Customer))
-            .subscribe(event => {
-                void this.clearSessionCacheForCustomer(event.entity.id);
-            });
+        // A Customer holds Authenticated in the Stores it is linked to, so a link adds or removes a
+        // permission. The entity subscriber below does not observe links, so the Customer's cached
+        // sessions are evicted here.
+        this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
+            void this.clearSessionCacheForCustomer(event.customerId);
+        });
 
         const { sessionDuration } = this.configService.authOptions;
         this.sessionDurationInMs =
