@@ -9,7 +9,9 @@ import {
     Product,
     ProductStore,
     ProductVariant,
+    Promotion,
     SettingsStoreScopes,
+    ShippingMethod,
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
@@ -48,6 +50,7 @@ import {
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
+    assignFixtureShippingMethodsDocument,
     createFixtureApiKeyDocument,
     createPaymentMethodDocument,
     getFixtureFacetsDocument,
@@ -402,7 +405,7 @@ async function buildFixture(
     for (const code of new Set(orders.map(o => o.channel))) {
         const channelOrders = orders.filter(o => o.channel === code);
         if (channelOrders.some(o => !o.shippingMethods)) {
-            await onChannel(code, () =>
+            const { createShippingMethod } = await onChannel(code, () =>
                 adminClient.query(createShippingMethodDocument, {
                     input: {
                         code: `${code}-shipping`,
@@ -423,6 +426,12 @@ async function buildFixture(
                     },
                 }),
             );
+            // v3 also assigned every ShippingMethod to the default Channel
+            if (code !== DEFAULT) {
+                await adminClient.query(assignFixtureShippingMethodsDocument, {
+                    input: { channelId: channel(DEFAULT).id, shippingMethodIds: [createShippingMethod.id] },
+                });
+            }
         }
         if (channelOrders.some(o => !o.paymentMethod)) {
             await onChannel(code, () =>
@@ -438,13 +447,15 @@ async function buildFixture(
         }
     }
 
-    // v3 PaymentMethods have no owner, and each is offered in every Channel it is assigned to
-    await server.app
-        .get(TransactionalConnection)
-        .rawConnection.createQueryBuilder()
-        .update(PaymentMethod)
-        .set({ ownerStoreId: null })
-        .execute();
+    // v3 rows have no owner, and each is offered in every Channel it is assigned to
+    for (const entity of [PaymentMethod, Promotion, ShippingMethod]) {
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .update(entity)
+            .set({ ownerStoreId: null })
+            .execute();
+    }
 
     for (const {
         channel: code,

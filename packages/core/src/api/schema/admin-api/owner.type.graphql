@@ -8,6 +8,8 @@ enum OwnerKind {
     GLOBAL
     "Owned by a Store: an admin of that Store, or a global admin, may edit it"
     STORE
+    "Owned by a Seller: an admin of that Seller, or a global admin, may edit it"
+    SELLER
 }
 
 """
@@ -19,6 +21,8 @@ type Owner {
     kind: OwnerKind!
     "The id of the owning Store, when `kind` is `STORE`"
     storeId: ID
+    "The id of the owning Seller, when `kind` is `SELLER`"
+    sellerId: ID
 }
 
 """
@@ -31,4 +35,6 @@ input OwnerInput {
     kind: OwnerKind!
     "Required when `kind` is `STORE`"
     storeId: ID
+    "Required when `kind` is `SELLER`"
+    sellerId: ID
 }
