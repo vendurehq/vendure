@@ -246,6 +246,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         Fulfillment: [],
         GlobalSettings: [],
         HistoryEntry: [],
+        Listing: [],
         Market: [],
         Order: [],
         OrderLine: [],
