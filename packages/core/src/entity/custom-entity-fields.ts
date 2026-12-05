@@ -16,6 +16,7 @@ export class CustomFacetValueFieldsTranslation {}
 export class CustomFulfillmentFields {}
 export class CustomGlobalSettingsFields {}
 export class CustomHistoryEntryFields {}
+export class CustomListingFields {}
 export class CustomMarketFields {}
 export class CustomOrderFields {}
 export class CustomOrderLineFields {}

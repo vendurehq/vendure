@@ -27,6 +27,12 @@ type StockLocationList implements PaginatedList {
 input CreateStockLocationInput {
     name: String!
     description: String
+    """
+    The owner of the location: a Store or a Seller. Defaults to the context's Store. A location is
+    assigned to its owner Store; a Seller's location is assigned to no Store and serves only the
+    Seller's offers. A Seller owner needs a global context. Since 4.0.0
+    """
+    owner: OwnerInput
 }
 
 input UpdateStockLocationInput {
