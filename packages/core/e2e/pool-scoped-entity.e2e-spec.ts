@@ -1,0 +1,296 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    CustomerPool,
+    EventBus,
+    ID,
+    mergeConfig,
+    migratePoolScopedEntity,
+    RequestContext,
+    RequestContextService,
+    StoreLinkEvent,
+    StoreLinkService,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import gql from 'graphql-tag';
+import path from 'path';
+import { QueryRunner, Table } from 'typeorm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import {
+    BuyerAccount,
+    BuyerAccountStore,
+    PoolScopedEntityTestPlugin,
+} from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
+import {
+    createAdministratorDocument,
+    createChannelDocument,
+    createRoleDocument,
+} from './graphql/shared-definitions';
+
+const buyerAccountNames = gql`
+    query BuyerAccountNames {
+        buyerAccountNames
+    }
+`;
+
+const JOIN_TABLE = 'buyer_account_channels_channel';
+const admins = {
+    store: { emailAddress: 'accounts-store@test.com', password: 'test-password' },
+    pool: { emailAddress: 'accounts-pool@test.com', password: 'test-password' },
+};
+
+describe('Pool-scoped plugin entities with Store links', () => {
+    const { server, adminClient } = createTestEnvironment(
+        mergeConfig(testConfig(), { plugins: [PoolScopedEntityTestPlugin] }),
+    );
+    const events: StoreLinkEvent[] = [];
+    let ctx: RequestContext;
+    let firstStoreId: number;
+    let secondStoreId: number;
+    let otherStoreId: number;
+    let defaultPoolId: number;
+    let otherPoolId: number;
+    let shared: BuyerAccount;
+    let unlinked: BuyerAccount;
+
+    const connection = () => server.app.get(TransactionalConnection).rawConnection;
+    const links = () => server.app.get(StoreLinkService);
+    const decodeId = (id: string) => Number(id.replace('T_', ''));
+
+    async function createChannel(code: string, customerPoolId?: number) {
+        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
+            input: {
+                code,
+                token: code,
+                defaultLanguageCode: LanguageCode.en,
+                defaultCurrencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+                customerPoolId: customerPoolId ? `T_${customerPoolId}` : undefined,
+            },
+        });
+        return decodeId((channel as { id: string }).id);
+    }
+
+    async function createAdmin(
+        credentials: { emailAddress: string; password: string },
+        extra: Permission[],
+        channelId: number,
+    ) {
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: credentials.emailAddress,
+                description: credentials.emailAddress,
+                permissions: [Permission.ReadCustomer, ...extra],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Test',
+                lastName: 'Admin',
+                emailAddress: credentials.emailAddress,
+                password: credentials.password,
+                roleAssignments: [{ roleId: createRole.id, channelId: `T_${channelId}` }],
+            },
+        });
+    }
+
+    async function namesSeenBy(
+        credentials: { emailAddress: string; password: string } | 'superadmin',
+        token: string,
+    ): Promise<string[]> {
+        adminClient.setChannelToken(token);
+        if (credentials === 'superadmin') {
+            await adminClient.asSuperAdmin();
+        } else {
+            await adminClient.asUserWithCredentials(credentials.emailAddress, credentials.password);
+        }
+        const { buyerAccountNames: names } = await adminClient.query(buyerAccountNames);
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.asSuperAdmin();
+        return names;
+    }
+
+    async function createJoinTable(queryRunner: QueryRunner, rows: Array<Array<ID | number>>) {
+        await queryRunner.createTable(
+            new Table({
+                name: JOIN_TABLE,
+                columns: [
+                    { name: 'buyerAccountId', type: 'int', isPrimary: true },
+                    { name: 'channelId', type: 'int', isPrimary: true },
+                ],
+            }),
+        );
+        for (const [accountId, channelId] of rows) {
+            await queryRunner.manager.query(
+                `INSERT INTO ${JOIN_TABLE} VALUES (${Number(accountId)}, ${Number(channelId)})`,
+            );
+        }
+    }
+
+    function createAccount(name: string, poolId = defaultPoolId) {
+        return connection().getRepository(BuyerAccount).save(new BuyerAccount({ name, poolId }));
+    }
+
+    async function linkedStoreIds(account: BuyerAccount) {
+        const rows = await connection()
+            .getRepository(BuyerAccountStore)
+            .find({ where: { accountId: account.id } });
+        return rows.map(row => Number(row.storeId)).sort((a, b) => a - b);
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        server.app
+            .get(EventBus)
+            .ofType(StoreLinkEvent)
+            .subscribe(event => events.push(event));
+        defaultPoolId = Number(
+            (await connection().getRepository(CustomerPool).findOneByOrFail({ code: 'default' })).id,
+        );
+        otherPoolId = Number(
+            (
+                await connection()
+                    .getRepository(CustomerPool)
+                    .save(new CustomerPool({ code: 'other' }))
+            ).id,
+        );
+        firstStoreId = await createChannel('first');
+        secondStoreId = await createChannel('second');
+        otherStoreId = await createChannel('other', otherPoolId);
+        await createAdmin(admins.store, [], firstStoreId);
+        await createAdmin(admins.pool, ['ReadPoolBuyerAccounts' as Permission], firstStoreId);
+        ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        shared = await createAccount('shared');
+        unlinked = await createAccount('unlinked');
+        await createAccount('elsewhere', otherPoolId);
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    it('links one root to two Stores of its pool, once each', async () => {
+        await links().linkToStore(ctx, BuyerAccountStore, shared.id, firstStoreId);
+        await links().linkToStore(ctx, BuyerAccountStore, shared.id, secondStoreId);
+        await links().linkToStore(ctx, BuyerAccountStore, shared.id, secondStoreId);
+        expect(await linkedStoreIds(shared)).toEqual([firstStoreId, secondStoreId]);
+        expect(await links().isLinked(ctx, BuyerAccountStore, shared.id, firstStoreId)).toBe(true);
+        await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['linked', 'linked']));
+    });
+
+    it('refuses a Store of another pool, writing no link and no event', async () => {
+        events.length = 0;
+        await expect(links().linkToStore(ctx, BuyerAccountStore, shared.id, otherStoreId)).rejects.toThrow(
+            'error.store-link-other-pool',
+        );
+        expect(await linkedStoreIds(shared)).toEqual([firstStoreId, secondStoreId]);
+        // A later event which does arrive shows that none came for the refused link
+        await links().linkToStore(ctx, BuyerAccountStore, unlinked.id, secondStoreId);
+        await links().unlinkFromStore(ctx, BuyerAccountStore, unlinked.id, secondStoreId);
+        await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['linked', 'unlinked']));
+        expect(events.map(e => e.rootId)).toEqual([unlinked.id, unlinked.id]);
+    });
+
+    it("shows a Store's administrator the linked roots only", async () => {
+        expect(await namesSeenBy(admins.store, 'first')).toEqual(['shared']);
+    });
+
+    it('shows the whole pool with the read-pool permission', async () => {
+        expect(await namesSeenBy(admins.pool, 'first')).toEqual(['shared', 'unlinked']);
+    });
+
+    it('shows every pool in a global context', async () => {
+        expect(await namesSeenBy('superadmin', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
+            'elsewhere',
+            'shared',
+            'unlinked',
+        ]);
+    });
+
+    it('unlinks a root from a Store', async () => {
+        events.length = 0;
+        await links().unlinkFromStore(ctx, BuyerAccountStore, shared.id, firstStoreId);
+        expect(await linkedStoreIds(shared)).toEqual([secondStoreId]);
+        expect(await namesSeenBy(admins.store, 'first')).toEqual([]);
+        await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['unlinked']));
+    });
+
+    it('migrates v3 Channel assignments, and reports rows which span two pools', async () => {
+        const onePool = await createAccount('one-pool', otherPoolId);
+        const twoPools = await createAccount('two-pools', otherPoolId);
+        const queryRunner = connection().createQueryRunner();
+        try {
+            const rows = [
+                // v3 assigned every entity to the default Channel too
+                [onePool.id, 1],
+                [onePool.id, firstStoreId],
+                [onePool.id, secondStoreId],
+                [twoPools.id, 1],
+                [twoPools.id, firstStoreId],
+                [twoPools.id, otherStoreId],
+                [unlinked.id, 1],
+            ];
+            await createJoinTable(queryRunner, rows);
+            const options = { channelJoinTable: JOIN_TABLE, linkEntity: BuyerAccountStore };
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, options);
+            expect(result).toEqual({
+                assigned: 1,
+                linked: 2,
+                conflicts: [
+                    { id: String(twoPools.id), poolIds: [defaultPoolId, otherPoolId].map(String).sort() },
+                ],
+            });
+            const again = await migratePoolScopedEntity(queryRunner, BuyerAccount, options);
+            expect(again.linked).toBe(0);
+        } finally {
+            await queryRunner.dropTable(JOIN_TABLE, true);
+            await queryRunner.release();
+        }
+        const accounts = connection().getRepository(BuyerAccount);
+        expect((await accounts.findOneByOrFail({ id: onePool.id })).poolId).toBe(defaultPoolId);
+        expect(await linkedStoreIds(onePool)).toEqual([firstStoreId, secondStoreId]);
+        // A conflicting row keeps the pool it had
+        expect((await accounts.findOneByOrFail({ id: twoPools.id })).poolId).toBe(otherPoolId);
+        expect(await linkedStoreIds(twoPools)).toEqual([]);
+        expect(await linkedStoreIds(unlinked)).toEqual([]);
+    });
+
+    it('gives a row without a pool or a Channel of its own the pool of the default Channel', async () => {
+        const noPool = await createAccount('no-pool', otherPoolId);
+        const queryRunner = connection().createQueryRunner();
+        const tableName = connection().getMetadata(BuyerAccount).tablePath;
+        try {
+            // As the v4 schema migration leaves a v3 table
+            const table = await queryRunner.getTable(tableName);
+            const column = table!.findColumnByName('poolId')!;
+            const nullable = column.clone();
+            nullable.isNullable = true;
+            await queryRunner.changeColumn(table!, column, nullable);
+            await queryRunner.manager.update(BuyerAccount, noPool.id, { poolId: null as any });
+            await createJoinTable(queryRunner, [[noPool.id, 1]]);
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+                channelJoinTable: JOIN_TABLE,
+                linkEntity: BuyerAccountStore,
+            });
+            expect(result).toEqual({ assigned: 0, linked: 0, conflicts: [] });
+        } finally {
+            await queryRunner.dropTable(JOIN_TABLE, true);
+            await queryRunner.release();
+        }
+        const accounts = connection().getRepository(BuyerAccount);
+        expect((await accounts.findOneByOrFail({ id: noPool.id })).poolId).toBe(defaultPoolId);
+        expect(await linkedStoreIds(noPool)).toEqual([]);
+    });
+});

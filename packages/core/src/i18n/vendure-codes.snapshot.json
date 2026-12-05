@@ -194,6 +194,7 @@
         "core.slug-conflict-in-channel",
         "core.slug-taken-in-store",
         "core.stockonhand-cannot-be-negative",
+        "core.store-link-other-pool",
         "core.store-mirror-not-found",
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",

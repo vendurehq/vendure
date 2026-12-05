@@ -8,8 +8,8 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { CacheService } from '../../cache/cache.service';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
@@ -123,6 +123,7 @@ export class CustomerPoolService {
     async update(ctx: RequestContext, input: UpdateCustomerPoolInput): Promise<CustomerPool> {
         assertGlobalContext(ctx);
         const pool = await this.connection.getEntityOrThrow(ctx, CustomerPool, input.id);
+        // A change of case only is a rename too: validCode() excludes this pool from the comparison.
         if (input.code != null && input.code.trim() !== pool.code) {
             if (pool.code === DEFAULT_CUSTOMER_POOL_CODE) {
                 throw new UserInputError('error.cannot-rename-default-customer-pool');
@@ -163,7 +164,9 @@ export class CustomerPoolService {
             // Soft-deleted Customers count too: their rows still reference the pool.
             return {
                 result: DeletionResult.NOT_DELETED,
-                message: ctx.translate('error.cannot-delete-customer-pool-with-accounts', { count: accounts }),
+                message: ctx.translate('error.cannot-delete-customer-pool-with-accounts', {
+                    count: accounts,
+                }),
             };
         }
         const deletedPool = new CustomerPool(pool);

@@ -66,6 +66,7 @@ export * from './events/stock-location-event';
 export * from './events/stock-movement-event';
 export * from './events/stock-shortfall-event';
 export * from './events/store-assignment-event';
+export * from './events/store-link-event';
 export * from './events/store-listing-change';
 export * from './events/tax-category-event';
 export * from './events/tax-rate-event';

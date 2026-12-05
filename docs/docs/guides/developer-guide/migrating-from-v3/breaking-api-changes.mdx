@@ -227,6 +227,15 @@ Search your code for `ProductChannelEvent` and update each subscriber by hand, s
 - **`StoreAware`**, for an entity assigned to any number of Stores. It has a many-to-many `stores` relation to `Store`. Read it with `TransactionalConnection.findOneInStore()` and `findInStore()`, the `storeId` option of `getEntityOrThrow()`, or the `storeId` option of the `ListQueryBuilder`. Assign it with `StoreAssignmentService`: `assignToStore()` adds the active Store to a new entity before it is saved, and `assignToStores()` and `removeFromStores()` save the change.
 - **A Store record**, for order-book data which belongs to one Store, such as a quote or a shopping list. Declare its non-null `storeId` and `store` relation with the `@StoreRecordColumns()` decorator, and implement `StoreRecord`. The same `findOneInStore()`, `findInStore()` and `storeId` options limit it to its Store. Deleting a Channel whose Store still has records returns `NOT_DELETED`.
 - **`Owned`**, for a definition one Store or Seller edits, with `@OwnerColumns()`.
+- **A pool root**, for a buyer-side account which Stores of one CustomerPool share, as they share Customers. Declare it with `@PoolScopedColumn()` and implement `PoolScoped`. Read it with `TransactionalConnection.findOneInPool()` and `findInPool()`, which limit by pool only: for a root with Store links, use them in the Shop API and internal code, and read for the Admin API through `restrictToVisibleInStore()`. To record which Stores deal with it, subclass [`StoreLink`](/reference/typescript-api/entities/store-link), add and remove links with `StoreLinkService`, and limit Admin API queries with `restrictToVisibleInStore()`: a Store's administrators then see only the linked rows, unless they have your read-pool permission.
+- **A child of a Customer or of a pool root**, such as an address or a tax id. It has no scope column of its own: it is visible wherever its parent is, so join the parent and apply the parent's rule.
+
+For a v3 `ChannelAware` entity, the data migration is:
+
+| Shape | What happens to the v3 Channel assignments |
+| --- | --- |
+| Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
+| Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
 
 ```ts
 @Entity()
