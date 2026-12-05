@@ -1118,7 +1118,7 @@ export class OrderModifier {
 
         const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
-        const promotions = await this.getPromotionCandidates(ctx, activePromotionsPre);
+        const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
         const shippingMethodSelections = input.shippingMethods ?? input.shippingMethodIds;
         // An empty list is no shipping change, as noChangesSpecified() treats it
         let shippingMethodsSet: SetShippingMethodsResult | undefined;
@@ -1344,9 +1344,18 @@ export class OrderModifier {
         }
         const { shippingLineAssignmentStrategy } = this.configService.shippingOptions;
         const selectedLines: SelectedShippingLine[] = [];
+        // A line goes to the first selected ShippingLine that the strategy assigns it to, so that
+        // two selected methods which both ship it (such as a Store method marked
+        // `availableToSellers` and a Seller's own method) do not both charge for it. A ShippingLine
+        // left with no lines is not priced, and is removed when the Order is next recalculated.
+        const assignedLineIds = new Set<string>();
         for (const shippingLine of order.shippingLines) {
-            const orderLinesForShippingLine =
-                await shippingLineAssignmentStrategy.assignShippingLineToOrderLines(ctx, shippingLine, order);
+            const orderLinesForShippingLine = (
+                await shippingLineAssignmentStrategy.assignShippingLineToOrderLines(ctx, shippingLine, order)
+            ).filter(line => !assignedLineIds.has(String(line.id)));
+            for (const line of orderLinesForShippingLine) {
+                assignedLineIds.add(String(line.id));
+            }
             await this.connection
                 .getRepository(ctx, OrderLine)
                 .createQueryBuilder('line')
@@ -1370,23 +1379,28 @@ export class OrderModifier {
     }
 
     /**
-     * The Promotions to re-test a modified Order against: those active in the Channel, plus those
-     * already on the Order. The customer paid with the latter, so one which has been disabled since
-     * still applies as long as its conditions pass. Soft-deleted Promotions are left out.
+     * The Promotions to re-test a modified Order against: those active in the Store and those of the
+     * Sellers of its lines, plus those already on the Order. The customer paid with the latter, so
+     * one which has been disabled since still applies as long as its conditions pass. Soft-deleted
+     * Promotions are left out.
      */
-    private async getPromotionCandidates(ctx: RequestContext, onOrder: Promotion[]): Promise<Promotion[]> {
-        const activeInChannel = await this.promotionService.getActivePromotionsInChannel(ctx);
+    private async getPromotionCandidates(
+        ctx: RequestContext,
+        order: Order,
+        onOrder: Promotion[],
+    ): Promise<Promotion[]> {
+        const activeForOrder = await this.promotionService.getActivePromotionsForOrder(ctx, order);
         const missingIds = onOrder
-            .filter(p => !activeInChannel.some(active => idsAreEqual(active.id, p.id)))
+            .filter(p => !activeForOrder.some(active => idsAreEqual(active.id, p.id)))
             .map(p => p.id);
         if (!missingIds.length) {
-            return activeInChannel;
+            return activeForOrder;
         }
         const missing = await this.connection.getRepository(ctx, Promotion).find({
             where: { id: In(missingIds), deletedAt: IsNull() },
             relations: { translations: true },
         });
-        return [...activeInChannel, ...missing.map(p => this.translator.translate(p, ctx))].sort(
+        return [...activeForOrder, ...missing.map(p => this.translator.translate(p, ctx))].sort(
             (a, b) => a.priorityScore - b.priorityScore,
         );
     }

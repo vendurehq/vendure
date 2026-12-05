@@ -21,6 +21,7 @@ import { checkDefaultZones, checkMarketDefaultZones } from '../helpers/store-rea
 import { checkPaymentMethods } from '../helpers/store-readiness/payment-methods.check';
 import { checkPrices } from '../helpers/store-readiness/prices.check';
 import { checkSearchIndex } from '../helpers/store-readiness/search-index.check';
+import { checkSellerCouponCodes } from '../helpers/store-readiness/seller-coupon-codes.check';
 import { findShippingZones } from '../helpers/store-readiness/shipping-zones';
 import { checkShipping } from '../helpers/store-readiness/shipping.check';
 import {
@@ -204,6 +205,7 @@ export class StoreReadinessService {
             await run('market-default-zones', () => Promise.resolve(checkMarketDefaultZones(input)), channel);
             await run('market-tax-country', () => Promise.resolve(checkMarketTaxCountry(input)), channel);
             await run('prices', () => checkPrices(input, this.connection, this.priceListResolver), channel);
+            await run('seller-coupon-codes', () => checkSellerCouponCodes(input, this.connection), channel);
             await run('channel-tax-country', () => checkChannelTaxCountry(input, this.connection), channel);
             await run(
                 'tax-rates',
