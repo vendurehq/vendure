@@ -76,6 +76,7 @@ import { Region } from './region/region.entity';
 import { RoleAssignment } from './role-assignment/role-assignment.entity';
 import { Role } from './role/role.entity';
 import { SalesChannel } from './sales-channel/sales-channel.entity';
+import { SellerTaxOrigin } from './seller/seller-tax-origin.entity';
 import { SellerTranslation } from './seller/seller-translation.entity';
 import { Seller } from './seller/seller.entity';
 import { AnonymousSession } from './session/anonymous-session.entity';
@@ -203,6 +204,7 @@ export const coreEntitiesMap = {
     TaxRate,
     User,
     Seller,
+    SellerTaxOrigin,
     SellerTranslation,
     Zone,
 };

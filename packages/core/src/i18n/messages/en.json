@@ -34,6 +34,7 @@
     "seller-owned-cannot-be-assigned-to-channel": "A Seller-owned entity cannot be assigned to a Channel",
     "shipping-method-seller-owned-not-available-to-sellers": "A Seller-owned ShippingMethod cannot be available to Sellers",
     "tax-country-code-not-valid": "The taxCountryCode \"{ countryCode }\" is not the code of a country",
+    "seller-tax-origin-market-repeated": "The tax origin of the Market with the id \"{ marketId }\" is given more than once",
     "customer-does-not-belong-to-customer-group": "Customer does not belong to this CustomerGroup",
     "customer-has-no-user-account": "This Customer has no user account",
     "default-channel-not-found": "Default channel not found",
