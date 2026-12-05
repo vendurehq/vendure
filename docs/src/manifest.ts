@@ -50,6 +50,13 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Pricing',
                     slug: 'pricing',
                     file: file('docs/guides/core-concepts/pricing/index.mdx'),
+                    children: [
+                        {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/core-concepts/pricing/order-pricing.mdx'),
+                        },
+                    ],
                 },
                 {
                     title: 'Products',
@@ -301,6 +308,11 @@ const manifestInput: DocsPackageManifestInput = {
                             file: file(
                                 'docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx',
                             ),
+                        },
+                        {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx'),
                         },
                         {
                             title: 'Role Assignments',
