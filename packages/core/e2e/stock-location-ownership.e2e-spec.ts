@@ -217,6 +217,12 @@ describe('StockLocation owners and resolution', () => {
     });
 
     it('refuses to remove a location from the Channel of its owner', async () => {
+        // The default Channel refuses every removal, so the owner here is another Store.
+        adminClient.setChannelToken(STORE_B_TOKEN);
+        const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
+            input: { name: 'Owned by B' },
+        });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await expect(
             adminClient.query(
                 gql`
@@ -226,9 +232,13 @@ describe('StockLocation owners and resolution', () => {
                         }
                     }
                 `,
-                { input: { stockLocationIds: [warehouseId], channelId: defaultStoreId } },
+                { input: { stockLocationIds: [createStockLocation.id], channelId: storeBId } },
             ),
-        ).rejects.toThrow();
+        ).rejects.toThrow('A StockLocation cannot be removed from the Channel of the Store which owns it');
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(StockLocation)
+            .delete(Number(createStockLocation.id.replace('T_', '')));
     });
 
     it('refuses a Market list with a location of another Store', async () => {
@@ -250,8 +260,10 @@ describe('StockLocation owners and resolution', () => {
             createMarket(adminClient, {
                 code: 'foreign',
                 currencyCode: CurrencyCode.USD,
+                defaultLanguageCode: LanguageCode.en,
+                pricesIncludeTax: false,
                 stockLocationIds: [storeBOnly],
-            } as any),
+            }),
         ).rejects.toThrow('No StockLocation with the id');
         await server.app
             .get(TransactionalConnection)
@@ -264,7 +276,7 @@ describe('StockLocation owners and resolution', () => {
             code: 'pickup',
             currencyCode: CurrencyCode.USD,
             stockLocationIds: [warehouseId],
-        } as any);
+        });
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const service = server.app.get(StockLocationService);
         const withMarket = (id: string | number) =>

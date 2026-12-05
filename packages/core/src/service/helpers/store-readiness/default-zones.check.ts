@@ -1,9 +1,11 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 
 import {
+    additionalMarkets,
     adminToolName,
     adminToolPath,
     ChannelReadinessInput,
@@ -45,6 +47,29 @@ export const noDefaultShippingZone = defineError<DefaultZoneDetails>({
     message: ({ channel }) => `Channel "${channel.code}" has no default shipping zone.`,
     fix: details => setZoneFix('defaultShippingZoneId', details),
 });
+
+export const noMarketDefaultTaxZone = defineError<{ channel: Channel; market: Market }>({
+    code: 'store.market.no-default-tax-zone',
+    exit: COMMAND_EXIT_CODES.failed,
+    message: ({ channel, market }) =>
+        `Market "${market.code}" of channel "${channel.code}" has no default tax zone. Set its ` +
+        `"defaultTaxZoneId" with the updateMarket mutation.`,
+});
+
+/** Each further Market of the Store has a default tax Zone. */
+export function checkMarketDefaultZones(input: ChannelReadinessInput): StoreReadinessFinding[] {
+    const { channel } = input;
+    return additionalMarkets(input)
+        .filter(market => market.defaultTaxZoneId == null)
+        .map(market =>
+            toFinding(
+                noMarketDefaultTaxZone,
+                StoreReadinessSeverity.ERROR,
+                { channel, market },
+                { channelId: channel.id },
+            ),
+        );
+}
 
 /** The Channel has a default tax Zone and a default shipping Zone. */
 export function checkDefaultZones({

@@ -9,16 +9,23 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { checkChannelTaxCountry } from '../helpers/store-readiness/channel-tax-country.check';
-import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
+import {
+    checkChannelTaxCountry,
+    checkMarketTaxCountry,
+} from '../helpers/store-readiness/channel-tax-country.check';
+import { checkDefaultZones, checkMarketDefaultZones } from '../helpers/store-readiness/default-zones.check';
 import { checkPaymentMethods } from '../helpers/store-readiness/payment-methods.check';
 import { checkPrices } from '../helpers/store-readiness/prices.check';
 import { checkSearchIndex } from '../helpers/store-readiness/search-index.check';
 import { findShippingZones } from '../helpers/store-readiness/shipping-zones';
 import { checkShipping } from '../helpers/store-readiness/shipping.check';
-import { checkStockLocations } from '../helpers/store-readiness/stock-locations.check';
+import {
+    checkMarketStockLocations,
+    checkStockLocations,
+} from '../helpers/store-readiness/stock-locations.check';
 import {
     ChannelReadinessInput,
     StoreReadinessFinding,
@@ -30,6 +37,7 @@ import { checkSuperadminCredentials } from '../helpers/store-readiness/superadmi
 import { checkTaxInclusiveRates } from '../helpers/store-readiness/tax-inclusive-rates.check';
 import { checkTaxRateOverlaps } from '../helpers/store-readiness/tax-rate-overlaps.check';
 import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
+import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { OrderTestingService } from './order-testing.service';
@@ -165,16 +173,34 @@ export class StoreReadinessService {
                     channel,
                 );
             }
+            let markets: Market[] = [];
+            await run(
+                'markets',
+                async () => {
+                    // One query for all Markets of the Store, which the Market checks share
+                    markets = await this.connection.getRepository(channelCtx, Market).find({
+                        // The Store of a Channel has the Channel's id
+                        where: { storeId: channel.id },
+                        relations: { stockLocations: true },
+                        order: { code: 'ASC' },
+                    });
+                    return [];
+                },
+                channel,
+            );
             const input: ChannelReadinessInput = {
                 ctx: channelCtx,
-                // TODO(v4-channels P3-8): the readiness check is run per Channel and remembers the caller's Channel; run it per Store with the caller's ctx.storeId.
-                callerChannelId: ctx.channelId,
+                callerStoreId: getStoreIdOfContext(ctx),
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,
                 allZones: channelZones,
                 shippingZones: channelShippingZones,
+                markets,
+                defaultMarketId: store?.defaultMarketId,
             };
             await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), channel);
+            await run('market-default-zones', () => Promise.resolve(checkMarketDefaultZones(input)), channel);
+            await run('market-tax-country', () => Promise.resolve(checkMarketTaxCountry(input)), channel);
             await run('prices', () => checkPrices(input, this.connection), channel);
             await run('channel-tax-country', () => checkChannelTaxCountry(input, this.connection), channel);
             await run(
@@ -215,6 +241,11 @@ export class StoreReadinessService {
             await run(
                 'stock-locations',
                 () => checkStockLocations(input, this.stockLocationService),
+                channel,
+            );
+            await run(
+                'market-stock-locations',
+                () => checkMarketStockLocations(input, this.stockLocationService),
                 channel,
             );
             await run('search-index', () => checkSearchIndex(input, this.connection), channel);

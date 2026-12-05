@@ -3,10 +3,12 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 
 import {
+    additionalMarkets,
     adminToolPath,
     ChannelReadinessInput,
     countryMembers,
@@ -64,6 +66,30 @@ export const taxCountryOutsideDefaultZone = defineError<TaxCountryOutsideZoneDet
         },
     ],
 });
+
+export const noMarketTaxCountry = defineError<{ channel: Channel; market: Market }>({
+    code: 'store.market.no-tax-country',
+    exit: COMMAND_EXIT_CODES.failed,
+    message: ({ channel, market }) =>
+        `Market "${market.code}" of channel "${channel.code}" has tax-inclusive prices and no tax ` +
+        `country, so it does not say which country's tax rate the entered prices include. Set its ` +
+        `"taxCountryCode" with the updateMarket mutation.`,
+});
+
+/** Each further Market of the Store with tax-inclusive prices has a tax country. */
+export function checkMarketTaxCountry(input: ChannelReadinessInput): StoreReadinessFinding[] {
+    const { channel } = input;
+    return additionalMarkets(input)
+        .filter(market => market.pricesIncludeTax && !market.taxCountryCode)
+        .map(market =>
+            toFinding(
+                noMarketTaxCountry,
+                StoreReadinessSeverity.WARNING,
+                { channel, market },
+                { channelId: channel.id },
+            ),
+        );
+}
 
 /**
  * The Channel's tax country is the code of a country, and a member of its default tax zone. The
