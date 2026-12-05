@@ -5,8 +5,10 @@ import {
     EventBus,
     MarketEvent,
     mergeConfig,
+    Order,
     PluginCommonModule,
     RequestContext,
+    TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
 import {
@@ -222,10 +224,109 @@ const addItemDocument = gql`
     mutation MarketAddItem {
         addItemToOrder(productVariantId: "T_1", quantity: 1) {
             ... on Order {
+                id
                 currencyCode
                 lines {
                     unitPrice
                     unitPriceWithTax
+                }
+            }
+        }
+    }
+`;
+
+const orderScopeDocument = gql`
+    query MarketOrderScope($id: ID!) {
+        order(id: $id) {
+            currencyCode
+            storeId
+            salesChannelId
+            market {
+                id
+                code
+            }
+            lines {
+                quantity
+                unitPrice
+            }
+        }
+    }
+`;
+
+const activeOrderIdDocument = gql`
+    query MarketActiveOrderId {
+        activeOrder {
+            id
+        }
+    }
+`;
+
+const setShippingCountryDocument = gql`
+    mutation MarketShippingCountry($countryCode: String!) {
+        setOrderShippingAddress(input: { streetLine1: "1 Main Street", countryCode: $countryCode }) {
+            ... on Order {
+                shippingAddress {
+                    countryCode
+                }
+            }
+        }
+    }
+`;
+
+const setOrderMarketDocument = gql`
+    mutation MarketSetOrderMarket($marketCode: String!) {
+        setOrderMarket(marketCode: $marketCode) {
+            ... on Order {
+                currencyCode
+            }
+            ... on ShippingCountryNotInMarketError {
+                errorCode
+                countryCode
+                marketCode
+            }
+        }
+    }
+`;
+
+const removeAllOrderLinesDocument = gql`
+    mutation MarketRemoveAllOrderLines {
+        removeAllOrderLines {
+            ... on Order {
+                id
+            }
+        }
+    }
+`;
+
+const setDraftOrderMarketDocument = gql`
+    mutation MarketSetDraftOrderMarket($orderId: ID!, $marketId: ID!) {
+        setDraftOrderMarket(orderId: $orderId, marketId: $marketId) {
+            ... on Order {
+                currencyCode
+                lines {
+                    unitPrice
+                }
+            }
+        }
+    }
+`;
+
+const createDraftOrderDocument = gql`
+    mutation MarketCreateDraftOrder {
+        createDraftOrder {
+            id
+            currencyCode
+        }
+    }
+`;
+
+const addItemToDraftOrderDocument = gql`
+    mutation MarketAddItemToDraftOrder($orderId: ID!) {
+        addItemToDraftOrder(orderId: $orderId, input: { productVariantId: "T_1", quantity: 1 }) {
+            ... on Order {
+                currencyCode
+                lines {
+                    unitPrice
                 }
             }
         }
@@ -634,6 +735,7 @@ describe('Markets', () => {
     // One Store selling into Germany and Austria in EUR, and Switzerland in CHF
     describe('prices, tax and currency per Market', () => {
         const dachMarketIds: Record<string, string> = {};
+        let chOrderId: string;
 
         beforeAll(async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -730,22 +832,123 @@ describe('Markets', () => {
             shopClient.setMarketCode('ch');
             const { addItemToOrder } = await shopClient.query(addItemDocument);
             expect(addItemToOrder).toEqual({
+                id: expect.any(String),
                 currencyCode: CurrencyCode.CHF,
                 lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
             });
         });
 
-        // The Orders in CHF could not be priced again without a Market in CHF
-        it("can't delete or move the only Market of a currency in which the Store has Orders", async () => {
+        it('records the Store, Market and SalesChannel of the Order', async () => {
+            const { activeOrder } = await shopClient.query(activeOrderIdDocument);
+            chOrderId = activeOrder.id;
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order).toEqual(
+                expect.objectContaining({
+                    currencyCode: CurrencyCode.CHF,
+                    storeId: defaultStoreId,
+                    salesChannelId: defaultStoreId,
+                    market: { id: dachMarketIds.ch, code: 'ch' },
+                }),
+            );
+        });
+
+        it('keeps the Market of an Order with lines when a request names another Market', async () => {
+            shopClient.setMarketCode('de');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            expect(addItemToOrder).toEqual({
+                id: chOrderId,
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order.market.code).toBe('ch');
+            expect(order.lines).toEqual([{ quantity: 2, unitPrice: 1100 }]);
+        });
+
+        it('refuses a shipping address outside the countries of the Market of the Order', async () => {
+            // The request is in the German Market, but the Order is in the Swiss one
+            shopClient.setMarketCode('de');
+            await expectRejects(
+                () => shopClient.query(setShippingCountryDocument, { countryCode: 'DE' }),
+                'The Order can\'t be shipped to "DE": it is not a country of its Market "ch"',
+            );
+            const { setOrderShippingAddress } = await shopClient.query(setShippingCountryDocument, {
+                countryCode: 'CH',
+            });
+            expect(setOrderShippingAddress.shippingAddress.countryCode).toBe('CH');
+        });
+
+        it("doesn't move an Order to a Market which doesn't ship to its shipping address", async () => {
+            shopClient.setMarketCode('ch');
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, { marketCode: 'de' });
+            expect(setOrderMarket).toEqual({
+                errorCode: 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR',
+                countryCode: 'CH',
+                marketCode: 'de',
+            });
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order.market.code).toBe('ch');
+        });
+
+        it("leaves an empty Order in its Market when the request's Market doesn't ship to its address", async () => {
+            await shopClient.asAnonymousUser();
+            shopClient.setMarketCode('ch');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            await shopClient.query(setShippingCountryDocument, { countryCode: 'CH' });
+            await shopClient.query(removeAllOrderLinesDocument);
+
+            shopClient.setMarketCode('de');
+            const { addItemToOrder: added } = await shopClient.query(addItemDocument);
+            expect(added).toEqual({
+                id: addItemToOrder.id,
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+        });
+
+        it('prices a draft Order in the Market it was created in', async () => {
+            adminClient.setMarketCode('ch');
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+            expect(createDraftOrder.currencyCode).toBe(CurrencyCode.CHF);
+            // A later request in the default Market
+            adminClient.setMarketCode(null);
+            const { addItemToDraftOrder } = await adminClient.query(addItemToDraftOrderDocument, {
+                orderId: createDraftOrder.id,
+            });
+            expect(addItemToDraftOrder).toEqual({
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100 }],
+            });
+
+            const { setDraftOrderMarket } = await adminClient.query(setDraftOrderMarketDocument, {
+                orderId: createDraftOrder.id,
+                marketId: dachMarketIds.de,
+            });
+            expect(setDraftOrderMarket).toEqual({
+                currencyCode: CurrencyCode.EUR,
+                lines: [{ unitPrice: 1000 }],
+            });
+            // Back, so that the EUR Markets have no Orders for the currency removal below
+            const { setDraftOrderMarket: back } = await adminClient.query(setDraftOrderMarketDocument, {
+                orderId: createDraftOrder.id,
+                marketId: dachMarketIds.ch,
+            });
+            expect(back.currencyCode).toBe(CurrencyCode.CHF);
+        });
+
+        // An Order is priced in its Market, in its own currency
+        it("can't delete a Market with Orders, or change its currency", async () => {
             const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: dachMarketIds.ch });
             expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
-            expect(deleteMarket.message).toContain('The currency "CHF" can\'t be removed: its Market "ch"');
+            expect(deleteMarket.message).toContain(
+                'The Market "ch" can\'t be deleted, because it has Orders',
+            );
             await expectRejects(
                 () =>
                     adminClient.query(updateMarketDocument, {
                         input: { id: dachMarketIds.ch, currencyCode: CurrencyCode.EUR },
                     }),
-                'The currency "CHF" can\'t be removed: its Market "ch"',
+                'The currency of the Market "ch" can\'t change, because it has Orders',
             );
             await expectRejects(
                 () =>
@@ -810,6 +1013,65 @@ describe('Markets', () => {
                 currencyCode: CurrencyCode.GBP,
             });
             shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it("moves the Orders of a Channel's own Market to the Market of their currency when the default currency changes", async () => {
+            const store = await createStore(adminClient, {
+                code: 'currency-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            adminClient.setChannelToken(store.token);
+            try {
+                const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+                expect(createDraftOrder.currencyCode).toBe(CurrencyCode.GBP);
+
+                // Its Orders need a Market in their currency
+                await expectRejects(
+                    () =>
+                        adminClient.query(updateChannelDocument, {
+                            input: {
+                                id: store.storeId,
+                                defaultCurrencyCode: CurrencyCode.EUR,
+                                availableCurrencyCodes: [CurrencyCode.EUR],
+                            },
+                        }),
+                    'The currency "GBP" can\'t be removed: its Market "currency-store"',
+                );
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, defaultCurrencyCode: CurrencyCode.EUR },
+                });
+
+                const { order } = await adminClient.query(orderScopeDocument, { id: createDraftOrder.id });
+                expect(order.currencyCode).toBe(CurrencyCode.GBP);
+                expect(order.market.code).toBe('currency-store-gbp');
+                expect(order.market.id).not.toBe(store.defaultMarketId);
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        });
+
+        it('refuses to delete a Channel whose Store has placed Orders, and deletes its draft Orders with it', async () => {
+            const store = await createStore(adminClient, {
+                code: 'orders-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            adminClient.setChannelToken(store.token);
+            const { createDraftOrder: placed } = await adminClient.query(createDraftOrderDocument);
+            const { createDraftOrder: draft } = await adminClient.query(createDraftOrderDocument);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: new Date() });
+
+            const { deleteChannel: refused } = await adminClient.query(deleteChannelDocument, {
+                id: store.storeId,
+            });
+            expect(refused.result).toBe(DeletionResult.NOT_DELETED);
+            expect(refused.message).toContain('its Store still has records in order');
+
+            await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: null as any });
+            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: store.storeId });
+            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            expect(await orders.countBy({ id: draft.id.replace(/^T_/, '') })).toBe(0);
         });
 
         it('deletes the further Markets of a Store with its Channel', async () => {

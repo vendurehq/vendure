@@ -95,13 +95,10 @@ export class OrderCalculator {
     ): Promise<{ zone: Zone; countryCode: string | undefined }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
         const zones = await this.zoneService.getAllWithMembers(ctx);
-        // TODO(v4-channels P3-2): the tax Zone cache key keeps the Channel id; key it by the order's Market.
-        // TODO(v4-channels P3-2): the order's tax settings are those of the context's Market; use the order's own Market.
+        // The Order is priced in a context of its own Market: see RequestContextService.forOrderMarket()
         const market = ctx.requireMarket();
-        const zone = await this.requestContextCache.get(
-            ctx,
-            CacheKey.ActiveTaxZone(ctx.channelId, order.id),
-            () => taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
+        const zone = await this.requestContextCache.get(ctx, CacheKey.ActiveTaxZone(ctx, order.id), () =>
+            taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
         );
         if (!zone) {
             throw new InternalServerError('error.no-active-tax-zone');
@@ -145,7 +142,7 @@ export class OrderCalculator {
      * @description
      * Converts the `initialListPrice` of a line to the form of its new price, when a change of the
      * tax Zone or country turns a tax-inclusive price into a net price, or back. The net price is
-     * taken out at the rate that the Channel's prices include, as
+     * taken out at the rate that the prices of the Order's Market include, as
      * {@link DefaultProductVariantPriceCalculationStrategy} does. A gross price which nets out to
      * the recorded net price is unchanged, so rounding does not count as a price change. When the
      * merchant has changed the price, converting a net price back to gross can differ from the
@@ -168,7 +165,6 @@ export class OrderCalculator {
         }
         const includedRate = await this.taxRateService.findIncludedTaxRate(
             ctx,
-            // TODO(v4-channels P3-2): the tax basis of the context's Market; use the order's own Market.
             ctx.requireMarket(),
             line.taxCategoryId,
         );

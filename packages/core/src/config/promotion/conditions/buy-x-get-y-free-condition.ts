@@ -54,10 +54,8 @@ export const buyXGetYFreeCondition = new PromotionCondition({
         const quantity = Math.floor(matches / args.amountX);
         if (!quantity || !freeItemCandidates.length) return false;
         const freeLines = freeItemCandidates.sort((a, b) => {
-            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
-            const unitPriceA = a.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
-            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
-            const unitPriceB = b.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+            const unitPriceA = a.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
+            const unitPriceB = b.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
             if (unitPriceA < unitPriceB) return -1;
             if (unitPriceA > unitPriceB) return 1;
             return 0;

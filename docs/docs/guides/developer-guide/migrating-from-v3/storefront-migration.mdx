@@ -28,9 +28,17 @@ For details, see [Changed defaults](/developer-guide/migrating-from-v3/breaking-
 ## Variants that can't be bought
 
 - `ProductVariant.price` and `priceWithTax` are nullable. They are `null` when the variant has no price, never 0. Show the reason from the new `purchasable` field instead: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`.
-- `addItemToOrder`, `addItemsToOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` with the same reasons, where they used to throw. This covers a variant with no price, a variant with no price for the shopper, a disabled variant and a variant ID that does not exist in the Channel. Add `... on VariantNotPurchasableError { reason }` to these mutations.
+- `addItemToOrder` and `addItemsToOrder` return a `VariantNotPurchasableError` with the same reasons, where they used to throw. This covers a variant with no price, a variant with no price for the shopper, a disabled variant and a variant ID that does not exist in the Channel. Add `... on VariantNotPurchasableError { reason }` to these mutations.
 
 For details, see [Variants that can't be bought](/developer-guide/migrating-from-v3/breaking-api-changes#variants-that-cant-be-bought).
+
+## Changing the currency of an order
+
+`setCurrencyCodeForOrder` is replaced by `setOrderMarket(marketCode, removeUnpurchasable)`. A storefront which lets shoppers switch currency switches the Market: it sends the new Market's code in the `vendure-market` header, and moves an order which already has lines with `setOrderMarket`. When some lines have no price in the new Market, `setOrderMarket` returns an `OrderLinesNotPurchasableError` with the lines and the reason for each. Show them, and call it again with `removeUnpurchasable: true` to remove them. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError` with the `countryCode` and `marketCode`.
+
+A shipping address must be in a country of the order's Market. Otherwise `setOrderShippingAddress` fails with `error.shipping-country-not-in-market`.
+
+For details, see [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel).
 
 ## Removed deprecated fields
 

@@ -119,10 +119,42 @@ type VariantNotPurchasableError implements ErrorResult {
 }
 
 """
+A line of an Order which can't be bought in the Market the Order would move to. See
+`OrderLinesNotPurchasableError`. Since 4.0.0
+"""
+type UnpurchasableOrderLine {
+    orderLineId: ID!
+    productVariantId: ID!
+    reason: NotPurchasableReason!
+}
+
+"""
+Returned when an Order can't move to another Market because some of its lines can't be bought
+there, for example because they have no price in its currency. Nothing is changed. Pass
+`removeUnpurchasable: true` to remove these lines and move the Order. Since 4.0.0
+"""
+type OrderLinesNotPurchasableError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    lines: [UnpurchasableOrderLine!]!
+}
+
+"""
+Returned when an Order can't move to another Market because its shipping address is in a country
+which that Market does not ship to. Nothing is changed. Since 4.0.0
+"""
+type ShippingCountryNotInMarketError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    countryCode: String!
+    marketCode: String!
+}
+
+"""
 Union type of all possible errors that can occur when adding or removing items from an Order.
 """
 union UpdateOrderItemErrorResult =
-      OrderModificationError
+    | OrderModificationError
     | OrderLimitError
     | NegativeQuantityError
     | InsufficientStockError

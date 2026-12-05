@@ -674,12 +674,16 @@ export class OrderModifier {
         // its stock movements
         const pricing =
             pricedCancellation ??
-            (await this.orderPricingRunner.priceCancellation(ctx, fullOrder, {
-                cancelled: lineInputs
-                    .filter(line => 0 < line.quantity)
-                    .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
-                cancelShipping: input.cancelShipping === true,
-            }));
+            (await this.orderPricingRunner.priceCancellation(
+                await this.requestContextService.forOrderMarket(ctx, fullOrder),
+                fullOrder,
+                {
+                    cancelled: lineInputs
+                        .filter(line => 0 < line.quantity)
+                        .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+                    cancelShipping: input.cancelShipping === true,
+                },
+            ));
         if ('increase' in pricing) {
             return new CancellationWouldIncreaseTotalError(pricing.increase);
         }
@@ -754,13 +758,15 @@ export class OrderModifier {
     }
 
     async modifyOrder(
-        ctx: RequestContext,
+        requestCtx: RequestContext,
         input: ModifyOrderInput,
         order: Order,
     ): Promise<
         | JustErrorResults<ModifyOrderResult>
         | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
     > {
+        // The Order is priced in its own Market, whichever Market the request is in
+        const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
         if (input.shippingMethods && input.shippingMethodIds) {
             throw new UserInputError('error.modify-order-shipping-method-arguments-conflict');
         }
@@ -1042,8 +1048,7 @@ export class OrderModifier {
 
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
-            // TODO(v4-channels P3-2): clears the tax Zone keys of the current scope only; key them by the order's Store and Market.
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
             this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         }
 
@@ -1261,10 +1266,11 @@ export class OrderModifier {
      * @since 4.0.0 returns a {@link SetShippingMethodsResult} rather than the Order
      */
     async setShippingMethods(
-        ctx: RequestContext,
+        requestCtx: RequestContext,
         order: Order,
         shippingMethods: Array<ID | ShippingMethodSelectionInput>,
     ): Promise<SetShippingMethodsResult | IneligibleShippingMethodError> {
+        const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
         const selections = toShippingMethodSelections(shippingMethods);
         for (const [i, { shippingMethodId, shippingOptionCode }] of selections.entries()) {
             const shippingMethod = await this.shippingCalculator.getMethodIfEligible(
@@ -1281,8 +1287,7 @@ export class OrderModifier {
                     order,
                     adjustments: [],
                     listPrice: 0,
-                    // TODO(v4-channels P3-2): the ShippingLine keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
-                    listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                    listPriceIncludesTax: ctx.requireMarket().pricesIncludeTax,
                     taxLines: [],
                 });
                 if (order.shippingLines) {

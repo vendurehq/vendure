@@ -70,7 +70,7 @@ export class StockLocationService {
      * @since 4.0.0
      */
     getUsableStockLocationIds(ctx: RequestContext): Promise<ID[]> {
-        // TODO(v4-channels P3-2): inside an order, the Market is the order's.
+        // Order work runs in a context of the Order's Market (RequestContextService.forOrder)
         const marketId = ctx.market?.id;
         // TODO(v4-channels P3-S): narrow by the list of the SalesChannel too.
         const storeId = getStoreIdOfContext(ctx);
@@ -429,14 +429,13 @@ export class StockLocationService {
             .getRepository(ctx, Order)
             .createQueryBuilder('order')
             .innerJoin('order.lines', 'line', 'line.id = :lineId', { lineId: orderLine.id })
-            .select(['order.id', 'order.collectAtStockLocationId'])
+            .select(['order.id', 'order.storeId', 'order.collectAtStockLocationId'])
             .getOne();
         const id = order?.collectAtStockLocationId;
         if (id == null) {
             return;
         }
-        // TODO(v4-channels P3-2): the Store is the order's.
-        const storeIds = await this.getStoreStockLocationIds(ctx, getStoreIdOfContext(ctx));
+        const storeIds = await this.getStoreStockLocationIds(ctx, order?.storeId ?? getStoreIdOfContext(ctx));
         if (storeIds.some(storeLocationId => idsAreEqual(storeLocationId, id))) {
             return (await this.getAllStockLocations(ctx)).find(location => idsAreEqual(location.id, id));
         }

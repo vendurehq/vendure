@@ -291,23 +291,21 @@ export const addMultipleItemsToOrderDocument = graphql(
     [updatedOrderFragment],
 );
 
-export const setCurrencyCodeForOrderDocument = graphql(
+export const setOrderMarketDocument = graphql(
     `
-        mutation SetCurrencyCodeForOrder($currencyCode: CurrencyCode!) {
-            setCurrencyCodeForOrder(currencyCode: $currencyCode) {
+        mutation SetOrderMarket($marketCode: String!, $removeUnpurchasable: Boolean) {
+            setOrderMarket(marketCode: $marketCode, removeUnpurchasable: $removeUnpurchasable) {
                 ...UpdatedOrder
                 ... on ErrorResult {
                     errorCode
                     message
                 }
-                ... on InsufficientStockError {
-                    quantityAvailable
-                    order {
-                        ...UpdatedOrder
+                ... on OrderLinesNotPurchasableError {
+                    lines {
+                        orderLineId
+                        productVariantId
+                        reason
                     }
-                }
-                ... on OrderInterceptorError {
-                    interceptorError
                 }
             }
         }
