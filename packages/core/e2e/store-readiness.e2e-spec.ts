@@ -843,6 +843,120 @@ describe('storeReadiness', () => {
         expect(payment?.fixes[0].input).toEqual({ channelToken: 'second-token' });
     });
 
+    it('reports the gaps of each further Market of a Store', async () => {
+        const { zones } = await adminClient.query(gql`
+            query {
+                zones(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const { createChannel } = await adminClient.query(
+            gql`
+                mutation ($input: CreateChannelInput!) {
+                    createChannel(input: $input) {
+                        ... on Channel {
+                            id
+                        }
+                    }
+                }
+            `,
+            {
+                input: {
+                    code: 'markets',
+                    token: 'markets-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultTaxZoneId: zones.items[0].id,
+                    defaultShippingZoneId: zones.items[0].id,
+                },
+            },
+        );
+        const { stockLocations } = await adminClient.query(gql`
+            query {
+                stockLocations(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const { createStockLocation } = await adminClient.query(gql`
+            mutation {
+                createStockLocation(input: { name: "Shared warehouse" }) {
+                    id
+                }
+            }
+        `);
+        const assignment = { stockLocationIds: [createStockLocation.id], channelId: createChannel.id };
+        // The channel keeps the first location, so it still has stock after the removal below.
+        await adminClient.query(
+            gql`
+                mutation ($input: AssignStockLocationsToChannelInput!) {
+                    assignStockLocationsToChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { stockLocationIds: [stockLocations.items[0].id], channelId: createChannel.id } },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: AssignStockLocationsToChannelInput!) {
+                    assignStockLocationsToChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: assignment },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: CreateMarketInput!) {
+                    createMarket(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    // The Store of a Channel has the Channel's id
+                    storeId: createChannel.id,
+                    code: 'incomplete',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                    stockLocationIds: [createStockLocation.id],
+                },
+            },
+        );
+        const marketFindings = async () =>
+            (await check([createChannel.id])).findings.filter(f => f.code.startsWith('store.market.'));
+
+        expect((await marketFindings()).map(f => [f.code, f.severity])).toEqual([
+            ['store.market.no-default-tax-zone', 'ERROR'],
+            ['store.market.no-tax-country', 'WARNING'],
+        ]);
+
+        // Without the assignment, the Market's only location is no longer one of the Store's.
+        await adminClient.query(
+            gql`
+                mutation ($input: RemoveStockLocationsFromChannelInput!) {
+                    removeStockLocationsFromChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: assignment },
+        );
+        const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
+        expect(stock).toMatchObject({ severity: 'ERROR', channelId: createChannel.id });
+        expect(stock?.message).toContain('Market "incomplete"');
+    });
+
     it('refuses an administrator without ReadSettings', async () => {
         const { createRole } = await adminClient.query(
             gql`
