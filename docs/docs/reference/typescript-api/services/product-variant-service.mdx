@@ -2,20 +2,20 @@
 title: "ProductVariantService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="158" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="156" packageName="@vendure/core" />
 
 Contains methods relating to [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) entities.
 
 ```ts title="Signature"
 class ProductVariantService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductVariant>) => Promise<PaginatedList<Translated<ProductVariant>>>;
     findOne(ctx: RequestContext, productVariantId: ID, relations?: RelationPaths<ProductVariant>) => Promise<Translated<ProductVariant> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[]) => Promise<Array<Translated<ProductVariant>>>;
     getVariantsByProductId(ctx: RequestContext, productId: ID, options: ListQueryOptions<ProductVariant> = {}, relations?: RelationPaths<ProductVariant>) => Promise<PaginatedList<Translated<ProductVariant>>>;
     getVariantsByCollectionId(ctx: RequestContext, collectionId: ID, options: ListQueryOptions<ProductVariant>, relations: RelationPaths<ProductVariant> = []) => Promise<PaginatedList<Translated<ProductVariant>>>;
     getProductVariantChannels(ctx: RequestContext, productVariantId: ID) => Promise<Channel[]>;
-    getProductVariantPrices(ctx: RequestContext, productVariantId: ID) => Promise<ProductVariantPrice[]>;
+    getProductVariantPrices(ctx: RequestContext, productVariantId: ID) => Promise<BasePrice[]>;
     getVariantByOrderLineId(ctx: RequestContext, orderLineId: ID) => Promise<Translated<ProductVariant>>;
     getOptionsForVariant(ctx: RequestContext, variantId: ID) => Promise<Array<Translated<ProductOption>>>;
     getProductForVariant(ctx: RequestContext, variant: ProductVariant) => Promise<Translated<Product>>;
@@ -24,8 +24,6 @@ class ProductVariantService {
     getFulfillableStockLevel(ctx: RequestContext, variant: ProductVariant) => Promise<number>;
     create(ctx: RequestContext, input: CreateProductVariantInput[]) => Promise<Array<Translated<ProductVariant>>>;
     update(ctx: RequestContext, input: UpdateProductVariantInput[]) => Promise<Array<Translated<ProductVariant>>>;
-    createOrUpdateProductVariantPrice(ctx: RequestContext, productVariantId: ID, price: number, channelId: ID, currencyCode?: CurrencyCode, customFields?: CustomFieldsObject) => Promise<ProductVariantPrice>;
-    deleteProductVariantPrice(ctx: RequestContext, variantId: ID, channelId: ID, currencyCode: CurrencyCode) => ;
     softDelete(ctx: RequestContext, id: ID | ID[], checkChannel: boolean = true) => Promise<DeletionResponse>;
     hydratePriceFields(ctx: RequestContext, variant: ProductVariant, priceField: F) => Promise<ProductVariant[F]>;
     calculateBuyerPrice(ctx: RequestContext, variant: ProductVariant, options: BuyerPriceOptions = {}) => Promise<BuyerPriceResult | undefined>;
@@ -75,9 +73,12 @@ Returns the Channels of the Stores of which the ProductVariant is a member, with
 be in the active Store.
 ### getProductVariantPrices
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant-price#productvariantprice'>ProductVariantPrice</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<BasePrice[]>`}  since="4.0.0 - the base prices, not the ProductVariantPrices of the Channel"  />
 
-
+The base prices of the variant, one per currency: its entries at quantity 1 in the base lists
+of the active Store, or in a global context the global default lists (see
+`BasePriceService`). The Admin API shows them as `ProductVariant.prices`. The price that
+applies in a Market can differ: other [PriceList](/reference/typescript-api/entities/price-list#pricelist)s can apply over the base.
 ### getVariantByOrderLineId
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>`}   />
@@ -128,17 +129,6 @@ for those variants which are tracking inventory.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateProductVariantInput[]) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>>`}   />
-
-
-### createOrUpdateProductVariantPrice
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, price: number, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currencyCode?: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>, customFields?: CustomFieldsObject) => Promise<<a href='/reference/typescript-api/entities/product-variant-price#productvariantprice'>ProductVariantPrice</a>>`}   />
-
-Creates a [ProductVariantPrice](/reference/typescript-api/entities/product-variant-price#productvariantprice) for the given ProductVariant/Channel combination.
-If the `currencyCode` is not specified, the default currency of the Channel will be used.
-### deleteProductVariantPrice
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>) => `}   />
 
 
 ### softDelete
@@ -242,7 +232,7 @@ Populates the `price` field with the price for the specified channel. The price 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>>`}   />
 
 Assigns the specified ProductVariants to the specified Channel. In doing so, it will create a new
-[ProductVariantPrice](/reference/typescript-api/entities/product-variant-price#productvariantprice) and also assign the associated Product, any Assets, and the variant's
+base price in the Store's base list and also assign the associated Product, any Assets, and the variant's
 ProductOptions and their ProductOptionGroups to the Channel too.
 ### removeProductVariantsFromChannel
 

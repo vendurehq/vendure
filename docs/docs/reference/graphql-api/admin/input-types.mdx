@@ -3286,7 +3286,6 @@ input OwnerInput {
   typeName="PriceListTargetInput"
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
-    ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
 {`"""
@@ -3296,7 +3295,7 @@ A target of a PriceList. \`targetId\` is required for every type but \`public\`.
 """
 input PriceListTargetInput {
   type: String!
-  targetId: ID
+  targetId: String
 }`}
 </GraphQLDoc>
 

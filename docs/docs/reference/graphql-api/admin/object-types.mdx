@@ -278,6 +278,25 @@ type AlreadyRefundedError {
 }`}
 </GraphQLDoc>
 
+<a name="appliedpricelist"></a>
+
+## AppliedPriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="AppliedPriceList"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""The PriceList that a price comes from, by its ID and code. The list may have been deleted since."""
+type AppliedPriceList {
+  id: ID!
+  code: String!
+}`}
+</GraphQLDoc>
+
 <a name="applycouponcoderesult"></a>
 
 ## ApplyCouponCodeResult
@@ -1291,7 +1310,6 @@ type CustomFields {
   ProductOption: [CustomFieldConfig!]!
   ProductOptionGroup: [CustomFieldConfig!]!
   ProductVariant: [CustomFieldConfig!]!
-  ProductVariantPrice: [CustomFieldConfig!]!
   PriceList: [CustomFieldConfig!]!
   PriceListEntry: [CustomFieldConfig!]!
   Promotion: [CustomFieldConfig!]!
@@ -3007,6 +3025,7 @@ type OrderLimitError {
   type="type"
   typeName="OrderLine"
   typeLinks={{
+    AppliedPriceList: '/reference/graphql-api/admin/object-types#appliedpricelist',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
@@ -3023,6 +3042,12 @@ type OrderLimitError {
   }}
 >
 {`type OrderLine {
+  """
+  The PriceList that the line's price comes from. A quote records the list that it names. Null
+  when the price comes from no list, such as a price that an outer layer replaced without naming
+  a list, or for a line priced before v4.0.
+  """
+  appliedPriceList: AppliedPriceList
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3804,18 +3829,18 @@ type PriceListEntry {
   typeName="PriceListTarget"
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
-    ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
 {`"""
-Who a PriceList is for. \`type\` is \`public\`, \`customerGroup\`, \`customer\` or \`salesChannel\`, and
-\`targetId\` is the id of the targeted entity, or null for \`public\`.
+Who a PriceList is for. \`type\` is \`public\`, \`customerGroup\`, \`customer\`, \`salesChannel\` or a type
+which a plugin registers. \`targetId\` is the id of the targeted entity, a plugin type's own value, or
+null for \`public\`.
 
 @since 4.0.0
 """
 type PriceListTarget {
   type: String!
-  targetId: ID
+  targetId: String
 }`}
 </GraphQLDoc>
 

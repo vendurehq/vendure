@@ -2,7 +2,7 @@
 title: "FastImporterService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="84" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="85" packageName="@vendure/core" />
 
 A service to import entities into the database. This replaces the regular `create` methods of the service layer with faster
 versions which skip much of the defensive checks and other DB calls which are not needed when running an import. It also
@@ -130,8 +130,8 @@ them, so a SKU can have several variants; the [Importer](/reference/typescript-a
 Updates a ProductVariant which an earlier import created. Its translations are matched by
 language. Its options and FacetValues are replaced by the given ones, and its Assets too if
 `assetIds` is given. A given `price` is written as [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice) `createProductVariant()`
-writes it, and a given `stockOnHand` or `stockLevels` sets the stock. Of the price fields, only
-`price` is written: `prices` is ignored. In a shared import, it writes no Store row, so the
+writes it, as are the given `prices`, and a given `stockOnHand` or `stockLevels` sets the stock.
+In a shared import, it writes no Store row, so the
 variant's Listings, and their pauses, stay as they are.
 
 
