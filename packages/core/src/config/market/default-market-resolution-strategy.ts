@@ -11,10 +11,11 @@ import { MarketResolutionInput, MarketResolutionStrategy } from './market-resolu
  * The default {@link MarketResolutionStrategy}. It picks, in this order:
  *
  * 1. the Market whose code the request names in the Market header (`apiOptions.marketCodeKey`).
- *    A code which names no Market of the Store is an error, not a fallback, so that a storefront
- *    never shows another Market's prices without knowing it;
+ *    A code which names no Market of the Store, or one the SalesChannel doesn't allow, is an
+ *    error, not a fallback, so that a storefront never shows another Market's prices without
+ *    knowing it;
  * 2. the SalesChannel's default Market;
- * 3. the Store's default Market, or its first Market if it has none.
+ * 3. the Store's default Market, or the first Market if that one is not allowed.
  *
  * So a Store with a single Market always resolves to it.
  *

@@ -23,6 +23,7 @@ type ChannelFragment = FragmentOf<typeof channelFragment>;
 
 describe('populate() function', () => {
     let channel2: ChannelFragment;
+    const CHANNEL_2_TOKEN = 'channel-2';
     const { server, adminClient } = createTestEnvironment({
         ...testConfig(),
         // logger: new DefaultLogger(),
@@ -62,11 +63,19 @@ describe('populate() function', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-empty.csv'),
             customerCount: 1,
         });
+        await server.destroy();
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    /**
+     * Each bootstrap starts from the seeded data, so a Channel to populate is created in the
+     * bootstrap of its block, before populate() looks its token up.
+     */
+    async function createChannel2() {
         await adminClient.asSuperAdmin();
         const { createChannel } = await adminClient.query(createChannelDocument, {
             input: {
                 code: 'Channel 2',
-                token: 'channel-2',
+                token: CHANNEL_2_TOKEN,
                 defaultCurrencyCode: CurrencyCode.EUR,
                 defaultLanguageCode: LanguageCode.en,
                 defaultShippingZoneId: 'T_1',
@@ -75,8 +84,7 @@ describe('populate() function', () => {
             },
         });
         channel2 = createChannel as ChannelFragment;
-        await server.destroy();
-    }, TEST_SETUP_TIMEOUT_MS);
+    }
 
     /**
      * Runs `populate()` on the test server before the tests of a `describe` block, and closes the
@@ -90,6 +98,7 @@ describe('populate() function', () => {
         initialDataForPopulate: InitialData,
         csvFile: string,
         channelToken?: () => string,
+        afterBootstrap?: () => Promise<void>,
     ): void {
         let bootstrapping: Promise<void> | undefined;
         beforeAll(async () => {
@@ -97,6 +106,7 @@ describe('populate() function', () => {
                 async () => {
                     bootstrapping = server.bootstrap();
                     await bootstrapping;
+                    await afterBootstrap?.();
                     return server.app;
                 },
                 initialDataForPopulate,
@@ -178,7 +188,8 @@ describe('populate() function', () => {
         populateForBlock(
             initialDataWithCollection('Collection 2'),
             path.join(__dirname, 'fixtures', 'product-import-channel.csv'),
-            () => channel2.token,
+            () => CHANNEL_2_TOKEN,
+            createChannel2,
         );
 
         it('populates products', async () => {

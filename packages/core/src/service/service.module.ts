@@ -80,6 +80,7 @@ import { PromotionService } from './services/promotion.service';
 import { ProvinceService } from './services/province.service';
 import { RoleAssignmentService } from './services/role-assignment.service';
 import { RoleService } from './services/role.service';
+import { SalesChannelService } from './services/sales-channel.service';
 import { SearchService } from './services/search.service';
 import { SellerService } from './services/seller.service';
 import { SessionService } from './services/session.service';
@@ -125,6 +126,7 @@ const services = [
     RoleService,
     SearchService,
     MarketService,
+    SalesChannelService,
     SellerService,
     SessionService,
     ShippingMethodService,

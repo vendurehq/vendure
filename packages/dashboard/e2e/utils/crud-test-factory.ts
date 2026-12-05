@@ -225,8 +225,9 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await narrowList(listPage, updatedSearchTerm);
                 // Find the row index of our entity to select the right checkbox
                 if (hasSearch) {
-                    // After search, our entity should be the first/only row
-                    await expect(listPage.getRows().first()).toBeVisible();
+                    // After search, our entity should be the first/only row. Wait until it is: the
+                    // unfiltered list may still be shown, and its first row is seed data.
+                    await expect(listPage.getRows().first()).toContainText(updatedSearchTerm);
                     await listPage.bulkDelete([0]);
                 } else {
                     // Without search, find and select the specific row
@@ -265,7 +266,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await listPage.goto();
                 await listPage.expectLoaded();
                 await narrowList(listPage, searchTerm);
-                await expect(listPage.getRows().first()).toBeVisible();
+                await expect(listPage.getRows().first()).toContainText(searchTerm);
                 await listPage.deleteRowByIndex(0);
                 await listPage.expectSuccessToast();
             });

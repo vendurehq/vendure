@@ -49,6 +49,7 @@ import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event'
 import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import {
     StoreStockSetting,
@@ -74,6 +75,7 @@ import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metada
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { assertSalesChannelValuesFree } from '../helpers/utils/sales-channel-values';
 import { getStoreScope } from '../helpers/utils/store-scope';
 
 import { GlobalSettingsService } from './global-settings.service';
@@ -84,6 +86,16 @@ const TOKEN_CACHE_SIZE = 10_000;
 const MISS_CACHE_SIZE = 1_000;
 
 type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
+
+/**
+ * A SalesChannel found by its token, with the Channel of its Store.
+ *
+ * @internal
+ */
+export interface SalesChannelOfToken {
+    channel: Channel;
+    salesChannel: SalesChannel;
+}
 
 /**
  * @description
@@ -107,6 +119,9 @@ export class ChannelService {
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
     private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
     private storeMarketsCache = new Map<string, CacheEntry<Market[]>>();
+    private storeSalesChannelsCache = new Map<string, CacheEntry<SalesChannel[]>>();
+    private salesChannelTokenCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
+    private salesChannelMissCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
@@ -132,6 +147,7 @@ export class ChannelService {
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
+        this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
     }
 
     /**
@@ -493,7 +509,8 @@ export class ChannelService {
     /**
      * @description
      * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
-     * pool and the Market's zones. The Market is the Store's default Market. They are cached per
+     * pool, the Market's zones and the SalesChannel's allowed Markets. The Market and
+     * SalesChannel are the Store's default ones. They are cached per
      * process like the Channels themselves, so a request for a cached Channel does not query the
      * database for its mirror either. A missing mirror row is left out of the result, and a result
      * with a missing row is not cached.
@@ -522,9 +539,14 @@ export class ChannelService {
                               relations: { defaultTaxZone: true, defaultShippingZone: true },
                           })
                         : null;
-                const salesChannel = await manager
-                    .getRepository(SalesChannel)
-                    .findOne({ where: { id: channelId } });
+                // The Channel's SalesChannel is its Store's default SalesChannel
+                const salesChannel =
+                    store?.defaultSalesChannelId != null
+                        ? await manager.getRepository(SalesChannel).findOne({
+                              where: { id: store.defaultSalesChannelId, storeId: store.id },
+                              relations: { allowedMarkets: true },
+                          })
+                        : null;
                 return {
                     store: store ?? undefined,
                     market: market ?? undefined,
@@ -565,6 +587,69 @@ export class ChannelService {
                     order: { id: 'ASC' },
                 }),
             { maxSize: TOKEN_CACHE_SIZE, isCacheable: markets => 0 < markets.length },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannels of the Store, with their allowed Markets, ordered by id. They are
+     * read for Shop API requests which send no token, so they are cached per process like the
+     * Store's Markets.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreSalesChannels(ctx: RequestContext | undefined, storeId: ID): Promise<SalesChannel[]> {
+        return this.cached(
+            ctx,
+            this.storeSalesChannelsCache,
+            String(storeId),
+            repository =>
+                repository.manager.getRepository(SalesChannel).find({
+                    where: { storeId },
+                    relations: { allowedMarkets: true },
+                    order: { id: 'ASC' },
+                }),
+            { maxSize: TOKEN_CACHE_SIZE, isCacheable: salesChannels => 0 < salesChannels.length },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannel which has the given token, with its allowed Markets, and the Channel
+     * whose Store it belongs to. Returns undefined if no SalesChannel has the token. Like Channels,
+     * the results and the misses are cached per process.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, this is how a request's token
+     * gives its SalesChannel, and through the SalesChannel's Store, its Channel.
+     *
+     * @internal
+     */
+    async getSalesChannelFromToken(
+        ctx: RequestContext | undefined,
+        token: string,
+    ): Promise<SalesChannelOfToken | undefined> {
+        if (!token) {
+            return undefined;
+        }
+        return this.cached(
+            ctx,
+            this.salesChannelTokenCache,
+            token,
+            async repository => {
+                const salesChannel = await repository.manager
+                    .getRepository(SalesChannel)
+                    .findOne({ where: { token }, relations: { allowedMarkets: true } });
+                // The database collation may be case-insensitive (e.g. MySQL), but tokens must match exactly
+                if (salesChannel?.token !== token) {
+                    return undefined;
+                }
+                // The Store has the id of its Channel
+                const channel = await this.findChannel(repository, { id: salesChannel.storeId });
+                return channel && { channel, salesChannel };
+            },
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.salesChannelMissCache },
         );
     }
 
@@ -769,6 +854,7 @@ export class ChannelService {
         if (isGraphQlErrorResult(defaultLanguageValidationResult)) {
             return defaultLanguageValidationResult;
         }
+        await this.assertMirrorValuesFreeForSalesChannel(ctx, undefined, { token: input.token });
         if (input.defaultTaxZoneId) {
             channel.defaultTaxZone = await this.getDefaultZoneOrThrow(ctx, input.defaultTaxZoneId);
         }
@@ -845,6 +931,10 @@ export class ChannelService {
         await this.assertIdentityScopeUnchanged(ctx, updatedChannel, originalIdentityScope);
         if (input.code && input.code !== originalCode) {
             await this.assertCodeFreeForMarket(ctx, channel.id, input.code);
+            await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { code: input.code });
+        }
+        if (input.token && input.token !== channel.token) {
+            await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { token: input.token });
         }
         if (input.defaultCurrencyCode) {
             const newCurrencyCode = input.defaultCurrencyCode;
@@ -945,6 +1035,23 @@ export class ChannelService {
         if (holder && !idsAreEqual(holder.id, store?.defaultMarketId)) {
             throw new UserInputError('error.market-code-taken', { code });
         }
+    }
+
+    /**
+     * The Channel's code and token are those of its Store's default SalesChannel, so they can't be
+     * the code of a further SalesChannel of the Store, or the token of any further SalesChannel.
+     */
+    private async assertMirrorValuesFreeForSalesChannel(
+        ctx: RequestContext,
+        storeId: ID | undefined,
+        values: { code?: string; token?: string },
+    ) {
+        await assertSalesChannelValuesFree(
+            this.connection,
+            ctx,
+            { storeId, ...values },
+            { exceptStoreDefaults: true },
+        );
     }
 
     /**
@@ -1248,6 +1355,9 @@ export class ChannelService {
         this.missCache.clear();
         this.storeMirrorCache.clear();
         this.storeMarketsCache.clear();
+        this.storeSalesChannelsCache.clear();
+        this.salesChannelTokenCache.clear();
+        this.salesChannelMissCache.clear();
         this.storeCountCache.clear();
     }
 
