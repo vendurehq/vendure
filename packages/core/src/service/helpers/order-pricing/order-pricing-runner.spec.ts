@@ -31,9 +31,11 @@ describe('OrderPricingRunner', () => {
     let calls = 0;
     let fingerprints: string[] = [];
     let nextResult: Partial<OrderPriceResult> = {};
+    let lastInput: OrderPricingInput | undefined;
     const strategy: OrderPricingStrategy = {
         priceOrder: (ctx, input) => {
             calls++;
+            lastInput = input;
             fingerprints.push(input.fingerprint);
             return Promise.resolve({
                 lines: [],
@@ -615,6 +617,43 @@ describe('OrderPricingRunner', () => {
             });
             await runner.priceOrder(otherCurrency, fullOrder(), baseRun());
             expect(calls).toBe(3);
+        });
+    });
+
+    describe("the Order's Store, Market and SalesChannel", () => {
+        const market = new Market({ id: 2, storeId: 1, pricesIncludeTax: true, currencyCode: 'CHF' as any });
+        const marketContext = () =>
+            new RequestContext({
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                market,
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+            });
+
+        it('gives the strategy the Market of the context, which the Order records', async () => {
+            reset();
+            const order = createOrder();
+            order.marketId = 2;
+            await runner.priceOrder(marketContext(), order, run);
+            expect(lastInput?.market).toBe(market);
+        });
+
+        it('gives the strategy the Market of the context for an Order which has none yet', async () => {
+            reset();
+            await runner.priceOrder(marketContext(), createOrder(), run);
+            expect(lastInput?.market).toBe(market);
+        });
+
+        it('refuses a context in another Market than the Order', async () => {
+            reset();
+            const order = createOrder();
+            order.marketId = 3;
+            await expect(runner.priceOrder(marketContext(), order, run)).rejects.toThrow(
+                'Order 1 is priced in a context of another Market',
+            );
+            expect(calls).toBe(0);
         });
     });
 
