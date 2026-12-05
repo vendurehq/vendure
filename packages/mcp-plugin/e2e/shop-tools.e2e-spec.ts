@@ -1291,9 +1291,7 @@ describe('MCP built-in shop tools', () => {
     // The suite's only test of the answer to an unknown channel token: a looser duplicate in
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
     it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
-        // With a single Channel every token resolves to the default Channel, so this needs a
-        // second one. Created here rather than shared: the second channel is deleted by an
-        // earlier test.
+        // Created here rather than shared: the second channel is deleted by an earlier test.
         const created = await adminClient.query(
             gql`
                 mutation CreateInvalidTokenChannel($input: CreateChannelInput!) {
@@ -1325,7 +1323,8 @@ describe('MCP built-in shop tools', () => {
             expect(response.status).toBe(400);
             expect(response.body).toMatchObject({
                 statusCode: 400,
-                message: expect.stringContaining(CHANNEL_TOKEN_HEADER),
+                // The message names the SalesChannel token header, which the deprecated one aliases
+                message: expect.stringContaining('vendure-sales-channel-token'),
                 path: '/mcp/shop',
             });
             // An unusable channel token is a bad request, not a failed authentication, so the caller

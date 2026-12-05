@@ -46,7 +46,7 @@ describe('OrderSplitter', () => {
             getStoreMirror: async () => ({
                 store: new Store({ id: 2 }),
                 market: new Market({ id: 2 }),
-                salesChannel: new SalesChannel({ id: 2 }),
+                salesChannel: new SalesChannel({ id: 2, storeId: 2 }),
             }),
         } as any;
         const splitter = new OrderSplitter(
@@ -94,7 +94,7 @@ describe('OrderSplitter', () => {
         });
         const sellerStore = new Store({ id: 2, code: 'seller-store' });
         const sellerMarket = new Market({ id: 2, code: 'seller-market' });
-        const sellerSalesChannel = new SalesChannel({ id: 2, code: 'seller-sales-channel' });
+        const sellerSalesChannel = new SalesChannel({ id: 2, storeId: 2, code: 'seller-sales-channel' });
         const pricedIn: RequestContext[] = [];
         const channelService = {
             getDefaultChannel: async () => ({ id: 1 }),
@@ -176,7 +176,7 @@ describe('OrderSplitter', () => {
             getStoreMirror: async () => ({
                 store: new Store({ id: 2 }),
                 market: new Market({ id: 2 }),
-                salesChannel: new SalesChannel({ id: 2 }),
+                salesChannel: new SalesChannel({ id: 2, storeId: 2 }),
             }),
         } as any;
         const splitter = new OrderSplitter(

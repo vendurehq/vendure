@@ -5,6 +5,7 @@ import { CachedSession } from '../../config/session-cache/session-cache-strategy
 import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { MutableRequestContext } from '../../plugin/default-search-plugin/indexer/mutable-request-context';
 
@@ -122,12 +123,13 @@ describe('RequestContext', () => {
         // The serialized shape is an allowlist, so that a field added to RequestContext in
         // future is not persisted into job data without a deliberate decision.
         it('serializes only the allowlisted fields', () => {
-            // A context built from a Channel alone has no Market, so one is given here
+            // A context built from a Channel alone has no Market or SalesChannel, so they are given here
             const market = new Market({ id: '5', storeId: original.channelId, code: 'eu' });
+            const salesChannel = new SalesChannel({ id: '6', storeId: original.channelId, code: 'web' });
             const withMarket = original.copy(original.channel, {
                 store: original.store,
                 market,
-                salesChannel: original.salesChannel,
+                salesChannel,
             });
             expect(Object.keys(withMarket.serialize()).sort()).toEqual([
                 '_acceptedLanguageCodes',

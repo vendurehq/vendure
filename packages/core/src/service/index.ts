@@ -75,6 +75,7 @@ export * from './services/promotion.service';
 export * from './services/province.service';
 export * from './services/role-assignment.service';
 export * from './services/role.service';
+export * from './services/sales-channel.service';
 export * from './services/search.service';
 export * from './services/seller.service';
 export * from './services/session.service';
