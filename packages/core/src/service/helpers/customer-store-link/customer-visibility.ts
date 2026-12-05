@@ -1,62 +1,36 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
-
 import type { RequestContext } from '../../../api/common/request-context';
 import type { TransactionalConnection } from '../../../connection/transactional-connection';
 
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
+import {
+    applyStoreLinkVisibility,
+    getStoreLinkVisibility,
+    StoreLinkVisibility,
+    StoreLinkVisibilityScope,
+} from '../store-link/store-link-visibility';
 
 /**
  * Which Customers an administrator may see. The pool of the context limits them too, which the
- * callers apply separately (see `pool-scope.ts`):
- *
- * - `all`: every Customer of the pool, or of every pool, that the context reads.
- * - `linked`: only the Customers linked to the given Store (see {@link CustomerStore}).
- * - `none`: no Customer.
+ * callers apply separately (see `pool-scope.ts`). See {@link StoreLinkVisibility}.
  *
  * @internal
  */
-export type CustomerVisibility = { kind: 'all' } | { kind: 'linked'; storeId: ID } | { kind: 'none' };
+export type CustomerVisibility = StoreLinkVisibility;
 
 /**
- * The kind of scope of a context, as far as the visibility of Customers goes.
- *
- * @internal
- */
-export type CustomerVisibilityScope = 'global' | 'store' | 'seller';
-
-function getVisibilityScope(ctx: RequestContext): CustomerVisibilityScope {
-    // TODO(v4-channels P4-3): return 'seller' in a Seller context, so that Seller admins see no Customer records.
-    return ctx.isGlobal ? 'global' : 'store';
-}
-
-/**
- * The one rule for which Customers an administrator may see:
- *
- * - A global context sees every Customer.
- * - A Store context sees the Customers linked to the Store. The `ReadPoolCustomers` permission,
- *   held in the Store, shows every Customer of the Store's pool.
- * - A Seller context sees no Customer.
- * - Other APIs (the Shop API, a custom API) see every Customer of the pool: they find a Customer
- *   by its User or email address, not by browsing.
+ * The visibility rule of {@link getStoreLinkVisibility} for Customers, which the
+ * `ReadPoolCustomers` permission opens to the whole pool.
  *
  * @internal
  */
 export function getCustomerVisibility(
     ctx: RequestContext,
-    scope: CustomerVisibilityScope = getVisibilityScope(ctx),
+    scope?: StoreLinkVisibilityScope,
 ): CustomerVisibility {
-    if (scope === 'seller') {
-        return { kind: 'none' };
-    }
-    if (ctx.apiType !== 'admin' || scope === 'global') {
-        return { kind: 'all' };
-    }
-    if (ctx.userHasPermissions([Permission.ReadPoolCustomers])) {
-        return { kind: 'all' };
-    }
-    return { kind: 'linked', storeId: ctx.storeId };
+    return getStoreLinkVisibility(ctx, Permission.ReadPoolCustomers, scope);
 }
 
 /**
@@ -69,23 +43,7 @@ export function restrictToVisibleCustomers<T extends ObjectLiteral>(
     qb: SelectQueryBuilder<T>,
     customerAlias: string,
 ): SelectQueryBuilder<T> {
-    const visibility = getCustomerVisibility(ctx);
-    if (visibility.kind === 'none') {
-        return qb.andWhere('1 = 0');
-    }
-    if (visibility.kind === 'all') {
-        return qb;
-    }
-    const linkAlias = `${customerAlias}__storeLink`;
-    const storeIdParameter = `${customerAlias}__linkedStoreId`;
-    const linked = qb
-        .subQuery()
-        .select('1')
-        .from(CustomerStore, linkAlias)
-        .where(`${linkAlias}.customerId = ${customerAlias}.id`)
-        .andWhere(`${linkAlias}.storeId = :${storeIdParameter}`)
-        .getQuery();
-    return qb.andWhere(`EXISTS ${linked}`, { [storeIdParameter]: visibility.storeId });
+    return applyStoreLinkVisibility(qb, customerAlias, CustomerStore, getCustomerVisibility(ctx));
 }
 
 /**
