@@ -23,6 +23,7 @@ import {
     UserInputError,
 } from '../../../common';
 import { Instrument } from '../../../common/instrument-decorator';
+import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService, CustomFields, Logger } from '../../../config';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection';
@@ -1118,7 +1119,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         const poolScoped = isPoolScoped(this.connection.rawConnection.getMetadata(entity));
         if (!poolScoped) {
             if (poolId != null) {
-                throw new InternalServerError(`${entity.name} is not PoolScoped, so it cannot be listed with poolId`);
+                throw new InternalServerError(
+                    `${entity.name} is not PoolScoped, so it cannot be listed with poolId`,
+                );
             }
             return;
         }
@@ -1362,9 +1365,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             qb.andWhere(
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
-                    const defaultLanguageCode =
-                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-                        ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
+                    const defaultLanguageCode = ctx
+                        ? getContextDefaultLanguageCode(ctx, this.configService.defaultLanguageCode)
+                        : this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {
                         // If the current languageCode is not the default, then we create a more
