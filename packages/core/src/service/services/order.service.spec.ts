@@ -106,30 +106,35 @@ describe('OrderService pricing reasons', () => {
         expect(runs[0].options).toEqual({ recalculateShipping: false, recalculateShippingPromotions: true });
     });
 
-    it('prices a seller Order as a split run that keeps its line and shipping prices', async () => {
+    it('prices a seller Order as a split run that keeps its prices and discounts', async () => {
         const { service, runs } = createService();
         await service.repriceOrder(createContext(), createOrder(OrderType.Seller), { reason: 'cart' });
         expect(runs).toHaveLength(1);
         expect(runs[0]).toMatchObject({
             reason: 'split',
             priceLines: false,
-            options: { recalculateShipping: false, recalculateShippingPromotions: true },
+            promotions: [],
+            options: {
+                recalculateShipping: false,
+                recalculateShippingPromotions: false,
+                freezePromotions: true,
+            },
         });
     });
 
-    it('ignores shipping options that would recalculate the shipping of a seller Order', async () => {
+    it('ignores options that would recalculate the shipping or the discounts of a seller Order', async () => {
         const { service, runs } = createService();
         await service.repriceOrder(createContext(), createOrder(OrderType.Seller), {
             reason: 'split',
             options: {
                 recalculateShipping: true,
-                recalculateShippingPromotions: false,
-                freezePromotions: true,
+                recalculateShippingPromotions: true,
+                freezePromotions: false,
             },
         });
         expect(runs[0].options).toEqual({
             recalculateShipping: false,
-            recalculateShippingPromotions: true,
+            recalculateShippingPromotions: false,
             freezePromotions: true,
         });
     });

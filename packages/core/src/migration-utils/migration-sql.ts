@@ -4,6 +4,14 @@ import { ObjectLiteral, QueryResult, QueryRunner, TableColumn } from 'typeorm';
 
 /**
  * @description
+ * The `type` of a seller Order, as stored in the `order` table.
+ *
+ * @internal
+ */
+export const SELLER_ORDER_TYPE = 'Seller';
+
+/**
+ * @description
  * The name of a table with the `entityPrefix` of the connection options applied, and on
  * Postgres the `schema` option, as `schema.table`. TypeORM's QueryRunner methods accept that
  * form; raw SQL must escape it with {@link escTable}.

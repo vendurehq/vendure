@@ -97,6 +97,8 @@ export class DraftOrderResolver {
             input.productVariantId,
             input.quantity,
             (input as any).customFields,
+            undefined,
+            { sellerId: input.sellerId },
         );
     }
 

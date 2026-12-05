@@ -23,6 +23,14 @@ export function orderTotalIsCovered(order: Order, state: PaymentState | PaymentS
 }
 
 /**
+ * Whether two OrderLines are of the same offer: the same Seller, or the shop's own offer for both
+ * (no Seller).
+ */
+export function isSameSeller(a: ID | null | undefined, b: ID | null | undefined): boolean {
+    return a == null ? b == null : idsAreEqual(a, b);
+}
+
+/**
  * Returns the total amount covered by all Payments (minus any refunds)
  */
 export function totalCoveredByPayments(order: Order, state?: PaymentState | PaymentState[]): number {

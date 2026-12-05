@@ -67,6 +67,12 @@ export interface FixtureDefinition {
         emailAddress: string;
         products: ProductSlug[];
         /**
+         * The seller Channel of a product, by slug: the product is bought from the Seller of that
+         * Channel, which gets an approved Listing of it in the Store of the order and stock in its
+         * own StockLocation. A product with no seller is the Store's own offer.
+         */
+        sellers?: Partial<Record<ProductSlug, string>>;
+        /**
          * The codes of existing shipping methods. Defaults to a method which is created in the
          * Channel.
          */

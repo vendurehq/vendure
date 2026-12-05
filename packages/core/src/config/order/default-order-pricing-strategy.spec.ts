@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
+import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
@@ -65,6 +66,7 @@ describe('DefaultOrderPricingStrategy', () => {
             providers: [
                 OrderCalculator,
                 OrderPricingRunner,
+                { provide: TransactionalConnection, useValue: {} },
                 RequestContextCacheService,
                 { provide: TaxRateService, useClass: MockTaxRateService },
                 { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
