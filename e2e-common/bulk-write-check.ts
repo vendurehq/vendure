@@ -38,7 +38,7 @@ if (process.env.PACKAGE === 'core') {
 
     afterAll(() => {
         expect(
-            [...skipped].sort().join(', '),
+            [...skipped].sort((a, b) => a.localeCompare(b)).join(', '),
             'Bulk writes which skip the EntityInterceptors. Use the bulk methods of the TransactionalConnection, or add the write to e2e-common/bulk-write-check.ts.',
         ).toBe('');
     });
