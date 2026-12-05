@@ -26,7 +26,7 @@ import { StockLevelService } from './stock-level.service';
  */
 // Every StockLocation serves the request.
 const stockLocationServiceMock: any = {
-    getUsableStockLocationIds: () => Promise.resolve(Array.from({ length: 200 }, (_, id) => id)),
+    getOfferStockLocationIds: () => Promise.resolve(Array.from({ length: 200 }, (_, id) => id)),
 };
 
 describe('StockLevelService locking and atomic updates', () => {

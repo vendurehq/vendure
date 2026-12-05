@@ -70,17 +70,38 @@ import { MultivendorPluginOptions } from './types';
  * - Create a new Channel and associate it with the new Seller
  * - Create a Role & Administrator for Bob to access his shop admin account
  * - Create a ShippingMethod for Bob's shop
- * - Create a StockLocation for Bob's shop
+ * - Create a StockLocation owned by Bob's Seller, from which his lines are allocated
  *
  * Bob can then go and sign in to the Admin UI using the provided emailAddress & password credentials, and start
  * creating some products.
  *
  * Repeat this process for more Sellers.
  *
+ * ## Listings
+ *
+ * A Seller sells a variant in a Store through a Listing, which the Store approves:
+ *
+ * ```graphql
+ * mutation {
+ *   createListing(input: { productVariantId: "42", storeId: "1", sellerId: "2" }) { id }
+ * }
+ * mutation {
+ *   setListingStatus(id: "1", status: APPROVED) { id }
+ * }
+ * ```
+ *
  * ## Storefront
  *
  * To create a multivendor Order, use the default Channel in the storefront and add variants to an Order from
- * various Sellers.
+ * various Sellers, passing the Seller of each:
+ *
+ * ```graphql
+ * mutation {
+ *   addItemToOrder(productVariantId: "42", quantity: 1, sellerId: "2") {
+ *     ... on Order { id }
+ *   }
+ * }
+ * ```
  *
  * ### Shipping
  *

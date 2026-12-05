@@ -7,7 +7,7 @@ import { Logger } from '../config/logger/vendure-logger';
 import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
-import { MigrationSql } from './migration-sql';
+import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
 
 /**
  * @description
@@ -36,6 +36,11 @@ export interface OrderStoresMigrationResult {
     /** The number of Orders which were given their Store, Market and SalesChannel. Those listed in `withoutMarket` are not counted. */
     migrated: number;
     withoutMarket: OrdersWithoutMarket[];
+    /**
+     * The seller Orders among `migrated`. Each was given the Store, Market and SalesChannel of its
+     * aggregate Order, rather than those of its seller's Channel.
+     */
+    sellerOrders: number;
 }
 
 const BATCH_SIZE = 500;
@@ -47,10 +52,13 @@ const BATCH_SIZE = 500;
  * In v3 an Order was assigned to the default Channel and to the Channel it was placed in. Its
  * Store is the Store of that Channel, leaving out the Channels of the sellers of its lines: the
  * default Channel's Store when it has no other, and the Channel with the lowest id when it has
- * several. A seller Order belongs to its seller's Channel. The Market is the Store's default
- * Market if it has the Order's currency, else the Store's first Market in that currency, and the
- * SalesChannel is the Store's first. An Order whose Store has no Market in its currency keeps a
- * `null` Market, and is listed in the result.
+ * several. The Market is the Store's default Market if it has the Order's currency, else the
+ * Store's first Market in that currency, and the SalesChannel is the Store's first. An Order whose
+ * Store has no Market in its currency keeps a `null` Market, and is listed in the result.
+ *
+ * A seller Order, which v3 assigned to its seller's Channel, gets the Store, Market and
+ * SalesChannel of its aggregate Order, where the customer bought. The seller of its lines is
+ * recorded by `migrateOrderLineSellers()`, which may run before or after this helper.
  *
  * Orders which already have a Store and a Market are left alone, so it is safe to run again, for
  * example after a rolling deployment in which v3 servers still created Orders, or after creating a
@@ -103,6 +111,15 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         return (inCurrency.find(m => idsAreEqual(m.id, store?.defaultMarketId)) ?? inCurrency[0])?.id ?? null;
     };
     const withoutMarket = new Map<string, OrdersWithoutMarket>();
+    // The seller Channels of the lines: from the v3 column while migrateOrderLineSellers() has not
+    // dropped it, and else the Channels of the Seller of each line
+    const lineSellerChannelsSql = (await sql.columns('order_line')).includes('sellerChannelId')
+        ? `SELECT DISTINCT ${esc('orderId')}, ${esc('sellerChannelId')} FROM ${tbl('order_line')}
+           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
+        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
+           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+    const isNotSellerOrder = `(${esc('type')} <> :sellerType OR ${esc('aggregateOrderId')} IS NULL)`;
     let migrated = 0;
     let lastId: ID | undefined;
     for (;;) {
@@ -110,9 +127,9 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         const after = lastId == null ? '' : `AND ${esc('id')} > :lastId`;
         const orders = await sql.rows<{ id: ID; currencyCode: string }>(
             `SELECT ${esc('id')}, ${esc('currencyCode')} FROM ${tbl('order')}
-             WHERE (${esc('storeId')} IS NULL OR ${esc('marketId')} IS NULL) ${after}
+             WHERE (${esc('storeId')} IS NULL OR ${esc('marketId')} IS NULL) AND ${isNotSellerOrder} ${after}
              ORDER BY ${esc('id')} LIMIT ${BATCH_SIZE}`,
-            { lastId },
+            { lastId, sellerType: SELLER_ORDER_TYPE },
         );
         if (!orders.length) {
             break;
@@ -124,11 +141,9 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
              WHERE ${esc('orderId')} IN (:...orderIds)`,
             { orderIds },
         );
-        const sellerChannels = await sql.rows<{ orderId: ID; sellerChannelId: ID }>(
-            `SELECT DISTINCT ${esc('orderId')}, ${esc('sellerChannelId')} FROM ${tbl('order_line')}
-             WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`,
-            { orderIds },
-        );
+        const sellerChannels = await sql.rows<{ orderId: ID; sellerChannelId: ID }>(lineSellerChannelsSql, {
+            orderIds,
+        });
         // The Orders of each Store, Market and SalesChannel, written with one statement each
         const groups = new Map<
             string,
@@ -146,7 +161,6 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
                         s => idsAreEqual(s.orderId, order.id) && idsAreEqual(s.sellerChannelId, id),
                     ),
             );
-            // A seller Order is in its seller's Channel, which is also the Channel of its lines
             const channelId =
                 ownChannels[0] ??
                 channelIds.find(id => !idsAreEqual(id, defaultChannel.id)) ??
@@ -180,12 +194,59 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
             );
         }
     }
-    Logger.info(`Gave ${migrated} Order(s) their Store, Market and SalesChannel.`);
+    const sellerOrders = await migrateSellerOrdersToAggregateScope(sql);
+    migrated += sellerOrders;
+    Logger.info(
+        `Gave ${migrated} Order(s) their Store, Market and SalesChannel, ${sellerOrders} of them seller Orders.`,
+    );
     for (const entry of withoutMarket.values()) {
         Logger.warn(
             `${entry.orderCount} Order(s) of Store ${String(entry.storeId)} in ${entry.currencyCode} have no Market: ` +
                 'the Store has no Market in that currency. Create one and run migrateOrdersToStores() again.',
         );
     }
-    return { migrated, withoutMarket: [...withoutMarket.values()] };
+    return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders };
+}
+
+/** The value of `Order.type` for a seller Order */
+
+/**
+ * Gives each seller Order the Store, Market and SalesChannel of its aggregate Order. One whose
+ * aggregate Order has no Store or Market yet is left, and is migrated by the next run.
+ */
+async function migrateSellerOrdersToAggregateScope(sql: MigrationSql): Promise<number> {
+    const { esc, tbl } = sql;
+    let migrated = 0;
+    let lastId: ID | undefined;
+    for (;;) {
+        const after = lastId == null ? '' : `AND o.${esc('id')} > :lastId`;
+        const orders = await sql.rows<{ id: ID; storeId: ID; marketId: ID; salesChannelId: ID | null }>(
+            `SELECT o.${esc('id')} AS ${esc('id')}, a.${esc('storeId')} AS ${esc('storeId')},
+                    a.${esc('marketId')} AS ${esc('marketId')}, a.${esc('salesChannelId')} AS ${esc('salesChannelId')}
+             FROM ${tbl('order')} o INNER JOIN ${tbl('order')} a ON a.${esc('id')} = o.${esc('aggregateOrderId')}
+             WHERE o.${esc('type')} = :sellerType AND (o.${esc('storeId')} IS NULL OR o.${esc('marketId')} IS NULL)
+               AND a.${esc('storeId')} IS NOT NULL AND a.${esc('marketId')} IS NOT NULL ${after}
+             ORDER BY o.${esc('id')} LIMIT ${BATCH_SIZE}`,
+            { lastId, sellerType: SELLER_ORDER_TYPE },
+        );
+        if (!orders.length) {
+            return migrated;
+        }
+        lastId = orders[orders.length - 1].id;
+        const groups = new Map<string, { storeId: ID; marketId: ID; salesChannelId: ID | null; ids: ID[] }>();
+        for (const { id, storeId, marketId, salesChannelId } of orders) {
+            const key = `${String(storeId)}:${String(marketId)}:${String(salesChannelId)}`;
+            const group = groups.get(key) ?? { storeId, marketId, salesChannelId, ids: [] };
+            group.ids.push(id);
+            groups.set(key, group);
+        }
+        for (const group of groups.values()) {
+            await sql.run(
+                `UPDATE ${tbl('order')} SET ${esc('storeId')} = :storeId, ${esc('marketId')} = :marketId,
+                 ${esc('salesChannelId')} = :salesChannelId WHERE ${esc('id')} IN (:...ids)`,
+                group,
+            );
+        }
+        migrated += orders.length;
+    }
 }

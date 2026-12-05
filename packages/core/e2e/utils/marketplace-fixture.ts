@@ -53,7 +53,7 @@ export interface MarketplaceSeller {
 
 export const MARKETPLACE_PRICES = { shop: 3000, acme: 2700, bolt: 2900 } as const;
 
-const createSellerDocument = graphql(`
+export const createSellerDocument = graphql(`
     mutation MarketplaceCreateSeller($input: CreateSellerInput!) {
         createSeller(input: $input) {
             id

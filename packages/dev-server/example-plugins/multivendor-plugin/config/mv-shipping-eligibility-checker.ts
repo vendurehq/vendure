@@ -6,7 +6,8 @@ let entityHydrator: EntityHydrator;
 
 /**
  * @description
- * Shipping method is eligible if at least one OrderLine is associated with the Seller's Channel.
+ * Shipping method is eligible if at least one OrderLine is of the offer of the Seller of the
+ * method's Channel.
  */
 export const multivendorShippingEligibilityChecker = new ShippingEligibilityChecker({
     code: 'multivendor-shipping-eligibility-checker',
@@ -17,16 +18,10 @@ export const multivendorShippingEligibilityChecker = new ShippingEligibilityChec
     },
     check: async (ctx, order, args, method) => {
         await entityHydrator.hydrate(ctx, method, { relations: ['channels'] });
-        await entityHydrator.hydrate(ctx, order, { relations: ['lines.sellerChannel'] });
         const sellerChannel = method.channels.find(c => c.code !== DEFAULT_CHANNEL_CODE);
         if (!sellerChannel) {
             return false;
         }
-        for (const line of order.lines) {
-            if (line.sellerChannelId && idsAreEqual(line.sellerChannelId, sellerChannel.id)) {
-                return true;
-            }
-        }
-        return false;
+        return order.lines.some(line => idsAreEqual(line.sellerId, sellerChannel.sellerId));
     },
 });

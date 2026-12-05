@@ -16,7 +16,6 @@ import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomOrderLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
@@ -24,6 +23,7 @@ import type { CancellationLine } from '../order-line-reference/cancellation-line
 import { OrderLineReference } from '../order-line-reference/order-line-reference.entity';
 import { Order } from '../order/order.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Allocation } from '../stock-movement/allocation.entity';
 import { Cancellation } from '../stock-movement/cancellation.entity';
@@ -46,14 +46,19 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The {@link Channel} of the {@link Seller} for a multivendor setup.
+     * The {@link Seller} whose offer the line is, or `null` for the shop's own offer. It is set when
+     * the line is added, from the `sellerId` of the input, which needs the Seller's approved
+     * {@link Listing} of the variant in the Store. It is part of what makes a line: the same variant
+     * from two Sellers is two lines. The {@link OrderSellerStrategy} splits the Order by it.
+     *
+     * @since 4.0.0
      */
     @Index()
-    @ManyToOne(type => Channel, { nullable: true, onDelete: 'SET NULL' })
-    sellerChannel?: Channel;
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
 
     @EntityId({ nullable: true })
-    sellerChannelId?: ID;
+    sellerId?: ID | null;
 
     /**
      * @description

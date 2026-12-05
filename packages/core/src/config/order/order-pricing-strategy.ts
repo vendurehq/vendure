@@ -15,6 +15,7 @@ import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
 
 /**
@@ -177,6 +178,14 @@ export interface OrderPricingInput {
      * @since 4.0.0
      */
     salesChannel?: SalesChannel;
+    /**
+     * The {@link Seller} of a seller Order, which holds the lines of that Seller split from its
+     * aggregate Order. It is priced in the Store and Market of the aggregate Order. Missing for any
+     * other Order.
+     *
+     * @since 4.0.0
+     */
+    seller?: Seller;
 }
 
 /**

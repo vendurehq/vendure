@@ -22,6 +22,7 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
+import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { GlobalSettingsService } from './global-settings.service';
@@ -61,6 +62,15 @@ export interface StockLevelReadOptions {
      * @since 4.0.0
      */
     productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
+    /**
+     * @description
+     * The {@link Seller} whose offer the stock is for: the StockLocations of that Seller count, as
+     * {@link StockLocationService.getOfferStockLocationIds} gives them. `null` or missing reads the
+     * stock of the shop's own offer, from the StockLocations which serve the Store.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**
@@ -170,7 +180,13 @@ export class StockLevelService {
             options?.productVariant?.trackInventory != null
                 ? options.productVariant
                 : await this.getVariantTrackingLoader(ctx).load(productVariantId);
-        const usableIds = await this.stockLocationService.getUsableStockLocationIds(ctx);
+        // The locations of the offer: the shop's, or the Seller's own
+        const usableIds = await this.stockLocationService.getOfferStockLocationIds(ctx, {
+            storeId: getStoreIdOfContext(ctx),
+            marketId: ctx.market?.id,
+            salesChannelId: ctx.salesChannel?.id,
+            sellerId: options?.sellerId ?? null,
+        });
         return stockLocationStrategy.getAvailableStock(
             ctx,
             productVariantId,

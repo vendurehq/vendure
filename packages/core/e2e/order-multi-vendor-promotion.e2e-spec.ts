@@ -30,6 +30,7 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
@@ -75,6 +76,64 @@ const GET_SELLER_ORDER_IDS = gql`
     }
 `;
 
+const GET_ORDER_TOTALS = gql`
+    query ($id: ID!) {
+        order(id: $id) {
+            id
+            subTotal
+            subTotalWithTax
+            shipping
+            shippingWithTax
+            total
+            totalWithTax
+            surcharges {
+                price
+                priceWithTax
+            }
+            discounts {
+                description
+                amount
+                amountWithTax
+            }
+            sellerOrders {
+                id
+            }
+        }
+    }
+`;
+
+const GET_CUSTOMER_EMAILS = gql`
+    query {
+        customers {
+            items {
+                emailAddress
+            }
+        }
+    }
+`;
+
+type OrderTotals = {
+    subTotal: number;
+    subTotalWithTax: number;
+    shipping: number;
+    shippingWithTax: number;
+    total: number;
+    totalWithTax: number;
+    surcharges: Array<{ price: number; priceWithTax: number }>;
+    discounts: Array<{ description: string; amount: number; amountWithTax: number }>;
+    sellerOrders: Array<{ id: string }>;
+};
+
+/** The totals of an Order without its Surcharges, which the multivendor plugin adds to seller Orders */
+const withoutSurcharges = (order: OrderTotals) => ({
+    subTotal: order.subTotal,
+    subTotalWithTax: order.subTotalWithTax,
+    shipping: order.shipping,
+    shippingWithTax: order.shippingWithTax,
+    total: order.total - order.surcharges.reduce((sum, s) => sum + s.price, 0),
+    totalWithTax: order.totalWithTax - order.surcharges.reduce((sum, s) => sum + s.priceWithTax, 0),
+});
+
 const GET_ORDER_DISCOUNTS = gql`
     query ($id: ID!) {
         order(id: $id) {
@@ -111,6 +170,8 @@ describe('Multi-vendor order promotions', () => {
         }),
     );
 
+    let bobsSellerId: string;
+    let alicesSellerId: string;
     let bobsPartsChannel: { id: string; token: string; variantIds: string[] };
     let alicesWaresChannel: { id: string; token: string; variantIds: string[] };
     let orderId: string;
@@ -175,6 +236,14 @@ describe('Multi-vendor order promotions', () => {
             input: { channelId: alicesWaresChannel.id, productIds: ['T_11'], priceFactor: 1 },
         });
         alicesWaresChannel.variantIds = result2[0].variants.map(v => v.id);
+        bobsSellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: bobsPartsChannel.id,
+            variantIds: bobsPartsChannel.variantIds,
+        });
+        alicesSellerId = await listSellerOffers(server, adminClient, {
+            sellerChannelId: alicesWaresChannel.id,
+            variantIds: alicesWaresChannel.variantIds,
+        });
     });
 
     it("creates a Promotion in Bob's Channel only", async () => {
@@ -222,10 +291,12 @@ describe('Multi-vendor order promotions', () => {
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: bobsPartsChannel.variantIds[0],
             quantity: 1,
+            sellerId: bobsSellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: alicesWaresChannel.variantIds[0],
             quantity: 1,
+            sellerId: alicesSellerId,
         });
 
         await shopClient.query(setShippingAddressDocument, {
@@ -256,7 +327,10 @@ describe('Multi-vendor order promotions', () => {
     });
 
     // https://github.com/vendurehq/vendure/issues/4117
-    it('applies the Promotion only to the seller Order in its own Channel', async () => {
+    // A seller Order is priced in the Store of the aggregate Order, so the Promotion of Bob's own
+    // Channel, which is not in that Store, discounts neither seller Order.
+    // TODO(v4-channels P6-4): a Seller's own Promotion discounts that Seller's lines on the aggregate Order, and the seller Order keeps it.
+    it("does not apply the Promotion of a seller's Channel to the seller Orders", async () => {
         const { order: aggregate } = await adminClient.query(GET_SELLER_ORDER_IDS, { id: orderId });
         const sellerOrders: Array<{
             channels: Array<{ code: string }>;
@@ -272,17 +346,118 @@ describe('Multi-vendor order promotions', () => {
         const bobs = sellerOrders.find(o => o.channels.some(c => c.code === 'bobs-parts'))!;
         const alices = sellerOrders.find(o => o.channels.some(c => c.code === 'alices-wares'))!;
 
-        expect(bobs.discounts.map(d => d.description)).toEqual(['bobs 10% off']);
-        // The discount must be calculated against Bob's own seller Order, not the aggregate
-        // Order. Bob's lines total 155880 with tax, and the order_percentage_discount action is
-        // applied against subTotalWithTax: the lines only, so the multivendor plugin's negative
-        // platform fee surcharge doesn't reduce it.
-        expect(bobs.discounts[0].amountWithTax).toBe(-15588);
-        expect(bobs.discounts[0].amount).toBe(-12990);
-        // The discount lands on Bob's own lines.
-        const bobsLine = bobs.lines[0];
-        expect(bobsLine.linePriceWithTax - bobsLine.proratedLinePriceWithTax).toBe(15588);
-        // Alice's Channel has no Promotion assigned, so her seller Order must have none.
+        expect(bobs.discounts).toEqual([]);
         expect(alices.discounts).toEqual([]);
+        const bobsLine = bobs.lines[0];
+        expect(bobsLine.proratedLinePriceWithTax).toBe(bobsLine.linePriceWithTax);
+    });
+
+    // The seller Orders are shares of the aggregate Order: the Store's Promotions are not applied
+    // to each of them again, so a fixed discount is given once and the totals add up.
+    describe("the Store's Promotions on a split Order", () => {
+        let splitOrderId: string;
+
+        it('creates a fixed and a percentage order discount in the Store', async () => {
+            for (const [name, action] of [
+                [
+                    'store 5 off',
+                    { code: 'order_fixed_discount', arguments: [{ name: 'discount', value: '500' }] },
+                ],
+                [
+                    'store 10% off',
+                    { code: 'order_percentage_discount', arguments: [{ name: 'discount', value: '10' }] },
+                ],
+            ] as const) {
+                const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
+                    input: {
+                        enabled: true,
+                        translations: [{ languageCode: 'en', name, description: '' }],
+                        conditions: [
+                            {
+                                code: 'minimum_order_amount',
+                                arguments: [
+                                    { name: 'amount', value: '1' },
+                                    { name: 'taxInclusive', value: 'false' },
+                                ],
+                            },
+                        ],
+                        actions: [action],
+                    },
+                });
+                expect(createPromotion.errorCode, createPromotion.message).toBeUndefined();
+            }
+        });
+
+        it('places an Order with the lines of two Sellers', async () => {
+            const { customers } = await adminClient.query(GET_CUSTOMER_EMAILS);
+            await shopClient.asUserWithCredentials(customers.items[1].emailAddress, 'test');
+            for (const [variantId, sellerId] of [
+                [bobsPartsChannel.variantIds[0], bobsSellerId],
+                [alicesWaresChannel.variantIds[0], alicesSellerId],
+            ]) {
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: variantId,
+                    quantity: 2,
+                    sellerId,
+                });
+            }
+            await shopClient.query(setShippingAddressDocument, {
+                input: { streetLine1: '12 the street', postalCode: '123456', countryCode: 'US' },
+            });
+            const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+            await shopClient.query(setShippingMethodDocument, {
+                id: [
+                    eligibleShippingMethods.find(m => m.code === 'bobs-parts-shipping')!.id,
+                    eligibleShippingMethods.find(m => m.code === 'alices-wares-shipping')!.id,
+                ],
+            });
+            const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
+                state: 'ArrangingPayment',
+            });
+            orderResultGuard.assertSuccess(transitionOrderToState!);
+            const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
+                input: { method: CONNECTED_PAYMENT_METHOD_CODE, metadata: {} },
+            });
+            orderResultGuard.assertSuccess(addPaymentToOrder);
+            splitOrderId = addPaymentToOrder.id;
+        });
+
+        it('the seller Orders add up to the aggregate Order, with each discount given once', async () => {
+            const { order: aggregate } = await adminClient.query<{ order: OrderTotals }>(GET_ORDER_TOTALS, {
+                id: splitOrderId,
+            });
+            const sellerOrders: OrderTotals[] = [];
+            for (const { id } of aggregate.sellerOrders) {
+                const { order } = await adminClient.query<{ order: OrderTotals }>(GET_ORDER_TOTALS, { id });
+                sellerOrders.push(order);
+            }
+            expect(sellerOrders.length).toBe(2);
+
+            const discountOf = (orders: OrderTotals[], description: string) =>
+                orders
+                    .flatMap(o => o.discounts)
+                    .filter(d => d.description === description)
+                    .reduce((sum, d) => sum + d.amountWithTax, 0);
+            for (const description of ['store 5 off', 'store 10% off']) {
+                const total = discountOf([aggregate], description);
+                expect(total, description).toBeLessThan(0);
+                expect(discountOf(sellerOrders, description), description).toBe(total);
+            }
+            // Each seller Order has its share of both discounts
+            for (const sellerOrder of sellerOrders) {
+                expect(sellerOrder.discounts.map(d => d.description).sort()).toEqual([
+                    'store 10% off',
+                    'store 5 off',
+                ]);
+            }
+            const sellerTotals = sellerOrders.map(withoutSurcharges);
+            const aggregateTotals = withoutSurcharges(aggregate);
+            for (const field of Object.keys(aggregateTotals) as Array<keyof typeof aggregateTotals>) {
+                expect(
+                    sellerTotals.reduce((sum, o) => sum + o[field], 0),
+                    field,
+                ).toBe(aggregateTotals[field]);
+            }
+        });
     });
 });

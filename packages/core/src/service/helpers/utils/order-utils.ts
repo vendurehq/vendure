@@ -8,9 +8,9 @@ import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
-import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { FulfillmentState } from '../fulfillment-state-machine/fulfillment-state';
 import { PaymentState } from '../payment-state-machine/payment-state';
 
@@ -20,6 +20,14 @@ import { PaymentState } from '../payment-state-machine/payment-state';
 export function orderTotalIsCovered(order: Order, state: PaymentState | PaymentState[]): boolean {
     const paymentsTotal = totalCoveredByPayments(order, state);
     return paymentsTotal >= order.totalWithTax;
+}
+
+/**
+ * Whether two OrderLines are of the same offer: the same Seller, or the shop's own offer for both
+ * (no Seller).
+ */
+export function isSameSeller(a: ID | null | undefined, b: ID | null | undefined): boolean {
+    return a == null ? b == null : idsAreEqual(a, b);
 }
 
 /**
