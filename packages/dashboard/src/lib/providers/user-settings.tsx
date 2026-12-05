@@ -210,10 +210,15 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
             const availableLanguages = uiConfig.i18n.availableLanguages;
             const displayLanguage =
                 browserLanguages
-                    .map(language =>
-                        availableLanguages.find(code => code.toLowerCase() === language) ??
-                        availableLanguages.find(code => code.toLowerCase() === language.split('_')[0]),
-                    )
+                    .map(language => {
+                        for (let tag = language; tag; tag = tag.slice(0, Math.max(0, tag.lastIndexOf('_')))) {
+                            const match = availableLanguages.find(code => code.toLowerCase() === tag);
+                            if (match) {
+                                return match;
+                            }
+                        }
+                        return undefined;
+                    })
                     .find(Boolean) ?? uiConfig.i18n.defaultLanguage;
             return { ...defaultSettings, displayLanguage, ...JSON.parse(storedSettings ?? '{}') };
         } catch (e) {

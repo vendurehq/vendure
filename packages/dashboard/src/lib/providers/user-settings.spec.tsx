@@ -73,6 +73,24 @@ describe('UserSettingsProvider', () => {
         queryClient.clear();
     });
 
+    it.each([
+        [['zh-Hant-TW', 'en'], undefined, 'zh_Hant'],
+        [['he-IL', 'en'], undefined, 'he'],
+        [['zh-Hant-TW'], 'en', 'en'],
+    ])('resolves browser languages %j with saved language %s', async (languages, saved, expected) => {
+        const browserLanguages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(languages);
+        try {
+            if (saved) {
+                localStorage.setItem(LS_KEY_USER_SETTINGS, JSON.stringify({ displayLanguage: saved }));
+            }
+            apiMock.query.mockRejectedValue(forbiddenError());
+            await render();
+            expect(context.settings.displayLanguage).toBe(expected);
+        } finally {
+            browserLanguages.mockRestore();
+        }
+    });
+
     it('initializes from the stored value and saves changes on top of it', async () => {
         apiMock.query.mockResolvedValue({ getSettingsStoreValue: { displayLanguage: 'de' } });
         await render();
