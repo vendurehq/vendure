@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { LogLevel } from '../../config/logger/vendure-logger';
 import { coreEntitiesMap } from '../../entity/entities';
+import type { OrderLine } from '../../entity/order-line/order-line.entity';
 import { I18nError } from '../../i18n/i18n-error';
 
 /**
@@ -78,6 +79,26 @@ export class UnpurchasableVariantError extends IllegalOperationError {
         public readonly reason: NotPurchasableReason,
     ) {
         super('error.variant-not-purchasable', { productVariantId, reason });
+    }
+}
+
+/**
+ * @description
+ * Thrown by an {@link OrderProcess} from `onTransitionStart` to refuse a transition because some
+ * lines of the Order can't be bought. The default OrderProcess throws it on the transition from
+ * `AddingItems` to `ArrangingPayment`, with the lines that `OrderService.checkOrderLines()` found
+ * and that block the checkout. `OrderService.transitionToState()` returns it as an
+ * `OrderLinesNotPurchasableError` ErrorResult that lists those lines, each with its
+ * `notPurchasableReason`. The OrderProcesses' `onTransitionError` hooks are called with its message
+ * first, as for a refusal by message.
+ *
+ * @docsCategory errors
+ * @docsPage Error Types
+ * @since 4.0.0
+ */
+export class UnpurchasableOrderLinesError extends IllegalOperationError {
+    constructor(public readonly lines: OrderLine[]) {
+        super('message.cannot-transition-to-payment-with-unpurchasable-lines');
     }
 }
 
