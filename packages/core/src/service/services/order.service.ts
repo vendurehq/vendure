@@ -178,6 +178,7 @@ import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reas
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
+    isSameSeller,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
 import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
@@ -192,6 +193,7 @@ import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
 import { FulfillmentService } from './fulfillment.service';
 import { HistoryService } from './history.service';
+import { ListingService } from './listing.service';
 import { PaymentMethodService } from './payment-method.service';
 import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
@@ -236,6 +238,11 @@ type AddItemsInput = Array<{
     productVariantId: ID;
     quantity: number;
     customFields?: { [key: string]: any };
+    /**
+     * The Seller whose offer to add, which needs the Seller's approved Listing of the variant in
+     * the Store. `null` or missing adds the shop's own offer.
+     */
+    sellerId?: ID | null;
 }>;
 
 /**
@@ -268,7 +275,7 @@ export interface RepriceOrderInput {
      * @description
      * How the run treats shipping and the promotions already on the Order: see
      * {@link ApplyPriceAdjustmentsOptions}. On a seller Order, shipping is never recalculated and
-     * shipping promotions are always tested again.
+     * the promotions are frozen: it keeps the discounts copied from its aggregate Order.
      */
     options?: ApplyPriceAdjustmentsOptions;
     /**
@@ -317,6 +324,7 @@ export class OrderService implements OnApplicationBootstrap {
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
         private buyerIdentityService: BuyerIdentityService,
+        private listingService: ListingService,
     ) {}
 
     /** @internal */
@@ -489,17 +497,19 @@ export class OrderService implements OnApplicationBootstrap {
                         }
                     }
                 }
-                // The variants of the lines show the prices of the Order's Market
+                // The variants of the lines show the prices of their offers in the Order's Market
                 const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
                 await this.productVariantService.preloadChannelPrices(
                     orderCtx,
                     order.lines.map(line => line.productVariant),
                 );
                 for (const line of order.lines) {
+                    // The variant of a Seller's line shows the price of the Seller's offer
                     line.productVariant = this.translator.translate(
-                        await this.productVariantService.applyChannelPriceAndTax(
+                        await this.productVariantService.applyOfferPriceAndTax(
                             line.productVariant,
                             orderCtx,
+                            line.sellerId ?? null,
                             order,
                         ),
                         ctx,
@@ -861,7 +871,14 @@ export class OrderService implements OnApplicationBootstrap {
             const error = await this.findUnpurchasableLine(
                 ctx,
                 order,
-                [{ variant: line.productVariant, quantity: line.quantity, customFields: line.customFields }],
+                [
+                    {
+                        variant: line.productVariant,
+                        quantity: line.quantity,
+                        customFields: line.customFields,
+                        sellerId: line.sellerId ?? null,
+                    },
+                ],
                 target,
             );
             if (error) {
@@ -959,18 +976,35 @@ export class OrderService implements OnApplicationBootstrap {
         if (linesToCheck.length) {
             const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
             const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
-            // A variant that is deleted or not in the Order's Store is not found, and is NOT_LISTED
-            const variants = await this.connection.findByIdsInChannel(
+            // A variant that is deleted, or for the shop's own offer not in the Order's Store, is not
+            // found, and is NOT_LISTED. A Seller's offer is listed by the Seller's Listing instead.
+            const variantIdsOf = (offerLines: OrderLine[]) =>
+                unique(offerLines.map(line => line.productVariantId));
+            const relations = { product: true, taxCategory: true };
+            const shopVariants = await this.connection.findByIdsInChannel(
                 orderCtx,
                 ProductVariant,
-                unique(linesToCheck.map(line => line.productVariantId)),
+                variantIdsOf(linesToCheck.filter(line => line.sellerId == null)),
                 orderCtx.storeId,
-                { relations: ['product', 'taxCategory'], where: { deletedAt: IsNull() } },
+                { relations, where: { deletedAt: IsNull() } },
             );
+            const sellerVariantIds = variantIdsOf(linesToCheck.filter(line => line.sellerId != null));
+            const sellerVariants = sellerVariantIds.length
+                ? await this.connection.getRepository(orderCtx, ProductVariant).find({
+                      where: { id: In(sellerVariantIds), deletedAt: IsNull() },
+                      relations,
+                  })
+                : [];
             for (const line of linesToCheck) {
-                const variant = variants.find(v => idsAreEqual(v.id, line.productVariantId));
+                const sellerId = line.sellerId ?? null;
+                const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
+                    idsAreEqual(v.id, line.productVariantId),
+                );
                 const status = variant
-                    ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, { buyer })
+                    ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, {
+                          buyer,
+                          sellerId,
+                      })
                     : { reason: 'NOT_LISTED' as const };
                 reasons.set(line, status.reason ?? null);
             }
@@ -1092,6 +1126,10 @@ export class OrderService implements OnApplicationBootstrap {
      * incrementing an existing one.
      *
      * If you need to add multiple items to an Order, use `addItemsToOrder()` instead.
+     *
+     * The `sellerId` option adds the offer of that {@link Seller}, as `addItemsToOrder()` describes.
+     *
+     * @since 4.0.0 - Added the `options` parameter
      */
     async addItemToOrder(
         ctx: RequestContext,
@@ -1100,11 +1138,12 @@ export class OrderService implements OnApplicationBootstrap {
         quantity: number,
         customFields?: { [key: string]: any },
         relations?: RelationPaths<Order>,
+        options: { sellerId?: ID | null } = {},
     ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
         const result = await this.addItemsToOrder(
             ctx,
             orderId,
-            [{ productVariantId, quantity, customFields }],
+            [{ productVariantId, quantity, customFields, sellerId: options.sellerId }],
             relations,
         );
         if (result.errorResults.length) {
@@ -1126,6 +1165,11 @@ export class OrderService implements OnApplicationBootstrap {
      * An item that cannot be bought, for example because it has no price for the buyer, gives a
      * `VariantNotPurchasableError` in `errorResults`, and the other items are added.
      *
+     * An item with a `sellerId` adds the offer of that {@link Seller}: it needs the Seller's approved
+     * {@link Listing} of the variant in the Store, and is otherwise not listed. Its stock is in the
+     * Seller's own StockLocations. The same variant from two Sellers, or from a Seller and the shop,
+     * is two OrderLines.
+     *
      * @since 3.1.0
      */
     async addItemsToOrder(
@@ -1141,11 +1185,13 @@ export class OrderService implements OnApplicationBootstrap {
         let stockCtx: RequestContext | undefined;
         addItem: for (const item of items) {
             const { productVariantId, quantity, customFields } = item;
+            const sellerId = item.sellerId ?? null;
             const existingOrderLine = await this.orderModifier.getExistingOrderLine(
                 ctx,
                 order,
                 productVariantId,
                 customFields,
+                sellerId,
             );
             const validationError =
                 this.assertQuantityIsPositive(quantity) ||
@@ -1156,7 +1202,7 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(validationError);
                 continue;
             }
-            const variant = await this.findVariantToAdd(ctx, productVariantId);
+            const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
             if (!variant) {
                 // To a shopper, a variant that the Shop API does not return is unavailable
                 if (ctx.apiType !== 'shop') {
@@ -1173,12 +1219,7 @@ export class OrderService implements OnApplicationBootstrap {
                 shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
             }
             await this.productVariantService.preloadChannelPrices(ctx, [variant]);
-            // The variant and its Product must be available in the active Channel
-            const [variantEnabled, productEnabled] = await Promise.all([
-                this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
-                this.channelEnabledChecker.isEnabled(ctx, Product, variant.product),
-            ]);
-            if (!variantEnabled || !productEnabled) {
+            if (!(await this.isOfferListed(ctx, variant, sellerId))) {
                 errorResults.push(
                     this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),
                 );
@@ -1190,10 +1231,12 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
                 continue;
             }
+            // The other lines of the same offer draw on the same stock
             const existingQuantityInOtherLines = summate(
                 order.lines.filter(
                     l =>
                         idsAreEqual(l.productVariantId, productVariantId) &&
+                        isSameSeller(l.sellerId, sellerId) &&
                         !idsAreEqual(l.id, existingOrderLine?.id),
                 ),
                 'quantity',
@@ -1205,6 +1248,7 @@ export class OrderService implements OnApplicationBootstrap {
                 quantity,
                 existingOrderLine?.quantity,
                 existingQuantityInOtherLines,
+                { sellerId },
             );
             if (correctedQuantity === 0) {
                 errorResults.push(
@@ -1216,7 +1260,7 @@ export class OrderService implements OnApplicationBootstrap {
             const unpurchasable = existingOrderLine
                 ? undefined
                 : await this.findUnpurchasableLine(ctx, order, [
-                      { variant, quantity: correctedQuantity, customFields },
+                      { variant, quantity: correctedQuantity, customFields, sellerId },
                   ]);
             if (unpurchasable) {
                 errorResults.push(this.toNotPurchasableResult(ctx, unpurchasable));
@@ -1241,6 +1285,7 @@ export class OrderService implements OnApplicationBootstrap {
                 order,
                 productVariantId,
                 customFields,
+                sellerId,
                 variant,
             );
             if (correctedQuantity < quantity) {
@@ -1283,10 +1328,11 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * The variant to add to an Order, with its Product and TaxCategory, or undefined if it is deleted
-     * or not in the Store of the context.
+     * The variant to add to an Order, with its Product and TaxCategory, or undefined if it is
+     * deleted. The shop's own offer must be in the Store of the context. A Seller's offer is listed
+     * by the Seller's Listing instead, which `isOfferListed()` checks.
      */
-    private async findVariantToAdd(ctx: RequestContext, productVariantId: ID) {
+    private async findVariantToAdd(ctx: RequestContext, productVariantId: ID, sellerId: ID | null = null) {
         try {
             return await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
                 relations: ['product', 'taxCategory'],
@@ -1294,12 +1340,36 @@ export class OrderService implements OnApplicationBootstrap {
                     deletedAt: IsNull(),
                 },
                 loadEagerRelations: false,
-                channelId: ctx.storeId,
+                ...(sellerId == null ? { channelId: ctx.storeId } : {}),
             });
         } catch (e: unknown) {
             if (e instanceof EntityNotFoundError) return undefined;
             throw e;
         }
+    }
+
+    /**
+     * Whether the offer is on sale in the Store of the context. The shop's own offer needs the
+     * variant and its Product enabled there. A Seller's offer needs the Seller's approved Listing
+     * of the variant in the Store, whatever the shop's own Listing is.
+     */
+    private async isOfferListed(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+    ): Promise<boolean> {
+        if (sellerId != null) {
+            return this.listingService.isSellerOfferListed(ctx, {
+                productVariantId: variant.id,
+                storeId: ctx.storeId,
+                sellerId,
+            });
+        }
+        const [variantEnabled, productEnabled] = await Promise.all([
+            this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
+            this.channelEnabledChecker.isEnabled(ctx, Product, variant.product),
+        ]);
+        return variantEnabled && productEnabled;
     }
 
     /**
@@ -1312,21 +1382,29 @@ export class OrderService implements OnApplicationBootstrap {
     private async findUnpurchasableLine(
         requestCtx: RequestContext,
         order: Order,
-        lines: Array<{ variant: ProductVariant; quantity: number; customFields?: { [key: string]: any } }>,
+        lines: Array<{
+            variant: ProductVariant;
+            quantity: number;
+            customFields?: { [key: string]: any };
+            sellerId?: ID | null;
+        }>,
         market: Pick<Order, 'storeId' | 'marketId' | 'salesChannelId'> = order,
     ): Promise<UnpurchasableVariantError | undefined> {
         // In the Order's Market, or the Market it would move to
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
-        for (const { variant, quantity, customFields } of lines) {
-            const pricedVariant = await this.productVariantService.applyChannelPriceAndTax(
+        for (const { variant, quantity, customFields, sellerId = null } of lines) {
+            // A Seller's line is priced with the Seller's offer
+            const pricedVariant = await this.productVariantService.applyOfferPriceAndTax(
                 variant,
                 ctx,
+                sellerId,
                 order,
             );
             try {
                 await this.productVariantService.calculateBuyerPriceForOrder(ctx, pricedVariant, order, {
                     quantity,
                     orderLineCustomFields: customFields ?? {},
+                    sellerId,
                 });
             } catch (e: unknown) {
                 if (e instanceof UnpurchasableVariantError) return e;
@@ -1347,9 +1425,19 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<UnpurchasableVariantError | undefined> {
         const newLines = [];
         for (const item of input.addItems ?? []) {
-            const variant = await this.findVariantToAdd(ctx, item.productVariantId);
+            const sellerId = item.sellerId ?? null;
+            const variant = await this.findVariantToAdd(ctx, item.productVariantId, sellerId);
+            if (variant && sellerId != null && !(await this.isOfferListed(ctx, variant, sellerId))) {
+                // A Seller's offer needs the Seller's approved Listing in the Store
+                return new UnpurchasableVariantError(variant.id, 'NOT_LISTED');
+            }
             if (variant) {
-                newLines.push({ variant, quantity: item.quantity, customFields: (item as any).customFields });
+                newLines.push({
+                    variant,
+                    quantity: item.quantity,
+                    customFields: (item as any).customFields,
+                    sellerId,
+                });
             }
         }
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
@@ -1363,12 +1451,16 @@ export class OrderService implements OnApplicationBootstrap {
      * Whether the variant is missing or not listed in the Channel. The Shop API reason of an
      * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
      */
-    private async isNotListed(ctx: RequestContext, productVariantId: ID): Promise<boolean> {
-        const variant = await this.findVariantToAdd(ctx, productVariantId);
+    private async isNotListed(
+        ctx: RequestContext,
+        productVariantId: ID,
+        sellerId: ID | null = null,
+    ): Promise<boolean> {
+        const variant = await this.findVariantToAdd(ctx, productVariantId, sellerId);
         if (!variant) {
             return true;
         }
-        const status = await this.productVariantService.getPurchasableStatus(ctx, variant);
+        const status = await this.productVariantService.getPurchasableStatus(ctx, variant, { sellerId });
         return status.reason === 'NOT_LISTED';
     }
 
@@ -1382,6 +1474,7 @@ export class OrderService implements OnApplicationBootstrap {
                 variant: line.productVariant,
                 quantity: line.quantity,
                 customFields: line.customFields,
+                sellerId: line.sellerId ?? null,
             }));
     }
 
@@ -1509,6 +1602,7 @@ export class OrderService implements OnApplicationBootstrap {
                 order.lines.filter(
                     l =>
                         idsAreEqual(l.productVariantId, orderLine.productVariantId) &&
+                        isSameSeller(l.sellerId, orderLine.sellerId) &&
                         !idsAreEqual(l.id, orderLineId),
                 ),
                 'quantity',
@@ -1520,6 +1614,7 @@ export class OrderService implements OnApplicationBootstrap {
                 quantity,
                 0,
                 existingQuantityInOtherLines,
+                { sellerId: orderLine.sellerId ?? null },
             );
             if (correctedQuantity === 0) {
                 if (quantity === 0) {
@@ -3257,7 +3352,10 @@ export class OrderService implements OnApplicationBootstrap {
                         const notPurchasable = result.errorResults.some(
                             e => e instanceof VariantNotPurchasableError,
                         );
-                        if (notPurchasable && (await this.isNotListed(txCtx, line.productVariantId))) {
+                        if (
+                            notPurchasable &&
+                            (await this.isNotListed(txCtx, line.productVariantId, line.sellerId))
+                        ) {
                             // A variant that is no longer listed fails the merge, which then keeps
                             // the Customer's Order as it was
                             throw new EntityNotFoundError('ProductVariant', line.productVariantId);
@@ -3342,7 +3440,7 @@ export class OrderService implements OnApplicationBootstrap {
         ctx: RequestContext,
         order: Order,
         guest: { line: OrderLine; currencyCode: string },
-        line: { productVariantId: ID; quantity: number; customFields?: any },
+        line: { productVariantId: ID; quantity: number; customFields?: any; sellerId?: ID | null },
     ): Promise<Order> {
         const fullOrder = await this.getOrderOrThrow(ctx, order.id);
         // TODO(v4-channels P6-6): provisional: a guest line in another currency is dropped, since its price can't carry over; decide whether to keep it unpriced.
@@ -3355,6 +3453,7 @@ export class OrderService implements OnApplicationBootstrap {
             fullOrder,
             line.productVariantId,
             line.customFields,
+            line.sellerId,
         );
         if (orderLine.quantity > 0) {
             // The Customer already has the line, which keeps its own price
@@ -3592,24 +3691,21 @@ export class OrderService implements OnApplicationBootstrap {
         // The Order is priced in its own Market, whichever Market the request is in
         ctx = await this.requestContextService.forOrderMarket(ctx, order);
         const { changedLines, relations, previous } = input;
-        // A seller Order keeps the list prices of the aggregate Order, and the prices of the
-        // ShippingLines copied from it, where they were already calculated. ShippingMethod
-        // resolution is Channel-scoped: a ShippingMethod which is not assigned to the seller
-        // Channel would not be found, and its ShippingLine would be dropped from the seller Order.
-        // Shipping Promotions are still re-applied in the seller Channel, so the copied
-        // adjustments do not carry the aggregate Channel's discounts over.
-        //
-        // The ShippingLine's taxLines are copied along with the prices, so they describe the
-        // aggregate Channel's tax basis, whereas the OrderLine taxes are calculated for the seller
-        // Channel's tax zone. A seller Channel resolving to a different tax zone, or configured
-        // with a different pricesIncludeTax, therefore taxes its lines and its shipping on
-        // different bases. The shipping tax can't be calculated again for the same reason the
-        // prices are held: the ShippingMethod which produces the tax rate may not be assigned to
-        // the seller Channel at all.
+        // A seller Order is a share of its aggregate Order, priced in the aggregate's Store and
+        // Market. It keeps what the aggregate Order charged for its lines and ShippingLines: their
+        // list prices and their adjustments, including each line's share of the order-level
+        // discounts. The Store's Promotions are not tested again on it, so that the seller Orders
+        // add up to the aggregate Order: a fixed discount would otherwise be given once per
+        // seller Order. Only the tax is worked out again, from the copied values.
         const isSellerOrder = order.type === OrderType.Seller;
         const reason = isSellerOrder ? 'split' : input.reason;
         const options: ApplyPriceAdjustmentsOptions = isSellerOrder
-            ? { ...input.options, recalculateShipping: false, recalculateShippingPromotions: true }
+            ? {
+                  ...input.options,
+                  recalculateShipping: false,
+                  recalculateShippingPromotions: false,
+                  freezePromotions: true,
+              }
             : (input.options ?? {});
         const allPromotions = await this.promotionService.getActivePromotionsInChannel(ctx);
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
@@ -3623,7 +3719,8 @@ export class OrderService implements OnApplicationBootstrap {
         const exhaustedIds = await this.requestCache.get(ctx, cacheKey, () =>
             this.promotionService.getExhaustedPromotionIds(ctx, allPromotions, customerId),
         );
-        const promotions = allPromotions.filter(p => !exhaustedIds.has(p.id.toString()));
+        // TODO(v4-channels P6-4): a seller Order gets no Promotions until the Seller's own Promotions apply to its lines.
+        const promotions = isSellerOrder ? [] : allPromotions.filter(p => !exhaustedIds.has(p.id.toString()));
 
         // A blocking event handler or a concurrent request can add or remove a Surcharge after
         // this Order was loaded. Reload them so the totals include every persisted row.
