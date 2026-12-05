@@ -45,6 +45,9 @@ input CreateChannelInput {
     "The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"
     taxCountryCode: String
     sellerId: ID
+        @deprecated(
+            reason: "A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0"
+        )
 }
 
 input UpdateChannelInput {
@@ -63,6 +66,9 @@ input UpdateChannelInput {
     "The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0"
     taxCountryCode: String
     sellerId: ID
+        @deprecated(
+            reason: "A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0"
+        )
     "Which global Products and Collections the Channel's Store sells. Since 4.0.0"
     globalCatalog: StoreGlobalCatalog
 }

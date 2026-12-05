@@ -28,6 +28,7 @@ import { FacetResolver } from './resolvers/admin/facet.resolver';
 import { GlobalSettingsResolver } from './resolvers/admin/global-settings.resolver';
 import { ImportResolver } from './resolvers/admin/import.resolver';
 import { JobResolver } from './resolvers/admin/job.resolver';
+import { ListingResolver } from './resolvers/admin/listing.resolver';
 import { MarketResolver } from './resolvers/admin/market.resolver';
 import { OrderResolver } from './resolvers/admin/order.resolver';
 import { PaymentMethodResolver } from './resolvers/admin/payment-method.resolver';
@@ -72,6 +73,7 @@ import {
 } from './resolvers/entity/fulfillment-entity.resolver';
 import { FulfillmentLineEntityResolver } from './resolvers/entity/fulfillment-line-entity.resolver';
 import { JobEntityResolver } from './resolvers/entity/job-entity.resolver';
+import { ListingEntityResolver } from './resolvers/entity/listing-entity.resolver';
 import { MarketEntityResolver } from './resolvers/entity/market-entity.resolver';
 import { OrderAdminEntityResolver, OrderEntityResolver } from './resolvers/entity/order-entity.resolver';
 import { OrderLineEntityResolver } from './resolvers/entity/order-line-entity.resolver';
@@ -159,6 +161,7 @@ const adminResolvers = [
     TaxRateResolver,
     MarketResolver,
     SalesChannelResolver,
+    ListingResolver,
     SellerResolver,
     ZoneResolver,
 ];
@@ -205,6 +208,7 @@ export const entityResolvers = [
 export const adminEntityResolvers = [
     MarketEntityResolver,
     SalesChannelEntityResolver,
+    ListingEntityResolver,
     ChannelAdminEntityResolver,
     RoleAssignmentEntityResolver,
     RoleEntityResolver,

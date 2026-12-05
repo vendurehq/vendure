@@ -66,6 +66,7 @@ import { FacetService } from './services/facet.service';
 import { FulfillmentService } from './services/fulfillment.service';
 import { GlobalSettingsService } from './services/global-settings.service';
 import { HistoryService } from './services/history.service';
+import { ListingService } from './services/listing.service';
 import { MarketService } from './services/market.service';
 import { OrderTestingService } from './services/order-testing.service';
 import { OrderService } from './services/order.service';
@@ -127,6 +128,7 @@ const services = [
     SearchService,
     MarketService,
     SalesChannelService,
+    ListingService,
     SellerService,
     SessionService,
     ShippingMethodService,

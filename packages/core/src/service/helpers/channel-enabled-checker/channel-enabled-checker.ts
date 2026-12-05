@@ -6,6 +6,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
+import { UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
@@ -388,6 +389,9 @@ export class ChannelEnabledChecker {
      * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
      * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
      * member without a row gets one.
+     *
+     * The shop never sells a Product a Seller owns: only its Seller's offers do (RFC 6.4). So such a
+     * Product, or a variant of it, can't be enabled in a Store.
      */
     async updateEnabledInChannel(
         ctx: RequestContext,
@@ -400,14 +404,54 @@ export class ChannelEnabledChecker {
         if (input.enabledInChannel == null) {
             return;
         }
+        const ids = Array.isArray(entityIds) ? entityIds : [entityIds];
+        if (input.enabledInChannel && (await this.hasSellerOwned(ctx, entityType, ids))) {
+            throw new UserInputError('error.seller-product-not-sold-by-shop');
+        }
         const { property, listed, offSale } =
             this.channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
         await this.channelAssignmentService.update<ProductStore | Listing>(
             ctx,
             entityType,
-            Array.isArray(entityIds) ? entityIds : [entityIds],
+            ids,
             [channelId],
             { [property]: input.enabledInChannel ? listed : offSale },
         );
+    }
+
+    /**
+     * @description
+     * Throws unless the shop may assign the Products, or the variants, to a Store. The shop never sells
+     * a Product a Seller owns, so it is not assigned to a Store: that would write a price to the
+     * Store's base list and a shop Listing.
+     */
+    async assertNotSellerOwned(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        ids: ID[],
+    ): Promise<void> {
+        if (await this.hasSellerOwned(ctx, entityType, ids)) {
+            throw new UserInputError('error.seller-owned-cannot-be-assigned-to-channel');
+        }
+    }
+
+    private async hasSellerOwned(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        ids: ID[],
+    ): Promise<boolean> {
+        if (!ids.length) {
+            return false;
+        }
+        const qb = this.connection.getRepository(ctx, Product).createQueryBuilder('product');
+        if (entityType === ProductVariant) {
+            qb.innerJoin(ProductVariant, 'variant', 'variant.productId = product.id').where(
+                'variant.id IN (:...ids)',
+                { ids },
+            );
+        } else {
+            qb.where('product.id IN (:...ids)', { ids });
+        }
+        return qb.andWhere('product.ownerSellerId IS NOT NULL').getExists();
     }
 }
