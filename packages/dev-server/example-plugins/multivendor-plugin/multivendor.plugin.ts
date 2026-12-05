@@ -4,7 +4,10 @@ import {
     ChannelService,
     configureDefaultOrderProcess,
     DefaultProductVariantPriceUpdateStrategy,
+    EventBus,
     LanguageCode,
+    ListingEvent,
+    Logger,
     PaymentMethod,
     PaymentMethodService,
     PluginCommonModule,
@@ -70,17 +73,44 @@ import { MultivendorPluginOptions } from './types';
  * - Create a new Channel and associate it with the new Seller
  * - Create a Role & Administrator for Bob to access his shop admin account
  * - Create a ShippingMethod for Bob's shop
- * - Create a StockLocation for Bob's shop
+ * - Create a StockLocation owned by Bob's Seller, from which his lines are allocated
  *
  * Bob can then go and sign in to the Admin UI using the provided emailAddress & password credentials, and start
  * creating some products.
  *
  * Repeat this process for more Sellers.
  *
+ * ## Listings
+ *
+ * A Seller sells a variant in a Store through a Listing, which the Store approves:
+ *
+ * ```graphql
+ * mutation {
+ *   createListing(input: { productVariantId: "42", storeId: "1", sellerId: "2" }) { id }
+ * }
+ * mutation {
+ *   setListingStatus(id: "1", status: APPROVED) { id }
+ * }
+ * ```
+ *
+ * The Seller's offer is priced from the Seller's own price lists. `registerNewSeller` creates the Seller's
+ * base list in the default currency, and when a Store approves a Listing, the plugin copies the shop's price
+ * of the variant into it, unless the Seller already priced it there. The Seller can change its prices with
+ * `upsertPriceListEntries`.
+ *
  * ## Storefront
  *
  * To create a multivendor Order, use the default Channel in the storefront and add variants to an Order from
- * various Sellers.
+ * various Sellers, passing the Seller of each. The `defaultOffer` of a ProductVariant gives the Seller of the
+ * buy box; without a `sellerId` the line is the shop's own offer:
+ *
+ * ```graphql
+ * mutation {
+ *   addItemToOrder(productVariantId: "42", quantity: 1, sellerId: "2") {
+ *     ... on Order { id }
+ *   }
+ * }
+ * ```
  *
  * ### Shipping
  *
@@ -168,6 +198,8 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
         private channelService: ChannelService,
         private requestContextService: RequestContextService,
         private paymentMethodService: PaymentMethodService,
+        private eventBus: EventBus,
+        private multivendorService: MultivendorService,
     ) {}
 
     static init(options: MultivendorPluginOptions) {
@@ -177,6 +209,15 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
 
     async onApplicationBootstrap() {
         await this.ensureConnectedPaymentMethodExists();
+        // A Seller's offer is priced from the Seller's own lists: an approved Listing gets the
+        // shop's price there, so that the offer can be bought without more setup
+        this.eventBus.ofType(ListingEvent).subscribe(event => {
+            this.multivendorService
+                .copyShopPriceToSellerOffer(event)
+                .catch((e: unknown) =>
+                    Logger.error(`Could not price the Seller's offer: ${String(e)}`, 'MultivendorPlugin'),
+                );
+        });
     }
 
     private async ensureConnectedPaymentMethodExists() {

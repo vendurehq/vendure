@@ -208,9 +208,25 @@ An Order records the Store, Market and SalesChannel it was placed in, in the new
 - **A shipping address must be in a country of the order's Market.** `setOrderShippingAddress` fails with `error.shipping-country-not-in-market` otherwise. A Market with no countries accepts every country. To relax the rule, implement `acceptsShippingCountry(ctx, market, countryCode, order)` in your `MarketResolutionStrategy`.
 - **A Market with Orders can't be deleted, and its currency can't change.** When a Channel's `defaultCurrencyCode` changes, the Orders of the Channel's own Market move to the Market of their old currency, which keeps its settings, so they keep their currency and prices. Removing the old currency from `availableCurrencyCodes` at the same time fails with `error.market-currency-in-use` when the Channel's own Market has Orders.
 - **A Channel whose Store has placed Orders can't be deleted.** `deleteChannel` returns `NOT_DELETED`. Its Orders which were never placed, such as carts and draft Orders, are deleted with it. In v3 the Orders stayed in the default Channel.
-- **A seller Order belongs to its seller's Store**, and to that Store's Market in the currency of the Aggregate Order, which Vendure creates if the Store has none. Its payment methods are still those of the Aggregate Order's Store.
+- **A seller Order belongs to the Store, Market and SalesChannel of its Aggregate Order**, where the customer bought, and records its Seller in the new `Order.sellerId`. In v3 it belonged to its seller's Channel. It is priced, and offered payment methods, in the Aggregate Order's Store and Market. It keeps the discounts its lines and shipping had on the Aggregate Order, including their share of order-level discounts, and the Store's Promotions are not applied to it again, so the seller Orders add up to the Aggregate Order. Coupon codes stay on the Aggregate Order. See [Order lines record their Seller](#order-lines-record-their-seller).
 - **The `ActiveTaxZone` cache key takes the Order's id**, and is per Store and Market.
 - **`migrateOrdersToStores()` fills the columns of existing Orders.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then an Order has no Market and is priced in the Market of the request. See [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers).
+
+## Order lines record their Seller
+
+In v3 an `OrderSellerStrategy` decided the seller of each line, after the line was added, and recorded the seller's Channel in `OrderLine.sellerChannel`. In v4 the customer chooses the Seller of a line when adding it, and the line records the `Seller` itself.
+
+- **`OrderLine.sellerChannel` and `sellerChannelId` are replaced by `OrderLine.seller` and `sellerId`.** A line with no Seller is the shop's own offer. The Seller is part of a line's identity: the same variant from two Sellers makes two lines, which merge only with a line of the same Seller.
+- **`addItemToOrder` takes an optional `sellerId`** in the Shop API, and so do `AddItemInput` and the Admin API `AddItemToDraftOrderInput`. The Seller needs an `APPROVED` Listing of the variant in the order's Store; otherwise the item is not added, and the result is a `VariantNotPurchasableError`. Without a `sellerId`, the item is the shop's offer, as before: Vendure does not pick the default offer for you. A storefront of a marketplace passes the `sellerId` of the offer the customer chose, which for the buy box is `ProductVariant.defaultOffer.sellerId`.
+- **A Seller's line has the price of the Seller's offer and is served from the Seller's own stock locations.** It is priced from the Seller's own price lists, as `ProductVariant.offers` shows it. Its saleable stock is read in the Seller's locations, and it is allocated there, never from the Store's collection point.
+- **`OrderItemPriceCalculationStrategy.calculateUnitPrice()` gets `options.sellerId`**, the Seller of the line's offer, and its `productVariant` has the price of that offer. `ProductVariantService.calculateBuyerPriceForOrder()` takes a `sellerId` option, and `applyOfferPriceAndTax()` applies the price of an offer.
+- **`OrderSellerStrategy.setOrderLineSellerChannel()` is removed.** The Seller of a line comes from the customer.
+- **`SplitOrderContents.sellerId` replaces `channelId`.** `splitOrder()` returns one entry per Seller, with the Seller's id.
+- **`DefaultOrderSellerStrategy` splits an Order by Seller.** When an Order with Seller lines is placed, it gets one seller Order per Seller. The shop's own lines stay on the Aggregate Order only. To keep v3 behaviour, where the default strategy did not split, configure an `OrderSellerStrategy` without `splitOrder()`. `splitOrderBySeller(order, state)` is exported for a custom strategy which splits the same way.
+- **An `OrderPricingStrategy` gets the `seller` of a seller Order in its input.**
+- **`OrderLine.sellerId` and `Order.sellerId`** are new fields of the Shop and Admin APIs.
+
+Search your code for `sellerChannel`, `setOrderLineSellerChannel` and `SplitOrderContents`. The data of existing orders is migrated by `prepareOrderLineSellers` and `migrateOrderLineSellers` (see [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers)).
 
 ## Job workers and RequestContext
 

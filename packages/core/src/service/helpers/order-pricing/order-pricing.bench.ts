@@ -26,6 +26,7 @@ import { PromotionCondition } from '../../../config/promotion/promotion-conditio
 import { DefaultOrderTaxCalculationStrategy } from '../../../config/tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../../../config/tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -146,6 +147,7 @@ describe('order pricing run', () => {
                 // The default strategy reads the tax target helpers from it.
                 OrderCalculator,
                 OrderPricingRunner,
+                { provide: TransactionalConnection, useValue: {} },
                 RequestContextCacheService,
                 { provide: TaxRateService, useClass: MockTaxRateService },
                 { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },

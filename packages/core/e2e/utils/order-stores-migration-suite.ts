@@ -26,6 +26,15 @@ export async function readOrderScopes(queryRunner: QueryRunner) {
     return rows.map(({ id, ...scope }) => ({ id: String(id), ...scope }));
 }
 
+/** The number of seller Orders */
+export async function countSellerOrders(queryRunner: QueryRunner): Promise<number> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const rows: Array<{ id: unknown }> = await queryRunner.query(
+        `SELECT ${esc('id')} FROM ${esc('order')} WHERE ${esc('type')} = 'Seller'`,
+    );
+    return rows.length;
+}
+
 export async function clearOrderScopes(queryRunner: QueryRunner, where = '') {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const set = COLUMNS.map(c => `${esc(c)} = NULL`).join(', ');
@@ -58,7 +67,11 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
 
             const result = await migrateOrdersToStores(queryRunner);
 
-            expect(result).toEqual({ migrated: placed.length, withoutMarket: [] });
+            expect(result).toEqual({
+                migrated: placed.length,
+                withoutMarket: [],
+                sellerOrders: await countSellerOrders(queryRunner),
+            });
             const migrated = await readOrderScopes(queryRunner);
             expect(migrated).toEqual(placed);
             expect(migrated.map(({ id, ...scope }) => scope)).toMatchSnapshot();
@@ -67,7 +80,11 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
         it('leaves Orders which have a Store and a Market alone', async () => {
             const before = await readOrderScopes(queryRunner);
 
-            expect(await migrateOrdersToStores(queryRunner)).toEqual({ migrated: 0, withoutMarket: [] });
+            expect(await migrateOrdersToStores(queryRunner)).toEqual({
+                migrated: 0,
+                withoutMarket: [],
+                sellerOrders: 0,
+            });
             expect(await readOrderScopes(queryRunner)).toEqual(before);
         });
     });

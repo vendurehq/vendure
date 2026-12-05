@@ -24,6 +24,7 @@ import {
     CalculateTaxLinesArgs,
     TaxLineCalculationStrategy,
 } from '../../../config/tax/tax-line-calculation-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Promotion } from '../../../entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -379,6 +380,7 @@ describe('OrderCalculator', () => {
                 providers: [
                     OrderCalculator,
                     OrderPricingRunner,
+                    { provide: TransactionalConnection, useValue: {} },
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
                     { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
@@ -2755,6 +2757,7 @@ async function createTestModule() {
         providers: [
             OrderCalculator,
             OrderPricingRunner,
+            { provide: TransactionalConnection, useValue: {} },
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
             { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
