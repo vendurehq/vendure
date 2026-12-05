@@ -95,6 +95,8 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        // Other suites create Channels in parallel, which can push it off the first page
+        await lp.search('e2e-test-channel');
         await expect(lp.getRows().filter({ hasText: 'e2e-test-channel' }).first()).toBeVisible();
     });
 
@@ -102,6 +104,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
     });
@@ -110,6 +113,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
 
@@ -124,6 +128,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -163,6 +168,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -205,6 +211,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await lp.clickEntity('e2e-test-channel');
         await expect(page).toHaveURL(/\/channels\/[^/]+$/);
         await page.waitForLoadState('networkidle');
@@ -296,6 +303,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
         await expect(lp.getRows().filter({ hasText: 'e2e-test-channel' }).first()).toBeVisible();
     });
 
@@ -303,6 +311,7 @@ test.describe('Channels CRUD', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
+        await lp.search('e2e-test-channel');
 
         const testChannelRow = lp.getRows().filter({ hasText: 'e2e-test-channel' });
         await testChannelRow.getByRole('checkbox').click();

@@ -262,12 +262,12 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         await expectNoDrift();
     });
 
-    it('a Store or SalesChannel can not be inserted outside the mirror, and a Market can', async () => {
+    it('a Store can not be inserted outside the mirror, and a Market or SalesChannel can', async () => {
         const pool = await dataSource().getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
         const store = await dataSource()
             .getRepository(Store)
             .findOneByOrFail({ code: 'mirror-channel-renamed' });
-        const message = /A (Store|SalesChannel) can't be created on its own yet/;
+        const message = /A Store can't be created on its own yet/;
 
         await expect(
             dataSource()
@@ -292,22 +292,18 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
             );
         await expectNoDrift();
         await dataSource().getRepository(Market).delete(market.id);
-        await expect(
-            dataSource()
-                .getRepository(SalesChannel)
-                .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' })),
-        ).rejects.toThrow(message);
+        // Nor a SalesChannel: it is a further SalesChannel of the Store
+        const salesChannel = await dataSource()
+            .getRepository(SalesChannel)
+            .save(new SalesChannel({ store, code: 'unmirrored', token: 'unmirrored-token' }));
+        await expectNoDrift();
+        await dataSource().getRepository(SalesChannel).delete(salesChannel.id);
         // Plain objects and query-builder inserts are rejected too.
         const plainStore = { code: 'unmirrored-store', pool, defaultLanguageCode: LanguageCode.en };
         await expect(dataSource().getRepository(Store).save(plainStore)).rejects.toThrow(message);
         await expect(dataSource().getRepository(Store).insert(plainStore)).rejects.toThrow(message);
         await expect(
             dataSource().createQueryBuilder().insert().into(Store).values(plainStore).execute(),
-        ).rejects.toThrow(message);
-        await expect(
-            dataSource()
-                .getRepository(SalesChannel)
-                .insert({ store, code: 'unmirrored', token: 'unmirrored-token' }),
         ).rejects.toThrow(message);
         await expectNoDrift();
     });
@@ -451,9 +447,10 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         const queryRunner = dataSource().createQueryRunner();
         try {
             const result = await migrateChannelsToStores(queryRunner);
+            // The Market, and the Store, whose default SalesChannel is the new one
             expect(result).toEqual({
                 created: 1,
-                updated: 1,
+                updated: 2,
                 deletedOrphans: [],
                 orphaned: [],
                 catalogAssignmentsCopied: { products: 0, collections: 0 },
