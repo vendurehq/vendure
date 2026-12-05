@@ -2508,6 +2508,7 @@ describe('Shop orders', () => {
                     }
                     ... on OrderLinesNotPurchasableError {
                         errorCode
+                        message
                         lines {
                             orderLineId
                             productVariantId
@@ -2618,6 +2619,8 @@ describe('Shop orders', () => {
             });
             expect(transitionOrderToState).toEqual({
                 errorCode: ErrorCode.ORDER_LINES_NOT_PURCHASABLE_ERROR,
+                // The same message for a checkout and a change of Market
+                message: 'Some lines of the Order cannot be bought',
                 lines: [{ orderLineId: unofferedLineId, productVariantId: 'T_2', reason: 'UNAVAILABLE' }],
             });
             const { activeOrder } = await shopClient.query(activeOrderLineReasonsDocument);
