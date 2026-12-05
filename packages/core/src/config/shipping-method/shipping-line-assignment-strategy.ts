@@ -12,6 +12,10 @@ import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
  * The {@link DefaultShippingLineAssignmentStrategy} simply assigns _all_ OrderLines, so is suitable for the
  * most common scenario of a single shipping method per Order.
  *
+ * The ShippingLines are assigned in the order of the selected ShippingMethods. An OrderLine
+ * which the strategy returns for more than one ShippingLine goes to the first of them (since
+ * 4.0.0; before, the last one). A ShippingLine left with no OrderLines is removed.
+ *
  * :::info
  *
  * This is configured via the `shippingOptions.shippingLineAssignmentStrategy` property of
