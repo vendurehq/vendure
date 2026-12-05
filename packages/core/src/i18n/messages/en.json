@@ -222,7 +222,7 @@
     "NOT_VERIFIED_ERROR": "Please verify this email address before logging in",
     "ORDER_INTERCEPTOR_ERROR": "An error occurred when attempting to modify the Order",
     "ORDER_LIMIT_ERROR": "Cannot add items. An order may consist of a maximum of { maxItems } items",
-    "ORDER_LINES_NOT_PURCHASABLE_ERROR": "The Order cannot move to the Market, because some of its lines cannot be bought there",
+    "ORDER_LINES_NOT_PURCHASABLE_ERROR": "Some lines of the Order cannot be bought",
     "ORDER_MODIFICATION_ERROR": "Order contents may only be modified when in the \"AddingItems\" state",
     "ORDER_PAYMENT_STATE_ERROR": "A Payment may only be added when Order is in \"ArrangingPayment\" state",
     "ORDER_PRICING_ESTIMATE_ERROR": "The modified Order could only be priced as an estimate, so it was not changed",
