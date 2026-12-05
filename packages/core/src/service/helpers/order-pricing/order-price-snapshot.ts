@@ -641,6 +641,7 @@ export function storeOrderPriceSnapshot(
         line.initialListPrice = source.initialListPrice;
         line.quotedLinePrice = source.quotedLinePrice;
         line.quotedQuantity = source.quotedQuantity;
+        line.appliedPriceList = source.appliedPriceList;
         // An OrderItemPriceCalculationStrategy may write to the custom fields of the line that it
         // prices. The working copy has its own customFields object, so its values are copied back.
         if (source.customFields && line.customFields) {

@@ -138,6 +138,12 @@ A variant is priced in one query for all the variants priced together. When you 
 
 Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
 
+An OrderLine records the PriceList that its price comes from, as `appliedPriceList: { id, code }`. The Admin API shows it on `OrderLine`, and an `OrderPricingStrategy` reads it from the lines of its input. The line takes it from `metadata.appliedPriceList` of the price that sets its `listPrice`, which the default `ProductVariantBuyerPriceStrategy` sets. A price without it clears the line's attribution. So:
+
+- An `OrderItemPriceCalculationStrategy` or buyer price layer that replaces the price should leave `appliedPriceList` out of its `metadata`, or name its own list. A layer that passes on the `metadata` of `inner` while changing the price would leave the line attributed to the list.
+- A `ChangedPriceHandlingStrategy` that keeps a line's current price should return the line's list with it: `metadata: { appliedPriceList: orderLine.appliedPriceList }`. Without it, the line's attribution is cleared.
+- Lines priced before the upgrade have no list: `appliedPriceList` is `null` until they are priced again.
+
 `ProductVariantService.getFacetValuesForVariant()` now returns only the FacetValues of the active Channel, and no longer loads their `channels`. This is not exposed in GraphQL. To read the Channels of a FacetValue, load it with `relations: ['channels']`, for example with `TransactionalConnection.getEntityOrThrow()`.
 
 ## Inventory tracking

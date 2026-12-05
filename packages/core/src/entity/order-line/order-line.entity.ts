@@ -12,6 +12,7 @@ import {
 } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
+import { AppliedPriceList } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
@@ -148,6 +149,20 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Column({ type: 'int', nullable: true })
     quotedQuantity?: number | null;
+
+    /**
+     * @description
+     * The {@link PriceList} that `listPrice` comes from, as the `metadata.appliedPriceList` of the
+     * price calculation that set it. A quote from `calculateLinePrices` records the
+     * `metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
+     * example a price that an outer layer replaced without naming a list, or a line priced before
+     * v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
+     * deleted.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    appliedPriceList: AppliedPriceList | null;
 
     /**
      * @description

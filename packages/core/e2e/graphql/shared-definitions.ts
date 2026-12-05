@@ -2433,3 +2433,19 @@ export const removeRolesFromUserDocument = graphql(`
         }
     }
 `);
+
+export const getOrderLinePriceListsDocument = graphql(`
+    query GetOrderLinePriceLists($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                id
+                unitPrice
+                appliedPriceList {
+                    id
+                    code
+                }
+            }
+        }
+    }
+`);

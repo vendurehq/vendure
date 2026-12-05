@@ -291,6 +291,8 @@ Rows with no variant or no Channel can't be copied. The helper counts them in it
 
 The helper leaves the v3 table in place for v3 servers, and Vendure logs a warning on startup while it exists. Prices changed on a v3 server after the upgrade don't reach v4 servers, so avoid changing prices on v3 servers during a rolling deployment. Once the last v3 server has stopped, call [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table): see [Removing the legacy tables](#removing-the-legacy-tables). Code that reads or writes `product_variant_price` by name must use `price_list_entry` and `price_list` instead.
 
+The generated migration also adds the nullable `appliedPriceList` column to `order_line`, which records the PriceList that a line's price comes from. It isn't backfilled: existing lines keep `null` until they are priced again.
+
 **Done when:** `migrateProductVariantPricesToPriceLists` has logged the number of prices it copied, with none skipped, and Vendure v4 starts.
 
 ## ProductVariant Listings
