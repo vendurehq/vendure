@@ -249,6 +249,7 @@
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",
         "core.target-customer-not-assigned-to-order-channels",
+        "core.target-customer-not-in-order-pool",
         "core.tax-country-code-not-valid",
         "core.tax-rate-region-must-be-country",
         "core.tax-rate-requires-exactly-one-target",
@@ -268,6 +269,7 @@
     "aliases": {
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
-        "core.no-price-found-for-channel": "core.variant-not-purchasable"
+        "core.no-price-found-for-channel": "core.variant-not-purchasable",
+        "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
     }
 }
