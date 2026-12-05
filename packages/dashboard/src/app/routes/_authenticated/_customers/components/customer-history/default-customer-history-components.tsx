@@ -62,7 +62,7 @@ export function CustomerAddressCreatedComponent(props: Readonly<HistoryEntryProp
                     <Trans>Address created</Trans>
                 </p>
                 {entry.data?.address && (
-                    <div className="text-xs p-2 bg-muted rounded">{entry.data.address}</div>
+                    <div className="text-xs p-2 bg-muted rounded"><bdi>{entry.data.address}</bdi></div>
                 )}
             </div>
         </HistoryEntry>
@@ -78,7 +78,7 @@ export function CustomerAddressUpdatedComponent(props: Readonly<HistoryEntryProp
                     <Trans>Address updated</Trans>
                 </p>
                 {entry.data?.address && (
-                    <div className="text-xs p-2 bg-muted rounded">{entry.data.address}</div>
+                    <div className="text-xs p-2 bg-muted rounded"><bdi>{entry.data.address}</bdi></div>
                 )}
                 {entry.data?.input && (
                     <details className="text-xs">
@@ -104,7 +104,7 @@ export function CustomerAddressDeletedComponent(props: Readonly<HistoryEntryProp
                     <Trans>Address deleted</Trans>
                 </p>
                 {entry.data?.address && (
-                    <div className="text-xs p-2 bg-muted rounded">{entry.data.address}</div>
+                    <div className="text-xs p-2 bg-muted rounded"><bdi>{entry.data.address}</bdi></div>
                 )}
             </div>
         </HistoryEntry>

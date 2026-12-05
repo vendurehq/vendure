@@ -373,7 +373,7 @@ msgstr "{0, plural, one {מעביר אוסף אחד לאוסף שנבחר} other
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
-msgstr ""
+msgstr "פתח"
 
 #. placeholder {0}: asset.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -728,7 +728,7 @@ msgstr "שגיאה בטעינת היסטוריית לקוח: {0}"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Profile picture"
-msgstr ""
+msgstr "תמונת פרופיל"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Successfully removed {selectionLength} {entityType} from channel"
@@ -1748,7 +1748,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "The source file remains unchanged. Keep the original extension or omit it."
-msgstr ""
+msgstr "קובץ המקור נשאר ללא שינוי. אפשר לשמור את הסיומת המקורית או להשמיט אותה."
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Fulfillment details"
@@ -3428,7 +3428,7 @@ msgstr "כתובת החיוב השתנתה"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
-msgstr ""
+msgstr "ניהול קבוצות אפשרויות"
 
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
@@ -4439,7 +4439,7 @@ msgstr "בחר מוכר"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Your image is cropped to fit wherever it appears."
-msgstr ""
+msgstr "התמונה נחתכת לפי גודל המקום שבו היא מוצגת."
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
@@ -5244,7 +5244,7 @@ msgstr "שינוי שם התצוגה הגלובלית נכשל"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Display name"
-msgstr ""
+msgstr "שם תצוגה"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Height"
@@ -6339,7 +6339,7 @@ msgstr "לחץ על \"הרץ בדיקה\" כדי לבדוק שיטת משלוח 
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 msgid "Gross price"
-msgstr ""
+msgstr "מחיר כולל מס"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
@@ -6498,7 +6498,7 @@ msgstr "הלקוח לא נמצא"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Track)"
-msgstr ""
+msgstr "לפי ההגדרות הגלובליות (מעקב)"
 
 #. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -7253,7 +7253,7 @@ msgstr "שיעור המס נוצר בהצלחה"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from global settings (Do not track)"
-msgstr ""
+msgstr "לפי ההגדרות הגלובליות (ללא מעקב)"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -7284,7 +7284,7 @@ msgstr "טען עוד"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
-msgstr ""
+msgstr "כאשר אפשרות זו מופעלת, הגרסה משתמשת בסף אזילת המלאי הגלובלי שנקבע בהגדרות."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -7507,3 +7507,36 @@ msgstr "מפתח ה-API עודכן בהצלחה"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "שפות אלה יהיו זמינות לכל הערוצים לשימוש"
+
+msgid "{range} of {total}"
+msgstr "{range} מתוך {total}"
+
+msgid "Administration"
+msgstr "ניהול"
+
+msgid "New Administrator"
+msgstr "מנהל חדש"
+
+msgid "Add note"
+msgstr "הוסף הערה"
+
+msgid "Add a note..."
+msgstr "הוסף הערה..."
+
+msgid "Company (optional)"
+msgstr "חברה (לא חובה)"
+
+msgid "Phone (optional)"
+msgstr "טלפון (לא חובה)"
+
+msgid "Apt 4B (optional)"
+msgstr "דירה 4ב׳ (לא חובה)"
+
+msgid "State/Province (optional)"
+msgstr "מדינה או מחוז (לא חובה)"
+
+msgid "Postal Code (optional)"
+msgstr "מיקוד (לא חובה)"
+
+msgid "Toggle sidebar"
+msgstr "פתיחה או סגירה של סרגל הצד"
