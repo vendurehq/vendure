@@ -41,7 +41,10 @@ function build(overrides: Record<string, unknown> = {}) {
     );
     const deps: Record<string, any> = {
         connection: {
-            getRepository: () => ({ createQueryBuilder: () => queryBuilder }),
+            getRepository: () => ({
+                createQueryBuilder: () => queryBuilder,
+                find: () => Promise.resolve([]),
+            }),
             rawConnection: { hasMetadata: () => false },
         },
         configService: {

@@ -9,6 +9,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 
 /**
@@ -26,8 +27,8 @@ export type {
 export interface ChannelReadinessInput {
     /** A context for the Channel being checked. */
     ctx: RequestContext;
-    /** The active Channel of the caller, whose tool calls a fix makes. */
-    callerChannelId: ID;
+    /** The Store of the caller's request, whose tool calls a fix makes. */
+    callerStoreId: ID;
     /**
      * A new context for the Channel. Core caches the active tax zone per context, so each sample order
      * is priced with a context of its own.
@@ -35,6 +36,10 @@ export interface ChannelReadinessInput {
     newContext: () => Promise<RequestContext>;
     /** The Channel, with its default Zones loaded. */
     channel: Channel;
+    /** The Markets of the Channel's Store, with their stock locations. */
+    markets: Market[];
+    /** The Market which mirrors the Channel, so the Channel checks cover its tax settings. */
+    defaultMarketId?: ID | null;
     /** Every Zone, with its members, which the tax zone strategy chooses from. */
     allZones: Zone[];
     /** The Zones the Channel ships to: every Zone with at least one enabled country, with its members. */
@@ -81,7 +86,7 @@ export function adminToolPath(tool: (typeof STORE_READINESS_FIX_TOOLS)[number]):
  * finding is about another Channel, the fixes start by switching to it.
  */
 export function inChannel(input: ChannelReadinessInput, fixes: StoreReadinessFix[]): StoreReadinessFix[] {
-    if (fixes.length === 0 || idsAreEqual(input.callerChannelId, input.channel.id)) {
+    if (fixes.length === 0 || idsAreEqual(input.callerStoreId, input.channel.id)) {
         return fixes;
     }
     return [
@@ -92,6 +97,11 @@ export function inChannel(input: ChannelReadinessInput, fixes: StoreReadinessFix
         },
         ...fixes,
     ];
+}
+
+/** The Markets whose tax settings the Channel checks don't cover. */
+export function additionalMarkets({ markets, defaultMarketId }: ChannelReadinessInput): Market[] {
+    return markets.filter(market => defaultMarketId == null || !idsAreEqual(market.id, defaultMarketId));
 }
 
 /** Zone members are Regions. Only countries count as places an order can ship to. */
