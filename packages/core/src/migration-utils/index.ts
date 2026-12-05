@@ -45,6 +45,11 @@ export {
     PaymentMethodOwnersMigrationResult,
     migratePaymentMethodOwners,
 } from './v4_0_payment_method_owners';
+export {
+    PromotionAndShippingOwnersMigrationResult,
+    PromotionOrShippingMethodCopy,
+    migratePromotionAndShippingOwners,
+} from './v4_0_promotion_shipping_owners';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,

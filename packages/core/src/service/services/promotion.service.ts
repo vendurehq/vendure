@@ -14,6 +14,7 @@ import {
     UpdatePromotionInput,
     UpdatePromotionResult,
 } from '@vendure/common/lib/generated-types';
+import { omit } from '@vendure/common/lib/omit';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { IsNull, Raw } from 'typeorm';
 
@@ -29,10 +30,11 @@ import {
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, idsAreEqual } from '../../common/utils';
+import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { PromotionAction } from '../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../config/promotion/promotion-condition';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Order } from '../../entity/order/order.entity';
 import { PromotionTranslation } from '../../entity/promotion/promotion-translation.entity';
@@ -43,8 +45,11 @@ import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderState } from '../helpers/order-state-machine/order-state';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
+import { getAdminReadChannelId } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -72,6 +77,7 @@ export class PromotionService {
         private translatableSaver: TranslatableSaver,
         private translator: TranslatorService,
         private roleService: RoleService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {
         this.availableConditions = this.configService.promotionOptions.promotionConditions || [];
         this.availableActions = this.configService.promotionOptions.promotionActions || [];
@@ -85,7 +91,7 @@ export class PromotionService {
         return this.listQueryBuilder
             .build(Promotion, options, {
                 where: { deletedAt: IsNull() },
-                channelId: ctx.storeId,
+                channelId: getAdminReadChannelId(ctx),
                 relations,
                 ctx,
             })
@@ -104,12 +110,18 @@ export class PromotionService {
         adjustmentSourceId: ID,
         relations: RelationPaths<Promotion> = [],
     ): Promise<Promotion | undefined> {
-        return this.connection
-            .findOneInChannel(ctx, Promotion, adjustmentSourceId, ctx.storeId, {
-                where: { deletedAt: IsNull() },
-                relations,
-            })
-            .then(promotion => (promotion && this.translator.translate(promotion, ctx)) ?? undefined);
+        const channelId = getAdminReadChannelId(ctx);
+        const promotion =
+            channelId == null
+                ? await this.connection.getRepository(ctx, Promotion).findOne({
+                      where: { id: adjustmentSourceId, deletedAt: IsNull() },
+                      relations: findOptionsArrayToObject<Promotion>(relations),
+                  })
+                : await this.connection.findOneInChannel(ctx, Promotion, adjustmentSourceId, channelId, {
+                      where: { deletedAt: IsNull() },
+                      relations,
+                  });
+        return (promotion && this.translator.translate(promotion, ctx)) ?? undefined;
     }
 
     getPromotionConditions(ctx: RequestContext): ConfigurableOperationDefinition[] {
@@ -132,16 +144,24 @@ export class PromotionService {
         if (conditions.length === 0 && !input.couponCode) {
             return new MissingConditionsError();
         }
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            input.owner,
+            [Permission.CreatePromotion],
+            { neverGlobal: true },
+        );
         const newPromotion = await this.translatableSaver.create({
             ctx,
-            input,
+            input: omit(input, ['owner']),
             entityType: Promotion,
             translationType: PromotionTranslation,
             beforeSave: async p => {
                 p.priorityScore = this.calculatePriorityScore(input.conditions, input.actions);
                 p.conditions = conditions;
                 p.actions = actions;
-                await this.channelService.assignToCurrentChannel(p, ctx);
+                p.ownerStoreId = owner.ownerStoreId;
+                p.ownerSellerId = owner.ownerSellerId;
+                await assignToOwnerChannel(ctx, this.eventBus, p, owner);
             },
         });
         const promotionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -151,7 +171,7 @@ export class PromotionService {
             newPromotion,
         );
         await this.eventBus.publish(new PromotionEvent(ctx, promotionWithRelations, 'created', input));
-        return assertFound(this.findOne(ctx, newPromotion.id));
+        return this.findSaved(ctx, newPromotion.id);
     }
 
     async updatePromotion(
@@ -159,8 +179,19 @@ export class PromotionService {
         input: UpdatePromotionInput,
     ): Promise<ErrorResultUnion<UpdatePromotionResult, Promotion>> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, input.id, {
-            channelId: ctx.storeId,
+            channelId: getAdminReadChannelId(ctx),
         });
+        await this.ownerAccessChecker.assertCanUpdate(ctx, {
+            owner: promotion,
+            entityType: Promotion,
+            entity: promotion,
+            input: omit(input, ['owner']),
+            storeFields: [],
+            permissions: [Permission.UpdatePromotion],
+        });
+        if (input.owner) {
+            await this.ownerAccessChecker.assertCanEdit(ctx, promotion, [Permission.UpdatePromotion]);
+        }
 
         const hasConditions = input.conditions
             ? input.conditions.length > 0
@@ -185,7 +216,7 @@ export class PromotionService {
         }
         const updatedPromotion = await this.translatableSaver.update({
             ctx,
-            input,
+            input: omit(input, ['owner']),
             entityType: Promotion,
             translationType: PromotionTranslation,
             beforeSave: async p => {
@@ -203,14 +234,29 @@ export class PromotionService {
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, Promotion, input, updatedPromotion);
-        await this.eventBus.publish(new PromotionEvent(ctx, updatedPromotion, 'updated', input));
-        return assertFound(this.findOne(ctx, updatedPromotion.id));
+        const previousOwner = await changeOwner(
+            ctx,
+            {
+                connection: this.connection,
+                channelService: this.channelService,
+                ownerAccessChecker: this.ownerAccessChecker,
+            },
+            Promotion,
+            promotion,
+            input.owner,
+            [Permission.UpdatePromotion],
+        );
+        await this.eventBus.publish(
+            new PromotionEvent(ctx, updatedPromotion, 'updated', input, previousOwner),
+        );
+        return this.findSaved(ctx, updatedPromotion.id);
     }
 
     async softDeletePromotion(ctx: RequestContext, promotionId: ID): Promise<DeletionResponse> {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, promotionId, {
-            channelId: ctx.storeId,
+            channelId: getAdminReadChannelId(ctx),
         });
+        await this.ownerAccessChecker.assertCanEdit(ctx, promotion, [Permission.DeletePromotion]);
         await this.connection
             .getRepository(ctx, Promotion)
             .update({ id: promotionId }, { deletedAt: new Date() });
@@ -231,13 +277,7 @@ export class PromotionService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const promotions = await this.connection.findByIdsInChannel(
-            ctx,
-            Promotion,
-            input.promotionIds,
-            ctx.storeId,
-            {},
-        );
+        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
         for (const promotion of promotions) {
             await this.channelService.assignToChannels(ctx, Promotion, promotion.id, [input.channelId]);
         }
@@ -255,17 +295,23 @@ export class PromotionService {
         if (idsAreEqual(input.channelId, defaultChannel.id)) {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
-        const promotions = await this.connection.findByIdsInChannel(
-            ctx,
-            Promotion,
-            input.promotionIds,
-            ctx.storeId,
-            {},
-        );
+        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
         for (const promotion of promotions) {
             await this.channelService.removeFromChannels(ctx, Promotion, promotion.id, [input.channelId]);
         }
         return promotions.map(p => this.translator.translate(p, ctx));
+    }
+
+    /** The saved Promotion, even if its owner has taken it out of the context's Channel. */
+    private async findSaved(ctx: RequestContext, id: ID): Promise<Promotion> {
+        const visible = await this.findOne(ctx, id);
+        if (visible) {
+            return visible;
+        }
+        const promotion = await this.connection.getRepository(ctx, Promotion).findOneOrFail({
+            where: { id },
+        });
+        return this.translator.translate(promotion, ctx);
     }
 
     /**
