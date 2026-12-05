@@ -1,12 +1,14 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Customer } from '../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { Customer } from '../../entity/customer/customer.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { getStoreIdsOfSeller } from '../../service/helpers/seller-access/seller-store-ids';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
 import { Buyer } from './product-variant-buyer-price-strategy';
@@ -57,9 +59,11 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'customer';
     readonly entityIds = true;
     private connection: TransactionalConnection;
+    private cache: RequestContextCacheService;
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.cache = injector.get(RequestContextCacheService);
     }
 
     async getTargetIds(_ctx: RequestContext, buyer: Buyer) {
@@ -68,17 +72,33 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
     }
 
     async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
-        // TODO(v4-channels P6-1): a Seller reaches the customers of the Stores it sells in, which nothing records yet.
+        const where = { deletedAt: IsNull() };
         if (sellerId != null) {
+            // A Seller reaches the customers of the Stores it sells in: those of its approved Listings
+            for (const sellerStoreId of await getStoreIdsOfSeller(
+                ctx,
+                this.connection,
+                this.cache,
+                sellerId,
+            )) {
+                if (await this.isInStore(ctx, targetId, sellerStoreId)) {
+                    return true;
+                }
+            }
             return false;
         }
-        const where = { deletedAt: IsNull() };
         if (storeId == null) {
             return this.connection.getRepository(ctx, Customer).exists({ where: { id: targetId, ...where } });
         }
+        return this.isInStore(ctx, targetId, storeId);
+    }
+
+    private async isInStore(ctx: RequestContext, customerId: ID, storeId: ID): Promise<boolean> {
         // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool.
         // Until then, of its Channels, whose ids its Stores have.
-        const customer = await this.connection.findOneInChannel(ctx, Customer, targetId, storeId, { where });
+        const customer = await this.connection.findOneInChannel(ctx, Customer, customerId, storeId, {
+            where: { deletedAt: IsNull() },
+        });
         return !!customer;
     }
 }
@@ -95,19 +115,27 @@ export class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'salesChannel';
     readonly entityIds = true;
     private connection: TransactionalConnection;
+    private cache: RequestContextCacheService;
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.cache = injector.get(RequestContextCacheService);
     }
 
     getTargetIds(ctx: RequestContext) {
         return ctx.salesChannel ? [ctx.salesChannel.id] : [];
     }
 
-    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
-        // TODO(v4-channels P6-1): a Seller reaches the SalesChannels of the Stores it sells in, which nothing records yet.
+    async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
         if (sellerId != null) {
-            return false;
+            // A Seller reaches the SalesChannels of the Stores it sells in: those of its approved Listings
+            const sellerStoreIds = await getStoreIdsOfSeller(ctx, this.connection, this.cache, sellerId);
+            return (
+                sellerStoreIds.length > 0 &&
+                this.connection
+                    .getRepository(ctx, SalesChannel)
+                    .exists({ where: { id: targetId, storeId: In(sellerStoreIds) } })
+            );
         }
         return this.connection
             .getRepository(ctx, SalesChannel)

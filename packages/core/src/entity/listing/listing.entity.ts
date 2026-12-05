@@ -3,7 +3,7 @@ import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { VendureEntity } from '../base/base.entity';
 import { StoreAssignmentEntity } from '../channel-assignment/channel-assignment';
-import { CustomProductVariantFields } from '../custom-entity-fields';
+import { CustomListingFields, CustomProductVariantFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { ScopeKeyColumn } from '../owner/scope-key-column.decorator';
 import { ProductVariant } from '../product-variant/product-variant.entity';
@@ -110,11 +110,14 @@ export class Listing extends VendureEntity {
     @Column('varchar', { length: 16, default: ListingStatus.APPROVED })
     status: ListingStatus;
 
-    // TODO(v4-channels P6-1): custom fields declared on Listing itself (a Seller's own SKU, condition, lead time) share this embedded.
     /**
      * @description
-     * The values of the ProductVariant's Store-scoped custom fields in this Store. Only present if
-     * the ProductVariant has any. See {@link ChannelAssignment}.
+     * The Listing's own custom fields, declared as `customFields.Listing` in the config: the
+     * details of an offer, such as a Seller's own SKU, condition or lead time. A shop Listing also
+     * holds here the values of the ProductVariant's Store-scoped custom fields in this Store (see
+     * {@link ChannelAssignment}). The names of the two can't overlap, which Vendure checks at
+     * startup.
      */
-    customFields: Partial<CustomProductVariantFields>;
+    @Column(type => CustomListingFields)
+    customFields: CustomListingFields & Partial<CustomProductVariantFields>;
 }

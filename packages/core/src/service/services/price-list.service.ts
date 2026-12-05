@@ -19,6 +19,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
@@ -29,7 +30,7 @@ import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-eve
 import { PriceListEvent } from '../../event-bus/events/price-list-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX } from '../helpers/price-list/global-default-price-list';
 import { assertPriceListEntryRules, assertPriceListRules } from '../helpers/price-list/price-list-rules';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
@@ -167,10 +168,12 @@ export class PriceListService {
      * targets the public.
      */
     async create(ctx: RequestContext, input: CreatePriceListInput): Promise<PriceList> {
-        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, input.owner, [
-            Permission.CreateCatalog,
-            Permission.CreatePriceList,
-        ]);
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            input.owner,
+            [Permission.CreateCatalog, Permission.CreatePriceList],
+            SELLER_OWNABLE,
+        );
         const list = new PriceList({
             ...owner,
             name: input.name,
@@ -181,13 +184,14 @@ export class PriceListService {
             validFrom: input.validFrom ?? null,
             validUntil: input.validUntil ?? null,
             enabled: input.enabled ?? true,
-            isBase: false,
+            isBase: input.isBase ?? false,
             percentageAdjustment: input.percentageAdjustment ?? null,
             customFields: input.customFields,
         });
         list.targets = toTargets(input.targets ?? [{ type: PUBLIC_BUYER_TARGET_TYPE }]);
         list.markets = await this.getAllowedMarkets(ctx, list, input.marketIds ?? []);
         this.assertRules(list);
+        await this.assertBaseAllowed(ctx, list);
         await this.assertTargetsExist(ctx, list);
         this.assertCodeNotReserved(list);
         await this.assertCodeFree(ctx, list);
@@ -208,9 +212,10 @@ export class PriceListService {
             Permission.UpdatePriceList,
         ]);
         const { marketIds, targets, ...fields } = input;
-        // A base list's pricesIncludeTax follows the Store's Markets in its currency: change it on the Market
+        // A Store base list's pricesIncludeTax follows the Store's Markets in its currency: change it on the Market
         if (
             list.isBase &&
+            list.ownerStoreId != null &&
             fields.pricesIncludeTax != null &&
             fields.pricesIncludeTax !== list.pricesIncludeTax
         ) {
@@ -405,6 +410,25 @@ export class PriceListService {
      * Each target must exist and be within reach of the list's owner. Global lists only target the
      * public, which the rules check.
      */
+    /**
+     * Only a Seller marks a list as its base, once per currency: a Store's base lists are created
+     * with the Store, and global lists have none (RFC 6.7).
+     */
+    private async assertBaseAllowed(ctx: RequestContext, list: PriceList) {
+        if (!list.isBase) {
+            return;
+        }
+        if (list.ownerSellerId == null) {
+            throw new UserInputError('error.price-list-base-seller-only');
+        }
+        const existing = await this.connection.getRepository(ctx, PriceList).exists({
+            where: { ownerSellerId: list.ownerSellerId, isBase: true, currencyCode: list.currencyCode },
+        });
+        if (existing) {
+            throw new UserInputError('error.price-list-base-exists', { currencyCode: list.currencyCode });
+        }
+    }
+
     private async assertTargetsExist(ctx: RequestContext, list: PriceList) {
         for (const { type, targetId } of list.targets) {
             const found = await this.buyerTargetService.hasTarget(
@@ -451,7 +475,8 @@ export class PriceListService {
 
     /**
      * The named Markets must be in the list's currency, and a Store's list may name only that
-     * Store's Markets.
+     * Store's Markets. A Seller's list may name the Markets of any Store, since a Seller sells in
+     * every Store where it has a Listing.
      */
     private async getAllowedMarkets(
         ctx: RequestContext,
@@ -469,13 +494,24 @@ export class PriceListService {
             const allowed =
                 market != null &&
                 market.currencyCode === list.currencyCode &&
-                list.ownerSellerId == null &&
                 (list.ownerStoreId == null || idsAreEqual(market.storeId, list.ownerStoreId));
             if (!allowed) {
                 throw new UserInputError('error.price-list-market-not-allowed', { marketId: id });
             }
         }
         return markets;
+    }
+
+    private async getVariantIdsListedBySeller(
+        ctx: RequestContext,
+        sellerId: ID,
+        variantIds: ID[],
+    ): Promise<Set<string>> {
+        const listings = await this.connection.getRepository(ctx, Listing).find({
+            where: { sellerId, productVariantId: In(variantIds) },
+            select: { id: true, productVariantId: true },
+        });
+        return new Set(listings.map(listing => String(listing.productVariantId)));
     }
 
     private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
@@ -492,11 +528,17 @@ export class PriceListService {
             .where('variant.id IN (:...ids)', { ids: variantIds })
             .andWhere('variant.deletedAt IS NULL')
             .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+        const listedBySeller =
+            list.ownerSellerId == null
+                ? new Set<string>()
+                : await this.getVariantIdsListedBySeller(ctx, list.ownerSellerId, variantIds);
         for (const id of variantIds) {
             const variant = variants.find(v => idsAreEqual(v.id, id));
-            // TODO(v4-channels P6-1): a Seller's list prices the variants of the Seller's offers.
             const allowed =
-                variant != null && list.ownerSellerId == null && isVisibleInStore(variant, list.ownerStoreId);
+                variant != null &&
+                (list.ownerSellerId == null
+                    ? isVisibleInStore(variant, list.ownerStoreId)
+                    : canSellerPrice(variant, list.ownerSellerId, listedBySeller.has(String(id))));
             if (!allowed) {
                 throw new UserInputError('error.price-list-entry-variant-not-allowed', {
                     productVariantId: id,
@@ -504,6 +546,22 @@ export class PriceListService {
             }
         }
     }
+}
+
+/**
+ * A Seller's list prices the variants of the Seller's offers: those of its own Products and of
+ * global Products, and any other variant the Seller has a Listing of. Never the variants of another
+ * Seller's Products.
+ */
+function canSellerPrice(
+    variant: { ownerStoreId: ID | null; ownerSellerId: ID | null },
+    sellerId: ID,
+    hasListing: boolean,
+): boolean {
+    if (variant.ownerSellerId != null) {
+        return idsAreEqual(variant.ownerSellerId, sellerId);
+    }
+    return variant.ownerStoreId == null || hasListing;
 }
 
 function isGlobalList(list: { ownerStoreId: ID | null; ownerSellerId: ID | null }): boolean {

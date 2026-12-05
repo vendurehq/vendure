@@ -172,7 +172,18 @@
     "unknown-configurable-operation-definition": "Unknown configurable operation definition: { name }",
     "unrecognized-authentication-strategy": "No authentication strategy named \"{ name }\" is configured",
     "user-authentication-methods-not-loaded": "The User's authentication methods are not loaded",
-    "zone-owner-mismatch": "The Zone \"{ zoneName }\" is owned by a Store, so only that Store can use it"
+    "zone-owner-mismatch": "The Zone \"{ zoneName }\" is owned by a Store, so only that Store can use it",
+    "listing-already-exists": "The Seller already has a Listing of the ProductVariant { productVariantId } in this Store",
+    "listing-shop-status": "The shop's own Listing is set with the ProductVariant's enabledInChannel, not with setListingStatus",
+    "listing-store-required": "A Listing belongs to a Store: pass a storeId in a global context",
+    "listing-variant-not-allowed": "The ProductVariant { productVariantId } belongs to another Store or Seller, so the Seller cannot list it here",
+    "owner-input-kind-not-allowed": "An owner of kind { kind } is not allowed for this entity",
+    "owner-input-seller-id-not-allowed": "A sellerId can only be given for a Seller owner",
+    "owner-input-seller-id-required": "A sellerId is required for a Seller owner",
+    "price-list-base-exists": "The Seller already has a base price list in { currencyCode }",
+    "price-list-base-seller-only": "Only a Seller marks a price list as its base list: a Store's base lists are created with the Store, and global lists have none",
+    "seller-base-price-list-missing": "The Seller has no base price list in { currencyCode }: create one with isBase set first",
+    "seller-product-not-sold-by-shop": "A Product owned by a Seller is sold only through its Seller's Listings, so it cannot be enabled for the shop"
   },
   "errorResult": {
     "ALREADY_LOGGED_IN_ERROR": "Cannot set a Customer for the Order when already logged in",
