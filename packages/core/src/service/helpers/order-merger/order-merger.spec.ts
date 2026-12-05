@@ -100,7 +100,7 @@ describe('OrderMerger', () => {
 
             expect(result.order).toBe(existingOrder);
             expect(result.linesToInsert).toEqual([
-                { productVariantId: 200, quantity: 2, guestOrderLineId: 20 },
+                { productVariantId: 200, quantity: 2, guestOrderLineId: 20, sellerId: null },
             ]);
             expect(result.linesToModify).toEqual([]);
             expect(result.linesToDelete).toEqual([]);
@@ -132,7 +132,13 @@ describe('OrderMerger', () => {
 
             expect(result.order).toBe(existingOrder);
             expect(result.linesToInsert).toEqual([
-                { productVariantId: 200, quantity: 2, customFields: { foo: 'bar' }, guestOrderLineId: 20 },
+                {
+                    productVariantId: 200,
+                    quantity: 2,
+                    customFields: { foo: 'bar' },
+                    guestOrderLineId: 20,
+                    sellerId: null,
+                },
             ]);
             expect(result.orderToDelete).toBe(guestOrder);
         });
@@ -153,7 +159,7 @@ describe('OrderMerger', () => {
 
             // The guest's gift isn't copied, and the paid line of the same variant keeps its units.
             expect(result.linesToInsert).toEqual([
-                { productVariantId: 100, quantity: 20, guestOrderLineId: 1 },
+                { productVariantId: 100, quantity: 20, guestOrderLineId: 1, sellerId: null },
             ]);
             expect(result.linesToModify).toEqual([]);
             // The existing Order's gift is left for afterPricing to reconcile.

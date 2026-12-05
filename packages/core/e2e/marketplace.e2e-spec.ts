@@ -17,12 +17,16 @@ import {
     ListingEvent,
     mergeConfig,
     OfferSelectionStrategy,
+    OrderLine,
+    OrderService,
+    OrderSplitter,
     PriceListEntry,
     ProductVariant,
     ProductVariantOffer,
     RequestContext,
     RequestContextService,
     StockLevel,
+    StockLevelService,
     StockLocationService,
     TransactionalConnection,
     User,
@@ -51,6 +55,7 @@ import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
     createListingDocument,
+    createSellerDocument,
     MARKETPLACE_PRICES,
     MarketplaceFixture,
     setListingStatusDocument,
@@ -310,6 +315,18 @@ class ShopFirstOfferSelectionStrategy implements OfferSelectionStrategy {
 }
 
 const offerSelection = new ShopFirstOfferSelectionStrategy();
+
+const activeOrderPricesDocument = shopGraphql(`
+    query MarketplaceActiveOrderPrices {
+        activeOrder {
+            id
+            lines {
+                id
+                unitPriceWithTax
+            }
+        }
+    }
+`);
 
 describe('Marketplace', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -1240,6 +1257,186 @@ describe('Marketplace', () => {
                 sellerId: 'T_999',
             });
             expect(buyerPrice).toBeNull();
+        });
+    });
+
+    describe('orders', () => {
+        // The lines of MegaMart's active order, with their Sellers, read from the database
+        async function activeOrderLines(id: string) {
+            const lines = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .find({ where: { order: { id: numericId(id) } }, order: { id: 'ASC' } });
+            return lines.map(line => ({
+                sellerId: line.sellerId == null ? null : `T_${String(line.sellerId)}`,
+                quantity: line.quantity,
+            }));
+        }
+
+        let orderId: string;
+
+        // The prices of the variants of an Order's lines, as OrderService.findOne() gives them. The
+        // API's ProductVariant price fields are those of the shop's own offer.
+        async function lineVariantPrices(token: string, id: string) {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: token });
+            const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(id)));
+            return order.lines.map(line => line.productVariant.priceWithTax);
+        }
+
+        beforeAll(async () => {
+            // Stock in the Sellers' own warehouses and in MegaMart's
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+            // MegaMart's own warehouse, for the shop's offer
+            const megaMartCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: m.megaMart.token });
+            const megaMartLocation = await server.app
+                .get(StockLocationService)
+                .create(megaMartCtx, { name: 'MegaMart warehouse' });
+            const locationIds = [
+                ...[m.acme, m.bolt].map(seller => numericId(seller.stockLocationId)),
+                megaMartLocation.id,
+            ];
+            for (const locationId of locationIds) {
+                await server.app
+                    .get(StockLevelService)
+                    .updateStockOnHandForLocation(ctx, numericId(m.kettle.variantId), locationId, 10);
+            }
+        });
+
+        it('the same variant from two Sellers and the shop makes three lines, each at its offer price', async () => {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            for (const sellerId of [m.acme.id, m.bolt.id, undefined, m.acme.id]) {
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId,
+                });
+                if (!('id' in addItemToOrder)) {
+                    throw new Error(`Could not add the kettle: ${JSON.stringify(addItemToOrder)}`);
+                }
+                orderId = addItemToOrder.id;
+            }
+            expect(await activeOrderLines(orderId)).toEqual([
+                { sellerId: m.acme.id, quantity: 2 },
+                { sellerId: m.bolt.id, quantity: 1 },
+                { sellerId: null, quantity: 1 },
+            ]);
+            // Each line has the price of its offer: a Seller's from the Seller's base list
+            const { activeOrder } = await shopClient.query(activeOrderPricesDocument);
+            expect(activeOrder?.lines.map(l => l.unitPriceWithTax)).toEqual([
+                MARKETPLACE_PRICES.acme,
+                MARKETPLACE_PRICES.bolt,
+                MARKETPLACE_PRICES.shop,
+            ]);
+            // ...and so does the variant of each line, as OrderService gives the Order
+            expect(await lineVariantPrices(m.megaMart.token, orderId)).toEqual([
+                MARKETPLACE_PRICES.acme,
+                MARKETPLACE_PRICES.bolt,
+                MARKETPLACE_PRICES.shop,
+            ]);
+        });
+
+        it('a Seller with no Listing of the variant in the Store does not sell it', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'Unlisted' },
+            });
+            asChannel(m.megaMart.token);
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+                sellerId: createSeller.id,
+            });
+            expect(addItemToOrder).toEqual(
+                // The Shop API does not tell the customer why
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+
+        it("a Seller's line is allocated from the Seller's own warehouse", async () => {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+            const lines = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .find({ where: { order: { id: numericId(orderId) } }, relations: { productVariant: true } });
+            const boltLine = requireItem(
+                lines.find(l => String(l.sellerId) === String(numericId(m.bolt.id))),
+            );
+            const locations = await server.app
+                .get(StockLocationService)
+                .getAllocationLocations(ctx, boltLine, 1);
+            expect(locations.map(l => String(l.location.id))).toEqual([
+                String(numericId(m.bolt.stockLocationId)),
+            ]);
+        });
+
+        it("the split gives each Seller an Order in MegaMart's Store, and keeps the shop's line on the aggregate", async () => {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+            const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(orderId)));
+            const sellerOrders = await server.app.get(OrderSplitter).createSellerOrders(ctx, order);
+
+            const summary = sellerOrders.map(o => ({
+                storeId: String(o.storeId),
+                sellerId: `T_${String(o.sellerId)}`,
+                lines: o.lines.map(l => ({ sellerId: `T_${String(l.sellerId)}`, quantity: l.quantity })),
+            }));
+            const megaMartStoreId = String(numericId(m.megaMart.id));
+            expect(summary).toEqual([
+                {
+                    storeId: megaMartStoreId,
+                    sellerId: m.acme.id,
+                    lines: [{ sellerId: m.acme.id, quantity: 2 }],
+                },
+                {
+                    storeId: megaMartStoreId,
+                    sellerId: m.bolt.id,
+                    lines: [{ sellerId: m.bolt.id, quantity: 1 }],
+                },
+            ]);
+        });
+
+        it('a Seller sells a variant that the Store does not carry itself, at its own price', async () => {
+            // The Outlet does not sell the kettle; Acme's Listing there was left PENDING above
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const outletListing = requireItem(
+                (await listingsOf(m.acme.id)).find(l => l.storeId === m.outlet.id),
+            );
+            await adminClient.query(setListingStatusDocument, {
+                id: outletListing.id,
+                status: ListingStatus.APPROVED,
+            });
+            asChannel(m.outlet.token);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+                sellerId: m.acme.id,
+            });
+            expect(addItemToOrder).toEqual(expect.objectContaining({ active: true }));
+            const { activeOrder } = await shopClient.query(activeOrderPricesDocument);
+            expect(activeOrder?.lines.map(l => l.unitPriceWithTax)).toEqual([MARKETPLACE_PRICES.acme]);
+            expect(await lineVariantPrices(m.outlet.token, requireItem(activeOrder).id)).toEqual([
+                MARKETPLACE_PRICES.acme,
+            ]);
+            // The shop's own offer is still not on sale in the Outlet
+            const { addItemToOrder: shopOffer } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+            });
+            expect(shopOffer).toEqual(
+                expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
+            );
         });
     });
 });
