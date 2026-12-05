@@ -109,7 +109,11 @@ export interface DefaultOrderPricingStrategyOptions {
  * The lines of a {@link Seller} are taxed at the tax target that the {@link TaxZoneStrategy}
  * gives for the Seller's {@link TaxOrigin}. That target is not stored on the Order, so on a
  * placed Order, when one line of a Seller changes, every line of that Seller is taxed again at
- * the current rates, rather than only the changed one.
+ * the current rates, rather than only the changed one. For the same reason, when a Seller's tax
+ * origin changes, the lines of a cart are taxed at the new rates, but with tax-inclusive prices
+ * their prices are not converted between gross and net, as they are when the Order's own tax
+ * target changes. A Seller's shipping lines are taxed at the rate of their ShippingMethod's
+ * calculator, not from the Seller's origin.
  *
  * @docsCategory orders
  * @since 4.0.0
@@ -504,6 +508,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (currencyChanged) {
             order.currencyCode = ctx.requireCurrencyCode();
         }
+        // TODO(v4-channels P6-5): a Seller's tax target is not stored, so a change of its origin doesn't price its tax-inclusive cart lines again.
         const taxTargetChanged =
             ctx.requireMarket().pricesIncludeTax &&
             (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
