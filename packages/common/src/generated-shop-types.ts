@@ -2699,6 +2699,8 @@ export enum Permission {
   CreatePromotion = 'CreatePromotion',
   /** Grants permission to create Role */
   CreateRole = 'CreateRole',
+  /** Grants permission to create SalesChannel */
+  CreateSalesChannel = 'CreateSalesChannel',
   /** Grants permission to create Seller */
   CreateSeller = 'CreateSeller',
   /** Grants permission to create PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -2749,6 +2751,8 @@ export enum Permission {
   DeletePromotion = 'DeletePromotion',
   /** Grants permission to delete Role */
   DeleteRole = 'DeleteRole',
+  /** Grants permission to delete SalesChannel */
+  DeleteSalesChannel = 'DeleteSalesChannel',
   /** Grants permission to delete Seller */
   DeleteSeller = 'DeleteSeller',
   /** Grants permission to delete PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -2803,6 +2807,8 @@ export enum Permission {
   ReadPromotion = 'ReadPromotion',
   /** Grants permission to read Role */
   ReadRole = 'ReadRole',
+  /** Grants permission to read SalesChannel */
+  ReadSalesChannel = 'ReadSalesChannel',
   /** Grants permission to read the decrypted value of custom fields and config args marked as `secret` */
   ReadSecret = 'ReadSecret',
   /** Grants permission to read Seller */
@@ -2859,6 +2865,8 @@ export enum Permission {
   UpdatePromotion = 'UpdatePromotion',
   /** Grants permission to update Role */
   UpdateRole = 'UpdateRole',
+  /** Grants permission to update SalesChannel */
+  UpdateSalesChannel = 'UpdateSalesChannel',
   /** Grants permission to update Seller */
   UpdateSeller = 'UpdateSeller',
   /** Grants permission to update PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */

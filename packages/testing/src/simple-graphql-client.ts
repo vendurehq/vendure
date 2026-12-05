@@ -1,6 +1,7 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
     DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
     SUPER_ADMIN_USER_PASSWORD,
 } from '@vendure/common/lib/shared-constants';
@@ -63,13 +64,16 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Sets the authToken to be used in each GraphQL request.
+     * Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
+     * request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
+     * `null` stops sending the header.
      */
     setChannelToken(token: string | null) {
         this.channelToken = token;
-        if (this.vendureConfig.apiOptions.channelTokenKey) {
-            this.headers[this.vendureConfig.apiOptions.channelTokenKey] = this.channelToken;
-        }
+        this.setHeader(
+            this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+            token,
+        );
     }
 
     /**

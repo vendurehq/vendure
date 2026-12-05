@@ -59,6 +59,7 @@ export * from './events/refund-event';
 export * from './events/refund-state-transition-event';
 export * from './events/role-assignment-event';
 export * from './events/role-event';
+export * from './events/sales-channel-event';
 export * from './events/search-event';
 export * from './events/seller-event';
 export * from './events/shipping-method-event';

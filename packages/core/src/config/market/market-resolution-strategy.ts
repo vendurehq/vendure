@@ -43,7 +43,8 @@ export interface MarketResolutionInput {
     salesChannel?: SalesChannel;
     /**
      * @description
-     * Every Market of the Store, with their zones and countries, ordered by id.
+     * The Markets the request may be in, with their zones and countries, ordered by id: every
+     * Market of the Store, or the SalesChannel's allowed Markets if it limits them.
      */
     markets: Market[];
 }
@@ -59,7 +60,8 @@ export interface MarketResolutionInput {
  * the Market from the domain, the shipping country or the locale instead.
  *
  * It must return one of the given `markets`, or `undefined` for the Store's default Market. A
- * Market of another Store is an error. A strategy which can't accept the request, such as one
+ * Market of another Store is an error, and so is a Market which the request's SalesChannel
+ * doesn't allow. A strategy which can't accept the request, such as one
  * which names a Market the Store doesn't have, throws an error, which the request then fails with.
  *
  * It runs for every request, so it should not query the database: the Store's Markets are given,

@@ -1,7 +1,7 @@
 import { ExecutionContext } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DEFAULT_CHANNEL_CODE, DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_CHANNEL_CODE, DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { ID, JsonCompatible } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { TFunction } from 'i18next';
@@ -394,8 +394,8 @@ export class RequestContext {
     /**
      * The given scope, or, when none of its fields is set, the scope built from the Channel's
      * columns. So a context built by hand from a Channel, as in tests and some plugins, has the
-     * Store and SalesChannel with the Channel's id, but no Market: the id of the Channel's Market
-     * can't be known without a query. `RequestContextService.create()` loads it. A context
+     * Store with the Channel's id, but no Market or SalesChannel: their ids can't be known without
+     * a query. `RequestContextService.create()` loads it. A context
      * created as global, and a Channel without an id, as in `RequestContext.empty()`, get no scope.
      */
     protected static scopeOf(
@@ -414,20 +414,21 @@ export class RequestContext {
     }
 
     /**
-     * TODO(v4-channels P11-2): while Channel still exists, a context's Store and SalesChannel are
-     * the ones which mirror its Channel, with the Channel's id. A scope of another Channel would
-     * mix two Channels in one context, so it throws. The Market is left out, because Markets are
-     * not one per Channel from P3-1 on. Remove this when Channel is removed.
+     * TODO(v4-channels P11-2): while Channel still exists, a context's Store is the one which
+     * mirrors its Channel, with the Channel's id, and its SalesChannel is one of that Store's. A
+     * scope of another Channel would mix two Channels in one context, so it throws. The Market is
+     * left out, because Markets are not one per Channel from P3-1 on. Remove this when Channel is
+     * removed.
      */
     private static assertMirrorsChannel(channel: Channel | undefined, scope: RequestContextScope) {
         if (channel?.id == null) {
             return;
         }
-        for (const [entity, row] of [
-            ['Store', scope.store],
-            ['SalesChannel', scope.salesChannel],
+        for (const [entity, row, storeId] of [
+            ['Store', scope.store, scope.store?.id],
+            ['SalesChannel', scope.salesChannel, scope.salesChannel?.storeId],
         ] as const) {
-            if (row && !idsAreEqual(row.id, channel.id)) {
+            if (row && !idsAreEqual(storeId, channel.id)) {
                 throw new InternalServerError('error.request-context-scope-mismatch', {
                     entity,
                     id: String(row.id),
@@ -1003,11 +1004,11 @@ export class RequestContext {
     }
 
     /**
-     * The request header which names the Store. While Channel still exists, that is the header of
-     * the Channel token, whose Channel the Store mirrors.
+     * The request header which names the Store: the SalesChannel token header, whose SalesChannel
+     * belongs to the Store.
      */
     private static storeHeaderKey(): string {
-        return getConfig()?.apiOptions?.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY;
+        return getConfig()?.apiOptions?.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY;
     }
 
     get languageCode(): LanguageCode {

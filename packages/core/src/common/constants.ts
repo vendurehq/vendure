@@ -114,6 +114,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('PriceList', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
+    // TODO(v4-channels P4-4): tag the SalesChannel permissions with the global and Store scopes.
+    new CrudPermissionDefinition('SalesChannel'),
     new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),
