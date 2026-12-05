@@ -122,379 +122,458 @@ describe('migrateCustomersToPools', () => {
     });
 
     // A Customer who shops on several Channels of different pools is split, one Customer per pool.
-    describe('split by Channel', () => {
-        const fixture: FixtureDefinition = {
-            ...touchpoints,
-            name: 'pool_split',
-            config: {
-                customFields: {
-                    Customer: [
-                        // A list relation custom field, stored in a join table
-                        { name: 'favouriteChannels', type: 'relation', entity: Channel, list: true },
-                        // Stored on the Customer's membership row of each Channel
-                        { name: 'loyaltyTier', type: 'string', scope: 'store' },
-                    ],
+    // With "resume", a first run stops part-way, outside a transaction (as on MySQL and MariaDB,
+    // where the DDL of the migration commits it), and a second run completes it.
+    describe.each([{ resume: false }, { resume: true }])(
+        'split by Channel (resume: $resume)',
+        ({ resume }) => {
+            const fixture: FixtureDefinition = {
+                ...touchpoints,
+                name: resume ? 'pool_resume' : 'pool_split',
+                config: {
+                    customFields: {
+                        Customer: [
+                            // A list relation custom field, stored in a join table
+                            { name: 'favouriteChannels', type: 'relation', entity: Channel, list: true },
+                            // Stored on the Customer's membership row of each Channel
+                            { name: 'loyaltyTier', type: 'string', scope: 'store' },
+                            // JSON columns, which the copy must keep as they are
+                            {
+                                name: 'profile',
+                                type: 'struct',
+                                fields: [
+                                    { name: 'nickname', type: 'string' },
+                                    { name: 'score', type: 'int' },
+                                ],
+                            },
+                            {
+                                name: 'badges',
+                                type: 'struct',
+                                list: true,
+                                fields: [{ name: 'label', type: 'string' }],
+                            },
+                        ],
+                    },
                 },
-            },
-            customers: [
-                { emailAddress: 'ann@example.com', channel: 'web' },
-                { emailAddress: 'bea@example.com', channel: 'web' },
-                { emailAddress: 'carl@example.com', channel: 'app' },
-                { emailAddress: 'dora@example.com', channel: 'app' },
-                { emailAddress: 'eve@example.com', channel: 'web' },
-            ],
-            customerGroups: [
-                {
-                    name: 'Newsletter',
-                    members: [
-                        { channel: 'web', emailAddress: 'ann@example.com' },
-                        { channel: 'web', emailAddress: 'bea@example.com' },
-                        { channel: 'app', emailAddress: 'carl@example.com' },
-                        { channel: 'app', emailAddress: 'dora@example.com' },
-                    ],
-                },
-            ],
-        };
-        // One pool per Channel
-        const poolForChannel = (channel: Channel) =>
-            channel.code === DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
-        let loaded: LoadedFixture;
-        let runner: CustomerPoolsMigrationRunner;
-        let dryRun: CustomerPoolsMigrationResult;
-        let result: CustomerPoolsMigrationResult;
-        const splits: CustomerSplit[] = [];
-        const id = (code: string) => loaded.channels[code].id.replace(/^T_/, '');
+                customers: [
+                    { emailAddress: 'ann@example.com', channel: 'web' },
+                    { emailAddress: 'bea@example.com', channel: 'web' },
+                    { emailAddress: 'carl@example.com', channel: 'app' },
+                    { emailAddress: 'dora@example.com', channel: 'app' },
+                    { emailAddress: 'eve@example.com', channel: 'web' },
+                ],
+                customerGroups: [
+                    {
+                        name: 'Newsletter',
+                        members: [
+                            { channel: 'web', emailAddress: 'ann@example.com' },
+                            { channel: 'web', emailAddress: 'bea@example.com' },
+                            { channel: 'app', emailAddress: 'carl@example.com' },
+                            { channel: 'app', emailAddress: 'dora@example.com' },
+                        ],
+                    },
+                ],
+            };
+            // One pool per Channel
+            const poolForChannel = (channel: Channel) =>
+                channel.code === DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
+            let loaded: LoadedFixture;
+            let runner: CustomerPoolsMigrationRunner;
+            let dryRun: CustomerPoolsMigrationResult;
+            let result: CustomerPoolsMigrationResult;
+            const splits: CustomerSplit[] = [];
+            const id = (code: string) => loaded.channels[code].id.replace(/^T_/, '');
+            const profile = { nickname: 'Annie', score: 7 };
+            const badges = [{ label: 'early' }, { label: 'loyal "fan"' }];
 
-        beforeAll(async () => {
-            loaded = await loadFixture(fixture, config);
-            runner = new CustomerPoolsMigrationRunner(loaded, migrationsDir(fixture.name));
-            await buildSplitData();
-            await runner.toV3Shape();
-            await runner.runSchemaMigration();
-        }, TEST_SETUP_TIMEOUT_MS);
+            beforeAll(async () => {
+                loaded = await loadFixture(fixture, config);
+                runner = new CustomerPoolsMigrationRunner(loaded, migrationsDir(fixture.name));
+                await buildSplitData();
+                await runner.toV3Shape();
+                await runner.runSchemaMigration();
+            }, TEST_SETUP_TIMEOUT_MS);
 
-        afterAll(async () => {
-            await loaded?.server.destroy();
-            await runner?.cleanUp();
-        });
+            afterAll(async () => {
+                await loaded?.server.destroy();
+                await runner?.cleanUp();
+            });
 
-        /** Data which the fixture cannot declare. */
-        async function buildSplitData() {
-            const { adminClient, shopClient } = loaded;
-            const { ds } = runner;
-            const ann = await customer('ann@example.com');
-            // Eve shops on the default Channel and on "web"
-            for (const code of [DEFAULT, 'web']) {
-                shopClient.setChannelToken(loaded.channels[code].token);
-                await shopClient.asUserWithCredentials('eve@example.com', 'test');
-                await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-            }
-            // A pending password reset of Ann
-            shopClient.setChannelToken(loaded.channels.web.token);
-            await shopClient.asAnonymousUser();
-            await shopClient.query(requestPasswordResetDocument, { identifier: 'ann@example.com' });
-            // An address and custom field values of Ann
-            await adminClient.asSuperAdmin();
-            await adminClient.query(
-                gql`
-                    mutation ($id: ID!) {
-                        createCustomerAddress(
-                            customerId: $id
-                            input: { streetLine1: "1 Main St", countryCode: "GB" }
-                        ) {
+            /** Data which the fixture cannot declare. */
+            async function buildSplitData() {
+                const { adminClient, shopClient } = loaded;
+                const { ds } = runner;
+                const ann = await customer('ann@example.com');
+                // Eve shops on the default Channel and on "web"
+                for (const code of [DEFAULT, 'web']) {
+                    shopClient.setChannelToken(loaded.channels[code].token);
+                    await shopClient.asUserWithCredentials('eve@example.com', 'test');
+                    await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                }
+                // A pending password reset of Ann
+                shopClient.setChannelToken(loaded.channels.web.token);
+                await shopClient.asAnonymousUser();
+                await shopClient.query(requestPasswordResetDocument, { identifier: 'ann@example.com' });
+                // An address and custom field values of Ann
+                await adminClient.asSuperAdmin();
+                await adminClient.query(
+                    gql`
+                        mutation ($id: ID!) {
+                            createCustomerAddress(
+                                customerId: $id
+                                input: { streetLine1: "1 Main St", countryCode: "GB" }
+                            ) {
+                                id
+                            }
+                        }
+                    `,
+                    { id: ann.id },
+                );
+                await updateAnn(E2E_DEFAULT_CHANNEL_TOKEN, {
+                    favouriteChannelsIds: [loaded.channels.web.id, loaded.channels.app.id],
+                    loyaltyTier: 'tier-default',
+                    profile,
+                    badges,
+                });
+                await updateAnn(loaded.channels.web.token, { loyaltyTier: 'tier-web' });
+                await updateAnn(loaded.channels.app.token, { loyaltyTier: 'tier-app' });
+                // A draft Order which an administrator created for Bea on the default Channel. It does
+                // not make the default Channel one of Bea's storefronts.
+                const { createDraftOrder } = await adminClient.query(gql`
+                    mutation {
+                        createDraftOrder {
                             id
                         }
                     }
-                `,
-                { id: ann.id },
-            );
-            await updateAnn(E2E_DEFAULT_CHANNEL_TOKEN, {
-                favouriteChannelsIds: [loaded.channels.web.id, loaded.channels.app.id],
-                loyaltyTier: 'tier-default',
-            });
-            await updateAnn(loaded.channels.web.token, { loyaltyTier: 'tier-web' });
-            await updateAnn(loaded.channels.app.token, { loyaltyTier: 'tier-app' });
-            // A draft Order which an administrator created for Bea on the default Channel. It does
-            // not make the default Channel one of Bea's storefronts.
-            const { createDraftOrder } = await adminClient.query(gql`
-                mutation {
-                    createDraftOrder {
-                        id
-                    }
-                }
-            `);
-            await adminClient.query(
-                gql`
-                    mutation ($orderId: ID!, $customerId: ID!) {
-                        setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
-                            ... on Order {
-                                id
+                `);
+                await adminClient.query(
+                    gql`
+                        mutation ($orderId: ID!, $customerId: ID!) {
+                            setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                                ... on Order {
+                                    id
+                                }
                             }
                         }
-                    }
-                `,
-                { orderId: createDraftOrder.id, customerId: (await customer('bea@example.com')).id },
-            );
-            const defaultPool = await ds.getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
-            // A Customer without a Channel, and a guest on "app" with Carl's email address
-            await ds.getRepository(Customer).save([
-                new Customer({
-                    emailAddress: 'nobody@example.com',
-                    firstName: 'No',
-                    lastName: 'Channel',
-                    poolId: defaultPool.id,
-                }),
-                new Customer({
-                    emailAddress: 'Carl@Example.com',
-                    firstName: 'Guest',
-                    lastName: 'Carl',
-                    poolId: defaultPool.id,
-                    channels: [{ id: id('app') }],
-                }),
-            ]);
-        }
+                    `,
+                    { orderId: createDraftOrder.id, customerId: (await customer('bea@example.com')).id },
+                );
+                const defaultPool = await ds.getRepository(CustomerPool).findOneByOrFail({ code: 'default' });
+                // A Customer without a Channel, and a guest on "app" with Carl's email address
+                await ds.getRepository(Customer).save([
+                    new Customer({
+                        emailAddress: 'nobody@example.com',
+                        firstName: 'No',
+                        lastName: 'Channel',
+                        poolId: defaultPool.id,
+                    }),
+                    new Customer({
+                        emailAddress: 'Carl@Example.com',
+                        firstName: 'Guest',
+                        lastName: 'Carl',
+                        poolId: defaultPool.id,
+                        channels: [{ id: id('app') }],
+                    }),
+                ]);
+            }
 
-        async function updateAnn(token: string, customFields: Record<string, unknown>) {
-            loaded.adminClient.setChannelToken(token);
-            await loaded.adminClient.query(
-                gql`
-                    mutation ($id: ID!, $customFields: UpdateCustomerCustomFieldsInput) {
-                        updateCustomer(input: { id: $id, customFields: $customFields }) {
-                            ... on Customer {
-                                id
+            async function updateAnn(token: string, customFields: Record<string, unknown>) {
+                loaded.adminClient.setChannelToken(token);
+                await loaded.adminClient.query(
+                    gql`
+                        mutation ($id: ID!, $customFields: UpdateCustomerCustomFieldsInput) {
+                            updateCustomer(input: { id: $id, customFields: $customFields }) {
+                                ... on Customer {
+                                    id
+                                }
                             }
                         }
-                    }
-                `,
-                { id: (await customer('ann@example.com')).id, customFields },
-            );
-            loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        }
+                    `,
+                    { id: (await customer('ann@example.com')).id, customFields },
+                );
+                loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
 
-        async function customer(emailAddress: string) {
-            return runner.ds.getRepository(Customer).findOneByOrFail({ emailAddress });
-        }
+            async function customer(emailAddress: string) {
+                return runner.ds.getRepository(Customer).findOneByOrFail({ emailAddress });
+            }
 
-        async function customerRows() {
-            return runner.ds.query(
-                `SELECT c.${q('id')}, c.${q('emailAddress')}, c.${q('userId')}, p.${q('code')} AS ${q('pool')}
+            async function customerRows(): Promise<
+                Array<{ id: number; emailAddress: string; userId: number | null; pool: string | null }>
+            > {
+                return runner.ds.query(
+                    `SELECT c.${q('id')}, c.${q('emailAddress')}, c.${q('userId')}, p.${q('code')} AS ${q('pool')}
                  FROM ${q('customer')} c LEFT JOIN ${q('customer_pool')} p ON p.${q('id')} = c.${q('poolId')}
                  ORDER BY c.${q('id')}`,
-            );
-        }
-
-        function q(name: string) {
-            return runner.ds.driver.escape(name);
-        }
-
-        function p(index: number) {
-            return runner.ds.options.type === 'postgres' ? `$${index}` : '?';
-        }
-
-        async function poolsOf(emailAddress: string) {
-            return (await customerRows())
-                .filter(row => row.emailAddress === emailAddress)
-                .map(row => row.pool)
-                .sort();
-        }
-
-        async function login(code: string, emailAddress: string) {
-            const { shopClient } = loaded;
-            shopClient.setChannelToken(loaded.channels[code].token);
-            await shopClient.asAnonymousUser();
-            const { login: loginResult } = await shopClient.query(attemptLoginDocument, {
-                username: emailAddress,
-                password: 'test',
-            });
-            if (!('id' in loginResult)) {
-                throw new Error(`${emailAddress} cannot log in on ${code}: ${loginResult.errorCode}`);
+                );
             }
-            const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
-            return activeCustomer!.id.replace(/^T_/, '');
-        }
 
-        it('a dry run reports the changes and writes nothing', async () => {
-            const rowsBefore = await customerRows();
-            dryRun = await runner.withQueryRunner(qr =>
-                migrateCustomersToPools(qr, { poolForChannel, dryRun: true }),
-            );
-            expect(dryRun.dryRun).toBe(true);
-            expect(await customerRows()).toEqual(rowsBefore);
-            expect(rowsBefore.every(row => row.pool === null)).toBe(true);
-            expect(await runner.ds.getRepository(CustomerPool).count()).toBe(1);
-        });
+            function q(name: string) {
+                return runner.ds.driver.escape(name);
+            }
 
-        it('splits the Customers whose Channels are in several pools', async () => {
-            result = await runner.migrateCustomersToPools({
-                poolForChannel,
-                onCustomerSplit: (_qr, split) => {
-                    splits.push(split);
-                    return Promise.resolve();
+            function p(index: number) {
+                return runner.ds.options.type === 'postgres' ? `$${index}` : '?';
+            }
+
+            async function poolsOf(emailAddress: string) {
+                return (await customerRows())
+                    .filter(row => row.emailAddress === emailAddress)
+                    .map(row => row.pool)
+                    .sort();
+            }
+
+            async function login(code: string, emailAddress: string) {
+                const { shopClient } = loaded;
+                shopClient.setChannelToken(loaded.channels[code].token);
+                await shopClient.asAnonymousUser();
+                const { login: loginResult } = await shopClient.query(attemptLoginDocument, {
+                    username: emailAddress,
+                    password: 'test',
+                });
+                if (!('id' in loginResult)) {
+                    throw new Error(`${emailAddress} cannot log in on ${code}: ${loginResult.errorCode}`);
+                }
+                const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
+                return activeCustomer!.id.replace(/^T_/, '');
+            }
+
+            it.skipIf(!resume)(
+                'a run which stops part-way leaves the original Customer without a pool',
+                async () => {
+                    // Ann is split first. The second split, Eve's, stops after Eve's copy is made.
+                    await runner.withQueryRunner(async qr => {
+                        await expect(
+                            migrateCustomersToPools(qr, {
+                                poolForChannel,
+                                onCustomerSplit: (_qr, split) => {
+                                    if (splits.length) {
+                                        return Promise.reject(new Error('stopped'));
+                                    }
+                                    splits.push(split);
+                                    return Promise.resolve();
+                                },
+                            }),
+                        ).rejects.toThrow('stopped');
+                    });
+                    expect(await poolsOf('ann@example.com')).toEqual(['app', 'web']);
+                    expect(await poolsOf('eve@example.com')).toEqual([null, 'web']);
                 },
-            });
-            expect({ ...dryRun, dryRun: false }).toEqual(result);
-            expect(result.split).toBe(2);
-            expect(result.copiesCreated).toBe(2);
-            expect(result.withoutChannel).toBe(1);
-            expect(result.customersByPool).toEqual({ default: 2, web: 3, app: 4 });
-            // Ann has one Order on each of "web" and "app", so the lower Channel id wins
-            expect(await poolsOf('ann@example.com')).toEqual(['app', 'web']);
-            // Eve placed an Order on the default Channel, which counts as a storefront
-            expect(await poolsOf('eve@example.com')).toEqual(['default', 'web']);
-            // A draft Order does not make the default Channel one of Bea's storefronts
-            expect(await poolsOf('bea@example.com')).toEqual(['web']);
-            expect(await poolsOf('carl@example.com')).toEqual(['app']);
-            expect(await poolsOf('nobody@example.com')).toEqual(['default']);
-            expect(result.duplicateEmails).toEqual([
-                { pool: 'app', emailAddress: 'carl@example.com', customerIds: expect.any(Array) },
-            ]);
-        });
-
-        it('creates the pools and moves each Store to the pool of its Channel', async () => {
-            expect(result.storesByPool).toEqual({
-                default: [id(DEFAULT)],
-                web: [id('web')],
-                app: [id('app')],
-            });
-            const stores = await runner.ds.getRepository(Store).find({ relations: { pool: true } });
-            expect(stores.map(store => `${store.id} ${store.pool.code}`).sort()).toEqual(
-                [`${id(DEFAULT)} default`, `${id('web')} web`, `${id('app')} app`].sort(),
             );
-        });
 
-        it('moves the Orders of the other pool to the copy, and reports each split', async () => {
-            const [original, copy] = (await customerRows()).filter(r => r.emailAddress === 'ann@example.com');
-            const ordersOf = async (customerId: number) =>
-                (
-                    await runner.ds.query(
-                        `SELECT ${q('id')} FROM ${q('order')} WHERE ${q('customerId')} = ${p(1)}`,
-                        [customerId],
-                    )
-                ).map((row: { id: number }) => String(row.id));
-            const annSplit = splits.find(s => s.originalCustomerId === String(original.id))!;
-            expect(annSplit).toEqual({
-                originalCustomerId: String(original.id),
-                copyCustomerId: String(copy.id),
-                originalUserId: String(original.userId),
-                copyUserId: String(copy.userId),
-                poolId: expect.any(String),
-                poolCode: 'app',
-                movedOrderIds: [expect.any(String)],
+            it.skipIf(resume)('a dry run reports the changes and writes nothing', async () => {
+                const rowsBefore = await customerRows();
+                dryRun = await runner.withQueryRunner(qr =>
+                    migrateCustomersToPools(qr, { poolForChannel, dryRun: true }),
+                );
+                expect(dryRun.dryRun).toBe(true);
+                expect(await customerRows()).toEqual(rowsBefore);
+                expect(rowsBefore.every(row => row.pool === null)).toBe(true);
+                expect(await runner.ds.getRepository(CustomerPool).count()).toBe(1);
             });
-            expect(await ordersOf(copy.id)).toEqual(annSplit.movedOrderIds);
-            expect((await ordersOf(original.id)).length).toBe(1);
-            expect(splits.map(s => s.poolCode).sort()).toEqual(['app', 'web']);
-        });
 
-        it('the same password signs in on each pool, as a Customer of its own', async () => {
-            const [original, copy] = (await customerRows()).filter(r => r.emailAddress === 'ann@example.com');
-            expect(await login('web', 'ann@example.com')).toBe(String(original.id));
-            expect(await login('app', 'ann@example.com')).toBe(String(copy.id));
-            const [eveDefault, eveWeb] = (await customerRows()).filter(
-                r => r.emailAddress === 'eve@example.com',
-            );
-            expect(await login(DEFAULT, 'eve@example.com')).toBe(String(eveDefault.id));
-            expect(await login('web', 'eve@example.com')).toBe(String(eveWeb.id));
-        });
+            it('splits the Customers whose Channels are in several pools', async () => {
+                result = await runner.migrateCustomersToPools({
+                    poolForChannel,
+                    onCustomerSplit: (_qr, split) => {
+                        splits.push(split);
+                        return Promise.resolve();
+                    },
+                });
+                if (!resume) {
+                    expect({ ...dryRun, dryRun: false }).toEqual(result);
+                    expect(result.split).toBe(2);
+                    expect(result.copiesCreated).toBe(2);
+                    expect(result.withoutChannel).toBe(1);
+                    expect(result.customersByPool).toEqual({ default: 2, web: 3, app: 4 });
+                    expect(result.duplicateEmails).toEqual([
+                        { pool: 'app', emailAddress: 'carl@example.com', customerIds: expect.any(Array) },
+                    ]);
+                } else {
+                    // The second run completes Eve's split
+                    expect(result.split).toBe(1);
+                    expect(result.copiesCreated).toBe(1);
+                }
+                expect(await runner.ds.getRepository(Customer).count()).toBe(9);
+                // Ann has one Order on each of "web" and "app", so the lower Channel id wins
+                expect(await poolsOf('ann@example.com')).toEqual(['app', 'web']);
+                // Eve placed an Order on the default Channel, which counts as a storefront
+                expect(await poolsOf('eve@example.com')).toEqual(['default', 'web']);
+                // A draft Order does not make the default Channel one of Bea's storefronts
+                expect(await poolsOf('bea@example.com')).toEqual(['web']);
+                expect(await poolsOf('carl@example.com')).toEqual(['app']);
+                expect(await poolsOf('nobody@example.com')).toEqual(['default']);
+            });
 
-        it('a session is anonymous on a Channel of another pool', async () => {
-            await login('web', 'ann@example.com');
-            loaded.shopClient.setChannelToken(loaded.channels.app.token);
-            const { activeCustomer } = await loaded.shopClient.query(getActiveCustomerDocument);
-            expect(activeCustomer).toBeNull();
-        });
+            it('creates the pools and moves each Store to the pool of its Channel', async () => {
+                expect(result.storesByPool).toEqual({
+                    default: [id(DEFAULT)],
+                    web: [id('web')],
+                    app: [id('app')],
+                });
+                const stores = await runner.ds.getRepository(Store).find({ relations: { pool: true } });
+                expect(stores.map(store => `${store.id} ${store.pool.code}`).sort()).toEqual(
+                    [`${id(DEFAULT)} default`, `${id('web')} web`, `${id('app')} app`].sort(),
+                );
+            });
 
-        it('copies addresses and logins, but not pending tokens', async () => {
-            const [original, copy] = (await customerRows()).filter(r => r.emailAddress === 'ann@example.com');
-            const addressCount = async (customerId: number) =>
-                Number(
+            it('moves the Orders of the other pool to the copy, and reports each split', async () => {
+                const [original, copy] = (await customerRows()).filter(
+                    r => r.emailAddress === 'ann@example.com',
+                );
+                const ordersOf = async (customerId: number) =>
                     (
                         await runner.ds.query(
-                            `SELECT COUNT(*) AS ${q('n')} FROM ${q('address')} WHERE ${q('customerId')} = ${p(1)}`,
+                            `SELECT ${q('id')} FROM ${q('order')} WHERE ${q('customerId')} = ${p(1)}`,
                             [customerId],
                         )
-                    )[0].n,
-                );
-            expect(await addressCount(original.id)).toBeGreaterThan(0);
-            expect(await addressCount(copy.id)).toBe(await addressCount(original.id));
-            const tokens = async (userId: number | null) =>
-                (
-                    await runner.ds.query(
-                        `SELECT ${q('passwordResetToken')}, ${q('verificationToken')}, ${q('identifierChangeToken')}
-                         FROM ${q('authentication_method')} WHERE ${q('userId')} = ${p(1)}`,
-                        [userId],
-                    )
-                )[0];
-            expect((await tokens(original.userId)).passwordResetToken).toBeTruthy();
-            expect(await tokens(copy.userId)).toEqual({
-                passwordResetToken: null,
-                verificationToken: null,
-                identifierChangeToken: null,
+                    ).map((row: { id: number }) => String(row.id));
+                const annSplit = splits.find(s => s.originalCustomerId === String(original.id))!;
+                expect(annSplit).toEqual({
+                    originalCustomerId: String(original.id),
+                    copyCustomerId: String(copy.id),
+                    originalUserId: String(original.userId),
+                    copyUserId: String(copy.userId),
+                    poolId: expect.any(String),
+                    poolCode: 'app',
+                    movedOrderIds: [expect.any(String)],
+                });
+                expect(await ordersOf(copy.id)).toEqual(annSplit.movedOrderIds);
+                expect((await ordersOf(original.id)).length).toBe(1);
+                expect(splits.map(s => s.poolCode).sort()).toEqual(['app', 'web']);
             });
-        });
 
-        it('copies list relation custom fields, and keeps the Store-scoped values of each Channel', async () => {
-            const annOn = async (code: string) => {
-                loaded.adminClient.setChannelToken(loaded.channels[code].token);
-                const { customers } = await loaded.adminClient.query(gql`
-                    query {
-                        customers(options: { filter: { emailAddress: { eq: "ann@example.com" } } }) {
-                            items {
-                                customFields {
-                                    loyaltyTier
-                                    favouriteChannels {
-                                        code
+            it('the same password signs in on each pool, as a Customer of its own', async () => {
+                const [original, copy] = (await customerRows()).filter(
+                    r => r.emailAddress === 'ann@example.com',
+                );
+                expect(await login('web', 'ann@example.com')).toBe(String(original.id));
+                expect(await login('app', 'ann@example.com')).toBe(String(copy.id));
+                const [eveDefault, eveWeb] = (await customerRows()).filter(
+                    r => r.emailAddress === 'eve@example.com',
+                );
+                expect(await login(DEFAULT, 'eve@example.com')).toBe(String(eveDefault.id));
+                expect(await login('web', 'eve@example.com')).toBe(String(eveWeb.id));
+            });
+
+            it('a session is anonymous on a Channel of another pool', async () => {
+                await login('web', 'ann@example.com');
+                loaded.shopClient.setChannelToken(loaded.channels.app.token);
+                const { activeCustomer } = await loaded.shopClient.query(getActiveCustomerDocument);
+                expect(activeCustomer).toBeNull();
+            });
+
+            it('copies addresses and logins, but not pending tokens', async () => {
+                const [original, copy] = (await customerRows()).filter(
+                    r => r.emailAddress === 'ann@example.com',
+                );
+                const addressCount = async (customerId: number) =>
+                    Number(
+                        (
+                            await runner.ds.query(
+                                `SELECT COUNT(*) AS ${q('n')} FROM ${q('address')} WHERE ${q('customerId')} = ${p(1)}`,
+                                [customerId],
+                            )
+                        )[0].n,
+                    );
+                expect(await addressCount(original.id)).toBeGreaterThan(0);
+                expect(await addressCount(copy.id)).toBe(await addressCount(original.id));
+                const tokens = async (userId: number | null) =>
+                    (
+                        await runner.ds.query(
+                            `SELECT ${q('passwordResetToken')}, ${q('verificationToken')}, ${q('identifierChangeToken')}
+                         FROM ${q('authentication_method')} WHERE ${q('userId')} = ${p(1)}`,
+                            [userId],
+                        )
+                    )[0];
+                expect((await tokens(original.userId)).passwordResetToken).toBeTruthy();
+                expect(await tokens(copy.userId)).toEqual({
+                    passwordResetToken: null,
+                    verificationToken: null,
+                    identifierChangeToken: null,
+                });
+            });
+
+            it('copies list relation custom fields, and keeps the Store-scoped values of each Channel', async () => {
+                const annOn = async (code: string) => {
+                    loaded.adminClient.setChannelToken(loaded.channels[code].token);
+                    const { customers } = await loaded.adminClient.query(gql`
+                        query {
+                            customers(options: { filter: { emailAddress: { eq: "ann@example.com" } } }) {
+                                items {
+                                    customFields {
+                                        loyaltyTier
+                                        favouriteChannels {
+                                            code
+                                        }
+                                        profile {
+                                            nickname
+                                            score
+                                        }
+                                        badges {
+                                            label
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                `);
-                loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                return customers.items.map((c: any) => ({
-                    tier: c.customFields.loyaltyTier,
-                    favourites: c.customFields.favouriteChannels.map((ch: Channel) => ch.code).sort(),
-                }));
-            };
-            expect(await annOn('web')).toEqual([{ tier: 'tier-web', favourites: ['app', 'web'] }]);
-            expect(await annOn('app')).toEqual([{ tier: 'tier-app', favourites: ['app', 'web'] }]);
-        });
-
-        it('keeps a CustomerGroup in the pool of most members, and removes the others', async () => {
-            const bea = await customer('bea@example.com');
-            expect(result.customerGroupsSpanningPools).toEqual([
-                {
-                    customerGroupId: expect.any(String),
-                    name: 'Newsletter',
-                    pool: 'app',
-                    removed: [{ customerId: String(bea.id), pool: 'web' }],
-                },
-            ]);
-            expect(result.customerGroupsByPool).toEqual({ app: 1 });
-            const group = await runner.ds.getRepository(CustomerGroup).findOneOrFail({
-                where: { name: 'Newsletter' },
-                relations: { pool: true, customers: true },
+                    `);
+                    loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                    return customers.items.map((c: any) => ({
+                        tier: c.customFields.loyaltyTier,
+                        favourites: c.customFields.favouriteChannels.map((ch: Channel) => ch.code).sort(),
+                        profile: c.customFields.profile,
+                        badges: c.customFields.badges,
+                    }));
+                };
+                expect(await annOn('web')).toEqual([
+                    { tier: 'tier-web', favourites: ['app', 'web'], profile, badges },
+                ]);
+                expect(await annOn('app')).toEqual([
+                    { tier: 'tier-app', favourites: ['app', 'web'], profile, badges },
+                ]);
             });
-            expect(group.pool!.code).toBe('app');
-            // Ann is in the group through her copy in the "app" pool
-            const members = await runner.ds.getRepository(Customer).find({
-                where: group.customers.map(c => ({ id: c.id })),
-                relations: { pool: true },
-            });
-            expect(members.map(c => `${c.emailAddress} ${c.pool!.code}`).sort()).toEqual([
-                'ann@example.com app',
-                'carl@example.com app',
-                'dora@example.com app',
-            ]);
-        });
 
-        it('a second run changes nothing, and the server accepts the data', async () => {
-            const rowsBefore = await customerRows();
-            const rerun = await runner.migrateCustomersToPools({ poolForChannel });
-            expect(rerun.assigned).toEqual({ customer: 0, customer_group: 0 });
-            expect(rerun.split).toBe(0);
-            expect(await customerRows()).toEqual(rowsBefore);
-            await runner.withQueryRunner(qr => assertCustomerPoolsMigrated(qr));
-        });
-    });
+            it('keeps a CustomerGroup in the pool of most members, and removes the others', async () => {
+                const bea = await customer('bea@example.com');
+                // After a stopped run, the report also lists Ann's original, whose copy is the member in
+                // the group's pool, so the report is checked for a single run only
+                if (!resume) {
+                    expect(result.customerGroupsSpanningPools).toEqual([
+                        {
+                            customerGroupId: expect.any(String),
+                            name: 'Newsletter',
+                            pool: 'app',
+                            removed: [{ customerId: String(bea.id), pool: 'web' }],
+                        },
+                    ]);
+                }
+                expect(result.customerGroupsByPool).toEqual({ app: 1 });
+                const group = await runner.ds.getRepository(CustomerGroup).findOneOrFail({
+                    where: { name: 'Newsletter' },
+                    relations: { pool: true, customers: true },
+                });
+                expect(group.pool!.code).toBe('app');
+                // Ann is in the group through her copy in the "app" pool
+                const members = await runner.ds.getRepository(Customer).find({
+                    where: group.customers.map(c => ({ id: c.id })),
+                    relations: { pool: true },
+                });
+                expect(members.map(c => `${c.emailAddress} ${c.pool!.code}`).sort()).toEqual([
+                    'ann@example.com app',
+                    'carl@example.com app',
+                    'dora@example.com app',
+                ]);
+            });
+
+            it('a second run changes nothing, and the server accepts the data', async () => {
+                const rowsBefore = await customerRows();
+                const rerun = await runner.migrateCustomersToPools({ poolForChannel });
+                expect(rerun.assigned).toEqual({ customer: 0, customer_group: 0 });
+                expect(rerun.split).toBe(0);
+                expect(await customerRows()).toEqual(rowsBefore);
+                await runner.withQueryRunner(qr => assertCustomerPoolsMigrated(qr));
+            });
+        },
+    );
 });

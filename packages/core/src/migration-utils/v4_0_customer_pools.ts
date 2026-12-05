@@ -6,7 +6,6 @@ import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 import { Channel } from '../entity/channel/channel.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import {
     addTo,
@@ -95,7 +94,9 @@ export interface CustomerPoolsMigrationOptions {
      * @description
      * Called for each copy created by a split, inside the migration's transaction. Use it to copy
      * or move data that plugins keep for the Customer or User, such as wishlists, loyalty
-     * accounts or payment provider customer ids. The helper only copies core data.
+     * accounts or payment provider customer ids. The helper only copies core data. It is called
+     * after the Orders have moved to the copy, and before the Channel memberships do. If a run
+     * stops part-way, the next run calls it again for the same copy, so it must not copy twice.
      */
     onCustomerSplit?: (queryRunner: QueryRunner, split: CustomerSplit) => Promise<void>;
 }
@@ -244,7 +245,7 @@ export async function withMissingPoolColumnsNullable<T>(
  * A CustomerGroup goes to the pool of most of its members (ties go to the pool code first in
  * alphabetical order), and a group without members to the default Channel's pool. Members with no
  * Customer in that pool are removed from the group, and listed in `customerGroupsSpanningPools`.
- * Rows of other pool-scoped tables, such as those of plugins, go to the default pool.
+ * Rows of other pool-scoped tables, such as those of plugins, go to the default Channel's pool.
  *
  * Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a
  * unique custom field, because the copy would break the constraint. Both are checked before
@@ -253,7 +254,10 @@ export async function withMissingPoolColumnsNullable<T>(
  * Run it with `dryRun: true` first to see what it will do. Call it after
  * {@link migrateChannelsToStores}, which creates the Stores and the default pool. It can be run
  * again with the same options: it only handles rows without a pool, and leaves columns which are
- * already NOT NULL alone. On SQLite each table is rebuilt once. Sessions cached before the
+ * already NOT NULL alone. A run which stopped part-way, for example on MySQL or MariaDB, where the
+ * DDL of the migration commits its transaction, is completed by the next one: a split Customer
+ * gets its pool only after its copies are complete, and a rerun finds the copy it already made in
+ * a pool (by email address and creation time) and continues it. On SQLite each table is rebuilt once. Sessions cached before the
  * migration are treated as logged out on a Store of another pool until they expire from the
  * session cache (`sessionCacheTTL`).
  *
@@ -300,7 +304,7 @@ export async function migrateCustomersToPools(
             await moveStores(sql, pools, poolIds);
         }
         await applyPlan(sql, plan, pools, poolIds, options, queryRunner);
-        await fillAndRequirePools(queryRunner, columns, poolIds);
+        await fillAndRequirePools(queryRunner, columns, await poolIds.get(pools.fallbackPool));
     }
     console.log(
         `Customer pools${dryRun ? ' (dry run)' : ''}: ${JSON.stringify(result.customersByPool)} Customers by ` +
@@ -457,8 +461,9 @@ async function applyPlan(
     for (const split of plan.splits) {
         await applySplit(sql, split, plan, pools, poolIds, options, queryRunner);
     }
+    // The members of other pools leave a group before it gets its pool, so that a rerun after a
+    // stop in between still removes them.
     for (const group of plan.groups) {
-        await sql.updateById('customer_group', [group.id], 'poolId', await poolIds.get(group.pool));
         for (const customerId of group.members) {
             if (plan.customerPools.get(customerId)?.[0] !== group.pool) {
                 await sql.query(
@@ -468,9 +473,18 @@ async function applyPlan(
                 );
             }
         }
+        await sql.updateById('customer_group', [group.id], 'poolId', await poolIds.get(group.pool));
     }
 }
 
+/**
+ * Splits one Customer. Each step can be repeated, and the steps run in an order which a rerun
+ * plans the same way, so that a split which stopped part-way is completed by the next run, where
+ * no transaction undoes it (on MySQL and MariaDB the DDL of the migration commits it). For each
+ * copy: the copy is made or found, the Orders of its pool are moved, onCustomerSplit is called,
+ * and the Channel memberships are moved last, since they decide the pools of a rerun. The
+ * original gets its pool after all copies.
+ */
 async function applySplit(
     sql: Sql,
     split: PlannedSplit,
@@ -480,7 +494,6 @@ async function applySplit(
     options: CustomerPoolsMigrationOptions,
     queryRunner: QueryRunner,
 ) {
-    await sql.updateById('customer', [split.customerId], 'poolId', await poolIds.get(split.primary));
     const [original] = await sql.query(
         `SELECT ${sql.c('userId')} FROM ${sql.t('customer')} WHERE ${sql.c('id')} = ${sql.p(1)}`,
         [split.customerId],
@@ -493,18 +506,6 @@ async function applySplit(
             poolId,
             groupId => plan.groupPool.get(groupId) === other.pool,
         );
-        // A membership row holds the Customer's Store-scoped custom field values in that Channel,
-        // so memberships are copied as whole rows rather than re-pointed.
-        for (const channelId of other.channelIds) {
-            await sql.copyMembership(split.customerId, copy.customerId, channelId, { move: true });
-        }
-        if (pools.defaultChannelId) {
-            // Every Customer stays visible on the default Channel in the Admin API. The copy gets the
-            // original's default Channel values.
-            await sql.copyMembership(split.customerId, copy.customerId, pools.defaultChannelId, {
-                move: false,
-            });
-        }
         for (const orderId of other.orderIds) {
             await sql.updateById('order', [orderId], 'customerId', copy.customerId);
             // A session of the original User must not keep driving an Order of the copy.
@@ -523,14 +524,27 @@ async function applySplit(
             poolCode: other.pool,
             movedOrderIds: other.orderIds,
         });
+        if (pools.defaultChannelId) {
+            // Every Customer stays visible on the default Channel in the Admin API. The copy gets the
+            // original's default Channel values.
+            await sql.copyMembership(split.customerId, copy.customerId, pools.defaultChannelId, {
+                move: false,
+            });
+        }
+        // A membership row holds the Customer's Store-scoped custom field values in that Channel,
+        // so memberships are copied as whole rows rather than re-pointed.
+        for (const channelId of other.channelIds) {
+            await sql.copyMembership(split.customerId, copy.customerId, channelId, { move: true });
+        }
     }
+    await sql.updateById('customer', [split.customerId], 'poolId', await poolIds.get(split.primary));
 }
 
 /**
- * Puts the rows which still have no pool on the default pool (those of plugin tables, or all rows
- * when nothing else decided their pool), then makes the poolId columns NOT NULL.
+ * Puts the rows which still have no pool, such as those of plugin tables, on the pool of the default
+ * Channel, then makes the poolId columns NOT NULL.
  */
-async function fillAndRequirePools(queryRunner: QueryRunner, columns: PoolColumn[], poolIds: PoolIds) {
+async function fillAndRequirePools(queryRunner: QueryRunner, columns: PoolColumn[], fallbackPoolId: string) {
     const dataSource = queryRunner.connection;
     const esc = (name: string) => dataSource.driver.escape(name);
     for (const { metadata, column, table, oldColumn } of columns) {
@@ -546,7 +560,7 @@ async function fillAndRequirePools(queryRunner: QueryRunner, columns: PoolColumn
             const parameter = dataSource.driver.createParameter('poolId', 0);
             await queryRunner.query(
                 `UPDATE ${tableName} SET ${poolId} = ${parameter} WHERE ${poolId} IS NULL`,
-                [await poolIds.get(DEFAULT_CUSTOMER_POOL_CODE)],
+                [fallbackPoolId],
             );
         }
         if (oldColumn.isNullable && !column.isNullable) {

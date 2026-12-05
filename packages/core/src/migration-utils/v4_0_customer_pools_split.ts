@@ -42,6 +42,10 @@ export function assertCanCopyRows(queryRunner: QueryRunner) {
  * tokens), its Addresses, list relation custom fields, and the memberships of the CustomerGroups
  * for which `keepGroup` returns true.
  *
+ * Each step can be repeated: a copy which a stopped run made in the pool is found and completed.
+ * It is the Customer in the pool with the original's email address and creation time, which the
+ * copy keeps.
+ *
  * @internal
  */
 export async function copyCustomer(
@@ -50,51 +54,84 @@ export async function copyCustomer(
     poolId: string,
     keepGroup: (customerGroupId: string) => boolean,
 ): Promise<{ customerId: string; userId: string | null }> {
-    const [customer] = await sql.query(
+    const [original] = await sql.query(
         `SELECT ${sql.c('userId')} FROM ${sql.t('customer')} WHERE ${sql.c('id')} = ${sql.p(1)}`,
         [customerId],
     );
-    let copyUserId: string | null = null;
-    if (customer.userId != null) {
-        copyUserId = await sql.copyRow('user', customer.userId, {});
-        await sql.copyListCustomFields(User, customer.userId, copyUserId);
-        const methods: Array<{ id: any }> = await sql.query(
+    const [existing] = await sql.query(
+        `SELECT c.${sql.c('id')}, c.${sql.c('userId')} FROM ${sql.t('customer')} c
+         INNER JOIN ${sql.t('customer')} o ON o.${sql.c('id')} = ${sql.p(1)}
+         WHERE c.${sql.c('poolId')} = ${sql.p(2)} AND c.${sql.c('id')} <> o.${sql.c('id')}
+           AND c.${sql.c('emailAddress')} = o.${sql.c('emailAddress')}
+           AND c.${sql.c('createdAt')} = o.${sql.c('createdAt')}
+         ORDER BY c.${sql.c('id')}`,
+        [customerId, poolId],
+    );
+    const copyId: string = existing
+        ? String(existing.id)
+        : await sql.copyRow('customer', customerId, { poolId, userId: null });
+    let copyUserId: string | null = existing?.userId != null ? String(existing.userId) : null;
+    if (original.userId != null && copyUserId == null) {
+        copyUserId = await sql.copyRow('user', original.userId, {});
+        await sql.updateById('customer', [copyId], 'userId', copyUserId);
+    }
+    if (copyUserId != null) {
+        await sql.copyListCustomFields(User, original.userId, copyUserId);
+        const copyMethods = await sql.query(
             `SELECT ${sql.c('id')} FROM ${sql.t('authentication_method')} WHERE ${sql.c('userId')} = ${sql.p(1)}`,
-            [customer.userId],
+            [copyUserId],
         );
-        for (const m of methods) {
-            // Pending tokens stay with the original: two Users holding the same token would make
-            // redeeming it depend on which row the database returns first.
-            await sql.copyRow('authentication_method', m.id, {
-                userId: copyUserId,
-                verificationToken: null,
-                passwordResetToken: null,
-                identifierChangeToken: null,
-                pendingIdentifier: null,
-            });
+        if (!copyMethods.length) {
+            const methods: Array<{ id: any }> = await sql.query(
+                `SELECT ${sql.c('id')} FROM ${sql.t('authentication_method')} WHERE ${sql.c('userId')} = ${sql.p(1)}`,
+                [original.userId],
+            );
+            for (const m of methods) {
+                // Pending tokens stay with the original: two Users holding the same token would make
+                // redeeming it depend on which row the database returns first.
+                await sql.copyRow('authentication_method', m.id, {
+                    userId: copyUserId,
+                    verificationToken: null,
+                    passwordResetToken: null,
+                    identifierChangeToken: null,
+                    pendingIdentifier: null,
+                });
+            }
         }
     }
-    const copyId = await sql.copyRow('customer', customerId, { poolId, userId: copyUserId });
     await sql.copyListCustomFields(Customer, customerId, copyId);
-    const addresses: Array<{ id: any }> = await sql.query(
-        `SELECT ${sql.c('id')} FROM ${sql.t('address')} WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
-        [customerId],
-    );
-    for (const a of addresses) {
-        const copyAddressId = await sql.copyRow('address', a.id, { customerId: copyId });
+    const addressesOf = (id: string): Promise<Array<{ id: any }>> =>
+        sql.query(
+            `SELECT ${sql.c('id')} FROM ${sql.t('address')} WHERE ${sql.c('customerId')} = ${sql.p(1)}
+             ORDER BY ${sql.c('id')}`,
+            [id],
+        );
+    const addresses = await addressesOf(customerId);
+    // Addresses are copied in id order, so a stopped run's copies match the first ones
+    const copiedAddresses = await addressesOf(copyId);
+    for (const [i, a] of addresses.entries()) {
+        const copyAddressId = copiedAddresses[i]
+            ? String(copiedAddresses[i].id)
+            : await sql.copyRow('address', a.id, { customerId: copyId });
         await sql.copyListCustomFields(Address, a.id, copyAddressId);
     }
-    const groups: Array<{ customerGroupId: any }> = await sql.query(
-        `SELECT ${sql.c('customerGroupId')} FROM ${sql.t('customer_groups_customer_group')}
-         WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
-        [customerId],
-    );
-    for (const g of groups.filter(row => keepGroup(String(row.customerGroupId)))) {
-        await sql.query(
-            `INSERT INTO ${sql.t('customer_groups_customer_group')} (${sql.c('customerId')}, ${sql.c('customerGroupId')})
-             VALUES (${sql.p(1)}, ${sql.p(2)})`,
-            [copyId, g.customerGroupId],
-        );
+    const groupsOf = async (id: string): Promise<string[]> =>
+        (
+            await sql.query(
+                `SELECT ${sql.c('customerGroupId')} FROM ${sql.t('customer_groups_customer_group')}
+                 WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
+                [id],
+            )
+        ).map((row: { customerGroupId: any }) => String(row.customerGroupId));
+    const copyGroups = new Set(await groupsOf(copyId));
+    for (const groupId of await groupsOf(customerId)) {
+        if (keepGroup(groupId) && !copyGroups.has(groupId)) {
+            await sql.query(
+                `INSERT INTO ${sql.t('customer_groups_customer_group')} (${sql.c('customerId')}, ${sql.c('customerGroupId')})
+                 VALUES (${sql.p(1)}, ${sql.p(2)})`,
+                [copyId, groupId],
+            );
+        }
     }
     return { customerId: copyId, userId: copyUserId };
 }
@@ -150,8 +187,8 @@ export class Sql {
 
     /**
      * List relation custom fields are stored in join tables rather than columns of the row, so
-     * `copyRow` does not copy them. This copies the join rows of every list relation custom field
-     * of the entity from one row to another.
+     * `copyRow` does not copy them. This replaces the join rows of every list relation custom
+     * field of the target row with those of the source row.
      */
     async copyListCustomFields(
         entity: typeof Customer | typeof User | typeof Address,
@@ -167,6 +204,7 @@ export class Sql {
             const owner = junction.ownerColumns[0].databaseName;
             const inverse = junction.inverseColumns[0].databaseName;
             const table = this.queryRunner.connection.driver.escape(junction.tableName);
+            await this.query(`DELETE FROM ${table} WHERE ${this.c(owner)} = ${this.p(1)}`, [toId]);
             await this.query(
                 `INSERT INTO ${table} (${this.c(owner)}, ${this.c(inverse)})
                  SELECT ${this.p(1)}, ${this.c(inverse)} FROM ${table} WHERE ${this.c(owner)} = ${this.p(2)}`,
@@ -178,7 +216,8 @@ export class Sql {
     /**
      * Copies the Customer's membership of a Channel to another Customer, with the Store-scoped
      * custom field values stored on it and the join rows of Store-scoped list relation custom
-     * fields. With `move`, the original membership is removed afterwards.
+     * fields. With `move`, the original membership is removed afterwards. It can be repeated: a
+     * membership which is already there is not copied again, and one which has moved is left.
      */
     async copyMembership(
         fromCustomerId: any,
@@ -193,12 +232,24 @@ export class Sql {
         const columns = metadata.columns.map(col => col.databaseName);
         const where = (first: number) =>
             `WHERE ${this.c(customerColumn)} = ${this.p(first)} AND ${this.c(channelColumn)} = ${this.p(first + 1)}`;
-        await this.query(
-            `INSERT INTO ${table} (${columns.map(col => this.c(col)).join(', ')})
-             SELECT ${columns.map(col => (col === customerColumn ? this.p(1) : this.c(col))).join(', ')}
-             FROM ${table} ${where(2)}`,
-            [toCustomerId, fromCustomerId, channelId],
-        );
+        const exists = async (customerId: any) =>
+            (
+                await this.query(`SELECT 1 AS ${this.c('found')} FROM ${table} ${where(1)}`, [
+                    customerId,
+                    channelId,
+                ])
+            ).length > 0;
+        if (!(await exists(fromCustomerId))) {
+            return;
+        }
+        if (!(await exists(toCustomerId))) {
+            await this.query(
+                `INSERT INTO ${table} (${columns.map(col => this.c(col)).join(', ')})
+                 SELECT ${columns.map(col => (col === customerColumn ? this.p(1) : this.c(col))).join(', ')}
+                 FROM ${table} ${where(2)}`,
+                [toCustomerId, fromCustomerId, channelId],
+            );
+        }
         const junctions = metadata.manyToManyRelations
             .filter(r => r.isOwning && r.propertyPath.startsWith('customFields.'))
             .map(r => r.junctionEntityMetadata)
@@ -220,6 +271,7 @@ export class Sql {
             const junctionWhere = (first: number) =>
                 `WHERE ${this.c(ownerCustomer.databaseName)} = ${this.p(first)} ` +
                 `AND ${this.c(ownerChannel.databaseName)} = ${this.p(first + 1)}`;
+            await this.query(`DELETE FROM ${junctionTable} ${junctionWhere(1)}`, [toCustomerId, channelId]);
             await this.query(
                 `INSERT INTO ${junctionTable} (${junctionColumns.map(col => this.c(col)).join(', ')})
                  SELECT ${junctionColumns
@@ -249,20 +301,28 @@ export class Sql {
     }
 
     /**
-     * Copies one row, leaving out its id so the database assigns a new one, and returns the new id
-     * as the database reports it for this insert.
+     * Copies one row in SQL, so that every value keeps its database type (JSON columns included),
+     * leaving out its id so the database assigns a new one. Returns the new id as the database
+     * reports it for this insert.
      */
     async copyRow(table: string, id: any, overrides: Record<string, any>): Promise<string> {
-        const [row] = await this.query(
-            `SELECT * FROM ${this.t(table)} WHERE ${this.c('id')} = ${this.p(1)}`,
-            [id],
-        );
-        const values = { ...row, ...overrides };
-        delete values.id;
-        const columns = Object.keys(values);
+        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
+        const tableMetadata = await this.queryRunner.getTable(`${prefix}${table}`);
+        if (!tableMetadata) {
+            throw new Error(`The ${prefix}${table} table is missing`);
+        }
+        const columns = tableMetadata.columns.map(col => col.name).filter(name => name !== 'id');
+        const params: any[] = [];
+        const values = columns.map(col => {
+            if (!(col in overrides)) {
+                return this.c(col);
+            }
+            params.push(overrides[col]);
+            return this.p(params.length);
+        });
+        params.push(id);
         const insert = `INSERT INTO ${this.t(table)} (${columns.map(col => this.c(col)).join(', ')})
-            VALUES (${columns.map((_, i) => this.p(i + 1)).join(', ')})`;
-        const params = columns.map(k => values[k]);
+            SELECT ${values.join(', ')} FROM ${this.t(table)} WHERE ${this.c('id')} = ${this.p(params.length)}`;
         if (this.isPostgres) {
             const [inserted] = await this.query(`${insert} RETURNING ${this.c('id')}`, params);
             return String(inserted.id);
