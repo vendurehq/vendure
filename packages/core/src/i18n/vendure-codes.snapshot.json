@@ -198,6 +198,7 @@
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",
         "core.target-customer-not-assigned-to-order-channels",
+        "core.target-customer-not-in-order-pool",
         "core.tax-country-code-not-valid",
         "core.tax-rate-region-must-be-country",
         "core.tax-rate-requires-exactly-one-target",
@@ -211,5 +212,7 @@
         "core.verification-token-expired-error",
         "core.verification-token-invalid-error"
     ],
-    "aliases": {}
+    "aliases": {
+        "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
+    }
 }

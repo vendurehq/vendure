@@ -133,7 +133,7 @@ describe('Channels', () => {
         const nonOwnerPermissions = Object.values(Permission).filter(
             p => p !== Permission.Owner && p !== Permission.Public,
         );
-        expect(secondChannelData!.permissions.sort()).toEqual(nonOwnerPermissions);
+        expect(secondChannelData!.permissions.sort()).toEqual([...nonOwnerPermissions].sort());
     });
 
     it('writes no superadmin role assignment for the new channel', async () => {
@@ -213,7 +213,7 @@ describe('Channels', () => {
         const nonOwnerPermissions = Object.values(Permission).filter(
             p => p !== Permission.Owner && p !== Permission.Public,
         );
-        expect(programmaticChannelData!.permissions.sort()).toEqual(nonOwnerPermissions);
+        expect(programmaticChannelData!.permissions.sort()).toEqual([...nonOwnerPermissions].sort());
     });
 
     // In v4 a Customer holds Authenticated only on the Channels they are a member of, so a

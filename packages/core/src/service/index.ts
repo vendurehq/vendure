@@ -3,6 +3,7 @@ export * from './helpers/channel-assignment/channel-assignment.service';
 export * from './helpers/channel-enabled-checker/channel-enabled-checker';
 export * from './helpers/config-arg/config-arg.service';
 export * from './helpers/custom-field-relation/custom-field-relation.service';
+export * from './helpers/customer-store-link/customer-store-link.service';
 export * from './helpers/entity-duplicator/entity-duplicator.service';
 export * from './helpers/entity-hydrator/entity-hydrator.service';
 export * from './helpers/entity-hydrator/merge-deep';

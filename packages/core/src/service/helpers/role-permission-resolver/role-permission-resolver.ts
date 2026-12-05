@@ -4,12 +4,15 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull, ObjectLiteral, ObjectType } from 'typeorm';
 
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+
 import { RequestContext } from '../../../api/common/request-context';
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ConfigService } from '../../../config/config.service';
 import { UserChannelPermissions } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { Store } from '../../../entity/store/store.entity';
@@ -119,19 +122,41 @@ export class RolePermissionResolver {
         }
         const customer = await this.getRepository(ctx, Customer).findOne({
             where: { user: { id: userId }, deletedAt: IsNull() },
-            relations: { channels: true },
+            select: { id: true, poolId: true },
         });
-        if (customer?.channels.length) {
-            // Every Customer is joined to the default Channel for Admin API visibility. That
-            // membership grants nothing unless the Channel's Store is in the Customer's pool. Each
-            // Channel's Store has the Channel's id.
+        if (customer) {
+            // A Customer holds Authenticated in the Stores of its pool which it is linked to, and in
+            // the default Channel, whose global context serves the whole pool. A link to a Store
+            // of another pool grants nothing.
+            // TODO(v4-channels P4-2): permissions are keyed by Channel; they will be keyed by Store, so the Channel lookup goes.
+            const links = await this.getRepository(ctx, CustomerStore).find({
+                where: { customerId: customer.id },
+                select: { storeId: true },
+            });
             const storesInPool = await this.getRepository(ctx, Store).find({
-                where: { id: In(customer.channels.map(channel => channel.id)), poolId: customer.poolId },
+                where: { id: In(links.map(link => link.storeId)), poolId: customer.poolId },
                 select: { id: true },
             });
-            const storeIds = new Set(storesInPool.map(store => String(store.id)));
-            customer.channels
-                .filter(channel => storeIds.has(String(channel.id)))
+            // Each Store has the id of its Channel.
+            const channels = await this.getRepository(ctx, Channel).find({
+                where: [
+                    ...(storesInPool.length ? [{ id: In(storesInPool.map(store => store.id)) }] : []),
+                    { code: DEFAULT_CHANNEL_CODE },
+                ],
+            });
+            const defaultChannel = channels.find(channel => channel.code === DEFAULT_CHANNEL_CODE);
+            const defaultStoreInPool =
+                defaultChannel != null &&
+                (await this.getRepository(ctx, Store).exists({
+                    where: { id: defaultChannel.id, poolId: customer.poolId },
+                }));
+            const linkedStoreIds = new Set(storesInPool.map(store => String(store.id)));
+            channels
+                .filter(channel =>
+                    channel.code === DEFAULT_CHANNEL_CODE
+                        ? defaultStoreInPool
+                        : linkedStoreIds.has(String(channel.id)),
+                )
                 .forEach(channel => addPermissions(channel, CUSTOMER_PERMISSIONS));
         }
         return {

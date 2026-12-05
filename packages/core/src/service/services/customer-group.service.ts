@@ -25,6 +25,7 @@ import { EventBus } from '../../event-bus/event-bus';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerGroupEvent } from '../../event-bus/events/customer-group-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { restrictToVisibleCustomers } from '../helpers/customer-store-link/customer-visibility';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { getActivePoolId, getReadPoolId } from '../helpers/utils/pool-scope';
@@ -87,15 +88,13 @@ export class CustomerGroupService {
         options?: CustomerListOptions,
     ): Promise<PaginatedList<Customer>> {
         // A group's members are in the group's pool, so the pool filter also hides the members of
-        // a group in another pool.
-        // TODO(v4-channels P5-2): membership of the active Channel becomes the CustomerStore link.
-        return this.listQueryBuilder
+        // a group in another pool. The members follow the visibility rule of the customer list.
+        const qb = this.listQueryBuilder
             .build(Customer, options, { ctx })
             .leftJoin('customer.groups', 'group')
-            .leftJoin('customer.channels', 'channel')
             .andWhere('group.id = :groupId', { groupId: customerGroupId })
-            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
-            .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
+            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId });
+        return restrictToVisibleCustomers(ctx, qb, 'customer')
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
     }
@@ -250,16 +249,13 @@ export class CustomerGroupService {
         if (ids.length === 0) {
             return new Array<Customer>();
         } // TypeORM throws error when list is empty
-        // TODO(v4-channels P5-2): membership of the active Channel becomes the CustomerStore link.
-        const customers = await this.connection
+        const qb = this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
-            .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('customer.groups', 'group')
             .where('customer.id IN (:...customerIds)', { customerIds: ids })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('customer.deletedAt is null')
-            .getMany();
+            .andWhere('customer.deletedAt is null');
+        const customers = await restrictToVisibleCustomers(ctx, qb, 'customer').getMany();
         if (customers.some(customer => !idsAreEqual(customer.poolId, poolId))) {
             throw new UserInputError('error.customer-not-in-customer-group-pool');
         }

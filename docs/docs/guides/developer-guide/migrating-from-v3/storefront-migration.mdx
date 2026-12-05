@@ -11,7 +11,7 @@ This page lists the v4 changes to the Shop API, and to the server defaults, that
 
 Single-channel storefronts are not affected. Where Customers use more than one Channel:
 
-- A Customer holds `Authenticated` only on the Channels they are a member of. With the default `CustomerChannelAssignmentStrategy` nothing changes for the shopper. With a strategy that declines the assignment, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
+- A Customer holds `Authenticated` only on the Channels of the Stores they are linked to. With the default `CustomerStoreLinkStrategy` nothing changes for the shopper. With a strategy that declines the link, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
 - `CurrentUser.channels`, returned by `login`, `authenticate` and `me`, lists only the Channels the Customer is a member of.
 
 For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-assignments#storefront-changes).

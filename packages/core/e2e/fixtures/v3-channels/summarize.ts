@@ -6,6 +6,7 @@ import {
     Channel,
     Collection,
     Customer,
+    CustomerStore,
     Facet,
     FacetValue,
     Listing,
@@ -82,7 +83,9 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const promotions = await find(Promotion, 'channels', 'translations');
     const assignments = await find(RoleAssignment, 'user', 'channel');
     const administrators = await find(Administrator, 'user');
-    const customers = await find(Customer, 'channels', 'groups', 'pool');
+    const customers = await find(Customer, 'groups', 'pool');
+    // A Customer is in a Channel through its link to the Channel's Store, which has the Channel's id
+    const customerLinks = await connection.getRepository(CustomerStore).find();
     const orders = await find(Order, 'channels');
 
     const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
@@ -160,7 +163,12 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(e => `${e.key} ${JSON.stringify(e.value)}`)
                 .sort(),
             customers: customers
-                .filter(inChannel)
+                .filter(c =>
+                    customerLinks.some(
+                        l =>
+                            String(l.customerId) === String(c.id) && String(l.storeId) === String(channel.id),
+                    ),
+                )
                 .map(c => [c.emailAddress, c.pool?.code, ...c.groups.map(g => g.name).sort()].join(' '))
                 .sort(),
             orders: orders

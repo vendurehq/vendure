@@ -1330,8 +1330,9 @@ describe('Store-scoped custom fields (#490)', () => {
         expect(inDefaultAfter.items[0].customFields.channelNickname).toBe('Dee');
     });
 
-    it('setCustomerForOrder in another channel copies the values of an existing guest Customer', async () => {
-        // guest@channel-scoped.test has channelNickname 'nick' in the default channel
+    it('setCustomerForOrder in another channel links an existing guest Customer without its values', async () => {
+        // guest@channel-scoped.test has channelNickname 'nick' in the default channel. The values
+        // belong to the link to each Store, so the new link to the Store of channel B has none.
         asChannel(CHANNEL_B_TOKEN);
         await shopClient.asAnonymousUser();
         await shopClient.query(ADD_ITEM, { productVariantId: 'T_1', quantity: 1 });
@@ -1342,7 +1343,12 @@ describe('Store-scoped custom fields (#490)', () => {
         const { customers } = await adminClient.query(CUSTOMER_BY_EMAIL, {
             options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
         });
-        expect(customers.items[0].customFields.channelNickname).toBe('nick');
+        expect(customers.items[0].customFields.channelNickname).toBeNull();
+        asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { customers: inDefault } = await adminClient.query(CUSTOMER_BY_EMAIL, {
+            options: { filter: { emailAddress: { eq: 'guest@channel-scoped.test' } } },
+        });
+        expect(inDefault.items[0].customFields.channelNickname).toBe('nick');
     });
 
     it('modifyOrder saves Store-scoped Order fields', async () => {
