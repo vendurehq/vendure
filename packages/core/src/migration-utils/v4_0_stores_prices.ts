@@ -450,22 +450,28 @@ async function assignPriceLists(
                 defaultChannel.pricesIncludeTax,
             );
         }
-        // Each Store gets a base list for every currency its Channel has a price in
-        const storeChannels = channels
-            .filter(channel => channel.code !== DEFAULT_CHANNEL_CODE && storeIds.has(String(channel.id)))
-            .map(channel => ({
-                id: channel.id,
-                code: channel.code,
-                defaultCurrencyCode: channel.defaultCurrencyCode,
-                availableCurrencyCodes: Array.from(
-                    new Set([
-                        ...(channel.availableCurrencyCodes ?? []),
-                        ...groups.filter(g => g.channelId === String(channel.id)).map(g => g.currencyCode),
-                    ]),
-                ),
-                pricesIncludeTax: channel.pricesIncludeTax,
-            }));
-        priceLists += (await writeBaseLists(manager, storeChannels)).created;
+        // Each Store gets a base list for every currency of its Markets, and for every other
+        // currency its Channel has a price in
+        const storeChannels = channels.filter(
+            channel => channel.code !== DEFAULT_CHANNEL_CODE && storeIds.has(String(channel.id)),
+        );
+        const priceCurrencies = storeChannels.flatMap(channel =>
+            groups
+                .filter(g => g.channelId === String(channel.id))
+                .map(g => ({
+                    storeId: channel.id,
+                    storeCode: channel.code,
+                    currencyCode: g.currencyCode,
+                    pricesIncludeTax: Boolean(channel.pricesIncludeTax),
+                })),
+        );
+        priceLists += (
+            await writeBaseLists(
+                manager,
+                storeChannels.map(channel => channel.id),
+                priceCurrencies,
+            )
+        ).created;
     }
 
     const lists = await manager.getRepository(PriceList).find({

@@ -17,7 +17,8 @@ import { globalDefaultPriceListCode, storeBaseListCode } from '../price-list/glo
  * The base list a Store needs in one currency: the tax basis comes from the Store's Markets in that
  * currency.
  */
-interface NeededBaseList {
+/** @internal */
+export interface NeededBaseList {
     storeId: ID;
     storeCode: string;
     currencyCode: CurrencyCode;
@@ -131,15 +132,23 @@ function compareBaseLists(existing: Map<string, PriceList>, needed: NeededBaseLi
  * base list whose `pricesIncludeTax` differs is updated. A base list for a currency which no Market
  * of the Store has any more is kept, with its entries.
  *
- * The Stores and their Markets must exist. No events are published.
+ * The Stores and their Markets must exist. No events are published. `extra` names base lists to
+ * write besides those of the Markets, for the v3 migration, whose prices may be in a currency
+ * which no Market has.
  *
  * @internal
  */
 export async function writeBaseLists(
     manager: EntityManager,
     storeIds: ID[],
+    extra: NeededBaseList[] = [],
 ): Promise<{ created: number; updated: number }> {
     const needed = await loadNeededBaseLists(manager, storeIds);
+    for (const n of extra) {
+        if (!needed.some(m => idsAreEqual(m.storeId, n.storeId) && m.currencyCode === n.currencyCode)) {
+            needed.push(n);
+        }
+    }
     await syncGlobalDefaultLists(manager, storeIds);
     const existing = await loadBaseLists(manager, storeIds);
     const drift = compareBaseLists(existing, needed);
