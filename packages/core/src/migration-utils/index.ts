@@ -52,6 +52,11 @@ export {
     PaymentMethodOwnersMigrationResult,
     migratePaymentMethodOwners,
 } from './v4_0_payment_method_owners';
+export {
+    PoolScopedEntityMigrationOptions,
+    PoolScopedEntityMigrationResult,
+    migratePoolScopedEntity,
+} from './v4_0_pool_scoped_entity';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,

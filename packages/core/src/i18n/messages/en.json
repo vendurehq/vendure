@@ -18,6 +18,7 @@
     "cannot-delete-customer-pool-with-stores": "The CustomerPool cannot be deleted because it is used by the Stores: { storeCodes }",
     "cannot-delete-customer-pool-with-accounts": "The CustomerPool cannot be deleted while it holds Customers or CustomerGroups ({ count })",
     "cannot-rename-default-customer-pool": "The code of the default CustomerPool cannot be changed",
+    "store-link-other-pool": "A record can only be linked to a Store of its own CustomerPool",
     "customer-pool-code-not-unique": "A CustomerPool with the code \"{ code }\" already exists",
     "customer-pool-code-required": "The code of a CustomerPool cannot be blank",
     "customer-pool-change-with-data": "The CustomerPool of the Store cannot be changed because the Store has {customerCount, plural, one {# Customer} other {# Customers}} and {orderCount, plural, one {# Order} other {# Orders}}",

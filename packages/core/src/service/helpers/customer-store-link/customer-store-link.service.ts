@@ -14,7 +14,7 @@ import { Customer } from '../../../entity/customer/customer.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { CustomerStoreEvent } from '../../../event-bus/events/customer-store-event';
 import { OrderPlacedEvent } from '../../../event-bus/events/order-placed-event';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { StoreLinkService } from '../store-link/store-link.service';
 import { getActivePoolId } from '../utils/pool-scope';
 
 /**
@@ -29,12 +29,13 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
     constructor(
         private configService: ConfigService,
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
+        private storeLinkService: StoreLinkService,
         private eventBus: EventBus,
     ) {}
 
     onApplicationBootstrap() {
         // Placing an order in a Store links its Customer to the Store.
+        // TODO(v4-channels P5-2): provisional: a link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
         this.eventBus.ofType(OrderPlacedEvent).subscribe(event => {
             const customerId = event.order.customerId ?? event.order.customer?.id;
             // TODO(v4-channels P3-2): link to the order's Store (order.storeId) once orders record it; the context's Store is the order's Channel under the shim.
@@ -56,7 +57,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * Whether the Customer is linked to the Store.
      */
     isLinked(ctx: RequestContext, customerId: ID, storeId: ID): Promise<boolean> {
-        return this.connection.getRepository(ctx, CustomerStore).exists({ where: { customerId, storeId } });
+        return this.storeLinkService.isLinked(ctx, CustomerStore, customerId, storeId);
     }
 
     /**
@@ -73,7 +74,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
         }
         // A link inserted by a concurrent request since the check above is kept. Both requests then
         // publish the event, which subscribers must tolerate.
-        await this.channelAssignmentService.insertRows(ctx, Customer, customerId, [storeId]);
+        await this.storeLinkService.insertLink(ctx, CustomerStore, customerId, storeId);
         await this.eventBus.publish(new CustomerStoreEvent(ctx, customerId, storeId, 'linked'));
     }
 
@@ -87,7 +88,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
         if (!(await this.isLinked(ctx, customerId, storeId))) {
             return;
         }
-        await this.channelAssignmentService.deleteRows(ctx, Customer, customerId, [storeId]);
+        await this.storeLinkService.deleteLink(ctx, CustomerStore, customerId, storeId);
         await this.eventBus.publish(new CustomerStoreEvent(ctx, customerId, storeId, 'unlinked'));
     }
 
