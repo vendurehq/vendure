@@ -11,7 +11,7 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { ChangeChannelEvent } from '../../../event-bus/events/change-channel-event';
 import { ChannelService } from '../../services/channel.service';
-import { OwnerAccessChecker } from '../owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, STORE_OR_SELLER_OWNED } from '../owner-access-checker/owner-access-checker';
 
 import { getAdminReadChannelId, getOwnerChannelIds, hasSameOwner, OwnerColumnValues } from './owner-scope';
 
@@ -39,9 +39,12 @@ export async function changeOwner<T extends OwnedChannelAware>(
         return;
     }
     const previous = { ownerStoreId: entity.ownerStoreId, ownerSellerId: entity.ownerSellerId };
-    const owner = await deps.ownerAccessChecker.resolveCreateOwner(ctx, input, permissions, {
-        neverGlobal: true,
-    });
+    const owner = await deps.ownerAccessChecker.resolveCreateOwner(
+        ctx,
+        input,
+        permissions,
+        STORE_OR_SELLER_OWNED,
+    );
     if (hasSameOwner(previous, owner)) {
         return;
     }

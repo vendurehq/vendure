@@ -25,6 +25,8 @@ import { PriceListTarget } from './price-list-target.entity';
  * Each Store has a base list for each currency it sells in (`isBase`). It holds the Store's own
  * prices, and is created with the Store. Other lists, such as a sale or a contract price for a
  * customer group, apply on top of the base price, by their `priority`, validity, status and targets.
+ * A Seller marks one public list per currency as its base list when it creates it. It prices the
+ * Seller's offers in every Store where the Seller sells.
  *
  * The prices themselves are the list's {@link PriceListEntry} rows. A list may also set a
  * `percentageAdjustment`, which applies to every variant without an entry.
@@ -130,8 +132,8 @@ export class PriceList extends VendureEntity implements Owned, HasCustomFields {
 
     /**
      * @description
-     * True for the base list of its owner and currency. It is set by Vendure when it creates the
-     * list, and can't be changed.
+     * True for the base list of its owner and currency. It is set by Vendure when it creates a
+     * Store's base list, or by a Seller when it creates its own, and can't be changed.
      */
     @Column({ default: false })
     isBase: boolean;

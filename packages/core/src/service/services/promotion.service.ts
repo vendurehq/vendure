@@ -45,7 +45,10 @@ import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderState } from '../helpers/order-state-machine/order-state';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import {
+    OwnerAccessChecker,
+    STORE_OR_SELLER_OWNED,
+} from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
@@ -150,7 +153,7 @@ export class PromotionService {
             ctx,
             input.owner,
             [Permission.CreatePromotion],
-            { neverGlobal: true },
+            STORE_OR_SELLER_OWNED,
         );
         const newPromotion = await this.translatableSaver.create({
             ctx,

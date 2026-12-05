@@ -745,6 +745,7 @@ export class ProductVariantService {
             },
         });
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        const productOwner = await this.getProductOwner(ctx, input.productId);
         // The shop's Listings in the active Store and the default one, before the Store values of the
         // input (Store-scoped custom fields, `enabledInChannel`) are written to them
         // TODO(v4-channels P11-2): the default Channel's Store gets a Listing as it gets the Product; the single-Store rule replaces the default Channel.
@@ -766,12 +767,25 @@ export class ProductVariantService {
                     createdVariant,
                 );
                 await this.assetService.updateEntityAssets(ctx, createdVariant, input);
-                await this.channelEnabledChecker.updateEnabledInChannel(
-                    ctx,
-                    ProductVariant,
-                    createdVariant.id,
-                    input,
-                );
+                if (productOwner.ownerSellerId != null) {
+                    // The shop never sells a variant of a Seller's Product (see ProductService.create())
+                    for (const storeId of unique([ctx.storeId, defaultChannel.id])) {
+                        await this.channelEnabledChecker.updateEnabledInChannel(
+                            ctx,
+                            ProductVariant,
+                            createdVariant.id,
+                            { enabledInChannel: input.enabledInChannel ?? false },
+                            storeId,
+                        );
+                    }
+                } else {
+                    await this.channelEnabledChecker.updateEnabledInChannel(
+                        ctx,
+                        ProductVariant,
+                        createdVariant.id,
+                        input,
+                    );
+                }
             },
             { created: true },
         );
@@ -798,7 +812,7 @@ export class ProductVariantService {
         // variant, so the user needs no permission in those Stores.
         // The owner Store also gets the price in its base list, and stock levels, so that it can
         // sell a variant which a global admin added: global lists don't price a Store's Product.
-        const { ownerStoreId } = await this.getProductOwner(ctx, input.productId);
+        const { ownerStoreId } = productOwner;
         const productStoreIds = unique([
             ...(await this.channelAssignmentService.getScopeIdsOfRows(ctx, Product, input.productId)),
             ...(ownerStoreId != null ? [ownerStoreId] : []),
@@ -1351,6 +1365,7 @@ export class ProductVariantService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
+        await this.channelEnabledChecker.assertNotSellerOwned(ctx, ProductVariant, input.productVariantIds);
         return this.assignVariantsToChannelUnchecked(ctx, input);
     }
 
@@ -1589,7 +1604,7 @@ export class ProductVariantService {
     ) {
         for (const variant of variants) {
             const status = statusOf(variant.id);
-            // TODO(v4-channels P6-1): the shop's own Listing only; a Seller's Listing gives its Seller.
+            // The shop's own Listing: ListingService publishes the events of Sellers' Listings
             await this.eventBus.publish(
                 new ListingEvent(
                     ctx,
