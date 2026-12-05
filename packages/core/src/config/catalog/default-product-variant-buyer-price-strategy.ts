@@ -15,7 +15,10 @@ import type {
     PriceListResolver,
 } from '../../service/helpers/price-list-resolver/price-list-resolver';
 import { priceScopeOf } from '../../service/helpers/price-list-resolver/price-scope';
-import { storePriceListCondition } from '../../service/helpers/price-list/store-price-lists';
+import {
+    sellerPriceListCondition,
+    storePriceListCondition,
+} from '../../service/helpers/price-list/store-price-lists';
 import type { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import type { BuyerTargetService } from '../../service/services/buyer-target.service';
 
@@ -159,7 +162,9 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
                     .andWhere('list.currencyCode = :currencyCode', { currencyCode: scope.currencyCode });
                 const rows = await (
                     scope.sellerId != null
-                        ? qb.andWhere('list.ownerSellerId = :sellerId', { sellerId: scope.sellerId })
+                        ? qb
+                              .setParameter('listSellerId', scope.sellerId)
+                              .andWhere(sellerPriceListCondition(qb, 'list', ':listSellerId'))
                         : qb.andWhere(storePriceListCondition(qb, 'list', scope.storeId))
                 ).getRawMany<BuyerTargetKey>();
                 return new Set(rows.map(row => targetKeyString(row)));

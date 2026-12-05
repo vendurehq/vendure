@@ -130,7 +130,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(23);
+        expect(codes.length).toBe(24);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -709,19 +709,36 @@ describe('checkTaxRateOverlaps', () => {
 });
 
 describe('checkPrices', () => {
-    // No variant has tiers, and every count of unpriced variants is the one for its currency
-    function connection(markets: Array<{ id: number; code: string }>, unpriced: Record<string, number>) {
+    // No variant has tiers, and every count of unpriced variants is the one for its currency. The
+    // Seller Listing query reads the rows of its currency.
+    function connection(
+        markets: Array<{ id: number; code: string }>,
+        unpriced: Record<string, number>,
+        sellerRows: Record<string, Array<{ sellerName: string; missing: string }>> = {},
+    ) {
         let currency = '';
+        let sellerQuery = false;
         const builder: any = new Proxy(
             {},
             {
                 get: (_target, prop) => {
-                    if (prop === 'getRawMany') return () => Promise.resolve([]);
+                    if (prop === 'getRawMany') {
+                        return () => Promise.resolve(sellerQuery ? (sellerRows[currency] ?? []) : []);
+                    }
                     if (prop === 'getCount') return () => Promise.resolve(unpriced[currency] ?? 0);
                     if (prop === 'getQuery') return () => '(subquery)';
                     if (prop === 'setParameters') {
                         return (parameters: { currencyCode?: string }) => {
                             currency = parameters.currencyCode ?? currency;
+                            return builder;
+                        };
+                    }
+                    if (prop === 'andWhere') {
+                        return (_sql: string, params?: { priceCurrencyCode?: string }) => {
+                            if (params?.priceCurrencyCode) {
+                                sellerQuery = true;
+                                currency = params.priceCurrencyCode;
+                            }
                             return builder;
                         };
                     }
@@ -758,6 +775,22 @@ describe('checkPrices', () => {
         expect(findings).toEqual([
             expect.objectContaining({ code: 'store.channel.no-market', severity: 'ERROR', channelId: 1 }),
         ]);
+    });
+
+    it("warns of each Seller's approved Listings without a price in a channel currency", async () => {
+        const findings = await checkPrices(
+            input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
+            connection([{ id: 1, code: 'main' }], {}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
+            {} as any,
+        );
+        expect(findings).toEqual([
+            expect.objectContaining({
+                code: 'store.channel.seller-listings-missing-prices',
+                severity: 'WARNING',
+                channelId: 1,
+            }),
+        ]);
+        expect(findings[0].message).toMatch(/^2 approved listing\(s\) of seller "Acme" .* in EUR/);
     });
 });
 
