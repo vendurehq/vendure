@@ -740,7 +740,9 @@ function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
 }
 
 function steppedAdjustments(
-    adjustments: Array<{ adjustmentSource: string; type: AdjustmentType; description: string; data?: any }>,
+    adjustments: Array<
+        Pick<PricedAdjustment, 'adjustmentSource' | 'type' | 'description' | 'data' | 'funder'>
+    >,
     net: number[],
     gross: number[],
 ): PricedAdjustment[] {
@@ -751,6 +753,7 @@ function steppedAdjustments(
         amount: net[i + 1] - net[i],
         amountWithTax: gross[i + 1] - gross[i],
         ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
     }));
 }
 

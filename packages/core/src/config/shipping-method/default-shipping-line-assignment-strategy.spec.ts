@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
+import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
+import { setConfig } from '../config-helpers';
 
 import { DefaultShippingLineAssignmentStrategy } from './default-shipping-line-assignment-strategy';
 
@@ -33,5 +35,39 @@ describe('DefaultShippingLineAssignmentStrategy', () => {
         const result = await strategy.assignShippingLineToOrderLines(ctx, shippingLine, order);
 
         expect(result).toEqual([]);
+    });
+
+    describe('with the lines of Sellers', () => {
+        beforeAll(async () => {
+            await setConfig({});
+        });
+        const shopLine = new OrderLine({ id: 'shop', sellerId: null });
+        const acmeLine = new OrderLine({ id: 'acme', sellerId: 7 });
+        const boltLine = new OrderLine({ id: 'bolt', sellerId: 8 });
+        const order = new Order({ lines: [shopLine, acmeLine, boltLine] });
+        const assign = (method: Partial<ShippingMethod>) =>
+            strategy.assignShippingLineToOrderLines(
+                ctx,
+                new ShippingLine({ shippingMethod: new ShippingMethod(method) }),
+                order,
+            );
+
+        it("assigns a Store's method the shop's own lines", async () => {
+            expect(await assign({ ownerStoreId: 1, ownerSellerId: null, availableToSellers: false })).toEqual(
+                [shopLine],
+            );
+        });
+
+        it("assigns a Store's method available to Sellers every line", async () => {
+            expect(await assign({ ownerStoreId: 1, ownerSellerId: null, availableToSellers: true })).toEqual([
+                shopLine,
+                acmeLine,
+                boltLine,
+            ]);
+        });
+
+        it("assigns a Seller's method that Seller's lines", async () => {
+            expect(await assign({ ownerStoreId: null, ownerSellerId: 7 })).toEqual([acmeLine]);
+        });
     });
 });

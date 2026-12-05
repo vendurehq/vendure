@@ -186,12 +186,11 @@ describe('Multi-vendor orders', () => {
 
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
+        // The Store's own methods ship only the shop's lines, and the Order has none. The plugin's
+        // methods are available to Sellers.
         expect(eligibleShippingMethods.map(m => m.code).sort()).toEqual([
             'alices-wares-shipping',
             'bobs-parts-shipping',
-            'express-shipping',
-            'express-shipping-taxed',
-            'standard-shipping',
         ]);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {

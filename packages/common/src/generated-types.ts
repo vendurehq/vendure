@@ -79,6 +79,11 @@ export type Adjustment = {
   amount: Scalars['Money']['output'];
   data?: Maybe<Scalars['JSON']['output']>;
   description: Scalars['String']['output'];
+  /**
+   * Who funds the discount: the Store or Seller which owns its Promotion. Null for an adjustment
+   * which is not a Promotion's, and for one recorded before 4.0. Since 4.0.0
+   */
+  funder?: Maybe<Owner>;
   type: AdjustmentType;
 };
 
@@ -1247,7 +1252,7 @@ export type CreatePromotionInput = {
   usageLimit?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type CreatePromotionResult = MissingConditionsError | Promotion;
+export type CreatePromotionResult = DuplicateCouponCodeError | MissingConditionsError | Promotion;
 
 export type CreateProvinceInput = {
   code: Scalars['String']['input'];
@@ -1294,7 +1299,7 @@ export type CreateSellerInput = {
 };
 
 export type CreateShippingMethodInput = {
-  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0 */
+  /** Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0 */
   availableToSellers?: InputMaybe<Scalars['Boolean']['input']>;
   calculator: ConfigurableOperationInput;
   checker: ConfigurableOperationInput;
@@ -1991,7 +1996,25 @@ export type Discount = PriceAdjustment & {
   amount: Scalars['Money']['output'];
   amountWithTax: Scalars['Money']['output'];
   description: Scalars['String']['output'];
+  /**
+   * Who funds the discount: the Store or Seller which owns its Promotion. A Store's Promotion
+   * funds its discounts on the Sellers' lines too. Null for a discount which is not a Promotion's,
+   * and for one recorded before 4.0. Since 4.0.0
+   */
+  funder?: Maybe<Owner>;
   type: AdjustmentType;
+};
+
+/**
+ * Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
+ * Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+ * in it. Codes which differ only in case are the same. Since 4.0.0
+ */
+export type DuplicateCouponCodeError = ErrorResult & {
+  __typename?: 'DuplicateCouponCodeError';
+  couponCode: Scalars['String']['output'];
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
 };
 
 export type DuplicateEntityError = ErrorResult & {
@@ -2053,6 +2076,7 @@ export enum ErrorCode {
   COUPON_CODE_INVALID_ERROR = 'COUPON_CODE_INVALID_ERROR',
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
   CREATE_FULFILLMENT_ERROR = 'CREATE_FULFILLMENT_ERROR',
+  DUPLICATE_COUPON_CODE_ERROR = 'DUPLICATE_COUPON_CODE_ERROR',
   DUPLICATE_ENTITY_ERROR = 'DUPLICATE_ENTITY_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
   EMPTY_ORDER_LINE_SELECTION_ERROR = 'EMPTY_ORDER_LINE_SELECTION_ERROR',
@@ -8122,7 +8146,10 @@ export type ShippingLine = {
 
 export type ShippingMethod = Node & {
   __typename?: 'ShippingMethod';
-  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0 */
+  /**
+   * Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+   * shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+   */
   availableToSellers: Scalars['Boolean']['output'];
   calculator: ConfigurableOperation;
   checker: ConfigurableOperation;
@@ -8143,7 +8170,10 @@ export type ShippingMethod = Node & {
 export type ShippingMethodFilterParameter = {
   _and?: InputMaybe<Array<ShippingMethodFilterParameter>>;
   _or?: InputMaybe<Array<ShippingMethodFilterParameter>>;
-  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0 */
+  /**
+   * Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+   * shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+   */
   availableToSellers?: InputMaybe<BooleanOperators>;
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
@@ -9122,7 +9152,7 @@ export type UpdatePromotionInput = {
   usageLimit?: InputMaybe<Scalars['Int']['input']>;
 };
 
-export type UpdatePromotionResult = MissingConditionsError | Promotion;
+export type UpdatePromotionResult = DuplicateCouponCodeError | MissingConditionsError | Promotion;
 
 export type UpdateProvinceInput = {
   code?: InputMaybe<Scalars['String']['input']>;
@@ -9171,7 +9201,7 @@ export type UpdateSellerInput = {
 };
 
 export type UpdateShippingMethodInput = {
-  /** Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0 */
+  /** Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0 */
   availableToSellers?: InputMaybe<Scalars['Boolean']['input']>;
   calculator?: InputMaybe<ConfigurableOperationInput>;
   checker?: InputMaybe<ConfigurableOperationInput>;
