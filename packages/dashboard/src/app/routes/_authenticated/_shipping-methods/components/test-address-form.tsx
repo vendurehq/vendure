@@ -150,7 +150,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                             control={form.control}
                             name="streetLine1"
                             label={<Trans>Street Address</Trans>}
-                            render={({ field }) => <Input {...field} placeholder="123 Main Street" />}
+                            render={({ field }) => <Input dir="auto" className="rtl:text-right" {...field} placeholder="123 Main Street" />}
                         />
 
                         <FormFieldWrapper
@@ -202,7 +202,7 @@ export function TestAddressForm({ onAddressChange }: Readonly<TestAddressFormPro
                                 name="phoneNumber"
                                 label={<Trans>Phone Number</Trans>}
                                 render={({ field }) => (
-                                    <Input
+                                    <Input type="tel" dir="ltr" className="text-left rtl:text-right"
                                         {...field}
                                         value={field.value || ''}
                                         placeholder="+1 (555) 123-4567"

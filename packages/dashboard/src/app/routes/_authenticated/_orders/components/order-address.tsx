@@ -56,7 +56,7 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
                     <>
                         <div className="flex items-center gap-1.5">
                             <Phone className="h-3 w-3 text-muted-foreground" />
-                            <span className="text-sm">{phoneNumber}</span>
+                            <bdi dir="ltr" className="text-sm">{phoneNumber}</bdi>
                         </div>
                     </>
                 )}
