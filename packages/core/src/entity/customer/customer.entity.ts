@@ -3,7 +3,7 @@ import { Column, Entity, Index, JoinColumn, JoinTable, ManyToMany, OneToMany, On
 import type { RequestContext } from '../../api/common/request-context';
 import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 
-import { ChannelAware, PoolScoped, SoftDeletable } from '../../common/types/common-types';
+import { PoolScoped, SoftDeletable } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Address } from '../address/address.entity';
 import { VendureEntity } from '../base/base.entity';
@@ -11,7 +11,6 @@ import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomCustomerFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
 import { Order } from '../order/order.entity';
@@ -34,10 +33,7 @@ import { User } from '../user/user.entity';
 @PoolScopedColumn({ index: false })
 @Entity()
 @Index('IDX_CUSTOMER_POOL_EMAIL', ['poolId', 'emailAddress'])
-export class Customer
-    extends VendureEntity
-    implements ChannelAware, PoolScoped, HasCustomFields, SoftDeletable
-{
+export class Customer extends VendureEntity implements PoolScoped, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<Customer>) {
         super(input);
     }
@@ -90,9 +86,9 @@ export class Customer
 
     /**
      * @description
-     * Returns the values of the Customer's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A Customer loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * Returns the values of the Customer's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not linked to that Store (see {@link CustomerStore}). A Customer loaded with a
+     * RequestContext already has the values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
@@ -103,9 +99,4 @@ export class Customer
     ): Promise<Partial<CustomCustomerFields> | undefined> {
         return readChannelCustomFields(ctx, Customer, this, options);
     }
-
-    @ManyToMany(type => Channel, channel => channel.customers)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
 }

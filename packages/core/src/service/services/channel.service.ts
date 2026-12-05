@@ -35,7 +35,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
-import { Customer } from '../../entity/customer/customer.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
@@ -1343,12 +1343,10 @@ export class ChannelService {
         if (store && idsAreEqual(store.poolId, newPoolId)) {
             return;
         }
-        // TODO(v4-channels P5-2): count the Customers linked to the Store instead of those of the Channel.
+        // The Store has the Channel's id
         const customerCount = await this.connection
-            .getRepository(ctx, Customer)
-            .createQueryBuilder('customer')
-            .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId })
-            .getCount();
+            .getRepository(ctx, CustomerStore)
+            .count({ where: { storeId: channelId } });
         const orderCount = await this.connection
             .getRepository(ctx, Order)
             .createQueryBuilder('order')

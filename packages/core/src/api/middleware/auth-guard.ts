@@ -14,7 +14,7 @@ import { Logger, LogLevel } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
-import { CustomerChannelAssignmentService } from '../../service/helpers/customer-channel-assignment/customer-channel-assignment.service';
+import { CustomerStoreLinkService } from '../../service/helpers/customer-store-link/customer-store-link.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { getActivePoolId } from '../../service/helpers/utils/pool-scope';
 import { ApiKeyService } from '../../service/services/api-key.service';
@@ -47,7 +47,7 @@ export class AuthGuard implements CanActivate {
         private configService: ConfigService,
         private requestContextService: RequestContextService,
         private sessionService: SessionService,
-        private customerChannelAssignmentService: CustomerChannelAssignmentService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private apiKeyService: ApiKeyService,
         private connection: TransactionalConnection,
     ) {}
@@ -152,7 +152,7 @@ export class AuthGuard implements CanActivate {
 
     /**
      * Sets the session's active Channel to the current request's Channel where they differ,
-     * assigning the active customer to that Channel first where appropriate. Returns the
+     * linking the active customer to the Channel's Store first where appropriate. Returns the
      * updated serialized session (whose user permissions reflect a fresh assignment), or
      * undefined if no update was needed.
      */
@@ -172,7 +172,7 @@ export class AuthGuard implements CanActivate {
             return;
         }
         if (requestContext.activeUserId) {
-            await this.customerChannelAssignmentService.tryAssignToActiveChannel(requestContext);
+            await this.customerStoreLinkService.tryLinkToActiveStore(requestContext);
         }
         // TODO(v4-channels P4-2): the session stores the whole active Channel; it will store the active Store and Market ids.
         return this.sessionService.setActiveChannel(session, requestContext.channel);

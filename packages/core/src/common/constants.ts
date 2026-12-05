@@ -88,6 +88,23 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         internal: false,
         scopes: GLOBAL_STORE_SELLER,
     }),
+    // A global assignment already sees every pool: these only widen a Store role
+    new PermissionDefinition({
+        name: 'ReadPoolCustomers',
+        description:
+            'Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store',
+        assignable: true,
+        internal: false,
+        scopes: GLOBAL_STORE,
+    }),
+    new PermissionDefinition({
+        name: 'UpdatePoolCustomers',
+        description:
+            'Grants permission to change the email address of a Customer who is also linked to another Store of the pool',
+        assignable: true,
+        internal: false,
+        scopes: GLOBAL_STORE,
+    }),
     new CrudPermissionDefinition('Catalog', {
         description: operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
         scopes: GLOBAL_STORE_SELLER,

@@ -2,7 +2,7 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import { DEFAULT_APIKEY_HEADER_KEY } from '@vendure/common/lib/shared-constants';
 import {
     ChannelService,
-    Customer,
+    CustomerStoreLinkService,
     DefaultCachePlugin,
     InMemorySessionCacheStrategy,
     mergeConfig,
@@ -285,9 +285,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 await revoke(victim.userId, adminReaderRoleId);
             });
 
-            // A Customer holds Authenticated on the Channels it is a member of. The first visit to
-            // a Channel assigns the Customer and re-serializes the cached session
-            // (SessionService.setActiveChannel); leaving the Channel evicts it.
+            // A Customer holds Authenticated on the Channels of the Stores it is linked to. The first
+            // visit to a Channel links the Customer and re-serializes the cached session
+            // (SessionService.setActiveChannel); unlinking evicts it.
             it('a customer gains Authenticated on a channel on their first visit', async () => {
                 const { customers } = await adminClient.query(getCustomerListDocument, {
                     options: { take: 1 },
@@ -300,19 +300,16 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 expect(me?.channels.map(c => c.token)).toContain(B_TOKEN);
             });
 
-            it('removing the customer from the channel is effective on the next request', async () => {
+            it('unlinking the customer from the store is effective on the next request', async () => {
                 const { customers } = await adminClient.query(getCustomerListDocument, {
                     options: { take: 1 },
                 });
                 const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
                 const channelService = server.app.get(ChannelService);
                 const channelB = await channelService.getChannelFromToken(B_TOKEN);
-                await channelService.removeFromChannels(
-                    ctx,
-                    Customer,
-                    customers.items[0].id.replace('T_', ''),
-                    [channelB.id],
-                );
+                await server.app
+                    .get(CustomerStoreLinkService)
+                    .unlinkFromStore(ctx, customers.items[0].id.replace('T_', ''), channelB.id);
 
                 // The eviction runs after the transaction commits, so allow it a moment
                 let denied = false;
