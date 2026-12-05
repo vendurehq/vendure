@@ -243,6 +243,7 @@
         "core.seller-base-price-list-missing",
         "core.seller-owned-cannot-be-assigned-to-channel",
         "core.seller-product-not-sold-by-shop",
+        "core.seller-tax-origin-market-repeated",
         "core.set-order-shipping-method-arguments-invalid",
         "core.settle-payment-error",
         "core.shipping-country-not-in-market",
