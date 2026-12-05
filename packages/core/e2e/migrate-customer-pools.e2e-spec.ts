@@ -14,6 +14,7 @@ import {
     assertCustomerPoolsMigrated,
     assertNoCustomersWithoutPoolToSynchronize,
 } from '@vendure/core/dist/migration-utils/v4_0_customer_pools';
+import { SplitStopPoint } from '@vendure/core/dist/migration-utils/v4_0_customer_pools_split';
 import { E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -275,6 +276,20 @@ describe('migrateCustomersToPools', () => {
                         channels: [{ id: id('app') }],
                     }),
                 ]);
+                // Two guests with the same email address and creation time, both on "web" and "app"
+                const twins = await ds.getRepository(Customer).save(
+                    [1, 2].map(
+                        n =>
+                            new Customer({
+                                emailAddress: 'twin@example.com',
+                                firstName: `Twin ${n}`,
+                                lastName: 'Guest',
+                                poolId: defaultPool.id,
+                                channels: [{ id: id('web') }, { id: id('app') }],
+                            }),
+                    ),
+                );
+                await ds.getRepository(Customer).update(twins[1].id, { createdAt: twins[0].createdAt });
             }
 
             async function updateAnn(token: string, customFields: Record<string, unknown>) {
@@ -338,26 +353,73 @@ describe('migrateCustomersToPools', () => {
                 return activeCustomer!.id.replace(/^T_/, '');
             }
 
+            const recordSplit = (_qr: unknown, split: CustomerSplit) => {
+                splits.push(split);
+                return Promise.resolve();
+            };
+
+            /** Runs the helper outside a transaction, and stops it the first time it reaches the point. */
+            async function runUntil(point: SplitStopPoint) {
+                const stopForTest = (reached: SplitStopPoint) => {
+                    if (reached === point) {
+                        throw new Error(`stopped at ${reached}`);
+                    }
+                };
+                await runner.withQueryRunner(qr =>
+                    expect(
+                        migrateCustomersToPools(qr, {
+                            poolForChannel,
+                            onCustomerSplit: recordSplit,
+                            stopForTest,
+                        } as Parameters<typeof migrateCustomersToPools>[1]),
+                    ).rejects.toThrow(`stopped at ${point}`),
+                );
+            }
+
+            async function countOf(table: string, column: string, value: unknown) {
+                const [{ n }] = await runner.ds.query(
+                    `SELECT COUNT(*) AS ${q('n')} FROM ${q(table)} WHERE ${q(column)} = ${p(1)}`,
+                    [value],
+                );
+                return Number(n);
+            }
+
+            async function annCopy() {
+                return (await customerRows()).find(
+                    r => r.emailAddress === 'ann@example.com' && r.pool === 'app',
+                );
+            }
+
+            // Ann is split first, so each stop below is in Ann's split
             it.skipIf(!resume)(
-                'a run which stops part-way leaves the original Customer without a pool',
+                'a stop after the User insert rolls the step back, leaving no orphan User',
                 async () => {
-                    // Ann is split first. The second split, Eve's, stops after Eve's copy is made.
-                    await runner.withQueryRunner(async qr => {
-                        await expect(
-                            migrateCustomersToPools(qr, {
-                                poolForChannel,
-                                onCustomerSplit: (_qr, split) => {
-                                    if (splits.length) {
-                                        return Promise.reject(new Error('stopped'));
-                                    }
-                                    splits.push(split);
-                                    return Promise.resolve();
-                                },
-                            }),
-                        ).rejects.toThrow('stopped');
-                    });
-                    expect(await poolsOf('ann@example.com')).toEqual(['app', 'web']);
-                    expect(await poolsOf('eve@example.com')).toEqual([null, 'web']);
+                    await runUntil('after-user-insert');
+                    expect(await poolsOf('ann@example.com')).toEqual(['app', null]);
+                    expect((await annCopy())!.userId).toBeNull();
+                    expect(await countOf('user', 'identifier', 'ann@example.com')).toBe(1);
+                    expect(
+                        await runner.ds.query(`SELECT * FROM ${q('v4_customer_pool_split')}`),
+                    ).toHaveLength(1);
+                },
+            );
+
+            it.skipIf(!resume)('a stop after the authentication methods rolls back their step', async () => {
+                await runUntil('after-auth-methods');
+                const copy = await annCopy();
+                expect(copy!.userId).not.toBeNull();
+                expect(await countOf('user', 'identifier', 'ann@example.com')).toBe(2);
+                expect(await countOf('authentication_method', 'userId', copy!.userId)).toBe(0);
+            });
+
+            it.skipIf(!resume)(
+                'a stop before the callback has moved the Orders, without calling it',
+                async () => {
+                    await runUntil('before-callback');
+                    expect(splits).toEqual([]);
+                    const copy = await annCopy();
+                    expect(await countOf('order', 'customerId', copy!.id)).toBe(1);
+                    expect(await countOf('authentication_method', 'userId', copy!.userId)).toBe(1);
                 },
             );
 
@@ -375,26 +437,23 @@ describe('migrateCustomersToPools', () => {
             it('splits the Customers whose Channels are in several pools', async () => {
                 result = await runner.migrateCustomersToPools({
                     poolForChannel,
-                    onCustomerSplit: (_qr, split) => {
-                        splits.push(split);
-                        return Promise.resolve();
-                    },
+                    onCustomerSplit: recordSplit,
                 });
+                // A stopped run leaves Ann's original without a pool, so this run splits Ann too. The
+                // Customers which are not split already have their pools after a stopped run.
+                expect(result.split).toBe(4);
+                expect(result.copiesCreated).toBe(4);
                 if (!resume) {
                     expect({ ...dryRun, dryRun: false }).toEqual(result);
-                    expect(result.split).toBe(2);
-                    expect(result.copiesCreated).toBe(2);
                     expect(result.withoutChannel).toBe(1);
-                    expect(result.customersByPool).toEqual({ default: 2, web: 3, app: 4 });
-                    expect(result.duplicateEmails).toEqual([
-                        { pool: 'app', emailAddress: 'carl@example.com', customerIds: expect.any(Array) },
+                    expect(result.customersByPool).toEqual({ default: 2, web: 5, app: 6 });
+                    expect(result.duplicateEmails.map(d => `${d.pool} ${d.emailAddress}`).sort()).toEqual([
+                        'app carl@example.com',
+                        'app twin@example.com',
+                        'web twin@example.com',
                     ]);
-                } else {
-                    // The second run completes Eve's split
-                    expect(result.split).toBe(1);
-                    expect(result.copiesCreated).toBe(1);
                 }
-                expect(await runner.ds.getRepository(Customer).count()).toBe(9);
+                expect(await runner.ds.getRepository(Customer).count()).toBe(13);
                 // Ann has one Order on each of "web" and "app", so the lower Channel id wins
                 expect(await poolsOf('ann@example.com')).toEqual(['app', 'web']);
                 // Eve placed an Order on the default Channel, which counts as a storefront
@@ -403,6 +462,24 @@ describe('migrateCustomersToPools', () => {
                 expect(await poolsOf('bea@example.com')).toEqual(['web']);
                 expect(await poolsOf('carl@example.com')).toEqual(['app']);
                 expect(await poolsOf('nobody@example.com')).toEqual(['default']);
+                // The helper drops its journal once every split is complete
+                expect(await runner.withQueryRunner(qr => qr.hasTable('v4_customer_pool_split'))).toBe(false);
+            });
+
+            it('gives each of two originals with the same email address and creation time a copy', async () => {
+                expect(await poolsOf('twin@example.com')).toEqual(['app', 'app', 'web', 'web']);
+                const twinRows = (await customerRows()).filter(r => r.emailAddress === 'twin@example.com');
+                const twinSplits = splits.filter(s =>
+                    twinRows.some(r => r.pool === 'web' && String(r.id) === s.originalCustomerId),
+                );
+                expect(twinSplits.length).toBe(2);
+                expect(new Set(twinSplits.map(s => s.copyCustomerId)).size).toBe(2);
+                expect(twinSplits.map(s => s.copyCustomerId).sort()).toEqual(
+                    twinRows
+                        .filter(r => r.pool === 'app')
+                        .map(r => String(r.id))
+                        .sort(),
+                );
             });
 
             it('creates the pools and moves each Store to the pool of its Channel', async () => {
@@ -440,7 +517,10 @@ describe('migrateCustomersToPools', () => {
                 });
                 expect(await ordersOf(copy.id)).toEqual(annSplit.movedOrderIds);
                 expect((await ordersOf(original.id)).length).toBe(1);
-                expect(splits.map(s => s.poolCode).sort()).toEqual(['app', 'web']);
+                // The callback runs once per copy, with every moved Order
+                expect(splits.map(s => s.poolCode).sort()).toEqual(['app', 'app', 'app', 'web']);
+                const eveSplit = splits.find(s => s.poolCode === 'web')!;
+                expect(eveSplit.movedOrderIds.length).toBe(1);
             });
 
             it('the same password signs in on each pool, as a Customer of its own', async () => {
@@ -536,18 +616,14 @@ describe('migrateCustomersToPools', () => {
 
             it('keeps a CustomerGroup in the pool of most members, and removes the others', async () => {
                 const bea = await customer('bea@example.com');
-                // After a stopped run, the report also lists Ann's original, whose copy is the member in
-                // the group's pool, so the report is checked for a single run only
-                if (!resume) {
-                    expect(result.customerGroupsSpanningPools).toEqual([
-                        {
-                            customerGroupId: expect.any(String),
-                            name: 'Newsletter',
-                            pool: 'app',
-                            removed: [{ customerId: String(bea.id), pool: 'web' }],
-                        },
-                    ]);
-                }
+                expect(result.customerGroupsSpanningPools).toEqual([
+                    {
+                        customerGroupId: expect.any(String),
+                        name: 'Newsletter',
+                        pool: 'app',
+                        removed: [{ customerId: String(bea.id), pool: 'web' }],
+                    },
+                ]);
                 expect(result.customerGroupsByPool).toEqual({ app: 1 });
                 const group = await runner.ds.getRepository(CustomerGroup).findOneOrFail({
                     where: { name: 'Newsletter' },

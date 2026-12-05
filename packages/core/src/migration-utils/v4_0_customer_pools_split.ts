@@ -1,6 +1,6 @@
 // The writes of migrateCustomersToPools(): raw SQL that works on every supported database, and the
 // copy of a Customer which a split creates.
-import { EntityMetadata, QueryRunner } from 'typeorm';
+import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { Address } from '../entity/address/address.entity';
 import { CustomerChannel } from '../entity/channel-assignment/channel-assignment.entities';
@@ -38,102 +38,235 @@ export function assertCanCopyRows(queryRunner: QueryRunner) {
 }
 
 /**
- * Copies a Customer into another pool: its User with the authentication methods (without pending
- * tokens), its Addresses, list relation custom fields, and the memberships of the CustomerGroups
- * for which `keepGroup` returns true.
- *
- * Each step can be repeated: a copy which a stopped run made in the pool is found and completed.
- * It is the Customer in the pool with the original's email address and creation time, which the
- * copy keeps.
+ * A point where a test can stop a split, to check that the next run completes it.
  *
  * @internal
  */
-export async function copyCustomer(
+export type SplitStopPoint = 'after-user-insert' | 'after-auth-methods' | 'before-callback';
+
+/** @internal */
+export type SplitStopForTest = (point: SplitStopPoint) => void;
+
+/**
+ * The steps of one copy, in order. Each step runs in a transaction together with its record in the
+ * journal, so a rerun continues with the next step.
+ *
+ * @internal
+ */
+export enum SplitStep {
+    Started = 0,
+    CustomerRow = 1,
+    UserRow = 2,
+    AuthenticationMethods = 3,
+    Addresses = 4,
+    CustomerGroups = 5,
+    Orders = 6,
+    Callback = 7,
+    ChannelMemberships = 8,
+}
+
+/** @internal */
+export type SplitJournalEntry = {
+    originalCustomerId: string;
+    poolId: string;
+    copyCustomerId: string | null;
+    copyUserId: string | null;
+    movedOrderIds: string[];
+    step: SplitStep;
+};
+
+const JOURNAL_TABLE = 'v4_customer_pool_split';
+
+/**
+ * The progress of each copy, in a scratch table which the helper creates for its splits and drops
+ * once every split is complete. A run which stopped part-way leaves it for the next run.
+ *
+ * @internal
+ */
+export class SplitJournal {
+    private readonly entries = new Map<string, SplitJournalEntry & { stored: boolean }>();
+
+    constructor(private readonly sql: Sql) {}
+
+    private get tableName() {
+        return `${this.sql.queryRunner.connection.options.entityPrefix ?? ''}${JOURNAL_TABLE}`;
+    }
+
+    exists(): Promise<boolean> {
+        return this.sql.queryRunner.hasTable(this.tableName);
+    }
+
+    async open() {
+        await this.sql.queryRunner.createTable(
+            new Table({
+                name: this.tableName,
+                columns: [
+                    { name: 'originalCustomerId', type: 'varchar', length: '255', isPrimary: true },
+                    { name: 'poolId', type: 'varchar', length: '255', isPrimary: true },
+                    { name: 'copyCustomerId', type: 'varchar', length: '255', isNullable: true },
+                    { name: 'copyUserId', type: 'varchar', length: '255', isNullable: true },
+                    { name: 'movedOrderIds', type: 'text', isNullable: true },
+                    { name: 'step', type: 'int' },
+                ],
+            }),
+            true,
+        );
+        const { sql } = this;
+        const rows: any[] = await sql.query(`SELECT * FROM ${sql.t(JOURNAL_TABLE)}`);
+        for (const row of rows) {
+            this.entries.set(`${row.originalCustomerId}:${row.poolId}`, {
+                originalCustomerId: String(row.originalCustomerId),
+                poolId: String(row.poolId),
+                copyCustomerId: row.copyCustomerId != null ? String(row.copyCustomerId) : null,
+                copyUserId: row.copyUserId != null ? String(row.copyUserId) : null,
+                movedOrderIds: row.movedOrderIds ? String(row.movedOrderIds).split(',') : [],
+                step: Number(row.step),
+                stored: true,
+            });
+        }
+    }
+
+    async drop() {
+        await this.sql.queryRunner.dropTable(this.tableName, true);
+    }
+
+    entry(originalCustomerId: string, poolId: string): SplitJournalEntry {
+        const key = `${originalCustomerId}:${poolId}`;
+        let entry = this.entries.get(key);
+        if (!entry) {
+            entry = {
+                originalCustomerId,
+                poolId,
+                copyCustomerId: null,
+                copyUserId: null,
+                movedOrderIds: [],
+                step: SplitStep.Started,
+                stored: false,
+            };
+            this.entries.set(key, entry);
+        }
+        return entry;
+    }
+
+    /**
+     * Runs the step unless the journal has it, and records it in the same transaction. If the step
+     * fails, its writes and the record are rolled back, and the run stops.
+     */
+    async step(entry: SplitJournalEntry, step: SplitStep, fn: () => Promise<void>) {
+        if (entry.step >= step) {
+            return;
+        }
+        const stored = this.entries.get(`${entry.originalCustomerId}:${entry.poolId}`);
+        if (!stored) {
+            throw new Error('A split journal entry must come from entry()');
+        }
+        await this.sql.atomically(async () => {
+            await fn();
+            entry.step = step;
+            await this.save(stored);
+        });
+    }
+
+    private async save(entry: SplitJournalEntry & { stored: boolean }) {
+        const { sql } = this;
+        const values = [
+            entry.copyCustomerId,
+            entry.copyUserId,
+            entry.movedOrderIds.join(','),
+            entry.step,
+            entry.originalCustomerId,
+            entry.poolId,
+        ];
+        if (entry.stored) {
+            await sql.query(
+                `UPDATE ${sql.t(JOURNAL_TABLE)} SET ${sql.c('copyCustomerId')} = ${sql.p(1)},
+                 ${sql.c('copyUserId')} = ${sql.p(2)}, ${sql.c('movedOrderIds')} = ${sql.p(3)},
+                 ${sql.c('step')} = ${sql.p(4)}
+                 WHERE ${sql.c('originalCustomerId')} = ${sql.p(5)} AND ${sql.c('poolId')} = ${sql.p(6)}`,
+                values,
+            );
+        } else {
+            await sql.query(
+                `INSERT INTO ${sql.t(JOURNAL_TABLE)} (${sql.c('copyCustomerId')}, ${sql.c('copyUserId')},
+                 ${sql.c('movedOrderIds')}, ${sql.c('step')}, ${sql.c('originalCustomerId')}, ${sql.c('poolId')})
+                 VALUES (${[1, 2, 3, 4, 5, 6].map(i => sql.p(i)).join(', ')})`,
+                values,
+            );
+            entry.stored = true;
+        }
+    }
+}
+
+/**
+ * Makes the copy of a Customer in another pool, one journaled step at a time: the Customer row
+ * with its list relation custom fields, the User, the authentication methods (without pending
+ * tokens), the Addresses, and the memberships of the CustomerGroups for which `keepGroup` returns
+ * true.
+ *
+ * @internal
+ */
+export async function copyCustomerSteps(
     sql: Sql,
-    customerId: string,
-    poolId: string,
+    journal: SplitJournal,
+    entry: SplitJournalEntry,
     keepGroup: (customerGroupId: string) => boolean,
-): Promise<{ customerId: string; userId: string | null }> {
+    stopForTest?: SplitStopForTest,
+) {
+    const customerId = entry.originalCustomerId;
     const [original] = await sql.query(
         `SELECT ${sql.c('userId')} FROM ${sql.t('customer')} WHERE ${sql.c('id')} = ${sql.p(1)}`,
         [customerId],
     );
-    const [existing] = await sql.query(
-        `SELECT c.${sql.c('id')}, c.${sql.c('userId')} FROM ${sql.t('customer')} c
-         INNER JOIN ${sql.t('customer')} o ON o.${sql.c('id')} = ${sql.p(1)}
-         WHERE c.${sql.c('poolId')} = ${sql.p(2)} AND c.${sql.c('id')} <> o.${sql.c('id')}
-           AND c.${sql.c('emailAddress')} = o.${sql.c('emailAddress')}
-           AND c.${sql.c('createdAt')} = o.${sql.c('createdAt')}
-         ORDER BY c.${sql.c('id')}`,
-        [customerId, poolId],
-    );
-    const copyId: string = existing
-        ? String(existing.id)
-        : await sql.copyRow('customer', customerId, { poolId, userId: null });
-    let copyUserId: string | null = existing?.userId != null ? String(existing.userId) : null;
-    if (original.userId != null && copyUserId == null) {
-        copyUserId = await sql.copyRow('user', original.userId, {});
-        await sql.updateById('customer', [copyId], 'userId', copyUserId);
+    await journal.step(entry, SplitStep.CustomerRow, async () => {
+        entry.copyCustomerId = await sql.copyRow('customer', customerId, {
+            poolId: entry.poolId,
+            userId: null,
+        });
+        await sql.copyListCustomFields(Customer, customerId, entry.copyCustomerId);
+    });
+    const copyId = entry.copyCustomerId;
+    if (copyId == null) {
+        throw new Error(`The copy of Customer ${customerId} was not recorded`);
     }
-    if (copyUserId != null) {
-        await sql.copyListCustomFields(User, original.userId, copyUserId);
-        const copyMethods = await sql.query(
-            `SELECT ${sql.c('id')} FROM ${sql.t('authentication_method')} WHERE ${sql.c('userId')} = ${sql.p(1)}`,
-            [copyUserId],
-        );
-        if (!copyMethods.length) {
-            const methods: Array<{ id: any }> = await sql.query(
-                `SELECT ${sql.c('id')} FROM ${sql.t('authentication_method')} WHERE ${sql.c('userId')} = ${sql.p(1)}`,
-                [original.userId],
-            );
-            for (const m of methods) {
-                // Pending tokens stay with the original: two Users holding the same token would make
-                // redeeming it depend on which row the database returns first.
-                await sql.copyRow('authentication_method', m.id, {
-                    userId: copyUserId,
-                    verificationToken: null,
-                    passwordResetToken: null,
-                    identifierChangeToken: null,
-                    pendingIdentifier: null,
-                });
-            }
+    await journal.step(entry, SplitStep.UserRow, async () => {
+        if (original.userId == null) {
+            return;
         }
-    }
-    await sql.copyListCustomFields(Customer, customerId, copyId);
-    const addressesOf = (id: string): Promise<Array<{ id: any }>> =>
-        sql.query(
-            `SELECT ${sql.c('id')} FROM ${sql.t('address')} WHERE ${sql.c('customerId')} = ${sql.p(1)}
-             ORDER BY ${sql.c('id')}`,
-            [id],
+        entry.copyUserId = await sql.copyRow('user', original.userId, {});
+        stopForTest?.('after-user-insert');
+        await sql.copyListCustomFields(User, original.userId, entry.copyUserId);
+        await sql.updateById('customer', [copyId], 'userId', entry.copyUserId);
+    });
+    await journal.step(entry, SplitStep.AuthenticationMethods, async () => {
+        if (entry.copyUserId != null) {
+            await sql.copyAuthenticationMethods(original.userId, entry.copyUserId);
+            stopForTest?.('after-auth-methods');
+        }
+    });
+    await journal.step(entry, SplitStep.Addresses, async () => {
+        const addresses: Array<{ id: any }> = await sql.query(
+            `SELECT ${sql.c('id')} FROM ${sql.t('address')} WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
+            [customerId],
         );
-    const addresses = await addressesOf(customerId);
-    // Addresses are copied in id order, so a stopped run's copies match the first ones
-    const copiedAddresses = await addressesOf(copyId);
-    for (const [i, a] of addresses.entries()) {
-        const copyAddressId = copiedAddresses[i]
-            ? String(copiedAddresses[i].id)
-            : await sql.copyRow('address', a.id, { customerId: copyId });
-        await sql.copyListCustomFields(Address, a.id, copyAddressId);
-    }
-    const groupsOf = async (id: string): Promise<string[]> =>
-        (
-            await sql.query(
-                `SELECT ${sql.c('customerGroupId')} FROM ${sql.t('customer_groups_customer_group')}
-                 WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
-                [id],
-            )
-        ).map((row: { customerGroupId: any }) => String(row.customerGroupId));
-    const copyGroups = new Set(await groupsOf(copyId));
-    for (const groupId of await groupsOf(customerId)) {
-        if (keepGroup(groupId) && !copyGroups.has(groupId)) {
+        for (const a of addresses) {
+            const copyAddressId = await sql.copyRow('address', a.id, { customerId: copyId });
+            await sql.copyListCustomFields(Address, a.id, copyAddressId);
+        }
+    });
+    await journal.step(entry, SplitStep.CustomerGroups, async () => {
+        const groups: Array<{ customerGroupId: any }> = await sql.query(
+            `SELECT ${sql.c('customerGroupId')} FROM ${sql.t('customer_groups_customer_group')}
+             WHERE ${sql.c('customerId')} = ${sql.p(1)}`,
+            [customerId],
+        );
+        for (const g of groups.filter(row => keepGroup(String(row.customerGroupId)))) {
             await sql.query(
                 `INSERT INTO ${sql.t('customer_groups_customer_group')} (${sql.c('customerId')}, ${sql.c('customerGroupId')})
                  VALUES (${sql.p(1)}, ${sql.p(2)})`,
-                [copyId, groupId],
+                [copyId, g.customerGroupId],
             );
         }
-    }
-    return { customerId: copyId, userId: copyUserId };
+    });
 }
 
 /**
@@ -171,6 +304,74 @@ export class Sql {
 
     query(query: string, parameters?: any[]): Promise<any> {
         return this.queryRunner.query(query, parameters);
+    }
+
+    /**
+     * Runs `fn` in a transaction of its own where the database could otherwise commit part of it.
+     * Inside a transaction on PostgreSQL or SQLite, the whole migration is one transaction already.
+     * On MySQL and MariaDB the DDL of the migration has committed it (the helper creates its
+     * journal table first), so each call is its own transaction.
+     */
+    async atomically(fn: () => Promise<void>) {
+        const { queryRunner } = this;
+        if (!queryRunner.isTransactionActive) {
+            await queryRunner.startTransaction();
+            try {
+                await fn();
+                await queryRunner.commitTransaction();
+            } catch (e) {
+                await queryRunner.rollbackTransaction();
+                throw e;
+            }
+        } else if (this.isMysql) {
+            await this.query('START TRANSACTION');
+            try {
+                await fn();
+                await this.query('COMMIT');
+            } catch (e) {
+                await this.query('ROLLBACK');
+                throw e;
+            }
+        } else {
+            await fn();
+        }
+    }
+
+    /**
+     * Copies the authentication methods of a User to another User in one statement, without the
+     * pending tokens, and leaves out the methods the target already has (same type, strategy and
+     * external identifier).
+     */
+    async copyAuthenticationMethods(fromUserId: any, toUserId: any) {
+        const prefix = this.queryRunner.connection.options.entityPrefix ?? '';
+        const table = await this.queryRunner.getTable(`${prefix}authentication_method`);
+        const names = (table?.columns ?? []).map(col => col.name).filter(name => name !== 'id');
+        // Pending tokens stay with the original: two Users holding the same token would make
+        // redeeming it depend on which row the database returns first.
+        const cleared = [
+            'verificationToken',
+            'passwordResetToken',
+            'identifierChangeToken',
+            'pendingIdentifier',
+        ];
+        const values = names.map(name =>
+            name === 'userId' ? this.p(1) : cleared.includes(name) ? 'NULL' : `s.${this.c(name)}`,
+        );
+        const same = ['type', 'strategy', 'externalIdentifier']
+            .filter(name => names.includes(name))
+            .map(
+                name =>
+                    `(x.${this.c(name)} = s.${this.c(name)} OR (x.${this.c(name)} IS NULL AND s.${this.c(name)} IS NULL))`,
+            )
+            .join(' AND ');
+        const t = this.t('authentication_method');
+        await this.query(
+            `INSERT INTO ${t} (${names.map(name => this.c(name)).join(', ')})
+             SELECT ${values.join(', ')} FROM ${t} s
+             WHERE s.${this.c('userId')} = ${this.p(2)}
+               AND NOT EXISTS (SELECT 1 FROM ${t} x WHERE x.${this.c('userId')} = ${this.p(3)} AND ${same})`,
+            [toUserId, fromUserId, toUserId],
+        );
     }
 
     /** Sets a column of the rows with the given ids, 500 at a time. */

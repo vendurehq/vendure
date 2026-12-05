@@ -17,7 +17,14 @@ import {
     planMigration,
     PlannedSplit,
 } from './v4_0_customer_pools_plan';
-import { assertCanCopyRows, copyCustomer, Sql } from './v4_0_customer_pools_split';
+import {
+    assertCanCopyRows,
+    copyCustomerSteps,
+    SplitJournal,
+    SplitStep,
+    SplitStopForTest,
+    Sql,
+} from './v4_0_customer_pools_split';
 
 // The v4 upgrade of the customer accounts: v4 puts every Customer and CustomerGroup (and any other
 // pool-scoped entity) on a CustomerPool, with a NOT NULL poolId. The generated migration adds the
@@ -95,8 +102,8 @@ export interface CustomerPoolsMigrationOptions {
      * Called for each copy created by a split, inside the migration's transaction. Use it to copy
      * or move data that plugins keep for the Customer or User, such as wishlists, loyalty
      * accounts or payment provider customer ids. The helper only copies core data. It is called
-     * after the Orders have moved to the copy, and before the Channel memberships do. If a run
-     * stops part-way, the next run calls it again for the same copy, so it must not copy twice.
+     * once per copy, after the Orders have moved to the copy and before the Channel memberships
+     * do, in one transaction with the helper's record of the call.
      */
     onCustomerSplit?: (queryRunner: QueryRunner, split: CustomerSplit) => Promise<void>;
 }
@@ -254,12 +261,12 @@ export async function withMissingPoolColumnsNullable<T>(
  * Run it with `dryRun: true` first to see what it will do. Call it after
  * {@link migrateChannelsToStores}, which creates the Stores and the default pool. It can be run
  * again with the same options: it only handles rows without a pool, and leaves columns which are
- * already NOT NULL alone. A run which stopped part-way, for example on MySQL or MariaDB, where the
- * DDL of the migration commits its transaction, is completed by the next one: a split Customer
- * gets its pool only after its copies are complete, and a rerun finds the copy it already made in
- * a pool (by email address and creation time) and continues it. On SQLite each table is rebuilt once. Sessions cached before the
- * migration are treated as logged out on a Store of another pool until they expire from the
- * session cache (`sessionCacheTTL`).
+ * already NOT NULL alone. On MySQL and MariaDB the DDL of the migration commits its transaction,
+ * so a run which stops part-way keeps what it wrote. The helper records the progress of each split
+ * in a scratch table, `v4_customer_pool_split`, one step at a time, and the next run continues each
+ * split from its recorded step. It drops the table once every split is complete. On SQLite each
+ * table is rebuilt once. Sessions cached before the migration are treated as logged out on a
+ * Store of another pool until they expire from the session cache (`sessionCacheTTL`).
  *
  * @example
  * ```ts
@@ -458,8 +465,14 @@ async function applyPlan(
     }
     // Copies take the group memberships of the original, so they are made before the groups lose
     // the members of other pools.
-    for (const split of plan.splits) {
-        await applySplit(sql, split, plan, pools, poolIds, options, queryRunner);
+    const journal = new SplitJournal(sql);
+    if (plan.splits.length || (await journal.exists())) {
+        await journal.open();
+        for (const split of plan.splits) {
+            await applySplit(sql, journal, split, plan, pools, poolIds, options, queryRunner);
+        }
+        // Every split is complete
+        await journal.drop();
     }
     // The members of other pools leave a group before it gets its pool, so that a rerun after a
     // stop in between still removes them.
@@ -477,16 +490,20 @@ async function applyPlan(
     }
 }
 
+/** A test passes this option to stop a split part-way. */
+function stopForTest(options: CustomerPoolsMigrationOptions): SplitStopForTest | undefined {
+    return (options as { stopForTest?: SplitStopForTest }).stopForTest;
+}
+
 /**
- * Splits one Customer. Each step can be repeated, and the steps run in an order which a rerun
- * plans the same way, so that a split which stopped part-way is completed by the next run, where
- * no transaction undoes it (on MySQL and MariaDB the DDL of the migration commits it). For each
- * copy: the copy is made or found, the Orders of its pool are moved, onCustomerSplit is called,
- * and the Channel memberships are moved last, since they decide the pools of a rerun. The
- * original gets its pool after all copies.
+ * Splits one Customer. Each copy is made in steps which the journal records, each step in one
+ * transaction with its record, so a run which stopped part-way is continued by the next run from
+ * the recorded step of that exact copy. The Channel memberships move last, since they decide the
+ * pools of a rerun, and the original gets its pool after all copies.
  */
 async function applySplit(
     sql: Sql,
+    journal: SplitJournal,
     split: PlannedSplit,
     plan: MigrationPlan,
     pools: ChannelPools,
@@ -500,42 +517,54 @@ async function applySplit(
     );
     for (const other of split.others) {
         const poolId = await poolIds.get(other.pool);
-        const copy = await copyCustomer(
+        const entry = journal.entry(split.customerId, poolId);
+        await copyCustomerSteps(
             sql,
-            split.customerId,
-            poolId,
+            journal,
+            entry,
             groupId => plan.groupPool.get(groupId) === other.pool,
+            stopForTest(options),
         );
-        for (const orderId of other.orderIds) {
-            await sql.updateById('order', [orderId], 'customerId', copy.customerId);
-            // A session of the original User must not keep driving an Order of the copy.
-            await sql.query(
-                `UPDATE ${sql.t('session')} SET ${sql.c('activeOrderId')} = NULL
-                 WHERE ${sql.c('activeOrderId')} = ${sql.p(1)}`,
-                [orderId],
-            );
+        const copyId = entry.copyCustomerId;
+        if (copyId == null) {
+            throw new Error(`The copy of Customer ${split.customerId} was not recorded`);
         }
-        await options.onCustomerSplit?.(queryRunner, {
-            originalCustomerId: split.customerId,
-            copyCustomerId: copy.customerId,
-            originalUserId: original?.userId != null ? String(original.userId) : null,
-            copyUserId: copy.userId,
-            poolId,
-            poolCode: other.pool,
-            movedOrderIds: other.orderIds,
+        await journal.step(entry, SplitStep.Orders, async () => {
+            entry.movedOrderIds = other.orderIds;
+            for (const orderId of other.orderIds) {
+                await sql.updateById('order', [orderId], 'customerId', copyId);
+                // A session of the original User must not keep driving an Order of the copy.
+                await sql.query(
+                    `UPDATE ${sql.t('session')} SET ${sql.c('activeOrderId')} = NULL
+                     WHERE ${sql.c('activeOrderId')} = ${sql.p(1)}`,
+                    [orderId],
+                );
+            }
         });
-        if (pools.defaultChannelId) {
-            // Every Customer stays visible on the default Channel in the Admin API. The copy gets the
-            // original's default Channel values.
-            await sql.copyMembership(split.customerId, copy.customerId, pools.defaultChannelId, {
-                move: false,
+        await journal.step(entry, SplitStep.Callback, async () => {
+            stopForTest(options)?.('before-callback');
+            await options.onCustomerSplit?.(queryRunner, {
+                originalCustomerId: split.customerId,
+                copyCustomerId: copyId,
+                originalUserId: original?.userId != null ? String(original.userId) : null,
+                copyUserId: entry.copyUserId,
+                poolId,
+                poolCode: other.pool,
+                movedOrderIds: entry.movedOrderIds,
             });
-        }
-        // A membership row holds the Customer's Store-scoped custom field values in that Channel,
-        // so memberships are copied as whole rows rather than re-pointed.
-        for (const channelId of other.channelIds) {
-            await sql.copyMembership(split.customerId, copy.customerId, channelId, { move: true });
-        }
+        });
+        await journal.step(entry, SplitStep.ChannelMemberships, async () => {
+            if (pools.defaultChannelId) {
+                // Every Customer stays visible on the default Channel in the Admin API. The copy gets
+                // the original's default Channel values.
+                await sql.copyMembership(split.customerId, copyId, pools.defaultChannelId, { move: false });
+            }
+            // A membership row holds the Customer's Store-scoped custom field values in that
+            // Channel, so memberships are copied as whole rows rather than re-pointed.
+            for (const channelId of other.channelIds) {
+                await sql.copyMembership(split.customerId, copyId, channelId, { move: true });
+            }
+        });
     }
     await sql.updateById('customer', [split.customerId], 'poolId', await poolIds.get(split.primary));
 }
