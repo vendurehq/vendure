@@ -17,6 +17,7 @@ import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
 import {
+    PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
     PriceListResolver,
@@ -84,7 +85,38 @@ export class ProductPriceApplicator {
         ctx: RequestContext,
         order?: Order,
     ): Promise<ProductVariant> {
-        const catalogPrice = await this.getCatalogPrice(ctx, variant);
+        const offers = await this.getCatalogOffers(ctx, variant);
+        return this.applyResolvedPriceAndTax(variant, ctx, offers?.shop, order);
+    }
+
+    /**
+     * @description
+     * Returns a copy of the variant with the price and tax of an offer in the Store of the context
+     * applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+     * comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
+     * is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
+     * no price. The offers are read from those which the given variant carries, so the variants of a
+     * page need no other query. The variant must have its `taxCategory` joined.
+     *
+     * @since 4.0.0
+     */
+    async copyWithOfferPrice(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+        order?: Order,
+    ): Promise<ProductVariant> {
+        const offers = await this.getCatalogOffers(ctx, variant);
+        const catalogPrice = sellerId == null ? offers?.shop : offers?.sellers.get(String(sellerId))?.price;
+        return this.applyResolvedPriceAndTax(new ProductVariant(variant), ctx, catalogPrice, order);
+    }
+
+    private async applyResolvedPriceAndTax(
+        variant: ProductVariant,
+        ctx: RequestContext,
+        catalogPrice: PriceListResolvedPrice | undefined,
+        order?: Order,
+    ): Promise<ProductVariant> {
         const { activeTaxZone, taxRate } = await this.getTaxContext(ctx, variant, order);
         variant.taxRateApplied = taxRate;
         if (catalogPrice) {
@@ -134,7 +166,32 @@ export class ProductPriceApplicator {
      * @since 4.0.0
      */
     async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
-        await Promise.all(variants.map(variant => this.getCatalogPrice(ctx, variant)));
+        await Promise.all(variants.map(variant => this.getCatalogOffers(ctx, variant)));
+    }
+
+    /**
+     * @description
+     * The catalog prices of the offers of the variant in the scope of `ctx`: the shop's, and those of
+     * the Sellers with an `APPROVED` Listing of it in the Store. `undefined` when `ctx` has no Store
+     * or no Market. They are loaded with the shop's prices, in the same query when no Seller has a
+     * Listing of the variants priced in the same tick.
+     *
+     * @since 4.0.0
+     */
+    async getCatalogOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+    ): Promise<PriceListCatalogOffers | undefined> {
+        const scope = priceScopeOf(ctx);
+        if (!scope) {
+            return undefined;
+        }
+        const key = catalogPriceScopeKey(scope);
+        const carried = carriedCatalogPrices(variant);
+        if (!carried.has(key)) {
+            carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
+        }
+        return carried.get(key) ?? undefined;
     }
 
     private async calculate(
@@ -193,26 +250,6 @@ export class ProductPriceApplicator {
     }
 
     /**
-     * The catalog price of the variant in the scope of `ctx`: the one the variant object carries,
-     * or else resolved through the loader of the scope, and then carried.
-     */
-    private async getCatalogPrice(
-        ctx: RequestContext,
-        variant: ProductVariant,
-    ): Promise<PriceListResolvedPrice | undefined> {
-        const scope = priceScopeOf(ctx);
-        if (!scope) {
-            return undefined;
-        }
-        const key = catalogPriceScopeKey(scope);
-        const carried = carriedCatalogPrices(variant);
-        if (!carried.has(key)) {
-            carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
-        }
-        return carried.get(key) ?? undefined;
-    }
-
-    /**
      * One loader per RequestContext and scope. The search indexer switches the Channel, and with it
      * the Store, Market and currency, of a single RequestContext, so the scope is part of the key,
      * and captured here rather than read from the context when the batch runs. `cache: false`
@@ -223,19 +260,19 @@ export class ProductPriceApplicator {
         ctx: RequestContext,
         scope: PriceListResolutionScope,
         key: string,
-    ): DataLoader<ID, PriceListResolvedPrice | undefined> {
+    ): DataLoader<ID, PriceListCatalogOffers | undefined> {
         return this.requestCache.get(
             ctx,
             `ProductPriceApplicator.catalogPrices.${key}`,
             () =>
-                new DataLoader<ID, PriceListResolvedPrice | undefined>(
+                new DataLoader<ID, PriceListCatalogOffers | undefined>(
                     async variantIds => {
-                        const prices = await this.priceListResolver.resolveCatalogPrices(
+                        const offers = await this.priceListResolver.resolveCatalogOffers(
                             ctx,
                             variantIds as ID[],
                             scope,
                         );
-                        return variantIds.map(id => prices.get(String(id)));
+                        return variantIds.map(id => offers.get(String(id)));
                     },
                     { cache: false },
                 ),
