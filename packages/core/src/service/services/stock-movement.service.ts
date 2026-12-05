@@ -9,7 +9,6 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { ForbiddenError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { LocationWithQuantity } from '../../config/catalog/stock-location-strategy';
@@ -219,9 +218,7 @@ export class StockMovementService {
             loadEagerRelations: false,
         });
         const permissions = [Permission.UpdateStockLocation];
-        if (!(await this.ownerAccessChecker.canEditOrUnmigrated(ctx, location, permissions))) {
-            throw new ForbiddenError();
-        }
+        await this.ownerAccessChecker.assertCanEditOrUnmigrated(ctx, location, permissions);
     }
 
     /**

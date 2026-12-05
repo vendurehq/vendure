@@ -25,8 +25,9 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P3-1:** currency, languages and tax settings move to Market, and the Market is resolved per request.
 - **P3-2:** orders record their Market and SalesChannel and are priced from the order's Market.
 - **P3-3:** Zones and TaxRates get owners, TaxCategory becomes global, and `TaxZoneStrategy` takes the Market instead of the Channel.
-- **P3-6:** stock locations are resolved from owner, Store, Market and SalesChannel, and the stock settings move to Store.
+- **P3-6:** stock locations are resolved from owner, Store and Market, and the stock settings move to Store.
 - **P3-7:** payment methods are Store-owned, with an optional Market restriction.
+- **P3-S:** a SalesChannel narrows the stock locations further, and the store check checks that too.
 - **P4-1:** role owners and role assignment scopes become global, Store or Seller.
 - **P4-2:** permissions are resolved per scope in the resolver, the session cache and the RequestContext.
 - **P4-6:** API keys are scoped by their role assignments.
