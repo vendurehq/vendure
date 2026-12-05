@@ -216,6 +216,16 @@ A StockLocation is owned by one Store and can be assigned to others. The locatio
 - **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
 - **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
 
+## Payment methods are Store-owned
+
+A PaymentMethod belongs to one Store, and only that Store offers it.
+
+- **Assigning a method to another Channel no longer offers it there.** The assign and remove mutations are deprecated. Create a method in each Store which needs one.
+- **A method can be restricted to Markets** with `marketIds`. The restriction applies to listing, eligibility and `addPaymentToOrder`, not to settling, cancelling or refunding a payment. A Market which a method is restricted to can't be deleted.
+- **Deleting a method removes it entirely** and needs edit access in its owner Store. Pass `force` if other Channels use it.
+- **`migratePaymentMethodOwners()` gives existing methods an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. A method used by several Channels belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. Every other Store gets a copy with the same code, handler, checker, translations and custom fields, and the Channel's assignment moves to the copy. Many-to-many custom field relations, and relations of custom entities to the original, are not copied. The result lists the copies: check them.
+- **Until a method has an owner** it is offered wherever it is assigned, only a global admin can update or delete it, and a startup warning names it.
+
 ## Plugin entities scoped to Stores
 
 `ChannelAware` is deprecated. v4 gives a plugin entity one of these shapes instead, by what it is:

@@ -358,9 +358,7 @@ export class StockLocationService {
      * which is assigned to a Store can be seen there, but only its owner edits it.
      */
     private async assertCanEdit(ctx: RequestContext, stockLocation: StockLocation, permission: Permission) {
-        if (!(await this.ownerAccessChecker.canEditOrUnmigrated(ctx, stockLocation, [permission]))) {
-            throw new ForbiddenError();
-        }
+        await this.ownerAccessChecker.assertCanEditOrUnmigrated(ctx, stockLocation, [permission]);
     }
 
     private getAllStockLocations(ctx: RequestContext) {

@@ -68,7 +68,7 @@ describe('StockMovementService.adjustProductVariantStock', () => {
             eventBus,
             stockLocationService,
             {} as any,
-            { canEditOrUnmigrated: () => Promise.resolve(true) } as any,
+            { assertCanEditOrUnmigrated: () => Promise.resolve() } as any,
         );
     }
 
