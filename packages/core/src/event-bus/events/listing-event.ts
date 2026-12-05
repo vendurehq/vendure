@@ -25,7 +25,8 @@ export interface ListingStatusChange {
  * @description
  * This event is fired when the {@link Listing} of a {@link ProductVariant} in a {@link Store} is
  * written: when the variant is created, assigned to the Store or removed from it, or when its
- * `enabledInChannel` changes. `seller` is the Seller of the Listing, or `null` for the shop's own.
+ * `enabledInChannel` changes, and when a Seller's Listing is created or its status is set
+ * (`ListingService`). `seller` is the Seller of the Listing, or `null` for the shop's own.
  * `status` gives the Listing's status before and after the change (see
  * {@link ListingStatusChange}). It is fired for every variant in the request, also when nothing
  * changes.
