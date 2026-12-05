@@ -13,11 +13,13 @@ import {
 import {
     assertCustomerPoolsMigrated,
     assertNoCustomersWithoutPoolToSynchronize,
+    runCustomerPoolsMigration,
 } from '@vendure/core/dist/migration-utils/v4_0_customer_pools';
 import { SplitStopPoint } from '@vendure/core/dist/migration-utils/v4_0_customer_pools_split';
 import { E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -182,7 +184,7 @@ describe('migrateCustomersToPools', () => {
             let runner: CustomerPoolsMigrationRunner;
             let dryRun: CustomerPoolsMigrationResult;
             let result: CustomerPoolsMigrationResult;
-            const splits: CustomerSplit[] = [];
+            let splits: CustomerSplit[] = [];
             const id = (code: string) => loaded.channels[code].id.replace(/^T_/, '');
             const profile = { nickname: 'Annie', score: 7 };
             const badges = [{ label: 'early' }, { label: 'loyal "fan"' }];
@@ -193,6 +195,15 @@ describe('migrateCustomersToPools', () => {
                 await buildSplitData();
                 await runner.toV3Shape();
                 await runner.runSchemaMigration();
+                // onCustomerSplit records each call here, in the transaction of its step
+                await runner.withQueryRunner(qr =>
+                    qr.createTable(
+                        new Table({
+                            name: 'split_callback_log',
+                            columns: [{ name: 'copyCustomerId', type: 'varchar', length: '255' }],
+                        }),
+                    ),
+                );
             }, TEST_SETUP_TIMEOUT_MS);
 
             afterAll(async () => {
@@ -353,27 +364,35 @@ describe('migrateCustomersToPools', () => {
                 return activeCustomer!.id.replace(/^T_/, '');
             }
 
-            const recordSplit = (_qr: unknown, split: CustomerSplit) => {
-                splits.push(split);
-                return Promise.resolve();
+            /** Each call, by the id of the copy. The log table shows how often it was called. */
+            const recordSplit = async (qr: QueryRunner, split: CustomerSplit) => {
+                splits = [...splits.filter(other => other.copyCustomerId !== split.copyCustomerId), split];
+                await qr.query(
+                    `INSERT INTO ${q('split_callback_log')} (${q('copyCustomerId')}) VALUES (${p(1)})`,
+                    [split.copyCustomerId],
+                );
             };
 
-            /** Runs the helper outside a transaction, and stops it the first time it reaches the point. */
-            async function runUntil(point: SplitStopPoint) {
+            /**
+             * Runs the helper and stops it the first time it reaches the point: outside a transaction,
+             * or inside a migration's transaction (which MySQL and MariaDB commit at the DDL, so each
+             * step there has a transaction of its own).
+             */
+            async function runUntil(point: SplitStopPoint, { inMigration = false } = {}) {
                 const stopForTest = (reached: SplitStopPoint) => {
                     if (reached === point) {
                         throw new Error(`stopped at ${reached}`);
                     }
                 };
-                await runner.withQueryRunner(qr =>
-                    expect(
-                        migrateCustomersToPools(qr, {
-                            poolForChannel,
-                            onCustomerSplit: recordSplit,
-                            stopForTest,
-                        } as Parameters<typeof migrateCustomersToPools>[1]),
-                    ).rejects.toThrow(`stopped at ${point}`),
-                );
+                const run = (qr: QueryRunner) =>
+                    runCustomerPoolsMigration(
+                        qr,
+                        { poolForChannel, onCustomerSplit: recordSplit },
+                        stopForTest,
+                    );
+                await expect(
+                    inMigration ? runner.runInMigration(run) : runner.withQueryRunner(run),
+                ).rejects.toThrow(`stopped at ${point}`);
             }
 
             async function countOf(table: string, column: string, value: unknown) {
@@ -404,6 +423,20 @@ describe('migrateCustomersToPools', () => {
                 },
             );
 
+            it.skipIf(!resume)('refuses to continue a stopped run with other pools', async () => {
+                const storePools = async () =>
+                    (await runner.ds.getRepository(Store).find({ relations: { pool: true } }))
+                        .map(store => `${store.id} ${store.pool.code}`)
+                        .sort();
+                const before = await storePools();
+                await runner.withQueryRunner(qr =>
+                    expect(migrateCustomersToPools(qr, { poolForChannel: () => 'everyone' })).rejects.toThrow(
+                        'with the same poolForChannel',
+                    ),
+                );
+                expect(await storePools()).toEqual(before);
+            });
+
             it.skipIf(!resume)('a stop after the authentication methods rolls back their step', async () => {
                 await runUntil('after-auth-methods');
                 const copy = await annCopy();
@@ -420,6 +453,15 @@ describe('migrateCustomersToPools', () => {
                     const copy = await annCopy();
                     expect(await countOf('order', 'customerId', copy!.id)).toBe(1);
                     expect(await countOf('authentication_method', 'userId', copy!.userId)).toBe(1);
+                },
+            );
+
+            it.skipIf(!resume)(
+                'a stop inside a migration, after the callback, does not call the callback again',
+                async () => {
+                    await runUntil('in-channel-memberships', { inMigration: true });
+                    // On MySQL and MariaDB the callback's step has committed. Elsewhere the migration
+                    // rolled back as a whole, the callback's write included.
                 },
             );
 
@@ -518,6 +560,12 @@ describe('migrateCustomersToPools', () => {
                 expect(await ordersOf(copy.id)).toEqual(annSplit.movedOrderIds);
                 expect((await ordersOf(original.id)).length).toBe(1);
                 // The callback runs once per copy, with every moved Order
+                const log: Array<{ copyCustomerId: string }> = await runner.ds.query(
+                    `SELECT ${q('copyCustomerId')} FROM ${q('split_callback_log')}`,
+                );
+                expect(log.map(row => String(row.copyCustomerId)).sort()).toEqual(
+                    splits.map(split => split.copyCustomerId).sort(),
+                );
                 expect(splits.map(s => s.poolCode).sort()).toEqual(['app', 'app', 'app', 'web']);
                 const eveSplit = splits.find(s => s.poolCode === 'web')!;
                 expect(eveSplit.movedOrderIds.length).toBe(1);

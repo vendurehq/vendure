@@ -83,6 +83,24 @@ export class CustomerPoolsMigrationRunner {
         return source;
     }
 
+    /** Runs `fn` in a migration, in the migration's transaction, and returns its result. */
+    async runInMigration<T>(fn: (qr: QueryRunner) => Promise<T>): Promise<T> {
+        const results: T[] = [];
+        await this.runMigrations([
+            {
+                name: `CustomerPoolsStep${Date.now()}${this.migrationCount++}`,
+                async up(qr: QueryRunner) {
+                    results.push(await fn(qr));
+                },
+                async down() {
+                    // Not needed
+                },
+            },
+        ]);
+        this.loaded.server.app.get(ChannelService).clearStoreCaches();
+        return results[0];
+    }
+
     /** Runs migrateCustomersToPools() in a migration, as the guide shows, and returns its result. */
     async migrateCustomersToPools(
         options?: CustomerPoolsMigrationOptions,

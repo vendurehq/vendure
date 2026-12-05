@@ -99,11 +99,13 @@ export interface CustomerPoolsMigrationOptions {
     dryRun?: boolean;
     /**
      * @description
-     * Called for each copy created by a split, inside the migration's transaction. Use it to copy
+     * Called for each copy created by a split. Use it to copy
      * or move data that plugins keep for the Customer or User, such as wishlists, loyalty
      * accounts or payment provider customer ids. The helper only copies core data. It is called
      * once per copy, after the Orders have moved to the copy and before the Channel memberships
-     * do, in one transaction with the helper's record of the call.
+     * do. Its writes through the given QueryRunner are committed together with the helper's
+     * record of the call, so a run which stops is not followed by a second call. It must not run
+     * DDL, such as creating a table: on MySQL and MariaDB that commits the transaction part-way.
      */
     onCustomerSplit?: (queryRunner: QueryRunner, split: CustomerSplit) => Promise<void>;
 }
@@ -263,8 +265,10 @@ export async function withMissingPoolColumnsNullable<T>(
  * again with the same options: it only handles rows without a pool, and leaves columns which are
  * already NOT NULL alone. On MySQL and MariaDB the DDL of the migration commits its transaction,
  * so a run which stops part-way keeps what it wrote. The helper records the progress of each split
- * in a scratch table, `v4_customer_pool_split`, one step at a time, and the next run continues each
- * split from its recorded step. It drops the table once every split is complete. On SQLite each
+ * in a scratch table, `v4_customer_pool_split`, one step at a time, with the pool of each Channel
+ * in `v4_customer_pool_split_pools`. The next run continues each split from its recorded step, and
+ * refuses to run with a poolForChannel which gives other pools. It drops both tables once every
+ * split is complete. On SQLite each
  * table is rebuilt once. Sessions cached before the migration are treated as logged out on a
  * Store of another pool until they expire from the session cache (`sessionCacheTTL`).
  *
@@ -288,6 +292,19 @@ export async function migrateCustomersToPools(
     queryRunner: QueryRunner,
     options: CustomerPoolsMigrationOptions = {},
 ): Promise<CustomerPoolsMigrationResult> {
+    return runCustomerPoolsMigration(queryRunner, options);
+}
+
+/**
+ * {@link migrateCustomersToPools}, with a point where a test stops a split part-way.
+ *
+ * @internal
+ */
+export async function runCustomerPoolsMigration(
+    queryRunner: QueryRunner,
+    options: CustomerPoolsMigrationOptions,
+    stopForTest?: SplitStopForTest,
+): Promise<CustomerPoolsMigrationResult> {
     const dryRun = options.dryRun ?? false;
     const columns = await loadPoolColumns(queryRunner, dryRun);
     const sql = new Sql(queryRunner);
@@ -305,12 +322,16 @@ export async function migrateCustomersToPools(
     if (plan.splits.length) {
         assertCanCopyRows(queryRunner);
     }
+    const journal = new SplitJournal(sql);
+    if (await journal.exists()) {
+        await journal.assertSamePools(pools.byChannel);
+    }
     if (!dryRun) {
         const poolIds = new PoolIds(queryRunner);
         if (options.poolForChannel) {
             await moveStores(sql, pools, poolIds);
         }
-        await applyPlan(sql, plan, pools, poolIds, options, queryRunner);
+        await applyPlan(sql, journal, plan, pools, poolIds, options, queryRunner, stopForTest);
         await fillAndRequirePools(queryRunner, columns, await poolIds.get(pools.fallbackPool));
     }
     console.log(
@@ -452,11 +473,13 @@ async function moveStores(sql: Sql, pools: ChannelPools, poolIds: PoolIds) {
 
 async function applyPlan(
     sql: Sql,
+    journal: SplitJournal,
     plan: MigrationPlan,
     pools: ChannelPools,
     poolIds: PoolIds,
     options: CustomerPoolsMigrationOptions,
     queryRunner: QueryRunner,
+    stopForTest: SplitStopForTest | undefined,
 ) {
     // One QueryRunner is one connection inside one transaction, so the writes run one after the
     // other.
@@ -465,11 +488,10 @@ async function applyPlan(
     }
     // Copies take the group memberships of the original, so they are made before the groups lose
     // the members of other pools.
-    const journal = new SplitJournal(sql);
     if (plan.splits.length || (await journal.exists())) {
-        await journal.open();
+        await journal.open(pools.byChannel);
         for (const split of plan.splits) {
-            await applySplit(sql, journal, split, plan, pools, poolIds, options, queryRunner);
+            await applySplit(sql, journal, split, plan, pools, poolIds, options, queryRunner, stopForTest);
         }
         // Every split is complete
         await journal.drop();
@@ -490,11 +512,6 @@ async function applyPlan(
     }
 }
 
-/** A test passes this option to stop a split part-way. */
-function stopForTest(options: CustomerPoolsMigrationOptions): SplitStopForTest | undefined {
-    return (options as { stopForTest?: SplitStopForTest }).stopForTest;
-}
-
 /**
  * Splits one Customer. Each copy is made in steps which the journal records, each step in one
  * transaction with its record, so a run which stopped part-way is continued by the next run from
@@ -510,6 +527,7 @@ async function applySplit(
     poolIds: PoolIds,
     options: CustomerPoolsMigrationOptions,
     queryRunner: QueryRunner,
+    stopForTest: SplitStopForTest | undefined,
 ) {
     const [original] = await sql.query(
         `SELECT ${sql.c('userId')} FROM ${sql.t('customer')} WHERE ${sql.c('id')} = ${sql.p(1)}`,
@@ -523,14 +541,13 @@ async function applySplit(
             journal,
             entry,
             groupId => plan.groupPool.get(groupId) === other.pool,
-            stopForTest(options),
+            stopForTest,
         );
         const copyId = entry.copyCustomerId;
         if (copyId == null) {
             throw new Error(`The copy of Customer ${split.customerId} was not recorded`);
         }
         await journal.step(entry, SplitStep.Orders, async () => {
-            entry.movedOrderIds = other.orderIds;
             for (const orderId of other.orderIds) {
                 await sql.updateById('order', [orderId], 'customerId', copyId);
                 // A session of the original User must not keep driving an Order of the copy.
@@ -542,7 +559,13 @@ async function applySplit(
             }
         });
         await journal.step(entry, SplitStep.Callback, async () => {
-            stopForTest(options)?.('before-callback');
+            stopForTest?.('before-callback');
+            // The copy's Orders are those moved to it, also when a stopped run moved them
+            const movedOrders: Array<{ id: any }> = await sql.query(
+                `SELECT ${sql.c('id')} FROM ${sql.t('order')} WHERE ${sql.c('customerId')} = ${sql.p(1)}
+                 ORDER BY ${sql.c('id')}`,
+                [copyId],
+            );
             await options.onCustomerSplit?.(queryRunner, {
                 originalCustomerId: split.customerId,
                 copyCustomerId: copyId,
@@ -550,7 +573,7 @@ async function applySplit(
                 copyUserId: entry.copyUserId,
                 poolId,
                 poolCode: other.pool,
-                movedOrderIds: entry.movedOrderIds,
+                movedOrderIds: movedOrders.map(order => String(order.id)),
             });
         });
         await journal.step(entry, SplitStep.ChannelMemberships, async () => {
@@ -563,6 +586,7 @@ async function applySplit(
             // Channel, so memberships are copied as whole rows rather than re-pointed.
             for (const channelId of other.channelIds) {
                 await sql.copyMembership(split.customerId, copyId, channelId, { move: true });
+                stopForTest?.('in-channel-memberships');
             }
         });
     }

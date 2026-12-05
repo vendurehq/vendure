@@ -42,7 +42,11 @@ export function assertCanCopyRows(queryRunner: QueryRunner) {
  *
  * @internal
  */
-export type SplitStopPoint = 'after-user-insert' | 'after-auth-methods' | 'before-callback';
+export type SplitStopPoint =
+    | 'after-user-insert'
+    | 'after-auth-methods'
+    | 'before-callback'
+    | 'in-channel-memberships';
 
 /** @internal */
 export type SplitStopForTest = (point: SplitStopPoint) => void;
@@ -71,11 +75,11 @@ export type SplitJournalEntry = {
     poolId: string;
     copyCustomerId: string | null;
     copyUserId: string | null;
-    movedOrderIds: string[];
     step: SplitStep;
 };
 
 const JOURNAL_TABLE = 'v4_customer_pool_split';
+const POOLS_TABLE = 'v4_customer_pool_split_pools';
 
 /**
  * The progress of each copy, in a scratch table which the helper creates for its splits and drops
@@ -88,30 +92,82 @@ export class SplitJournal {
 
     constructor(private readonly sql: Sql) {}
 
-    private get tableName() {
-        return `${this.sql.queryRunner.connection.options.entityPrefix ?? ''}${JOURNAL_TABLE}`;
+    private tableName(name: string) {
+        return `${this.sql.queryRunner.connection.options.entityPrefix ?? ''}${name}`;
     }
 
     exists(): Promise<boolean> {
-        return this.sql.queryRunner.hasTable(this.tableName);
+        return this.sql.queryRunner.hasTable(this.tableName(JOURNAL_TABLE));
     }
 
-    async open() {
+    /**
+     * Refuses to continue a stopped run with other pools: its copies were made for the pools which
+     * it recorded.
+     */
+    async assertSamePools(poolByChannel: Map<string, string>) {
+        if (!(await this.sql.queryRunner.hasTable(this.tableName(POOLS_TABLE)))) {
+            return;
+        }
+        const { sql } = this;
+        const rows: Array<{ channelId: any; poolCode: string }> = await sql.query(
+            `SELECT ${sql.c('channelId')}, ${sql.c('poolCode')} FROM ${sql.t(POOLS_TABLE)}`,
+        );
+        const recorded = new Map(rows.map(row => [String(row.channelId), row.poolCode]));
+        const changed =
+            rows.length > 0 &&
+            (recorded.size !== poolByChannel.size ||
+                [...poolByChannel].some(([channelId, pool]) => recorded.get(channelId) !== pool));
+        if (changed) {
+            throw new Error(
+                `migrateCustomersToPools() stopped part-way in an earlier run, which put the Channels on ` +
+                    `other pools: ${JSON.stringify(Object.fromEntries(recorded))}. Run it with the same ` +
+                    `poolForChannel to complete it.`,
+            );
+        }
+    }
+
+    /** Creates the journal, or opens the one a stopped run left, and records the pools. */
+    async open(poolByChannel: Map<string, string>) {
+        const { queryRunner } = this.sql;
+        await queryRunner.createTable(
+            new Table({
+                name: this.tableName(POOLS_TABLE),
+                columns: [
+                    { name: 'channelId', type: 'varchar', length: '255', isPrimary: true },
+                    { name: 'poolCode', type: 'varchar', length: '255' },
+                ],
+            }),
+            true,
+        );
         await this.sql.queryRunner.createTable(
             new Table({
-                name: this.tableName,
+                name: this.tableName(JOURNAL_TABLE),
                 columns: [
                     { name: 'originalCustomerId', type: 'varchar', length: '255', isPrimary: true },
                     { name: 'poolId', type: 'varchar', length: '255', isPrimary: true },
                     { name: 'copyCustomerId', type: 'varchar', length: '255', isNullable: true },
                     { name: 'copyUserId', type: 'varchar', length: '255', isNullable: true },
-                    { name: 'movedOrderIds', type: 'text', isNullable: true },
                     { name: 'step', type: 'int' },
                 ],
             }),
             true,
         );
         const { sql } = this;
+        await this.assertSamePools(poolByChannel);
+        const [{ count }] = await sql.query(
+            `SELECT COUNT(*) AS ${sql.c('count')} FROM ${sql.t(POOLS_TABLE)}`,
+        );
+        if (Number(count) === 0) {
+            await sql.atomically(async () => {
+                for (const [channelId, pool] of poolByChannel) {
+                    await sql.query(
+                        `INSERT INTO ${sql.t(POOLS_TABLE)} (${sql.c('channelId')}, ${sql.c('poolCode')})
+                         VALUES (${sql.p(1)}, ${sql.p(2)})`,
+                        [channelId, pool],
+                    );
+                }
+            });
+        }
         const rows: any[] = await sql.query(`SELECT * FROM ${sql.t(JOURNAL_TABLE)}`);
         for (const row of rows) {
             this.entries.set(`${row.originalCustomerId}:${row.poolId}`, {
@@ -119,7 +175,6 @@ export class SplitJournal {
                 poolId: String(row.poolId),
                 copyCustomerId: row.copyCustomerId != null ? String(row.copyCustomerId) : null,
                 copyUserId: row.copyUserId != null ? String(row.copyUserId) : null,
-                movedOrderIds: row.movedOrderIds ? String(row.movedOrderIds).split(',') : [],
                 step: Number(row.step),
                 stored: true,
             });
@@ -127,7 +182,8 @@ export class SplitJournal {
     }
 
     async drop() {
-        await this.sql.queryRunner.dropTable(this.tableName, true);
+        await this.sql.queryRunner.dropTable(this.tableName(JOURNAL_TABLE), true);
+        await this.sql.queryRunner.dropTable(this.tableName(POOLS_TABLE), true);
     }
 
     entry(originalCustomerId: string, poolId: string): SplitJournalEntry {
@@ -139,7 +195,6 @@ export class SplitJournal {
                 poolId,
                 copyCustomerId: null,
                 copyUserId: null,
-                movedOrderIds: [],
                 step: SplitStep.Started,
                 stored: false,
             };
@@ -172,7 +227,6 @@ export class SplitJournal {
         const values = [
             entry.copyCustomerId,
             entry.copyUserId,
-            entry.movedOrderIds.join(','),
             entry.step,
             entry.originalCustomerId,
             entry.poolId,
@@ -180,16 +234,15 @@ export class SplitJournal {
         if (entry.stored) {
             await sql.query(
                 `UPDATE ${sql.t(JOURNAL_TABLE)} SET ${sql.c('copyCustomerId')} = ${sql.p(1)},
-                 ${sql.c('copyUserId')} = ${sql.p(2)}, ${sql.c('movedOrderIds')} = ${sql.p(3)},
-                 ${sql.c('step')} = ${sql.p(4)}
-                 WHERE ${sql.c('originalCustomerId')} = ${sql.p(5)} AND ${sql.c('poolId')} = ${sql.p(6)}`,
+                 ${sql.c('copyUserId')} = ${sql.p(2)}, ${sql.c('step')} = ${sql.p(3)}
+                 WHERE ${sql.c('originalCustomerId')} = ${sql.p(4)} AND ${sql.c('poolId')} = ${sql.p(5)}`,
                 values,
             );
         } else {
             await sql.query(
                 `INSERT INTO ${sql.t(JOURNAL_TABLE)} (${sql.c('copyCustomerId')}, ${sql.c('copyUserId')},
-                 ${sql.c('movedOrderIds')}, ${sql.c('step')}, ${sql.c('originalCustomerId')}, ${sql.c('poolId')})
-                 VALUES (${[1, 2, 3, 4, 5, 6].map(i => sql.p(i)).join(', ')})`,
+                 ${sql.c('step')}, ${sql.c('originalCustomerId')}, ${sql.c('poolId')})
+                 VALUES (${[1, 2, 3, 4, 5].map(i => sql.p(i)).join(', ')})`,
                 values,
             );
             entry.stored = true;
@@ -308,9 +361,10 @@ export class Sql {
 
     /**
      * Runs `fn` in a transaction of its own where the database could otherwise commit part of it.
-     * Inside a transaction on PostgreSQL or SQLite, the whole migration is one transaction already.
-     * On MySQL and MariaDB the DDL of the migration has committed it (the helper creates its
-     * journal table first), so each call is its own transaction.
+     * Outside a transaction it starts one. Inside a transaction on PostgreSQL or SQLite, the whole
+     * migration is one transaction, so `fn` joins it. On MySQL and MariaDB a DDL statement of the
+     * migration commits its transaction without TypeORM knowing, so `fn` runs in a transaction of
+     * its own: START TRANSACTION first commits whatever the open transaction holds.
      */
     async atomically(fn: () => Promise<void>) {
         const { queryRunner } = this;
