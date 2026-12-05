@@ -2673,6 +2673,7 @@ describe('Orders resolver', () => {
             expect(setOrderMarket).toEqual(
                 expect.objectContaining({
                     errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    message: 'Some lines of the Order cannot be bought',
                     lines: [{ orderLineId: t1Line.id, productVariantId: 'T_1', reason: 'UNAVAILABLE' }],
                 }),
             );
