@@ -14,7 +14,7 @@ import {
 import type { RequestContext } from '../../api/common/request-context';
 import { Calculated } from '../../common/calculated-decorator';
 import { roundMoney } from '../../common/round-money';
-import { SoftDeletable } from '../../common/types/common-types';
+import { AppliedPriceList, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { globalDefaultPriceListCode } from '../../service/helpers/price-list/global-default-price-list';
@@ -154,7 +154,7 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
      *
      * @since 4.0.0
      */
-    listPriceList: { id: ID; code: string } | null;
+    listPriceList: AppliedPriceList | null;
 
     /**
      * Calculated at run-time

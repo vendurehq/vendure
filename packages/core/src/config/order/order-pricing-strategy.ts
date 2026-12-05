@@ -106,7 +106,9 @@ export interface OrderPricingOptions {
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
  * Its surcharges are the ones an admin or plugin added (`source` `INTENT`): the strategy's own
- * parts from the last run aren't in it.
+ * parts from the last run aren't in it. Each line has its `appliedPriceList`, the {@link PriceList}
+ * that its `listPrice` comes from, or `null`. Pricing a line again sets it from the
+ * `metadata.appliedPriceList` of the new price; Vendure stores the value the line has at the end.
  */
 export interface OrderPricingInput {
     order: Order;

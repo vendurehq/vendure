@@ -141,6 +141,7 @@ export class OrderSplitter {
                     'initialListPrice',
                     'quotedLinePrice',
                     'quotedQuantity',
+                    'appliedPriceList',
                     'listPrice',
                     'listPriceIncludesTax',
                     'adjustments',
