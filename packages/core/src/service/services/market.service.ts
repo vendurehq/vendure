@@ -5,6 +5,7 @@ import {
     DeletionResponse,
     DeletionResult,
     LanguageCode,
+    MarketExclusionsInput,
     UpdateChannelInput,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
@@ -33,6 +34,12 @@ import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settin
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { removeMarketsFromPriceLists } from '../helpers/store-mirror/base-price-lists';
+import {
+    addCatalogLinks,
+    CatalogLinkPair,
+    getCatalogLinkIds,
+    removeCatalogLinks,
+} from '../helpers/utils/catalog-links';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
@@ -40,6 +47,8 @@ import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-i
 import { ChannelService } from './channel.service';
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
+
+const MARKET_EXCLUSIONS: CatalogLinkPair = ['excludedProducts', 'excludedVariants'];
 
 /**
  * The Market fields which mirror a Channel field, by the name of the Channel input field. A
@@ -170,12 +179,49 @@ export class MarketService {
      * Returns the StockLocations which the Market is narrowed to. None means all of the Store's.
      */
     getStockLocations(ctx: RequestContext, market: Market): Promise<StockLocation[]> {
-        return this.connection
-            .getRepository(ctx, Market)
-            .createQueryBuilder()
-            .relation(Market, 'stockLocations')
-            .of(market.id)
-            .loadMany();
+        return this.stockLocationService.getStockLocationList(ctx, Market, market.id);
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Products and ProductVariants which are not sold in the Market.
+     *
+     * @since 4.0.0
+     */
+    getExclusions(
+        ctx: RequestContext,
+        market: Market,
+    ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
+        return getCatalogLinkIds(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS);
+    }
+
+    /**
+     * @description
+     * Stops selling Products and ProductVariants of the Store's catalog in the Market. A Product
+     * stands for all its variants, including new ones. The Shop API does not return them to
+     * requests in the Market, and their purchasable status there is `MARKET_EXCLUDED`.
+     *
+     * @since 4.0.0
+     */
+    async addExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
+        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
+        await addCatalogLinks(this.connection, ctx, Market, market, MARKET_EXCLUSIONS, input);
+        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
+        return market;
+    }
+
+    /**
+     * @description
+     * Sells excluded Products and ProductVariants in the Market again. Ids which are not excluded
+     * are ignored.
+     *
+     * @since 4.0.0
+     */
+    async removeExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
+        const market = await this.getAccessibleOrThrow(ctx, input.marketId);
+        await removeCatalogLinks(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS, input);
+        await this.eventBus.publish(new MarketEvent(ctx, market, 'updated', input));
+        return market;
     }
 
     /**
@@ -458,16 +504,11 @@ export class MarketService {
         >,
     ): Promise<void> {
         if (input.stockLocationIds) {
-            const ids = unique(input.stockLocationIds.map(String));
-            const storeLocationIds = await this.stockLocationService.getStoreStockLocationIds(
+            market.stockLocations = await this.stockLocationService.getStoreStockLocationRefs(
                 ctx,
                 market.storeId,
+                input.stockLocationIds,
             );
-            const foreign = ids.find(id => !storeLocationIds.some(other => idsAreEqual(other, id)));
-            if (foreign) {
-                throw new EntityNotFoundError('StockLocation', foreign);
-            }
-            market.stockLocations = ids.map(id => ({ id }) as StockLocation);
         }
         if (input.defaultTaxZoneId) {
             market.defaultTaxZone = await this.connection.getEntityOrThrow(ctx, Zone, input.defaultTaxZoneId);

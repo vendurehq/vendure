@@ -21,6 +21,23 @@ type Mutation {
     updateSalesChannel(input: UpdateSalesChannelInput!): SalesChannel!
     "Delete a SalesChannel. A Store's default SalesChannel can't be deleted. Since 4.0.0"
     deleteSalesChannel(id: ID!): DeletionResponse!
+    """
+    Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
+    under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
+    """
+    addToSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
+    "Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0"
+    removeFromSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
+}
+
+"""
+Which of its Store's products a SalesChannel offers. Since 4.0.0
+"""
+enum SalesChannelAssortment {
+    "Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once"
+    ALL_EXCEPT
+    "Only the Products and ProductVariants of its assortment list. A new product waits until it is added"
+    ONLY
 }
 
 """
@@ -43,6 +60,20 @@ type SalesChannel implements Node {
     defaultMarket: Market
     "The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"
     allowedMarkets: [Market!]!
+    "Which of the Store's products the SalesChannel offers"
+    assortment: SalesChannelAssortment!
+    """
+    The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
+    only ones offered under ONLY
+    """
+    assortmentProductIds: [ID!]!
+    "The ProductVariants of the assortment list"
+    assortmentVariantIds: [ID!]!
+    """
+    The stock locations which serve the SalesChannel, together with the Market's list. Empty means
+    all of the Store's
+    """
+    stockLocations: [StockLocation!]!
 }
 
 type SalesChannelList implements PaginatedList {
@@ -65,6 +96,10 @@ input CreateSalesChannelInput {
     defaultMarketId: ID
     "Markets of the Store. Empty or not given means every Market of the Store"
     allowedMarketIds: [ID!]
+    "Defaults to ALL_EXCEPT"
+    assortment: SalesChannelAssortment
+    "Stock locations of the Store. Empty or not given means all of the Store's"
+    stockLocationIds: [ID!]
 }
 
 input UpdateSalesChannelInput {
@@ -74,4 +109,15 @@ input UpdateSalesChannelInput {
     defaultMarketId: ID
     "Markets of the Store. Empty means every Market of the Store"
     allowedMarketIds: [ID!]
+    "Changing it empties the assortment list, whose meaning it reverses"
+    assortment: SalesChannelAssortment
+    "Stock locations of the Store. Empty means all of the Store's"
+    stockLocationIds: [ID!]
+}
+
+input SalesChannelAssortmentInput {
+    salesChannelId: ID!
+    "Products of the Store's catalog, with all their variants"
+    productIds: [ID!]
+    productVariantIds: [ID!]
 }

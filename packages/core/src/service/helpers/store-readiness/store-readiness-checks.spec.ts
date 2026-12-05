@@ -22,7 +22,11 @@ import { findShippingZones, sampleCountryCode } from './shipping-zones';
 import * as shippingModule from './shipping.check';
 import { checkShipping } from './shipping.check';
 import * as stockLocationsModule from './stock-locations.check';
-import { checkMarketStockLocations, checkStockLocations } from './stock-locations.check';
+import {
+    checkMarketStockLocations,
+    checkSalesChannelStockLocations,
+    checkStockLocations,
+} from './stock-locations.check';
 import { ChannelReadinessInput } from './store-readiness-types';
 import * as superadminModule from './superadmin-credentials.check';
 import { checkSuperadminCredentials } from './superadmin-credentials.check';
@@ -126,7 +130,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(22);
+        expect(codes.length).toBe(23);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -999,5 +1003,31 @@ describe('Market checks', () => {
         expect(findings).toHaveLength(1);
         expect(findings[0]).toMatchObject({ code: 'store.market.no-stock-location', severity: 'ERROR' });
         expect(findings[0].message).toContain('Market "m-default"');
+    });
+
+    it("report a SalesChannel whose stock locations serve none of its Markets' locations", async () => {
+        const stockLocationService = { getStoreStockLocationIds: () => Promise.resolve([1, 2]) } as any;
+        const markets = [market('north', { stockLocations: [{ id: 1 }] }), market('south')];
+        const salesChannels = [
+            // Within the list of every Market
+            { code: 'web', stockLocations: [], allowedMarkets: [] },
+            { code: 'shared', stockLocations: [{ id: 1 }], allowedMarkets: [] },
+            // Its location is not one of the north Market's, which it allows
+            { code: 'till', stockLocations: [{ id: 2 }], allowedMarkets: [{ id: 'north' }] },
+            // It allows only the south Market, which has every location
+            { code: 'kiosk', stockLocations: [{ id: 2 }], allowedMarkets: [{ id: 'south' }] },
+        ];
+        const connection = { getRepository: () => ({ find: () => Promise.resolve(salesChannels) }) } as any;
+        const findings = await checkSalesChannelStockLocations(input({ markets }), {
+            connection,
+            stockLocationService,
+        });
+        expect(findings).toHaveLength(1);
+        expect(findings[0]).toMatchObject({
+            code: 'store.sales-channel.no-stock-location',
+            severity: 'ERROR',
+        });
+        expect(findings[0].message).toContain('SalesChannel "till"');
+        expect(findings[0].message).toContain('Market "north"');
     });
 });

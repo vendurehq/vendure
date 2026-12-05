@@ -25,6 +25,7 @@ import { findShippingZones } from '../helpers/store-readiness/shipping-zones';
 import { checkShipping } from '../helpers/store-readiness/shipping.check';
 import {
     checkMarketStockLocations,
+    checkSalesChannelStockLocations,
     checkStockLocations,
 } from '../helpers/store-readiness/stock-locations.check';
 import {
@@ -247,6 +248,15 @@ export class StoreReadinessService {
             await run(
                 'market-stock-locations',
                 () => checkMarketStockLocations(input, this.stockLocationService),
+                channel,
+            );
+            await run(
+                'sales-channel-stock-locations',
+                () =>
+                    checkSalesChannelStockLocations(input, {
+                        connection: this.connection,
+                        stockLocationService: this.stockLocationService,
+                    }),
                 channel,
             );
             await run('search-index', () => checkSearchIndex(input, this.connection), channel);

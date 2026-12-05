@@ -1,4 +1,5 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
@@ -24,5 +25,15 @@ export class MarketEntityResolver {
     @ResolveField()
     stockLocations(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<StockLocation[]> {
         return this.marketService.getStockLocations(ctx, market);
+    }
+
+    @ResolveField()
+    async excludedProductIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+        return (await this.marketService.getExclusions(ctx, market)).productIds;
+    }
+
+    @ResolveField()
+    async excludedVariantIds(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<ID[]> {
+        return (await this.marketService.getExclusions(ctx, market)).productVariantIds;
     }
 }
