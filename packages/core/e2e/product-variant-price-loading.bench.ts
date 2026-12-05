@@ -238,6 +238,8 @@ interface ScenarioResult {
     scenario: string;
     queries: number;
     rows: number;
+    /** The queries which read prices from the price lists. */
+    priceQueries: number;
     meanMs: number;
     p50Ms: number;
     p95Ms: number;
@@ -399,6 +401,13 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
              WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                AND query NOT ILIKE '%pg_stat_statements%'`,
         );
+        const [priceStats] = await query(
+            `SELECT COALESCE(SUM(calls), 0) AS calls
+             FROM pg_stat_statements
+             WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+               AND query NOT ILIKE '%pg_stat_statements%'
+               AND query ILIKE '%price_list_entry%'`,
+        );
         if (process.env.BENCH_DUMP) {
             // The queries which read the most rows, to see where they come from.
             const top = await query(
@@ -413,6 +422,7 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         return {
             queries: Math.round(Number(stats.calls) / ROW_SAMPLES),
             rows: Math.round(Number(stats.rows) / ROW_SAMPLES),
+            priceQueries: Math.round(Number(priceStats.calls) / ROW_SAMPLES),
         };
     }
 

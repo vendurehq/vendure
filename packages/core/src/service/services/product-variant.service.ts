@@ -329,8 +329,6 @@ export class ProductVariantService {
         this.limitVariantsPerProduct(ctx, qb, productIds);
         const variants = await qb.getMany();
         const items = await this.applyPricesAndTranslateVariants(ctx, variants);
-        // The price fields are resolved again on the translated objects
-        items.forEach((item, i) => this.productPriceApplicator.carryCatalogPrices(variants[i], item));
         const byProductId = new Map<string, Array<Translated<ProductVariant>>>();
         for (const item of items) {
             const group = byProductId.get(String(item.productId)) ?? [];
