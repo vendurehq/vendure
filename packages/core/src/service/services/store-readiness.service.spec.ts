@@ -42,7 +42,10 @@ function build(overrides: Record<string, unknown> = {}) {
     );
     const deps: Record<string, any> = {
         connection: {
-            getRepository: () => ({ createQueryBuilder: () => queryBuilder }),
+            getRepository: () => ({
+                createQueryBuilder: () => queryBuilder,
+                find: () => Promise.resolve([{ id: 1, code: 'main' }]),
+            }),
             rawConnection: { hasMetadata: () => false },
         },
         configService: {
@@ -63,6 +66,7 @@ function build(overrides: Record<string, unknown> = {}) {
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
         roleService: { userHasPermissionOnChannel: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
+        priceListResolver: {},
         ...overrides,
     };
     const service = new StoreReadinessService(
@@ -78,6 +82,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.requestContextService,
         deps.roleService,
         deps.passwordCipher,
+        deps.priceListResolver,
     );
     return { service, deps };
 }
