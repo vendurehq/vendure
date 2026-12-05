@@ -296,6 +296,14 @@
           "title": "Updating",
           "slug": "updating",
           "file": "docs/guides/developer-guide/updating/index.mdx",
+          "children": [
+            {
+              "title": "Preparing the Order Prices for v4",
+              "slug": "preparing-the-order-prices-for-v4",
+              "file": "docs/guides/developer-guide/updating/preparing-the-order-prices-for-v4.mdx",
+              "lastModified": "2026-12-05T08:33:06Z"
+            }
+          ],
           "lastModified": "2026-10-19T08:14:21+02:00"
         },
         {
@@ -4174,7 +4182,7 @@
                   "lastModified": "2026-12-02T09:38:28+01:00"
                 }
               ],
-              "lastModified": "2026-12-05T08:22:13+01:00"
+              "lastModified": "2026-12-05T08:33:06Z"
             }
           ],
           "lastModified": "2026-12-02T09:38:28+01:00"

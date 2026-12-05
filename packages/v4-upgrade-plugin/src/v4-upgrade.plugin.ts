@@ -62,6 +62,8 @@ const TABLE_ENTITIES: Record<V4UpgradeTable, Type<any>> = {
  * On Vendure 3.9, {@link preBackfillOrderPricingSnapshot} fills the staging columns from the
  * stored v3 values while the shop runs, so that the v4 migration only fills the orders that changed
  * since. Run it from a script, as often as you like, ideally once more just before the upgrade.
+ * See [Preparing the order prices for v4](/developer-guide/updating/preparing-the-order-prices-for-v4)
+ * for the steps.
  *
  * The plugin works on Vendure 3.7 and later 3.x versions. A v4 server refuses to start with it:
  * remove it when you upgrade.
