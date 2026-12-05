@@ -27,35 +27,33 @@ const DEFAULT_STORE_ID = 'T_1';
 const toNumericId = (id: string) => Number(id.replace('T_', ''));
 
 /**
- * Puts variants on sale as offers of the Seller of a seller Channel, as the multivendor plugin
- * sets up a Seller: an approved Listing of each variant in a Store, stock in the Seller's own
- * StockLocation, which serves the Seller's lines, and the shop's price in the Seller's base list,
- * which prices the Seller's offer. Returns the id of the Seller, which the
- * customer passes as the `sellerId` of `addItemToOrder`.
+ * Puts variants on sale as offers of a Seller, as the multivendor plugin sets up a Seller: an
+ * approved Listing of each variant in a Store, stock in the Seller's own StockLocation, which serves
+ * the Seller's lines, and the shop's price in the Seller's base list, which prices the Seller's
+ * offer. The Seller is given by its id, or as the Seller of a seller Channel (as v3 had them).
+ * Returns the id of the Seller, which the customer passes as the `sellerId` of `addItemToOrder`.
  *
  * The admin client must be a SuperAdmin in the default Channel.
  */
 export async function listSellerOffers(
     server: TestServer,
     adminClient: SimpleGraphQLClient,
-    options: { sellerChannelId: string; variantIds: string[]; stockOnHand?: number; storeId?: string },
+    options: { seller: { sellerId: string } | { sellerChannelId: string } } & {
+        variantIds: string[];
+        stockOnHand?: number;
+        storeId?: string;
+    },
 ): Promise<string> {
-    const { sellerChannelId, variantIds, stockOnHand = 100, storeId = DEFAULT_STORE_ID } = options;
+    const { variantIds, stockOnHand = 100, storeId = DEFAULT_STORE_ID } = options;
     const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-    const channel = await server.app
-        .get(TransactionalConnection)
-        .getRepository(ctx, Channel)
-        .findOneOrFail({ where: { id: toNumericId(sellerChannelId) } });
-    if (channel.sellerId == null) {
-        throw new Error(`The Channel ${sellerChannelId} has no Seller`);
-    }
+    const sellerEntityId = await findSellerId(server, ctx, options.seller);
     const stockLocationService = server.app.get(StockLocationService);
     // The Seller's own location, which the multivendor plugin creates, or a new one
-    const existing = await stockLocationService.getSellerStockLocationIds(ctx, channel.sellerId);
+    const existing = await stockLocationService.getSellerStockLocationIds(ctx, sellerEntityId);
     const locationId =
-        existing[0] ?? (await createSellerStockLocation(stockLocationService, ctx, channel.sellerId));
-    const sellerId = `T_${String(channel.sellerId)}`;
-    await copyShopPricesToSellerBaseList(server, adminClient, ctx, channel.sellerId, sellerId, variantIds);
+        existing[0] ?? (await createSellerStockLocation(stockLocationService, ctx, sellerEntityId));
+    const sellerId = `T_${String(sellerEntityId)}`;
+    await copyShopPricesToSellerBaseList(server, adminClient, ctx, sellerEntityId, sellerId, variantIds);
     for (const variantId of variantIds) {
         await server.app
             .get(StockLevelService)
@@ -69,6 +67,24 @@ export async function listSellerOffers(
         });
     }
     return sellerId;
+}
+
+async function findSellerId(
+    server: TestServer,
+    ctx: RequestContext,
+    seller: { sellerId: string } | { sellerChannelId: string },
+): Promise<ID> {
+    if ('sellerId' in seller) {
+        return toNumericId(seller.sellerId);
+    }
+    const channel = await server.app
+        .get(TransactionalConnection)
+        .getRepository(ctx, Channel)
+        .findOneOrFail({ where: { id: toNumericId(seller.sellerChannelId) } });
+    if (channel.sellerId == null) {
+        throw new Error(`The Channel ${seller.sellerChannelId} has no Seller`);
+    }
+    return channel.sellerId;
 }
 
 async function createSellerStockLocation(

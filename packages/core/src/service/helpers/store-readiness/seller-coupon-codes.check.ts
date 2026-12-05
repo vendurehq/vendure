@@ -22,15 +22,16 @@ export const sellerCouponCodeClash = defineError<{
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, sellerName, couponCode }) =>
         `The coupon code "${couponCode}" of a promotion of seller "${sellerName}" is also the coupon ` +
-        `code of a promotion of channel "${channel.code}". A customer who enters it gets the ` +
-        `channel's promotion, not the seller's.`,
+        `code of a promotion of channel "${channel.code}". While the channel's promotion is ` +
+        `enabled, a customer who enters the code gets it, not the seller's.`,
 });
 
 /**
  * A warning for each coupon code which a Promotion of a Seller with an `APPROVED` Listing in the
  * Store shares with a Promotion of the Store. Creating either Promotion refuses the code, but
- * approving a Listing does not refuse a clash: this warning is the only response to it. The
- * coupon code then applies the Store's enabled Promotion.
+ * approving a Listing does not refuse a clash: this warning is the only response to it. While the
+ * Store's Promotion is enabled, the coupon code applies it rather than the Seller's. The Promotions
+ * of a soft-deleted Seller are left out.
  */
 export async function checkSellerCouponCodes(
     { ctx, channel }: ChannelReadinessInput,
@@ -60,6 +61,7 @@ export async function checkSellerCouponCodes(
             'LOWER(storePromotion.couponCode) = LOWER(sellerPromotion.couponCode)',
         )
         .where(`sellerPromotion.ownerSellerId IN ${listedSellers}`)
+        .andWhere('seller.deletedAt IS NULL')
         .andWhere('sellerPromotion.deletedAt IS NULL')
         .andWhere('storePromotion.deletedAt IS NULL')
         .andWhere('storePromotion.ownerSellerId IS NULL')
