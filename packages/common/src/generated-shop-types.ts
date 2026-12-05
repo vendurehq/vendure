@@ -24,6 +24,8 @@ export type ActiveOrderResult = NoActiveOrderError | Order;
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 export type AddPaymentToOrderResult = CouponRemovedDuringCheckoutError | IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
@@ -1837,7 +1839,10 @@ export type MissingPasswordError = ErrorResult & {
 
 export type Mutation = {
   __typename?: 'Mutation';
-  /** Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available. */
+  /**
+   * Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+   * `sellerId` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+   */
   addItemToOrder: UpdateOrderItemsResult;
   /** Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items. */
   addItemsToOrder: UpdateMultipleOrderItemsResult;
@@ -1969,6 +1974,7 @@ export type Mutation = {
 export type MutationAddItemToOrderArgs = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -2432,6 +2438,8 @@ export type OrderLine = Node & {
   proratedUnitPriceWithTax: Scalars['Money']['output'];
   /** The quantity of items purchased */
   quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
+  sellerId?: Maybe<Scalars['ID']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** The price of a single unit, excluding tax and discounts */

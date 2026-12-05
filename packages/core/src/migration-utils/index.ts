@@ -17,6 +17,11 @@ export {
 } from './v4_0_customer_identity_scopes';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
 export {
+    OrderLineSellersMigrationResult,
+    migrateOrderLineSellers,
+    prepareOrderLineSellers,
+} from './v4_0_order_line_sellers';
+export {
     OrderPricingBackfillOptions,
     OrderPricingBackfillPreview,
     OrderPricingBackfillResult,

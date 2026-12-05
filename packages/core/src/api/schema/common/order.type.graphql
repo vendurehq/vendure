@@ -263,6 +263,8 @@ type OrderLine implements Node {
     Since 4.0.0
     """
     notPurchasableReason: NotPurchasableReason
+    "The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 type Payment implements Node {

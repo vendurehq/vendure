@@ -246,8 +246,8 @@ export const updatedOrderWithCustomFieldsFragment = graphql(`
 
 export const addItemToOrderDocument = graphql(
     `
-        mutation AddItemToOrder($productVariantId: ID!, $quantity: Int!) {
-            addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+        mutation AddItemToOrder($productVariantId: ID!, $quantity: Int!, $sellerId: ID) {
+            addItemToOrder(productVariantId: $productVariantId, quantity: $quantity, sellerId: $sellerId) {
                 ...UpdatedOrder
                 ... on ErrorResult {
                     errorCode

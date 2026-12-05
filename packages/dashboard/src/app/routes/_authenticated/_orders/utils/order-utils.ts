@@ -87,8 +87,16 @@ export function canAddFulfillment(order: Order): boolean {
     );
 }
 
-export function getSeller<T>(order: { channels: Array<{ code: string; seller: T }> }) {
-    // Find the seller channel (non-default channel)
+export function getSeller<T extends { id: string }>(order: {
+    sellerId?: string | null;
+    channels: Array<{ code: string; seller?: T | null }>;
+}) {
+    // A seller order records its Seller, and is also in the Channels of its aggregate order's Store
+    const ofSeller = order.channels.find(channel => channel.seller?.id === order.sellerId);
+    if (order.sellerId != null && ofSeller) {
+        return ofSeller.seller;
+    }
+    // An order of a database not yet migrated: the seller channel is its non-default channel
     const sellerChannel = order.channels.find(channel => channel.code !== DEFAULT_CHANNEL_CODE);
     return sellerChannel?.seller;
 }

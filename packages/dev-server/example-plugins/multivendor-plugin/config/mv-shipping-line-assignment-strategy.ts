@@ -4,7 +4,6 @@ import {
     idsAreEqual,
     Injector,
     Order,
-    OrderSellerStrategy,
     RequestContext,
     ShippingLine,
     ShippingLineAssignmentStrategy,
@@ -32,9 +31,9 @@ export class MultivendorShippingLineAssignmentStrategy implements ShippingLineAs
             const sellerChannel = channels.find(c => !idsAreEqual(c.id, defaultChannel.id));
             if (sellerChannel) {
                 // Once we have established the seller's Channel, we can filter the OrderLines
-                // that belong to that Channel. The `sellerChannelId` was previously established
-                // in the `OrderSellerStrategy.setOrderLineSellerChannel()` method.
-                return order.lines.filter(line => idsAreEqual(line.sellerChannelId, sellerChannel.id));
+                // of that Channel's Seller. The customer chose the Seller of each line when
+                // adding it, which recorded it in `OrderLine.sellerId`.
+                return order.lines.filter(line => idsAreEqual(line.sellerId, sellerChannel.sellerId));
             }
         }
         return order.lines;
