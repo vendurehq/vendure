@@ -1,15 +1,18 @@
 import { Test } from '@nestjs/testing';
 import { AdjustmentType, LanguageCode } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
+import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
 import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
@@ -18,6 +21,7 @@ import { storeOrderPriceSnapshot } from '../../service/helpers/order-pricing/ord
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
 import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
 import { ProductVariantService } from '../../service/services/product-variant.service';
+import { SellerService } from '../../service/services/seller.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -41,11 +45,13 @@ import { PromotionCondition } from '../promotion/promotion-condition';
 import { composeStrategy } from '../strategy-layer/compose-strategy';
 import { StrategyLayer } from '../strategy-layer/strategy-layer';
 import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
+import { defaultTaxCountryCode } from '../tax/default-tax-country-code';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
 import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
 import { OrderTaxCalculationStrategy } from '../tax/order-tax-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
+import { TaxOrigin } from '../tax/tax-zone-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
 import { EstimateOnErrorLayer } from './estimate-on-error-layer';
@@ -59,6 +65,8 @@ describe('DefaultOrderPricingStrategy', () => {
     let injector: Injector;
     /** What the test ShippingMethod quotes. */
     let shippingQuote = { price: 500, taxRate: 20 };
+    /** The tax origin country of each Seller, by id, as SellerService gives it. */
+    const sellerOrigins = new Map<string, string>();
 
     beforeAll(async () => {
         await ensureConfigLoaded();
@@ -83,6 +91,13 @@ describe('DefaultOrderPricingStrategy', () => {
                     },
                 },
                 { provide: ProductVariantService, useValue: {} },
+                {
+                    provide: SellerService,
+                    useValue: {
+                        getTaxOriginCountryCode: (ctx: RequestContext, sellerId: ID) =>
+                            Promise.resolve(sellerOrigins.get(String(sellerId))),
+                    },
+                },
                 { provide: ListQueryBuilder, useValue: {} },
                 { provide: ConfigService, useClass: MockConfigService },
                 { provide: EventBus, useValue: { publish: () => ({}) } },
@@ -253,6 +268,77 @@ describe('DefaultOrderPricingStrategy', () => {
         expect(replacementCalculate).toHaveBeenCalled();
         expect(configuredCalculate).not.toHaveBeenCalled();
         expect(snapshot.lines[0].taxLines[0].amount).toBe(200);
+    });
+
+    describe('the lines of Sellers', () => {
+        /** Taxes a Seller's lines in the country of its origin, as a marketplace strategy can. */
+        class OriginTaxZoneStrategy extends DefaultTaxZoneStrategy {
+            determineTaxCountryCode(
+                ctx: RequestContext,
+                market: Market,
+                activeTaxZone: Zone,
+                order?: Order,
+                origin?: TaxOrigin,
+            ) {
+                return origin ? origin.countryCode : defaultTaxCountryCode(market, activeTaxZone, order);
+            }
+        }
+
+        // Country XC has a 19% standard rate; the zone rate is 20%
+        const lineRates = (snapshot: { lines: Array<{ taxLines: Array<{ taxRate: number }> }> }) =>
+            snapshot.lines.map(line => line.taxLines.map(taxLine => taxLine.taxRate));
+
+        function sellerOrder(ctx: RequestContext, sellerIds: Array<number | null>): Order {
+            const order = testOrder(
+                ctx,
+                sellerIds.map(() => ({ listPrice: 1000 })),
+            );
+            order.lines.forEach((line, i) => (line.sellerId = sellerIds[i]));
+            return order;
+        }
+
+        beforeEach(() => {
+            config.taxOptions.taxZoneStrategy = new OriginTaxZoneStrategy();
+            sellerOrigins.clear();
+        });
+
+        it("taxes a Seller's line from its origin, and the shop's line in the same Order from the Order's target", async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            sellerOrigins.set('5', 'XC');
+            const { snapshot } = await runner.priceOrder(ctx, sellerOrder(ctx, [null, 5]), run([]));
+            expect(lineRates(snapshot)).toEqual([[20], [19]]);
+        });
+
+        it('taxes the line of a Seller with no country at the zone rate', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const { snapshot } = await runner.priceOrder(ctx, sellerOrder(ctx, [null, 5]), run([]));
+            expect(lineRates(snapshot)).toEqual([[20], [20]]);
+        });
+
+        it('on a placed Order, taxes every line of a Seller again when one of them changes', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            sellerOrigins.set('5', 'XC');
+            sellerOrigins.set('6', 'XC');
+            const order = sellerOrder(ctx, [5, 5, 6, null]);
+            await runner.priceAndStore(ctx, order, { ...run([]), priceLines: false });
+            order.orderPlacedAt = new Date();
+            order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
+            expect(order.lines.map(line => line.taxLines.map(t => t.taxRate))).toEqual([
+                [19],
+                [19],
+                [19],
+                [20],
+            ]);
+            // Both Sellers lose their origin; only a line of Seller 5 changes
+            sellerOrigins.clear();
+            const { snapshot } = await runner.priceOrder(ctx, order, {
+                ...run([]),
+                changedLineIds: [2],
+                priceLines: false,
+            });
+            // Seller 5's lines share the current rate; Seller 6's unchanged line keeps its paid rate
+            expect(lineRates(snapshot)).toEqual([[20], [20], [19], [20]]);
+        });
     });
 
     describe('EstimateOnErrorLayer', () => {

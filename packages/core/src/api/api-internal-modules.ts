@@ -110,6 +110,7 @@ import { RefundLineEntityResolver } from './resolvers/entity/refund-line-entity.
 import { RoleAssignmentEntityResolver } from './resolvers/entity/role-assignment-entity.resolver';
 import { RoleEntityResolver } from './resolvers/entity/role-entity.resolver';
 import { SalesChannelEntityResolver } from './resolvers/entity/sales-channel-entity.resolver';
+import { SellerAdminEntityResolver } from './resolvers/entity/seller-admin-entity.resolver';
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-method-admin-entity.resolver';
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
@@ -237,6 +238,7 @@ export const adminEntityResolvers = [
     ZoneAdminEntityResolver,
     PaymentMethodAdminEntityResolver,
     PromotionAdminEntityResolver,
+    SellerAdminEntityResolver,
     ShippingMethodAdminEntityResolver,
     StockLocationAdminEntityResolver,
 ];
