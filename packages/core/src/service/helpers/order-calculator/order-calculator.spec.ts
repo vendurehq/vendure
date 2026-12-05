@@ -40,6 +40,7 @@ import {
     taxCategoryZero,
 } from '../../../testing/order-test-utils';
 import { ProductVariantService } from '../../services/product-variant.service';
+import { SellerService } from '../../services/seller.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
@@ -408,6 +409,7 @@ describe('OrderCalculator', () => {
                         },
                     },
                     { provide: ProductVariantService, useValue: {} },
+                    { provide: SellerService, useValue: {} },
                     { provide: ListQueryBuilder, useValue: {} },
                     { provide: ConfigService, useClass: MockConfigService },
                     { provide: EventBus, useValue: { publish: () => ({}) } },
@@ -2780,6 +2782,7 @@ async function createTestModule() {
                 },
             },
             { provide: ProductVariantService, useValue: {} },
+            { provide: SellerService, useValue: {} },
             { provide: ListQueryBuilder, useValue: {} },
             { provide: ConfigService, useClass: MockConfigService },
             { provide: EventBus, useValue: { publish: () => ({}) } },
