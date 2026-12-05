@@ -92,6 +92,8 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('PriceList'),
     new CrudPermissionDefinition('Product'),
     new CrudPermissionDefinition('Promotion'),
+    // TODO(v4-channels P4-4): tag the SalesChannel permissions with the global and Store scopes.
+    new CrudPermissionDefinition('SalesChannel'),
     new CrudPermissionDefinition('Role'),
     new CrudPermissionDefinition('ShippingMethod'),
     new CrudPermissionDefinition('Tag'),

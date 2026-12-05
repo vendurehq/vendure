@@ -1229,6 +1229,22 @@ export type CreateRoleInput = {
   permissions: Array<Permission>;
 };
 
+export type CreateSalesChannelInput = {
+  /** Markets of the Store. Empty or not given means every Market of the Store */
+  allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  code: Scalars['String']['input'];
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  /**
+   * One of the allowed Markets. Defaults to the Store's default Market if it is allowed, and
+   * otherwise to the first allowed Market
+   */
+  defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
+  /** The Store of the SalesChannel, in a global context. Defaults to the context's Store */
+  storeId?: InputMaybe<Scalars['ID']['input']>;
+  /** A random token is generated when none is given */
+  token?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type CreateSellerInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   name: Scalars['String']['input'];
@@ -3268,6 +3284,11 @@ export type Mutation = {
   createProvince: Province;
   /** Create a new Role */
   createRole: Role;
+  /**
+   * Create a SalesChannel in a Store: the given Store in a global context, and otherwise the
+   * context's Store. Since 4.0.0
+   */
+  createSalesChannel: SalesChannel;
   /** Create a new Seller */
   createSeller: Seller;
   /** Create a new ShippingMethod */
@@ -3357,6 +3378,8 @@ export type Mutation = {
   deleteRole: DeletionResponse;
   /** Delete multiple Roles */
   deleteRoles: Array<DeletionResponse>;
+  /** Delete a SalesChannel. A Store's default SalesChannel can't be deleted. Since 4.0.0 */
+  deleteSalesChannel: DeletionResponse;
   /** Delete a Seller */
   deleteSeller: DeletionResponse;
   /** Delete multiple Sellers */
@@ -3564,6 +3587,11 @@ export type Mutation = {
   updateProvince: Province;
   /** Update an existing Role */
   updateRole: Role;
+  /**
+   * Update a SalesChannel. The default SalesChannel of a Store is the SalesChannel of the Store's
+   * Channel, so its code and token are changed on the Channel. Since 4.0.0
+   */
+  updateSalesChannel: SalesChannel;
   updateScheduledTask: ScheduledTask;
   /** Update an existing Seller */
   updateSeller: Seller;
@@ -3850,6 +3878,11 @@ export type MutationCreateRoleArgs = {
 };
 
 
+export type MutationCreateSalesChannelArgs = {
+  input: CreateSalesChannelInput;
+};
+
+
 export type MutationCreateSellerArgs = {
   input: CreateSellerInput;
 };
@@ -4090,6 +4123,11 @@ export type MutationDeleteRoleArgs = {
 
 export type MutationDeleteRolesArgs = {
   ids: Array<Scalars['ID']['input']>;
+};
+
+
+export type MutationDeleteSalesChannelArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -4540,6 +4578,11 @@ export type MutationUpdateProvinceArgs = {
 
 export type MutationUpdateRoleArgs = {
   input: UpdateRoleInput;
+};
+
+
+export type MutationUpdateSalesChannelArgs = {
+  input: UpdateSalesChannelInput;
 };
 
 
@@ -5370,6 +5413,8 @@ export enum Permission {
   CreatePromotion = 'CreatePromotion',
   /** Grants permission to create Role */
   CreateRole = 'CreateRole',
+  /** Grants permission to create SalesChannel */
+  CreateSalesChannel = 'CreateSalesChannel',
   /** Grants permission to create Seller */
   CreateSeller = 'CreateSeller',
   /** Grants permission to create PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -5422,6 +5467,8 @@ export enum Permission {
   DeletePromotion = 'DeletePromotion',
   /** Grants permission to delete Role */
   DeleteRole = 'DeleteRole',
+  /** Grants permission to delete SalesChannel */
+  DeleteSalesChannel = 'DeleteSalesChannel',
   /** Grants permission to delete Seller */
   DeleteSeller = 'DeleteSeller',
   /** Grants permission to delete PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -5478,6 +5525,8 @@ export enum Permission {
   ReadPromotion = 'ReadPromotion',
   /** Grants permission to read Role */
   ReadRole = 'ReadRole',
+  /** Grants permission to read SalesChannel */
+  ReadSalesChannel = 'ReadSalesChannel',
   /** Grants permission to read the decrypted value of custom fields and config args marked as `secret` */
   ReadSecret = 'ReadSecret',
   /** Grants permission to read Seller */
@@ -5536,6 +5585,8 @@ export enum Permission {
   UpdatePromotion = 'UpdatePromotion',
   /** Grants permission to update Role */
   UpdateRole = 'UpdateRole',
+  /** Grants permission to update SalesChannel */
+  UpdateSalesChannel = 'UpdateSalesChannel',
   /** Grants permission to update Seller */
   UpdateSeller = 'UpdateSeller',
   /** Grants permission to update PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -6500,6 +6551,13 @@ export type Query = {
    */
   roleAssignments: RoleAssignmentList;
   roles: RoleList;
+  /** Since 4.0.0 */
+  salesChannel?: Maybe<SalesChannel>;
+  /**
+   * Lists the SalesChannels of a Store: the given Store in a global context, and otherwise the
+   * context's Store. Since 4.0.0
+   */
+  salesChannels: SalesChannelList;
   scheduledTasks: Array<ScheduledTask>;
   search: SearchResponse;
   seller?: Maybe<Seller>;
@@ -6807,6 +6865,17 @@ export type QueryRoleAssignmentsArgs = {
 
 export type QueryRolesArgs = {
   options?: InputMaybe<RoleListOptions>;
+};
+
+
+export type QuerySalesChannelArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QuerySalesChannelsArgs = {
+  options?: InputMaybe<SalesChannelListOptions>;
+  storeId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -7334,6 +7403,75 @@ export type Sale = Node & StockMovement & {
   quantity: Scalars['Int']['output'];
   type: StockMovementType;
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+ *
+ * @since 4.0.0
+ */
+export type SalesChannel = Node & {
+  __typename?: 'SalesChannel';
+  /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
+  allowedMarkets: Array<Market>;
+  /** Identifies the SalesChannel within its Store */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The Market of requests which name none. One of the allowed Markets */
+  defaultMarket?: Maybe<Market>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The token which Shop API requests send to name the SalesChannel */
+  token: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type SalesChannelFilterParameter = {
+  _and?: InputMaybe<Array<SalesChannelFilterParameter>>;
+  _or?: InputMaybe<Array<SalesChannelFilterParameter>>;
+  /** Identifies the SalesChannel within its Store */
+  code?: InputMaybe<StringOperators>;
+  createdAt?: InputMaybe<DateOperators>;
+  id?: InputMaybe<IdOperators>;
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault?: InputMaybe<BooleanOperators>;
+  storeId?: InputMaybe<IdOperators>;
+  /** The token which Shop API requests send to name the SalesChannel */
+  token?: InputMaybe<StringOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type SalesChannelList = PaginatedList & {
+  __typename?: 'SalesChannelList';
+  items: Array<SalesChannel>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type SalesChannelListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<SalesChannelFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<SalesChannelSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type SalesChannelSortParameter = {
+  /** Identifies the SalesChannel within its Store */
+  code?: InputMaybe<SortOrder>;
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  storeId?: InputMaybe<SortOrder>;
+  /** The token which Shop API requests send to name the SalesChannel */
+  token?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
 };
 
 export type ScheduledTask = {
@@ -8570,6 +8708,16 @@ export type UpdateRoleInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   permissions?: InputMaybe<Array<Permission>>;
+};
+
+export type UpdateSalesChannelInput = {
+  /** Markets of the Store. Empty means every Market of the Store */
+  allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  code?: InputMaybe<Scalars['String']['input']>;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
+  token?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdateScheduledTaskInput = {

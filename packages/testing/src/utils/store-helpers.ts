@@ -66,6 +66,35 @@ export interface CreateMarketHelperInput {
     countryIds?: string[];
 }
 
+/**
+ * @description
+ * The input of {@link createSalesChannel}. The `storeId` is needed in a global context.
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export interface CreateSalesChannelHelperInput {
+    storeId?: string;
+    code: string;
+    /** Defaults to `<code>-token` */
+    token?: string;
+    /** Defaults to the Store's default Market if it is allowed, and otherwise the first allowed one */
+    defaultMarketId?: string;
+    /** Defaults to every Market of the Store */
+    allowedMarketIds?: string[];
+}
+
+const CREATE_SALES_CHANNEL = gql`
+    mutation CreateSalesChannelHelper($input: CreateSalesChannelInput!) {
+        createSalesChannel(input: $input) {
+            id
+            code
+            token
+        }
+    }
+`;
+
 const CREATE_CHANNEL = gql`
     mutation CreateStoreHelper($input: CreateChannelInput!) {
         createChannel(input: $input) {
@@ -196,4 +225,29 @@ export async function createMarket(
         },
     );
     return market;
+}
+
+/**
+ * @description
+ * Creates a SalesChannel through the Admin API of the client, in the given Store, or in the Store
+ * of the client's context. Shop API requests name it by its token.
+ *
+ * @example
+ * ```ts
+ * const { token } = await createSalesChannel(adminClient, { code: 'app' });
+ * shopClient.setChannelToken(token);
+ * ```
+ *
+ * @docsCategory testing
+ * @docsPage Store helpers
+ * @since 4.0.0
+ */
+export async function createSalesChannel(
+    adminClient: SimpleGraphQLClient,
+    input: CreateSalesChannelHelperInput,
+): Promise<{ id: string; code: string; token: string }> {
+    const { createSalesChannel: salesChannel } = await adminClient.query<{
+        createSalesChannel: { id: string; code: string; token: string };
+    }>(CREATE_SALES_CHANNEL, { input: { ...input, token: input.token ?? `${input.code}-token` } });
+    return salesChannel;
 }

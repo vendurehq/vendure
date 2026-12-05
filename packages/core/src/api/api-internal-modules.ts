@@ -37,6 +37,7 @@ import { ProductResolver } from './resolvers/admin/product.resolver';
 import { PromotionResolver } from './resolvers/admin/promotion.resolver';
 import { RoleAssignmentResolver } from './resolvers/admin/role-assignment.resolver';
 import { RoleResolver } from './resolvers/admin/role.resolver';
+import { SalesChannelResolver } from './resolvers/admin/sales-channel.resolver';
 import { ScheduledTaskResolver } from './resolvers/admin/scheduled-task.resolver';
 import { SearchResolver } from './resolvers/admin/search.resolver';
 import { SellerResolver } from './resolvers/admin/seller.resolver';
@@ -100,6 +101,7 @@ import { RefundEntityResolver } from './resolvers/entity/refund-entity.resolver'
 import { RefundLineEntityResolver } from './resolvers/entity/refund-line-entity.resolver';
 import { RoleAssignmentEntityResolver } from './resolvers/entity/role-assignment-entity.resolver';
 import { RoleEntityResolver } from './resolvers/entity/role-entity.resolver';
+import { SalesChannelEntityResolver } from './resolvers/entity/sales-channel-entity.resolver';
 import { ShippingLineEntityResolver } from './resolvers/entity/shipping-line-entity.resolver';
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
@@ -154,6 +156,7 @@ const adminResolvers = [
     TaxCategoryResolver,
     TaxRateResolver,
     MarketResolver,
+    SalesChannelResolver,
     SellerResolver,
     ZoneResolver,
 ];
@@ -199,6 +202,7 @@ export const entityResolvers = [
 
 export const adminEntityResolvers = [
     MarketEntityResolver,
+    SalesChannelEntityResolver,
     ChannelAdminEntityResolver,
     RoleAssignmentEntityResolver,
     RoleEntityResolver,
