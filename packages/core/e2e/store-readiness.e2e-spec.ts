@@ -626,6 +626,97 @@ describe('storeReadiness', () => {
         expect(await sellerFindings()).toEqual([]);
     });
 
+    it("warns of a Seller's coupon code which a promotion of the Store has too", async () => {
+        const createPromotion = (couponCode: string, owner?: { kind: string; sellerId: string }) =>
+            adminClient.query(
+                gql`
+                    mutation ($input: CreatePromotionInput!) {
+                        createPromotion(input: $input) {
+                            ... on Promotion {
+                                id
+                            }
+                            ... on ErrorResult {
+                                errorCode
+                            }
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        owner,
+                        conditions: [],
+                        actions: [
+                            {
+                                code: 'order_fixed_discount',
+                                arguments: [{ name: 'discount', value: '100' }],
+                            },
+                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: `promotion ${couponCode}` }],
+                    },
+                },
+            );
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation ($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                        name
+                    }
+                }
+            `,
+            { input: { name: 'Coupon Seller' } },
+        );
+        await createPromotion('SHARED10');
+        // The Seller does not sell in the Store yet, so its promotion may take the code
+        const sellerPromotion = await createPromotion('shared10', {
+            kind: 'SELLER',
+            sellerId: createSeller.id,
+        });
+        expect(sellerPromotion.createPromotion.id).toBeDefined();
+        const clashes = async () =>
+            (await check()).findings.filter(f => f.code === 'store.channel.seller-coupon-code-clash');
+        expect(await clashes()).toEqual([]);
+
+        const { createListing } = await adminClient.query(
+            gql`
+                mutation ($input: CreateListingInput!) {
+                    createListing(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
+        );
+        const setStatus = (status: string) =>
+            adminClient.query(
+                gql`
+                    mutation ($id: ID!, $status: ListingStatus!) {
+                        setListingStatus(id: $id, status: $status) {
+                            id
+                        }
+                    }
+                `,
+                { id: createListing.id, status },
+            );
+        await setStatus('APPROVED');
+        try {
+            const [finding, ...others] = await clashes();
+            expect(others).toEqual([]);
+            expect(finding).toMatchObject({
+                severity: 'WARNING',
+                channelId: 'T_1',
+                dashboardUrl: '/promotions',
+            });
+            expect(finding.message).toContain('"shared10"');
+            expect(finding.message).toContain('"Coupon Seller"');
+        } finally {
+            await setStatus('PAUSED');
+        }
+        expect(await clashes()).toEqual([]);
+    });
+
     it('reports each zone for which no shipping method is eligible', async () => {
         const { shippingMethods } = await adminClient.query(gql`
             query {

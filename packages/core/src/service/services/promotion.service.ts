@@ -16,13 +16,18 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { IsNull, Raw } from 'typeorm';
+import { unique } from '@vendure/common/lib/unique';
+import { Brackets, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { ErrorResultUnion, JustErrorResults } from '../../common/error/error-result';
 import { ForbiddenError, UserInputError } from '../../common/error/errors';
-import { MissingConditionsError } from '../../common/error/generated-graphql-admin-errors';
+import {
+    DuplicateCouponCodeError,
+    MissingConditionsError,
+} from '../../common/error/generated-graphql-admin-errors';
 import {
     CouponCodeExpiredError,
     CouponCodeInvalidError,
@@ -36,6 +41,7 @@ import { PromotionAction } from '../../config/promotion/promotion-action';
 import { PromotionCondition } from '../../config/promotion/promotion-condition';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PromotionTranslation } from '../../entity/promotion/promotion-translation.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
@@ -49,10 +55,11 @@ import {
     OwnerAccessChecker,
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
+import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
-import { getAdminReadChannelId } from '../helpers/utils/owner-scope';
+import { getAdminReadChannelId, OwnerColumnValues } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -81,6 +88,7 @@ export class PromotionService {
         private translator: TranslatorService,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private requestCache: RequestContextCacheService,
     ) {
         this.availableConditions = this.configService.promotionOptions.promotionConditions || [];
         this.availableActions = this.configService.promotionOptions.promotionActions || [];
@@ -155,6 +163,10 @@ export class PromotionService {
             [Permission.CreatePromotion],
             STORE_OR_SELLER_OWNED,
         );
+        const duplicate = await this.checkCouponCodeIsFree(ctx, input.couponCode, owner);
+        if (duplicate) {
+            return duplicate;
+        }
         const newPromotion = await this.translatableSaver.create({
             ctx,
             input: omit(input, ['owner']),
@@ -204,6 +216,25 @@ export class PromotionService {
         const hasCouponCode = input.couponCode != null ? !!input.couponCode : !!promotion.couponCode;
         if (!hasConditions && !hasCouponCode) {
             return new MissingConditionsError();
+        }
+        if (input.couponCode || input.owner) {
+            const owner = input.owner
+                ? await this.ownerAccessChecker.resolveCreateOwner(
+                      ctx,
+                      input.owner,
+                      [Permission.UpdatePromotion],
+                      STORE_OR_SELLER_OWNED,
+                  )
+                : promotion;
+            const duplicate = await this.checkCouponCodeIsFree(
+                ctx,
+                input.couponCode ?? promotion.couponCode,
+                owner,
+                promotion.id,
+            );
+            if (duplicate) {
+                return duplicate;
+            }
         }
         const conditions = input.conditions
             ? this.configArgService.parseInputList(
@@ -284,6 +315,20 @@ export class PromotionService {
         }
         const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
         for (const promotion of promotions) {
+            // Each Promotion is checked against the Channel's codes after the ones before it are
+            // assigned, so two Promotions with the same code cannot be assigned together.
+            // TODO(v4-channels P6-4): under the shim the Channel is the Store whose coupon codes it checks.
+            const duplicate = await this.checkCouponCodeIsFree(
+                ctx,
+                promotion.couponCode,
+                { ownerStoreId: input.channelId, ownerSellerId: null },
+                promotion.id,
+            );
+            if (duplicate) {
+                throw new UserInputError('error.promotion-coupon-code-taken-in-channel', {
+                    couponCode: duplicate.couponCode,
+                });
+            }
             await this.channelService.assignToChannels(ctx, Promotion, promotion.id, [input.channelId]);
         }
         return promotions.map(p => this.translator.translate(p, ctx));
@@ -325,6 +370,9 @@ export class PromotionService {
      * enabled and non-expired Promotion. The comparison is case-insensitive, so e.g. "SUMMER20"
      * and "summer20" are treated as the same code. Additionally, if there is a usage limit on the
      * coupon code, this method will enforce that limit against the specified Customer.
+     *
+     * Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
+     * own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
      */
     async validateCouponCode(
         ctx: RequestContext,
@@ -332,19 +380,15 @@ export class PromotionService {
         customerId?: ID,
         excludeOrderId?: ID,
     ): Promise<JustErrorResults<ApplyCouponCodeResult> | Promotion> {
-        const promotion = await this.connection.getRepository(ctx, Promotion).findOne({
-            where: {
-                // Use Raw() with LOWER() for a case-insensitive DB lookup, so that e.g.
-                // "summer20" matches a promotion with couponCode "SUMMER20". LOWER() is
-                // supported across all Vendure DB backends (MariaDB, PostgreSQL, SQLite).
-                couponCode: Raw(alias => `LOWER(${alias}) = LOWER(:couponCode)`, { couponCode }),
-                enabled: true,
-                deletedAt: IsNull(),
-                channels: { id: ctx.storeId },
-            },
-            relations: { channels: true },
-        });
-        if (!promotion || !promotion.channels.find(c => idsAreEqual(c.id, ctx.storeId))) {
+        const matches = ctx.storeId
+            ? await this.couponCodeQuery(ctx, couponCode, { storeIds: [ctx.storeId] })
+                  .andWhere('promotion.enabled = :enabled', { enabled: true })
+                  .getMany()
+            : [];
+        // Only a Seller approved in the Store after its code was taken can share it: the Store's own
+        // Promotion is preferred then
+        const promotion = matches.find(p => p.ownerSellerId == null) ?? matches[0];
+        if (!promotion) {
             return new CouponCodeInvalidError({ couponCode });
         }
         if (promotion.endsAt && +promotion.endsAt < +new Date()) {
@@ -382,6 +426,35 @@ export class PromotionService {
             .orderBy('promotion.priorityScore', 'ASC')
             .getMany()
             .then(promotions => promotions.map(p => this.translator.translate(p, ctx)));
+    }
+
+    /**
+     * @description
+     * The enabled Promotions which can apply to the Order, sorted by their `priorityScore`: those of
+     * the context's Store, and those of each Seller with a line on the Order. A Seller's Promotion
+     * tests and discounts only that Seller's lines (see {@link Promotion.viewOfOrder}).
+     *
+     * @since 4.0.0
+     */
+    async getActivePromotionsForOrder(ctx: RequestContext, order: Order): Promise<Promotion[]> {
+        const storePromotions = await this.getActivePromotionsInChannel(ctx);
+        const sellerIds = unique(
+            (order.lines ?? []).map(line => line.sellerId).filter((id): id is ID => id != null),
+        );
+        if (!sellerIds.length) {
+            return storePromotions;
+        }
+        const sellerPromotions = await this.connection
+            .getRepository(ctx, Promotion)
+            .createQueryBuilder('promotion')
+            .leftJoinAndSelect('promotion.translations', 'translation')
+            .where('promotion.ownerSellerId IN (:...sellerIds)', { sellerIds })
+            .andWhere('promotion.deletedAt IS NULL')
+            .andWhere('promotion.enabled = :enabled', { enabled: true })
+            .getMany();
+        return [...storePromotions, ...sellerPromotions.map(p => this.translator.translate(p, ctx))].sort(
+            (a, b) => a.priorityScore - b.priorityScore,
+        );
     }
 
     async getActivePromotionsOnOrder(ctx: RequestContext, orderId: ID): Promise<Promotion[]> {
@@ -575,6 +648,93 @@ export class PromotionService {
             pendingPaymentQb.getCount(),
         ]);
         return completedCount + pendingCount;
+    }
+
+    /**
+     * A {@link DuplicateCouponCodeError} if another Promotion already has the coupon code in a Store
+     * where a Promotion of this owner applies: the owner Store, or each Store the owner Seller sells
+     * in. A Seller's own Promotions count too, wherever it sells.
+     */
+    private async checkCouponCodeIsFree(
+        ctx: RequestContext,
+        couponCode: string | null | undefined,
+        owner: OwnerColumnValues,
+        promotionId?: ID,
+    ): Promise<DuplicateCouponCodeError | undefined> {
+        if (!couponCode) {
+            return;
+        }
+        // TODO(v4-channels P6-4): provisional (Q13), unique per Store; approving a Seller whose codes clash with the Store's is not blocked.
+        // A read-then-write check, with no unique index behind it: two concurrent creates or updates with
+        // the same code can both pass it.
+        const storeIds =
+            owner.ownerSellerId != null
+                ? await getStoreIdsOfSeller(ctx, this.connection, this.requestCache, owner.ownerSellerId)
+                : owner.ownerStoreId != null
+                  ? [owner.ownerStoreId]
+                  : [];
+        const qb = this.couponCodeQuery(ctx, couponCode, {
+            storeIds,
+            sellerId: owner.ownerSellerId ?? undefined,
+        });
+        if (promotionId != null) {
+            qb.andWhere('promotion.id != :promotionId', { promotionId });
+        }
+        return (await qb.getOne()) ? new DuplicateCouponCodeError({ couponCode }) : undefined;
+    }
+
+    /**
+     * The Promotions which are not deleted and have the coupon code, compared case-insensitively,
+     * among the coupon codes of the Stores: the Promotions of each Store (assigned to its Channel, or
+     * owned by it), and those of the Sellers with an approved Listing in it. With `sellerId`, the
+     * Promotions of that Seller too.
+     */
+    private couponCodeQuery(
+        ctx: RequestContext,
+        couponCode: string,
+        scope: { storeIds: ID[]; sellerId?: ID },
+    ): SelectQueryBuilder<Promotion> {
+        const { storeIds, sellerId } = scope;
+        const qb = this.connection
+            .getRepository(ctx, Promotion)
+            .createQueryBuilder('promotion')
+            .leftJoinAndSelect('promotion.translations', 'translation')
+            // LOWER() is supported by every database Vendure supports, so that e.g. "summer20"
+            // matches a Promotion with the coupon code "SUMMER20"
+            .where('LOWER(promotion.couponCode) = LOWER(:couponCode)', { couponCode })
+            .andWhere('promotion.deletedAt IS NULL');
+        if (!storeIds.length && sellerId == null) {
+            return qb.andWhere('1 = 0');
+        }
+        return qb
+            .andWhere(
+                new Brackets(scoped => {
+                    if (sellerId != null) {
+                        scoped.orWhere('promotion.ownerSellerId = :sellerId', { sellerId });
+                    }
+                    if (storeIds.length) {
+                        const channelPromotions = qb
+                            .subQuery()
+                            .select('channelPromotion.id')
+                            .from(Promotion, 'channelPromotion')
+                            .innerJoin('channelPromotion.channels', 'promotionChannel')
+                            .where('promotionChannel.id IN (:...couponStoreIds)')
+                            .getQuery();
+                        const listedSellers = qb
+                            .subQuery()
+                            .select('listing.sellerId')
+                            .from(Listing, 'listing')
+                            .where('listing.storeId IN (:...couponStoreIds)')
+                            .andWhere('listing.status = :approvedListing')
+                            .getQuery();
+                        scoped
+                            .orWhere(`promotion.id IN ${channelPromotions}`)
+                            .orWhere('promotion.ownerStoreId IN (:...couponStoreIds)')
+                            .orWhere(`promotion.ownerSellerId IN ${listedSellers}`);
+                    }
+                }),
+            )
+            .setParameters({ couponStoreIds: storeIds, approvedListing: ListingStatus.APPROVED });
     }
 
     private calculatePriorityScore(

@@ -57,7 +57,7 @@ describe('OrderService pricing reasons', () => {
                 },
             },
             promotionService: {
-                getActivePromotionsInChannel: async () => [],
+                getActivePromotionsForOrder: async () => [],
                 getActivePromotionsOnOrder: async () => [],
                 runPromotionSideEffects: async () => undefined,
             },

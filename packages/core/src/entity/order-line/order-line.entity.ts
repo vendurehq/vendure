@@ -545,6 +545,7 @@ export function groupDiscounts(adjustments: StoredAdjustment[] | undefined): Dis
                 description: adjustment.description,
                 amount: adjustment.amount,
                 amountWithTax,
+                ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
             });
         }
     }

@@ -6,6 +6,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
+import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { grossPriceOf, listPriceTaxLine, netPriceOf } from '../../../common/tax-utils';
@@ -156,9 +157,13 @@ export class ShippingCalculator {
         order: Order,
         skipIds: ID[] = [],
     ): Promise<EligibleShippingMethod[]> {
-        const shippingMethods = (await this.shippingMethodService.getActiveShippingMethods(ctx)).filter(
-            method => !skipIds.includes(method.id),
+        // The Store's methods, and those of the Sellers of the Order's lines
+        const sellerIds = unique(
+            (order.lines ?? []).map(line => line.sellerId).filter((id): id is ID => id != null),
         );
+        const shippingMethods = (
+            await this.shippingMethodService.getActiveShippingMethods(ctx, sellerIds)
+        ).filter(method => !skipIds.includes(method.id));
 
         const checkEligibilityPromises = shippingMethods.map(method =>
             this.checkEligibilityByShippingMethod(ctx, order, method),
