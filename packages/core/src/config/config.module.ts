@@ -215,7 +215,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             adminApiKeyStrategy,
             shopApiKeyStrategy,
             entityAccessControlStrategy,
-            customerChannelAssignmentStrategy,
+            customerStoreLinkStrategy,
         } = this.configService.authOptions;
         const { taxZoneStrategy, taxLineCalculationStrategy, orderTaxCalculationStrategy } =
             this.configService.taxOptions;
@@ -302,7 +302,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             adminApiKeyStrategy,
             shopApiKeyStrategy,
             entityAccessControlStrategy,
-            customerChannelAssignmentStrategy,
+            customerStoreLinkStrategy,
             orderPlacedStrategy,
             moneyStrategy,
             slugStrategy,

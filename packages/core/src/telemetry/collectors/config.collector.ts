@@ -19,7 +19,7 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'adminApiKeyStrategy',
         'shopApiKeyStrategy',
         'entityAccessControlStrategy',
-        'customerChannelAssignmentStrategy',
+        'customerStoreLinkStrategy',
     ],
     assetOptions: ['assetNamingStrategy', 'assetStorageStrategy', 'assetPreviewStrategy'],
     catalogOptions: [

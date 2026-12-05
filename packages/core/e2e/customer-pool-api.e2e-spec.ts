@@ -1,5 +1,13 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { Customer, CustomerGroup, CustomerPoolEvent, EventBus, Store, TransactionalConnection } from '@vendure/core';
+import {
+    Customer,
+    CustomerGroup,
+    CustomerPoolEvent,
+    CustomerStore,
+    EventBus,
+    Store,
+    TransactionalConnection,
+} from '@vendure/core';
 import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
@@ -12,6 +20,7 @@ import { graphql } from './graphql/graphql-admin';
 import {
     createChannelDocument,
     createCustomerDocument,
+    setOrderCustomerDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
 
@@ -315,15 +324,13 @@ describe('CustomerPool Admin API', () => {
                 input: { firstName: 'Sam', lastName: 'Soft', emailAddress: 'sam@example.com' },
             }),
         );
-        const customers = server.app.get(TransactionalConnection).rawConnection.getRepository(Customer);
-        const inStore = await customers.find({
-            where: { channels: { id: decodeId(customerChannelId) } },
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        const links = await rawConnection.getRepository(CustomerStore).find({
+            where: { storeId: decodeId(customerChannelId) },
         });
-        expect(inStore.map(c => c.id)).toContain(decodeId((createCustomer as { id: string }).id));
-        await customers.update(
-            inStore.map(c => c.id),
-            { deletedAt: new Date() },
-        );
+        const inStore = links.map(link => String(link.customerId));
+        expect(inStore).toContain(String(decodeId((createCustomer as { id: string }).id)));
+        await rawConnection.getRepository(Customer).update(inStore, { deletedAt: new Date() });
         await expect(
             adminClient.query(updateChannelDocument, {
                 input: { id: customerChannelId, customerPoolId: poolId },
@@ -393,5 +400,35 @@ describe('CustomerPool Admin API', () => {
         );
         const { customerPool } = await adminClient.query(getPoolDocument, { id: createCustomerPool.id });
         expect(customerPool).toBeNull();
+    });
+
+    // The order is in its Store's Channel and in the default Channel, whose Store is in another pool
+    it("sets an order's Customer from the pool of the order's own Store", async () => {
+        const { createCustomerPool } = await adminClient.query(createPoolDocument, {
+            input: { code: 'orders' },
+        });
+        await createChannel('orders-store', createCustomerPool.id);
+        const { createCustomer } = await inChannel('orders-store', () =>
+            adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Ord', lastName: 'Er', emailAddress: 'order@example.com' },
+            }),
+        );
+        const { createDraftOrder } = await inChannel('orders-store', () =>
+            adminClient.query(createDraftOrderDocument),
+        );
+
+        const { setOrderCustomer } = await inChannel('orders-store', () =>
+            adminClient.query(setOrderCustomerDocument, {
+                input: { orderId: createDraftOrder.id, customerId: (createCustomer as { id: string }).id },
+            }),
+        );
+        expect(setOrderCustomer?.customer?.id).toBe((createCustomer as { id: string }).id);
+
+        // A Customer of the default pool is refused
+        await expect(
+            adminClient.query(setOrderCustomerDocument, {
+                input: { orderId: createDraftOrder.id, customerId: 'T_1' },
+            }),
+        ).rejects.toThrow('is not in the customer pool of the Store');
     });
 });

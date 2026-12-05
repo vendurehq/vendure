@@ -8,7 +8,6 @@ import {
     CustomApiKeyFields,
     CustomAssetFields,
     CustomCollectionFields,
-    CustomCustomerFields,
     CustomFacetFields,
     CustomFacetValueFields,
     CustomOrderFields,
@@ -20,7 +19,6 @@ import {
     CustomShippingMethodFields,
     CustomStockLocationFields,
 } from '../custom-entity-fields';
-import { Customer } from '../customer/customer.entity';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { Facet } from '../facet/facet.entity';
 import { Order } from '../order/order.entity';
@@ -131,32 +129,6 @@ export class CollectionStore extends StoreAssignment {
      * @since 4.0.0
      */
     customFields: Partial<CustomCollectionFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link Customer} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => Customer,
-    entityProperty: 'customer',
-    tableName: 'customer_channels_channel',
-})
-export class CustomerChannel extends ChannelAssignment {
-    customerId: ID;
-    customer: Customer;
-
-    /**
-     * @description
-     * The values of the Customer's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomCustomerFields>;
 }
 
 /**

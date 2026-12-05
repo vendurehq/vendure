@@ -108,7 +108,7 @@
     "store-mirror-not-found": "The Channel \"{ channelCode }\" (id { channelId }) has no Store, Market or SalesChannel. Call migrateChannelsToStores() in a migration to write the missing rows",
     "super-admin-role-not-found": "The SuperAdmin role could not be found",
     "superadmin-must-have-superadmin-role": "Cannot remove the SuperAdmin role from the sole SuperAdmin",
-    "target-customer-not-assigned-to-order-channels": "The target Customer is not assigned to the same Channels as the Order. Missing channels IDs: { missingChannelIds }",
+    "target-customer-not-in-order-pool": "The target Customer is not in the customer pool of the Store { storeId } of the Order",
     "unauthorized": "The credentials did not match. Please check and try again",
     "unverified-external-email-conflict": "Cannot link an unverified external authentication method to an existing account with the same email address",
     "could-not-delete-asset-file": "Could not delete an asset file from storage",

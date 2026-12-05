@@ -22,10 +22,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "USD",
     ],
     "customers": [
-      "builder@example.com default Tradespeople",
       "retail@example.com default",
-      "school@example.com default Schools",
-      "wholesale@example.com default Wholesalers",
     ],
     "facetValues": [
       "apparel",
@@ -527,10 +524,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com default",
-      "ben@example.com default",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",
@@ -778,10 +772,7 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com acme",
-      "ann@example.com globex",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",
@@ -1006,9 +997,7 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com default",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",

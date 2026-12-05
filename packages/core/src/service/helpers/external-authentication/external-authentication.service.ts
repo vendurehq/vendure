@@ -13,11 +13,12 @@ import { Customer } from '../../../entity/customer/customer.entity';
 import { Role } from '../../../entity/role/role.entity';
 import { User } from '../../../entity/user/user.entity';
 import { AdministratorService } from '../../services/administrator.service';
-import { ChannelService } from '../../services/channel.service';
 import { CustomerService } from '../../services/customer.service';
 import { HistoryService } from '../../services/history.service';
 import { RoleAssignmentService } from '../../services/role-assignment.service';
 import { RoleService } from '../../services/role.service';
+import { CustomerStoreLinkService } from '../customer-store-link/customer-store-link.service';
+import { joinLinkedToStore } from '../customer-store-link/customer-visibility';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
 import { getActivePoolId } from '../utils/pool-scope';
 
@@ -36,7 +37,7 @@ export class ExternalAuthenticationService {
         private historyService: HistoryService,
         private customerService: CustomerService,
         private administratorService: AdministratorService,
-        private channelService: ChannelService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private roleService: RoleService,
     ) {}
 
@@ -175,9 +176,9 @@ export class ExternalAuthenticationService {
         const savedUser = await this.connection.getRepository(ctx, User).save(user);
 
         let customer: Customer;
-        // The existing Customer may be in another Channel. It is not assigned to the current Channel
-        // here: CustomerChannelAssignmentService does that on the next request, if the
-        // CustomerChannelAssignmentStrategy allows it.
+        // The existing Customer may be linked to another Store. It is not linked to the current Store
+        // here: CustomerStoreLinkService does that on the next request, if the
+        // CustomerStoreLinkStrategy allows it.
         const existingCustomer = await this.customerService.findOneByUserId(ctx, savedUser.id, false);
         if (existingCustomer) {
             customer = existingCustomer;
@@ -189,8 +190,8 @@ export class ExternalAuthenticationService {
                 lastName: config.lastName,
                 user: savedUser,
             });
-            await this.channelService.assignToCurrentChannel(customer, ctx);
             await this.connection.getRepository(ctx, Customer).save(customer);
+            await this.customerStoreLinkService.linkToStore(ctx, customer.id);
         }
 
         await this.historyService.createHistoryEntryForCustomer({
@@ -372,30 +373,28 @@ export class ExternalAuthenticationService {
     }
 
     private async findExistingCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string) {
-        // Both lookups are in the active pool. Prefer a Customer in the current Channel, as several
-        // Customers can have the same email address in different case. See #5559
+        // Both lookups are in the active pool. Prefer a Customer linked to the active Store, as
+        // several Customers can have the same email address in different case. See #5559
         return (
-            // TODO(v4-channels P5-2): prefer a Customer linked to the active Store (CustomerStore) rather than a member of the Channel.
-            (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.channelId)) ??
+            (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.store?.id)) ??
             this.findCustomerUserByEmailAddress(ctx, emailAddress)
         );
     }
 
-    private async findCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string, channelId?: ID) {
+    private async findCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string, storeId?: ID) {
         const qb = this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
             // A guest Customer has no User, so it must not hide a registered account.
             .innerJoinAndSelect('customer.user', 'user')
-            .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('user.authenticationMethods', 'authMethod')
             .andWhere('user.deletedAt IS NULL')
             .andWhere('customer.poolId = :poolId', { poolId: await getActivePoolId(ctx, this.connection) })
             // Use the oldest of several matching Customers, so that the result does not depend
             // on the database.
             .orderBy('customer.createdAt', 'ASC');
-        if (channelId) {
-            qb.andWhere('channel.id = :channelId', { channelId });
+        if (storeId != null) {
+            joinLinkedToStore(qb, 'customer', storeId);
         }
         // The email address is already normalized. Compare case-insensitively, so that a Customer
         // whose email address was saved with capital letters is also found. See #5559

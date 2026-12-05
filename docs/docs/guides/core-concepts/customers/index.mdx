@@ -81,28 +81,40 @@ storefront.
 A Store's pool cannot be changed once the Store has Customers or Orders. Moving a populated Store to another pool
 is a data migration, not an edit.
 
-### Pools and the CustomerChannelAssignmentStrategy
+### Store links
 
-Vendure has two features that decide which Channels a Customer can use. They answer different
-questions:
+A Customer is linked to each Store it uses. The link is made when a Customer signs in, verifies their new account,
+places an order or is created by an administrator in a Channel of that Store. A Customer holds the `Authenticated`
+permission only on the Channels of the Stores it is linked to.
 
-- The **pool** decides who a Customer *is* on a Channel. Stores in different pools have separate customer
-  bases: the same email address can be a different person on each, and a session from one pool is anonymous in
-  the other.
-- The [`CustomerChannelAssignmentStrategy`](/reference/typescript-api/auth/customer-channel-assignment-strategy/)
-  decides whether a known Customer *may use* another Channel whose Store is in the same pool. When it declines,
-  the Customer stays signed in but is not a member of that Channel, so they cannot use their account or check out
-  there.
+An administrator of a Store sees the Customers linked to that Store. With the `ReadPoolCustomers` permission, they
+see every Customer of the Store's pool instead, and may add an existing Customer of the pool to the Store by
+creating a Customer with its email address. A Customer's profile, addresses and email address are shared by the
+Stores of its pool, so changing or deleting a Customer who is linked to other Stores too needs `UpdatePoolCustomers`.
+Without it, deleting such a Customer only unlinks them from the Store. An administrator in the default Channel sees the Customers of
+every pool.
 
-The strategy is only consulted for Channels in the Customer's own pool. Combine the two when a pool serves
-several Channels and some of them should be restricted, for example an invite-only B2B Channel beside the public
-Channels of the same brand.
+Unlinking a Customer from a Store with `CustomerStoreLinkService.unlinkFromStore()` ends their sessions there.
+
+### Pools and the CustomerStoreLinkStrategy
+
+Vendure has two features that decide which Stores a Customer can use. They answer different questions:
+
+- The **pool** decides who a Customer *is* in a Store. Stores in different pools have separate customer bases:
+  the same email address can be a different person in each, and a session from one pool is anonymous in the
+  other.
+- The [`CustomerStoreLinkStrategy`](/reference/typescript-api/auth/customer-store-link-strategy/) decides whether
+  a known Customer *may use* another Store in the same pool. When it declines, the Customer stays signed in but is
+  not linked to that Store, so they cannot use their account or check out there.
+
+The strategy is only consulted for Stores in the Customer's own pool. Combine the two when a pool serves several
+Stores and some of them should be restricted, for example an invite-only B2B Store beside the public Stores of the
+same brand.
 
 ### The default Channel
 
-Every Customer is also listed on the default Channel, so that an administrator there can see the Customers of
-every pool. That listing does not let a Customer act on the default Channel unless the default Channel's Store is
-in the Customer's pool.
+The default Channel is the global scope. Signing in there does not link a Customer to a Store. A Customer holds
+`Authenticated` on the default Channel when the default Channel's Store is in the Customer's pool.
 
 In the Dashboard, the customer list and detail page show each Customer's pool when there is more than one. A
 Customer belongs to the pool of the Channel it is created on, so switch to the right Channel before you create one.
