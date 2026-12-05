@@ -136,9 +136,9 @@ function build(
         configService as any,
         connection as any,
         consentService,
-        // Stands in for core's switch to a Market of the Store in the cart's currency
+        // Stands in for core's switch to the cart's Market, here by its currency
         {
-            forCurrency: (ctx: any, currencyCode: string) =>
+            forOrderMarket: (ctx: any, { currencyCode }: { currencyCode: string }) =>
                 Promise.resolve(
                     ctx.currencyCode === currencyCode
                         ? ctx

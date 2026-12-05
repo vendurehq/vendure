@@ -26,11 +26,12 @@ import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     getActiveOrderDocument,
+    setOrderMarketDocument,
     testOrderFragment,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // `input` is a list type. GraphQL input coercion accepts a single object where a list is expected.
 const asList = <T>(input: T) => input as unknown as T[];
@@ -223,7 +224,7 @@ describe('Product prices', () => {
         );
     });
 
-    describe('changing Order currencyCode', () => {
+    describe('changing the Market of an Order', () => {
         beforeAll(async () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [
@@ -288,7 +289,7 @@ describe('Product prices', () => {
             }, 'The currency "JPY" was requested, but the Market of the request uses "USD"'),
         );
 
-        it('updating an order line with a new currency updates all lines to that currency', async () => {
+        it('keeps the Market of the order when a line is updated in a request in another Market', async () => {
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             const { adjustOrderLine } = await shopClient.query(
                 adjustItemQuantityDocument,
@@ -301,32 +302,40 @@ describe('Product prices', () => {
 
             orderResultGuard.assertSuccess(adjustOrderLine);
 
-            expect(adjustOrderLine?.lines[0]?.unitPrice).toBe(900);
-            expect(adjustOrderLine?.lines[0]?.unitPriceWithTax).toBe(1080);
-            expect(adjustOrderLine?.lines[1]?.unitPrice).toBe(1900);
-            expect(adjustOrderLine?.lines[1]?.unitPriceWithTax).toBe(2280);
-            expect(adjustOrderLine.currencyCode).toBe('GBP');
+            expect(adjustOrderLine?.lines[0]?.unitPrice).toBe(1000);
+            expect(adjustOrderLine?.lines[1]?.unitPrice).toBe(2000);
+            expect(adjustOrderLine.currencyCode).toBe('USD');
         });
 
-        it('adding a new order line with a new currency updates all lines to that currency', async () => {
-            const { addItemToOrder } = await shopClient.query(
-                addItemToOrderDocument,
-                {
-                    productVariantId: 'T_3',
-                    quantity: 1,
-                },
-                inCurrencyMarket('EUR'),
-            );
+        it('setOrderMarket prices all lines in the currency of the new Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: currencyMarketCode('GBP'),
+            });
+            orderResultGuard.assertSuccess(setOrderMarket);
+            expect(setOrderMarket.currencyCode).toBe('GBP');
+
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.lines[0]?.unitPrice).toBe(900);
+            expect(activeOrder?.lines[0]?.unitPriceWithTax).toBe(1080);
+            expect(activeOrder?.lines[1]?.unitPrice).toBe(1900);
+            expect(activeOrder?.lines[1]?.unitPriceWithTax).toBe(2280);
+        });
+
+        it('a line added after setOrderMarket is priced in the new Market', async () => {
+            await shopClient.query(setOrderMarketDocument, { marketCode: currencyMarketCode('EUR') });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_3',
+                quantity: 1,
+            });
 
             orderResultGuard.assertSuccess(addItemToOrder);
-
-            expect(addItemToOrder?.lines[0]?.unitPrice).toBe(1100);
-            expect(addItemToOrder?.lines[0]?.unitPriceWithTax).toBe(1320);
-            expect(addItemToOrder?.lines[1]?.unitPrice).toBe(2100);
-            expect(addItemToOrder?.lines[1]?.unitPriceWithTax).toBe(2520);
-            expect(addItemToOrder?.lines[2]?.unitPrice).toBe(3100);
-            expect(addItemToOrder?.lines[2]?.unitPriceWithTax).toBe(3720);
             expect(addItemToOrder.currencyCode).toBe('EUR');
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.lines.map(l => [l.unitPrice, l.unitPriceWithTax])).toEqual([
+                [1100, 1320],
+                [2100, 2520],
+                [3100, 3720],
+            ]);
         });
     });
 

@@ -440,8 +440,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             order.currencyCode = ctx.requireCurrencyCode();
         }
         const taxTargetChanged =
-            // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
-            ctx.channel.pricesIncludeTax &&
+            ctx.requireMarket().pricesIncludeTax &&
             (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
         const quotesEveryLine =

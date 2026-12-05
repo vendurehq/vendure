@@ -1,10 +1,16 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { Market } from '../../entity/market/market.entity';
+import type { Order } from '../../entity/order/order.entity';
 
-import { MarketResolutionInput, MarketResolutionStrategy } from './market-resolution-strategy';
+import {
+    MarketResolutionInput,
+    MarketResolutionStrategy,
+    marketSellsInto,
+} from './market-resolution-strategy';
 
 /**
  * @description
@@ -18,6 +24,9 @@ import { MarketResolutionInput, MarketResolutionStrategy } from './market-resolu
  * 3. the Store's default Market, or the first Market if that one is not allowed.
  *
  * So a Store with a single Market always resolves to it.
+ *
+ * An Order may be shipped only to a country of its Market, or anywhere when the Market has no
+ * countries.
  *
  * @docsCategory markets
  * @docsPage MarketResolutionStrategy
@@ -38,5 +47,9 @@ export class DefaultMarketResolutionStrategy implements MarketResolutionStrategy
         const byId = (id: ID | null | undefined) =>
             id != null ? markets.find(market => idsAreEqual(market.id, id)) : undefined;
         return byId(salesChannel?.defaultMarketId) ?? byId(store.defaultMarketId) ?? markets[0];
+    }
+
+    acceptsShippingCountry(ctx: RequestContext, market: Market, countryCode: string, order: Order): boolean {
+        return marketSellsInto(market, countryCode);
     }
 }

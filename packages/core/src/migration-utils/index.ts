@@ -35,6 +35,7 @@ export {
     finishOrderPricingSnapshotColumns,
     revertOrderPricingSnapshotColumns,
 } from './v4_0_order_pricing_upgrade';
+export { OrderStoresMigrationResult, OrdersWithoutMarket, migrateOrdersToStores } from './v4_0_order_stores';
 export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,

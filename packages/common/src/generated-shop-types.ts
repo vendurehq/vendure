@@ -1032,6 +1032,7 @@ export enum ErrorCode {
   NO_ACTIVE_ORDER_ERROR = 'NO_ACTIVE_ORDER_ERROR',
   ORDER_INTERCEPTOR_ERROR = 'ORDER_INTERCEPTOR_ERROR',
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
+  ORDER_LINES_NOT_PURCHASABLE_ERROR = 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_PAYMENT_STATE_ERROR = 'ORDER_PAYMENT_STATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
@@ -1041,6 +1042,7 @@ export enum ErrorCode {
   PASSWORD_VALIDATION_ERROR = 'PASSWORD_VALIDATION_ERROR',
   PAYMENT_DECLINED_ERROR = 'PAYMENT_DECLINED_ERROR',
   PAYMENT_FAILED_ERROR = 'PAYMENT_FAILED_ERROR',
+  SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR = 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR',
   UNKNOWN_ERROR = 'UNKNOWN_ERROR',
   VARIANT_NOT_PURCHASABLE_ERROR = 'VARIANT_NOT_PURCHASABLE_ERROR',
   VERIFICATION_TOKEN_EXPIRED_ERROR = 'VERIFICATION_TOKEN_EXPIRED_ERROR',
@@ -1905,14 +1907,20 @@ export type Mutation = {
   requestUpdateCustomerEmailAddress: RequestUpdateCustomerEmailAddressResult;
   /** Resets a Customer's password based on the provided token */
   resetPassword: ResetPasswordResult;
-  /** Sets the currency code for the active Order */
-  setCurrencyCodeForOrder: UpdateOrderItemsResult;
   /** Set the Customer for the Order. Required only if the Customer is not currently logged in */
   setCustomerForOrder: SetCustomerForOrderResult;
   /** Sets the billing address for the active Order */
   setOrderBillingAddress: ActiveOrderResult;
   /** Allows any custom fields to be set for the active Order */
   setOrderCustomFields: ActiveOrderResult;
+  /**
+   * Moves the active Order to another Market of the Store, given by its code, and prices every line
+   * there, in the Market's currency. An Order stays in its Market once it has lines, whichever Market
+   * later requests name, so this is the way to move it. If some lines can't be bought in the new
+   * Market, it returns an `OrderLinesNotPurchasableError` listing them and changes nothing, unless
+   * `removeUnpurchasable` is true, which removes them. Since 4.0.0
+   */
+  setOrderMarket: SetOrderMarketResult;
   /** Sets the shipping address for the active Order */
   setOrderShippingAddress: ActiveOrderResult;
   /**
@@ -2041,11 +2049,6 @@ export type MutationResetPasswordArgs = {
 };
 
 
-export type MutationSetCurrencyCodeForOrderArgs = {
-  currencyCode: CurrencyCode;
-};
-
-
 export type MutationSetCustomerForOrderArgs = {
   input: CreateCustomerInput;
 };
@@ -2058,6 +2061,12 @@ export type MutationSetOrderBillingAddressArgs = {
 
 export type MutationSetOrderCustomFieldsArgs = {
   input: UpdateOrderInput;
+};
+
+
+export type MutationSetOrderMarketArgs = {
+  marketCode: Scalars['String']['input'];
+  removeUnpurchasable?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 
@@ -2401,6 +2410,18 @@ export type OrderLine = Node & {
   /** Non-zero if the unitPriceWithTax has changed since it was initially added to Order */
   unitPriceWithTaxChangeSinceAdded: Scalars['Money']['output'];
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned when an Order can't move to another Market because some of its lines can't be bought
+ * there, for example because they have no price in its currency. Nothing is changed. Pass
+ * `removeUnpurchasable: true` to remove these lines and move the Order. Since 4.0.0
+ */
+export type OrderLinesNotPurchasableError = ErrorResult & {
+  __typename?: 'OrderLinesNotPurchasableError';
+  errorCode: ErrorCode;
+  lines: Array<UnpurchasableOrderLine>;
+  message: Scalars['String']['output'];
 };
 
 export type OrderList = PaginatedList & {
@@ -3593,7 +3614,21 @@ export type SellerTranslation = {
 
 export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order;
 
+export type SetOrderMarketResult = Order | OrderInterceptorError | OrderLinesNotPurchasableError | OrderModificationError | ShippingCountryNotInMarketError;
+
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
+
+/**
+ * Returned when an Order can't move to another Market because its shipping address is in a country
+ * which that Market does not ship to. Nothing is changed. Since 4.0.0
+ */
+export type ShippingCountryNotInMarketError = ErrorResult & {
+  __typename?: 'ShippingCountryNotInMarketError';
+  countryCode: Scalars['String']['output'];
+  errorCode: ErrorCode;
+  marketCode: Scalars['String']['output'];
+  message: Scalars['String']['output'];
+};
 
 export type ShippingLine = {
   __typename?: 'ShippingLine';
@@ -3906,6 +3941,17 @@ export type TextStructFieldConfig = StructField & {
 };
 
 export type TransitionOrderToStateResult = Order | OrderStateTransitionError;
+
+/**
+ * A line of an Order which can't be bought in the Market the Order would move to. See
+ * `OrderLinesNotPurchasableError`. Since 4.0.0
+ */
+export type UnpurchasableOrderLine = {
+  __typename?: 'UnpurchasableOrderLine';
+  orderLineId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
+};
 
 /**
  * Input used to update an Address.

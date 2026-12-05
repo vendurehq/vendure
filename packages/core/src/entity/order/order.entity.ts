@@ -27,13 +27,16 @@ import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Fulfillment } from '../fulfillment/fulfillment.entity';
+import { Market } from '../market/market.entity';
 import { Money } from '../money.decorator';
 import { OrderLine } from '../order-line/order-line.entity';
 import { OrderModification } from '../order-modification/order-modification.entity';
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
+import { SalesChannel } from '../sales-channel/sales-channel.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
+import { Store } from '../store/store.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -56,6 +59,54 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+
+    /**
+     * @description
+     * The {@link Store} the Order belongs to. It is set when the Order is created, from the Store
+     * of the context. A seller Order belongs to the seller's Store.
+     *
+     * The column is nullable only so that the v4 migration can add it to a v3 database before
+     * the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+     *
+     * @since 4.0.0
+     */
+    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns, once Order reads filter on the Store instead of the Channel join.
+    @Index()
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
+    store?: Store | null;
+
+    @EntityId({ nullable: true })
+    storeId?: ID | null;
+
+    /**
+     * @description
+     * The {@link Market} of the Order. Its prices, promotions, shipping and taxes are those of
+     * this Market, and its `currencyCode` is the Market's currency. It is the Market of the context
+     * the Order is created in, and follows the context's Market until the Order has lines. After
+     * that, only `OrderService.setOrderMarket()` moves it to another Market.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
+    market?: Market | null;
+
+    @EntityId({ nullable: true })
+    marketId?: ID | null;
+
+    /**
+     * @description
+     * The {@link SalesChannel} the Order was placed through, if the context it was created in had
+     * one. It is `null` once that SalesChannel is deleted.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    salesChannel?: SalesChannel | null;
+
+    @EntityId({ nullable: true })
+    salesChannelId?: ID | null;
 
     /**
      * @description
