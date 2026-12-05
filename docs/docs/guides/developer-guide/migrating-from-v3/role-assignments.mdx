@@ -351,16 +351,16 @@ Single-channel storefronts are not affected.
 
 ### Customers can use only their member Channels
 
-In v3 the Customer role was assigned to every Channel, so a Customer of Channel A could use customer-scoped operations, such as `activeCustomer`, on Channel B. In v4 a Customer holds `Authenticated` only on the Channels they are a member of.
+In v3 the Customer role was assigned to every Channel, so a Customer of Channel A could use customer-scoped operations, such as `activeCustomer`, on Channel B. In v4 a Customer holds `Authenticated` only on the Channels of the Stores they are linked to.
 
-With the default `CustomerChannelAssignmentStrategy`, nothing changes for the shopper: a signed-in Customer becomes a member of a Channel on their first request there, and that first request already succeeds.
+With the default `CustomerStoreLinkStrategy`, nothing changes for the shopper: a signed-in Customer is linked to the Store of a Channel on their first request there, and that first request already succeeds.
 
-With a [`CustomerChannelAssignmentStrategy`](/reference/typescript-api/auth/customer-channel-assignment-strategy) that declines the assignment, the Customer is not a member of that Channel:
+With a [`CustomerStoreLinkStrategy`](/reference/typescript-api/auth/customer-store-link-strategy) that declines the link, the Customer is not linked to that Store:
 
 - Operations which need `Authenticated`, such as `me`, fail with a thrown `ForbiddenError` (GraphQL error code `FORBIDDEN`), not an `ErrorResult`.
 - `activeCustomer` returns `null`, and an Order started there has no Customer. `setCustomerForOrder` returns an `AlreadyLoggedInError`, because the session is still signed in.
 - Public operations on the Channel, such as product queries, still work for the same session.
-- The strategy is never consulted on the default Channel: every signed-in Customer becomes a member there. If the default Channel's Store has its own [customer pool](/core-concepts/customers/#separate-customer-bases-per-channel), Customers of other pools hold nothing there.
+- The strategy is never consulted on the default Channel, which is the global scope: a Customer holds `Authenticated` there when the default Channel's Store is in their pool. If the default Channel's Store has its own [customer pool](/core-concepts/customers/#separate-customer-bases-per-channel), Customers of other pools hold nothing there.
 
 In v3, a declining strategy only meant the membership was not saved, and the request went through. If Customers should keep access to such a Channel, add the memberships before migrating. The [preview](#previewing-the-migration) lists, per Channel, how many Customers lose access.
 

@@ -50,7 +50,7 @@
     "promotion-channels-can-only-be-changed-from-default-channel": "Les canaux de promotion peuvent uniquement être modifiés à partir du Canal par défaut",
     "stockonhand-cannot-be-negative": "stockOnHand ne peut pas être une valeur négative",
     "superadmin-must-have-superadmin-role": "Il n'est pas possible de retirer le rôle de SuperAdmin au seul SuperAdmin",
-    "target-customer-not-assigned-to-order-channels": "Le Client ciblé n'est pas assigné aux mêmes Canaux que la Commande. IDs de canaux manquants : { missingChannelIds }",
+    "target-customer-not-in-order-pool": "Le Client ciblé n'appartient pas au pool de clients de la Boutique { storeId } de la Commande",
     "unauthorized": "Les informations d'identification ne correspondent pas. Veuillez vérifier et réessayer"
   },
   "errorResult": {

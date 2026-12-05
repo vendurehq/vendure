@@ -54,6 +54,8 @@ describe('permission scopes', () => {
                 ),
                 'ReadChannel',
                 'UpdateChannel',
+                'ReadPoolCustomers',
+                'UpdatePoolCustomers',
                 'ReadStore',
                 'UpdateStore',
                 'ApproveListing',

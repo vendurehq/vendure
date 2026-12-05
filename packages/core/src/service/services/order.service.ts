@@ -131,6 +131,7 @@ import { Refund } from '../../entity/refund/refund.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -761,8 +762,8 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
-     * Updates the Customer which is assigned to a given Order. The target Customer must be assigned to the same
-     * Channels as the Order, otherwise an error will be thrown.
+     * Updates the Customer which is assigned to a given Order. The target Customer must be in the
+     * CustomerPool of the Order's Store, otherwise an error will be thrown.
      *
      * @since 2.2.0
      */
@@ -773,18 +774,25 @@ export class OrderService implements OnApplicationBootstrap {
             // No change in customer, so just return the order as-is
             return order;
         }
-        const targetCustomer = await this.customerService.findOne(ctx, customerId, ['channels']);
+        const targetCustomer = await this.customerService.findOne(ctx, customerId);
         if (!targetCustomer) {
             throw new EntityNotFoundError('Customer', customerId);
         }
 
-        // ensure the customer is assigned to the same channels as the order
-        const channelIds = order.channels.map(c => c.id);
-        const customerChannelIds = targetCustomer.channels.map(c => c.id);
-        const missingChannelIds = channelIds.filter(id => !customerChannelIds.includes(id));
-        if (missingChannelIds.length) {
-            throw new UserInputError(`error.target-customer-not-assigned-to-order-channels`, {
-                channelIds: missingChannelIds.join(', '),
+        // The Customer must be in the pool of the order's own Store. Each Store has its Channel's id.
+        // The order is also in the default Channel, whose Store can belong to another pool.
+        // TODO(v4-channels P3-2): read the order's storeId once Orders carry it.
+        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        const ownChannelIds = order.channels.map(c => c.id).filter(id => !idsAreEqual(id, defaultChannel.id));
+        const orderStore = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: ownChannelIds.length ? In(ownChannelIds) : defaultChannel.id },
+            select: { id: true, poolId: true },
+            // An order is in one Store besides the default Channel's; the first is taken if there are more
+            order: { id: 'ASC' },
+        });
+        if (orderStore && !idsAreEqual(orderStore.poolId, targetCustomer.poolId)) {
+            throw new UserInputError('error.target-customer-not-in-order-pool', {
+                storeId: orderStore.id,
             });
         }
 

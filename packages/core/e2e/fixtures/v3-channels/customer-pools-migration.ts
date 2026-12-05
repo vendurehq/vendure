@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ChannelService,
     Customer,
@@ -6,11 +7,12 @@ import {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     migrateCustomersToPools,
+    migrateCustomerStoreLinks,
     TransactionalConnection,
 } from '@vendure/core';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
 import fs from 'fs-extra';
-import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
+import { DataSource, MigrationInterface, QueryRunner, Table, TableColumn, TableForeignKey } from 'typeorm';
 
 import { attemptLoginDocument } from '../../graphql/shared-definitions';
 import { getActiveCustomerDocument } from '../../graphql/shop-definitions';
@@ -41,8 +43,13 @@ export class CustomerPoolsMigrationRunner {
         }
     }
 
-    /** Removes the poolId columns, with their indexes and foreign keys, as in a v3 database. */
+    /**
+     * Removes the poolId columns, with their indexes and foreign keys, and turns the Store links of
+     * the Customers back into the v3 Channel memberships, as in a v3 database. v3 also made every
+     * Customer a member of the default Channel.
+     */
     async toV3Shape() {
+        await this.toV3Memberships();
         await this.withQueryRunner(async qr => {
             // SQLite rebuilds the table, which the foreign keys to it would block
             const sqlite = ['sqljs', 'sqlite', 'better-sqlite3'].includes(this.ds.options.type);
@@ -83,6 +90,60 @@ export class CustomerPoolsMigrationRunner {
         return source;
     }
 
+    private async toV3Memberships() {
+        await this.withQueryRunner(async qr => {
+            if (await qr.hasTable('customer_channels_channel')) {
+                return;
+            }
+            const esc = (name: string) => this.ds.driver.escape(name);
+            const links = (await qr.getTable('customer_store'))!;
+            const copied = links.columns.filter(col => !['storeId', 'createdAt'].includes(col.name));
+            const channelId = new TableColumn({
+                ...links.columns.find(col => col.name === 'storeId')!,
+                name: 'channelId',
+                isPrimary: true,
+            });
+            // With the v3 foreign keys, so that deleting a Customer or Channel removes its memberships
+            await qr.createTable(
+                new Table({
+                    name: 'customer_channels_channel',
+                    columns: [...copied.map(col => new TableColumn({ ...col })), channelId],
+                    foreignKeys: [
+                        new TableForeignKey({
+                            columnNames: ['customerId'],
+                            referencedTableName: 'customer',
+                            referencedColumnNames: ['id'],
+                            onDelete: 'CASCADE',
+                        }),
+                        new TableForeignKey({
+                            columnNames: ['channelId'],
+                            referencedTableName: 'channel',
+                            referencedColumnNames: ['id'],
+                            onDelete: 'CASCADE',
+                        }),
+                    ],
+                }),
+                false,
+                true,
+            );
+            const names = copied.map(col => esc(col.name));
+            await qr.query(
+                `INSERT INTO ${esc('customer_channels_channel')} (${[...names, esc('channelId')].join(', ')})
+                 SELECT ${[...names, esc('storeId')].join(', ')} FROM ${esc('customer_store')}`,
+            );
+            const [defaultChannel] = await qr.query(
+                `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+            );
+            await qr.query(
+                `INSERT INTO ${esc('customer_channels_channel')} (${esc('customerId')}, ${esc('channelId')})
+                 SELECT c.${esc('id')}, '${String(defaultChannel.id)}' FROM ${esc('customer')} c
+                 WHERE NOT EXISTS (SELECT 1 FROM ${esc('customer_channels_channel')} m
+                     WHERE m.${esc('customerId')} = c.${esc('id')} AND m.${esc('channelId')} = '${String(defaultChannel.id)}')`,
+            );
+            await qr.query(`DELETE FROM ${esc('customer_store')}`);
+        });
+    }
+
     /** Runs `fn` in a migration, in the migration's transaction, and returns its result. */
     async runInMigration<T>(fn: (qr: QueryRunner) => Promise<T>): Promise<T> {
         const results: T[] = [];
@@ -111,6 +172,12 @@ export class CustomerPoolsMigrationRunner {
                 name: `CustomerPools${Date.now()}${this.migrationCount++}`,
                 async up(qr: QueryRunner) {
                     results.push(await migrateCustomersToPools(qr, options));
+                    // As the guide shows: the memberships become Store links once the pools are set
+                    if (!options?.dryRun) {
+                        await migrateCustomerStoreLinks(qr, {
+                            defaultChannelIsStorefront: options?.defaultChannelIsStorefront,
+                        });
+                    }
                 },
                 async down() {
                     // Not needed
