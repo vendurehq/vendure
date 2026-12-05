@@ -23,6 +23,7 @@ import {
     Instrument,
     UserInputError,
 } from '../../common';
+import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
@@ -149,12 +150,7 @@ export class FacetService {
     ): Promise<Translated<Facet> | undefined> {
         const relations = { values: { facet: true } };
         const repository = this.connection.getRepository(ctx, Facet);
-        const languageCodes: [LanguageCode, ...LanguageCode[]] = [
-            lang,
-            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-            ctx.channel.defaultLanguageCode,
-            this.configService.defaultLanguageCode,
-        ];
+        const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
 
         // A code is unique per owner. A Store finds its own Facet first, then the global one. A
         // global context finds the global one.
