@@ -19,7 +19,11 @@ describe('V4_UPGRADE_LAYOUT_1_COLUMNS', () => {
     it('is layout 1 of @vendure/v4-upgrade-plugin', () => {
         expect(
             V4_UPGRADE_LAYOUT_1_COLUMNS.map(
-                c => `${c.entity}.${c.propertyName}>${c.v4Name}${c.replacesV3Column ? ' (v3)' : ''}`,
+                c =>
+                    `${c.entity}.${c.propertyName}>${c.v4Name}${c.replacesV3Column ? ' (v3)' : ''}` +
+                    (c.dropped
+                        ? ` (dropped, as ${c.dropped.definedAs.entity}.${c.dropped.definedAs.v4Name})`
+                        : ''),
             ),
         ).toEqual([
             'OrderLine.v4LinePrice>linePrice',
@@ -44,7 +48,7 @@ describe('V4_UPGRADE_LAYOUT_1_COLUMNS', () => {
             'ShippingLine.v4PriceWithTax>priceWithTax',
             'ShippingLine.v4DiscountedPrice>discountedPrice',
             'ShippingLine.v4DiscountedPriceWithTax>discountedPriceWithTax',
-            'ShippingLine.v4Charges>charges',
+            'ShippingLine.v4Charges>charges (dropped, as OrderLine.charges)',
             'ShippingLine.v4Adjustments>adjustments (v3)',
             'ShippingLine.v4TaxLines>taxLines (v3)',
             'Surcharge.v4Type>type',
@@ -77,7 +81,7 @@ describe('V4_UPGRADE_LAYOUT_1_COLUMNS', () => {
     // The new columns are the snapshot columns, which the generated schema migration adds
     // nullable and without a default: the staged ones are nullable too, so the diff leaves them.
     it('stages exactly the snapshot columns that v3 has no column for', () => {
-        const staged = V4_UPGRADE_LAYOUT_1_COLUMNS.filter(c => !c.replacesV3Column).map(
+        const staged = V4_UPGRADE_LAYOUT_1_COLUMNS.filter(c => !c.replacesV3Column && !c.dropped).map(
             c => `${entityOf(c.entity)}.${c.v4Name}`,
         );
         expect(staged.sort()).toEqual(

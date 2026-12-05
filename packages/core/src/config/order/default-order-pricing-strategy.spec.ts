@@ -5,16 +5,17 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
+import { recordLoadedLinePrice } from '../../common/order-pricing/loaded-line-price';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { ListQueryBuilder } from '../../service/helpers/list-query-builder/list-query-builder';
-import { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
 import { readStoredPriceResult } from '../../service/helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../../service/helpers/order-pricing/order-price-snapshot';
 import { OrderPricingRunner } from '../../service/helpers/order-pricing/order-pricing-runner';
+import { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
 import { ShippingCalculator } from '../../service/helpers/shipping-calculator/shipping-calculator';
 import { ProductVariantService } from '../../service/services/product-variant.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
@@ -39,11 +40,9 @@ import {
 import { PromotionCondition } from '../promotion/promotion-condition';
 import { composeStrategy } from '../strategy-layer/compose-strategy';
 import { StrategyLayer } from '../strategy-layer/strategy-layer';
-import { DefaultOrderTaxCalculationStrategy } from '../tax/default-order-tax-calculation-strategy';
 import { DefaultTaxLineCalculationStrategy } from '../tax/default-tax-line-calculation-strategy';
 import { DefaultTaxZoneStrategy } from '../tax/default-tax-zone-strategy';
-import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
-import { OrderTaxCalculationStrategy } from '../tax/order-tax-calculation-strategy';
+import { OrderTaxRounding } from '../tax/order-tax-rounding';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
@@ -52,7 +51,6 @@ import { LinePriceCharge } from './order-item-price-calculation-strategy';
 import { OrderPricingInput, OrderPricingOptions, OrderPricingStrategy } from './order-pricing-strategy';
 
 describe('DefaultOrderPricingStrategy', () => {
-    let orderCalculator: OrderCalculator;
     let runner: OrderPricingRunner;
     let config: MockConfigService;
     let injector: Injector;
@@ -63,7 +61,7 @@ describe('DefaultOrderPricingStrategy', () => {
         await ensureConfigLoaded();
         const module = await Test.createTestingModule({
             providers: [
-                OrderCalculator,
+                OrderTaxTargetResolver,
                 OrderPricingRunner,
                 RequestContextCacheService,
                 { provide: TaxRateService, useClass: MockTaxRateService },
@@ -87,7 +85,6 @@ describe('DefaultOrderPricingStrategy', () => {
                 { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
             ],
         }).compile();
-        orderCalculator = module.get(OrderCalculator);
         runner = module.get(OrderPricingRunner);
         config = module.get<ConfigService, MockConfigService>(ConfigService);
         injector = new Injector(module);
@@ -102,13 +99,13 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     function setTax(
-        orderTax: OrderTaxCalculationStrategy = new DefaultOrderTaxCalculationStrategy(),
+        taxRounding: OrderTaxRounding = 'line',
         lineTax: DefaultTaxLineCalculationStrategy = new DefaultTaxLineCalculationStrategy(),
     ) {
         config.taxOptions = {
             taxZoneStrategy: new DefaultTaxZoneStrategy(),
             taxLineCalculationStrategy: lineTax,
-            orderTaxCalculationStrategy: orderTax,
+            taxRounding,
         };
     }
 
@@ -207,7 +204,8 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     async function v3(ctx: RequestContext, order: Order, promotions: Promotion[]) {
-        return orderCalculator.applyPriceAdjustments(ctx, order, promotions);
+        await runner.priceAndStore(ctx, order, { ...run(promotions), priceLines: false });
+        return order;
     }
 
     it('gives the totals of v3 for the default config, net and gross channels', async () => {
@@ -231,7 +229,7 @@ describe('DefaultOrderPricingStrategy', () => {
         const ctx = createRequestContext({ pricesIncludeTax: false });
         const configured = new DefaultTaxLineCalculationStrategy();
         const configuredCalculate = vi.spyOn(configured, 'calculate');
-        setTax(new DefaultOrderTaxCalculationStrategy(), configured);
+        setTax('line', configured);
         const replacement = new DefaultTaxLineCalculationStrategy();
         const replacementCalculate = vi.spyOn(replacement, 'calculate');
         const init = vi.fn();
@@ -545,10 +543,10 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(shippingAmounts).toEqual([[80]]);
         });
 
-        it('rounds the amounts per rate group under OrderLevelTaxCalculationStrategy', async () => {
+        it('rounds the amounts per rate group with rate-group tax rounding', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             const { strategy, seen } = recordingStrategy();
-            setTax(new OrderLevelTaxCalculationStrategy(), strategy);
+            setTax('rate-group', strategy);
             await runner.priceOrder(
                 ctx,
                 testOrder(ctx, [{ listPrice: 333 }, { listPrice: 333 }, { listPrice: 333 }], false),
@@ -703,6 +701,8 @@ describe('DefaultOrderPricingStrategy', () => {
                     ];
                 }
                 if (setup.quote) {
+                    // As setOrderLinePrices() stores a quote: the list price is its unit price.
+                    line.listPrice = Math.round(setup.quote.price / setup.quote.quantity);
                     line.quotedLinePrice = setup.quote.price;
                     line.quotedQuantity = setup.quote.quantity;
                 }
@@ -744,7 +744,17 @@ describe('DefaultOrderPricingStrategy', () => {
             }
             line.quantity -= quantity;
             storeOrderPriceSnapshot(order, order, pricing.snapshot);
+            reload(order);
             return line.taxLines;
+        }
+
+        /** As the next request reads the order: a line's quote is its stored line price. */
+        function reload(order: Order) {
+            for (const line of order.lines) {
+                line.quotedLinePrice = undefined;
+                line.quotedQuantity = undefined;
+                recordLoadedLinePrice(line);
+            }
         }
 
         it('uses the amount for the line and the order totals', async () => {
@@ -1156,20 +1166,48 @@ describe('DefaultOrderPricingStrategy', () => {
             }
         });
 
-        // Cancelling in steps scales the stored line price from the last stored value, while the
-        // price arithmetic scales the quote: 100 for 3 units comes to 34 for the last unit after two
-        // cancellations of one unit, and to 33 from the quote. The line's value moves by a cent, so it
-        // takes the new answer, as the docs list.
-        it('asks again about a quoted line whose value moved by a cent over two cancellations', async () => {
+        // OSS-1839: each cancellation stores the line price of the units left, scaled from the last
+        // stored value: 100 for 3 units comes to 67 for 2, then 34 for the last unit. The next
+        // request prices the line from that stored price, so its value doesn't move and it keeps
+        // the tax it was paid with. A quote scaled from the first stored price would give 33.
+        it('keeps the paid tax of a quoted line cancelled in two steps', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             setTax(undefined, erp({ 1: 99 }).strategy);
             const order = await placedOrder(ctx, [20], 1000, { quote: { price: 100, quantity: 3 } });
             await cancelUnits(ctx, order, 1);
+            expect(order.lines[0].proratedLinePrice).toBe(67);
             const paid = await cancelUnits(ctx, order, 1);
             expect(order.lines[0].proratedLinePrice).toBe(34);
             const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
             expect(paid).toEqual(vat(6));
-            expect(snapshot.lines[0].taxLines).toEqual(vat(99));
+            expect(snapshot.lines[0].proratedLinePrice).toBe(34);
+            expect(snapshot.lines[0].taxLines).toEqual(paid);
+        });
+
+        // OSS-1839: a stored line price is a quote for the quantity it was stored at only. A new
+        // quantity that nothing quotes again is priced at the stored unit price, which is the list
+        // price, times the new quantity.
+        it('prices a stored quoted line at its stored unit price once its quantity changes', async () => {
+            for (const [quote, unitPrice] of [
+                [100, 33],
+                [1000, 333],
+            ]) {
+                const ctx = createRequestContext({ pricesIncludeTax: false });
+                const order = await placedOrder(ctx, [20], 1000, { quote: { price: quote, quantity: 3 } });
+                reload(order);
+                const line = order.lines[0];
+                expect([line.linePrice, line.unitPrice, line.listPrice]).toEqual([
+                    quote,
+                    unitPrice,
+                    unitPrice,
+                ]);
+                const same = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                expect(same.snapshot.lines[0].linePrice).toBe(quote);
+                line.quantity = 4;
+                const changed = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+                expect(changed.snapshot.lines[0].linePrice).toBe(unitPrice * 4);
+                expect(changed.snapshot.lines[0].unitPrice).toBe(unitPrice);
+            }
         });
 
         // OSS-1825 review: a draft order isn't active, and a change to it requotes every line too
@@ -1309,7 +1347,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 priceLines: false,
                 keptLines: [kept],
             });
-            expect(snapshot.lines[0].proratedLinePrice).toBe(33);
+            expect(snapshot.lines[0].proratedLinePrice).toBe(34);
             expect(snapshot.lines[0].taxLines).toEqual(vat(99));
         });
 
@@ -1531,25 +1569,17 @@ describe('DefaultOrderPricingStrategy', () => {
         });
 
         // OSS-1825
-        it('rounds the tax of a charge with its line under OrderLevelTaxCalculationStrategy', async () => {
+        it('rounds the tax of a charge with its line with rate-group tax rounding', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
-            setTax(new OrderLevelTaxCalculationStrategy());
+            setTax('rate-group');
             const { result, snapshot } = await runner.priceOrder(ctx, orderWithDeposit(ctx), run([]));
             expect(result.lines[0].charges).toEqual([{ ...deposit, amountWithTax: 120 }]);
             expect(result.lines[0].taxLines.map(t => t.amount)).toEqual([220]);
             expect(snapshot.subTotalWithTax).toBe(1320);
         });
 
-        // OSS-1824: the rounding is read from the strategy's taxRounding, so it works through a layer
-        class PassThroughTaxLayer extends StrategyLayer.passThrough<OrderTaxCalculationStrategy>() {
-            static priority = 100;
-        }
         for (const [name, orderLevelTax] of [
-            ['OrderLevelTaxCalculationStrategy', () => new OrderLevelTaxCalculationStrategy()],
-            [
-                'OrderLevelTaxCalculationStrategy in a layer',
-                () => composeStrategy(PassThroughTaxLayer, new OrderLevelTaxCalculationStrategy()),
-            ],
+            ["taxRounding 'rate-group'", () => 'rate-group' as const],
         ] as const) {
             // OSS-1825 review: the deposit tax is rounded once for the order, not once per line
             it(`rounds the tax of charges with their own tax lines once per group under ${name}`, async () => {
@@ -1603,10 +1633,10 @@ describe('DefaultOrderPricingStrategy', () => {
             });
         }
 
-        // OSS-1825 review: the totals that promotions test leave the charges out, under both strategies
+        // OSS-1825 review: the totals that promotions test leave the charges out, under both roundings
         for (const [name, orderTax] of [
-            ['the default', () => new DefaultOrderTaxCalculationStrategy()],
-            ['OrderLevelTaxCalculationStrategy', () => new OrderLevelTaxCalculationStrategy()],
+            ['the default', () => 'line' as const],
+            ["taxRounding 'rate-group'", () => 'rate-group' as const],
         ] as const) {
             it(`shows promotions the totals of the goods, without the charges, under ${name}`, async () => {
                 const ctx = createRequestContext({ pricesIncludeTax: false });
@@ -1665,8 +1695,8 @@ describe('DefaultOrderPricingStrategy', () => {
     });
 
     // Review of #6139, finding 4
-    it('shows promotions the totals it stores, under OrderLevelTaxCalculationStrategy', async () => {
-        setTax(new OrderLevelTaxCalculationStrategy());
+    it('shows promotions the totals it stores, with rate-group tax rounding', async () => {
+        setTax('rate-group');
         const ctx = createRequestContext({ pricesIncludeTax: true });
         const seen: number[] = [];
         const recording = new PromotionCondition({

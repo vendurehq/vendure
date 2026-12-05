@@ -115,11 +115,8 @@ export const V4_ORDER_PRICING_SNAPSHOT_COLUMNS: readonly OrderPricingSnapshotCol
         'ShippingLine',
         'money',
         ['price', 'priceWithTax', 'discountedPrice', 'discountedPriceWithTax'],
-        {
-            default: 0,
-        },
+        { default: 0 },
     ),
-    ...columns('ShippingLine', 'json', ['charges']),
 
     ...columns('Surcharge', 'varchar', ['type'], { default: 'surcharge' }),
     ...columns('Surcharge', 'varchar', ['source'], { nullable: true }),

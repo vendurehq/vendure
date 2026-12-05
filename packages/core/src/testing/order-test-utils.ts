@@ -4,9 +4,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../api/common/request-context';
 import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
-import { TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
-import { hasTaxAmounts } from '../common/tax-utils';
-import type { OrderTaxRounding } from '../config/tax/order-tax-calculation-strategy';
+import { SnapshotTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
+import { StoredTaxLine } from '../common/tax-utils';
+import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
@@ -16,6 +16,7 @@ import { Country } from '../entity/region/country.entity';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
+import { groupTaxSummary, TaxSummaryParts } from '../service/helpers/order-pricing/order-price-snapshot';
 import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
 import type { TaxRateTarget } from '../service/services/tax-rate.service';
 
@@ -227,13 +228,48 @@ export function rates(taxLines: TaxRateLine[]): TaxLine[] {
 /**
  * Prepares an Order for reading its prices, as the pricing working copy does, and sets the amount
  * of every tax line from the rates, as the pricing pipeline does after each step. A part whose tax
- * lines have absolute amounts keeps them.
+ * lines the test gave amounts, each with its `taxBase`, keeps them.
  */
 export function withRateAmounts(order: Order, taxRounding: OrderTaxRounding = 'line') {
     defineLivePrices(order);
     for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
-        if (!hasTaxAmounts(part.taxLines)) {
+        if (!part.taxLines?.length || part.taxLines.some(t => (t as StoredTaxLine).taxBase == null)) {
             part.taxLines = taxLines;
         }
     }
+}
+
+/**
+ * The tax summary that a pricing run stores for the Order: its parts' tax lines grouped as
+ * {@link groupTaxSummary} groups them, with the amounts set from the rates (see
+ * {@link withRateAmounts}).
+ */
+export function rateTaxSummary(order: Order, taxRounding: OrderTaxRounding = 'line') {
+    withRateAmounts(order, taxRounding);
+    const amounts = (taxLines: readonly TaxLine[] | undefined): SnapshotTaxLine[] =>
+        (taxLines ?? []).map(t => ({
+            description: t.description,
+            taxRate: t.taxRate,
+            amount: t.amount ?? 0,
+            ...((t as TaxRateLine).code != null ? { code: (t as TaxRateLine).code } : {}),
+        }));
+    const parts: TaxSummaryParts = {
+        lines: (order.lines ?? []).map(line => ({
+            taxLines: amounts(line.taxLines),
+            proratedLinePrice: line.proratedLinePrice,
+            charges: (line.charges ?? []).map(charge => ({
+                amount: charge.amount,
+                taxLines: charge.taxLines && amounts(charge.taxLines),
+            })),
+        })),
+        shippingLines: (order.shippingLines ?? []).map(shippingLine => ({
+            taxLines: amounts(shippingLine.taxLines),
+            discountedPrice: shippingLine.discountedPrice,
+        })),
+        surcharges: (order.surcharges ?? []).map(surcharge => ({
+            taxLines: amounts(surcharge.taxLines),
+            price: surcharge.price,
+        })),
+    };
+    return groupTaxSummary(parts);
 }

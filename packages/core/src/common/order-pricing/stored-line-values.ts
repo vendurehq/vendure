@@ -1,7 +1,8 @@
 /**
  * The prorated values that a line of a pricing working copy had in the stored Order, before its
  * price fields became live. No imports, so that the strategy and the working copy can both use it
- * without an import cycle.
+ * without an import cycle. Compare `loaded-line-price.ts`, which records the line price earlier,
+ * when the line is loaded.
  */
 export interface StoredLineValues {
     proratedLinePrice: number;
