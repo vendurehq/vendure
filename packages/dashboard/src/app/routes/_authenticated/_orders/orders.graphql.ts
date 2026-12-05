@@ -547,6 +547,13 @@ export const transitionOrderToStateDocument = graphql(
                 ... on OrderStateTransitionError {
                     transitionError
                 }
+                ... on OrderLinesNotPurchasableError {
+                    lines {
+                        orderLineId
+                        productVariantId
+                        reason
+                    }
+                }
             }
         }
     `,

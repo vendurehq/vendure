@@ -14,7 +14,16 @@ export type OrderWithEmptyLines = Order & { lines: ArrayLike<OrderLine> & { leng
 export type EmptyOrder = OrderWithEmptyLines | OrderWithNoLines;
 export type MergeResult = {
     order?: Order;
-    linesToInsert?: Array<{ productVariantId: ID; quantity: number; customFields?: any }>;
+    /**
+     * The lines to add to the existing Order, each with the id of the guest's line it comes from.
+     * With that id, a guest line which the Customer can't buy is kept rather than dropped.
+     */
+    linesToInsert?: Array<{
+        productVariantId: ID;
+        quantity: number;
+        customFields?: any;
+        guestOrderLineId?: ID;
+    }>;
     linesToModify?: Array<{ orderLineId: ID; quantity: number; customFields?: any }>;
     linesToDelete?: Array<{ orderLineId: ID }>;
     orderToDelete?: Order;
@@ -66,7 +75,7 @@ export class OrderMerger {
         guestOrder: Order,
         existingOrder: Order,
         mergedLines: MergedOrderLine[],
-    ): Array<{ productVariantId: ID; quantity: number; customFields?: any }> {
+    ): Array<{ productVariantId: ID; quantity: number; customFields?: any; guestOrderLineId: ID }> {
         return guestOrder.lines
             .map(guestLine => {
                 const mergedLine = mergedLines.find(ml => idsAreEqual(ml.orderLineId, guestLine.id));
@@ -77,6 +86,7 @@ export class OrderMerger {
                     productVariantId: guestLine.productVariant.id,
                     quantity: mergedLine.quantity,
                     customFields: mergedLine.customFields,
+                    guestOrderLineId: guestLine.id,
                 };
             })
             .filter(notNullOrUndefined);
