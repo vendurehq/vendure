@@ -7507,3 +7507,36 @@ msgstr "Successfully updated API key"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "These languages will be available for all channels to use"
+
+msgid "{range} of {total}"
+msgstr "{range} of {total}"
+
+msgid "Administration"
+msgstr "Administration"
+
+msgid "New Administrator"
+msgstr "New Administrator"
+
+msgid "Add note"
+msgstr "Add note"
+
+msgid "Add a note..."
+msgstr "Add a note..."
+
+msgid "Company (optional)"
+msgstr "Company (optional)"
+
+msgid "Phone (optional)"
+msgstr "Phone (optional)"
+
+msgid "Apt 4B (optional)"
+msgstr "Apt 4B (optional)"
+
+msgid "State/Province (optional)"
+msgstr "State/Province (optional)"
+
+msgid "Postal Code (optional)"
+msgstr "Postal Code (optional)"
+
+msgid "Toggle sidebar"
+msgstr "Toggle sidebar"
