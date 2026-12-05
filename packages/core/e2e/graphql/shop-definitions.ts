@@ -1595,8 +1595,7 @@ export const registerSellerDocument = graphql(`
     mutation RegisterSeller($input: RegisterSellerInput!) {
         registerNewSeller(input: $input) {
             id
-            code
-            token
+            name
         }
     }
 `);
