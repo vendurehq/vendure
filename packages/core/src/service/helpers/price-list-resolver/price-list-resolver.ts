@@ -8,6 +8,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
@@ -32,6 +33,11 @@ export interface PriceListResolutionScope {
     storeId: ID;
     marketId: ID;
     currencyCode: CurrencyCode;
+    /**
+     * The Seller whose offer is resolved, or `null`/omitted for the shop's own offer. A Seller's
+     * offer is priced from the Seller's lists only, and its base is the Seller's base list.
+     */
+    sellerId?: ID | null;
     /** The time at which validity is evaluated. Defaults to now. */
     now?: Date;
 }
@@ -78,13 +84,33 @@ export const PRICE_LIST_RESOLUTION_CHUNK = 5000;
  */
 export const PRICE_LIST_RESOLUTION_QUANTITIES = 20;
 
+/**
+ * @description
+ * The catalog prices of the offers of a variant in a Store: the shop's, if it has one, and those of
+ * the Sellers with an `APPROVED` Listing of it there. A Seller's offer with no price in the
+ * Seller's lists is `undefined`.
+ *
+ * @internal
+ */
+export interface PriceListCatalogOffers {
+    shop?: PriceListResolvedPrice;
+    sellers: Map<string, { sellerId: ID; listingId: ID; price?: PriceListResolvedPrice }>;
+}
+
 interface ResolutionRow {
     qty: number | string;
     variant_id: ID;
-    price: number | string;
+    price: number | string | null;
     list_id: ID;
     list_code: string;
     prices_include_tax: boolean | number | null;
+    seller_id?: ID | null;
+}
+
+interface ChunkResult {
+    prices: Map<string, PriceListResolvedPrice>;
+    /** The APPROVED Listings of Sellers, per variant id */
+    sellerListings: Map<string, Array<{ sellerId: ID; listingId: ID }>>;
 }
 
 /**
@@ -106,8 +132,11 @@ interface ResolutionRow {
  * derived from, since its amount comes from that price. A fixed entry has its own list's basis.
  *
  * Validity is evaluated in the query, from `validFrom` (included) to `validUntil` (excluded), so a
- * list's start or end needs no re-pricing for reads. Seller offers are not resolved yet; the offer
- * is always the shop's.
+ * list's start or end needs no re-pricing for reads.
+ *
+ * A Seller's offer (`scope.sellerId`) is resolved from the Seller's lists only, and its base is the
+ * Seller's base list (RFC 6.7 rule 1): a Seller's offer has no global base. The Seller's lists
+ * may name the Markets of any Store the Seller sells in, so the Market filter is the same.
  *
  * A call resolves at most {@link PRICE_LIST_RESOLUTION_CHUNK} (variant, quantity) pairs and
  * {@link PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities per query, and runs one query per
@@ -153,6 +182,56 @@ export class PriceListResolver {
 
     /**
      * @description
+     * The catalog prices of all offers of the variants in the Store: the shop's, as
+     * `resolveCatalogPrices()` gives them, and those of the Sellers with an `APPROVED` Listing.
+     * The shop's query also finds the Sellers' Listings, so a Store without Seller Listings for the
+     * variants needs no other query. Otherwise each Seller's offers take one query.
+     */
+    async resolveCatalogOffers(
+        ctx: RequestContext,
+        variantIds: ID[],
+        scope: PriceListResolutionScope,
+    ): Promise<Map<string, PriceListCatalogOffers>> {
+        const shopScope = { ...scope, sellerId: null };
+        const items = variantIds.map(id => ({ productVariantId: id, quantity: 1 }));
+        const prices = new Map<string, PriceListResolvedPrice>();
+        const variantsOfSeller = new Map<string, { sellerId: ID; variantIds: ID[] }>();
+        const listingIds = new Map<string, ID>();
+        for (const chunk of chunkPairs(dedupePairs(items))) {
+            const result = await this.resolveChunk(ctx, chunk, shopScope, [], true);
+            for (const [key, price] of result.prices) {
+                prices.set(key, price);
+            }
+            for (const [variantId, listings] of result.sellerListings) {
+                for (const { sellerId, listingId } of listings) {
+                    listingIds.set(`${variantId}:${String(sellerId)}`, listingId);
+                    const group = variantsOfSeller.get(String(sellerId)) ?? { sellerId, variantIds: [] };
+                    group.variantIds.push(variantId);
+                    variantsOfSeller.set(String(sellerId), group);
+                }
+            }
+        }
+        const offers = new Map<string, PriceListCatalogOffers>(
+            variantIds.map(id => [String(id), { shop: prices.get(resultKey(id, 1)), sellers: new Map() }]),
+        );
+        for (const { sellerId, variantIds: sellerVariantIds } of variantsOfSeller.values()) {
+            const sellerPrices = await this.resolveCatalogPrices(ctx, sellerVariantIds, {
+                ...scope,
+                sellerId,
+            });
+            for (const variantId of sellerVariantIds) {
+                offers.get(String(variantId))?.sellers.set(String(sellerId), {
+                    sellerId,
+                    listingId: listingIds.get(`${String(variantId)}:${String(sellerId)}`) as ID,
+                    price: sellerPrices.get(String(variantId)),
+                });
+            }
+        }
+        return offers;
+    }
+
+    /**
+     * @description
      * The buyer prices of the items, each at its quantity: public lists and the lists of the
      * target keys. Returns one result per item, in order, `undefined` for an item with no price.
      */
@@ -171,12 +250,10 @@ export class PriceListResolver {
         scope: PriceListResolutionScope,
         targetKeys: BuyerTargetKey[],
     ): Promise<Map<string, PriceListResolvedPrice>> {
-        const pairs = Array.from(
-            new Map(items.map(item => [resultKey(item.productVariantId, item.quantity), item])).values(),
-        );
         const results = new Map<string, PriceListResolvedPrice>();
-        for (const chunk of chunkPairs(pairs)) {
-            for (const [key, price] of await this.resolveChunk(ctx, chunk, scope, targetKeys)) {
+        for (const chunk of chunkPairs(dedupePairs(items))) {
+            const { prices } = await this.resolveChunk(ctx, chunk, scope, targetKeys, false);
+            for (const [key, price] of prices) {
                 results.set(key, price);
             }
         }
@@ -188,7 +265,9 @@ export class PriceListResolver {
         items: PriceListBuyerPriceItem[],
         scope: PriceListResolutionScope,
         targetKeys: BuyerTargetKey[],
-    ): Promise<Map<string, PriceListResolvedPrice>> {
+        withSellerListings: boolean,
+    ): Promise<ChunkResult> {
+        const seller = scope.sellerId != null;
         const byQuantity = new Map<number, Set<string>>();
         for (const { productVariantId, quantity } of items) {
             const ids = byQuantity.get(quantity) ?? new Set<string>();
@@ -203,9 +282,13 @@ export class PriceListResolver {
             names: this.getNames(dataSource),
             quantities,
             targetCount: targets.length,
+            seller,
+            withSellerListings,
         });
         const parameters: Record<string, unknown> = {
             storeId: scope.storeId,
+            sellerId: scope.sellerId ?? null,
+            approved: ListingStatus.APPROVED,
             marketId: scope.marketId,
             currencyCode: scope.currencyCode,
             now: scope.now ?? new Date(),
@@ -227,22 +310,31 @@ export class PriceListResolver {
         const rows: ResolutionRow[] = await this.connection
             .getRepository(ctx, PriceList)
             .query(query, queryParameters);
-        return new Map(
-            rows.map(row => [
-                resultKey(row.variant_id, Number(row.qty)),
-                {
-                    price: Number(row.price),
-                    pricesIncludeTax: row.prices_include_tax == null ? null : Boolean(row.prices_include_tax),
-                    priceListId: row.list_id,
-                    priceListCode: row.list_code,
-                },
-            ]),
-        );
+        const prices = new Map<string, PriceListResolvedPrice>();
+        const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
+        for (const row of rows) {
+            if (row.seller_id != null) {
+                const variantId = String(row.variant_id);
+                sellerListings.set(variantId, [
+                    ...(sellerListings.get(variantId) ?? []),
+                    { sellerId: row.seller_id, listingId: row.list_id },
+                ]);
+                continue;
+            }
+            prices.set(resultKey(row.variant_id, Number(row.qty)), {
+                price: Number(row.price),
+                pricesIncludeTax: row.prices_include_tax == null ? null : Boolean(row.prices_include_tax),
+                priceListId: row.list_id,
+                priceListCode: row.list_code,
+            });
+        }
+        return { prices, sellerListings };
     }
 
     private getNames(dataSource: DataSource): PriceListResolverNames {
         if (!this.names) {
             const metadata: Record<Exclude<PriceListResolverTable, 'priceListMarket'>, EntityMetadata> = {
+                listing: dataSource.getMetadata(Listing),
                 priceList: dataSource.getMetadata(PriceList),
                 priceListTarget: dataSource.getMetadata(PriceListTarget),
                 priceListEntry: dataSource.getMetadata(PriceListEntry),
@@ -321,6 +413,12 @@ export function chunkPairs(pairs: PriceListBuyerPriceItem[]): PriceListBuyerPric
         chunks.push(current);
     }
     return chunks;
+}
+
+function dedupePairs(items: PriceListBuyerPriceItem[]): PriceListBuyerPriceItem[] {
+    return Array.from(
+        new Map(items.map(item => [resultKey(item.productVariantId, item.quantity), item])).values(),
+    );
 }
 
 function resultKey(variantId: ID, quantity: number): string {

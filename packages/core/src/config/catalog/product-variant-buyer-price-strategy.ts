@@ -169,6 +169,16 @@ export interface ProductVariantBuyerPriceArgs {
      * uses its tax zone, as the catalog price of the variant does.
      */
     order?: Order;
+    /**
+     * @description
+     * The Seller whose offer the price is for, or `null`/omitted for the shop's own offer. For a
+     * Seller's offer, the `productVariant` has the catalog price of that offer applied (`listPrice`
+     * is the price of the Seller's lists), and the {@link DefaultProductVariantBuyerPriceStrategy}
+     * resolves the price from the Seller's lists only.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**

@@ -30,6 +30,7 @@ import { roundMoney } from '../../common/round-money';
 import { ListQueryOptions, PriceCalculationResult } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
+import { ProductVariantOffer } from '../../config/catalog/offer-selection-strategy';
 import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
 import { getStockSettings } from '../../config/catalog/stock-settings';
@@ -109,6 +110,14 @@ export interface BuyerPriceOptions {
      * `BuyerIdentityService.forActiveUser()`.
      */
     buyer?: Buyer;
+    /**
+     * @description
+     * The Seller whose offer the price is for, or `null`/omitted for the shop's own offer. The Seller
+     * needs an `APPROVED` Listing of the variant in the Store of the context.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
 }
 
 /**
@@ -953,17 +962,41 @@ export class ProductVariantService {
         variant: ProductVariant,
         options: BuyerPriceOptions = {},
     ): Promise<BuyerPriceResult | undefined> {
-        const { quantity = 1, data, buyer = this.buyerIdentityService.forActiveUser(ctx) } = options;
+        const {
+            quantity = 1,
+            data,
+            buyer = this.buyerIdentityService.forActiveUser(ctx),
+            sellerId = null,
+        } = options;
         if (!Number.isInteger(quantity) || quantity < 1) {
             throw new UserInputError('error.buyer-price-quantity-must-be-positive');
         }
         if (
-            !(await this.isAvailableInActiveChannel(ctx, variant)) ||
+            !(await this.hasOffer(ctx, variant, sellerId)) ||
             (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant))
         ) {
             return undefined;
         }
-        return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer });
+        return this.runBuyerPriceStrategy(ctx, variant, { quantity, data, buyer, sellerId });
+    }
+
+    /**
+     * True if the variant has the offer in the Store of the context: the shop's, if the Store sells
+     * it, or the Seller's, if the Seller has an `APPROVED` Listing of it there.
+     */
+    private async hasOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+    ): Promise<boolean> {
+        if (sellerId == null) {
+            return this.isAvailableInActiveChannel(ctx, variant);
+        }
+        const offers = await this.productPriceApplicator.getCatalogOffers(
+            ctx,
+            await this.getVariantWithPrices(ctx, variant),
+        );
+        return !!offers?.sellers.has(String(sellerId));
     }
 
     /**
@@ -972,14 +1005,23 @@ export class ProductVariantService {
     private async runBuyerPriceStrategy(
         ctx: RequestContext,
         variant: ProductVariant,
-        { quantity, data, buyer }: { quantity: number; data?: Record<string, unknown>; buyer: Buyer },
+        {
+            quantity,
+            data,
+            buyer,
+            sellerId = null,
+        }: { quantity: number; data?: Record<string, unknown>; buyer: Buyer; sellerId?: ID | null },
     ): Promise<BuyerPriceResult | undefined> {
-        const hydratedVariant = await this.getVariantWithPrices(ctx, variant);
+        const shopVariant = await this.getVariantWithPrices(ctx, variant);
+        const hydratedVariant =
+            sellerId == null
+                ? shopVariant
+                : await this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId);
         const { productVariantBuyerPriceStrategy } = this.configService.catalogOptions;
         const result = await productVariantBuyerPriceStrategy.calculateUnitPrice(
             ctx,
             new ProductVariant(hydratedVariant),
-            { quantity, data: structuredClone(data), buyer },
+            { quantity, data: structuredClone(data), buyer, sellerId },
         );
         if (!result) {
             return undefined;
@@ -1064,6 +1106,139 @@ export class ProductVariantService {
                     : this.buyerIdentityService.forCustomer(ctx, undefined),
             ),
         );
+    }
+
+    /**
+     * @description
+     * The offers of the ProductVariant in the Store and Market of the context: the shop's own, if the
+     * Store sells it, and one for each Seller with an `APPROVED` Listing of it in the Store. Each has
+     * its catalog price, the saleable stock of its stock locations, whether it can be bought, and,
+     * when the request has a buyer, its buyer price at a quantity of 1. A variant which the request's
+     * Market or SalesChannel hides has no offers.
+     *
+     * The Sellers' Listings are found by the query of the shop's prices, so a Store without Seller
+     * offers needs no other query.
+     *
+     * @since 4.0.0
+     */
+    async getOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer } = {},
+    ): Promise<ProductVariantOffer[]> {
+        if (options.buyer) {
+            return this.findOffers(ctx, variant, options.buyer, true);
+        }
+        return this.requestCache.get(ctx, `ProductVariantService.offers(${variant.id})`, () =>
+            this.findOffers(
+                ctx,
+                variant,
+                ctx.apiType === 'shop'
+                    ? this.buyerIdentityService.forActiveUser(ctx)
+                    : this.buyerIdentityService.forCustomer(ctx, undefined),
+                ctx.activeUserId != null,
+            ),
+        );
+    }
+
+    /**
+     * @description
+     * The default offer of the ProductVariant, which the configured {@link OfferSelectionStrategy}
+     * selects among its offers (see `getOffers()`), or `undefined` for none. Only a variant with an
+     * offer of a Seller needs the strategy: otherwise the default offer is the shop's.
+     *
+     * @since 4.0.0
+     */
+    async getDefaultOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options: { buyer?: Buyer } = {},
+    ): Promise<ProductVariantOffer | undefined> {
+        const offers = await this.getOffers(ctx, variant, options);
+        if (!offers.some(offer => offer.sellerId != null)) {
+            return offers[0];
+        }
+        const { offerSelectionStrategy } = this.configService.catalogOptions;
+        return offerSelectionStrategy.selectOffer(ctx, variant, offers, options.buyer);
+    }
+
+    /**
+     * True if a Seller has an `APPROVED` Listing of the variant in the Store of the context. Read
+     * from the variant's catalog prices, so it needs no query of its own.
+     */
+    async hasSellerOffers(ctx: RequestContext, variant: ProductVariant): Promise<boolean> {
+        const offers = await this.productPriceApplicator.getCatalogOffers(
+            ctx,
+            await this.getVariantWithPrices(ctx, variant),
+        );
+        return !!offers?.sellers.size;
+    }
+
+    private async findOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        buyer: Buyer,
+        withBuyerPrice: boolean,
+    ): Promise<ProductVariantOffer[]> {
+        if (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) {
+            return [];
+        }
+        const shopVariant = await this.getVariantWithPrices(ctx, variant);
+        const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, shopVariant);
+        if (!catalogOffers) {
+            return [];
+        }
+        const sources: Array<{ sellerId: ID | null; listingId: ID | null }> = [];
+        if (await this.isAvailableInActiveChannel(ctx, variant)) {
+            sources.push({ sellerId: null, listingId: await this.getShopListingId(ctx, variant) });
+        }
+        for (const { sellerId, listingId } of catalogOffers.sellers.values()) {
+            sources.push({ sellerId, listingId });
+        }
+        return Promise.all(
+            sources.map(async ({ sellerId, listingId }) => {
+                const offerVariant =
+                    sellerId == null
+                        ? shopVariant
+                        : await this.productPriceApplicator.copyWithOfferPrice(ctx, shopVariant, sellerId);
+                const [saleableStock, buyerPrice] = await Promise.all([
+                    this.getSaleableStockLevel(ctx, offerVariant, { sellerId }),
+                    this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer, sellerId }),
+                ]);
+                const reason: NotPurchasableReason | undefined =
+                    offerVariant.listPrice == null
+                        ? 'PRICE_MISSING'
+                        : !buyerPrice
+                          ? 'NO_BUYER_PRICE'
+                          : saleableStock <= 0
+                            ? 'OUT_OF_STOCK'
+                            : undefined;
+                return {
+                    sellerId,
+                    listingId,
+                    price: offerVariant.price,
+                    priceWithTax: offerVariant.priceWithTax,
+                    saleableStock,
+                    purchasable: reason ? { isPurchasable: false, reason } : { isPurchasable: true },
+                    buyerPrice:
+                        withBuyerPrice && buyerPrice
+                            ? { price: buyerPrice.price, priceWithTax: buyerPrice.priceWithTax }
+                            : undefined,
+                };
+            }),
+        );
+    }
+
+    /**
+     * The id of the shop's own Listing of the variant in the Store, or `null` when the Store lists it
+     * without a row.
+     */
+    private async getShopListingId(ctx: RequestContext, variant: ProductVariant): Promise<ID | null> {
+        const listing = await this.connection.getRepository(ctx, Listing).findOne({
+            where: { productVariantId: variant.id, storeId: ctx.storeId, sellerId: IsNull() },
+            select: { id: true },
+        });
+        return listing?.id ?? null;
     }
 
     private async findPurchasableStatus(

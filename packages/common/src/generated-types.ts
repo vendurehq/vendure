@@ -472,6 +472,17 @@ export type BooleanStructFieldConfig = StructField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
+/** The unit price of a ProductVariant for the active Customer */
+export type BuyerPrice = {
+  __typename?: 'BuyerPrice';
+  /** The price of a single unit, excluding tax */
+  price: Scalars['Money']['output'];
+  /** The price of a single unit, including tax */
+  priceWithTax: Scalars['Money']['output'];
+  /** The id of the ProductVariant that the price is for */
+  productVariantId: Scalars['ID']['output'];
+};
+
 /** Returned if an attempting to cancel lines from an Order which is still active */
 export type CancelActiveOrderError = ErrorResult & {
   __typename?: 'CancelActiveOrderError';
@@ -4918,6 +4929,28 @@ export type NumberRange = {
   start: Scalars['Float']['input'];
 };
 
+/**
+ * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+ * an approved Listing. Since 4.0.0
+ */
+export type Offer = {
+  __typename?: 'Offer';
+  /** The price for the active Customer at a quantity of 1. Null without an active User */
+  buyerPrice?: Maybe<BuyerPrice>;
+  /** The Listing of the offer. Null for a shop offer which the Store lists without a Listing row */
+  listingId?: Maybe<Scalars['ID']['output']>;
+  /** The catalog price without tax. Null when the offer has no price in the active Market */
+  price?: Maybe<Scalars['Money']['output']>;
+  /** The catalog price with tax. Null when the offer has no price in the active Market */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
+  purchasable: PurchasableStatus;
+  seller?: Maybe<Seller>;
+  /** The Seller of the offer. Null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  /** The stock level of the offer's stock locations, as the StockDisplayStrategy gives it */
+  stockLevel: Scalars['String']['output'];
+};
+
 export type Order = Node & {
   __typename?: 'Order';
   /** An order is active as long as the payment process has not been completed */
@@ -6339,6 +6372,11 @@ export type ProductVariant = Node & {
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * The offer which the configured OfferSelectionStrategy selects among `offers`: by default the
+   * cheapest with stock, the shop's own on a tie. Null when there is no offer. Since 4.0.0
+   */
+  defaultOffer?: Maybe<Offer>;
   enabled: Scalars['Boolean']['output'];
   /**
    * Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
@@ -6350,16 +6388,25 @@ export type ProductVariant = Node & {
   id: Scalars['ID']['output'];
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
+  /**
+   * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+   * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+   */
+  offers: Array<Offer>;
   options: Array<ProductOption>;
   outOfStockThreshold: Scalars['Int']['output'];
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * In the Shop API, when a Seller offers the ProductVariant in the active Store, it is the price of
+   * the default offer (see `defaultOffer`). In the Admin API it is always the shop's own price.
    */
   price?: Maybe<Scalars['Money']['output']>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. In the Shop API, it is the price of the default offer, as
+   * for `price`.
    */
   priceWithTax?: Maybe<Scalars['Money']['output']>;
   prices: Array<ProductVariantPrice>;
@@ -6418,11 +6465,15 @@ export type ProductVariantFilterParameter = {
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * In the Shop API, when a Seller offers the ProductVariant in the active Store, it is the price of
+   * the default offer (see `defaultOffer`). In the Admin API it is always the shop's own price.
    */
   price?: InputMaybe<NumberOperators>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. In the Shop API, it is the price of the default offer, as
+   * for `price`.
    */
   priceWithTax?: InputMaybe<NumberOperators>;
   productId?: InputMaybe<IdOperators>;
@@ -6482,11 +6533,15 @@ export type ProductVariantSortParameter = {
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * In the Shop API, when a Seller offers the ProductVariant in the active Store, it is the price of
+   * the default offer (see `defaultOffer`). In the Admin API it is always the shop's own price.
    */
   price?: InputMaybe<SortOrder>;
   /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-   * price. Since 4.0.0 it is nullable.
+   * price. Since 4.0.0 it is nullable. In the Shop API, it is the price of the default offer, as
+   * for `price`.
    */
   priceWithTax?: InputMaybe<SortOrder>;
   productId?: InputMaybe<SortOrder>;

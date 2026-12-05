@@ -669,6 +669,7 @@ export class IndexerController {
                             this.getTranslation(c, languageCode),
                         );
 
+                        // TODO(v4-channels P7-2): index the default offer's price (the buy box), as the Shop API gives it; the index has the shop's own price.
                         await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
                         // The row is read by this Store's shop, which does not see an Asset owned
                         // by another Store

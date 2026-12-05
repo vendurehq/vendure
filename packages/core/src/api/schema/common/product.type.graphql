@@ -53,18 +53,32 @@ type ProductVariant implements Node {
     """
     The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
     price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+
+    In the Shop API, when a Seller offers the ProductVariant in the active Store, it is the price of
+    the default offer (see `defaultOffer`). In the Admin API it is always the shop's own price.
     """
     price: Money
     currencyCode: CurrencyCode!
     """
     The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-    price. Since 4.0.0 it is nullable.
+    price. Since 4.0.0 it is nullable. In the Shop API, it is the price of the default offer, as
+    for `price`.
     """
     priceWithTax: Money
     """
     Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0
     """
     purchasable: PurchasableStatus!
+    """
+    The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+    sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+    """
+    offers: [Offer!]!
+    """
+    The offer which the configured OfferSelectionStrategy selects among `offers`: by default the
+    cheapest with stock, the shop's own on a tie. Null when there is no offer. Since 4.0.0
+    """
+    defaultOffer: Offer
     stockLevel: String!
     taxRateApplied: TaxRate!
     taxCategory: TaxCategory!
@@ -79,6 +93,37 @@ type ProductVariantTranslation {
     updatedAt: DateTime!
     languageCode: LanguageCode!
     name: String!
+}
+
+"""
+An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+an approved Listing. Since 4.0.0
+"""
+type Offer {
+    "The Seller of the offer. Null for the shop's own offer"
+    sellerId: ID
+    seller: Seller
+    "The Listing of the offer. Null for a shop offer which the Store lists without a Listing row"
+    listingId: ID
+    "The catalog price without tax. Null when the offer has no price in the active Market"
+    price: Money
+    "The catalog price with tax. Null when the offer has no price in the active Market"
+    priceWithTax: Money
+    "The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"
+    stockLevel: String!
+    purchasable: PurchasableStatus!
+    "The price for the active Customer at a quantity of 1. Null without an active User"
+    buyerPrice: BuyerPrice
+}
+
+"The unit price of a ProductVariant for the active Customer"
+type BuyerPrice {
+    "The id of the ProductVariant that the price is for"
+    productVariantId: ID!
+    "The price of a single unit, excluding tax"
+    price: Money!
+    "The price of a single unit, including tax"
+    priceWithTax: Money!
 }
 
 """
