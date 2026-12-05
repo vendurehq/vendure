@@ -58,7 +58,7 @@ type PriceList implements Node {
     id: ID!
     createdAt: DateTime!
     updatedAt: DateTime!
-    "The owner of the list. Null for a list owned by a Seller."
+    "The owner of the list"
     owner: Owner
     name: String!
     code: String!
@@ -137,6 +137,12 @@ input CreatePriceListInput {
     percentageAdjustment: Float
     "Defaults to the public target"
     targets: [PriceListTargetInput!]
+    """
+    Makes the list its Seller's base list in its currency, which prices the Seller's offers in every
+    Store the Seller sells in. Only a list owned by a Seller may set it, once per currency: a Store's
+    base lists are created with the Store, and global lists have none. Defaults to false.
+    """
+    isBase: Boolean
 }
 
 input UpdatePriceListInput {

@@ -462,6 +462,7 @@ export type CustomFields = {
     Fulfillment?: CustomFieldConfig[];
     GlobalSettings?: CustomFieldConfig[];
     HistoryEntry?: CustomFieldConfig[];
+    Listing?: CustomFieldConfig[];
     Market?: CustomFieldConfig[];
     Order?: CustomFieldConfig[];
     OrderLine?: CustomFieldConfig[];

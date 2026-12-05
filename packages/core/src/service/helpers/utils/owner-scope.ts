@@ -72,19 +72,17 @@ export function canEditOwned(ctx: RequestContext, entity: Owned): boolean {
 
 /**
  * @description
- * The owner of an entity as the Admin API `Owner` type returns it, or null for an entity owned by a
- * Seller, which the Admin API cannot describe yet.
+ * The owner of an entity as the Admin API `Owner` type returns it.
  *
  * @internal
  */
-export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | null } | null {
-    // TODO(v4-channels P4-1): add a SELLER owner kind to the Admin API once Seller contexts can create rows.
+export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | null; sellerId: ID | null } {
     if (entity.ownerSellerId != null) {
-        return null;
+        return { kind: OwnerKind.SELLER, storeId: null, sellerId: entity.ownerSellerId };
     }
     return entity.ownerStoreId != null
-        ? { kind: OwnerKind.STORE, storeId: entity.ownerStoreId }
-        : { kind: OwnerKind.GLOBAL, storeId: null };
+        ? { kind: OwnerKind.STORE, storeId: entity.ownerStoreId, sellerId: null }
+        : { kind: OwnerKind.GLOBAL, storeId: null, sellerId: null };
 }
 
 /**

@@ -200,6 +200,7 @@ export type Channel = Node & {
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
   pricesIncludeTax: Scalars['Boolean']['output'];
+  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
   seller?: Maybe<Seller>;
   /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -2697,6 +2698,8 @@ export type PaymentMethodTranslation = {
  * @docsCategory common
  */
 export enum Permission {
+  /** Grants permission to approve the Listings of Sellers in a Store */
+  ApproveListing = 'ApproveListing',
   /** Authenticated means simply that the user is logged in */
   Authenticated = 'Authenticated',
   /** Grants permission to create Administrator */
@@ -2891,6 +2894,8 @@ export enum Permission {
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
+  /** Grants permission to update Listings */
+  UpdateListing = 'UpdateListing',
   /** Grants permission to update Market */
   UpdateMarket = 'UpdateMarket',
   /** Grants permission to update Order */

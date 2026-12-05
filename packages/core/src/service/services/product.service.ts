@@ -42,7 +42,7 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
@@ -249,10 +249,12 @@ export class ProductService {
         slugOptions?: ValidateSlugsOptions,
     ): Promise<Translated<Product>> {
         const { owner: ownerInput, ...productInput } = input;
-        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
-            Permission.CreateCatalog,
-            Permission.CreateProduct,
-        ]);
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            ownerInput,
+            [Permission.CreateCatalog, Permission.CreateProduct],
+            SELLER_OWNABLE,
+        );
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation, owner, slugOptions);
         const product = await this.translatableSaver.create({
             ctx,
@@ -271,7 +273,15 @@ export class ProductService {
         });
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, product.id, input);
+        // A Seller's Product is held in the Store of the context off sale, so that global admins can
+        // read it there: the shop never sells it (RFC 6.4)
+        // TODO(v4-channels P4-5): a Seller context reads its own Products, which then need no row in a Store.
+        await this.channelEnabledChecker.updateEnabledInChannel(
+            ctx,
+            Product,
+            product.id,
+            owner.ownerSellerId != null ? { enabledInChannel: input.enabledInChannel ?? false } : input,
+        );
         await this.eventBus.publish(new ProductEvent(ctx, product, 'created', input));
 
         return assertFound(this.findOne(ctx, product.id));
