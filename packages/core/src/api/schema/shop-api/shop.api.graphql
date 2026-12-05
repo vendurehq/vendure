@@ -133,8 +133,14 @@ type Mutation {
         shippingMethodId: [ID!]
         shippingMethods: [ShippingMethodSelectionInput!]
     ): SetOrderShippingMethodResult!
-    "Sets the currency code for the active Order"
-    setCurrencyCodeForOrder(currencyCode: CurrencyCode!): UpdateOrderItemsResult!
+    """
+    Moves the active Order to another Market of the Store, given by its code, and prices every line
+    there, in the Market's currency. An Order stays in its Market once it has lines, whichever Market
+    later requests name, so this is the way to move it. If some lines can't be bought in the new
+    Market, it returns an `OrderLinesNotPurchasableError` listing them and changes nothing, unless
+    `removeUnpurchasable` is true, which removes them. Since 4.0.0
+    """
+    setOrderMarket(marketCode: String!, removeUnpurchasable: Boolean): SetOrderMarketResult!
     "Add a Payment to the Order"
     addPaymentToOrder(input: PaymentInput!): AddPaymentToOrderResult!
     "Set the Customer for the Order. Required only if the Customer is not currently logged in"
