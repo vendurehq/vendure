@@ -511,6 +511,85 @@ describe('storeReadiness', () => {
         }
     });
 
+    it("warns of a Seller's approved Listings without a price, until the Seller prices them", async () => {
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation ($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { name: 'Listing Seller' } },
+        );
+        const { createListing } = await adminClient.query(
+            gql`
+                mutation ($input: CreateListingInput!) {
+                    createListing(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
+        );
+        const sellerFindings = async () =>
+            (await check()).findings.filter(f => f.code === 'store.channel.seller-listings-missing-prices');
+        // A pending Listing is not an offer yet
+        expect(await sellerFindings()).toEqual([]);
+
+        await adminClient.query(
+            gql`
+                mutation ($id: ID!, $status: ListingStatus!) {
+                    setListingStatus(id: $id, status: $status) {
+                        id
+                    }
+                }
+            `,
+            { id: createListing.id, status: 'APPROVED' },
+        );
+        const [finding, ...others] = await sellerFindings();
+        expect(others).toEqual([]);
+        expect(finding).toMatchObject({ severity: 'WARNING', channelId: 'T_1' });
+        expect(finding.message).toContain('"Listing Seller"');
+        expect(finding.message).toContain('USD');
+        // The shop's own prices are complete, so the store is not held back by the Seller
+        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+
+        const { createPriceList } = await adminClient.query(
+            gql`
+                mutation ($input: CreatePriceListInput!) {
+                    createPriceList(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    owner: { kind: 'SELLER', sellerId: createSeller.id },
+                    name: 'Listing Seller prices',
+                    code: 'listing-seller-base-usd',
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    isBase: true,
+                },
+            },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+                    upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                        id
+                    }
+                }
+            `,
+            {
+                priceListId: createPriceList.id,
+                entries: [{ productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 }],
+            },
+        );
+        expect(await sellerFindings()).toEqual([]);
+    });
+
     it('reports each zone for which no shipping method is eligible', async () => {
         const { shippingMethods } = await adminClient.query(gql`
             query {
