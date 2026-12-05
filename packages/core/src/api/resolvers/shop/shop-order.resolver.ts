@@ -360,6 +360,7 @@ export class ShopOrderResolver {
             args.quantity,
             (args as any).customFields,
             relations,
+            { sellerId: args.sellerId },
         );
     }
 

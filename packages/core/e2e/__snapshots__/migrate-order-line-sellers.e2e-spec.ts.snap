@@ -1,0 +1,47 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateOrderLineSellers() with the multivendor fixture > places seller Orders in the Store of their aggregate Order, with their Seller 1`] = `
+[
+  {
+    "lines": [
+      "MUG: Bob's Parts at 500",
+      "POSTER: Alice's Wares at 2000",
+    ],
+    "seller": null,
+    "store": "__default_channel__",
+    "type": "Aggregate",
+  },
+  {
+    "lines": [
+      "MUG: Bob's Parts at 500",
+    ],
+    "seller": "Bob's Parts",
+    "store": "__default_channel__",
+    "type": "Seller",
+  },
+  {
+    "lines": [
+      "POSTER: Alice's Wares at 2000",
+    ],
+    "seller": "Alice's Wares",
+    "store": "__default_channel__",
+    "type": "Seller",
+  },
+  {
+    "lines": [
+      "POSTER: Alice's Wares at 2000",
+    ],
+    "seller": null,
+    "store": "alices-wares",
+    "type": "Aggregate",
+  },
+  {
+    "lines": [
+      "POSTER: Alice's Wares at 2000",
+    ],
+    "seller": "Alice's Wares",
+    "store": "alices-wares",
+    "type": "Seller",
+  },
+]
+`;

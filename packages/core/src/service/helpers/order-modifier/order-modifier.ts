@@ -98,7 +98,7 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
+import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
@@ -223,18 +223,24 @@ export class OrderModifier {
      * @description
      * Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
      * matches, or `undefined` if no match is found. A line that the {@link OrderPricingStrategy} owns,
-     * one with a `pricingKey`, never matches, so the customer's units don't go into it.
+     * one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of
+     * another offer doesn't match either: the `sellerId` of the line must be the given one, which is
+     * `null` for the shop's own offer.
+     *
+     * @since 4.0.0 - Added the `sellerId` parameter
      */
     async getExistingOrderLine(
         ctx: RequestContext,
         order: Order,
         productVariantId: ID,
         customFields?: { [key: string]: any },
+        sellerId: ID | null = null,
     ): Promise<OrderLine | undefined> {
         for (const line of order.lines) {
             const match =
                 line.pricingKey == null &&
                 idsAreEqual(line.productVariantId, productVariantId) &&
+                isSameSeller(line.sellerId, sellerId) &&
                 (await this.customFieldsAreEqual(ctx, line, customFields, line.customFields));
             if (match) {
                 return line;
@@ -245,22 +251,33 @@ export class OrderModifier {
     /**
      * @description
      * Returns the OrderLine containing the given {@link ProductVariant}, taking into account any custom field values. If no existing
-     * OrderLine is found, a new OrderLine will be created.
+     * OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
+     * Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
+     * Seller has an approved Listing of the variant in the Store.
      *
      * A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
      * relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still
      * applied, without a query when the object already carries its catalog price. The caller is
      * then responsible for the checks that loading does: that the variant is not deleted and is in
      * the Store of the context.
+     *
+     * @since 4.0.0 - Added the `sellerId` and `productVariant` parameters
      */
     async getOrCreateOrderLine(
         ctx: RequestContext,
         order: Order,
         productVariantId: ID,
         customFields?: { [key: string]: any },
+        sellerId: ID | null = null,
         productVariant?: ProductVariant,
     ) {
-        const existingOrderLine = await this.getExistingOrderLine(ctx, order, productVariantId, customFields);
+        const existingOrderLine = await this.getExistingOrderLine(
+            ctx,
+            order,
+            productVariantId,
+            customFields,
+            sellerId,
+        );
         if (existingOrderLine) {
             return existingOrderLine;
         }
@@ -271,8 +288,8 @@ export class OrderModifier {
             );
         }
         const variant = productVariant
-            ? await this.productVariantService.applyChannelPriceAndTax(productVariant, ctx, order)
-            : await this.getProductVariantOrThrow(ctx, productVariantId, order);
+            ? await this.productVariantService.applyOfferPriceAndTax(productVariant, ctx, sellerId, order)
+            : await this.getProductVariantOrThrow(ctx, productVariantId, order, sellerId);
         const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
@@ -288,6 +305,7 @@ export class OrderModifier {
                 taxLines: [],
                 customFields,
                 quantity: 0,
+                sellerId,
             }),
         );
         order.lines.push(orderLine);
@@ -519,8 +537,7 @@ export class OrderModifier {
     }
 
     /**
-     * Sets the seller channel and the custom field relations of a new OrderLine, and publishes its
-     * `created` event.
+     * Sets the custom field relations of a new OrderLine, and publishes its `created` event.
      */
     private async completeNewOrderLine(
         ctx: RequestContext,
@@ -528,16 +545,6 @@ export class OrderModifier {
         orderLine: OrderLine,
         customFields: { [key: string]: any } | undefined,
     ) {
-        const { orderSellerStrategy } = this.configService.orderOptions;
-        if (typeof orderSellerStrategy.setOrderLineSellerChannel === 'function') {
-            orderLine.sellerChannel = await orderSellerStrategy.setOrderLineSellerChannel(ctx, orderLine);
-            await this.connection
-                .getRepository(ctx, OrderLine)
-                .createQueryBuilder()
-                .relation('sellerChannel')
-                .of(orderLine)
-                .set(orderLine.sellerChannel);
-        }
         await this.customFieldRelationService.updateRelations(ctx, OrderLine, { customFields }, orderLine);
         await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'created'));
     }
@@ -852,7 +859,14 @@ export class OrderModifier {
             }
 
             const customFields = (row as any).customFields || {};
-            const orderLine = await this.getOrCreateOrderLine(ctx, order, productVariantId, customFields);
+            const sellerId = row.sellerId ?? null;
+            const orderLine = await this.getOrCreateOrderLine(
+                ctx,
+                order,
+                productVariantId,
+                customFields,
+                sellerId,
+            );
             // The allocation in updateOrderLineQuantity runs in this transaction, so the check
             // re-reads the rows locked by lockStockLevelsForModification() above.
             const correctedQuantity = await this.constrainQuantityToSaleable(
@@ -861,7 +875,7 @@ export class OrderModifier {
                 quantity,
                 0,
                 0,
-                { lockStockLevels: true },
+                { lockStockLevels: true, sellerId },
             );
             if (orderItemsLimit < currentItemsCount + correctedQuantity) {
                 return new OrderLimitError({ maxItems: orderItemsLimit });
@@ -925,7 +939,7 @@ export class OrderModifier {
                     quantity - initialLineQuantity,
                     0,
                     0,
-                    { lockStockLevels: true },
+                    { lockStockLevels: true, sellerId: orderLine.sellerId ?? null },
                 );
                 correctedQuantity = initialLineQuantity + additionalQuantity;
             }
@@ -1122,9 +1136,10 @@ export class OrderModifier {
         const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
         const entries: OrderLinePriceEntry[] = [];
         for (const orderLine of updatedOrderLines) {
-            const variant = await this.productVariantService.applyChannelPriceAndTax(
+            const variant = await this.productVariantService.applyOfferPriceAndTax(
                 orderLine.productVariant,
                 ctx,
+                orderLine.sellerId ?? null,
                 order,
             );
             entries.push({
@@ -1502,25 +1517,39 @@ export class OrderModifier {
             : existingCustomFields?.[key];
     }
 
+    /**
+     * The variant of a new line, with the price of its offer. The shop's offer needs the variant in
+     * the Store. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
+     * so its variant need not be in the Store.
+     */
     private async getProductVariantOrThrow(
         ctx: RequestContext,
         productVariantId: ID,
         order: Order,
+        sellerId: ID | null = null,
     ): Promise<ProductVariant> {
-        const variant = await this.connection.findOneInChannel(
-            ctx,
-            ProductVariant,
-            productVariantId,
-            ctx.storeId,
-            {
-                relations: ['product', 'taxCategory'],
-                loadEagerRelations: false,
-                where: { deletedAt: IsNull() },
-            },
-        );
+        const options = {
+            relations: ['product', 'taxCategory'],
+            loadEagerRelations: false,
+            where: { deletedAt: IsNull() },
+        };
+        const variant =
+            sellerId == null
+                ? await this.connection.findOneInChannel(
+                      ctx,
+                      ProductVariant,
+                      productVariantId,
+                      ctx.storeId,
+                      options,
+                  )
+                : await this.connection.getRepository(ctx, ProductVariant).findOne({
+                      relations: { product: true, taxCategory: true },
+                      loadEagerRelations: false,
+                      where: { id: productVariantId, deletedAt: IsNull() },
+                  });
 
         if (variant) {
-            return await this.productVariantService.applyChannelPriceAndTax(variant, ctx, order);
+            return await this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order);
         } else {
             throw new EntityNotFoundError('ProductVariant', productVariantId);
         }

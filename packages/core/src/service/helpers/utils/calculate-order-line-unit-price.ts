@@ -14,7 +14,8 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
  * * A line that is already in the Order keeps its current price: the function returns `undefined`.
  * * After a currency change, the current price is in the old currency, so the error is thrown.
  *
- * `variant` must have the Channel price and tax applied.
+ * `variant` must have the price and tax of the line's offer applied (see
+ * `ProductVariantService.applyOfferPriceAndTax()`). The strategy gets the line's Seller as `options.sellerId`.
  */
 export async function calculateOrderLineUnitPrice(
     ctx: RequestContext,
@@ -31,6 +32,7 @@ export async function calculateOrderLineUnitPrice(
             orderLine.customFields || {},
             order,
             orderLine.quantity,
+            { sellerId: orderLine.sellerId ?? null },
         );
     } catch (e) {
         if (e instanceof UnpurchasableVariantError && !options.isNewLine && !options.currencyChanged) {
