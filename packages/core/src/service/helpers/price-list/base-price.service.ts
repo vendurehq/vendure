@@ -162,6 +162,26 @@ export class BasePriceService {
             .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE })
             .andWhere('list.ownerSellerId IS NULL');
         if (ctx.isGlobal) {
+            // The lists which can hold the prices, so that the entries are read from these lists
+            // only, rather than from the base list of every Store which prices the variants
+            const owners = qb
+                .subQuery()
+                .select('ownerProduct.ownerStoreId')
+                .from(ProductVariant, 'ownerVariant')
+                .innerJoin('ownerVariant.product', 'ownerProduct')
+                .where('ownerVariant.id IN (:...productVariantIds)')
+                .getQuery();
+            const candidateLists = qb
+                .subQuery()
+                .select('candidate.id')
+                .from(PriceList, 'candidate')
+                .where('candidate.ownerSellerId IS NULL')
+                .andWhere(
+                    '((candidate.ownerStoreId IS NULL AND candidate.isBase = :no AND candidate.code LIKE :defaultCode)' +
+                        ` OR (candidate.isBase = :yes AND candidate.ownerStoreId IN ${owners}))`,
+                )
+                .getQuery();
+            qb.andWhere(`entry.priceListId IN ${candidateLists}`);
             // A global Product's prices are the global default lists', a Store Product's its owner's
             qb.innerJoin('entry.productVariant', 'variant')
                 .innerJoin('variant.product', 'product')

@@ -1,4 +1,4 @@
-import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -12,6 +12,7 @@ import {
     zoneDefault,
     zoneOther,
 } from '../../../testing/order-test-utils';
+import { translateEntity } from '../utils/translate-entity';
 
 import { ProductPriceApplicator } from './product-price-applicator';
 
@@ -227,6 +228,25 @@ describe('ProductPriceApplicator', () => {
             await applicator.applyChannelPriceAndTax(variant, createCtx());
 
             expect(variant.listPriceIncludesTax).toBe(true);
+        });
+
+        // The field resolvers price the translated copy which a service returns.
+        it('carries the prices to a translated copy of the variant', async () => {
+            const { resolver, queries } = createResolver(stored);
+            const applicator = createApplicator(resolver);
+            const ctx = createCtx();
+            const variant = new ProductVariant({
+                id: 'v1',
+                taxCategory: taxCategoryStandard,
+                translations: [{ languageCode: LanguageCode.en, name: 'Variant 1' }],
+            });
+
+            await applicator.applyChannelPriceAndTax(variant, ctx);
+            const copy = translateEntity(variant, LanguageCode.en);
+            await applicator.applyChannelPriceAndTax(copy, ctx);
+
+            expect(copy.listPrice).toBe(1000);
+            expect(queries.length).toBe(1);
         });
 
         // The search indexer prices one variant object in every channel of its product in turn.

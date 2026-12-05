@@ -217,30 +217,36 @@ export class OrderModifier {
      * @description
      * Returns the OrderLine containing the given {@link ProductVariant}, taking into account any custom field values. If no existing
      * OrderLine is found, a new OrderLine will be created.
+     *
+     * A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
+     * relations, can pass it as `productVariant`, so that it is not loaded and priced again.
      */
     async getOrCreateOrderLine(
         ctx: RequestContext,
         order: Order,
         productVariantId: ID,
         customFields?: { [key: string]: any },
+        productVariant?: ProductVariant,
     ) {
         const existingOrderLine = await this.getExistingOrderLine(ctx, order, productVariantId, customFields);
         if (existingOrderLine) {
             return existingOrderLine;
         }
 
-        const productVariant = await this.getProductVariantOrThrow(ctx, productVariantId, order);
-        const featuredAssetId = productVariant.featuredAssetId ?? productVariant.product.featuredAssetId;
+        const variant = productVariant
+            ? await this.productVariantService.applyChannelPriceAndTax(productVariant, ctx, order)
+            : await this.getProductVariantOrThrow(ctx, productVariantId, order);
+        const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
-                productVariant,
-                taxCategory: productVariant.taxCategory,
+                productVariant: variant,
+                taxCategory: variant.taxCategory,
                 featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
                 // A placeholder until the line is priced, which is never saved: OrderService checks
                 // that the variant can be bought before it creates a line, and the pricing step
                 // throws UnpurchasableVariantError for a variant with no price
-                listPrice: productVariant.listPrice ?? 0,
-                listPriceIncludesTax: productVariant.listPriceIncludesTax,
+                listPrice: variant.listPrice ?? 0,
+                listPriceIncludesTax: variant.listPriceIncludesTax,
                 adjustments: [],
                 taxLines: [],
                 customFields,
