@@ -403,6 +403,7 @@ function toPricedAdjustment(adjustment: StoredAdjustment | PricedAdjustment): Pr
         amount: adjustment.amount,
         amountWithTax: adjustment.amountWithTax ?? adjustment.amount,
         ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
     };
 }
 

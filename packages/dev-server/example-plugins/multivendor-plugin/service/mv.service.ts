@@ -179,6 +179,10 @@ export class MultivendorService {
         }
         const shippingMethod = await this.shippingMethodService.create(ctx, {
             code: `${shopCode}-shipping`,
+            // A Store method ships only the shop's own lines unless it is available to Sellers. Its
+            // checker and the plugin's ShippingLineAssignmentStrategy narrow it to this Seller's lines.
+            // TODO(v4-channels P6-7): a Seller-owned method, which ships only its Seller's lines, replaces this.
+            availableToSellers: true,
             checker: {
                 code: checker.code,
                 arguments: [],

@@ -51,6 +51,7 @@ import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
+    assignPromotionsToChannelDocument,
     createAdministratorDocument,
     createCustomerDocument,
     createProductVariantsDocument,
@@ -401,6 +402,190 @@ const activeOrderTaxDocument = shopGraphql(`
         }
     }
 `);
+
+const createPromotionDocument = graphql(`
+    mutation MarketplaceCreatePromotion($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            __typename
+            ... on Promotion {
+                id
+                owner {
+                    kind
+                    sellerId
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+const updatePromotionDocument = graphql(`
+    mutation MarketplaceUpdatePromotion($input: UpdatePromotionInput!) {
+        updatePromotion(input: $input) {
+            __typename
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+const deletePromotionDocument = graphql(`
+    mutation MarketplaceDeletePromotion($id: ID!) {
+        deletePromotion(id: $id) {
+            result
+        }
+    }
+`);
+
+const createShippingMethodDocument = graphql(`
+    mutation MarketplaceCreateShippingMethod($input: CreateShippingMethodInput!) {
+        createShippingMethod(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const updateShippingMethodDocument = graphql(`
+    mutation MarketplaceUpdateShippingMethod($input: UpdateShippingMethodInput!) {
+        updateShippingMethod(input: $input) {
+            id
+            availableToSellers
+        }
+    }
+`);
+
+const adminOrderDiscountsDocument = graphql(`
+    query MarketplaceOrderDiscounts($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                sellerId
+                unitPriceWithTax
+                discounts {
+                    description
+                    amountWithTax
+                    funder {
+                        kind
+                        storeId
+                        sellerId
+                    }
+                }
+            }
+        }
+    }
+`);
+
+const shopOrderDiscountsDocument = shopGraphql(`
+    query MarketplaceActiveOrderDiscounts {
+        activeOrder {
+            id
+            totalWithTax
+            discounts {
+                description
+                amountWithTax
+            }
+            lines {
+                sellerId
+                quantity
+                linePriceWithTax
+                discountedLinePriceWithTax
+            }
+        }
+    }
+`);
+
+const shopEligibleShippingMethodsDocument = shopGraphql(`
+    query MarketplaceEligibleShippingMethods {
+        eligibleShippingMethods {
+            id
+            code
+            priceWithTax
+        }
+    }
+`);
+
+const shopSetShippingMethodDocument = shopGraphql(`
+    mutation MarketplaceSetShippingMethod($ids: [ID!]!) {
+        setOrderShippingMethod(shippingMethodId: $ids) {
+            __typename
+            ... on Order {
+                id
+                shippingWithTax
+                shippingLines {
+                    priceWithTax
+                    shippingMethod {
+                        code
+                    }
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+const shopApplyCouponCodeDocument = shopGraphql(`
+    mutation MarketplaceApplyCouponCode($couponCode: String!) {
+        applyCouponCode(couponCode: $couponCode) {
+            __typename
+            ... on Order {
+                couponCodes
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+/** A flat-rate ShippingMethod, eligible for any order of the lines it ships */
+function flatRateShippingMethod(code: string, rate: number) {
+    return {
+        code,
+        fulfillmentHandler: 'manual-fulfillment',
+        checker: {
+            code: 'default-shipping-eligibility-checker',
+            arguments: [{ name: 'orderMinimum', value: '0' }],
+        },
+        calculator: {
+            code: 'default-shipping-calculator',
+            arguments: [
+                { name: 'rate', value: String(rate) },
+                { name: 'includesTax', value: 'include' },
+                { name: 'taxRate', value: '0' },
+            ],
+        },
+        translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
+    };
+}
+
+/** "€10 off over €50": a minimum of 5000 with tax and a fixed order discount of 1000 */
+function tenOffOverFifty(name: string, owner?: { kind: OwnerKind; sellerId?: string; storeId?: string }) {
+    return {
+        ...(owner ? { owner } : {}),
+        enabled: true,
+        translations: [{ languageCode: LanguageCode.en, name, description: '' }],
+        conditions: [
+            {
+                code: 'minimum_order_amount',
+                arguments: [
+                    { name: 'amount', value: '5000' },
+                    { name: 'taxInclusive', value: 'true' },
+                ],
+            },
+        ],
+        actions: [{ code: 'order_fixed_discount', arguments: [{ name: 'discount', value: '1000' }] }],
+    };
+}
 
 const activeOrderPricesDocument = shopGraphql(`
     query MarketplaceActiveOrderPrices {
@@ -1577,6 +1762,22 @@ describe('Marketplace', () => {
             }
         });
 
+        afterAll(async () => {
+            // Acme's lines are taxed at the Store's rates again in the suites below
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateSellerTaxOriginDocument, {
+                input: {
+                    id: m.acme.id,
+                    countryCode: null,
+                    taxOrigins: [
+                        { marketId: m.outlet.id, countryCode: null },
+                        { marketId: m.megaMart.id, countryCode: null },
+                    ],
+                },
+            });
+        });
+
         it('a Seller has a country, and a tax origin per Market that overrides it there', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const { updateSeller } = await adminClient.query(updateSellerTaxOriginDocument, {
@@ -1689,6 +1890,393 @@ describe('Marketplace', () => {
                 { market: { id: m.outlet.id }, countryCode: 'GB' },
                 { market: { id: m.megaMart.id }, countryCode: 'GB' },
             ]);
+        });
+    });
+
+    describe('shipping', () => {
+        let megaMartMethodId: string;
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            // Acme's own method, created by a global admin with Acme as its owner
+            await adminClient.query(createShippingMethodDocument, {
+                input: {
+                    ...flatRateShippingMethod('acme-shipping', 500),
+                    owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
+                },
+            });
+            asChannel(m.megaMart.token);
+            const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
+                input: flatRateShippingMethod('megamart-shipping', 300),
+            });
+            megaMartMethodId = createShippingMethod.id;
+        });
+
+        async function newCart(sellerIds: Array<string | undefined>) {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            for (const sellerId of sellerIds) {
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId,
+                });
+            }
+            const { eligibleShippingMethods } = await shopClient.query(shopEligibleShippingMethodsDocument);
+            return eligibleShippingMethods;
+        }
+
+        it("a method is eligible for its owner's lines only", async () => {
+            const codes = (methods: Array<{ code: string }>) =>
+                methods.map(sm => sm.code).sort((a, b) => a.localeCompare(b));
+            // The shop's line and Acme's: the Store's method ships the one, Acme's the other
+            expect(codes(await newCart([undefined, m.acme.id]))).toEqual([
+                'acme-shipping',
+                'megamart-shipping',
+            ]);
+            // Only Bolt's line: neither ships it
+            expect(codes(await newCart([m.bolt.id]))).toEqual([]);
+            // Only the shop's line: Acme's method has none of Acme's lines
+            expect(codes(await newCart([undefined]))).toEqual(['megamart-shipping']);
+        });
+
+        it("a method's calculator sees only the lines it ships", async () => {
+            // A rate per order, so the price is the same; the eligibility needs a line of Acme's
+            const methods = await newCart([m.acme.id, m.acme.id]);
+            expect(methods.map(sm => sm.code)).toEqual(['acme-shipping']);
+            expect(methods[0].priceWithTax).toBe(500);
+        });
+
+        it("each method's ShippingLine ships its owner's lines", async () => {
+            const methods = await newCart([undefined, m.acme.id]);
+            const ids = ['megamart-shipping', 'acme-shipping'].map(
+                code => requireItem(methods.find(sm => sm.code === code)).id,
+            );
+            const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, { ids });
+            if (setOrderShippingMethod.__typename !== 'Order') {
+                throw new Error(JSON.stringify(setOrderShippingMethod));
+            }
+            const lines = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(OrderLine)
+                .find({
+                    where: { order: { id: numericId(setOrderShippingMethod.id) } },
+                    relations: { shippingLine: { shippingMethod: true } },
+                    order: { id: 'ASC' },
+                });
+            expect(
+                lines.map(l => ({
+                    seller: l.sellerId == null ? null : `T_${String(l.sellerId)}`,
+                    method: l.shippingLine?.shippingMethod?.code,
+                })),
+            ).toEqual([
+                { seller: null, method: 'megamart-shipping' },
+                { seller: m.acme.id, method: 'acme-shipping' },
+            ]);
+        });
+
+        it("a Store's method available to Sellers ships the Sellers' lines too", async () => {
+            asChannel(m.megaMart.token);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateShippingMethodDocument, {
+                input: { id: megaMartMethodId, availableToSellers: true, translations: [] },
+            });
+            const methods = await newCart([m.bolt.id]);
+            expect(methods.map(sm => sm.code)).toEqual(['megamart-shipping']);
+            await adminClient.query(updateShippingMethodDocument, {
+                input: { id: megaMartMethodId, availableToSellers: false, translations: [] },
+            });
+        });
+
+        it('a line which two selected methods ship is charged once, by the method selected first', async () => {
+            asChannel(m.megaMart.token);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateShippingMethodDocument, {
+                input: { id: megaMartMethodId, availableToSellers: true, translations: [] },
+            });
+            try {
+                const select = async (order: string[]) => {
+                    const methods = await newCart([m.acme.id]);
+                    const ids = order.map(code => requireItem(methods.find(sm => sm.code === code)).id);
+                    const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                        ids,
+                    });
+                    if (setOrderShippingMethod.__typename !== 'Order') {
+                        throw new Error(JSON.stringify(setOrderShippingMethod));
+                    }
+                    return {
+                        shippingWithTax: setOrderShippingMethod.shippingWithTax,
+                        lines: setOrderShippingMethod.shippingLines.map(sl => ({
+                            code: sl.shippingMethod?.code,
+                            priceWithTax: sl.priceWithTax,
+                        })),
+                    };
+                };
+                expect(await select(['acme-shipping', 'megamart-shipping'])).toEqual({
+                    shippingWithTax: 500,
+                    lines: [{ code: 'acme-shipping', priceWithTax: 500 }],
+                });
+                expect(await select(['megamart-shipping', 'acme-shipping'])).toEqual({
+                    shippingWithTax: 300,
+                    lines: [{ code: 'megamart-shipping', priceWithTax: 300 }],
+                });
+            } finally {
+                await adminClient.query(updateShippingMethodDocument, {
+                    input: { id: megaMartMethodId, availableToSellers: false, translations: [] },
+                });
+            }
+        });
+    });
+
+    describe('promotions', () => {
+        const promotionIds: string[] = [];
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            // Acme's "€10 off over €50", created by a global admin with Acme as its owner
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: tenOffOverFifty('Acme 10 off over 50', {
+                    kind: OwnerKind.SELLER,
+                    sellerId: m.acme.id,
+                }),
+            });
+            if (createPromotion.__typename !== 'Promotion') {
+                throw new Error(JSON.stringify(createPromotion));
+            }
+            expect(createPromotion.owner).toEqual({ kind: 'SELLER', sellerId: m.acme.id });
+            promotionIds.push(createPromotion.id);
+        });
+
+        afterAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            for (const id of promotionIds) {
+                await adminClient.query(deletePromotionDocument, { id });
+            }
+        });
+
+        async function addKettles(sellerIds: Array<string | undefined>) {
+            for (const sellerId of sellerIds) {
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId,
+                });
+            }
+            const { activeOrder } = await shopClient.query(shopOrderDiscountsDocument);
+            return requireItem(activeOrder);
+        }
+
+        it("Acme's promotion counts only Acme's lines", async () => {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            // 2700 of Acme's, with 3000 of the shop's and 2900 of Bolt's: over €50 in all, not for Acme
+            const order = await addKettles([m.acme.id, undefined, m.bolt.id]);
+            expect(order.totalWithTax).toBe(2700 + 3000 + 2900);
+            expect(order.discounts).toEqual([]);
+        });
+
+        it("discounts only Acme's lines once they are over €50, visible on the Order at checkout", async () => {
+            // A second kettle of Acme's makes 5400
+            const order = await addKettles([m.acme.id]);
+            expect(order.discounts).toEqual([{ description: 'Acme 10 off over 50', amountWithTax: -1000 }]);
+            expect(order.totalWithTax).toBe(5400 + 3000 + 2900 - 1000);
+            expect(
+                order.lines.map(l => ({
+                    sellerId: l.sellerId,
+                    discount: l.discountedLinePriceWithTax - l.linePriceWithTax,
+                })),
+            ).toEqual([
+                { sellerId: m.acme.id, discount: 0 },
+                { sellerId: null, discount: 0 },
+                { sellerId: m.bolt.id, discount: 0 },
+            ]);
+            // An order discount is shared over the lines: here only over Acme's
+            const prorated = await adminOrderLineDiscounts(order.id);
+            expect(prorated).toEqual([
+                {
+                    sellerId: m.acme.id,
+                    discounts: [
+                        {
+                            description: 'Acme 10 off over 50',
+                            amountWithTax: -1000,
+                            funder: { kind: 'SELLER', storeId: null, sellerId: m.acme.id },
+                        },
+                    ],
+                },
+                { sellerId: null, discounts: [] },
+                { sellerId: m.bolt.id, discounts: [] },
+            ]);
+        });
+
+        async function adminOrderLineDiscounts(orderId: string) {
+            asChannel(m.megaMart.token);
+            await adminClient.asSuperAdmin();
+            const { order } = await adminClient.query(adminOrderDiscountsDocument, { id: orderId });
+            return requireItem(order).lines.map(l => ({
+                sellerId: l.sellerId ?? null,
+                discounts: l.discounts,
+            }));
+        }
+
+        it("a Store's promotion on the Sellers' lines records the Store as the funder", async () => {
+            asChannel(m.megaMart.token);
+            await adminClient.asSuperAdmin();
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: tenOffOverFifty('MegaMart 10 off over 50'),
+            });
+            if (createPromotion.__typename !== 'Promotion') {
+                throw new Error(JSON.stringify(createPromotion));
+            }
+            promotionIds.push(createPromotion.id);
+            // Another kettle of the shop's prices the Order again
+            const order = await addKettles([undefined]);
+            const lines = await adminOrderLineDiscounts(order.id);
+            const storeFunder = { kind: 'STORE', storeId: m.megaMart.id, sellerId: null };
+            // Every line has a share of the Store's discount, Bolt's included
+            for (const line of lines) {
+                expect(line.discounts.find(d => d.description === 'MegaMart 10 off over 50')?.funder).toEqual(
+                    storeFunder,
+                );
+            }
+            const shares = lines.flatMap(l => l.discounts).filter(d => d.funder?.kind === 'STORE');
+            expect(shares.reduce((sum, d) => sum + d.amountWithTax, 0)).toBe(-1000);
+        });
+
+        it('the split keeps each discount, with its funder, on the seller Orders', async () => {
+            const { activeOrder } = await shopClient.query(shopOrderDiscountsDocument);
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+            const order = requireItem(
+                await server.app.get(OrderService).findOne(ctx, numericId(requireItem(activeOrder).id)),
+            );
+            const sellerOrders = await server.app.get(OrderSplitter).createSellerOrders(ctx, order);
+            const acmeOrder = requireItem(
+                sellerOrders.find(o => String(o.sellerId) === String(numericId(m.acme.id))),
+            );
+            const funders = acmeOrder.lines.flatMap(l => l.adjustments.map(a => a.funder?.kind));
+            expect(funders.sort((a, b) => a.localeCompare(b))).toEqual(['SELLER', 'STORE']);
+            const boltOrder = requireItem(
+                sellerOrders.find(o => String(o.sellerId) === String(numericId(m.bolt.id))),
+            );
+            expect(boltOrder.lines.flatMap(l => l.adjustments.map(a => a.funder?.kind))).toEqual(['STORE']);
+        });
+    });
+
+    describe('coupon codes', () => {
+        async function create(
+            code: string,
+            owner?: { kind: OwnerKind; sellerId?: string; storeId?: string },
+        ) {
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: { ...tenOffOverFifty(`coupon ${code}`, owner), couponCode: code },
+            });
+            return createPromotion;
+        }
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        it('a coupon code is unique among the promotions of a Store and of its Sellers', async () => {
+            const megaMart = { kind: OwnerKind.STORE, storeId: m.megaMart.id };
+            expect(await create('KETTLE10', megaMart)).toEqual(
+                expect.objectContaining({ __typename: 'Promotion' }),
+            );
+            // Acme sells in MegaMart; codes are compared case-insensitively
+            expect(await create('kettle10', { kind: OwnerKind.SELLER, sellerId: m.acme.id })).toEqual(
+                expect.objectContaining({
+                    __typename: 'DuplicateCouponCodeError',
+                    errorCode: 'DUPLICATE_COUPON_CODE_ERROR',
+                }),
+            );
+            expect(await create('KETTLE10', megaMart)).toEqual(
+                expect.objectContaining({ __typename: 'DuplicateCouponCodeError' }),
+            );
+        });
+
+        it('the same coupon code in two Stores is allowed', async () => {
+            expect(await create('KETTLE10', { kind: OwnerKind.STORE, storeId: m.outlet.id })).toEqual(
+                expect.objectContaining({ __typename: 'Promotion' }),
+            );
+        });
+
+        it("a Seller's code is checked in each Store it sells in, also on update", async () => {
+            const acmeCode = await create('ACME5', { kind: OwnerKind.SELLER, sellerId: m.acme.id });
+            expect(acmeCode).toEqual(expect.objectContaining({ __typename: 'Promotion' }));
+            // Acme sells in the Outlet too
+            expect(await create('acme5', { kind: OwnerKind.STORE, storeId: m.outlet.id })).toEqual(
+                expect.objectContaining({ __typename: 'DuplicateCouponCodeError' }),
+            );
+            // Bolt sells only in MegaMart, where KETTLE10 is taken
+            const boltCode = await create('BOLT5', { kind: OwnerKind.SELLER, sellerId: m.bolt.id });
+            if (boltCode.__typename !== 'Promotion') {
+                throw new Error(JSON.stringify(boltCode));
+            }
+            const { updatePromotion } = await adminClient.query(updatePromotionDocument, {
+                input: { id: boltCode.id, couponCode: 'Kettle10' },
+            });
+            expect(updatePromotion).toEqual(
+                expect.objectContaining({ __typename: 'DuplicateCouponCodeError' }),
+            );
+            const { updatePromotion: unchanged } = await adminClient.query(updatePromotionDocument, {
+                input: { id: boltCode.id, couponCode: 'BOLT5', usageLimit: 10 },
+            });
+            expect(unchanged.__typename).toBe('Promotion');
+        });
+
+        it("assigning a promotion to a Store's Channel checks the coupon codes of that Store", async () => {
+            const spring = await create('SPRING1', { kind: OwnerKind.STORE, storeId: m.megaMart.id });
+            await create('spring1', { kind: OwnerKind.STORE, storeId: m.outlet.id });
+            const summer = await create('SUMMER1', { kind: OwnerKind.STORE, storeId: m.megaMart.id });
+            if (spring.__typename !== 'Promotion' || summer.__typename !== 'Promotion') {
+                throw new Error(JSON.stringify([spring, summer]));
+            }
+            await expectThrows(
+                () =>
+                    adminClient.query(assignPromotionsToChannelDocument, {
+                        input: { promotionIds: [spring.id], channelId: m.outlet.id },
+                    }),
+                'Coupon code "SPRING1" is already used by another Promotion of the Channel',
+            );
+            const { assignPromotionsToChannel } = await adminClient.query(assignPromotionsToChannelDocument, {
+                input: { promotionIds: [summer.id], channelId: m.outlet.id },
+            });
+            expect(assignPromotionsToChannel.map(p => p.id)).toEqual([summer.id]);
+        });
+
+        it("a shopper can apply a Seller's coupon code in a Store the Seller sells in", async () => {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+                sellerId: m.acme.id,
+            });
+            const { applyCouponCode } = await shopClient.query(shopApplyCouponCodeDocument, {
+                couponCode: 'ACME5',
+            });
+            expect(applyCouponCode).toEqual(expect.objectContaining({ couponCodes: ['ACME5'] }));
+            const { applyCouponCode: bolt } = await shopClient.query(shopApplyCouponCodeDocument, {
+                couponCode: 'BOLT5',
+            });
+            expect(bolt).toEqual(expect.objectContaining({ couponCodes: ['ACME5', 'BOLT5'] }));
+            // Bolt does not sell in the Outlet
+            asChannel(m.outlet.token);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, {
+                productVariantId: m.kettle.variantId,
+                quantity: 1,
+                sellerId: m.acme.id,
+            });
+            const { applyCouponCode: outlet } = await shopClient.query(shopApplyCouponCodeDocument, {
+                couponCode: 'BOLT5',
+            });
+            expect(outlet).toEqual(expect.objectContaining({ errorCode: 'COUPON_CODE_INVALID_ERROR' }));
         });
     });
 });
