@@ -171,7 +171,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
             String(scope.storeId),
             String(scope.marketId),
             scope.currencyCode,
-            ...targetKeys.map(targetKeyString).sort(),
+            ...targetKeys.map(targetKeyString).sort((a, b) => a.localeCompare(b)),
         ].join('\u0001');
         return this.requestCache.get(
             ctx,

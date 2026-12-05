@@ -164,7 +164,9 @@ export async function migrateProductVariantPricesToPriceLists(
         entries += await copyPrices(queryRunner, group);
     }
     const skippedCount = skipped.reduce((total, group) => total + group.count, 0);
-    const skippedChannelIds = Array.from(new Set(skipped.map(group => group.channelId))).sort();
+    const skippedChannelIds = Array.from(new Set(skipped.map(group => group.channelId))).sort((a, b) =>
+        String(a).localeCompare(String(b), undefined, { numeric: true }),
+    );
     log.info(
         `Copied ${entries} ProductVariant price(s) to PriceList entries, ` +
             `and created ${priceLists} PriceList(s) for them.`,
@@ -252,7 +254,9 @@ export async function removeLegacyProductVariantPriceTable(
     const uncopied = [...skipped, ...unassigned];
     if (uncopied.length) {
         const count = uncopied.reduce((total, group) => total + group.count, 0);
-        const channelIds = Array.from(new Set(uncopied.map(group => group.channelId))).sort();
+        const channelIds = Array.from(new Set(uncopied.map(group => group.channelId))).sort((a, b) =>
+            String(a).localeCompare(String(b), undefined, { numeric: true }),
+        );
         throw new Error(
             `${count} ProductVariant price(s) of Channel(s) ${channelIds.join(', ')} have not been copied, ` +
                 `because the Channel has no Store or the PriceList is missing. ${legacyTable} was not dropped. ` +
