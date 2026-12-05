@@ -152,11 +152,32 @@ export interface ApiOptions {
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
     /**
      * @description
+     * The name of the request header, or query parameter, which contains the token of the
+     * request's {@link SalesChannel}, and so names its Store.
+     *
+     * A request which sends no token in it may send it in `channelTokenKey` instead, which is
+     * deprecated.
+     *
+     * A Shop API request which sends no token gets its Store's only SalesChannel. When the Store
+     * has several SalesChannels, such a request fails: it must name one. Admin API requests and
+     * custom routes without a token get the Store's default SalesChannel. A token which names no
+     * SalesChannel and no Channel fails, also when there is a single Channel.
+     *
+     * @default 'vendure-sales-channel-token'
+     * @since 4.0.0
+     */
+    salesChannelTokenKey?: string;
+    /**
+     * @description
      * The name of the property which contains the token of the
      * active channel. This property can be included either in
      * the request header or as a query string.
      *
+     * Since v4.0, a token names a {@link SalesChannel}, and is sent in `salesChannelTokenKey`.
+     * A token in this one is still read when there is none in `salesChannelTokenKey`.
+     *
      * @default 'vendure-token'
+     * @deprecated Send the token in `salesChannelTokenKey`.
      */
     channelTokenKey?: string;
     /**

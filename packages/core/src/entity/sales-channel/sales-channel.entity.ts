@@ -1,5 +1,5 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, Unique } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -27,11 +27,12 @@ export enum SalesChannelAssortment {
  * @description
  * A SalesChannel is where a sale happens, such as a web storefront, an app or a point of sale. It
  * belongs to one {@link Store}, carries the public token which storefront requests send, and has a
- * default {@link Market}. A SalesChannel never owns data.
+ * default {@link Market}. A SalesChannel never owns data. A Store can have several SalesChannels,
+ * each with its own token.
  *
  * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one SalesChannel per Channel, with the Channel's primary key and token. Nothing reads the
- * SalesChannel yet.
+ * keeps one SalesChannel per Channel, with the Channel's token: its Store's default SalesChannel
+ * (see {@link Store}). Further SalesChannels are created with the {@link SalesChannelService}.
  *
  * @docsCategory entities
  * @since 4.0.0
@@ -73,6 +74,18 @@ export class SalesChannel extends VendureEntity implements HasCustomFields {
 
     @EntityId({ nullable: true })
     defaultMarketId?: ID | null;
+
+    /**
+     * @description
+     * The Markets of the Store which requests through the SalesChannel may be in, such as only
+     * the DE Market for a till in Berlin. Empty means every Market of the Store. The default
+     * Market is one of them.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => Market)
+    @JoinTable()
+    allowedMarkets: Market[];
 
     /**
      * @description

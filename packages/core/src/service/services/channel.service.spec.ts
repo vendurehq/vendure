@@ -53,10 +53,16 @@ describe('ChannelService cache', () => {
                         if (!row) {
                             return Promise.resolve(null);
                         }
-                        // A Store points at its default Market, which has the Channel's id here
+                        // A Store points at its default Market and SalesChannel, which have the
+                        // Channel's id here
                         return Promise.resolve(
                             entity.name === 'Store'
-                                ? { id: row.id, code: row.code, defaultMarketId: row.id }
+                                ? {
+                                      id: row.id,
+                                      code: row.code,
+                                      defaultMarketId: row.id,
+                                      defaultSalesChannelId: row.id,
+                                  }
                                 : { id: row.id, code: row.code },
                         );
                     },
@@ -286,7 +292,7 @@ describe('ChannelService cache', () => {
             const second = await service.getStoreMirror(undefined, 2);
 
             expect(first).toEqual({
-                store: { id: 2, code: 'second', defaultMarketId: 2 },
+                store: { id: 2, code: 'second', defaultMarketId: 2, defaultSalesChannelId: 2 },
                 market: { id: 2, code: 'second' },
                 salesChannel: { id: 2, code: 'second' },
             });
@@ -307,13 +313,8 @@ describe('ChannelService cache', () => {
             await service.getStoreMirror(undefined, 99);
             await service.getStoreMirror(undefined, 99);
 
-            // Without a Store there is no default Market to load
-            expect(mirrorQueries()).toEqual([
-                'pool:Store:99',
-                'pool:SalesChannel:99',
-                'pool:Store:99',
-                'pool:SalesChannel:99',
-            ]);
+            // Without a Store there is no default Market or SalesChannel to load
+            expect(mirrorQueries()).toEqual(['pool:Store:99', 'pool:Store:99']);
         });
 
         // Only a load's own cache entry is dropped
@@ -329,6 +330,7 @@ describe('ChannelService cache', () => {
                 id: 2,
                 code: 'second',
                 defaultMarketId: 2,
+                defaultSalesChannelId: 2,
             });
             expect(mirrorQueries()).toHaveLength(queriesBefore);
         });
