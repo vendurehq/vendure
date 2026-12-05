@@ -200,6 +200,7 @@ export type Channel = Node & {
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
   pricesIncludeTax: Scalars['Boolean']['output'];
+  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
   seller?: Maybe<Seller>;
   /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
   taxCountryCode?: Maybe<Scalars['String']['output']>;

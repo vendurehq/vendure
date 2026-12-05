@@ -33,7 +33,7 @@ import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-g
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
@@ -195,10 +195,12 @@ export class ProductOptionGroupService {
         input: Omit<CreateProductOptionGroupInput, 'options'>,
     ): Promise<Translated<ProductOptionGroup>> {
         const { owner: ownerInput, ...groupInput } = input;
-        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
-            Permission.CreateCatalog,
-            Permission.CreateProduct,
-        ]);
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            ownerInput,
+            [Permission.CreateCatalog, Permission.CreateProduct],
+            SELLER_OWNABLE,
+        );
         const group = await this.translatableSaver.create({
             ctx,
             input: groupInput,

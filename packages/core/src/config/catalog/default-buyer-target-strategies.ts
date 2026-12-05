@@ -1,13 +1,15 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Customer } from '../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
+import { Customer } from '../../entity/customer/customer.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { getStoreIdsInReach } from '../../service/helpers/seller-access/seller-store-ids';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
 import { Buyer } from './product-variant-buyer-price-strategy';
@@ -58,9 +60,11 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'customer';
     readonly entityIds = true;
     private connection: TransactionalConnection;
+    private cache: RequestContextCacheService;
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.cache = injector.get(RequestContextCacheService);
     }
 
     async getTargetIds(_ctx: RequestContext, buyer: Buyer) {
@@ -69,18 +73,18 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
     }
 
     async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
-        // TODO(v4-channels P6-1): a Seller reaches the customers of the Stores it sells in, which nothing records yet.
-        if (sellerId != null) {
+        const storeIds = await getStoreIdsInReach(ctx, this.connection, this.cache, { storeId, sellerId });
+        if (storeIds?.length === 0) {
             return false;
         }
-        if (storeId == null) {
+        if (!storeIds) {
             return this.connection
                 .getRepository(ctx, Customer)
                 .exists({ where: { id: targetId, deletedAt: IsNull() } });
         }
         // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool; until then, of the Stores it is linked to.
         return this.connection.getRepository(ctx, CustomerStore).exists({
-            where: { customerId: targetId, storeId, customer: { deletedAt: IsNull() } },
+            where: { customerId: targetId, storeId: In(storeIds), customer: { deletedAt: IsNull() } },
         });
     }
 }
@@ -97,23 +101,25 @@ export class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'salesChannel';
     readonly entityIds = true;
     private connection: TransactionalConnection;
+    private cache: RequestContextCacheService;
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.cache = injector.get(RequestContextCacheService);
     }
 
     getTargetIds(ctx: RequestContext) {
         return ctx.salesChannel ? [ctx.salesChannel.id] : [];
     }
 
-    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
-        // TODO(v4-channels P6-1): a Seller reaches the SalesChannels of the Stores it sells in, which nothing records yet.
-        if (sellerId != null) {
+    async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
+        const storeIds = await getStoreIdsInReach(ctx, this.connection, this.cache, { storeId, sellerId });
+        if (storeIds?.length === 0) {
             return false;
         }
         return this.connection
             .getRepository(ctx, SalesChannel)
-            .exists({ where: { id: targetId, ...(storeId == null ? {} : { storeId }) } });
+            .exists({ where: { id: targetId, ...(storeIds ? { storeId: In(storeIds) } : {}) } });
     }
 }
 
