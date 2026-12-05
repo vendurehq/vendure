@@ -74,9 +74,9 @@ export interface RoleAssignmentMigrationPreview {
      * Channels only. A User who keeps access to the Channel through another Role, or as a
      * SuperAdmin, is not counted.
      *
-     * The loss is permanent only where the configured {@link CustomerChannelAssignmentStrategy}
-     * declines to assign the Customer. With the default strategy a signed-in Customer becomes
-     * a member of the Channel on their next request there.
+     * The loss is permanent only where the configured {@link CustomerStoreLinkStrategy}
+     * declines to link the Customer to the Channel's Store. With the default strategy a signed-in
+     * Customer is linked to the Store on their next request there.
      */
     customerChannelChanges: Array<{
         channelId: string;
@@ -501,11 +501,11 @@ export function formatRoleAssignmentMigrationPreview(preview: RoleAssignmentMigr
             '   customer counts as not a member). Gaining access: the customer is a member of a',
             '   channel the Customer role did not cover, usually one created programmatically.',
             '',
-            '   With the default CustomerChannelAssignmentStrategy, a signed-in customer becomes a',
-            '   member of a channel on their next request there, so access lost here comes back',
-            '   on its own. It stays lost only on channels where your strategy declines the',
-            '   assignment. If customers should keep access to such a channel, add the missing',
-            '   memberships before migrating.',
+            '   With the default CustomerStoreLinkStrategy, a signed-in customer is linked to the',
+            "   channel's store on their next request there, so access lost here comes back on",
+            '   its own. It stays lost only on channels where your strategy declines the link.',
+            '   If customers should keep access to such a channel, add the missing memberships',
+            '   before migrating.',
         );
     }
 

@@ -25,6 +25,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
 | [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
+| [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) (runs **after** `migrateCustomersToPools`) | [Customers are linked to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#customers-are-linked-to-stores) | None | [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table) | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | Runs on startup |
@@ -67,6 +68,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateCatalogAssignmentsToStores,
        migrateChannelsToStores,
        migrateCustomersToPools,
+       migrateCustomerStoreLinks,
        migrateOrdersToStores,
        migrateOutOfStockThresholdToChannels,
        migrateProductVariantPricesToPriceLists,
@@ -75,6 +77,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateTrackInventoryToChannels,
        prepareEntityIdForeignKeys,
        removeLegacyCatalogAssignmentTables,
+       removeLegacyCustomerChannelTable,
        removeLegacyProductVariantPriceTable,
        removeLegacyRoleData,
    } from '@vendure/core';
@@ -105,6 +108,9 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores. Pass
            // poolForChannel to give the Stores separate customer bases
            await migrateCustomersToPools(queryRunner);
+           // The Channel memberships of Customers become links to Stores. Call it after
+           // migrateCustomersToPools
+           await migrateCustomerStoreLinks(queryRunner);
            // Product and Collection assignments of Channels which already had a Store. On a
            // normal upgrade there are none, and it copies nothing
            await migrateCatalogAssignmentsToStores(queryRunner);
@@ -122,6 +128,8 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // Once every v3 server has stopped, drops the v3 prices table. For a rolling
            // deployment, keep this commented out and call it from a later migration
            // await removeLegacyProductVariantPriceTable(queryRunner);
+           // For a rolling deployment, leave this out and call it from a later migration
+           await removeLegacyCustomerChannelTable(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -209,7 +217,9 @@ Once no v3 server or worker is running, add a second migration file to your migr
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
 import {
+    migrateCustomerStoreLinks,
     removeLegacyCatalogAssignmentTables,
+    removeLegacyCustomerChannelTable,
     removeLegacyProductVariantPriceTable,
     removeLegacyRoleData,
 } from '@vendure/core';
@@ -223,6 +233,10 @@ export class RemoveLegacyTables1234567891 implements MigrationInterface {
         // Lists the v3 prices which the PriceLists don't hold, then drops the v3 table. It refuses
         // while prices of a Channel without a Store or a PriceList are left
         await removeLegacyProductVariantPriceTable(queryRunner);
+        // Links the Customers that v3 servers added to Channels meanwhile, then drops the v3
+        // customer_channels_channel table
+        await migrateCustomerStoreLinks(queryRunner);
+        await removeLegacyCustomerChannelTable(queryRunner);
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {

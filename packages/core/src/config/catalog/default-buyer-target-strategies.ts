@@ -6,6 +6,7 @@ import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
@@ -72,14 +73,15 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
         if (sellerId != null) {
             return false;
         }
-        const where = { deletedAt: IsNull() };
         if (storeId == null) {
-            return this.connection.getRepository(ctx, Customer).exists({ where: { id: targetId, ...where } });
+            return this.connection
+                .getRepository(ctx, Customer)
+                .exists({ where: { id: targetId, deletedAt: IsNull() } });
         }
-        // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool.
-        // Until then, of its Channels, whose ids its Stores have.
-        const customer = await this.connection.findOneInChannel(ctx, Customer, targetId, storeId, { where });
-        return !!customer;
+        // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool; until then, of the Stores it is linked to.
+        return this.connection.getRepository(ctx, CustomerStore).exists({
+            where: { customerId: targetId, storeId, customer: { deletedAt: IsNull() } },
+        });
     }
 }
 
