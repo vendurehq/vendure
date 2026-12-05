@@ -6998,6 +6998,10 @@ msgstr "Order line updated"
 msgid "New Payment Method"
 msgstr "New Payment Method"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales channel changed"
+msgstr "Sales channel changed"
+
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Duplicate value \"{trimmed}\" already exists"

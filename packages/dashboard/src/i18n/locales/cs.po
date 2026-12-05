@@ -6998,6 +6998,10 @@ msgstr "Řádek objednávky aktualizován"
 msgid "New Payment Method"
 msgstr "Nový způsob platby"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales channel changed"
+msgstr "Prodejní kanál změněn"
+
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Duplicitní hodnota \"{trimmed}\" již existuje"

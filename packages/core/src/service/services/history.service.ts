@@ -139,6 +139,13 @@ export interface OrderHistoryEntryData {
         previousCurrency: CurrencyCode;
         newCurrency: CurrencyCode;
     };
+    /**
+     * An active Order moved to another SalesChannel of its Store. Since 4.0.0
+     */
+    [HistoryEntryType.ORDER_SALES_CHANNEL_UPDATED]: {
+        previousSalesChannelId: ID | null;
+        newSalesChannelId: ID;
+    };
 }
 
 export interface CreateCustomerHistoryEntryArgs<T extends keyof CustomerHistoryEntryData> {
