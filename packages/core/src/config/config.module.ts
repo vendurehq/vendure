@@ -223,6 +223,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         const {
             productVariantPriceCalculationStrategy,
             productVariantBuyerPriceStrategy,
+            offerSelectionStrategy,
             buyerTargetStrategies,
             stockDisplayStrategy,
             stockLocationStrategy,
@@ -294,6 +295,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             entityIdStrategy,
             productVariantPriceCalculationStrategy,
             productVariantBuyerPriceStrategy,
+            offerSelectionStrategy,
             ...(buyerTargetStrategies ?? []),
             orderItemPriceCalculationStrategy,
             orderPricingStrategy,
