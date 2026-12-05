@@ -625,7 +625,7 @@ export type ChannelSortParameter = {
 };
 
 /**
- * A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+ * A positive amount on an OrderLine that is not part of its price, such as a
  * deposit or an eco fee. It counts towards the prorated price of the line.
  */
 export type Charge = PriceAdjustment & {

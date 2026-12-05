@@ -98,10 +98,13 @@ export interface DefaultOrderPricingStrategyOptions {
  *
  * 1. Line prices: `orderOptions.orderItemPriceCalculationStrategy`.
  * 2. Tax for promotions: `taxOptions.taxLineCalculationStrategy.calculate()`, rates only.
- * 3. Promotions.
- * 4. Shipping, then the shipping promotions.
- * 5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the rates.
- * 6. Tax summary: Vendure groups the tax lines.
+ * 3. Promotions: `promotionOptions.promotionConditions` and `promotionActions`, with
+ *    `orderOptions.orderLineDiscountDistributionStrategy` and `orderOptions.promotionFreezeStrategy`.
+ * 4. Shipping, then the shipping promotions: the ShippingMethod's checker and calculator, from
+ *    `shippingOptions.shippingEligibilityCheckers` and `shippingCalculators`.
+ * 5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the
+ *    rates, rounded as `taxOptions.taxRounding` sets.
+ * 6. Tax summary: Vendure groups the tax lines by description, rate and code.
  *
  * Vendure recomputes the totals on the working copy after each step. The `stepStrategies` option
  * replaces the strategies of steps 1, 2 and 5 for this instance.
