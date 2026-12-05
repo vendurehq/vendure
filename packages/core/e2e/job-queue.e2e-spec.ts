@@ -213,7 +213,9 @@ describe('JobQueue', () => {
         // RequestContextService.deserialize() loads it.
         expect(result.marketId).toBeUndefined();
         expect(result.fullMarketId).toBe(1);
-        expect(result.salesChannelId).toBe(1);
+        // Nor a SalesChannel, for the same reason
+        expect(result.salesChannelId).toBeUndefined();
+        expect(result.fullSalesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
         // The job was enqueued in the default Channel, which stands for the global scope
         expect(result.isGlobal).toBe(true);

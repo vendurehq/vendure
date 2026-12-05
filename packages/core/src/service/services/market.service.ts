@@ -14,7 +14,7 @@ import { In } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -28,6 +28,7 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 import { ChannelService } from './channel.service';
 import { GlobalSettingsService } from './global-settings.service';
@@ -104,7 +105,7 @@ export class MarketService {
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        const id = await this.resolveStoreId(ctx, storeId);
+        const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
         return this.listQueryBuilder
             .build(Market, options, {
                 ctx,
@@ -125,7 +126,7 @@ export class MarketService {
             where: { id },
             relations: { defaultTaxZone: true, defaultShippingZone: true },
         });
-        return market && this.canAccess(ctx, market.storeId) ? market : undefined;
+        return market && canAccessStore(ctx, market.storeId) ? market : undefined;
     }
 
     /**
@@ -161,7 +162,12 @@ export class MarketService {
      * context's Store. Its code must be unused in the Store.
      */
     async create(ctx: RequestContext, input: CreateMarketInput): Promise<Market> {
-        const storeId = await this.resolveStoreId(ctx, input.storeId);
+        const storeId = await resolveStoreOfInput(
+            this.connection,
+            ctx,
+            input.storeId,
+            'error.market-store-required',
+        );
         await this.assertCodeFree(ctx, storeId, input.code);
         const defaultLanguageCode = input.defaultLanguageCode;
         const market = new Market({
@@ -233,8 +239,8 @@ export class MarketService {
 
     /**
      * @description
-     * Deletes a Market. A Store's default Market, and the default Market of a SalesChannel, can't
-     * be deleted.
+     * Deletes a Market. A Store's default Market, and a Market which is the default or an allowed
+     * Market of a SalesChannel, can't be deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const market = await this.getAccessibleOrThrow(ctx, id);
@@ -244,9 +250,15 @@ export class MarketService {
                 message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
             };
         }
+        // Removing a SalesChannel's only allowed Market would allow it every Market
         const salesChannels = await this.connection
             .getRepository(ctx, SalesChannel)
-            .find({ where: { defaultMarketId: id }, select: { id: true, code: true } });
+            .createQueryBuilder('salesChannel')
+            .leftJoin('salesChannel.allowedMarkets', 'allowedMarket')
+            .select(['salesChannel.id', 'salesChannel.code'])
+            .where('salesChannel.defaultMarketId = :id', { id })
+            .orWhere('allowedMarket.id = :id', { id })
+            .getMany();
         if (salesChannels.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -342,27 +354,5 @@ export class MarketService {
             throw new EntityNotFoundError('Market', id);
         }
         return market;
-    }
-
-    /**
-     * The Store a Market is read or created in: the given Store, which must be the context's own
-     * unless the context is global, or else the context's Store.
-     */
-    private async resolveStoreId(ctx: RequestContext, storeId?: ID | null): Promise<ID> {
-        if (storeId == null) {
-            if (!ctx.store) {
-                throw new UserInputError('error.market-store-required');
-            }
-            return ctx.store.id;
-        }
-        if (!this.canAccess(ctx, storeId)) {
-            throw new ForbiddenError();
-        }
-        await this.connection.getEntityOrThrow(ctx, Store, storeId);
-        return storeId;
-    }
-
-    private canAccess(ctx: RequestContext, storeId: ID): boolean {
-        return ctx.isGlobal || (ctx.store != null && idsAreEqual(ctx.store.id, storeId));
     }
 }
