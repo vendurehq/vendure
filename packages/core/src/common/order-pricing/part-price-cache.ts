@@ -1,4 +1,4 @@
-import { SnapshotTaxLine } from './order-price-snapshot-types';
+import { isTaxedLikeLine, SnapshotTaxLine } from './order-price-snapshot-types';
 
 /**
  * The values computed from the pricing inputs of one part (an OrderLine, ShippingLine or
@@ -106,7 +106,7 @@ function captureTaxInputs(part: any, taxLines: readonly SnapshotTaxLine[]): unkn
     const charges = part.charges ?? NONE;
     out.push(charges.length);
     for (const c of charges) {
-        const own = !!c.taxLines?.length;
+        const own = !isTaxedLikeLine(c);
         out.push(own, own ? undefined : c.amount, own ? undefined : c.amountWithTax);
     }
     return out;
@@ -136,7 +136,7 @@ function matchTaxInputs(inputs: unknown[], part: any): boolean {
         return false;
     }
     for (const c of charges) {
-        const own = !!c.taxLines?.length;
+        const own = !isTaxedLikeLine(c);
         if (
             inputs[i++] !== own ||
             inputs[i++] !== (own ? undefined : c.amount) ||

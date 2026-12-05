@@ -20,6 +20,7 @@ import {
 } from '../../common/order-pricing/group-rounded-tax';
 import {
     ChargeTaxLines,
+    isTaxedLikeLine,
     PricedAdjustment,
     PricedCharge,
     SnapshotTaxLine,
@@ -747,7 +748,7 @@ function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
 
 function steppedAdjustments(
     adjustments: Array<
-        Pick<PricedAdjustment, 'adjustmentSource' | 'type' | 'description' | 'data' | 'funder'>
+        Pick<PricedAdjustment, 'adjustmentSource' | 'type' | 'description' | 'data' | 'funder' | 'source'>
     >,
     net: number[],
     gross: number[],
@@ -760,6 +761,7 @@ function steppedAdjustments(
         amountWithTax: gross[i + 1] - gross[i],
         ...(adjustment.data != null ? { data: adjustment.data } : {}),
         ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
+        ...(adjustment.source ? { source: adjustment.source } : {}),
     }));
 }
 
@@ -801,7 +803,7 @@ export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePri
     });
     const last = rateNet.length - 1;
     const charges = priceChargesFromRates(line);
-    const lineTaxed = charges.filter(c => !c.taxLines?.length);
+    const lineTaxed = charges.filter(isTaxedLikeLine);
     const rateResult: OrderLinePriceResult = {
         orderLineId: line.id,
         linePrice: rateNet[0],
@@ -832,7 +834,7 @@ export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePri
     const chargeTax: ChargeTaxLines[] = [
         ...(tax.charges ?? []),
         ...charges
-            .filter(c => c.taxLines?.length && !listed.has(c.adjustmentSource))
+            .filter(c => !isTaxedLikeLine(c) && !listed.has(c.adjustmentSource))
             .map(c => ({ adjustmentSource: c.adjustmentSource, taxLines: c.taxLines ?? [] })),
     ];
     return reconcileGrossAmounts(rateResult, tax.taxLines, {
@@ -977,7 +979,7 @@ function paidTax(line: OrderLine, storedCharges: PricedCharge[]): PaidTax | unde
     return {
         taxLines: paidAmounts(line.taxLines),
         charges: storedCharges
-            .filter(c => c.taxLines?.length)
+            .filter(c => !isTaxedLikeLine(c))
             .map(c => ({ adjustmentSource: c.adjustmentSource, taxLines: c.taxLines ?? [] })),
         key: pricedStateKey(line, storedCharges),
     };

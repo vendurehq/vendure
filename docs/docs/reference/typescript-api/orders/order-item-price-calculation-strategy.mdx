@@ -298,7 +298,8 @@ interface LinePriceCharge {
 
 <MemberInfo kind="property" type={`Array<{ description: string; taxRate: number }>`}   />
 
-The charge's own tax rates. Each rate must be a finite number, zero or more.
+The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
+the charge is taxed like its line; an empty array means the charge has no tax.
 
 
 </div>

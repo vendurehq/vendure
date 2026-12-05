@@ -1876,4 +1876,414 @@ describe('DefaultOrderPricingStrategy', () => {
         const { result } = await runner.priceOrder(ctx, order, { ...run([]), reason: 'checkout' });
         expect(result.problems?.map(p => p.code)).toEqual(['SHIPPING_METHOD_INELIGIBLE']);
     });
+    // A layer that adds a charge or an adjustment to a line, or a discount to a shipping line, as
+    // the order pricing guide describes, gets it once per run: its parts from the last run don't
+    // come back into the next run's input.
+    describe('the parts that a layer adds', () => {
+        const share = (t: { description: string; taxRate: number }, amount: number) => ({
+            description: t.description,
+            taxRate: t.taxRate,
+            amount,
+        });
+
+        class PartsLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+            static priority = 500;
+            static charge: 'untaxed' | 'taxedLikeLine' | 'none' = 'untaxed';
+            static adjustment = false;
+            static shippingDiscount = false;
+            static twice = false;
+            /** The tax of a deposit taxed like its line, on the line's tax line of this index */
+            static depositTax = { amount: 100, taxLine: 0 };
+            async priceOrder(ctx: RequestContext, input: OrderPricingInput) {
+                const result = await this.inner.priceOrder(ctx, input);
+                return {
+                    ...result,
+                    lines: result.lines.map(line => {
+                        const taxed = PartsLayer.charge === 'taxedLikeLine';
+                        const first = line.taxLines[0];
+                        const depositLine = line.taxLines[PartsLayer.depositTax.taxLine];
+                        // The tax of the parts taxed like the line goes into its first tax line
+                        const loyaltyTax = PartsLayer.adjustment ? -20 : 0;
+                        const depositTax = taxed ? PartsLayer.depositTax.amount : 0;
+                        const deposit = {
+                            adjustmentSource: 'DEPOSIT',
+                            description: 'Deposit',
+                            amount: 500,
+                            amountWithTax: 500 + depositTax,
+                            ...(taxed
+                                ? { lineTaxLines: [share(depositLine, depositTax)] }
+                                : { taxLines: [] }),
+                        };
+                        return {
+                            ...line,
+                            adjustments: [
+                                ...line.adjustments,
+                                ...(PartsLayer.adjustment
+                                    ? [
+                                          {
+                                              adjustmentSource: 'LOYALTY',
+                                              type: AdjustmentType.OTHER,
+                                              description: 'Loyalty discount',
+                                              amount: -100,
+                                              amountWithTax: -120,
+                                              lineTaxLines: [share(first, -20)],
+                                          },
+                                      ]
+                                    : []),
+                            ],
+                            charges: [
+                                ...line.charges,
+                                ...(PartsLayer.charge === 'none' ? [] : [deposit]),
+                                ...(PartsLayer.twice ? [deposit] : []),
+                            ],
+                            taxLines: line.taxLines.map((t, i) => ({
+                                ...t,
+                                amount:
+                                    t.amount +
+                                    (i === 0 ? loyaltyTax : 0) +
+                                    (i === PartsLayer.depositTax.taxLine ? depositTax : 0),
+                            })),
+                        };
+                    }),
+                    shippingLines: result.shippingLines.map(sl =>
+                        PartsLayer.shippingDiscount
+                            ? {
+                                  ...sl,
+                                  discounts: [
+                                      ...sl.discounts,
+                                      {
+                                          adjustmentSource: 'FREIGHT_DEAL',
+                                          type: AdjustmentType.OTHER,
+                                          description: 'Freight deal',
+                                          amount: -100,
+                                          amountWithTax: -120,
+                                          lineTaxLines: [share(sl.taxLines[0], -20)],
+                                      },
+                                  ],
+                                  taxLines: sl.taxLines.map((t, i) =>
+                                      i === 0 ? { ...t, amount: t.amount - 20 } : t,
+                                  ),
+                              }
+                            : sl,
+                    ),
+                };
+            }
+        }
+
+        /** Adds an untaxed deposit to the lines of its input, before the strategy inside prices them. */
+        class InputLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+            static priority = 500;
+            static taxLines: [] | undefined = [];
+            async priceOrder(ctx: RequestContext, input: OrderPricingInput) {
+                for (const line of input.order.lines) {
+                    line.charges = [
+                        ...(line.charges ?? []),
+                        {
+                            adjustmentSource: 'DEPOSIT',
+                            description: 'Deposit',
+                            amount: 500,
+                            amountWithTax: 500,
+                            ...(InputLayer.taxLines ? { taxLines: InputLayer.taxLines } : {}),
+                        },
+                    ];
+                }
+                return this.inner.priceOrder(ctx, input);
+            }
+        }
+
+        beforeEach(() => {
+            PartsLayer.charge = 'untaxed';
+            PartsLayer.adjustment = false;
+            PartsLayer.shippingDiscount = false;
+            PartsLayer.twice = false;
+            PartsLayer.depositTax = { amount: 100, taxLine: 0 };
+            InputLayer.taxLines = [];
+        });
+
+        async function layered(layer: typeof PartsLayer | typeof InputLayer = PartsLayer) {
+            const strategy = composeStrategy(layer, new DefaultOrderPricingStrategy());
+            await strategy.init?.(injector);
+            return strategy;
+        }
+
+        async function priceAndStore(
+            ctx: RequestContext,
+            order: Order,
+            strategy: OrderPricingStrategy,
+            promotions: Promotion[] = [],
+        ) {
+            const { snapshot } = await runner.priceAndStore(ctx, order, run(promotions), strategy);
+            return snapshot;
+        }
+
+        /** Places the order after its first run, then prices it 3 more times. */
+        async function placeAndPriceAgain(
+            ctx: RequestContext,
+            order: Order,
+            strategy: OrderPricingStrategy,
+            changeTax: () => void,
+        ) {
+            const first = await priceAndStore(ctx, order, strategy);
+            order.orderPlacedAt = new Date();
+            order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
+            changeTax();
+            const runs = [];
+            for (let i = 0; i < 3; i++) {
+                runs.push(await priceAndStore(ctx, order, strategy));
+            }
+            return { first, runs };
+        }
+
+        const taxOf = (lineTax: number[], shippingTax = 100) =>
+            strategyTax(o => ({
+                lines: o.lines.map((l, i) => ({ orderLineId: l.id, taxLines: vat(lineTax[i]) })),
+                shippingLines: o.shippingLines.map(sl => ({
+                    shippingLineId: sl.id,
+                    taxLines: vat(shippingTax),
+                })),
+                surcharges: [],
+            }));
+
+        it('adds an untaxed charge once, and it stays untaxed on later runs', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const first = await priceAndStore(ctx, order, strategy);
+            expect(first.lines[0].charges).toEqual([
+                {
+                    adjustmentSource: 'DEPOSIT',
+                    description: 'Deposit',
+                    amount: 500,
+                    amountWithTax: 500,
+                    taxLines: [],
+                    source: 'PRICING',
+                },
+            ]);
+            for (let i = 0; i < 3; i++) {
+                const next = await priceAndStore(ctx, order, strategy);
+                expect(next.lines[0]).toEqual(first.lines[0]);
+                expect(next.subTotal).toBe(first.subTotal);
+                expect(next.totalWithTax).toBe(first.totalWithTax);
+            }
+        });
+
+        it('adds an adjustment and a charge taxed like the line once', async () => {
+            PartsLayer.charge = 'taxedLikeLine';
+            PartsLayer.adjustment = true;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const first = await priceAndStore(ctx, order, strategy);
+            expect(first.lines[0].adjustments.map(a => [a.adjustmentSource, a.source])).toEqual([
+                ['LOYALTY', 'PRICING'],
+            ]);
+            expect(first.lines[0].proratedLinePrice).toBe(1400);
+            expect(first.lines[0].proratedLinePriceWithTax).toBe(1680);
+            for (let i = 0; i < 3; i++) {
+                const next = await priceAndStore(ctx, order, strategy);
+                expect(next.lines[0]).toEqual(first.lines[0]);
+                expect(next.totalWithTax).toBe(first.totalWithTax);
+            }
+        });
+
+        it('keeps the totals of a placed order that is priced again', async () => {
+            PartsLayer.charge = 'taxedLikeLine';
+            PartsLayer.adjustment = true;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            setTax(undefined, taxOf([401, 141]));
+            const order = testOrder(ctx, [{ listPrice: 1000, quantity: 2 }, { listPrice: 700 }]);
+            // The placed order keeps the tax it was paid with, when the tax service answers differently
+            const { first, runs } = await placeAndPriceAgain(ctx, order, strategy, () =>
+                setTax(undefined, taxOf([405, 145])),
+            );
+            expect(first.lines.map(l => l.proratedLinePriceWithTax - l.proratedLinePrice)).toEqual([
+                481, 221,
+            ]);
+            for (const next of runs) {
+                expect(next.lines).toEqual(first.lines);
+                expect(next.taxSummary).toEqual(first.taxSummary);
+                expect(next.totalWithTax).toBe(first.totalWithTax);
+            }
+        });
+
+        it('keeps the paid tax of each of two tax lines at the same rate', async () => {
+            PartsLayer.charge = 'taxedLikeLine';
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            const twoRates = (a: number, b: number) => {
+                const lineTax = strategyTax(o => ({
+                    lines: o.lines.map(l => ({
+                        orderLineId: l.id,
+                        taxLines: [
+                            { description: 'A', taxRate: 10, amount: a },
+                            { description: 'B', taxRate: 10, amount: b },
+                        ],
+                    })),
+                    shippingLines: o.shippingLines.map(sl => ({ shippingLineId: sl.id, taxLines: vat(100) })),
+                    surcharges: [],
+                }));
+                (lineTax as any).calculate = () => [
+                    { description: 'A', taxRate: 10 },
+                    { description: 'B', taxRate: 10 },
+                ];
+                return lineTax;
+            };
+            setTax(undefined, twoRates(100, 100));
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const { first, runs } = await placeAndPriceAgain(ctx, order, strategy, () =>
+                setTax(undefined, twoRates(101, 99)),
+            );
+            // The deposit's tax of 100 is on A, as the layer put it
+            expect(first.lines[0].taxLines.map(t => [t.description, t.amount])).toEqual([
+                ['A', 200],
+                ['B', 100],
+            ]);
+            for (const next of runs) {
+                expect(next.lines[0].taxLines).toEqual(first.lines[0].taxLines);
+                expect(next.taxSummary).toEqual(first.taxSummary);
+            }
+        });
+
+        it('cancels units of a line with a part taxed at two rates, and prices it again', async () => {
+            PartsLayer.charge = 'taxedLikeLine';
+            // The deposit's tax is all on the 0% tax line, which holds none of the line's own tax
+            PartsLayer.depositTax = { amount: 50, taxLine: 1 };
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            const lineTax = new DefaultTaxLineCalculationStrategy();
+            (lineTax as any).calculate = () => [
+                { description: 'A', taxRate: 20 },
+                { description: 'B', taxRate: 0 },
+            ];
+            setTax(undefined, lineTax);
+            // A promotion leaves a line value that the quantity doesn't divide
+            const promotions = [itemPromotion(33)];
+            const order = testOrder(ctx, [{ listPrice: 1, quantity: 6 }]);
+            await priceAndStore(ctx, order, strategy, promotions);
+            order.orderPlacedAt = new Date();
+            order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
+            const pricing = await runner.priceCancellation(ctx, order, {
+                cancelled: [{ orderLineId: order.lines[0].id, quantity: 2 }],
+                cancelShipping: false,
+            });
+            if ('increase' in pricing) {
+                throw new Error('Expected the cancellation to lower the order');
+            }
+            order.lines[0].quantity -= 2;
+            storeOrderPriceSnapshot(order, order, pricing.snapshot);
+            const [cancelled] = pricing.snapshot.lines;
+            // The scaled share of the deposit never exceeds the scaled tax line that holds it
+            expect(cancelled.taxLines.map(t => [t.description, t.amount])).toEqual([
+                ['A', 0],
+                ['B', 34],
+            ]);
+            expect(cancelled.charges[0].lineTaxLines?.map(t => [t.description, t.amount])).toEqual([
+                ['B', 34],
+            ]);
+            for (let i = 0; i < 2; i++) {
+                const next = await priceAndStore(ctx, order, strategy, promotions);
+                expect(next.lines[0].charges.map(c => [c.amount, c.amountWithTax])).toEqual([[500, 550]]);
+                // The layer adds the whole deposit again, with its share of 50 on B
+                expect(next.lines[0].taxLines.map(t => [t.description, t.amount])).toEqual([
+                    ['A', 1],
+                    ['B', 50],
+                ]);
+            }
+        });
+
+        it('adds a shipping discount once, and a placed order keeps its paid tax', async () => {
+            PartsLayer.charge = 'none';
+            PartsLayer.shippingDiscount = true;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            setTax(undefined, taxOf([200], 100));
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const { first, runs } = await placeAndPriceAgain(ctx, order, strategy, () =>
+                setTax(undefined, taxOf([200], 105)),
+            );
+            expect(first.shippingLines[0].discounts.map(d => [d.adjustmentSource, d.source])).toEqual([
+                ['FREIGHT_DEAL', 'PRICING'],
+            ]);
+            expect(first.shippingLines[0].discountedPriceWithTax).toBe(480);
+            for (const next of runs) {
+                expect(next.shippingLines).toEqual(first.shippingLines);
+                expect(next.totalWithTax).toBe(first.totalWithTax);
+            }
+        });
+
+        it('drops a part that the layer no longer returns', async () => {
+            PartsLayer.adjustment = true;
+            PartsLayer.shippingDiscount = true;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            await priceAndStore(ctx, order, strategy);
+            PartsLayer.charge = 'none';
+            PartsLayer.adjustment = false;
+            PartsLayer.shippingDiscount = false;
+            const next = await priceAndStore(ctx, order, strategy);
+            expect(next.lines[0].charges).toEqual([]);
+            expect(next.lines[0].adjustments).toEqual([]);
+            expect(next.shippingLines[0].discounts).toEqual([]);
+            expect(next.lines[0].proratedLinePrice).toBe(1000);
+            expect(next.lines[0].proratedLinePriceWithTax).toBe(1200);
+        });
+
+        it('adds a charge once that a layer puts on the lines of its input', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered(InputLayer);
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            const first = await priceAndStore(ctx, order, strategy);
+            expect(first.lines[0].charges.map(c => [c.adjustmentSource, c.source])).toEqual([
+                ['DEPOSIT', 'PRICING'],
+            ]);
+            for (let i = 0; i < 3; i++) {
+                const next = await priceAndStore(ctx, order, strategy);
+                expect(next.lines[0]).toEqual(first.lines[0]);
+                expect(next.subTotal).toBe(first.subTotal);
+            }
+        });
+
+        it('rejects a part taxed like its line without its share of the tax lines', async () => {
+            InputLayer.taxLines = undefined;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered(InputLayer);
+            await expect(
+                runner.priceOrder(ctx, testOrder(ctx, [{ listPrice: 1000 }]), run([]), strategy),
+            ).rejects.toThrow(/DEPOSIT: its tax of 100 is in the tax lines of its line/);
+        });
+
+        it('rejects a charge that is on a line twice', async () => {
+            PartsLayer.twice = true;
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const strategy = await layered();
+            await expect(
+                runner.priceOrder(ctx, testOrder(ctx, [{ listPrice: 1000 }]), run([]), strategy),
+            ).rejects.toThrow(/charge DEPOSIT is on the line more than once/);
+        });
+    });
+
+    // An empty taxLines array is a charge without tax, whatever the rounding
+    it.each(['line', 'rate-group'] as const)(
+        'prices a charge with no tax lines as untaxed (%s)',
+        async taxRounding => {
+            setTax(taxRounding);
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            const order = testOrder(ctx, [{ listPrice: 1000 }]);
+            order.lines[0].charges = [
+                {
+                    adjustmentSource: 'ECO',
+                    description: 'Eco fee',
+                    amount: 100,
+                    amountWithTax: 100,
+                    taxLines: [],
+                },
+            ];
+            const { snapshot } = await runner.priceOrder(ctx, order, run([]));
+            expect(snapshot.lines[0].charges[0].amountWithTax).toBe(100);
+            expect(snapshot.lines[0].taxLines.map(t => t.amount)).toEqual([200]);
+            expect(snapshot.subTotalWithTax).toBe(1300);
+        },
+    );
 });
