@@ -15,6 +15,7 @@ import {
     CancelledOrderLine,
     OrderLinePriceResult,
     OrderPriceResult,
+    OrderPricingInput,
     OrderPricingOptions,
     OrderPricingPrevious,
     OrderPricingReason,
@@ -172,6 +173,7 @@ export class OrderPricingRunner {
             ...(run.keptLines?.length ? { keptLines: structuredClone(run.keptLines) } : {}),
             ...(run.previous ? { previous: structuredClone(run.previous) } : {}),
             fingerprint,
+            ...orderScope(ctx, order),
         });
         const sourceViolations = assignSurchargeSources(workingCopy, result.surcharges);
         const lines = workingCopy.lines ?? [];
@@ -284,6 +286,32 @@ export interface OrderCancellationRequest {
 export type OrderCancellationPricing =
     | { previous: OrderPriceSnapshot; snapshot: OrderPriceSnapshot; values: CancellationValue[] }
     | { increase: CancellationIncrease };
+
+/**
+ * The Store, Market and SalesChannel of the Order, from the context, which the caller scoped to
+ * the Order with `RequestContextService.forOrderMarket()`. A context in another Store, Market or
+ * SalesChannel than the one the Order records is a bug of the caller, as the Order would be priced
+ * in the wrong currency or tax settings.
+ */
+function orderScope(
+    ctx: RequestContext,
+    order: Order,
+): Pick<OrderPricingInput, 'store' | 'market' | 'salesChannel'> {
+    const mismatched = (
+        [
+            ['Store', order.storeId, ctx.store?.id],
+            ['Market', order.marketId, ctx.market?.id],
+            ['SalesChannel', order.salesChannelId, ctx.salesChannel?.id],
+        ] as const
+    ).filter(([, recorded, scoped]) => recorded != null && !idsAreEqual(recorded, scoped));
+    if (mismatched.length) {
+        throw new InternalServerError(
+            `Order ${String(order.id)} is priced in a context of another ${mismatched.map(([name]) => name).join(', ')}: ` +
+                'scope the context with RequestContextService.forOrderMarket()',
+        );
+    }
+    return { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
+}
 
 async function priceOrderCancellation(
     ctx: RequestContext,
