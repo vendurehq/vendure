@@ -98,7 +98,8 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // above, because it copies Channel values which they set
            await migrateChannelsToStores(queryRunner);
            // Customer pools: puts every Customer and CustomerGroup on the default pool, then
-           // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores
+           // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores. Pass
+           // poolForChannel to give the Stores separate customer bases
            await migrateCustomersToPools(queryRunner);
            // Product and Collection assignments of Channels which already had a Store. On a
            // normal upgrade there are none, and it copies nothing
@@ -245,11 +246,38 @@ While Channels exist, a Store, Market or SalesChannel can't be created on its ow
 
 In v4 every Customer and CustomerGroup belongs to one CustomerPool, and an email address identifies one Customer per pool. Every Store is on a pool, and Stores on the same pool share their customers and logins. A migrated database has one pool, `default`, which `migrateChannelsToStores` puts every Store on. So all Customers stay one customer base, as in v3.
 
-The generated migration adds the `poolId` columns of the `customer` and `customer_group` tables nullable, with their foreign keys to `customer_pool`, and says so in a comment at its top. [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) puts every row without a pool on the default pool, and then makes the columns NOT NULL. Call it after `migrateChannelsToStores`. It returns the number of rows it changed per table. It can be run again: it only fills rows without a pool.
+The generated migration adds the `poolId` columns of the `customer` and `customer_group` tables nullable, with their foreign keys to `customer_pool`, and says so in a comment at its top. [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) gives every row without a pool its pool, and then makes the columns NOT NULL. Call it after `migrateChannelsToStores`.
 
-Vendure refuses to start while a Customer or CustomerGroup has no pool, or the `poolId` columns are missing.
+### One customer base
 
-**Done when:** `migrateCustomersToPools` has returned its counts, which match the number of Customers (including deleted ones) and CustomerGroups, and Vendure v4 starts.
+Without options, the helper puts every Customer and CustomerGroup on the default pool. No Customer is changed otherwise, and every Customer signs in on the same Channels as before.
+
+### Separate customer bases
+
+If your Channels should not share their customers in v4, for example one customer base per brand or per Seller, pass `poolForChannel`. It returns a pool code for each Channel, and Channels which return the same code share one customer base:
+
+```ts
+await migrateCustomersToPools(queryRunner, {
+    // One customer base per Seller
+    poolForChannel: channel => `seller-${channel.sellerId}`,
+});
+```
+
+The helper creates the pools, moves the Store of each Channel to its pool, and works out the pools of each Customer from the Channels the Customer has joined:
+
+- A Customer whose Channels are all on one pool is put on that pool.
+- A Customer without a Channel is put on the pool of the default Channel.
+- A Customer whose Channels are on several pools is split, one Customer per pool. The original keeps the pool with most of its Orders. Each copy gets a copy of the User with the same password and external logins, the Addresses, custom fields and the CustomerGroup memberships of its pool, and takes over the Channel memberships and Orders of its pool. A Seller Order stays with the Customer of its aggregate Order. Pending verification, password reset and email change tokens stay with the original. Plugin data is not copied: use the `onCustomerSplit` callback to copy or move it.
+- v3 joins every Customer to the default Channel. That membership counts only if it is the Customer's only one, or if the Customer has placed a non-draft Order on the default Channel only. Set `defaultChannelIsStorefront: false` if the default Channel is not a storefront.
+- A CustomerGroup goes to the pool of most of its members. Members without a Customer in that pool are removed from the group. The result lists them in `customerGroupsSpanningPools`, so you can put them in a group of their own pool.
+
+Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a unique custom field. Run the helper with `dryRun: true` first: it returns the same report without writing anything, also before the schema migration. The report has the Customers and CustomerGroups by pool, the Stores by pool, the splits, and the email addresses which several Customers of one pool share (merge or rename those).
+
+Rows of other pool-scoped tables, such as those of plugins, go to the default pool.
+
+The helper can be run again with the same options: it only handles rows without a pool. Vendure refuses to start while a Customer or CustomerGroup has no pool, or the `poolId` columns are missing.
+
+**Done when:** `migrateCustomersToPools` has returned its report, its `assigned` counts match the number of Customers (including deleted ones) and CustomerGroups, you have handled its `duplicateEmails` and `customerGroupsSpanningPools`, and Vendure v4 starts.
 
 ## Product and Collection assignments
 
