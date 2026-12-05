@@ -15,6 +15,7 @@ import {
     OrderPricingInput,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
@@ -47,13 +48,16 @@ describe('OrderPricingRunner', () => {
             });
         },
     };
-    const runner = new OrderPricingRunner({
-        orderOptions: {
-            orderPricingStrategy: strategy,
-            roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
-        },
-        entityOptions: { moneyStrategy: {} },
-    } as unknown as ConfigService);
+    const runner = new OrderPricingRunner(
+        {
+            orderOptions: {
+                orderPricingStrategy: strategy,
+                roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
+            },
+            entityOptions: { moneyStrategy: {} },
+        } as unknown as ConfigService,
+        {} as TransactionalConnection,
+    );
     const run = {
         changedLineIds: [],
         reason: 'cart' as const,
@@ -740,9 +744,12 @@ describe('OrderPricingRunner', () => {
                     });
                 },
             };
-            const cancellingRunner = new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: cancellingStrategy },
-            } as unknown as ConfigService);
+            const cancellingRunner = new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: cancellingStrategy },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             reset();
             const pricing = await cancellingRunner.priceCancellation(
                 createContext({}),
@@ -782,9 +789,12 @@ describe('OrderPricingRunner', () => {
                     });
                 },
             };
-            const raisingRunner = new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: raisingStrategy },
-            } as unknown as ConfigService);
+            const raisingRunner = new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: raisingStrategy },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             const ctx = createContext({});
             await expect(raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne)).rejects.toThrow(
                 'ERP down',
@@ -794,27 +804,38 @@ describe('OrderPricingRunner', () => {
         });
 
         it('throws an OrderPricingValidationError when the result breaks an invariant', async () => {
-            const brokenRunner = new OrderPricingRunner({
-                orderOptions: {
-                    orderPricingStrategy: {
-                        ...strategy,
-                        priceCancellation: (_ctx: any, _order: any, _cancelledLines: any, previous: any) =>
-                            Promise.resolve({
-                                ...previous,
-                                lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
-                            }),
+            const brokenRunner = new OrderPricingRunner(
+                {
+                    orderOptions: {
+                        orderPricingStrategy: {
+                            ...strategy,
+                            priceCancellation: (
+                                _ctx: any,
+                                _order: any,
+                                _cancelledLines: any,
+                                previous: any,
+                            ) =>
+                                Promise.resolve({
+                                    ...previous,
+                                    lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
+                                }),
+                        },
                     },
-                },
-            } as unknown as ConfigService);
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             await expect(
                 brokenRunner.priceCancellation(createContext({}), placedOrder(), cancelOne),
             ).rejects.toBeInstanceOf(OrderPricingValidationError);
         });
 
         function runnerWith(priceCancellation: OrderPricingStrategy['priceCancellation']) {
-            return new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
-            } as unknown as ConfigService);
+            return new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
         }
 
         function withShipping(order: Order) {

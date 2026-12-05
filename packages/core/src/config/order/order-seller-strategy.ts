@@ -2,9 +2,8 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
 
@@ -17,7 +16,14 @@ import { OrderState } from '../../service/helpers/order-state-machine/order-stat
  * @docsPage OrderSellerStrategy
  */
 export interface SplitOrderContents {
-    channelId: ID;
+    /**
+     * @description
+     * The {@link Seller} of the seller Order. The seller Order belongs to the Store and Market of
+     * the aggregate Order.
+     *
+     * @since 4.0.0
+     */
+    sellerId: ID;
     state: OrderState;
     lines: OrderLine[];
     shippingLines: ShippingLine[];
@@ -43,21 +49,11 @@ export interface SplitOrderContents {
 export interface OrderSellerStrategy extends InjectableStrategy {
     /**
      * @description
-     * This method is called whenever a new OrderLine is added to the Order via the `addItemToOrder` mutation or the
-     * underlying `addItemToOrder()` method of the {@link OrderService}.
-     *
-     * It should return the Channel to which this OrderLine will be assigned, which will be used to set the
-     * {@link OrderLine} `sellerChannel` property.
-     */
-    setOrderLineSellerChannel?(
-        ctx: RequestContext,
-        orderLine: OrderLine,
-    ): Channel | undefined | Promise<Channel | undefined>;
-
-    /**
-     * @description
      * Upon checkout (by default, when the Order moves from "active" to "inactive" according to the {@link OrderPlacedStrategy}),
      * this method will be called in order to split the Order into multiple Orders, one for each Seller.
+     *
+     * Each {@link OrderLine} records the Seller whose offer it is in its `sellerId`, which the
+     * customer chose when adding the line. The {@link DefaultOrderSellerStrategy} splits by it.
      */
     splitOrder?(ctx: RequestContext, order: Order): SplitOrderContents[] | Promise<SplitOrderContents[]>;
 

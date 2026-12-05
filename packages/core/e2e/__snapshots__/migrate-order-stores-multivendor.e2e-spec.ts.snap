@@ -10,15 +10,15 @@ exports[`migrateOrdersToStores() with the multivendor fixture > 'multivendor' > 
   },
   {
     "currencyCode": "USD",
-    "market": "bobs-parts",
-    "salesChannel": "bobs-parts",
-    "store": "bobs-parts",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
   },
   {
     "currencyCode": "USD",
-    "market": "alices-wares",
-    "salesChannel": "alices-wares",
-    "store": "alices-wares",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
   },
   {
     "currencyCode": "USD",
