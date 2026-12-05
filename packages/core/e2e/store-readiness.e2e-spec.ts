@@ -568,6 +568,122 @@ describe('storeReadiness', () => {
         }
     });
 
+
+    it("warns of a Seller's approved Listings without a price, until the Seller prices them", async () => {
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation ($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { name: 'Listing Seller' } },
+        );
+        const { createListing } = await adminClient.query(
+            gql`
+                mutation ($input: CreateListingInput!) {
+                    createListing(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
+        );
+        const sellerFindings = async () =>
+            (await check()).findings.filter(f => f.code === 'store.channel.seller-listings-missing-prices');
+        // A pending Listing is not an offer yet
+        expect(await sellerFindings()).toEqual([]);
+
+        await adminClient.query(
+            gql`
+                mutation ($id: ID!, $status: ListingStatus!) {
+                    setListingStatus(id: $id, status: $status) {
+                        id
+                    }
+                }
+            `,
+            { id: createListing.id, status: 'APPROVED' },
+        );
+        const [finding, ...others] = await sellerFindings();
+        expect(others).toEqual([]);
+        expect(finding).toMatchObject({ severity: 'WARNING', channelId: 'T_1' });
+        expect(finding.message).toContain('"Listing Seller"');
+        expect(finding.message).toContain('USD');
+        // The shop's own prices are complete, so the store is not held back by the Seller
+        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+
+        const { createPriceList } = await adminClient.query(
+            gql`
+                mutation ($input: CreatePriceListInput!) {
+                    createPriceList(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    owner: { kind: 'SELLER', sellerId: createSeller.id },
+                    name: 'Listing Seller prices',
+                    code: 'listing-seller-usd',
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                },
+            },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+                    upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                        id
+                    }
+                }
+            `,
+            {
+                priceListId: createPriceList.id,
+                entries: [{ productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 }],
+            },
+        );
+        try {
+            expect(await sellerFindings()).toEqual([]);
+
+            // A disabled list prices nothing
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdatePriceListInput!) {
+                        updatePriceList(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { id: createPriceList.id, enabled: false } },
+            );
+            expect((await sellerFindings()).map(f => f.severity)).toEqual(['WARNING']);
+        } finally {
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!, $status: ListingStatus!) {
+                        setListingStatus(id: $id, status: $status) {
+                            id
+                        }
+                    }
+                `,
+                { id: createListing.id, status: 'PAUSED' },
+            );
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        deletePriceList(id: $id) {
+                            result
+                        }
+                    }
+                `,
+                { id: createPriceList.id },
+            );
+        }
+        expect(await sellerFindings()).toEqual([]);
+    });
+
     it('warns about the variants whose price rises with quantity', async () => {
         const code = 'store.channel.price-rises-with-quantity';
         expect(codes(await check())).not.toContain(code);
