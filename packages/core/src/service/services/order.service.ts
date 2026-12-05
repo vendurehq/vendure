@@ -95,6 +95,7 @@ import {
     VariantNotPurchasableError,
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { RelationCustomFieldConfig } from '../../config';
@@ -2636,11 +2637,14 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * Resolves the language-specific value of a refund destination description, falling back to the
-     * channel default language, then English, then whichever entry the strategy defined first.
+     * default language of the context's Store (or of the config, without a Store), then English, then
+     * whichever entry the strategy defined first.
      */
     private localizeDescription(ctx: RequestContext, description: LocalizedStringArray): string {
-        // TODO(v4-channels P5-6): localizes a description and also runs in a global context; use ctx.isGlobal ? DEFAULT_LANGUAGE_CODE : ctx.store.defaultLanguageCode.
-        const preference = [ctx.languageCode, ctx.channel.defaultLanguageCode, DEFAULT_LANGUAGE_CODE];
+        const preference = [
+            ...getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode),
+            DEFAULT_LANGUAGE_CODE,
+        ];
         for (const languageCode of preference) {
             const match = description.find(x => x.languageCode === languageCode);
             if (match) {

@@ -17,6 +17,7 @@ import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { EntityNotFoundError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
@@ -64,12 +65,7 @@ export class FacetValueService {
 
     findAll(ctx: RequestContext, lang: LanguageCode): Promise<Array<Translated<FacetValue>>> {
         const repository = this.connection.getRepository(ctx, FacetValue);
-        const languageCodes: [LanguageCode, ...LanguageCode[]] = [
-            lang,
-            // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-            ctx.channel.defaultLanguageCode,
-            this.configService.defaultLanguageCode,
-        ];
+        const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
         return repository
             .find({
                 relations: { facet: true },

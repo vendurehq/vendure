@@ -22,6 +22,7 @@ import type { EncryptionStrategy } from '../config/system/encryption-strategy';
 import { CONFIGURABLE_OPERATION_TRANSLATOR, DEFAULT_LANGUAGE_CODE } from './constants';
 import { InternalServerError } from './error/errors';
 import { Injector } from './injector';
+import { getFallbackLanguageCodes } from './language-fallback';
 import { InjectableStrategy } from './types/injectable-strategy';
 
 /**
@@ -587,10 +588,9 @@ export class ConfigurableOperationDef<T extends ConfigArgs = ConfigArgs> {
         return [
             // Defensive: a hand-rolled RequestContext, as plugin tests often use, has no such field.
             ...(ctx.acceptedLanguageCodes ?? []),
-            ctx.languageCode,
-            // TODO(v4-channels P5-6): translation fallback for operation args; the Store and global-context default language is not decided yet.
-            ctx.channel.defaultLanguageCode,
-            DEFAULT_LANGUAGE_CODE,
+            // Not the config's default language: an operation is often built and used without a
+            // bootstrapped config, as in plugin unit tests, so the last resort is a constant.
+            ...getFallbackLanguageCodes(ctx, DEFAULT_LANGUAGE_CODE),
         ];
     }
 
