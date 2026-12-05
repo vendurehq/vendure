@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { TransactionAlreadyStartedError } from 'typeorm/error/TransactionAlreadyStartedError';
@@ -11,19 +12,32 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { ConfigService } from '../config/config.service';
+import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { getDatabaseType } from './database-type';
 import { isRetriableTransactionError } from './is-retriable-transaction-error';
 import { TransactionSubscriber } from './transaction-subscriber';
 
+interface RunningTransaction {
+    ctx: RequestContext;
+    queryRunner: QueryRunner;
+    apiInput: EntityInterceptorApiInput | undefined;
+    workIsRunning: boolean;
+}
+
 /**
  * @description
  * This helper class is used to wrap operations in a TypeORM transaction in order to ensure
  * atomic operations on the database.
  */
+
 @Injectable()
 export class TransactionWrapper {
+    // The SQLite drivers of TypeORM share one QueryRunner between all requests, so the transaction
+    // of a request cannot be stored on its QueryRunner.
+    private readonly transactionStorage = new AsyncLocalStorage<RunningTransaction>();
+
     constructor(
         private configService: ConfigService,
         private transactionSubscriber: TransactionSubscriber,
@@ -45,6 +59,7 @@ export class TransactionWrapper {
         mode: TransactionMode,
         isolationLevel: TransactionIsolationLevel | undefined,
         connection: DataSource,
+        apiInput?: EntityInterceptorApiInput,
     ): Promise<T> {
         // Copy to make sure original context will remain valid after transaction completes
         let ctx = originalCtx.copy();
@@ -68,7 +83,7 @@ export class TransactionWrapper {
 
         try {
             const result = await this.runWithRetries(
-                () => work(ctx),
+                () => this.runAttempt(ctx, queryRunner, apiInput, work),
                 () => queryRunner,
                 // A retry has to roll the transaction back and start a fresh one. That is only
                 // ours to do when we opened the transaction in the first place. When the runner
@@ -112,6 +127,32 @@ export class TransactionWrapper {
         }
     }
 
+    getRunningTransaction(queryRunner: QueryRunner | undefined): RunningTransaction | undefined {
+        const transaction = this.transactionStorage.getStore();
+        return queryRunner && transaction?.workIsRunning && transaction.queryRunner === queryRunner
+            ? transaction
+            : undefined;
+    }
+
+    private async runAttempt<T>(
+        ctx: RequestContext,
+        queryRunner: QueryRunner,
+        apiInput: EntityInterceptorApiInput | undefined,
+        work: (ctx: RequestContext) => Observable<T> | Promise<T>,
+    ): Promise<T> {
+        const transaction: RunningTransaction = {
+            ctx,
+            queryRunner,
+            apiInput: apiInput ?? this.getRunningTransaction(queryRunner)?.apiInput,
+            workIsRunning: true,
+        };
+        try {
+            return await this.transactionStorage.run(transaction, () => lastValueFrom(from(work(ctx))));
+        } finally {
+            transaction.workIsRunning = false;
+        }
+    }
+
     /**
      * Runs the unit of work, retrying it from the top if the database rejects it with an error
      * which is expected to succeed on a second attempt, such as a deadlock.
@@ -127,7 +168,7 @@ export class TransactionWrapper {
      * never retried.
      */
     private async runWithRetries<T>(
-        work: () => Observable<T> | Promise<T>,
+        work: () => Promise<T>,
         getQueryRunner: () => QueryRunner,
         restartTransaction: (() => Promise<void>) | undefined,
     ): Promise<T> {
@@ -136,7 +177,7 @@ export class TransactionWrapper {
         // eslint-disable-next-line no-constant-condition
         while (true) {
             try {
-                return await lastValueFrom(from(work()));
+                return await work();
             } catch (err: any) {
                 attempts++;
                 if (

@@ -1,4 +1,4 @@
-import { mergeConfig } from '@vendure/core';
+import { EntityInterceptor, mergeConfig, VendureEntity } from '@vendure/core';
 import {
     testConfig as defaultTestConfig,
     getTestDatabaseName,
@@ -69,8 +69,14 @@ export const testConfig = () => {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
         },
         dbConnectionOptions: getDbConfig(),
+        entityOptions:
+            process.env.PACKAGE === 'core' ? { entityInterceptors: [new BulkWriteCheckInterceptor()] } : {},
     });
 };
+
+class BulkWriteCheckInterceptor implements EntityInterceptor {
+    entities = [VendureEntity];
+}
 
 /**
  * Returns the full path to the file which called the function.

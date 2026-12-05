@@ -3,18 +3,22 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DataSource,
+    DeleteResult,
     EntityManager,
     EntitySchema,
     FindManyOptions,
     FindOneOptions,
     FindOptionsRelations,
+    FindOptionsWhere,
     ObjectLiteral,
     ObjectType,
     QueryRunner,
     ReplicationMode,
     Repository,
     SelectQueryBuilder,
+    UpdateResult,
 } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 import { RequestContext } from '../api/common/request-context';
 import { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
@@ -46,6 +50,7 @@ import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-s
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
 import { getDatabaseType } from './database-type';
+import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { applyOwnerFilter } from './owner-filter';
@@ -164,6 +169,7 @@ export class TransactionalConnection {
         @InjectDataSource() private dataSource: DataSource,
         private transactionWrapper: TransactionWrapper,
         private configService: ConfigService,
+        private entityInterceptorRunner: EntityInterceptorRunner,
     ) {}
 
     /**
@@ -225,6 +231,88 @@ export class TransactionalConnection {
 
     /**
      * @description
+     * Updates every row of `target` which matches `where` with one UPDATE statement, as
+     * `Repository.update()` does, but first calls `willUpdate()` of the {@link EntityInterceptor}s
+     * of `target` for each row which the update changes. When `values` sets `deletedAt`, it calls
+     * `willDelete()` instead.
+     *
+     * `Repository.update()` does not run interceptors. Use this method to write rows without
+     * loading them, for example to set a flag on many rows, or to write a single column so that a
+     * concurrent write of another column is not overwritten. The rows are only loaded when an
+     * interceptor is registered for `target` and the write is made in a transaction.
+     *
+     * The rows are loaded without a lock, so a row which another transaction writes between the
+     * load and the update can be changed without the interceptors seeing it. A relation which
+     * `values` sets always counts as changed. To compare it with the stored value, set its
+     * foreign key column instead, for example `{ shippingLineId: null }`.
+     *
+     * @example
+     * ```ts
+     * await this.connection.bulkUpdate(ctx, TaxCategory, { isDefault: true }, { isDefault: false });
+     * ```
+     *
+     * @since 4.0.0
+     */
+    bulkUpdate<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        target: ObjectType<T>,
+        where: FindOptionsWhere<T>,
+        values: QueryDeepPartialEntity<{ [P in keyof T]: T[P] | null }>,
+    ): Promise<UpdateResult> {
+        return this.entityInterceptorRunner.bulkUpdate(
+            this.getRepositoryWithoutAccessControl(ctx, target),
+            where,
+            values as QueryDeepPartialEntity<T>,
+        );
+    }
+
+    /**
+     * @description
+     * Adds `value` to a numeric column of every row of `target` which matches `where`, with one
+     * UPDATE statement which computes the new value in the database, as `Repository.increment()`
+     * does. A negative `value` decrements. It first calls `willUpdate()` of the
+     * {@link EntityInterceptor}s of `target` for each row, which gets the row with the new value.
+     * The row is loaded without a lock, so the stored value can differ from that new value when
+     * another transaction changes it at the same time.
+     *
+     * @since 4.0.0
+     */
+    bulkIncrement<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        target: ObjectType<T>,
+        where: FindOptionsWhere<T>,
+        property: keyof T & string,
+        value: number,
+    ): Promise<UpdateResult> {
+        return this.entityInterceptorRunner.bulkIncrement(
+            this.getRepositoryWithoutAccessControl(ctx, target),
+            where,
+            property,
+            value,
+        );
+    }
+
+    /**
+     * @description
+     * Deletes every row of `target` which matches `where` with one DELETE statement, as
+     * `Repository.delete()` does, but first calls `willDelete()` of the {@link EntityInterceptor}s
+     * of `target` for each row.
+     *
+     * @since 4.0.0
+     */
+    bulkDelete<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        target: ObjectType<T>,
+        where: FindOptionsWhere<T>,
+    ): Promise<DeleteResult> {
+        return this.entityInterceptorRunner.bulkDelete(
+            this.getRepositoryWithoutAccessControl(ctx, target),
+            where,
+        );
+    }
+
+    /**
+     * @description
      * Allows database operations to be wrapped in a transaction, ensuring that in the event of an error being
      * thrown at any point, the entire transaction will be rolled back and no changes will be saved.
      *
@@ -251,7 +339,7 @@ export class TransactionalConnection {
      *     // will be executed outside of transaction
      *     await this.giftCardService.updateCustomerCredit(ctx, fromId, -amount);
      *
-     *     await this.connection.getRepository(ctx, GiftCard).update(fromId, { transferred: true })
+     *     await this.connection.bulkUpdate(ctx, GiftCard, { id: fromId }, { transferred: true })
      *
      *     // If some intermediate logic here throws an Error,
      *     // then all DB transactions will be rolled back and neither Customer's
@@ -876,6 +964,13 @@ export class TransactionalConnection {
             );
         }
         return this.storeScopedEntities;
+    }
+
+    private getRepositoryWithoutAccessControl<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        target: ObjectType<T>,
+    ): Repository<T> {
+        return (this.getTransactionManager(ctx) ?? this.rawConnection.manager).getRepository(target);
     }
 
     private getTransactionManager(ctx: RequestContext): EntityManager | undefined {

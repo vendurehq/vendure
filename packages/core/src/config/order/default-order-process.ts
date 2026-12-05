@@ -522,9 +522,12 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     await Promise.all(
                         order.lines.map(line => {
                             line.orderPlacedQuantity = line.quantity;
-                            return connection
-                                .getRepository(ctx, OrderLine)
-                                .update(line.id, { orderPlacedQuantity: line.quantity });
+                            return connection.bulkUpdate(
+                                ctx,
+                                OrderLine,
+                                { id: line.id },
+                                { orderPlacedQuantity: line.quantity },
+                            );
                         }),
                     );
                     await eventBus.publish(new OrderPlacedEvent(fromState, toState, ctx, order));

@@ -332,6 +332,162 @@ describe('TransactionWrapper', () => {
         expect(runner.release).toHaveBeenCalled();
     });
 
+    describe('getRunningTransaction()', () => {
+        it('returns the context of the work for its QueryRunner while the work runs', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            let seen: Array<RequestContext | undefined> = [];
+            let workCtx: RequestContext | undefined;
+            await w.executeInTransaction(
+                ctx,
+                async c => {
+                    workCtx = c;
+                    seen = [
+                        w.getRunningTransaction(runner)?.ctx,
+                        w.getRunningTransaction(mockQueryRunner())?.ctx,
+                    ];
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(seen).toEqual([workCtx, undefined]);
+            expect(w.getRunningTransaction(runner)?.ctx).toBeUndefined();
+        });
+
+        it('returns nothing to code which the work started but which runs after the work ended', async () => {
+            const connection = mockConnection('sqlite', undefined, { shared: true });
+            const w = wrapper();
+            let afterWork: Promise<RequestContext | undefined> = Promise.resolve(undefined);
+            await w.executeInTransaction(
+                ctx,
+                async () => {
+                    afterWork = new Promise(resolve =>
+                        setTimeout(() => resolve(w.getRunningTransaction(runner)?.ctx), 10),
+                    );
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(await afterWork).toBeUndefined();
+        });
+
+        it('returns the context of the current attempt when the work is retried', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            const seen: Array<{ found: RequestContext | undefined; ctx: RequestContext }> = [];
+            await w.executeInTransaction(
+                ctx,
+                async c => {
+                    seen.push({ found: w.getRunningTransaction(runner)?.ctx, ctx: c });
+                    if (seen.length === 1) {
+                        throw deadlock();
+                    }
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(seen[1].found).toBe(seen[1].ctx);
+            expect(seen[1].ctx).not.toBe(seen[0].ctx);
+        });
+
+        it('returns the context of a nested transaction inside it, and the outer one after it', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            const seen: Record<string, RequestContext | undefined> = {};
+            await w.executeInTransaction(
+                ctx,
+                async outer => {
+                    seen.outer = outer;
+                    await w.executeInTransaction(
+                        outer,
+                        async nested => {
+                            seen.nested = nested;
+                            seen.inNested = w.getRunningTransaction(runner)?.ctx;
+                        },
+                        'auto',
+                        undefined,
+                        connection,
+                    );
+                    seen.afterNested = w.getRunningTransaction(runner)?.ctx;
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(seen.inNested).toBe(seen.nested);
+            expect(seen.afterNested).toBe(seen.outer);
+        });
+
+        it('gives a nested transaction the API input of the transaction around it', async () => {
+            const connection = mockConnection();
+            const w = wrapper();
+            const apiInput = { apiType: 'admin' as const, operation: 'createTag', args: {} };
+            let inNested: unknown;
+            await w.executeInTransaction(
+                ctx,
+                outer =>
+                    w.executeInTransaction(
+                        outer,
+                        async () => {
+                            inNested = w.getRunningTransaction(runner)?.apiInput;
+                        },
+                        'auto',
+                        undefined,
+                        connection,
+                    ),
+                'auto',
+                undefined,
+                connection,
+                apiInput,
+            );
+
+            expect(inNested).toBe(apiInput);
+        });
+
+        it('returns the context of each request when two requests share a QueryRunner', async () => {
+            const connection = mockConnection('sqlite', undefined, { shared: true });
+            const w = wrapper();
+            let releaseFirst: () => void = () => undefined;
+            const firstMayContinue = new Promise<void>(resolve => (releaseFirst = resolve));
+            const seen: Record<string, RequestContext | undefined> = {};
+            const works: Record<string, RequestContext | undefined> = {};
+
+            const first = w.executeInTransaction(
+                ctx,
+                async c => {
+                    works.first = c;
+                    await firstMayContinue;
+                    seen.first = w.getRunningTransaction(runner)?.ctx;
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+            await w.executeInTransaction(
+                ctx,
+                async c => {
+                    works.second = c;
+                    seen.second = w.getRunningTransaction(runner)?.ctx;
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+            releaseFirst();
+            await first;
+
+            expect(seen.first).toBe(works.first);
+            expect(seen.second).toBe(works.second);
+        });
+    });
+
     describe('isolation level', () => {
         async function startedWith(type: string, requested?: any, configured?: any) {
             const connection = mockConnection(type);

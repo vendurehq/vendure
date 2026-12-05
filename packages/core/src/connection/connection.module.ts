@@ -7,6 +7,8 @@ import { ConfigService } from '../config/config.service';
 import { TypeOrmLogger } from '../config/logger/typeorm-logger';
 
 import { CustomFieldsValidationSubscriber } from './custom-fields-validation-subscriber';
+import { EntityInterceptorRunner } from './entity-interceptor-runner';
+import { EntityInterceptorSubscriber } from './entity-interceptor-subscriber';
 import { initializeDataSource } from './initialize-data-source';
 import { TransactionSubscriber } from './transaction-subscriber';
 import { TransactionWrapper } from './transaction-wrapper';
@@ -20,6 +22,8 @@ let defaultTypeOrmModule: DynamicModule;
         TransactionSubscriber,
         TransactionWrapper,
         CustomFieldsValidationSubscriber,
+        EntityInterceptorRunner,
+        EntityInterceptorSubscriber,
     ],
     exports: [
         TransactionalConnection,
