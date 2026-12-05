@@ -46,6 +46,11 @@ export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
+export {
+    PoolScopedEntityMigrationOptions,
+    PoolScopedEntityMigrationResult,
+    migratePoolScopedEntity,
+} from './v4_0_pool_scoped_entity';
 export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,

@@ -285,6 +285,7 @@ export class CustomerService {
         ) {
             return new EmailAddressConflictAdminError();
         }
+        // TODO(v4-channels P5-2): provisional: creating a pool Customer who is not linked here links it, without changing its profile.
         if (existingCustomer && existingUser) {
             // Linking reveals a Customer of another Store of the pool, which only an administrator
             // who may read the whole pool may see.
