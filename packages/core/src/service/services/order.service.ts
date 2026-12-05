@@ -154,6 +154,7 @@ import {
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
+import { shareCarriedCatalogPrices } from '../helpers/price-list-resolver/carried-catalog-prices';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -376,6 +377,20 @@ export class OrderService implements OnApplicationBootstrap {
         orderId: ID,
         relations?: RelationPaths<Order>,
     ): Promise<Order | undefined> {
+        return this.findOneWithPricedLines(ctx, orderId, relations);
+    }
+
+    /**
+     * As `findOne()`. With `pricedOrder`, an object of the same Order whose line variants were
+     * priced earlier in the request, the variants of the Order read again keep those prices rather
+     * than resolving them again.
+     */
+    private async findOneWithPricedLines(
+        ctx: RequestContext,
+        orderId: ID,
+        relations?: RelationPaths<Order>,
+        pricedOrder?: Order,
+    ): Promise<Order | undefined> {
         const qb = this.connection.getRepository(ctx, Order).createQueryBuilder('order');
         const effectiveRelations = relations ?? [
             'channels',
@@ -447,6 +462,19 @@ export class OrderService implements OnApplicationBootstrap {
             }
 
             if (wantsLineVariant) {
+                if (pricedOrder) {
+                    const priced = new Map(
+                        (pricedOrder.lines ?? [])
+                            .filter(line => line.productVariant)
+                            .map(line => [String(line.productVariantId), line.productVariant]),
+                    );
+                    for (const line of order.lines) {
+                        const pricedVariant = priced.get(String(line.productVariantId));
+                        if (pricedVariant) {
+                            shareCarriedCatalogPrices(pricedVariant, line.productVariant);
+                        }
+                    }
+                }
                 await this.productVariantService.preloadChannelPrices(
                     ctx,
                     order.lines.map(line => line.productVariant),
@@ -876,6 +904,12 @@ export class OrderService implements OnApplicationBootstrap {
                 );
                 continue;
             }
+            // Priced first, so that the checks below and a new line read the price it carries. A line
+            // already in the Order has priced its variant when the Order was loaded.
+            if (existingOrderLine?.productVariant) {
+                shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
+            }
+            await this.productVariantService.preloadChannelPrices(ctx, [variant]);
             // The variant and its Product must be available in the active Channel
             const [variantEnabled, productEnabled] = await Promise.all([
                 this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
@@ -938,6 +972,7 @@ export class OrderService implements OnApplicationBootstrap {
                 order,
                 productVariantId,
                 customFields,
+                variant,
             );
             if (correctedQuantity < quantity) {
                 const newQuantity = (existingOrderLine ? existingOrderLine?.quantity : 0) + correctedQuantity;
@@ -3212,7 +3247,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.savePricedOrder(ctx, order, shippingLineIdsPre, activePromotionsPre);
         await this.applyAfterPricing(ctx, order, priced, run);
 
-        return assertFound(this.findOne(ctx, order.id, relations));
+        return assertFound(this.findOneWithPricedLines(ctx, order.id, relations, order));
     }
 
     /**

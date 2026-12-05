@@ -14,6 +14,7 @@ import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
 import {
     PriceListResolutionScope,
     PriceListResolvedPrice,
@@ -52,13 +53,6 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  */
 @Injectable()
 export class ProductPriceApplicator {
-    /**
-     * The catalog prices which a variant object carries, per scope: loaded by
-     * `preloadChannelPrices()` or by an earlier `applyChannelPriceAndTax()` on the same object. `null`
-     * is a variant with no price in the scope.
-     */
-    private carried = new WeakMap<ProductVariant, Map<string, PriceListResolvedPrice | null>>();
-
     constructor(
         private configService: ConfigService,
         private taxRateService: TaxRateService,
@@ -132,26 +126,13 @@ export class ProductPriceApplicator {
      * a variant already carries its price there. `applyChannelPriceAndTax()` resolves them itself,
      * batched with the variants priced in the same tick, so call this first only when pricing
      * variants one after the other, for example in a loop which awaits each one. A variant carries
-     * its prices only on the object, so a price written afterwards is seen by another object of the
-     * variant.
+     * its prices on the object and on its translated copies, so a price written afterwards is seen
+     * by an object of the variant loaded afterwards.
      *
      * @since 4.0.0
      */
     async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
         await Promise.all(variants.map(variant => this.getCatalogPrice(ctx, variant)));
-    }
-
-    /**
-     * Gives a copy of a variant object, such as its translation, the catalog prices which the
-     * original carries, so that pricing the copy runs no second query.
-     *
-     * @internal
-     */
-    carryCatalogPrices(from: ProductVariant, to: ProductVariant): void {
-        const carried = this.carried.get(from);
-        if (carried) {
-            this.carried.set(to, carried);
-        }
     }
 
     private async calculate(
@@ -225,11 +206,10 @@ export class ProductPriceApplicator {
         if (!scope) {
             return undefined;
         }
-        const key = scopeKey(scope);
-        const carried = this.carried.get(variant) ?? new Map<string, PriceListResolvedPrice | null>();
+        const key = catalogPriceScopeKey(scope);
+        const carried = carriedCatalogPrices(variant);
         if (!carried.has(key)) {
             carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
-            this.carried.set(variant, carried);
         }
         return carried.get(key) ?? undefined;
     }
@@ -263,8 +243,4 @@ export class ProductPriceApplicator {
                 ),
         );
     }
-}
-
-function scopeKey(scope: PriceListResolutionScope): string {
-    return `${String(scope.storeId)}:${String(scope.marketId)}:${scope.currencyCode}`;
 }
