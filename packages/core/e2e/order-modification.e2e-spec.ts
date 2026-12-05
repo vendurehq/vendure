@@ -952,6 +952,31 @@ describe('Order modification', () => {
     });
 
     describe('wet run', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
+        // OSS-1836: a tool that reads the orders priced since a point in time relies on the
+        // order's updatedAt moving whenever its prices are recalculated.
+        it('moves updatedAt when the modification leaves the totals as they were', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 1 },
+            ]);
+            const before = await updatedAtOf(order.id);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    surcharges: [{ price: 0, priceIncludesTax: false, description: 'Free gift wrap' }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+            expect(modifyOrder.totalWithTax).toBe(order.totalWithTax);
+
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
+        });
+
         async function assertModifiedOrderIsPersisted(order: OrderWithModificationsFragment) {
             const { order: order2 } = await adminClient.query(getOrderDocument, {
                 id: order.id,

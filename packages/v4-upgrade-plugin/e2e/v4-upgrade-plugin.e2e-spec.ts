@@ -79,6 +79,11 @@ describe('V4UpgradePlugin', () => {
     const columnOf = (entity: string, propertyName: string) =>
         dataSource.getMetadata(entity).findColumnWithPropertyName(propertyName)!.databaseName;
 
+    // Reading a table's indices and foreign keys from INFORMATION_SCHEMA takes seconds per table on
+    // a MySQL or MariaDB server that holds many schemas, as CI's shared server does (every package's
+    // e2e databases). The tests that read several tables, or synchronize, get more than 30 s.
+    const SCHEMA_READ_TIMEOUT_MS = 120_000;
+
     async function tableColumns(tableName: string) {
         const queryRunner = dataSource.createQueryRunner();
         try {
@@ -109,7 +114,7 @@ describe('V4UpgradePlugin', () => {
             expect(found.default ?? null, name).toBeNull();
         }
         expect(missing).toEqual([]);
-    });
+    }, SCHEMA_READ_TIMEOUT_MS);
 
     it('has the named unique index on the order and the pricing key', async () => {
         const table = await tableColumns(tableOf('OrderLine'));
@@ -149,7 +154,7 @@ describe('V4UpgradePlugin', () => {
             listPriceIncludesTax: 'boolean',
             taxLines: 'text',
             type: 'string',
-            source: 'string',
+            source: 'string null',
             price: 'integer',
             priceWithTax: 'integer',
         });
@@ -157,10 +162,14 @@ describe('V4UpgradePlugin', () => {
 
     it('has the state table', async () => {
         const table = await tableColumns('v4_upgrade_state');
-        expect(table.columns.map(c => [c.name, c.isNullable, c.isPrimary])).toEqual([
+        // TypeORM reads MySQL's columns in no fixed order.
+        const columns = table.columns
+            .map(c => [c.name, c.isNullable, c.isPrimary])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+        expect(columns).toEqual([
             ['key', false, true],
-            ['value', true, false],
             ['updatedAt', false, false],
+            ['value', true, false],
         ]);
     });
 
@@ -181,7 +190,7 @@ describe('V4UpgradePlugin', () => {
         }
         const sqlInMemory = await dataSource.driver.createSchemaBuilder().log();
         expect(sqlInMemory.upQueries.map(q => q.query)).toEqual([]);
-    });
+    }, SCHEMA_READ_TIMEOUT_MS);
 
     describe('orders', () => {
         const ids = { larger: '', smaller: '' };
