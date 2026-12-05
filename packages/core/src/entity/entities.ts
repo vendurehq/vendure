@@ -52,12 +52,14 @@ import { Order } from './order/order.entity';
 import { PaymentMethodTranslation } from './payment-method/payment-method-translation.entity';
 import { PaymentMethod } from './payment-method/payment-method.entity';
 import { Payment } from './payment/payment.entity';
+import { PriceListEntry } from './price-list/price-list-entry.entity';
+import { PriceListTarget } from './price-list/price-list-target.entity';
+import { PriceList } from './price-list/price-list.entity';
 import { ProductOptionGroupTranslation } from './product-option-group/product-option-group-translation.entity';
 import { ProductOptionGroup } from './product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from './product-option/product-option-translation.entity';
 import { ProductOption } from './product-option/product-option.entity';
 import { ProductVariantAsset } from './product-variant/product-variant-asset.entity';
-import { ProductVariantPrice } from './product-variant/product-variant-price.entity';
 import { ProductVariantTranslation } from './product-variant/product-variant-translation.entity';
 import { ProductVariant } from './product-variant/product-variant.entity';
 import { ProductAsset } from './product/product-asset.entity';
@@ -144,6 +146,9 @@ export const coreEntitiesMap = {
     Payment,
     PaymentMethod,
     PaymentMethodTranslation,
+    PriceList,
+    PriceListEntry,
+    PriceListTarget,
     Product,
     ProductAsset,
     ProductOption,
@@ -153,7 +158,6 @@ export const coreEntitiesMap = {
     ProductTranslation,
     ProductVariant,
     ProductVariantAsset,
-    ProductVariantPrice,
     AssetChannel,
     ApiKeyChannel,
     CollectionStore,

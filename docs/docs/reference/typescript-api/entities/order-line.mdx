@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="40" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -51,6 +51,8 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     initialListPrice: number;
     @Money()
     listPrice: number;
+    @Column('simple-json', { nullable: true })
+    appliedPriceList: AppliedPriceList | null;
     @Column()
     listPriceIncludesTax: boolean;
     @Column('simple-json')
@@ -201,6 +203,16 @@ the Order has been performed.
 
 This is the price as listed by the ProductVariant (and possibly modified by the [OrderItemPriceCalculationStrategy](/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy)),
 which, depending on the current Channel, may or may not include tax.
+### appliedPriceList
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/applied-price-list#appliedpricelist'>AppliedPriceList</a> | null`}  since="4.0.0"  />
+
+The [PriceList](/reference/typescript-api/entities/price-list#pricelist) that `listPrice` comes from, as the `metadata.appliedPriceList` of the
+price calculation that set it. A quote from `calculateLinePrices` records the
+`metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
+example a price that an outer layer replaced without naming a list, or a line priced before
+v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
+deleted.
 ### listPriceIncludesTax
 
 <MemberInfo kind="property" type={`boolean`}   />

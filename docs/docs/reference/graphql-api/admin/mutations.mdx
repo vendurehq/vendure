@@ -742,6 +742,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createpricelist"></a>
+
+## createPriceList
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createPriceList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    CreatePriceListInput: '/reference/graphql-api/admin/input-types#createpricelistinput',
+  }}
+>
+{`"""Create a PriceList. Since 4.0.0"""
+type Mutation {
+  createPriceList(input: CreatePriceListInput!): PriceList!
+}`}
+</GraphQLDoc>
+
 <a name="createproduct"></a>
 
 ## createProduct
@@ -1429,6 +1447,60 @@ type Mutation {
 {`"""Delete multiple PaymentMethods"""
 type Mutation {
   deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+}`}
+</GraphQLDoc>
+
+<a name="deletepricelist"></a>
+
+## deletePriceList
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deletePriceList"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete a PriceList and its entries. A base list can't be deleted. Since 4.0.0"""
+type Mutation {
+  deletePriceList(id: ID!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
+<a name="deletepricelistentries"></a>
+
+## deletePriceListEntries
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deletePriceListEntries"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete entries of a PriceList. Since 4.0.0"""
+type Mutation {
+  deletePriceListEntries(priceListId: ID!, ids: [ID!]!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
+<a name="deletepricelists"></a>
+
+## deletePriceLists
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deletePriceLists"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete PriceLists and their entries. A base list can't be deleted. Since 4.0.0"""
+type Mutation {
+  deletePriceLists(ids: [ID!]!): [DeletionResponse!]!
 }`}
 </GraphQLDoc>
 
@@ -3085,6 +3157,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="updatepricelist"></a>
+
+## updatePriceList
+
+<GraphQLDoc
+  type="mutation"
+  typeName="updatePriceList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    UpdatePriceListInput: '/reference/graphql-api/admin/input-types#updatepricelistinput',
+  }}
+>
+{`"""Update a PriceList. Since 4.0.0"""
+type Mutation {
+  updatePriceList(input: UpdatePriceListInput!): PriceList!
+}`}
+</GraphQLDoc>
+
 <a name="updateproduct"></a>
 
 ## updateProduct
@@ -3385,6 +3475,28 @@ type Mutation {
 {`"""Update an existing Zone"""
 type Mutation {
   updateZone(input: UpdateZoneInput!): Zone!
+}`}
+</GraphQLDoc>
+
+<a name="upsertpricelistentries"></a>
+
+## upsertPriceListEntries
+
+<GraphQLDoc
+  type="mutation"
+  typeName="upsertPriceListEntries"
+  typeLinks={{
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    CreatePriceListEntryInput: '/reference/graphql-api/admin/input-types#createpricelistentryinput',
+  }}
+>
+{`"""
+Create or update entries of a PriceList. An entry is identified by its variant and \`minQuantity\`:
+an existing one is updated, and any other is created. Since 4.0.0
+"""
+type Mutation {
+  upsertPriceListEntries(priceListId: ID!, entries: [CreatePriceListEntryInput!]!): [PriceListEntry!]!
 }`}
 </GraphQLDoc>
 

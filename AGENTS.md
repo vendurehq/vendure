@@ -23,7 +23,10 @@ Headless e-commerce framework. Nx monorepo with fixed versioning.
 
 ## Testing
 
-- **E2E cache**: Seed data gets cached in `packages/<name>/e2e/__data__/`. To reset after a schema change, delete the cached DBs — `rm -f e2e/__data__/*.sqlite`. The e2e port of a spec file is the package's base port + the file's index in the sorted list of the package's test files (`e2e-common/get-test-file-index.js`), so the `__data__` folder does not change the ports.
+- **E2E cache**: Seed data gets cached in `packages/<name>/e2e/__data__/`. To reset after a schema change, delete the cached DBs — `rm -f e2e/__data__/*.sqlite`.
+- **Parallel e2e runs**: e2e runs in different checkouts (git worktrees) on one machine never clash, so they need no lock. On its first e2e run a checkout claims a slot (1 to 13) in `/tmp/vendure-e2e-slots`, and keeps it. The slot sets the server ports, the Postgres/MySQL database names (`e2e_s<slot>_…`), the Redis key prefixes and the dashboard e2e ports. GitHub Actions uses slot 0, and `E2E_SLOT=<n>` sets the slot. See `e2e-common/e2e-slot.js`.
+- **E2E ports**: `e2e-common/e2e-ports.js` gives each package a port range per slot; the port of a spec file is the base port + the file's index in the sorted list of the package's test files (`e2e-common/get-test-file-index.js`). A spec that needs another server should listen on port 0 and never on a fixed port. A spec that shares a Redis key prefix or another name on a shared service should wrap it in `withE2eSlot()`.
+- `@vendure/testing` resolves to its build: after pulling a change to it, run `bunx nx build testing` before e2e.
 
 ### Dashboard E2E Tests
 
@@ -43,7 +46,7 @@ test('should apply descending updatedAt sort by default', async ({ page }) => {
 
 Run dashboard e2e tests from `packages/dashboard`:
 ```bash
-CI=true VITE_TEST_PORT=5176 bunx playwright test --config e2e/playwright.config.ts <test-path> --reporter=list
+CI=true bunx playwright test --config e2e/playwright.config.ts <test-path> --reporter=list
 ```
 
 ## Commits & Branches

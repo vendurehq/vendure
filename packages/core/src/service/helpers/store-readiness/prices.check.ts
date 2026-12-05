@@ -1,9 +1,15 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
-import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
+import { RequestContext } from '../../../api/common/request-context';
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
+import { Market } from '../../../entity/market/market.entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
+import { PriceListResolutionScope, PriceListResolver } from '../price-list-resolver/price-list-resolver';
 
 import {
     ChannelReadinessInput,
@@ -11,47 +17,278 @@ import {
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { countChannelVariants, variantsInChannel } from './variant-queries';
+import { storeListsInCurrency, variantsInChannel } from './variant-queries';
 
-export const missingPrices = defineError<{ channel: Channel; currencyCode: CurrencyCode; missing: number }>({
+export const missingPrices = defineError<{
+    channel: Channel;
+    marketCode: string;
+    currencyCode: CurrencyCode;
+    missing: number;
+}>({
     code: 'store.channel.missing-prices',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, currencyCode, missing }) =>
-        `${missing} product variant(s) in channel "${channel.code}" have no price in ${currencyCode}, ` +
-        `so they cannot be bought in that currency.`,
+    message: ({ channel, marketCode, currencyCode, missing }) =>
+        `${missing} product variant(s) in channel "${channel.code}" have no price in ${currencyCode} ` +
+        `in market "${marketCode}", so they cannot be bought there.`,
 });
 
-/** Every currency of the Channel has a price for every variant of the Channel. */
+export const noMarkets = defineError<{ channel: Channel }>({
+    code: 'store.channel.no-market',
+    exit: COMMAND_EXIT_CODES.failed,
+    message: ({ channel }) =>
+        `Channel "${channel.code}" has no market, so none of its product variants have a price.`,
+});
+
+export const pricesRiseWithQuantity = defineError<{ channel: Channel; variants: number; atLeast: boolean }>({
+    code: 'store.channel.price-rises-with-quantity',
+    exit: COMMAND_EXIT_CODES.failed,
+    message: ({ channel, variants, atLeast }) =>
+        `${atLeast ? 'At least ' : ''}${variants} product variant(s) in channel "${channel.code}" have a ` +
+        `price which rises with quantity, so buying more costs more per unit. Check the quantity tiers ` +
+        `of their price lists.`,
+});
+
+/**
+ * How many variants with quantity tiers, per currency, have their public price resolved to find
+ * rises across lists.
+ */
+export const RISING_PRICE_SAMPLE = 500;
+
+/**
+ * Every variant which the Store lists has a catalog price in each of its Markets, in every currency
+ * of the Channel, and no price rises with quantity.
+ *
+ * Cost, per currency: one count query per Market for the missing prices, one query for the rises
+ * within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE} tiered variants per
+ * Market. No query returns all the Store's variants. A rise across lists in a variant beyond the
+ * sample is not reported, and the count then reads "at least".
+ *
+ * On Postgres, with 100,000 variants, 3 currencies and 5 Markets, the whole check took about 3
+ * seconds.
+ */
 export async function checkPrices(
     { ctx, channel }: ChannelReadinessInput,
     connection: TransactionalConnection,
+    priceListResolver: PriceListResolver,
 ): Promise<StoreReadinessFinding[]> {
-    const total = await countChannelVariants(ctx, connection, channel.id);
-    if (total === 0) {
-        return [];
+    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
+    const storeId = channel.id;
+    const markets = await connection
+        .getRepository(ctx, Market)
+        .find({ where: { storeId }, order: { id: 'ASC' } });
+    const target = { channelId: channel.id, dashboardUrl: '/products' };
+    if (markets.length === 0) {
+        return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { channel }, { channelId: channel.id })];
     }
+    // TODO(v4-channels P3-1): a Market's only currency is its currencyCode.
     const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
     const findings: StoreReadinessFinding[] = [];
+    const rising = new Set<string>();
+    let sampled = false;
+
     for (const currencyCode of currencies) {
-        // One query per currency, counting the priced variants together rather than variant by variant.
-        const priced = await variantsInChannel(ctx, connection, channel.id)
-            .innerJoin(ProductVariantPrice, 'price', 'price.variantId = variant.id')
-            .andWhere('price.channelId = :channelId', { channelId: channel.id })
-            .andWhere('price.currencyCode = :currencyCode', { currencyCode })
-            .andWhere('variant.deletedAt IS NULL')
-            .select('COUNT(DISTINCT price.variantId)', 'count')
-            .getRawOne<{ count: string | number }>();
-        const missing = total - Number(priced?.count ?? 0);
-        if (missing > 0) {
-            findings.push(
-                toFinding(
-                    missingPrices,
-                    StoreReadinessSeverity.ERROR,
-                    { channel, currencyCode, missing },
-                    { channelId: channel.id, dashboardUrl: '/products' },
-                ),
-            );
+        const tiers = await findTierQuantities(ctx, connection, storeId, currencyCode);
+        sampled ||= tiers.truncated;
+        for (const id of await findRisingTiers(ctx, connection, storeId, currencyCode)) {
+            rising.add(String(id));
+        }
+        for (const market of markets) {
+            const scope = { storeId, marketId: market.id, currencyCode };
+            const missing = await countUnpricedVariants(ctx, connection, scope);
+            if (missing > 0) {
+                findings.push(
+                    toFinding(
+                        missingPrices,
+                        StoreReadinessSeverity.ERROR,
+                        { channel, marketCode: market.code, currencyCode, missing },
+                        target,
+                    ),
+                );
+            }
+            for (const id of await findRisingPrices(ctx, priceListResolver, scope, tiers.quantities)) {
+                rising.add(id);
+            }
         }
     }
+    if (rising.size) {
+        findings.push(
+            toFinding(
+                pricesRiseWithQuantity,
+                StoreReadinessSeverity.WARNING,
+                { channel, variants: rising.size, atLeast: sampled },
+                target,
+            ),
+        );
+    }
     return findings;
+}
+
+function listedVariants(ctx: RequestContext, connection: TransactionalConnection, storeId: ID) {
+    return variantsInChannel(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
+}
+
+/**
+ * Counts the listed variants without a catalog price, without resolving any. A variant has one
+ * exactly when it has a fixed entry at quantity 1 in a public list which applies: a percentage only
+ * changes a price which such an entry gives. These are the conditions of the `PriceListResolver`,
+ * which must change with them.
+ */
+function countUnpricedVariants(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    { storeId, marketId, currencyCode }: PriceListResolutionScope,
+): Promise<number> {
+    const qb = listedVariants(ctx, connection, storeId).innerJoin('variant.product', 'pricedProduct');
+    const publicTarget = qb
+        .subQuery()
+        .select('1')
+        .from(PriceListTarget, 'target')
+        .where('target.priceListId = list.id')
+        .andWhere('target.type = :publicTarget')
+        .getQuery();
+    const price = qb
+        .subQuery()
+        .select('1')
+        .from(PriceListEntry, 'entry')
+        .innerJoin('entry.priceList', 'list')
+        .leftJoin('list.markets', 'listMarket')
+        .where('entry.productVariantId = variant.id')
+        .andWhere('entry.minQuantity = 1')
+        .andWhere('entry.type = :fixedPrice')
+        .andWhere('list.currencyCode = :currencyCode')
+        .andWhere('list.enabled = :listEnabled')
+        .andWhere('list.ownerSellerId IS NULL')
+        .andWhere(
+            '(list.ownerStoreId = :storeId OR (list.ownerStoreId IS NULL ' +
+                'AND pricedProduct.ownerStoreId IS NULL AND pricedProduct.ownerSellerId IS NULL))',
+        )
+        .andWhere('(list.validFrom IS NULL OR list.validFrom <= :now)')
+        .andWhere('(list.validUntil IS NULL OR list.validUntil > :now)')
+        .andWhere('(listMarket.id IS NULL OR listMarket.id = :marketId)')
+        .andWhere(`EXISTS ${publicTarget}`)
+        .getQuery();
+    return qb
+        .andWhere(`NOT EXISTS ${price}`)
+        .setParameters({
+            publicTarget: PUBLIC_BUYER_TARGET_TYPE,
+            fixedPrice: PriceListEntryType.FIXED_PRICE,
+            listEnabled: true,
+            currencyCode,
+            storeId,
+            marketId,
+            now: new Date(),
+        })
+        .getCount();
+}
+
+/**
+ * The quantities above 1 at which a sample of the listed variants have an entry, and whether there
+ * are tiered variants beyond the sample.
+ */
+async function findTierQuantities(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+): Promise<{ quantities: Map<ID, number[]>; truncated: boolean }> {
+    const tiered = () => {
+        const qb = listedVariants(ctx, connection, storeId);
+        return qb.innerJoin(
+            PriceListEntry,
+            'tier',
+            `tier.productVariantId = variant.id AND tier.minQuantity > 1 ` +
+                `AND tier.priceListId IN ${storeListsInCurrency(qb, storeId, currencyCode)}`,
+        );
+    };
+    const sample = await tiered()
+        .select('variant.id', 'id')
+        .groupBy('variant.id')
+        .orderBy('variant.id', 'ASC')
+        .limit(RISING_PRICE_SAMPLE + 1)
+        .getRawMany<{ id: ID }>();
+    const ids = sample.slice(0, RISING_PRICE_SAMPLE).map(row => row.id);
+    const quantities = new Map<ID, number[]>();
+    if (ids.length) {
+        const rows = await tiered()
+            .andWhere('variant.id IN (:...sampleIds)', { sampleIds: ids })
+            .select('variant.id', 'id')
+            .addSelect('tier.minQuantity', 'quantity')
+            .distinct(true)
+            .getRawMany<{ id: ID; quantity: number | string }>();
+        for (const { id, quantity } of rows) {
+            quantities.set(id, [...(quantities.get(id) ?? []), Number(quantity)]);
+        }
+    }
+    return { quantities, truncated: sample.length > ids.length };
+}
+
+/**
+ * The variants with a list whose own entry at a higher quantity is dearer, or takes less off, than
+ * at a lower one. This includes lists for particular buyers, which the catalog price leaves out.
+ */
+async function findRisingTiers(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+): Promise<ID[]> {
+    const qb = listedVariants(ctx, connection, storeId);
+    const rows = await qb
+        .innerJoin(
+            PriceListEntry,
+            'low',
+            `low.productVariantId = variant.id ` +
+                `AND low.priceListId IN ${storeListsInCurrency(qb, storeId, currencyCode)}`,
+        )
+        .innerJoin(
+            PriceListEntry,
+            'high',
+            'high.priceListId = low.priceListId AND high.productVariantId = low.productVariantId ' +
+                'AND high.minQuantity > low.minQuantity AND high.type = low.type ' +
+                'AND ((low.type = :fixed AND high.price > low.price) ' +
+                'OR (low.type = :percentage AND high.percentage < low.percentage))',
+            {
+                fixed: PriceListEntryType.FIXED_PRICE,
+                percentage: PriceListEntryType.PERCENTAGE_DISCOUNT,
+            },
+        )
+        .select('variant.id', 'id')
+        .distinct(true)
+        .getRawMany<{ id: ID }>();
+    return rows.map(row => row.id);
+}
+
+/**
+ * The variants whose catalog price rises from one tier quantity to a higher one, across lists: for
+ * example a Store's entry at quantity 10 above the global price at quantity 1.
+ *
+ * @internal
+ */
+export async function findRisingPrices(
+    ctx: RequestContext,
+    priceListResolver: PriceListResolver,
+    scope: PriceListResolutionScope,
+    tiers: Map<ID, number[]>,
+): Promise<string[]> {
+    const items = Array.from(tiers).flatMap(([productVariantId, quantities]) =>
+        [1, ...quantities.sort((a, b) => a - b)].map(quantity => ({ productVariantId, quantity })),
+    );
+    if (items.length === 0) {
+        return [];
+    }
+    const prices = await priceListResolver.resolveBuyerPrices(ctx, items, { ...scope, targetKeys: [] });
+    const previous = new Map<string, number>();
+    const rising = new Set<string>();
+    items.forEach(({ productVariantId }, i) => {
+        const id = String(productVariantId);
+        const price = prices[i]?.price;
+        if (price === undefined) {
+            return;
+        }
+        if (price > (previous.get(id) ?? price)) {
+            rising.add(id);
+        }
+        previous.set(id, price);
+    });
+    return Array.from(rising);
 }

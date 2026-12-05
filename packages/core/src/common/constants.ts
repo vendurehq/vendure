@@ -1,7 +1,12 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { CrudPermissionDefinition, PermissionDefinition, PermissionMetadata } from './permission-definition';
+import {
+    CrudPermissionDefinition,
+    PermissionDefinition,
+    PermissionMetadata,
+    PermissionScope,
+} from './permission-definition';
 
 /**
  * This value should be rarely used - only in those contexts where we have no access to the
@@ -27,6 +32,20 @@ export const TRANSACTION_ISOLATION_LEVEL_KEY = 'vendureTransactionIsolationLevel
 export const CONFIGURABLE_OPERATION_TRANSLATOR = Symbol('CONFIGURABLE_OPERATION_TRANSLATOR');
 export const REQUEST_CONTEXT_KEY = 'vendureRequestContext';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
+// The scopes of the default permissions. A tag limits only Store and Seller role assignments.
+// Data which every Store shares, and the lifecycle of Stores, Sellers and Channels
+const GLOBAL_ONLY: PermissionScope[] = ['global'];
+// What a Store team manages, but which a Seller does not own
+const GLOBAL_STORE: PermissionScope[] = ['global', 'store'];
+// What a Seller can also own or work on: its products, orders, fulfilment setup and team
+const GLOBAL_STORE_SELLER: PermissionScope[] = ['global', 'store', 'seller'];
+// Only a global role creates or deletes the entity, while `scopes` can read and update it
+const globalLifecycle = (scopes: PermissionScope[]) => ({
+    create: GLOBAL_ONLY,
+    read: scopes,
+    update: scopes,
+    delete: GLOBAL_ONLY,
+});
 export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new PermissionDefinition({
         name: 'Authenticated',
@@ -39,6 +58,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         description: 'SuperAdmin has unrestricted access to all operations',
         assignable: true,
         internal: true,
+        scopes: GLOBAL_ONLY,
     }),
     new PermissionDefinition({
         name: 'Owner',
@@ -57,6 +77,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         description: 'Grants permission to update GlobalSettings',
         assignable: true,
         internal: false,
+        scopes: GLOBAL_ONLY,
     }),
     new PermissionDefinition({
         name: 'ReadSecret',
@@ -64,43 +85,88 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
             'Grants permission to read the decrypted value of custom fields and config args marked as `secret`',
         assignable: true,
         internal: false,
+        scopes: GLOBAL_STORE_SELLER,
     }),
-    new CrudPermissionDefinition(
-        'Catalog',
-        operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
-    ),
-    new CrudPermissionDefinition(
-        'Settings',
-        operation =>
+    new CrudPermissionDefinition('Catalog', {
+        description: operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,
+        scopes: GLOBAL_STORE_SELLER,
+    }),
+    new CrudPermissionDefinition('Settings', {
+        description: operation =>
             `Grants permission to ${operation} PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings`,
-    ),
-    new CrudPermissionDefinition('Administrator'),
-    new CrudPermissionDefinition('ApiKey'),
-    new CrudPermissionDefinition('Asset'),
-    new CrudPermissionDefinition('Channel'),
-    new CrudPermissionDefinition('Collection'),
-    new CrudPermissionDefinition('Country'),
-    new CrudPermissionDefinition('Customer'),
-    new CrudPermissionDefinition('CustomerGroup'),
-    new CrudPermissionDefinition('Facet'),
-    new CrudPermissionDefinition('Order'),
-    new CrudPermissionDefinition('PaymentMethod'),
-    new CrudPermissionDefinition('Product'),
-    new CrudPermissionDefinition('Promotion'),
-    new CrudPermissionDefinition('Role'),
-    new CrudPermissionDefinition('ShippingMethod'),
-    new CrudPermissionDefinition('Tag'),
-    new CrudPermissionDefinition('TaxCategory'),
-    new CrudPermissionDefinition('TaxRate'),
-    new CrudPermissionDefinition('Seller'),
-    new CrudPermissionDefinition('StockLocation'),
-    new CrudPermissionDefinition('System'),
-    new CrudPermissionDefinition('Zone'),
+        scopes: GLOBAL_STORE,
+    }),
+    new CrudPermissionDefinition('Administrator', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('ApiKey', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Asset', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Channel', { scopes: globalLifecycle(GLOBAL_STORE) }),
+    new CrudPermissionDefinition('Collection', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Country', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('Customer', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),
+    // Price lists are owned globally, by a Store or by a Seller
+    new CrudPermissionDefinition('PriceList', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Product', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Promotion', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Role', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('ShippingMethod', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('Store', { scopes: globalLifecycle(GLOBAL_STORE) }),
+    new CrudPermissionDefinition('Tag', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('TaxCategory', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('TaxRate', { scopes: GLOBAL_STORE }),
+    new CrudPermissionDefinition('Seller', { scopes: globalLifecycle(GLOBAL_STORE_SELLER) }),
+    new CrudPermissionDefinition('StockLocation', { scopes: GLOBAL_STORE_SELLER }),
+    new CrudPermissionDefinition('System', { scopes: GLOBAL_ONLY }),
+    new CrudPermissionDefinition('Zone', { scopes: GLOBAL_STORE }),
+    new PermissionDefinition({
+        name: 'ApproveListing',
+        description: 'Grants permission to approve the Listings of Sellers in a Store',
+        assignable: true,
+        internal: false,
+        scopes: GLOBAL_STORE,
+    }),
+    new PermissionDefinition({
+        name: 'UpdateListing',
+        description: 'Grants permission to update Listings',
+        assignable: true,
+        internal: false,
+        scopes: GLOBAL_STORE_SELLER,
+    }),
 ];
 
+/**
+ * The metadata of the default and custom permissions. Where a name is used more than once, the
+ * first definition wins, so a custom definition cannot change a default permission.
+ */
 export function getAllPermissionsMetadata(customPermissions: PermissionDefinition[]): PermissionMetadata[] {
-    const allPermissions = [...DEFAULT_PERMISSIONS, ...customPermissions];
-    return allPermissions.reduce((all, def) => [...all, ...def.getMetadata()], [] as PermissionMetadata[]);
+    const byName = new Map<string, PermissionMetadata>();
+    for (const metadata of [...DEFAULT_PERMISSIONS, ...customPermissions].flatMap(d => d.getMetadata())) {
+        if (!byName.has(metadata.name)) {
+            byName.set(metadata.name, metadata);
+        }
+    }
+    return [...byName.values()];
+}
+
+/**
+ * The permission names which a custom definition reuses from a default or another custom
+ * definition. Registering the same definition object twice does not count.
+ */
+export function getReusedPermissionNames(customPermissions: PermissionDefinition[]): string[] {
+    const seen = new Set<string>();
+    const reused = new Set<string>();
+    for (const definition of new Set([...DEFAULT_PERMISSIONS, ...customPermissions])) {
+        for (const { name } of definition.getMetadata()) {
+            if (seen.has(name)) {
+                reused.add(name);
+            }
+            seen.add(name);
+        }
+    }
+    return [...reused];
 }
 
 export const CacheKey = {
@@ -117,9 +183,20 @@ export const CacheKey = {
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
     ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
-    VariantPricedInChannelLoader: (channelId: ID) => `ChannelEnabledChecker.pricedLoader:${channelId}`,
+    VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
     ListedWithoutRowLoader: (entityName: string, storeId: ID) =>
         `ChannelEnabledChecker.listedWithoutRowLoader:${entityName}:${storeId}`,
     ExhaustedPromotions: (storeId: ID, customerId: ID | undefined) =>
         `ExhaustedPromotions:${storeId}:${customerId ?? 'guest'}`,
 };
+
+/**
+ * @description
+ * The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
+ * {@link BuyerTargetStrategy}.
+ *
+ * @docsCategory products & stock
+ * @docsPage BuyerTargetStrategy
+ * @since 4.0.0
+ */
+export const PUBLIC_BUYER_TARGET_TYPE = 'public';

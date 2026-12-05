@@ -84,7 +84,7 @@ check that the Products are in the active Store.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product#product'>Product</a>>>>`}   />
 
-Assigns a Product to the specified Channel, and optionally uses a `priceFactor` to set the ProductVariantPrices
+Assigns a Product to the specified Channel, and optionally uses a `priceFactor` to set the base prices
 on the new Channel.
 
 Internally, this method will also call [ProductVariantService](/reference/typescript-api/services/product-variant-service#productvariantservice) `assignProductVariantsToChannel()` for

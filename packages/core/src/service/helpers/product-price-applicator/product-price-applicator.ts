@@ -1,20 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
-import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
+import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Order } from '../../../entity/order/order.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
+import { Zone } from '../../../entity/zone/zone.entity';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
+import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
+import {
+    PriceListResolutionScope,
+    PriceListResolvedPrice,
+    PriceListResolver,
+} from '../price-list-resolver/price-list-resolver';
+import { priceScopeOf } from '../price-list-resolver/price-scope';
 import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 /**
@@ -22,7 +28,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
  * This helper is used to apply the correct price to a ProductVariant based on the current context
  * including active Channel, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
- * always be `0` until you use the `applyChannelPriceAndTax()` method:
+ * always be `null` until you use the `applyChannelPriceAndTax()` method:
  *
  * @example
  * ```ts
@@ -52,42 +58,107 @@ export class ProductPriceApplicator {
         private taxRateService: TaxRateService,
         private zoneService: ZoneService,
         private requestCache: RequestContextCacheService,
-        private connection: TransactionalConnection,
+        private priceListResolver: PriceListResolver,
     ) {}
 
     /**
      * @description
-     * Populates the `price` field with the price for the specified channel. Make sure that
-     * the ProductVariant being passed in has its `taxCategory` relation joined.
+     * Populates the `price` field with the catalog price in the Store, Market and currency of the
+     * context. Make sure that the ProductVariant being passed in has its `taxCategory` relation
+     * joined.
      *
-     * The price rows of the Channel of `ctx` are loaded if the variant does not already carry them,
-     * batched with the other variants priced in the same tick. `ProductVariant.productVariantPrices`
-     * is not an eager relation, so a query which only loads a variant to price it need not request
-     * it. Rows of other Channels which the variant already carries are kept.
+     * The catalog price is resolved from the {@link PriceList}s: the public lists of the Store and, for
+     * a global Product, the global lists, at a quantity of 1. Variants priced in the same tick are
+     * resolved in one query. The price comes with the list's `pricesIncludeTax`, which the
+     * {@link ProductVariantPriceCalculationStrategy} receives as `inputPriceIncludesTax`.
      *
-     * If the `throwIfNoPriceFound` option is set to `true`, then an error will be thrown if no
-     * price is found for the given Channel.
+     * When the variant has no price in the Store and currency of `ctx`, or `ctx` has no Store or no
+     * Market, its `listPrice`, `price` and
+     * `priceWithTax` are `null`, never 0, and the {@link ProductVariantPriceCalculationStrategy} is not
+     * called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
+     * cart gives a `PRICE_MISSING` {@link UnpurchasableVariantError}.
      */
     async applyChannelPriceAndTax(
         variant: ProductVariant,
         ctx: RequestContext,
         order?: Order,
-        throwIfNoPriceFound = false,
     ): Promise<ProductVariant> {
-        const { productVariantPriceSelectionStrategy, productVariantPriceCalculationStrategy } =
-            this.configService.catalogOptions;
-        await this.ensureChannelPricesLoaded(ctx, variant);
-        const channelPrice = await productVariantPriceSelectionStrategy.selectPrice(
-            ctx,
-            variant.productVariantPrices,
-        );
-        if (!channelPrice && throwIfNoPriceFound) {
-            throw new InternalServerError('error.no-price-found-for-channel', {
-                variantId: variant.id,
-                // TODO(v4-channels P2-4): the Channel code labels a missing ProductVariantPrice; name the Store (ctx.store.code) once prices come from price lists.
-                channel: ctx.channel.code,
+        const catalogPrice = await this.getCatalogPrice(ctx, variant);
+        const { activeTaxZone, taxRate } = await this.getTaxContext(ctx, variant, order);
+        variant.taxRateApplied = taxRate;
+        if (catalogPrice) {
+            const { price, priceIncludesTax } = await this.calculate(ctx, variant, catalogPrice, {
+                activeTaxZone,
+                taxRate,
             });
+            variant.listPrice = price;
+            variant.listPriceIncludesTax = priceIncludesTax;
+            variant.listPriceList = { id: catalogPrice.priceListId, code: catalogPrice.priceListCode };
+        } else {
+            variant.listPrice = null;
+            variant.listPriceIncludesTax = false;
+            variant.listPriceList = null;
         }
+        variant.currencyCode = ctx.currencyCode;
+        return variant;
+    }
+
+    /**
+     * @description
+     * Applies the {@link ProductVariantPriceCalculationStrategy} to a price that the {@link PriceList}s
+     * resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
+     * uses for the variant. The variant must have its `taxCategory` joined.
+     *
+     * @since 4.0.0
+     */
+    async calculateResolvedPrice(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        resolvedPrice: PriceListResolvedPrice,
+        order?: Order,
+    ): Promise<PriceCalculationResult> {
+        return this.calculate(ctx, variant, resolvedPrice, await this.getTaxContext(ctx, variant, order));
+    }
+
+    /**
+     * @description
+     * Resolves the catalog prices of the given variants in the scope of `ctx`, in one query, unless
+     * a variant already carries its price there. `applyChannelPriceAndTax()` resolves them itself,
+     * batched with the variants priced in the same tick, so call this first only when pricing
+     * variants one after the other, for example in a loop which awaits each one. A variant carries
+     * its prices on the object and on its translated copies, so a price written afterwards is seen
+     * by an object of the variant loaded afterwards.
+     *
+     * @since 4.0.0
+     */
+    async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
+        await Promise.all(variants.map(variant => this.getCatalogPrice(ctx, variant)));
+    }
+
+    private async calculate(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        resolvedPrice: PriceListResolvedPrice,
+        { activeTaxZone, taxRate }: { activeTaxZone: Zone; taxRate: TaxRate },
+    ): Promise<PriceCalculationResult> {
+        const { productVariantPriceCalculationStrategy } = this.configService.catalogOptions;
+        return productVariantPriceCalculationStrategy.calculate({
+            inputPrice: resolvedPrice.price,
+            inputPriceIncludesTax: resolvedPrice.pricesIncludeTax ?? undefined,
+            priceList: { id: resolvedPrice.priceListId, code: resolvedPrice.priceListCode },
+            taxCategory: variant.taxCategory,
+            productVariant: variant,
+            activeTaxZone,
+            ctx,
+            taxRate,
+        });
+    }
+
+    private async getTaxContext(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        order?: Order,
+    ): Promise<{ activeTaxZone: Zone; taxRate: TaxRate }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
         const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
             this.zoneService.getAllWithMembers(ctx),
@@ -110,7 +181,7 @@ export class ProductPriceApplicator {
             activeTaxZone,
             order,
         );
-        const applicableTaxRate = await this.requestCache.get(
+        const taxRate = await this.requestCache.get(
             ctx,
             `applicableTaxRate-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
             () =>
@@ -120,88 +191,56 @@ export class ProductPriceApplicator {
                     variant.taxCategory,
                 ),
         );
-
-        const { price, priceIncludesTax } = await productVariantPriceCalculationStrategy.calculate({
-            inputPrice: channelPrice?.price ?? 0,
-            productVariantPrice: channelPrice,
-            taxCategory: variant.taxCategory,
-            productVariant: variant,
-            activeTaxZone,
-            ctx,
-            taxRate: applicableTaxRate,
-        });
-
-        variant.listPrice = price;
-        variant.listPriceIncludesTax = priceIncludesTax;
-        variant.taxRateApplied = applicableTaxRate;
-        variant.currencyCode = channelPrice?.currencyCode ?? ctx.currencyCode;
-        return variant;
+        return { activeTaxZone, taxRate };
     }
 
     /**
-     * @description
-     * Loads the prices of the Channel of `ctx` for every given variant which does not carry them
-     * yet, in one query. `applyChannelPriceAndTax()` loads them itself, batched with the variants
-     * priced in the same tick, so call this first only when pricing variants one after the other,
-     * for example in a loop which awaits each one.
-     *
-     * @since 4.0.0
+     * The catalog price of the variant in the scope of `ctx`: the one the variant object carries,
+     * or else resolved through the loader of the scope, and then carried.
      */
-    async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
-        await Promise.all(variants.map(variant => this.ensureChannelPricesLoaded(ctx, variant)));
-    }
-
-    /**
-     * Adds the price rows of the Channel of `ctx` to the variant, unless it already carries some.
-     * A variant with no price in the Channel is queried again each time, which only costs a query
-     * for a variant that cannot be sold there.
-     */
-    private async ensureChannelPricesLoaded(ctx: RequestContext, variant: ProductVariant): Promise<void> {
-        const loaded = variant.productVariantPrices ?? [];
-        // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
-        if (loaded.some(price => idsAreEqual(price.channelId, ctx.channelId))) {
-            return;
+    private async getCatalogPrice(
+        ctx: RequestContext,
+        variant: ProductVariant,
+    ): Promise<PriceListResolvedPrice | undefined> {
+        const scope = priceScopeOf(ctx);
+        if (!scope) {
+            return undefined;
         }
-        // TODO(v4-channels P2-4): ProductVariantPrice rows are per Channel; base-list entries replace them, keyed by owner and ctx.marketId.
-        const channelPrices = await this.getChannelPriceLoader(ctx, ctx.channelId).load(variant.id);
-        // Keep the rows of other Channels: the search indexer prices one variant object in every
-        // Channel of its Product in turn.
-        variant.productVariantPrices = [...loaded, ...channelPrices];
+        const key = catalogPriceScopeKey(scope);
+        const carried = carriedCatalogPrices(variant);
+        if (!carried.has(key)) {
+            carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
+        }
+        return carried.get(key) ?? undefined;
     }
 
     /**
-     * One loader per RequestContext and Channel. The search indexer switches the Channel of a
-     * single RequestContext, so the Channel is part of the key, and captured here rather than read
-     * from the context when the batch runs. `cache: false` batches without memoizing, as the
-     * StockLevelService does, so a price written earlier in the request is not masked.
+     * One loader per RequestContext and scope. The search indexer switches the Channel, and with it
+     * the Store, Market and currency, of a single RequestContext, so the scope is part of the key,
+     * and captured here rather than read from the context when the batch runs. `cache: false`
+     * batches without memoizing, as the StockLevelService does, so a price written earlier in the
+     * request is not masked.
      */
-    private getChannelPriceLoader(ctx: RequestContext, channelId: ID): DataLoader<ID, ProductVariantPrice[]> {
+    private getCatalogPriceLoader(
+        ctx: RequestContext,
+        scope: PriceListResolutionScope,
+        key: string,
+    ): DataLoader<ID, PriceListResolvedPrice | undefined> {
         return this.requestCache.get(
             ctx,
-            `ProductPriceApplicator.channelPrices.${String(channelId)}`,
+            `ProductPriceApplicator.catalogPrices.${key}`,
             () =>
-                new DataLoader<ID, ProductVariantPrice[]>(
-                    variantIds => this.batchLoadChannelPrices(ctx, channelId, variantIds as ID[]),
+                new DataLoader<ID, PriceListResolvedPrice | undefined>(
+                    async variantIds => {
+                        const prices = await this.priceListResolver.resolveCatalogPrices(
+                            ctx,
+                            variantIds as ID[],
+                            scope,
+                        );
+                        return variantIds.map(id => prices.get(String(id)));
+                    },
                     { cache: false },
                 ),
         );
-    }
-
-    private async batchLoadChannelPrices(
-        ctx: RequestContext,
-        channelId: ID,
-        variantIds: ID[],
-    ): Promise<ProductVariantPrice[][]> {
-        const uniqueIds = [...new Map(variantIds.map(id => [String(id), id])).values()];
-        const prices = await this.connection.getRepository(ctx, ProductVariantPrice).find({
-            where: { variantId: In(uniqueIds), channelId },
-            loadEagerRelations: false,
-        });
-        const byVariantId = new Map<string, ProductVariantPrice[]>();
-        for (const price of prices) {
-            const variantId = String(price.variantId);
-            byVariantId.set(variantId, [...(byVariantId.get(variantId) ?? []), price]);
-        }
-        return variantIds.map(id => byVariantId.get(String(id)) ?? []);
     }
 }

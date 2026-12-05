@@ -1425,6 +1425,79 @@ input CreateApiKeyInput {
 }`}
 </GraphQLDoc>
 
+<a name="createpricelistentryinput"></a>
+
+## CreatePriceListEntryInput
+
+<GraphQLDoc
+  type="input"
+  typeName="CreatePriceListEntryInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+An entry of a PriceList, for upsertPriceListEntries. Its custom fields are set on create and on update.
+
+@since 4.0.0
+"""
+input CreatePriceListEntryInput {
+  productVariantId: ID!
+  type: PriceListEntryType!
+  """Required for a FIXED_PRICE entry"""
+  price: Money
+  """Required for a PERCENTAGE_DISCOUNT entry"""
+  percentage: Float
+  """Defaults to 1"""
+  minQuantity: Int
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="createpricelistinput"></a>
+
+## CreatePriceListInput
+
+<GraphQLDoc
+  type="input"
+  typeName="CreatePriceListInput"
+  typeLinks={{
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    PriceListTargetInput: '/reference/graphql-api/admin/input-types#pricelisttargetinput',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`input CreatePriceListInput {
+  """The owner of the list. Defaults to the context: global in a global context, and the active Store otherwise."""
+  owner: OwnerInput
+  name: String!
+  code: String!
+  currencyCode: CurrencyCode!
+  marketIds: [ID!]
+  pricesIncludeTax: Boolean
+  priority: Int
+  validFrom: DateTime
+  validUntil: DateTime
+  enabled: Boolean
+  percentageAdjustment: Float
+  """Defaults to the public target"""
+  targets: [PriceListTargetInput!]
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="createproductinput"></a>
 
 ## CreateProductInput
@@ -3028,6 +3101,204 @@ input OwnerInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricelistentryfilterparameter"></a>
+
+## PriceListEntryFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
+    PriceListEntryFilterParameter: '/reference/graphql-api/admin/input-types#pricelistentryfilterparameter',
+  }}
+>
+{`input PriceListEntryFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  priceListId: IDOperators
+  productVariantId: IDOperators
+  type: StringOperators
+  """The price of a FIXED_PRICE entry"""
+  price: NumberOperators
+  """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
+  percentage: NumberOperators
+  minQuantity: NumberOperators
+  _and: [PriceListEntryFilterParameter!]
+  _or: [PriceListEntryFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrylistoptions"></a>
+
+## PriceListEntryListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntryListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    PriceListEntrySortParameter: '/reference/graphql-api/admin/input-types#pricelistentrysortparameter',
+    PriceListEntryFilterParameter: '/reference/graphql-api/admin/input-types#pricelistentryfilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input PriceListEntryListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: PriceListEntrySortParameter
+  """Allows the results to be filtered"""
+  filter: PriceListEntryFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrysortparameter"></a>
+
+## PriceListEntrySortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListEntrySortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input PriceListEntrySortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  priceListId: SortOrder
+  productVariantId: SortOrder
+  """The price of a FIXED_PRICE entry"""
+  price: SortOrder
+  """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
+  percentage: SortOrder
+  minQuantity: SortOrder
+}`}
+</GraphQLDoc>
+
+<a name="pricelistfilterparameter"></a>
+
+## PriceListFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
+    NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
+    PriceListFilterParameter: '/reference/graphql-api/admin/input-types#pricelistfilterparameter',
+  }}
+>
+{`input PriceListFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  name: StringOperators
+  code: StringOperators
+  currencyCode: StringOperators
+  """Whether the amounts include tax. Null means the Market's setting applies."""
+  pricesIncludeTax: BooleanOperators
+  priority: NumberOperators
+  validFrom: DateOperators
+  validUntil: DateOperators
+  enabled: BooleanOperators
+  """True for the base list of its owner and currency"""
+  isBase: BooleanOperators
+  """A percentage applied to the base price of every variant without an entry. A positive number is a discount."""
+  percentageAdjustment: NumberOperators
+  _and: [PriceListFilterParameter!]
+  _or: [PriceListFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="pricelistlistoptions"></a>
+
+## PriceListListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    PriceListSortParameter: '/reference/graphql-api/admin/input-types#pricelistsortparameter',
+    PriceListFilterParameter: '/reference/graphql-api/admin/input-types#pricelistfilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input PriceListListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: PriceListSortParameter
+  """Allows the results to be filtered"""
+  filter: PriceListFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="pricelistsortparameter"></a>
+
+## PriceListSortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListSortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input PriceListSortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  name: SortOrder
+  code: SortOrder
+  priority: SortOrder
+  validFrom: SortOrder
+  validUntil: SortOrder
+  """A percentage applied to the base price of every variant without an entry. A positive number is a discount."""
+  percentageAdjustment: SortOrder
+}`}
+</GraphQLDoc>
+
+<a name="pricelisttargetinput"></a>
+
+## PriceListTargetInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceListTargetInput"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+A target of a PriceList. \`targetId\` is required for every type but \`public\`.
+
+@since 4.0.0
+"""
+input PriceListTargetInput {
+  type: String!
+  targetId: String
+}`}
+</GraphQLDoc>
+
 <a name="productfilterparameter"></a>
 
 ## ProductFilterParameter
@@ -3386,8 +3657,16 @@ input OwnerInput {
   languageCode: StringOperators
   sku: StringOperators
   name: StringOperators
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
   price: NumberOperators
   currencyCode: StringOperators
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
   priceWithTax: NumberOperators
   stockLevel: StringOperators
   _and: [ProductVariantFilterParameter!]
@@ -3450,7 +3729,15 @@ input OwnerInput {
   updatedAt: SortOrder
   sku: SortOrder
   name: SortOrder
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
   price: SortOrder
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
   priceWithTax: SortOrder
   stockLevel: SortOrder
 }`}
@@ -5404,6 +5691,40 @@ input UpdateAddressInput {
   checker: ConfigurableOperationInput
   handler: ConfigurableOperationInput
   translations: [PaymentMethodTranslationInput!]
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="updatepricelistinput"></a>
+
+## UpdatePriceListInput
+
+<GraphQLDoc
+  type="input"
+  typeName="UpdatePriceListInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    PriceListTargetInput: '/reference/graphql-api/admin/input-types#pricelisttargetinput',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`input UpdatePriceListInput {
+  id: ID!
+  name: String
+  code: String
+  marketIds: [ID!]
+  pricesIncludeTax: Boolean
+  priority: Int
+  validFrom: DateTime
+  validUntil: DateTime
+  enabled: Boolean
+  percentageAdjustment: Float
+  targets: [PriceListTargetInput!]
   customFields: JSON
 }`}
 </GraphQLDoc>

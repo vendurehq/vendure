@@ -158,7 +158,7 @@ To react to a change after it is saved, without the option to reject it, subscri
 
 Vendure core makes these updates and deletes without running interceptors:
 
-- The Store, Market and SalesChannel of each Channel copy the Channel. Vendure writes them with bulk updates and deletes when it creates, updates or deletes a Channel, or changes the code of a Country. The write of the Channel itself runs the interceptors, so check the Channel.
+- The Store, Market and SalesChannel of each Channel copy the Channel, and each Store has a base PriceList per currency. Vendure writes them with bulk updates and deletes when it creates, updates or deletes a Channel, or changes the code of a Country. The write of the Channel itself runs the interceptors, so check the Channel.
 - Writes outside a transaction, which are listed under [When interceptors run](#when-interceptors-run). For example, the expiry date of a Session and the `lastUsedAt` date of an API key are written when a request is authenticated, before its transaction starts. The job queue and scheduler plugins write their own tables, such as `JobRecord`, outside a transaction too, and so does the cache plugin when it sets or deletes a `CacheItem`.
 
 ### Rows the database deletes through a foreign key

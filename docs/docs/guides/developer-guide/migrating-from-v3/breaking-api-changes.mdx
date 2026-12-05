@@ -31,7 +31,7 @@ rg -n "ApiPlayground|ApiDebug|healthChecks|HealthCheck|HealthIndicator|TaxRateMo
 rg -n "customFulfillmentProcess|customPaymentProcess|Custom(Order|Payment|Fulfillment|Refund)(Process|States)"
 rg -n "getOrderFromContext|addPromotionsToOrder|deleteGroupAndOptionsFromProduct|\.isAuthorized\b"
 rg -n "useExperimentalBundle|tanstackRouterPluginOptions|from '@/(vdb|graphql)/"
-rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation)Strategy"
+rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Strategy|ProductVariantPriceEvent|syncPricesAcrossChannels|product_variant_price"
 ```
 
 | Match                                                                                                                            | What to do                                                                                                                                                           |
@@ -45,7 +45,7 @@ rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation
 | `roleIds` in Admin API calls                                                                                                     | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
-| `productVariantPrices`, a custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy`              | See [ProductVariant prices are loaded per Channel](#productvariant-prices-are-loaded-per-channel).                                                                   |
+| `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -65,6 +65,25 @@ rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation
 
 For the full list, and what stays the same, see [Updating your code](/developer-guide/migrating-from-v3/role-assignments#updating-your-code).
 
+## Permission definitions take an options object
+
+The second argument of `CrudPermissionDefinition` and `RwPermissionDefinition` was a function which returns the description of each permission. It is now an options object, `{ description, scopes }`.
+
+```ts
+// Before
+export const wishlist = new CrudPermissionDefinition(
+    'Wishlist',
+    operation => `Allows to ${operation} wishlists`,
+);
+
+// After
+export const wishlist = new CrudPermissionDefinition('Wishlist', {
+    description: operation => `Allows to ${operation} wishlists`,
+});
+```
+
+The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
+
 ## Order item pricing
 
 The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-buyer-price). Without custom strategies, the prices do not change.
@@ -74,6 +93,19 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
 
+## Variants that can't be bought
+
+Part of the v4 Channel redesign. A variant with no price, or with no price for the buyer, now gives one answer with a reason. See [When a variant can't be bought](/core-concepts/pricing/#when-a-variant-cant-be-bought).
+
+- `ProductVariant.price` and `priceWithTax` are nullable in both APIs. They are `null` when the variant has no price in the Channel and currency. In v3 they were 0, and selecting them in a query on such a variant threw "No price information was found". In TypeScript, `ProductVariant.price`, `priceWithTax` and `listPrice` are `number | null`.
+- `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()` no longer have the `throwIfNoPriceFound` argument. Check `variant.listPrice == null` instead. For an unpriced variant, the `ProductVariantPriceCalculationStrategy` is not called.
+- A `ProductVariantBuyerPriceStrategy` receives `listPrice: null` for a variant that has a price in the Channel, but not in the active currency. The default strategy then returns no price. A strategy that reads `listPrice` must handle `null`.
+- `NoBuyerPriceError` is replaced by `UnpurchasableVariantError`, which has a `reason`: `PRICE_MISSING` when the variant has no price in the active currency, `NO_BUYER_PRICE` when the strategy gives none for the buyer. The error message keys `error.no-buyer-price-for-product-variant` and `error.no-price-found-for-channel` are replaced by `error.variant-not-purchasable`.
+- `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder`, `modifyOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` instead of throwing. Add it to the error handling of your client. `OrderService.addItemsToOrder()` and `modifyOrder()` return it too. They check every item before they write to the Order, so an item that cannot be bought creates no OrderLine, publishes no `OrderLineEvent` and is not passed to the `OrderInterceptor`s. A currency change that leaves a line without a price changes nothing, and writes no history entry.
+- A disabled variant, or one whose product is disabled, gives a `VariantNotPurchasableError` with the reason `NOT_LISTED` (`UNAVAILABLE` in the Shop API), not an "entity not found" error. In the Shop API, a variant ID that does not exist in the Channel gives `UNAVAILABLE` too.
+- `assignProductVariantsToChannel` no longer creates a price of 0 in the target Channel for a variant with no price in the active Channel.
+- `ProductVariant.purchasable` is new in both APIs.
+
 ## Promotions
 
 - `OrderLine.getUnitPriceForPromotion()` returns the line price divided by the quantity, before rounding, for every line. It can be a fraction of a cent, and can differ from `unitPrice` or `unitPriceWithTax` by less than a cent. A custom promotion action or condition that compares it with `unitPrice`, uses it as a key or expects a whole number should round it first.
@@ -82,23 +114,35 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - An order-level promotion action must return zero or a negative amount. A positive amount is rejected with an `OrderPricingValidationError`. Use a line charge for a positive amount.
 - The `DISTRIBUTED_ORDER_PROMOTION` adjustments of an order line no longer have `data.itemDistribution`, the split of the share per unit. Use the line's prorated prices.
 
-## ProductVariant prices are loaded per Channel
+## ProductVariant prices are PriceList entries
 
-`ProductVariant.productVariantPrices` is no longer an eager relation. In v3, every variant Vendure loaded came with one price row per Channel it is assigned to, although a request only needs the rows of its own Channel. With many Channels these rows were most of what a product page, a cart or a checkout read.
+The prices of ProductVariants are the entries of [`PriceList`](/reference/typescript-api/entities/price-list)s. Each Store has a base list per currency, and a global default list per currency (`default-usd` and so on) holds the prices set in a global context. When a variant is priced, the price lists that apply in the active Store, Market and currency resolve its price, and the Store's own base price comes before the global default one. The database migration copies the v3 prices: see [ProductVariant prices](/developer-guide/migrating-from-v3/database-migration#productvariant-prices).
 
-Now, when a variant is priced, the [`ProductPriceApplicator`](/reference/typescript-api/service-helpers/product-price-applicator) loads the prices of the active Channel, for all variants priced together in one query. The GraphQL APIs return the same prices as before.
+The Admin API keeps the `price` and `prices` inputs and fields of a variant, and the `ProductVariantPrice` GraphQL type, as a view of the active Store's base prices.
 
-What breaks:
+Removed:
 
-- **Code which reads `variant.productVariantPrices`** after loading a variant with the `TransactionalConnection`, a repository or the `EntityHydrator`, or from an entity event, finds it `undefined` unless the query requested the relation. Request it (`relations: { productVariantPrices: true }`), or call `ProductVariantService.getProductVariantPrices(ctx, variantId)`, which returns the prices of the active Channel.
-- **A custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy`** now sees only the prices of the active Channel, unless the variant was loaded with others. A strategy which falls back to the price of another Channel, such as the default Channel, has to load that price itself, for example with the `TransactionalConnection` from the `Injector`.
-- **Constructor:** `ProductPriceApplicator` takes a `TransactionalConnection` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+| v3                                                                                                                                                                 | v4                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `ProductVariantPrice` entity and `ProductVariant.productVariantPrices`                                                                                         | `PriceListEntry` rows of the base lists. `ProductVariantService.getProductVariantPrices(ctx, variantId)` returns the base prices of the active Store, or in a global context the global default prices. |
+| `ProductVariantPriceSelectionStrategy`, `DefaultProductVariantPriceSelectionStrategy` and `catalogOptions.productVariantPriceSelectionStrategy`                    | The price lists select the price. To price a variant differently for some buyers, add a PriceList that targets them, or implement a `ProductVariantBuyerPriceStrategy`.                                 |
+| `ProductVariantPriceUpdateStrategy`, `DefaultProductVariantPriceUpdateStrategy`, `syncPricesAcrossChannels` and `catalogOptions.productVariantPriceUpdateStrategy` | A price set in a global context is in the global default list, which applies in every Store without a base price of its own. To react to a price change, subscribe to `PriceListEntryEvent`.            |
+| `ProductVariantPriceEvent`                                                                                                                                         | `PriceListEntryEvent`                                                                                                                                                                                   |
+| Custom fields on `ProductVariantPrice`                                                                                                                             | Custom fields on `PriceListEntry`. Rename the key in your `customFields` config; Vendure refuses to start with the old one. The `ProductVariantPrice` GraphQL type shows them.                          |
 
-Saving a priced variant leaves the prices of its other Channels in place, even though the variant carries only those of the active Channel.
+`ProductVariantPriceCalculationStrategy.calculate()` gets the resolved price as `inputPrice`, whether it includes tax as `inputPriceIncludesTax`, and the list it comes from as `priceList`, in place of the `productVariantPrice` argument.
 
-Sorting or filtering a variant list by `price` or `priceWithTax` now uses the prices of the active Channel in the active currency. In v3 it used the prices of every Channel, so a list could be out of order when a variant cost more in one Channel than another.
+A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyChannelPriceAndTax()` or `ProductVariantService.applyChannelPriceAndTax()` needs no change.
 
-Code which prices variants with `ProductPriceApplicator.applyChannelPriceAndTax()` or `ProductVariantService.applyChannelPriceAndTax()` needs no change. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first, so their prices are loaded in one query rather than one per variant.
+**Constructor:** `ProductPriceApplicator` takes a `PriceListResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+
+Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
+
+An OrderLine records the PriceList that its price comes from, as `appliedPriceList: { id, code }`. The Admin API shows it on `OrderLine`, and an `OrderPricingStrategy` reads it from the lines of its input. The line takes it from `metadata.appliedPriceList` of the price that sets its `listPrice`, which the default `ProductVariantBuyerPriceStrategy` sets. A price without it clears the line's attribution. So:
+
+- An `OrderItemPriceCalculationStrategy` or buyer price layer that replaces the price should leave `appliedPriceList` out of its `metadata`, or name its own list. A layer that passes on the `metadata` of `inner` while changing the price would leave the line attributed to the list.
+- A `ChangedPriceHandlingStrategy` that keeps a line's current price should return the line's list with it: `metadata: { appliedPriceList: orderLine.appliedPriceList }`. Without it, the line's attribution is cleared.
+- Lines priced before the upgrade have no list: `appliedPriceList` is `null` until they are priced again.
 
 `ProductVariantService.getFacetValuesForVariant()` now returns only the FacetValues of the active Channel, and no longer loads their `channels`. This is not exposed in GraphQL. To read the Channels of a FacetValue, load it with `relations: ['channels']`, for example with `TransactionalConnection.getEntityOrThrow()`.
 
@@ -265,7 +309,7 @@ A ProductVariant is no longer assigned to Channels through a join table. A `List
 - **`ProductVariantChannel` is replaced by `Listing`**, and the variant's Store-scoped custom field values (`scope: 'store'`) move to `Listing.customFields`.
 - **`enabledInChannel` reads the Listing.** The Admin API `ProductVariant.enabledInChannel` field is `true` when the variant is listed in the Store: its Listing there is `APPROVED`, or it is listed without a row. Setting `enabledInChannel: false` writes `PAUSED`, and `true` writes `APPROVED`. The `enabledInChannel` list filter of variants uses the same rule.
 - **Removing a variant from an `ALL` Store pauses it.** The Store lists it without a row, so `removeProductVariantsFromChannel` writes a `PAUSED` Listing there instead of deleting one, and keeps its price there. Assigning it again sets the Listing to `APPROVED`. In a `SELECTED` Store, removing it deletes the Listing, as before.
-- **A variant needs a price in the Channel to be sold.** The Shop API, the order item checks and search leave out a listed variant without a `ProductVariantPrice` row in the Channel.
+- **A variant needs a price in the Channel to be sold.** The Shop API, the order item checks and search leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency.
 - **`ProductVariantChannelEvent` is replaced by `ListingEvent`.** It carries the `productVariant`, the `store`, the `seller` (`null` for the shop's own Listing) and `status` (a `ListingStatusChange`, `{ before, after }`), the Listing status before and after the change. It is published when a variant is assigned to a Store or removed from one, and when `enabledInChannel` changes. Creating a variant publishes it with `variantCreated: true`, only for the Stores in which the variant gets a Listing row: the active Store, the default Store, and the other Stores and the owner Store of its Product. The `ALL` Stores which list a new global variant without a row get none; the `ProductVariantEvent` of type `created` covers them. `after` is `null` when the Listing is deleted, and `before` is `null` when it is created. A variant that is listed without a row has the status `APPROVED`. As with `ProductStoreEvent`, `event.store.id` is the id that `event.channelId` was while Channels exist.
 - **`ChangeChannelEvent`, `findOneInChannel()`, `findInChannel()`, `assignToChannels()` and `removeFromChannels()`** take a `StoreListed` entity: a `ChannelAware` entity or a `ProductVariant`, which is not `ChannelAware` any more.
 - **The TypeORM subscriber data** of a variant create or update carries the `storeId` of the change, as well as the `channelId`.

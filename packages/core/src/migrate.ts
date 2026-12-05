@@ -22,6 +22,10 @@ import {
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
+import {
+    findTimestamptzColumnsDeclaredAsTimestamp,
+    withUnconvertedTimestampColumns,
+} from './migration-utils/v4_0_timestamptz';
 
 /**
  * @description
@@ -328,9 +332,11 @@ export async function generateMigration(
 }
 
 /**
- * Writes the migration files of the schema changes of `connection`: the schema migration, and on
- * a database with v3 orders the order pricing backfill and constraints after it. Returns the path
- * of the schema migration.
+ * Writes the migration files of the schema changes of `connection`. On Postgres with date columns
+ * which are still `timestamp`, the first one converts them to `timestamptz`. Then come the schema
+ * migration, and on a database with v3 orders the order pricing backfill and constraints. Returns
+ * the path of the schema migration, or of the timestamptz conversion when there are no other
+ * schema changes.
  *
  * @internal
  */
@@ -338,15 +344,23 @@ export async function writeMigrationFiles(
     connection: DataSource,
     options: MigrationOptions,
 ): Promise<string | undefined> {
-    let migrationName: string | undefined;
+    if (!options.fromEmpty) {
+        await assertNoTimestamptzColumnsDeclaredAsTimestamp(connection);
+    }
     const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
     // On a v3 database the order pricing columns are added nullable: the backfill finds the
     // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
     // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
     // See https://github.com/typeorm/typeorm/issues/4494
-    const sqlInMemory = pricingUpgrade
-        ? await withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
-        : await logSchemaChanges(connection);
+    const logChanges = () =>
+        pricingUpgrade
+            ? withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
+            : logSchemaChanges(connection);
+    // The date columns which are still `timestamp` are left out of the diff, which would drop and
+    // re-add them. The timestamptz migration converts them, keeping their values.
+    const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
+        ? { result: await logChanges(), columns: [] }
+        : await withUnconvertedTimestampColumns(connection, logChanges);
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -357,51 +371,91 @@ export async function writeMigrationFiles(
         sqlInMemory.upQueries.map(q => q.query),
     );
 
-    if (upSqls.length) {
-        if (options.name) {
-            const timestamp = new Date().getTime();
-            const filename = timestamp.toString() + '-' + options.name + '.ts';
-            const directory = options.outputDir;
-            const outputPath = (file: string) =>
-                directory ? path.join(directory, file) : path.join(process.cwd(), file);
-            const files: Array<{ file: string; content: string }> = [];
-            if (pricingUpgrade) {
-                const backfillName = `${options.name}-order-pricing-backfill`;
-                const constraintsName = `${options.name}-order-pricing-constraints`;
-                files.push(
-                    {
-                        file: `${timestamp + 1}-${backfillName}.ts`,
-                        content: getOrderPricingBackfillTemplate(backfillName, timestamp + 1, pricingUpgrade),
-                    },
-                    {
-                        file: `${timestamp + 2}-${constraintsName}.ts`,
-                        content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
-                    },
-                );
-            }
-            const fileContent = getTemplate(
-                options.name as any,
-                timestamp,
-                upSqls,
-                downSqls.reverse(),
-                translationTablesToDeduplicate,
-                files.length
-                    ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                          `// them and then set their constraints: ${files.map(f => f.file).join(', ')}.\n`
-                    : '',
-            );
-            files.unshift({ file: filename, content: fileContent });
-            for (const { file, content } of files) {
-                await fs.ensureFile(outputPath(file));
-                fs.writeFileSync(outputPath(file), content);
-                log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
-            }
-            migrationName = outputPath(filename);
-        }
-    } else {
+    if (!upSqls.length && !timestampColumns.length) {
         log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
+        return;
     }
-    return migrationName;
+    if (!options.name) {
+        return;
+    }
+    const directory = options.outputDir;
+    const outputPath = (file: string) =>
+        directory ? path.join(directory, file) : path.join(process.cwd(), file);
+    let timestamp = new Date().getTime();
+    const files: Array<{ file: string; content: string }> = [];
+    if (timestampColumns.length) {
+        const timestamptzName = `${options.name}-timestamptz`;
+        files.push({
+            file: `${timestamp}-${timestamptzName}.ts`,
+            content: getTimestamptzMigrationTemplate(timestamptzName, timestamp, timestampColumns.length),
+        });
+        timestamp++;
+    }
+    let schemaFile: string | undefined;
+    if (upSqls.length) {
+        const pricingFiles: Array<{ file: string; content: string }> = [];
+        if (pricingUpgrade) {
+            const backfillName = `${options.name}-order-pricing-backfill`;
+            const constraintsName = `${options.name}-order-pricing-constraints`;
+            pricingFiles.push(
+                {
+                    file: `${timestamp + 1}-${backfillName}.ts`,
+                    content: getOrderPricingBackfillTemplate(backfillName, timestamp + 1, pricingUpgrade),
+                },
+                {
+                    file: `${timestamp + 2}-${constraintsName}.ts`,
+                    content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
+                },
+            );
+        }
+        schemaFile = `${timestamp}-${options.name}.ts`;
+        files.push(
+            {
+                file: schemaFile,
+                content: getTemplate(
+                    options.name,
+                    timestamp,
+                    upSqls,
+                    downSqls.reverse(),
+                    translationTablesToDeduplicate,
+                    pricingFiles.length
+                        ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
+                              `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
+                        : '',
+                ),
+            },
+            ...pricingFiles,
+        );
+    }
+    for (const { file, content } of files) {
+        await fs.ensureFile(outputPath(file));
+        fs.writeFileSync(outputPath(file), content);
+        log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
+    }
+    return outputPath(schemaFile ?? files[0].file);
+}
+
+/**
+ * The generator cannot write the reverse of the timestamptz migration: `revertTimestamptzMigration()`
+ * only finds the columns which the entity metadata declares as `timestamptz`. Diffing them would
+ * drop and re-add them, so it refuses, as synchronize does.
+ */
+async function assertNoTimestamptzColumnsDeclaredAsTimestamp(connection: DataSource) {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const columns = await findTimestamptzColumnsDeclaredAsTimestamp(queryRunner);
+        if (columns.length) {
+            const { table, column } = columns[0];
+            throw new Error(
+                `${columns.length} date columns (e.g. "${table}"."${column}") are timestamptz in the database, ` +
+                    `but entityOptions.timestampColumnType is "timestamp". A generated migration would drop and ` +
+                    `re-create them, which deletes their data. With timestampColumnType still "timestamptz", run a ` +
+                    `migration whose up() calls revertTimestamptzMigration(), and then change it to "timestamp".`,
+            );
+        }
+    } finally {
+        await queryRunner.release();
+    }
 }
 
 /** What the generated migration of a v3 database needs to know for the order pricing backfill. */
@@ -845,6 +899,35 @@ ${options.join('\n')}
 
    public async down(queryRunner: QueryRunner): Promise<any> {
         // The backfill overwrites v3 values, so it can't be undone.
+   }
+
+}
+`;
+}
+
+/**
+ * The migration which converts the date columns which are still `timestamp` to `timestamptz`, before
+ * the schema migration.
+ *
+ * @internal
+ */
+export function getTimestamptzMigrationTemplate(name: string, timestamp: number, columns: number): string {
+    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// Converts the ${columns} date columns which are still \`timestamp\` to \`timestamptz\`, keeping their dates.
+// The existing values are read as wall-clock times in the timezone of this process (dates written by
+// Vendure) and of the database session (createdAt/updatedAt). If the server or the database ran in
+// another timezone, pass processTimezone or databaseTimezone. The helper checks both against the orders
+// and throws if they don't match. See previewTimestamptzMigration().
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await migrateTimestampColumnsToTimestamptz(queryRunner);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        await revertTimestamptzMigration(queryRunner);
    }
 
 }

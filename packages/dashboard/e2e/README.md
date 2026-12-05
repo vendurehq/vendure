@@ -6,11 +6,15 @@ Playwright-based end-to-end tests for the Vendure dashboard.
 
 ```bash
 # From packages/dashboard/
-CI=true VITE_TEST_PORT=5176 npx playwright test --config e2e/playwright.config.ts --reporter=list
+CI=true npx playwright test --config e2e/playwright.config.ts --reporter=list
 
 # Run a single test file
-CI=true VITE_TEST_PORT=5176 npx playwright test --config e2e/playwright.config.ts e2e/tests/components/form-inputs.spec.ts --reporter=list
+CI=true npx playwright test --config e2e/playwright.config.ts e2e/tests/components/form-inputs.spec.ts --reporter=list
 ```
+
+The ports come from the e2e slot of the checkout (see `e2e-common/e2e-slot.js`), so the e2e tests
+of several checkouts, such as git worktrees, can run at the same time. `VITE_TEST_PORT` still sets
+the Vite port, but a fixed value makes two checkouts clash.
 
 ## How it works
 

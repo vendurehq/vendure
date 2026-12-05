@@ -2440,7 +2440,6 @@ describe('Orders resolver', () => {
                 .findOne(ctx, internalOrderId, [
                     'lines',
                     'lines.productVariant',
-                    'lines.productVariant.productVariantPrices',
                     'shippingLines',
                     'surcharges',
                     'customer',
@@ -2659,6 +2658,24 @@ describe('Orders resolver', () => {
                 },
             });
 
+            // The line has no GBP price, so the change fails rather than pricing it at 0
+            const { setCurrencyCodeForOrder: withoutPrice } = await shopClient.query(
+                setCurrencyCodeForOrderDocument,
+                { currencyCode: 'GBP' as CurrencyCode },
+            );
+            expect(withoutPrice).toEqual(
+                expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
+            );
+            // The failed change writes nothing to the Order
+            const { activeOrder: unchanged } = await shopClient.query(getActiveOrderDocument);
+            expect(unchanged?.currencyCode).toBe('USD');
+            expect(
+                unchanged?.history.items.filter(i => i.type === HistoryEntryType.ORDER_CURRENCY_UPDATED),
+            ).toEqual([]);
+
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_1', prices: [{ currencyCode: CurrencyCode.GBP, price: 100000 }] }],
+            });
             const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
                 currencyCode: 'GBP' as CurrencyCode,
             });

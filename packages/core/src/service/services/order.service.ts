@@ -61,7 +61,7 @@ import {
 import {
     EntityNotFoundError,
     InternalServerError,
-    NoBuyerPriceError,
+    UnpurchasableVariantError,
     UserInputError,
 } from '../../common/error/errors';
 import {
@@ -92,6 +92,7 @@ import {
     OrderStateTransitionError,
     PaymentDeclinedError,
     PaymentFailedError,
+    VariantNotPurchasableError,
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
@@ -153,6 +154,7 @@ import {
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { OrderStateMachine } from '../helpers/order-state-machine/order-state-machine';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
+import { shareCarriedCatalogPrices } from '../helpers/price-list-resolver/carried-catalog-prices';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
@@ -163,6 +165,7 @@ import {
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
+import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
@@ -216,6 +219,12 @@ class RollbackWithResult extends Error {
  * making every concurrent write overwrite the one before it.
  */
 const READ_COMMITTED_LOCK: LockRowOptions = { requireReadCommitted: true };
+
+type AddItemsInput = Array<{
+    productVariantId: ID;
+    quantity: number;
+    customFields?: { [key: string]: any };
+}>;
 
 /**
  * @description
@@ -368,6 +377,20 @@ export class OrderService implements OnApplicationBootstrap {
         orderId: ID,
         relations?: RelationPaths<Order>,
     ): Promise<Order | undefined> {
+        return this.findOneWithPricedLines(ctx, orderId, relations);
+    }
+
+    /**
+     * As `findOne()`. With `pricedOrder`, an object of the same Order whose line variants were
+     * priced earlier in the request, the variants of the Order read again keep those prices rather
+     * than resolving them again.
+     */
+    private async findOneWithPricedLines(
+        ctx: RequestContext,
+        orderId: ID,
+        relations?: RelationPaths<Order>,
+        pricedOrder?: Order,
+    ): Promise<Order | undefined> {
         const qb = this.connection.getRepository(ctx, Order).createQueryBuilder('order');
         const effectiveRelations = relations ?? [
             'channels',
@@ -439,6 +462,19 @@ export class OrderService implements OnApplicationBootstrap {
             }
 
             if (wantsLineVariant) {
+                if (pricedOrder) {
+                    const priced = new Map(
+                        (pricedOrder.lines ?? [])
+                            .filter(line => line.productVariant)
+                            .map(line => [String(line.productVariantId), line.productVariant]),
+                    );
+                    for (const line of order.lines) {
+                        const pricedVariant = priced.get(String(line.productVariantId));
+                        if (pricedVariant) {
+                            shareCarriedCatalogPrices(pricedVariant, line.productVariant);
+                        }
+                    }
+                }
                 await this.productVariantService.preloadChannelPrices(
                     ctx,
                     order.lines.map(line => line.productVariant),
@@ -759,6 +795,22 @@ export class OrderService implements OnApplicationBootstrap {
         const newCurrencyCtx = ctx.copy();
         (newCurrencyCtx as any)._currencyCode = currencyCode;
 
+        // A line with no price in the new currency cannot keep its price in the old one, so the
+        // change fails before anything is written
+        const unpurchasable = await this.findUnpurchasableLine(
+            newCurrencyCtx,
+            order,
+            this.linesToPrice(order),
+        );
+        if (unpurchasable) {
+            return this.toNotPurchasableResult(ctx, unpurchasable);
+        }
+        // repriceOrder() sets the new currency code
+        const updatedOrder = await this.repriceOrder(newCurrencyCtx, order, {
+            reason: 'cart',
+            changedLines: order.lines,
+            relations,
+        });
         await this.historyService.createHistoryEntryForOrder({
             ctx,
             orderId: order.id,
@@ -767,14 +819,6 @@ export class OrderService implements OnApplicationBootstrap {
                 previousCurrency: previousCurrencyCode,
                 newCurrency: currencyCode,
             },
-        });
-
-        // repriceOrder() sets the new currency code. It must see the change, so that a line
-        // with no price in the new currency does not keep its price in the old currency.
-        const updatedOrder = await this.repriceOrder(newCurrencyCtx, order, {
-            reason: 'cart',
-            changedLines: order.lines,
-            relations,
         });
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
@@ -817,16 +861,15 @@ export class OrderService implements OnApplicationBootstrap {
      * Since this method can return multiple error results, it is recommended to check the `errorResults`
      * array to determine if any errors occurred.
      *
+     * An item that cannot be bought, for example because it has no price for the buyer, gives a
+     * `VariantNotPurchasableError` in `errorResults`, and the other items are added.
+     *
      * @since 3.1.0
      */
     async addItemsToOrder(
         ctx: RequestContext,
         orderId: ID,
-        items: Array<{
-            productVariantId: ID;
-            quantity: number;
-            customFields?: { [key: string]: any };
-        }>,
+        items: AddItemsInput,
         relations?: RelationPaths<Order>,
     ): Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }> {
         const order = await this.getOrderOrThrow(ctx, orderId);
@@ -850,21 +893,33 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(validationError);
                 continue;
             }
-            const variant = await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
-                relations: ['product'],
-                where: {
-                    deletedAt: IsNull(),
-                },
-                loadEagerRelations: false,
-                channelId: ctx.storeId,
-            });
+            const variant = await this.findVariantToAdd(ctx, productVariantId);
+            if (!variant) {
+                // To a shopper, a variant that the Shop API does not return is unavailable
+                if (ctx.apiType !== 'shop') {
+                    throw new EntityNotFoundError('ProductVariant', productVariantId);
+                }
+                errorResults.push(
+                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),
+                );
+                continue;
+            }
+            // Priced first, so that the checks below and a new line read the price it carries. A line
+            // already in the Order has priced its variant when the Order was loaded.
+            if (existingOrderLine?.productVariant) {
+                shareCarriedCatalogPrices(existingOrderLine.productVariant, variant);
+            }
+            await this.productVariantService.preloadChannelPrices(ctx, [variant]);
             // The variant and its Product must be available in the active Channel
             const [variantEnabled, productEnabled] = await Promise.all([
                 this.channelEnabledChecker.isEnabled(ctx, ProductVariant, variant),
                 this.channelEnabledChecker.isEnabled(ctx, Product, variant.product),
             ]);
             if (!variantEnabled || !productEnabled) {
-                throw new EntityNotFoundError('ProductVariant', productVariantId);
+                errorResults.push(
+                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_LISTED' }),
+                );
+                continue;
             }
             const existingQuantityInOtherLines = summate(
                 order.lines.filter(
@@ -888,6 +943,16 @@ export class OrderService implements OnApplicationBootstrap {
                 );
                 continue;
             }
+            // A line already in the Order keeps its price, so only a new line needs a buyer price
+            const unpurchasable = existingOrderLine
+                ? undefined
+                : await this.findUnpurchasableLine(ctx, order, [
+                      { variant, quantity: correctedQuantity, customFields },
+                  ]);
+            if (unpurchasable) {
+                errorResults.push(this.toNotPurchasableResult(ctx, unpurchasable));
+                continue;
+            }
             const { orderInterceptors } = this.configService.orderOptions;
             for (const interceptor of orderInterceptors) {
                 if (interceptor.willAddItemToOrder) {
@@ -907,6 +972,7 @@ export class OrderService implements OnApplicationBootstrap {
                 order,
                 productVariantId,
                 customFields,
+                variant,
             );
             if (correctedQuantity < quantity) {
                 const newQuantity = (existingOrderLine ? existingOrderLine?.quantity : 0) + correctedQuantity;
@@ -942,6 +1008,119 @@ export class OrderService implements OnApplicationBootstrap {
             order: updatedOrder,
             errorResults,
         };
+    }
+
+    /**
+     * The variant to add to an Order, with its Product and TaxCategory, or undefined if it is deleted
+     * or not in the Store of the context.
+     */
+    private async findVariantToAdd(ctx: RequestContext, productVariantId: ID) {
+        try {
+            return await this.connection.getEntityOrThrow(ctx, ProductVariant, productVariantId, {
+                relations: ['product', 'taxCategory'],
+                where: {
+                    deletedAt: IsNull(),
+                },
+                loadEagerRelations: false,
+                channelId: ctx.storeId,
+            });
+        } catch (e: unknown) {
+            if (e instanceof EntityNotFoundError) return undefined;
+            throw e;
+        }
+    }
+
+    /**
+     * The first of the given lines that cannot be bought because the
+     * ProductVariantBuyerPriceStrategy gives no price for the buyer of the Order, as
+     * `calculateBuyerPriceForOrder()` does when the Order is priced. It runs before anything is
+     * written, so that a rejected item creates no OrderLine, runs no interceptor and publishes no
+     * event. Each variant must have its TaxCategory.
+     */
+    private async findUnpurchasableLine(
+        ctx: RequestContext,
+        order: Order,
+        lines: Array<{ variant: ProductVariant; quantity: number; customFields?: { [key: string]: any } }>,
+    ): Promise<UnpurchasableVariantError | undefined> {
+        for (const { variant, quantity, customFields } of lines) {
+            const pricedVariant = await this.productVariantService.applyChannelPriceAndTax(
+                variant,
+                ctx,
+                order,
+            );
+            try {
+                await this.productVariantService.calculateBuyerPriceForOrder(ctx, pricedVariant, order, {
+                    quantity,
+                    orderLineCustomFields: customFields ?? {},
+                });
+            } catch (e: unknown) {
+                if (e instanceof UnpurchasableVariantError) return e;
+                throw e;
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * The first line of a modification that cannot be bought. A variant that cannot be found is left
+     * to the OrderModifier, which reports it.
+     */
+    private async findUnpurchasableModification(
+        ctx: RequestContext,
+        input: ModifyOrderInput,
+        order: Order,
+    ): Promise<UnpurchasableVariantError | undefined> {
+        const newLines = [];
+        for (const item of input.addItems ?? []) {
+            const variant = await this.findVariantToAdd(ctx, item.productVariantId);
+            if (variant) {
+                newLines.push({ variant, quantity: item.quantity, customFields: (item as any).customFields });
+            }
+        }
+        const currencyChanged = ctx.currencyCode !== order.currencyCode;
+        return this.findUnpurchasableLine(ctx, order, [
+            ...newLines,
+            ...(currencyChanged ? this.linesToPrice(order) : []),
+        ]);
+    }
+
+    /**
+     * Whether the variant is missing or not listed in the Channel. The Shop API reason of an
+     * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
+     */
+    private async isNotListed(ctx: RequestContext, productVariantId: ID): Promise<boolean> {
+        const variant = await this.findVariantToAdd(ctx, productVariantId);
+        if (!variant) {
+            return true;
+        }
+        const status = await this.productVariantService.getPurchasableStatus(ctx, variant);
+        return status.reason === 'NOT_LISTED';
+    }
+
+    /**
+     * The lines of the Order that are priced again when its currency changes.
+     */
+    private linesToPrice(order: Order) {
+        return order.lines
+            .filter(line => line.quantity > 0)
+            .map(line => ({
+                variant: line.productVariant,
+                quantity: line.quantity,
+                customFields: line.customFields,
+            }));
+    }
+
+    /**
+     * The ErrorResult for a variant that cannot be bought, with the reason of the API of the context.
+     */
+    private toNotPurchasableResult(
+        ctx: RequestContext,
+        error: Pick<UnpurchasableVariantError, 'productVariantId' | 'reason'>,
+    ): VariantNotPurchasableError {
+        return new VariantNotPurchasableError({
+            productVariantId: String(error.productVariantId),
+            reason: toApiNotPurchasableReason(ctx, error.reason),
+        });
     }
 
     /**
@@ -1578,6 +1757,12 @@ export class OrderService implements OnApplicationBootstrap {
         const order = await this.getOrderOrThrow(ctx, input.orderId);
         // The modifier writes the new prices to this Order
         const { total: previousTotal, totalWithTax: previousTotalWithTax } = order;
+        // A new line that cannot be bought fails the modification before anything is written, as
+        // does any line when the modification changes the currency of the Order
+        const unpurchasable = await this.findUnpurchasableModification(ctx, input, order);
+        if (unpurchasable) {
+            return this.toNotPurchasableResult(ctx, unpurchasable);
+        }
         const result = await this.orderModifier.modifyOrder(ctx, input, order);
 
         if (isGraphQlErrorResult(result)) {
@@ -2667,16 +2852,17 @@ export class OrderService implements OnApplicationBootstrap {
                 if (order && linesToInsert) {
                     const orderId = order.id;
                     for (const line of linesToInsert) {
-                        try {
-                            // Nested savepoint, so that a line which is not added leaves nothing behind
-                            const result = await this.connection.withTransaction(txCtx, innerCtx =>
-                                this.addItemsToOrder(innerCtx, orderId, [line]),
-                            );
-                            order = result.order;
-                        } catch (e: unknown) {
-                            // A guest line that has no price for the Customer is not merged
-                            if (!(e instanceof NoBuyerPriceError)) throw e;
+                        // A guest line that has no price for the Customer, or none in the currency
+                        // of the Order, is not merged. A variant that is no longer listed fails the
+                        // merge, which then keeps the Customer's Order as it was.
+                        const result = await this.addItemsToOrder(txCtx, orderId, [line]);
+                        const notPurchasable = result.errorResults.some(
+                            e => e instanceof VariantNotPurchasableError,
+                        );
+                        if (notPurchasable && (await this.isNotListed(txCtx, line.productVariantId))) {
+                            throw new EntityNotFoundError('ProductVariant', line.productVariantId);
                         }
+                        order = result.order;
                     }
                 }
                 if (order && linesToModify) {
@@ -3022,7 +3208,7 @@ export class OrderService implements OnApplicationBootstrap {
         await this.savePricedOrder(ctx, order, shippingLineIdsPre, activePromotionsPre);
         await this.applyAfterPricing(ctx, order, priced, run);
 
-        return assertFound(this.findOne(ctx, order.id, relations));
+        return assertFound(this.findOneWithPricedLines(ctx, order.id, relations, order));
     }
 
     /**

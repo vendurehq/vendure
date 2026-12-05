@@ -101,7 +101,6 @@ export function entityIdMigrationSuite(
         { table: 'entity_id_test_item', column: 'productVariantId', nullable: false },
         { table: 'entity_id_test_item', column: 'otherVariantId', nullable: true },
         { table: 'order', column: 'taxZoneId', nullable: true },
-        { table: 'product_variant_price', column: 'channelId', nullable: true },
     ];
     let rawConnection: DataSource;
     let queryRunner: QueryRunner;
@@ -111,8 +110,6 @@ export function entityIdMigrationSuite(
     let validOrderId: string | number;
     let validTaxZoneId: string | number;
     let orphanedOrderId: string | number;
-    let orphanedPriceId: string | number;
-    let priceCount: number;
     let searchIndexCount: number;
     let testItems: EntityIdTestItem[];
 
@@ -227,11 +224,6 @@ export function entityIdMigrationSuite(
             }
             [validOrderId, orphanedOrderId] = orderIds;
             validTaxZoneId = await orderTaxZoneId(validOrderId);
-            const prices: Array<{ id: string | number }> = await queryRunner.query(
-                `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc(table('product_variant_price'))}`,
-            );
-            orphanedPriceId = prices[0].id;
-            priceCount = prices.length;
             searchIndexCount = await count('search_index_item');
             // Two rows with the same `code`: dropping `productVariantId` from the primary key without
             // dropping the column would make them duplicates.
@@ -245,7 +237,6 @@ export function entityIdMigrationSuite(
             // Roll the schema back to v3.x for the columns this change touches.
             await withSqliteForeignKeysOff(async () => {
                 await dropForeignKeyAndIndex('order', 'taxZoneId');
-                await dropForeignKeyAndIndex('product_variant_price', 'channelId');
             });
             if (typesChange) {
                 for (const { table: t, column, nullable } of columnsToConvert) {
@@ -256,9 +247,6 @@ export function entityIdMigrationSuite(
             // Rows referring to deleted rows, which v3 allowed.
             await queryRunner.query(
                 `UPDATE ${esc(table('order'))} SET ${esc('taxZoneId')} = '${options.missingId}' WHERE ${esc('id')} = '${orphanedOrderId}'`,
-            );
-            await queryRunner.query(
-                `UPDATE ${esc(table('product_variant_price'))} SET ${esc('channelId')} = '${options.missingId}' WHERE ${esc('id')} = '${orphanedPriceId}'`,
             );
         }, TEST_SETUP_TIMEOUT_MS);
 
@@ -277,7 +265,6 @@ export function entityIdMigrationSuite(
                     `FOREIGN KEY \\(${escapeRegExp(esc(column))}\\) REFERENCES ${escapeRegExp(esc(table(references)))}`,
                 );
             expect(sql).toMatch(foreignKey('taxZoneId', 'zone'));
-            expect(sql).toMatch(foreignKey('channelId', 'channel'));
             // The search index keeps varchar ids, so it is not part of the migration
             expect(sql).not.toContain('search_index_item');
             if (isUuid && rawConnection.options.type === 'postgres') {
@@ -305,15 +292,12 @@ export function entityIdMigrationSuite(
         it('prepareEntityIdForeignKeys() converts the columns and removes references to deleted rows', async () => {
             const result = await prepareEntityIdForeignKeys(queryRunner);
             expect(result.clearedOrderTaxZones).toBe(1);
-            expect(result.deletedProductVariantPrices).toBe(1);
             expect(result.convertedColumns.sort()).toEqual(
                 typesChange ? columnsToConvert.map(c => `${table(c.table)}.${c.column}`).sort() : [],
             );
 
             expect(await orderTaxZoneId(orphanedOrderId)).toBeNull();
             expect(String(await orderTaxZoneId(validOrderId))).toBe(String(validTaxZoneId));
-            expect(await count('product_variant_price')).toBe(priceCount - 1);
-            expect(await count('product_variant_price', `${esc('channelId')} IS NULL`)).toBe(0);
             expect(await loadTestItems()).toEqual(testItems);
             await expect(assertEntityIdColumnsMigrated(queryRunner)).resolves.toBeUndefined();
         });
@@ -327,7 +311,6 @@ export function entityIdMigrationSuite(
             });
             const after = await rawConnection.driver.createSchemaBuilder().log();
             expect(after.upQueries.map(q => q.query)).toEqual([]);
-            expect(await count('product_variant_price')).toBe(priceCount - 1);
             expect(await count('search_index_item')).toBe(searchIndexCount);
             expect(await loadTestItems()).toEqual(testItems);
         });
@@ -340,21 +323,11 @@ export function entityIdMigrationSuite(
             expect(await orderTaxZoneId(validOrderId)).toBeNull();
         });
 
-        // #2318 — the new foreign key rejects a price of a Channel which does not exist
-        it('rejects a price of a Channel which does not exist', async () => {
-            await expect(
-                queryRunner.query(
-                    `UPDATE ${esc(table('product_variant_price'))} SET ${esc('channelId')} = '${options.missingId}'`,
-                ),
-            ).rejects.toThrow(/foreign key constraint/i);
-        });
-
         // #2318 — the helper can be run again
         it('is a no-op when run again', async () => {
             await expect(prepareEntityIdForeignKeys(queryRunner)).resolves.toEqual({
                 convertedColumns: [],
                 clearedOrderTaxZones: 0,
-                deletedProductVariantPrices: 0,
             });
         });
     });

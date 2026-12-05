@@ -10,6 +10,7 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
+import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { checkChannelTaxCountry } from '../helpers/store-readiness/channel-tax-country.check';
 import { checkDefaultZones } from '../helpers/store-readiness/default-zones.check';
@@ -83,6 +84,7 @@ export class StoreReadinessService {
         private readonly requestContextService: RequestContextService,
         private readonly roleService: RoleService,
         private readonly passwordCipher: PasswordCipher,
+        private readonly priceListResolver: PriceListResolver,
     ) {}
 
     /**
@@ -146,7 +148,7 @@ export class StoreReadinessService {
                 shippingZones,
             };
             await run('default-zones', () => Promise.resolve(checkDefaultZones(input)), channel);
-            await run('prices', () => checkPrices(input, this.connection), channel);
+            await run('prices', () => checkPrices(input, this.connection, this.priceListResolver), channel);
             await run('channel-tax-country', () => checkChannelTaxCountry(input, this.connection), channel);
             await run(
                 'tax-rates',

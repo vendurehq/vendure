@@ -2764,6 +2764,7 @@ type PriceRange {
     Asset: '/reference/graphql-api/shop/object-types#asset',
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
@@ -2783,9 +2784,19 @@ type PriceRange {
   name: String!
   featuredAsset: Asset
   assets: [Asset!]!
-  price: Money!
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  """
+  price: Money
   currencyCode: CurrencyCode!
-  priceWithTax: Money!
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable.
+  """
+  priceWithTax: Money
+  """Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0"""
+  purchasable: PurchasableStatus!
   stockLevel: String!
   taxRateApplied: TaxRate!
   taxCategory: TaxCategory!
@@ -3013,6 +3024,26 @@ type PriceRange {
   description: String
   translations: [ShippingMethodTranslation!]!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="purchasablestatus"></a>
+
+## PurchasableStatus
+
+<GraphQLDoc
+  type="type"
+  typeName="PurchasableStatus"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
+  }}
+>
+{`"""Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0"""
+type PurchasableStatus {
+  isPurchasable: Boolean!
+  """The reason the ProductVariant cannot be bought, or null when it can"""
+  reason: NotPurchasableReason
 }`}
 </GraphQLDoc>
 
@@ -4169,10 +4200,11 @@ type UpdateMultipleOrderItemsResult {
     NegativeQuantityError: '/reference/graphql-api/shop/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/shop/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/shop/object-types#variantnotpurchasableerror',
   }}
 >
 {`"""Union type of all possible errors that can occur when adding or removing items from an Order."""
-union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="updateorderitemsresult"></a>
@@ -4189,9 +4221,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
     NegativeQuantityError: '/reference/graphql-api/shop/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/shop/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/shop/object-types#variantnotpurchasableerror',
   }}
 >
-{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="upload"></a>
@@ -4233,6 +4266,33 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   lastLogin: DateTime
   authenticationMethods: [AuthenticationMethod!]!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="variantnotpurchasableerror"></a>
+
+## VariantNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="VariantNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+    ID: '/reference/graphql-api/shop/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
+  }}
+>
+{`"""
+Returned when a ProductVariant cannot be bought, for example because it has no price. The \`reason\`
+says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+the Order's currency changes. Since 4.0.0
+"""
+type VariantNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
 }`}
 </GraphQLDoc>
 

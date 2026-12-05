@@ -933,6 +933,84 @@ class PaymentStateTransitionEvent extends VendureEvent {
 
 
 </div>
+## PriceListEntryEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-entry-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever entries of a [PriceList](/reference/typescript-api/entities/price-list#pricelist) are created, updated (`upserted`)
+or deleted, once per call, with all of the entries.
+
+It extends [VendureEvent](/reference/typescript-api/events/vendure-event#vendureevent) rather than [VendureEntityEvent](/reference/typescript-api/events/vendure-entity-event#vendureentityevent), because one call writes
+many entries, and a list may have thousands: one event per call carries them all, where an
+entity event would carry one entity.
+
+```ts title="Signature"
+class PriceListEntryEvent extends VendureEvent {
+    constructor(ctx: RequestContext, priceList: PriceList, entries: PriceListEntry[], type: 'upserted' | 'deleted')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## PriceListEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [PriceList](/reference/typescript-api/entities/price-list#pricelist) is created, updated or deleted through the
+PriceListService. It is not fired for the base lists which Vendure creates with a Store.
+
+```ts title="Signature"
+class PriceListEvent extends VendureEntityEvent<PriceList, PriceListInputTypes> {
+    constructor(ctx: RequestContext, entity: PriceList, type: 'created' | 'updated' | 'deleted', input?: PriceListInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`PriceList`](/reference/typescript-api/entities/price-list#pricelist)`, PriceListInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## PriceListValidityEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-validity-event.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the validity of [PriceList](/reference/typescript-api/entities/price-list#pricelist)s has started or ended since the last
+run of the [priceListValidityTask](/reference/typescript-api/scheduled-tasks/price-list-validity-task#pricelistvaliditytask). Nothing is written to a list when its validity starts
+or ends, so no [PriceListEvent](/reference/typescript-api/events/event-types#pricelistevent) is fired for it. Subscribe to this event to update anything
+which stores prices, such as a search index.
+
+Each list carries its owner, its `currencyCode` and its `markets`. An empty `markets` array means
+every Market of the currency within the owner's reach. A list whose validity both started and
+ended since the last run is in both arrays. Disabled lists are left out.
+
+Delivery is at least once, so the same change may be reported again.
+
+The task, and so this event, needs a scheduler strategy, such as that of the
+[DefaultSchedulerPlugin](/reference/typescript-api/scheduled-tasks/default-scheduler-plugin#defaultschedulerplugin). The default strategy runs no tasks.
+
+```ts title="Signature"
+class PriceListValidityEvent extends VendureEvent {
+    constructor(ctx: RequestContext, started: PriceList[], ended: PriceList[])
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## ProductEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/product-event.ts" sourceLine="18" packageName="@vendure/core" />
@@ -1054,29 +1132,6 @@ class ProductVariantEvent extends VendureEntityEvent<ProductVariant[], ProductVa
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`ProductVariant`](/reference/typescript-api/entities/product-variant#productvariant)`[], ProductVariantInputTypes>`
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
-## ProductVariantPriceEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-variant-price-event.ts" sourceLine="17" packageName="@vendure/core" since="2.2.0" />
-
-This event is fired whenever a [ProductVariantPrice](/reference/typescript-api/entities/product-variant-price#productvariantprice) is added, updated or deleted.
-
-```ts title="Signature"
-class ProductVariantPriceEvent extends VendureEntityEvent<
-    ProductVariantPrice[],
-    ProductVariantInputTypes
-> {
-    constructor(ctx: RequestContext, entity: ProductVariantPrice[], type: 'created' | 'updated' | 'deleted', input?: ProductVariantInputTypes)
-}
-```
-* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<     `[`ProductVariantPrice`](/reference/typescript-api/entities/product-variant-price#productvariantprice)`[],     ProductVariantInputTypes >`
 
 
 

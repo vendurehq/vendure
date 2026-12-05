@@ -1,0 +1,364 @@
+import { Injectable } from '@nestjs/common';
+import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+import { DataSource, EntityMetadata } from 'typeorm';
+
+import { RequestContext } from '../../../api/common/request-context';
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { BuyerTargetKey } from '../../../config/catalog/buyer-target-strategy';
+import { escapeTablePath } from '../../../connection/escape-table-path';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Product } from '../../../entity/product/product.entity';
+
+import {
+    buildPriceListResolutionSql,
+    PriceListResolverDialect,
+    PriceListResolverNames,
+    PriceListResolverTable,
+} from './price-list-resolver-sql';
+
+/**
+ * @description
+ * Where a price is resolved: the Store whose shop makes the offer, the Market of the request, and
+ * the currency.
+ *
+ * @internal
+ */
+export interface PriceListResolutionScope {
+    storeId: ID;
+    marketId: ID;
+    currencyCode: CurrencyCode;
+    /** The time at which validity is evaluated. Defaults to now. */
+    now?: Date;
+}
+
+/**
+ * @description
+ * The winning price of an offer, and the list it comes from.
+ *
+ * @internal
+ */
+export interface PriceListResolvedPrice {
+    /** The price in minor units, at the line's quantity. */
+    price: number;
+    /** The winning list's setting. `null` means the Market's setting applies. */
+    pricesIncludeTax: boolean | null;
+    priceListId: ID;
+    priceListCode: string;
+}
+
+/**
+ * @internal
+ */
+export interface PriceListBuyerPriceItem {
+    productVariantId: ID;
+    quantity: number;
+}
+
+/**
+ * @description
+ * The most (variant, quantity) pairs that one query resolves. Each binds two parameters, well
+ * below the lowest limit of the supported engines (32,766 in SQLite, 65,535 in Postgres).
+ *
+ * @internal
+ */
+export const PRICE_LIST_RESOLUTION_CHUNK = 5000;
+
+/**
+ * @description
+ * The most distinct quantities that one query resolves. Each adds a branch to the query, so an
+ * order with many lines of different quantities is resolved in several queries rather than in one
+ * that exhausts the database's memory for query plans.
+ *
+ * @internal
+ */
+export const PRICE_LIST_RESOLUTION_QUANTITIES = 20;
+
+interface ResolutionRow {
+    qty: number | string;
+    variant_id: ID;
+    price: number | string;
+    list_id: ID;
+    list_code: string;
+    prices_include_tax: boolean | number | null;
+}
+
+/**
+ * @description
+ * Resolves the prices of the shop's offers from the {@link PriceList}s, by RFC 6.7 rules 1 to 6,
+ * in one set-based query per call:
+ *
+ * 1. The Store's lists apply, and on a global product also the global lists, as its base.
+ * 2. Within a list, the entry with the highest `minQuantity` at or below the quantity applies. A
+ *    list without one applies its `percentageAdjustment`, if it has one.
+ * 3. A percentage applies to the base price at the same quantity, rounded half up. With no base
+ *    price, it doesn't apply.
+ * 4. The highest priority wins, even above the base.
+ * 5. On equal priority, the lowest price wins, and on an equal price the list created first.
+ * 6. On a global product, the global lists are the base: rules 2, 4 and 5 among them pick the
+ *    global price, which counts as the base at priority 0. The Store's base entry replaces it.
+ *
+ * A price derived by a percentage keeps the tax basis (`pricesIncludeTax`) of the base price it is
+ * derived from, since its amount comes from that price. A fixed entry has its own list's basis.
+ *
+ * Validity is evaluated in the query, from `validFrom` (included) to `validUntil` (excluded), so a
+ * list's start or end needs no re-pricing for reads. Seller offers are not resolved yet; the offer
+ * is always the shop's.
+ *
+ * A call resolves at most {@link PRICE_LIST_RESOLUTION_CHUNK} (variant, quantity) pairs and
+ * {@link PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities per query, and runs one query per
+ * chunk beyond that, so that no engine's limit on bound parameters is reached.
+ *
+ * The {@link ProductPriceApplicator} resolves catalog prices through it, and the
+ * {@link DefaultProductVariantBuyerPriceStrategy} buyer prices. It is internal: those two are the
+ * public surface, since the query's shape changes with Seller offers.
+ *
+ * @internal
+ */
+@Injectable()
+export class PriceListResolver {
+    private names: PriceListResolverNames | undefined;
+
+    constructor(private connection: TransactionalConnection) {}
+
+    /**
+     * @description
+     * The catalog prices of the variants: public lists only, at quantity 1. A variant with no
+     * price is missing from the map.
+     */
+    async resolveCatalogPrices(
+        ctx: RequestContext,
+        variantIds: ID[],
+        scope: PriceListResolutionScope,
+    ): Promise<Map<string, PriceListResolvedPrice>> {
+        const results = await this.resolve(
+            ctx,
+            variantIds.map(id => ({ productVariantId: id, quantity: 1 })),
+            scope,
+            [],
+        );
+        const prices = new Map<string, PriceListResolvedPrice>();
+        for (const id of variantIds) {
+            const price = results.get(resultKey(id, 1));
+            if (price) {
+                prices.set(String(id), price);
+            }
+        }
+        return prices;
+    }
+
+    /**
+     * @description
+     * The buyer prices of the items, each at its quantity: public lists and the lists of the
+     * target keys. Returns one result per item, in order, `undefined` for an item with no price.
+     */
+    async resolveBuyerPrices(
+        ctx: RequestContext,
+        items: PriceListBuyerPriceItem[],
+        scope: PriceListResolutionScope & { targetKeys: BuyerTargetKey[] },
+    ): Promise<Array<PriceListResolvedPrice | undefined>> {
+        const results = await this.resolve(ctx, items, scope, scope.targetKeys);
+        return items.map(item => results.get(resultKey(item.productVariantId, item.quantity)));
+    }
+
+    private async resolve(
+        ctx: RequestContext,
+        items: PriceListBuyerPriceItem[],
+        scope: PriceListResolutionScope,
+        targetKeys: BuyerTargetKey[],
+    ): Promise<Map<string, PriceListResolvedPrice>> {
+        const pairs = Array.from(
+            new Map(items.map(item => [resultKey(item.productVariantId, item.quantity), item])).values(),
+        );
+        const results = new Map<string, PriceListResolvedPrice>();
+        for (const chunk of chunkPairs(pairs)) {
+            for (const [key, price] of await this.resolveChunk(ctx, chunk, scope, targetKeys)) {
+                results.set(key, price);
+            }
+        }
+        return results;
+    }
+
+    private async resolveChunk(
+        ctx: RequestContext,
+        items: PriceListBuyerPriceItem[],
+        scope: PriceListResolutionScope,
+        targetKeys: BuyerTargetKey[],
+    ): Promise<Map<string, PriceListResolvedPrice>> {
+        const byQuantity = new Map<number, Set<string>>();
+        for (const { productVariantId, quantity } of items) {
+            const ids = byQuantity.get(quantity) ?? new Set<string>();
+            ids.add(String(productVariantId));
+            byQuantity.set(quantity, ids);
+        }
+        const quantities = Array.from(byQuantity.keys()).sort((a, b) => a - b);
+        const targets = dedupeTargets([{ type: PUBLIC_BUYER_TARGET_TYPE, targetId: '' }, ...targetKeys]);
+        const dataSource = this.connection.rawConnection;
+        const sql = buildPriceListResolutionSql({
+            dialect: dialectOf(dataSource),
+            names: this.getNames(dataSource),
+            quantities,
+            targetCount: targets.length,
+        });
+        const parameters: Record<string, unknown> = {
+            storeId: scope.storeId,
+            marketId: scope.marketId,
+            currencyCode: scope.currencyCode,
+            now: scope.now ?? new Date(),
+            yes: true,
+            no: false,
+            fixed: PriceListEntryType.FIXED_PRICE,
+            percentage: PriceListEntryType.PERCENTAGE_DISCOUNT,
+        };
+        // Repeated on the entries, so that the planner reads them by variant, not by list.
+        parameters.allVariantIds = Array.from(new Set(items.map(item => String(item.productVariantId))));
+        quantities.forEach(
+            (qty, i) => (parameters[`variantIds${i}`] = Array.from(byQuantity.get(qty) ?? [])),
+        );
+        targets.forEach((target, n) => {
+            parameters[`targetType${n}`] = target.type;
+            parameters[`targetId${n}`] = target.targetId;
+        });
+        const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+        const rows: ResolutionRow[] = await this.connection
+            .getRepository(ctx, PriceList)
+            .query(query, queryParameters);
+        return new Map(
+            rows.map(row => [
+                resultKey(row.variant_id, Number(row.qty)),
+                {
+                    price: Number(row.price),
+                    pricesIncludeTax: row.prices_include_tax == null ? null : Boolean(row.prices_include_tax),
+                    priceListId: row.list_id,
+                    priceListCode: row.list_code,
+                },
+            ]),
+        );
+    }
+
+    private getNames(dataSource: DataSource): PriceListResolverNames {
+        if (!this.names) {
+            const metadata: Record<Exclude<PriceListResolverTable, 'priceListMarket'>, EntityMetadata> = {
+                priceList: dataSource.getMetadata(PriceList),
+                priceListTarget: dataSource.getMetadata(PriceListTarget),
+                priceListEntry: dataSource.getMetadata(PriceListEntry),
+                productVariant: dataSource.getMetadata(ProductVariant),
+                product: dataSource.getMetadata(Product),
+            };
+            const markets = metadata.priceList.findRelationWithPropertyPath('markets');
+            const junction = markets?.junctionEntityMetadata;
+            if (!junction) {
+                throw new Error('PriceList.markets has no junction table');
+            }
+            const escape = (name: string) => dataSource.driver.escape(name);
+            const junctionColumns: Record<string, string> = {
+                priceListId: junction.ownerColumns[0].databaseName,
+                marketId: junction.inverseColumns[0].databaseName,
+            };
+            this.names = {
+                table: table =>
+                    escapeTablePath(
+                        dataSource.driver,
+                        table === 'priceListMarket' ? junction.tablePath : metadata[table].tablePath,
+                    ),
+                column: (table, column) => {
+                    if (table === 'priceListMarket') {
+                        return escape(junctionColumns[column]);
+                    }
+                    const found = metadata[table].findColumnWithPropertyPath(column);
+                    if (!found) {
+                        throw new Error(`${metadata[table].name} has no column ${column}`);
+                    }
+                    return escape(found.databaseName);
+                },
+            };
+        }
+        return this.names;
+    }
+}
+
+/**
+ * Splits the pairs into chunks of at most {@link PRICE_LIST_RESOLUTION_CHUNK} pairs and
+ * {@link PRICE_LIST_RESOLUTION_QUANTITIES} distinct quantities, keeping the pairs of a quantity
+ * together where they fit.
+ *
+ * @internal
+ */
+export function chunkPairs(pairs: PriceListBuyerPriceItem[]): PriceListBuyerPriceItem[][] {
+    const byQuantity = new Map<number, PriceListBuyerPriceItem[]>();
+    for (const pair of pairs) {
+        const group = byQuantity.get(pair.quantity);
+        if (group) {
+            group.push(pair);
+        } else {
+            byQuantity.set(pair.quantity, [pair]);
+        }
+    }
+    const chunks: PriceListBuyerPriceItem[][] = [];
+    let current: PriceListBuyerPriceItem[] = [];
+    let quantities = 0;
+    for (const group of byQuantity.values()) {
+        if (quantities === PRICE_LIST_RESOLUTION_QUANTITIES) {
+            chunks.push(current);
+            current = [];
+            quantities = 0;
+        }
+        quantities++;
+        for (const pair of group) {
+            if (current.length === PRICE_LIST_RESOLUTION_CHUNK) {
+                chunks.push(current);
+                current = [];
+                quantities = 1;
+            }
+            current.push(pair);
+        }
+    }
+    if (current.length) {
+        chunks.push(current);
+    }
+    return chunks;
+}
+
+function resultKey(variantId: ID, quantity: number): string {
+    return `${String(variantId)}:${quantity}`;
+}
+
+function dedupeTargets(targets: BuyerTargetKey[]): BuyerTargetKey[] {
+    const seen = new Set<string>();
+    return targets.filter(target => {
+        const key = `${target.type}\u0000${target.targetId}`;
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
+}
+
+function dialectOf(dataSource: DataSource): PriceListResolverDialect {
+    switch (dataSource.options.type) {
+        case 'postgres':
+        case 'cockroachdb':
+            return 'postgres';
+        case 'mysql':
+        case 'mariadb':
+        case 'aurora-mysql':
+            return 'mysql';
+        case 'sqljs':
+        case 'better-sqlite3':
+        case 'capacitor':
+        case 'cordova':
+        case 'expo':
+        case 'nativescript':
+        case 'react-native':
+            return 'sqlite';
+        default:
+            throw new Error(
+                `The price-list resolver does not support the database type ${dataSource.options.type}`,
+            );
+    }
+}

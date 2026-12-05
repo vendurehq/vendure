@@ -109,9 +109,12 @@ describe('ChannelService cache', () => {
             bulkDelete: () => Promise.resolve(),
             getRepository: () => ({
                 // ChannelService.delete() also deletes the Channel's Store, Market and SalesChannel,
-                // after checking that the Store owns no entities
+                // after checking that the Store owns no entities, and removes its Market from lists
                 manager: {
-                    getRepository: () => ({ delete: () => Promise.resolve() }),
+                    getRepository: () => ({
+                        delete: () => Promise.resolve(),
+                        find: () => Promise.resolve([]),
+                    }),
                     connection: { entityMetadatas: [] },
                 },
             }),

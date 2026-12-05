@@ -13,6 +13,7 @@ import { InMemoryJobQueueStrategy } from '../job-queue/in-memory-job-queue-strat
 import { InMemoryJobBufferStorageStrategy } from '../job-queue/job-buffer/in-memory-job-buffer-storage-strategy';
 import { NoopSchedulerStrategy } from '../scheduler/noop-scheduler-strategy';
 import { cleanSessionsTask } from '../scheduler/tasks/clean-sessions-task';
+import { priceListValidityTask } from '../scheduler/tasks/price-list-validity-task';
 
 import { RandomBytesApiKeyStrategy } from './api-key-strategy/random-bytes-api-key-strategy';
 import { DefaultAssetImportStrategy } from './asset-import-strategy/default-asset-import-strategy';
@@ -26,11 +27,10 @@ import { DefaultPasswordValidationStrategy } from './auth/default-password-valid
 import { DefaultVerificationTokenStrategy } from './auth/default-verification-token-strategy';
 import { GlobalIdentityScopeStrategy } from './auth/identity-scope-strategy';
 import { NativeAuthenticationStrategy } from './auth/native-authentication-strategy';
+import { defaultBuyerTargetStrategies } from './catalog/default-buyer-target-strategies';
 import { defaultCollectionFilters } from './catalog/default-collection-filters';
 import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
-import { DefaultProductVariantPriceSelectionStrategy } from './catalog/default-product-variant-price-selection-strategy';
-import { DefaultProductVariantPriceUpdateStrategy } from './catalog/default-product-variant-price-update-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
 import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
@@ -139,11 +139,8 @@ export const defaultConfig: RuntimeVendureConfig = {
     },
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
-        productVariantPriceSelectionStrategy: new DefaultProductVariantPriceSelectionStrategy(),
+        buyerTargetStrategies: defaultBuyerTargetStrategies,
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
-        productVariantPriceUpdateStrategy: new DefaultProductVariantPriceUpdateStrategy({
-            syncPricesAcrossChannels: false,
-        }),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
         storeCatalogMigration: { allStores: 'detect' },
@@ -229,7 +226,7 @@ export const defaultConfig: RuntimeVendureConfig = {
     },
     schedulerOptions: {
         schedulerStrategy: new NoopSchedulerStrategy(),
-        tasks: [cleanSessionsTask, cleanOrphanedSettingsStoreTask],
+        tasks: [cleanSessionsTask, cleanOrphanedSettingsStoreTask, priceListValidityTask],
         runTasksInWorkerOnly: true,
     },
     customFields: {
@@ -255,7 +252,8 @@ export const defaultConfig: RuntimeVendureConfig = {
         ProductOption: [],
         ProductOptionGroup: [],
         ProductVariant: [],
-        ProductVariantPrice: [],
+        PriceList: [],
+        PriceListEntry: [],
         Promotion: [],
         Refund: [],
         Region: [],

@@ -65,6 +65,14 @@ export {
     migrateChannelsToStores,
 } from './v4_0_stores_mirror';
 export {
+    LegacyProductVariantPriceRemovalResult,
+    ProductVariantPricesCopyOptions,
+    ProductVariantPricesMigrationOptions,
+    ProductVariantPricesMigrationResult,
+    migrateProductVariantPricesToPriceLists,
+    removeLegacyProductVariantPriceTable,
+} from './v4_0_stores_prices';
+export {
     TimestampColumnToMigrate,
     TimestamptzMigrationOptions,
     TimestamptzMigrationPreview,

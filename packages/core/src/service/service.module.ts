@@ -32,6 +32,9 @@ import { OrderStateMachine } from './helpers/order-state-machine/order-state-mac
 import { OwnerAccessChecker } from './helpers/owner-access-checker/owner-access-checker';
 import { PasswordCipher } from './helpers/password-cipher/password-cipher';
 import { PaymentStateMachine } from './helpers/payment-state-machine/payment-state-machine';
+import { PriceListResolver } from './helpers/price-list-resolver/price-list-resolver';
+import { BasePriceService } from './helpers/price-list/base-price.service';
+import { PriceListValidityService } from './helpers/price-list/price-list-validity.service';
 import { ProductPriceApplicator } from './helpers/product-price-applicator/product-price-applicator';
 import { RefundStateMachine } from './helpers/refund-state-machine/refund-state-machine';
 import { RequestContextService } from './helpers/request-context/request-context.service';
@@ -52,6 +55,7 @@ import { ApiKeyService } from './services/api-key.service';
 import { AssetService } from './services/asset.service';
 import { AuthService } from './services/auth.service';
 import { BuyerIdentityService } from './services/buyer-identity.service';
+import { BuyerTargetService } from './services/buyer-target.service';
 import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
@@ -66,6 +70,7 @@ import { OrderTestingService } from './services/order-testing.service';
 import { OrderService } from './services/order.service';
 import { PaymentMethodService } from './services/payment-method.service';
 import { PaymentService } from './services/payment.service';
+import { PriceListService } from './services/price-list.service';
 import { ProductOptionGroupService } from './services/product-option-group.service';
 import { ProductOptionService } from './services/product-option.service';
 import { ProductVariantService } from './services/product-variant.service';
@@ -108,6 +113,7 @@ const services = [
     OrderTestingService,
     PaymentService,
     PaymentMethodService,
+    PriceListService,
     ProductOptionGroupService,
     ProductOptionService,
     ProductService,
@@ -121,6 +127,7 @@ const services = [
     SessionService,
     ShippingMethodService,
     BuyerIdentityService,
+    BuyerTargetService,
     SlugService,
     StockLevelService,
     StockLocationService,
@@ -155,6 +162,8 @@ const helpers = [
     LocaleStringHydrator,
     ActiveOrderService,
     ProductPriceApplicator,
+    PriceListResolver,
+    BasePriceService,
     EntityHydrator,
     RequestContextService,
     RolePermissionResolver,
@@ -168,6 +177,7 @@ const helpers = [
     EntityDuplicatorService,
     FacetValueChecker,
     SettingsStoreService,
+    PriceListValidityService,
     EncryptionKeyVerifierService,
     SeedSentinelService,
     StoredMediaService,

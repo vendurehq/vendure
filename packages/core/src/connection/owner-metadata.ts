@@ -1,6 +1,7 @@
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource, EntityManager, EntityMetadata } from 'typeorm';
 import { Query } from 'typeorm/driver/Query';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { Logger } from '../config/logger/vendure-logger';
 import {
@@ -97,6 +98,25 @@ export function alignOwnerMetadata(dataSource: DataSource) {
                 throw new Error(error);
             }
             column.asExpression = buildScopeKeyExpression(dbType, escape, sourceColumns);
+            moveAfterSourceColumns(metadata, column);
+        }
+    }
+}
+
+/**
+ * @description
+ * Moves a generated column to the end of its entity's columns. Schema synchronization and
+ * generated migrations add the new columns of an existing table in this order, and a generated
+ * column can only be added after the columns it is built from. A scope key column is registered
+ * when its decorator runs, while the owner columns it is built from are only registered at
+ * bootstrap (see setEntityIdColumnTypes()), so it would otherwise come first.
+ */
+function moveAfterSourceColumns(metadata: EntityMetadata, column: ColumnMetadata) {
+    for (const columns of [metadata.columns, metadata.ownColumns]) {
+        const index = columns.indexOf(column);
+        if (index !== -1 && index !== columns.length - 1) {
+            columns.splice(index, 1);
+            columns.push(column);
         }
     }
 }
@@ -272,18 +292,23 @@ export async function createMissingOwnerChecks(dataSource: DataSource) {
  * @description
  * Returns the names of the tables of {@link Owned} entities with at least one row owned by the
  * given Store or Seller. A Store or Seller which still owns rows cannot be deleted, because the
- * owner foreign keys use NO ACTION.
+ * owner foreign keys use NO ACTION. The entities in `except` are left out, for a caller which
+ * deletes them with the owner.
  *
  * @internal
  */
 export async function findTablesOwnedBy(
     manager: EntityManager,
     owner: { kind: 'store'; storeId: ID } | { kind: 'seller'; sellerId: ID },
+    except: Array<Type<any>> = [],
 ): Promise<string[]> {
     const [property, id] =
         owner.kind === 'store' ? ['ownerStoreId', owner.storeId] : ['ownerSellerId', owner.sellerId];
     const tables: string[] = [];
     for (const metadata of getOwnedTableMetadatas(manager.connection)) {
+        if (except.includes(metadata.target as Type<any>)) {
+            continue;
+        }
         const owned = await manager
             .createQueryBuilder(metadata.target, 'owned')
             .where(`owned.${property} = :id`, { id })

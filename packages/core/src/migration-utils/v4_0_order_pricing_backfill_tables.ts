@@ -201,11 +201,21 @@ export class BackfillTables {
             const sets = properties.map(
                 (property, k) => `${this.col(metadata, property)} = v.${names[k + 1]}`,
             );
-            await this.queryRunner.query(this.updateQuery(metadata, names, sets, batch.map(tuple)), params);
+            const tuples = batch.map(tuple);
+            // MySQL and MariaDB bind parameters by position, so the IDs of the WHERE clause come
+            // after those of the rows.
+            const ids = this.isMysql ? batch.map(row => p(row.id)) : [];
+            await this.queryRunner.query(this.updateQuery(metadata, names, sets, tuples, ids), params);
         }
     }
 
-    private updateQuery(metadata: EntityMetadata, names: string[], sets: string[], tuples: string[][]) {
+    private updateQuery(
+        metadata: EntityMetadata,
+        names: string[],
+        sets: string[],
+        tuples: string[][],
+        ids: string[],
+    ) {
         const table = this.table(metadata);
         const id = this.col(metadata, 'id');
         if (this.isMysql) {
@@ -214,8 +224,16 @@ export class BackfillTables {
                     ? `SELECT ${row.map((value, k) => `${value} AS ${names[k]}`).join(', ')}`
                     : `SELECT ${row.join(', ')}`,
             );
-            return `UPDATE ${table} x JOIN (${rows.join(' UNION ALL ')}) v ON x.${id} = v.${names[0]}
-                    SET ${sets.map(set => `x.${set}`).join(', ')}${this.keepUpdatedAt(metadata, 'x.')}`;
+            // An UPDATE locks every row it reads, so the table is read only at the batch's IDs:
+            // FORCE INDEX (PRIMARY) with the IN list. Otherwise MySQL and MariaDB may scan the table
+            // (when the batch is a large part of it, even with the IN list), and read the rows of
+            // the other workers' orders. Under REPEATABLE READ with innodb_snapshot_isolation (the
+            // default from MariaDB 11.8), reading a row which another worker changed after this
+            // transaction's snapshot fails with "Record has changed since last read"; without it,
+            // the workers wait on each other's locks.
+            return `UPDATE ${table} x FORCE INDEX (PRIMARY) JOIN (${rows.join(' UNION ALL ')}) v ON x.${id} = v.${names[0]}
+                    SET ${sets.map(set => `x.${set}`).join(', ')}${this.keepUpdatedAt(metadata, 'x.')}
+                    WHERE x.${id} IN (${ids.join(', ')})`;
         }
         const values = tuples.map(row => `(${row.join(', ')})`).join(', ');
         if (this.isSqlite) {

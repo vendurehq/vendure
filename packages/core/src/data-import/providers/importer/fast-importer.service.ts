@@ -9,23 +9,23 @@ import {
     UpdateProductVariantInput,
 } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
-import { ID } from '@vendure/common/lib/shared-types';
-import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
+import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
+import { getGraphQlInputName, notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductOptionGroupTranslation } from '../../../entity/product-option-group/product-option-group-translation.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../../entity/product-option/product-option-translation.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariantAsset } from '../../../entity/product-variant/product-variant-asset.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 import { ProductVariantTranslation } from '../../../entity/product-variant/product-variant-translation.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ProductAsset } from '../../../entity/product/product-asset.entity';
@@ -33,6 +33,7 @@ import { ProductTranslation } from '../../../entity/product/product-translation.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
+import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
 import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
@@ -86,6 +87,8 @@ export class FastImporterService {
     private defaultChannel: Channel;
     // TODO(v4-channels P11-2): initialize(channel) goes with Channel; take the RequestContext in each method, so concurrent imports can't share it.
     private importCtx: RequestContext;
+    /** The lists that the import writes prices to, by owner and currency */
+    private priceLists = new Map<string, PriceList>();
 
     /** @internal */
     constructor(
@@ -97,6 +100,7 @@ export class FastImporterService {
         private customFieldRelationService: CustomFieldRelationService,
         private channelAssignmentService: ChannelAssignmentService,
         private configService: ConfigService,
+        private basePriceService: BasePriceService,
     ) {}
 
     /**
@@ -121,6 +125,7 @@ export class FastImporterService {
             });
         }
         this.defaultChannel = await this.channelService.getDefaultChannel(this.importCtx);
+        this.priceLists.clear();
     }
 
     /**
@@ -380,17 +385,7 @@ export class FastImporterService {
             createdVariant.id,
             input.stockLevels ?? input.stockOnHand ?? 0,
         );
-        for (const { channelId, currencyCode } of this.priceChannels) {
-            const variantPrice = new ProductVariantPrice({
-                price: input.price,
-                channelId,
-                currencyCode,
-            });
-            variantPrice.variant = createdVariant;
-            await this.connection
-                .getRepository(this.importCtx, ProductVariantPrice)
-                .save(variantPrice, { reload: false });
-        }
+        await this.writeBasePrices(createdVariant.id, input.price, input.prices ?? undefined, false);
 
         await this.writeStoreValues(ProductVariant, input.customFields, createdVariant);
         return createdVariant.id;
@@ -401,8 +396,8 @@ export class FastImporterService {
      * Updates a ProductVariant which an earlier import created. Its translations are matched by
      * language. Its options and FacetValues are replaced by the given ones, and its Assets too if
      * `assetIds` is given. A given `price` is written as {@link FastImporterService} `createProductVariant()`
-     * writes it, and a given `stockOnHand` or `stockLevels` sets the stock. Of the price fields, only
-     * `price` is written: `prices` is ignored. In a shared import, it writes no Store row, so the
+     * writes it, as are the given `prices`, and a given `stockOnHand` or `stockLevels` sets the stock.
+     * In a shared import, it writes no Store row, so the
      * variant's Listings, and their pauses, stay as they are.
      *
      * @since 4.0.0
@@ -419,7 +414,6 @@ export class FastImporterService {
             assetIds,
             ...rest
         } = input;
-        // TODO(v4-channels P2-4): only price is written, in the default Channel's currency; write price list entries, also for the prices input.
         const { prices, taxCategoryId, ...entityInput } = rest;
         await this.translatableSaver.update({
             ctx: this.importCtx,
@@ -443,35 +437,65 @@ export class FastImporterService {
                 stockLevels ?? (stockOnHand as number),
             );
         }
-        if (price != null) {
-            const repository = this.connection.getRepository(this.importCtx, ProductVariantPrice);
-            for (const { channelId, currencyCode } of this.priceChannels) {
-                const existing = await repository.findOne({
-                    where: { variantId: input.id, channelId, currencyCode },
-                });
-                const variantPrice =
-                    existing ??
-                    new ProductVariantPrice({ channelId, currencyCode, variant: { id: input.id } });
-                variantPrice.price = price;
-                await repository.save(variantPrice, { reload: false });
-            }
-        }
+        await this.writeBasePrices(input.id, price ?? undefined, prices ?? undefined, true);
         await this.writeStoreValues(ProductVariant, input.customFields, { id: input.id } as ProductVariant);
         return input.id;
     }
 
     /**
-     * The Channels in which a ProductVariant's price is written, each in its own default currency:
-     * the default Channel in a shared import, and the import Channel too in a Store import.
+     * Writes the base prices of an imported variant, as the Admin API does but without events: in a
+     * shared import to the global default lists, and in a Store import to the Store's base lists.
+     * `price` is in the default currency of the import's Channel, and each of `prices` in its own
+     * currency. A price of a Store import doesn't change the global price, so a Store keeps its
+     * prices when a shared import runs again, and the other way round.
      */
-    private get priceChannels(): Array<{ channelId: ID; currencyCode: CurrencyCode }> {
-        // TODO(v4-channels P2-4): the default Channel's price stands for the global list price; write the global list, and test a Store price survives a reimport.
-        return unique([this.defaultChannel.id, ...this.storeRowChannelIds]).map(channelId => ({
-            channelId,
-            currencyCode: idsAreEqual(channelId, this.defaultChannel.id)
-                ? this.defaultChannel.defaultCurrencyCode
-                : this.importCtx.channel.defaultCurrencyCode,
-        }));
+    private async writeBasePrices(
+        variantId: ID,
+        price: number | undefined,
+        prices:
+            | Array<{
+                  price: number;
+                  currencyCode: CurrencyCode;
+                  delete?: boolean | null;
+                  customFields?: CustomFieldsObject | null;
+              } | null>
+            | undefined,
+        existing: boolean,
+    ) {
+        const owner = { storeId: this.isSharedImport ? null : this.importCtx.storeId };
+        const writes = [
+            ...(price != null ? [{ price, currencyCode: this.importCtx.channel.defaultCurrencyCode }] : []),
+            ...(prices ?? []).filter(notNullOrUndefined),
+        ];
+        const repository = this.connection.getRepository(this.importCtx, PriceListEntry);
+        for (const write of writes) {
+            const key = `${String(owner.storeId)}:${write.currencyCode}`;
+            let list = this.priceLists.get(key);
+            if (!list) {
+                list = await this.basePriceService.getWritableList(this.importCtx, owner, write.currencyCode);
+                this.priceLists.set(key, list);
+            }
+            if ('delete' in write && write.delete === true) {
+                if (existing) {
+                    await repository.delete({
+                        priceListId: list.id,
+                        productVariantId: variantId,
+                        minQuantity: 1,
+                    });
+                }
+                continue;
+            }
+            await this.basePriceService.upsertBaseEntry(
+                this.importCtx,
+                list,
+                variantId,
+                {
+                    price: write.price,
+                    customFields: ('customFields' in write ? write.customFields : undefined) ?? undefined,
+                },
+                !existing,
+            );
+        }
     }
 
     private setProductRelations(p: Product, input: CreateProductInput | UpdateProductInput) {

@@ -465,6 +465,7 @@ enum CustomFieldScope {
   INELIGIBLE_SHIPPING_METHOD_ERROR
   NO_ACTIVE_ORDER_ERROR
   ORDER_INTERCEPTOR_ERROR
+  VARIANT_NOT_PURCHASABLE_ERROR
 }`}
 </GraphQLDoc>
 
@@ -891,6 +892,31 @@ enum LanguageCode {
 }`}
 </GraphQLDoc>
 
+<a name="notpurchasablereason"></a>
+
+## NotPurchasableReason
+
+<GraphQLDoc
+  type="enum"
+  typeName="NotPurchasableReason"
+  typeLinks={{}}
+>
+{`"""
+Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
+variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+"""
+enum NotPurchasableReason {
+  """The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"""
+  NOT_LISTED
+  """The ProductVariant has a price in the active Channel, but not in the active currency"""
+  PRICE_MISSING
+  """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
+  NO_BUYER_PRICE
+  """The ProductVariant tracks its inventory and has no saleable stock"""
+  OUT_OF_STOCK
+}`}
+</GraphQLDoc>
+
 <a name="orderpricingstatus"></a>
 
 ## OrderPricingStatus
@@ -1098,6 +1124,14 @@ enum Permission {
   UpdatePaymentMethod
   """Grants permission to delete PaymentMethod"""
   DeletePaymentMethod
+  """Grants permission to create PriceList"""
+  CreatePriceList
+  """Grants permission to read PriceList"""
+  ReadPriceList
+  """Grants permission to update PriceList"""
+  UpdatePriceList
+  """Grants permission to delete PriceList"""
+  DeletePriceList
   """Grants permission to create Product"""
   CreateProduct
   """Grants permission to read Product"""
@@ -1130,6 +1164,14 @@ enum Permission {
   UpdateShippingMethod
   """Grants permission to delete ShippingMethod"""
   DeleteShippingMethod
+  """Grants permission to create Store"""
+  CreateStore
+  """Grants permission to read Store"""
+  ReadStore
+  """Grants permission to update Store"""
+  UpdateStore
+  """Grants permission to delete Store"""
+  DeleteStore
   """Grants permission to create Tag"""
   CreateTag
   """Grants permission to read Tag"""
@@ -1186,6 +1228,53 @@ enum Permission {
   UpdateZone
   """Grants permission to delete Zone"""
   DeleteZone
+  """Grants permission to approve the Listings of Sellers in a Store"""
+  ApproveListing
+  """Grants permission to update Listings"""
+  UpdateListing
+}`}
+</GraphQLDoc>
+
+<a name="permissionscope"></a>
+
+## PermissionScope
+
+<GraphQLDoc
+  type="enum"
+  typeName="PermissionScope"
+  typeLinks={{}}
+>
+{`"""
+The kind of scope at which a role can be assigned.
+
+Since 4.0.0
+"""
+enum PermissionScope {
+  GLOBAL
+  STORE
+  SELLER
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrytype"></a>
+
+## PriceListEntryType
+
+<GraphQLDoc
+  type="enum"
+  typeName="PriceListEntryType"
+  typeLinks={{}}
+>
+{`"""
+The type of a PriceListEntry.
+
+@since 4.0.0
+"""
+enum PriceListEntryType {
+  """The entry's \`price\` is the variant's price"""
+  FIXED_PRICE
+  """The entry's \`percentage\` is taken off the variant's base price"""
+  PERCENTAGE_DISCOUNT
 }`}
 </GraphQLDoc>
 

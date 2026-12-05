@@ -1,15 +1,17 @@
 import { EntityInterceptor, mergeConfig, VendureEntity } from '@vendure/core';
 import {
     testConfig as defaultTestConfig,
+    getTestDatabaseName,
     MysqlInitializer,
     PostgresInitializer,
     registerInitializer,
     SqljsInitializer,
 } from '@vendure/testing';
-import fs from 'fs-extra';
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
+import { getPortRange, PACKAGES_DIR } from './e2e-ports';
+import { getE2eSlot } from './e2e-slot';
 import { getPackageDir } from './get-package-dir';
 import { getTestFileIndex } from './get-test-file-index';
 
@@ -30,21 +32,33 @@ export const TEST_SETUP_TIMEOUT_MS = process.env.E2E_DEBUG ? 1800 * 1000 : 12000
 
 const packageDir = getPackageDir();
 
+if (typeof getTestDatabaseName !== 'function') {
+    // An older build of @vendure/testing ignores the database name prefix, so the e2e tests of
+    // several checkouts would drop each other's databases.
+    throw new Error('@vendure/testing is out of date. Build it with `bunx nx build testing`.');
+}
+/**
+ * The database server is shared by the e2e tests of all checkouts on the machine, so the name of
+ * each database contains the e2e slot of the checkout (see e2e-common/e2e-slot.js).
+ */
+const slot = getE2eSlot();
+const databaseNamePrefix = slot === 0 ? 'e2e_' : `e2e_s${slot}_`;
+
 registerInitializer('sqljs', new SqljsInitializer(path.join(packageDir, '__data__')));
-registerInitializer('postgres', new PostgresInitializer());
-registerInitializer('mysql', new MysqlInitializer());
-registerInitializer('mariadb', new MysqlInitializer());
+registerInitializer('postgres', new PostgresInitializer({ databaseNamePrefix }));
+registerInitializer('mysql', new MysqlInitializer({ databaseNamePrefix }));
+registerInitializer('mariadb', new MysqlInitializer({ databaseNamePrefix }));
 
 export const testConfig = () => {
     const testFilePath = getCallerFilename(1);
     const index = getTestFileIndex(path.dirname(packageDir), testFilePath);
-    const { basePort, size } = getPortRange();
+    const { basePort, size } = getPortRange(PACKAGES_DIR, path.basename(path.dirname(packageDir)), slot);
     if (index === -1) {
         throw new Error(`${testFilePath} is not a test file of ${path.dirname(packageDir)}.`);
     }
     if (index >= size) {
         throw new Error(
-            `${path.dirname(packageDir)} has more than ${size} test files. Make its port range in e2e-common/test-config.ts larger.`,
+            `${path.dirname(packageDir)} has more than ${size} test files. Make its port range in e2e-common/e2e-ports.js larger.`,
         );
     }
     return mergeConfig(defaultTestConfig, {
@@ -62,42 +76,6 @@ export const testConfig = () => {
 
 class BulkWriteCheckInterceptor implements EntityInterceptor {
     entities = [VendureEntity];
-}
-
-/**
- * Core has the most e2e specs. Its range, 11000 to 11399, is far from the ports of the services in
- * `docker-compose.yml`, below the other packages' ports, and clear of the ports that `fetch` blocks
- * (such as 10080).
- */
-const CORE_BASE_PORT = 11000;
-const CORE_PORTS = 400;
-/**
- * The other packages get ports from here. The ports are far from the ports of the services in
- * `docker-compose.yml`, and below the ephemeral port range of Linux and macOS.
- */
-const PACKAGE_BASE_PORT = 20000;
-const PORTS_PER_PACKAGE = 50;
-
-/**
- * Returns a port range unique to the current package, so that e2e tests
- * from different packages (which Nx may run in parallel) never collide.
- * Each package other than core gets PORTS_PER_PACKAGE ports, in the order of the folder
- * names in `packages`. A new package moves the ranges after it. That is safe, because
- * the ports only have to be unique in one checkout.
- */
-function getPortRange(): { basePort: number; size: number } {
-    const packageName = path.basename(path.dirname(packageDir));
-    if (packageName === 'core') {
-        return { basePort: CORE_BASE_PORT, size: CORE_PORTS };
-    }
-    const packages = fs
-        .readdirSync(path.dirname(path.dirname(packageDir)))
-        .filter(name => name !== 'core')
-        .sort((a, b) => a.localeCompare(b));
-    return {
-        basePort: PACKAGE_BASE_PORT + packages.indexOf(packageName) * PORTS_PER_PACKAGE,
-        size: PORTS_PER_PACKAGE,
-    };
 }
 
 /**

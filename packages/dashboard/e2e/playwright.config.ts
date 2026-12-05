@@ -2,10 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { VENDURE_PORT } from './constants.js';
+import { VENDURE_PORT, VITE_PORT } from './constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const VITE_PORT = Number(process.env.VITE_TEST_PORT) || 5174;
 
 export default defineConfig({
     build: {

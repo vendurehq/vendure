@@ -1,6 +1,7 @@
 import Redis from 'ioredis';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { ALL_JOB_TYPES } from '../src/bullmq/constants';
 import { getJobsByType } from '../src/bullmq/scripts/get-jobs-by-type';
 
@@ -26,7 +27,8 @@ import { getJobsByType } from '../src/bullmq/scripts/get-jobs-by-type';
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
 
-const PREFIX = 'script-test:vendure-job-queue:';
+const ROOT = withE2eSlot('script-test');
+const PREFIX = `${ROOT}:vendure-job-queue:`;
 
 interface SeedJob {
     id: string;
@@ -62,7 +64,7 @@ describe('getJobsByType Lua script', () => {
     async function deleteTestKeys() {
         let cursor = '0';
         do {
-            const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', 'script-test:*', 'COUNT', 1000);
+            const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', `${ROOT}:*`, 'COUNT', 1000);
             cursor = nextCursor;
             if (keys.length) {
                 await redis.del(...keys);

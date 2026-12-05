@@ -424,6 +424,7 @@ enum CustomFieldScope {
   INELIGIBLE_SHIPPING_METHOD_ERROR
   NO_ACTIVE_ORDER_ERROR
   ORDER_INTERCEPTOR_ERROR
+  VARIANT_NOT_PURCHASABLE_ERROR
   ORDER_PAYMENT_STATE_ERROR
   INELIGIBLE_PAYMENT_METHOD_ERROR
   PAYMENT_FAILED_ERROR
@@ -846,6 +847,26 @@ enum LanguageCode {
 }`}
 </GraphQLDoc>
 
+<a name="notpurchasablereason"></a>
+
+## NotPurchasableReason
+
+<GraphQLDoc
+  type="enum"
+  typeName="NotPurchasableReason"
+  typeLinks={{}}
+>
+{`"""Why a ProductVariant cannot be bought. Since 4.0.0"""
+enum NotPurchasableReason {
+  """The ProductVariant cannot be bought in this shop, for example because it has no price"""
+  UNAVAILABLE
+  """There is no price for this buyer: the price is on request"""
+  PRICE_ON_REQUEST
+  """The ProductVariant is out of stock"""
+  OUT_OF_STOCK
+}`}
+</GraphQLDoc>
+
 <a name="orderpricingstatus"></a>
 
 ## OrderPricingStatus
@@ -1031,6 +1052,14 @@ enum Permission {
   UpdatePaymentMethod
   """Grants permission to delete PaymentMethod"""
   DeletePaymentMethod
+  """Grants permission to create PriceList"""
+  CreatePriceList
+  """Grants permission to read PriceList"""
+  ReadPriceList
+  """Grants permission to update PriceList"""
+  UpdatePriceList
+  """Grants permission to delete PriceList"""
+  DeletePriceList
   """Grants permission to create Product"""
   CreateProduct
   """Grants permission to read Product"""
@@ -1063,6 +1092,14 @@ enum Permission {
   UpdateShippingMethod
   """Grants permission to delete ShippingMethod"""
   DeleteShippingMethod
+  """Grants permission to create Store"""
+  CreateStore
+  """Grants permission to read Store"""
+  ReadStore
+  """Grants permission to update Store"""
+  UpdateStore
+  """Grants permission to delete Store"""
+  DeleteStore
   """Grants permission to create Tag"""
   CreateTag
   """Grants permission to read Tag"""
@@ -1119,6 +1156,10 @@ enum Permission {
   UpdateZone
   """Grants permission to delete Zone"""
   DeleteZone
+  """Grants permission to approve the Listings of Sellers in a Store"""
+  ApproveListing
+  """Grants permission to update Listings"""
+  UpdateListing
 }`}
 </GraphQLDoc>
 

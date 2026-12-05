@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     MergedOrderLine,
@@ -23,7 +24,9 @@ import { FragmentOf, graphql, ResultOf, VariablesOf } from './graphql/graphql-sh
 import {
     attemptLoginDocument,
     getCustomerListDocument,
+    updateChannelDocument,
     updateProductDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderCustomFieldsDocument,
@@ -143,7 +146,7 @@ describe('Order merging', () => {
         await server.init({
             initialData,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 14,
+            customerCount: 15,
         });
         await adminClient.asSuperAdmin();
         const result = await adminClient.query(getCustomerListDocument);
@@ -411,6 +414,83 @@ describe('Order merging', () => {
             input: { id: 'T_2', enabled: true },
         });
     });
+    // A guest line with no price in the currency of the Customer's Order is left out, and the
+    // other guest lines are still merged. Only a variant that is no longer listed fails the merge.
+    it('MergeOrdersStrategy leaves out a guest line that has no price in the currency of the Order', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        await adminClient.query(updateChannelDocument, {
+            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        });
+        // T_6 is priced in GBP only; T_4 is priced in USD and GBP
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [
+                {
+                    id: 'T_6',
+                    prices: [
+                        { currencyCode: CurrencyCode.GBP, price: 1000 },
+                        { currencyCode: CurrencyCode.USD, price: 0, delete: true },
+                    ],
+                },
+                { id: 'T_4', prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }] },
+            ],
+        });
+        try {
+            await shopClient.asUserWithCredentials(customers[11].emailAddress, 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+            await shopClient.asAnonymousUser();
+            const gbp = { currencyCode: CurrencyCode.GBP };
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_6', quantity: 1 }, gbp);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 }, gbp);
+
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[11].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(getActiveOrderWithCustomFieldsDocument);
+            expect(activeOrder?.lines.map(line => line.productVariant.id).sort()).toEqual(['T_1', 'T_4']);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_6', prices: [{ currencyCode: CurrencyCode.USD, price: 1000 }] }],
+            });
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
+            });
+        }
+    });
+
+    // An out-of-stock variant is still listed, so its guest line doesn't fail the merge.
+    // addItemsToOrder gives an InsufficientStockError for it, not a VariantNotPurchasableError.
+    it('MergeOrdersStrategy leaves out a guest line that is out of stock', async () => {
+        DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        try {
+            await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_7', quantity: 1 });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_7', stockOnHand: 0, trackInventory: GlobalFlag.TRUE }],
+            });
+
+            const { login } = await shopClient.query(attemptLoginDocument, {
+                username: customers[14].emailAddress,
+                password: 'test',
+            });
+            loginResultGuard.assertSuccess(login);
+
+            const { activeOrder } = await shopClient.query(getActiveOrderWithCustomFieldsDocument);
+            expect(activeOrder?.lines.map(line => line.productVariant.id).sort()).toEqual(['T_1', 'T_4']);
+        } finally {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_7', stockOnHand: 100, trackInventory: GlobalFlag.INHERIT }],
+            });
+        }
+    });
+
     it('MergeOrdersStrategy preserves relation custom fields from guest order', async () => {
         const result = await testMerge({
             strategy: new MergeOrdersStrategy(),

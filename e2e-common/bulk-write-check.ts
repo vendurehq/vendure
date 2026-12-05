@@ -14,6 +14,8 @@ const ALLOWED_BULK_WRITES: Record<string, string> = {
     'InterceptedNote update': 'entity-interceptor.e2e-spec.ts checks the warning with a repository update',
     'Market delete': STORE_MIRROR,
     'Market update': STORE_MIRROR,
+    'PriceList delete': STORE_MIRROR,
+    'PriceList update': STORE_MIRROR,
     'SalesChannel delete': STORE_MIRROR,
     'SalesChannel update': STORE_MIRROR,
     'Store delete': STORE_MIRROR,

@@ -13,8 +13,8 @@ import {
     ListingEvent,
     ListingStatus,
     mergeConfig,
+    PriceListEntry,
     ProductStore,
-    ProductVariantPrice,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
@@ -48,6 +48,7 @@ const adminVariantsDocument = graphql(`
             items {
                 id
                 enabledInChannel
+                price
                 channels {
                     id
                 }
@@ -72,6 +73,8 @@ const shopProductDocument = shopGraphql(`
             id
             variants {
                 id
+                price
+                priceWithTax
             }
         }
     }
@@ -133,6 +136,11 @@ describe('Listing', () => {
     async function shopVariantIds(productId: string) {
         const { product } = await shopClient.query(shopProductDocument, { id: productId });
         return product?.variants.map(v => v.id) ?? [];
+    }
+
+    async function shopVariant(productId: string, variantId: string) {
+        const { product } = await shopClient.query(shopProductDocument, { id: productId });
+        return product?.variants.find(v => v.id === variantId);
     }
 
     async function setEnabledInChannel(variantId: string, enabledInChannel: boolean) {
@@ -226,9 +234,16 @@ describe('Listing', () => {
             expect(await variantListIds(false)).toEqual(['T_5']);
             expect(await variantListIds(true)).toEqual([]);
             expect(await shopVariantIds('T_2')).toEqual([]);
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_5', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_5',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('unpausing puts it back on sale', async () => {
@@ -291,20 +306,23 @@ describe('Listing', () => {
             expect(variant?.channels.map(c => c.id)).toEqual([allChannelId]);
         });
 
-        it('does not sell it before it has a price in the Store', async () => {
+        // A global variant has the global price in every Store, until the Store sets its own
+        it('sells it at its global price', async () => {
             asChannel('listing-all');
-            expect(await shopVariantIds('T_1')).toEqual([]);
-            await expect(
-                shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 }),
-            ).rejects.toThrow('No ProductVariant with the id');
+            expect(await shopVariantIds('T_1')).toContain('T_1');
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const globalPrice = (await adminVariant('T_1'))?.price;
+            asChannel('listing-all');
+            expect((await shopVariant('T_1', 'T_1'))?.price).toBe(globalPrice);
         });
 
-        it('sells it once it has a price there, still without a Listing', async () => {
+        it("sells it at the Store's own price once it has one there, still without a Listing", async () => {
             asChannel('listing-all');
             await adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_1', price: 1000 }] });
 
             expect(await listing('T_1', allChannelId)).toBeNull();
-            expect(await shopVariantIds('T_1')).toEqual(['T_1']);
+            // The Store's prices include tax
+            expect((await shopVariant('T_1', 'T_1'))?.priceWithTax).toBe(1000);
         });
 
         // The lowest stockOnHand is the lowest out-of-stock threshold of the Channels that track
@@ -349,7 +367,7 @@ describe('Listing', () => {
                 after: ListingStatus.PAUSED,
             });
             expect((await adminVariant('T_1'))?.enabledInChannel).toBe(false);
-            expect(await shopVariantIds('T_1')).toEqual([]);
+            expect(await shopVariantIds('T_1')).not.toContain('T_1');
 
             await setEnabledInChannel('T_1', true);
             expect((await listing('T_1', allChannelId))?.status).toBe(ListingStatus.APPROVED);
@@ -357,7 +375,7 @@ describe('Listing', () => {
                 before: ListingStatus.PAUSED,
                 after: ListingStatus.APPROVED,
             });
-            expect(await shopVariantIds('T_1')).toEqual(['T_1']);
+            expect(await shopVariantIds('T_1')).toContain('T_1');
         });
 
         it('removing a variant pauses it, and assigning it again relists it', async () => {
@@ -369,8 +387,13 @@ describe('Listing', () => {
             // The Store still lists the variant as a paused member, so its price there is kept
             const prices = await server.app
                 .get(TransactionalConnection)
-                .rawConnection.getRepository(ProductVariantPrice)
-                .findBy({ variantId: 1, channelId: numericId(allChannelId) });
+                .rawConnection.getRepository(PriceListEntry)
+                .find({
+                    where: {
+                        productVariantId: 1,
+                        priceList: { ownerStoreId: numericId(allChannelId), isBase: true },
+                    },
+                });
             expect(prices.map(p => p.price)).toEqual([1000]);
             const [, , removed] = await eventsFor('T_1', 3);
             expect(removed.status).toEqual({ before: ListingStatus.APPROVED, after: ListingStatus.PAUSED });
@@ -382,7 +405,7 @@ describe('Listing', () => {
             const [, , , assigned] = await eventsFor('T_1', 4);
             expect(assigned.status).toEqual({ before: ListingStatus.PAUSED, after: ListingStatus.APPROVED });
             asChannel('listing-all');
-            expect(await shopVariantIds('T_1')).toEqual(['T_1']);
+            expect(await shopVariantIds('T_1')).toContain('T_1');
         });
     });
 

@@ -27,11 +27,10 @@ import { IdentityScopeStrategy } from './auth/identity-scope-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
+import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
-import { ProductVariantPriceSelectionStrategy } from './catalog/product-variant-price-selection-strategy';
-import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-price-update-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
@@ -576,6 +575,9 @@ export interface AuthOptions {
      * Allows custom Permissions to be defined, which can be used to restrict access to custom
      * GraphQL resolvers defined in plugins.
      *
+     * Each definition may list the `scopes` at which it applies: `global`, `store` and `seller`.
+     * A definition without `scopes` applies at all three.
+     *
      * @default []
      */
     customPermissions?: PermissionDefinition[];
@@ -956,13 +958,13 @@ export interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
     /**
      * @description
-     * Defines the strategy used to select the price of a ProductVariant, based on factors
-     * such as the active Channel and active CurrencyCode.
+     * The types of buyer target, in addition to the public: what price lists, and other features
+     * which are only for some buyers, can target. A plugin pushes its own onto this array.
      *
-     * @since 2.0.0
-     * @default DefaultProductVariantPriceSelectionStrategy
+     * @since 4.0.0
+     * @default defaultBuyerTargetStrategies
      */
-    productVariantPriceSelectionStrategy?: ProductVariantPriceSelectionStrategy;
+    buyerTargetStrategies?: BuyerTargetStrategy[];
     /**
      * @description
      * Defines the strategy used for calculating the price of ProductVariants based
@@ -971,16 +973,6 @@ export interface CatalogOptions {
      * @default DefaultTaxCalculationStrategy
      */
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
-    /**
-     * @description
-     * Defines the strategy which determines what happens to a ProductVariant's prices
-     * when one of the prices gets updated. For instance, this can be used to synchronize
-     * prices across multiple Channels.
-     *
-     * @default DefaultProductVariantPriceUpdateStrategy
-     * @since 2.2.0
-     */
-    productVariantPriceUpdateStrategy?: ProductVariantPriceUpdateStrategy;
     /**
      * @description
      * Defines the strategy that calculates the unit price of a ProductVariant for a buyer and a

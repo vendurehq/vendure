@@ -1,0 +1,104 @@
+---
+title: "PriceListService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [PriceList](/reference/typescript-api/entities/price-list#pricelist) and [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) entities.
+
+A context reads the global lists and those of its Store; a global context reads every list.
+A list's owner, or a global admin, may edit it. Base lists are created and deleted with their
+Store, never through this service, and their base flag can't be changed.
+
+```ts title="Signature"
+class PriceListService {
+    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService)
+    findAll(ctx: RequestContext, options?: ListQueryOptions<PriceList>, relations?: RelationPaths<PriceList>) => Promise<PaginatedList<PriceList>>;
+    findOne(ctx: RequestContext, id: ID) => Promise<PriceList | undefined>;
+    getMarketIds(ctx: RequestContext, list: PriceList) => Promise<ID[]>;
+    getTargets(ctx: RequestContext, list: PriceList) => Promise<PriceListTarget[]>;
+    getEntryVariant(ctx: RequestContext, entry: PriceListEntry) => Promise<ProductVariant | undefined>;
+    findEntries(ctx: RequestContext, priceListId: ID, options?: ListQueryOptions<PriceListEntry>, relations?: RelationPaths<PriceListEntry>) => Promise<PaginatedList<PriceListEntry>>;
+    create(ctx: RequestContext, input: CreatePriceListInput) => Promise<PriceList>;
+    update(ctx: RequestContext, input: UpdatePriceListInput) => Promise<PriceList>;
+    delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+    deleteMany(ctx: RequestContext, ids: ID[]) => Promise<DeletionResponse[]>;
+    upsertEntries(ctx: RequestContext, priceListId: ID, inputs: CreatePriceListEntryInput[]) => Promise<PriceListEntry[]>;
+    deleteEntries(ctx: RequestContext, priceListId: ID, ids: ID[]) => Promise<DeletionResponse>;
+}
+```
+
+<div className="members-wrapper">
+
+### findAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>>`}   />
+
+Returns the lists that the context can read: the global lists, and those of its Store. Their
+Markets and targets are always loaded.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a> | undefined>`}   />
+
+Returns the list, with its Markets and targets, if the context can read it.
+### getMarketIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, list: <a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
+
+Returns the ids of the Markets that the list names. A list which names none applies in every
+Market of its currency.
+### getTargets
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, list: <a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>) => Promise<<a href='/reference/typescript-api/entities/price-list-target#pricelisttarget'>PriceListTarget</a>[]>`}   />
+
+Returns the targets of the list, sorted by type and then targetId.
+### getEntryVariant
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entry: <a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a> | undefined>`}   />
+
+Returns the ProductVariant of the entry, as [ProductVariantService](/reference/typescript-api/services/product-variant-service#productvariantservice).findOne() does,
+unless it is already loaded.
+### findEntries
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>>`}   />
+
+Returns the entries of a list that the context can read. Their ProductVariants are loaded in
+one batch.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreatePriceListInput) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>`}   />
+
+Creates a list owned by the given owner, or by the context's Store. Without targets, the list
+targets the public.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdatePriceListInput) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>`}   />
+
+Updates a list. Given targets or Markets replace the current ones.
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Deletes a list with its entries. A base list is not deleted.
+### deleteMany
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<DeletionResponse[]>`}   />
+
+Deletes the lists, as `delete()` does for each, and returns a response per id.
+### upsertEntries
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, inputs: CreatePriceListEntryInput[]) => Promise<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>[]>`}   />
+
+Creates or updates entries of a list. An entry is identified by its variant and
+`minQuantity`: an existing one is updated, and any other is created. Each variant must be one
+that the list's owner can price: a global variant, or, for a Store's list, one of the Store's
+own.
+### deleteEntries
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<DeletionResponse>`}   />
+
+Deletes the entries of the list with the given ids. Ids of other lists' entries are ignored,
+and if none is the list's, nothing is deleted.
+
+
+</div>

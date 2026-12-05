@@ -4,6 +4,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import {
@@ -44,6 +45,8 @@ async function isRedisAvailable(host: string, port: number): Promise<boolean> {
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
+/** The Redis server is shared by the e2e tests of all checkouts on the machine. */
+const NAMESPACE = withE2eSlot('vendure-cache');
 
 describe('CacheService with RedisCachePlugin', async () => {
     const redisAvailable = await isRedisAvailable(redisHost, redisPort);
@@ -61,6 +64,7 @@ describe('CacheService with RedisCachePlugin', async () => {
             mergeConfig(testConfig(), {
                 plugins: [
                     RedisCachePlugin.init({
+                        namespace: NAMESPACE,
                         redisOptions: {
                             host: redisHost,
                             port: redisPort,
@@ -137,7 +141,7 @@ describe('CacheService with RedisCachePlugin', async () => {
 
         // #5682 — tag sets must not keep members whose keys have expired
         it('prunes expired keys from a tag set', async () => {
-            const tagKey = 'vendure-cache:ztag:churn-tag';
+            const tagKey = `${NAMESPACE}:ztag:churn-tag`;
             await redis.del(tagKey);
             for (let i = 0; i < 50; i++) {
                 await cacheService.set(`churn-key${i}`, 'value', { ttl: 1000, tags: ['churn-tag'] });
@@ -149,12 +153,12 @@ describe('CacheService with RedisCachePlugin', async () => {
             await new Promise(resolve => setTimeout(resolve, 1500));
             await cacheService.set('churn-key-fresh', 'value', { ttl: 1000, tags: ['churn-tag'] });
 
-            expect(await redis.zrange(tagKey, 0, -1)).toEqual(['vendure-cache:churn-key-fresh']);
+            expect(await redis.zrange(tagKey, 0, -1)).toEqual([`${NAMESPACE}:churn-key-fresh`]);
         });
 
         // #5682
         it('expires a tag set with its longest-lived key', async () => {
-            const tagKey = 'vendure-cache:ztag:expiring-tag';
+            const tagKey = `${NAMESPACE}:ztag:expiring-tag`;
             await cacheService.set('expiring-key1', 'value', { ttl: 5000, tags: ['expiring-tag'] });
             await cacheService.set('expiring-key2', 'value', { ttl: 1000, tags: ['expiring-tag'] });
 
@@ -165,7 +169,7 @@ describe('CacheService with RedisCachePlugin', async () => {
 
         // #5682
         it('shortens a tag set expiry when its longest-lived key is re-set with a shorter ttl', async () => {
-            const tagKey = 'vendure-cache:ztag:shortened-tag';
+            const tagKey = `${NAMESPACE}:ztag:shortened-tag`;
             await cacheService.set('shortened-key', 'value', { tags: ['shortened-tag'] });
             expect(await redis.pttl(tagKey)).toBeGreaterThan(5000);
 
@@ -178,9 +182,9 @@ describe('CacheService with RedisCachePlugin', async () => {
 
         // #5682
         it('invalidates keys tagged in the legacy SET format', async () => {
-            const legacyTagKey = 'vendure-cache:tag:legacy-tag';
-            await redis.set('vendure-cache:legacy-key', JSON.stringify('value'));
-            await redis.sadd(legacyTagKey, 'vendure-cache:legacy-key');
+            const legacyTagKey = `${NAMESPACE}:tag:legacy-tag`;
+            await redis.set(`${NAMESPACE}:legacy-key`, JSON.stringify('value'));
+            await redis.sadd(legacyTagKey, `${NAMESPACE}:legacy-key`);
 
             await cacheService.set('new-key', 'value', { tags: ['legacy-tag'] });
             expect(await cacheService.get('new-key')).toBe('value');
@@ -189,24 +193,24 @@ describe('CacheService with RedisCachePlugin', async () => {
 
             expect(await cacheService.get('legacy-key')).toBeUndefined();
             expect(await cacheService.get('new-key')).toBeUndefined();
-            expect(await redis.exists(legacyTagKey, 'vendure-cache:ztag:legacy-tag')).toBe(0);
+            expect(await redis.exists(legacyTagKey, `${NAMESPACE}:ztag:legacy-tag`)).toBe(0);
         });
 
         // #5682
         it('invalidates a tag larger than one batch', async () => {
             const count = 2500;
             const keys = Array.from({ length: count }, (_, i) => `large-tag-key${i}`);
-            const legacyKeys = keys.map(key => `vendure-cache:legacy-${key}`);
+            const legacyKeys = keys.map(key => `${NAMESPACE}:legacy-${key}`);
             await Promise.all(keys.map(key => cacheService.set(key, 'value', { tags: ['large-tag'] })));
             await redis.mset(legacyKeys.flatMap(key => [key, JSON.stringify('value')]));
-            await redis.sadd('vendure-cache:tag:large-tag', ...legacyKeys);
-            expect(await redis.zcard('vendure-cache:ztag:large-tag')).toBe(count);
+            await redis.sadd(`${NAMESPACE}:tag:large-tag`, ...legacyKeys);
+            expect(await redis.zcard(`${NAMESPACE}:ztag:large-tag`)).toBe(count);
 
             await cacheService.invalidateTags(['large-tag']);
 
-            expect(await redis.exists(...keys.map(key => `vendure-cache:${key}`))).toBe(0);
+            expect(await redis.exists(...keys.map(key => `${NAMESPACE}:${key}`))).toBe(0);
             expect(await redis.exists(...legacyKeys)).toBe(0);
-            expect(await redis.exists('vendure-cache:ztag:large-tag', 'vendure-cache:tag:large-tag')).toBe(0);
+            expect(await redis.exists(`${NAMESPACE}:ztag:large-tag`, `${NAMESPACE}:tag:large-tag`)).toBe(0);
         });
     });
 });

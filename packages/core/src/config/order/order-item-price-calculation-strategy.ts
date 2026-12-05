@@ -35,9 +35,10 @@ import { Buyer } from '../catalog/product-variant-buyer-price-strategy';
  * * when the Customer of an active Order or a draft Order changes, for example with setCustomerForOrder,
  *   setCustomerForDraftOrder, or a login that gives the guest Order to a Customer (on all order lines)
  *
- * When the strategy throws a {@link NoBuyerPriceError} for an order line that is already in the Order, the line
- * keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a new
- * order line, the error is thrown.
+ * When the strategy throws an {@link UnpurchasableVariantError} for an order line that is already in the Order, the
+ * line keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a
+ * new order line, the line is not added: `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder`
+ * return a `VariantNotPurchasableError` with the reason of the error.
  *
  * ### OrderItemPriceCalculationStrategy vs Promotions
  * Both the OrderItemPriceCalculationStrategy and Promotions can be used to alter the price paid for a product.

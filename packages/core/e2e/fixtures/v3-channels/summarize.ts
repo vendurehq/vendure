@@ -11,9 +11,9 @@ import {
     Listing,
     Order,
     PaymentMethod,
+    PriceListEntry,
     Product,
     ProductOptionGroup,
-    ProductVariantPrice,
     Promotion,
     RoleAssignment,
     SettingsStoreEntry,
@@ -76,7 +76,15 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
         });
 
     const products = await find(Product, 'channels', 'translations');
-    const prices = await find(ProductVariantPrice, 'variant');
+    // A Store's prices are the entries of its base lists, the default Channel's the global default lists
+    const prices = await connection.getRepository(PriceListEntry).find({
+        where: { minQuantity: 1, priceList: { ownerSellerId: IsNull() } },
+        relations: { priceList: true, productVariant: true },
+    });
+    const isChannelPrice = (entry: PriceListEntry, channel: Channel) =>
+        channel.code === DEFAULT_CHANNEL_CODE
+            ? entry.priceList.ownerStoreId == null && entry.priceList.code.startsWith('default-')
+            : entry.priceList.isBase && String(entry.priceList.ownerStoreId) === String(channel.id);
     const stockLocations = await find(StockLocation, 'channels');
     const collections = await find(Collection, 'channels', 'translations');
     const promotions = await find(Promotion, 'channels', 'translations');
@@ -128,8 +136,8 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(p => p.translations[0].slug)
                 .sort(),
             prices: prices
-                .filter(p => p.channelId === channel.id)
-                .map(p => `${p.variant.sku} ${p.currencyCode} ${p.price}`)
+                .filter(p => isChannelPrice(p, channel))
+                .map(p => `${p.productVariant.sku} ${p.priceList.currencyCode} ${String(p.price)}`)
                 .sort(),
             stockLocations: stockLocations
                 .filter(inChannel)

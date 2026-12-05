@@ -12,6 +12,7 @@ import {
     getOrderPricingBackfillTemplate,
     getOrderPricingConstraintsTemplate,
     getTemplate,
+    getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
     withDatabase,
 } from './migrate';
@@ -494,6 +495,21 @@ describe('getOrderPricingConstraintsTemplate()', () => {
         expect(template).toContain('export class V4OrderPricingConstraints1700000000002');
         expect(template).toContain('await finishOrderPricingSnapshotColumns(queryRunner);');
         expect(template).toContain('await revertOrderPricingSnapshotColumns(queryRunner);');
+        expect(template).not.toContain('transaction = false');
+    });
+});
+
+describe('getTimestamptzMigrationTemplate()', () => {
+    it('converts the date columns, and reverts them', () => {
+        const template = getTimestamptzMigrationTemplate('v4-upgrade-timestamptz', 1700000000000, 138);
+        expect(template).toContain('export class V4UpgradeTimestamptz1700000000000');
+        expect(template).toContain(
+            'import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";',
+        );
+        expect(template).toContain('await migrateTimestampColumnsToTimestamptz(queryRunner);');
+        expect(template).toContain('await revertTimestamptzMigration(queryRunner);');
+        expect(template).toContain('// Converts the 138 date columns which are still `timestamp`');
+        // The helper needs a transaction, which is the default for migrations.
         expect(template).not.toContain('transaction = false');
     });
 });

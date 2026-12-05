@@ -2,7 +2,7 @@
 title: "MigrateChannelsToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="111" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="120" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
 
@@ -14,6 +14,10 @@ CustomerPool. This helper writes those rows for the Channels of an existing data
 inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
 Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
 rows without a Channel are logged and left in place.
+
+Each Store also gets a base [PriceList](/reference/typescript-api/entities/price-list#pricelist) for each currency of its Channel (the default
+currency and the available ones): public, owned by the Store, with priority 0 and the Channel's
+`pricesIncludeTax`. The Channel's prices are moved into these lists by a later helper.
 
 When it creates the Store of a Channel and the v3 `product_channels_channel` and
 `collection_channels_channel` tables exist, it copies that Channel's rows of those tables to

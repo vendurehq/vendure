@@ -759,6 +759,61 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="pricelist"></a>
+
+## priceList
+
+<GraphQLDoc
+  type="query"
+  typeName="priceList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  priceList(id: ID!): PriceList
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentries"></a>
+
+## priceListEntries
+
+<GraphQLDoc
+  type="query"
+  typeName="priceListEntries"
+  typeLinks={{
+    PriceListEntryList: '/reference/graphql-api/admin/object-types#pricelistentrylist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    PriceListEntryListOptions: '/reference/graphql-api/admin/input-types#pricelistentrylistoptions',
+  }}
+>
+{`"""Lists the entries of a PriceList. Since 4.0.0"""
+type Query {
+  priceListEntries(priceListId: ID!, options: PriceListEntryListOptions): PriceListEntryList!
+}`}
+</GraphQLDoc>
+
+<a name="pricelists"></a>
+
+## priceLists
+
+<GraphQLDoc
+  type="query"
+  typeName="priceLists"
+  typeLinks={{
+    PriceListList: '/reference/graphql-api/admin/object-types#pricelistlist',
+    PriceListListOptions: '/reference/graphql-api/admin/input-types#pricelistlistoptions',
+  }}
+>
+{`"""Lists the PriceLists which can be read in the context. Since 4.0.0"""
+type Query {
+  priceLists(options: PriceListListOptions): PriceListList!
+}`}
+</GraphQLDoc>
+
 <a name="product"></a>
 
 ## product

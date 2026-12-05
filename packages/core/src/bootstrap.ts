@@ -16,6 +16,7 @@ import cookieSession = require('cookie-session');
 
 import { REQUEST_ID_HEADER } from './api/common/request-id';
 import { tokenMethodIncludes } from './api/common/token-method-includes';
+import { getReusedPermissionNames } from './common/constants';
 import { CORE_STARTUP_ERROR_CODES } from './common/error/core-startup-error-codes';
 import { InternalServerError } from './common/error/errors';
 import { writeStartupErrorEvent } from './common/error/startup-error-event';
@@ -395,6 +396,12 @@ export async function preBootstrapConfig(
     // logger (which may depend on config coming from a plugin) being set.
     Logger.useLogger(config.logger);
     config = await runPluginConfigurations(config);
+    const reusedPermissionNames = getReusedPermissionNames(config.authOptions.customPermissions);
+    if (reusedPermissionNames.length) {
+        Logger.warn(
+            `Custom permissions reuse existing names, so only the first definition applies: ${reusedPermissionNames.join(', ')}`,
+        );
+    }
     const entityIdStrategy = config.entityOptions.entityIdStrategy;
     patchTypeOrmDeepValue();
     patchTypeOrmDuplicateEagerLoad();
