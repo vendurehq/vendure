@@ -262,6 +262,7 @@ export class OrderModifier {
         const featuredAssetId = productVariant.featuredAssetId ?? productVariant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
+                order: { id: order.id },
                 productVariant,
                 taxCategory: productVariant.taxCategory,
                 featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
@@ -274,12 +275,6 @@ export class OrderModifier {
             }),
         );
         order.lines.push(orderLine);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(order)
-            .add(orderLine);
         await this.completeNewOrderLine(ctx, order, orderLine, customFields);
         return orderLine;
     }
@@ -514,12 +509,12 @@ export class OrderModifier {
         const { orderSellerStrategy } = this.configService.orderOptions;
         if (typeof orderSellerStrategy.setOrderLineSellerChannel === 'function') {
             orderLine.sellerChannel = await orderSellerStrategy.setOrderLineSellerChannel(ctx, orderLine);
-            await this.connection
-                .getRepository(ctx, OrderLine)
-                .createQueryBuilder()
-                .relation('sellerChannel')
-                .of(orderLine)
-                .set(orderLine.sellerChannel);
+            await this.connection.bulkUpdate(
+                ctx,
+                OrderLine,
+                { id: orderLine.id },
+                { sellerChannelId: orderLine.sellerChannel?.id ?? null },
+            );
         }
         await this.customFieldRelationService.updateRelations(ctx, OrderLine, { customFields }, orderLine);
         await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'created'));
@@ -1295,12 +1290,12 @@ export class OrderModifier {
         }
         // Detach every OrderLine, in the database and in memory, so that a line which the strategy
         // does not assign below keeps no reference to a removed or changed ShippingLine
-        await this.connection
-            .getRepository(ctx, OrderLine)
-            .createQueryBuilder('line')
-            .update({ shippingLineId: () => 'NULL' })
-            .whereInIds(order.lines.map(l => l.id))
-            .execute();
+        await this.connection.bulkUpdate(
+            ctx,
+            OrderLine,
+            { id: In(order.lines.map(l => l.id)) },
+            { shippingLineId: null },
+        );
         for (const line of order.lines) {
             line.shippingLine = undefined;
             line.shippingLineId = undefined;
@@ -1310,12 +1305,12 @@ export class OrderModifier {
         for (const shippingLine of order.shippingLines) {
             const orderLinesForShippingLine =
                 await shippingLineAssignmentStrategy.assignShippingLineToOrderLines(ctx, shippingLine, order);
-            await this.connection
-                .getRepository(ctx, OrderLine)
-                .createQueryBuilder('line')
-                .update({ shippingLineId: shippingLine.id })
-                .whereInIds(orderLinesForShippingLine.map(l => l.id))
-                .execute();
+            await this.connection.bulkUpdate(
+                ctx,
+                OrderLine,
+                { id: In(orderLinesForShippingLine.map(l => l.id)) },
+                { shippingLineId: shippingLine.id },
+            );
             // Matched by id, as the strategy may return other instances than those of order.lines
             for (const line of order.lines) {
                 if (orderLinesForShippingLine.some(assigned => idsAreEqual(assigned.id, line.id))) {

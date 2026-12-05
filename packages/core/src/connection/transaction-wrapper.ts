@@ -19,17 +19,18 @@ import { getDatabaseType } from './database-type';
 import { isRetriableTransactionError } from './is-retriable-transaction-error';
 import { TransactionSubscriber } from './transaction-subscriber';
 
-/**
- * @description
- * This helper class is used to wrap operations in a TypeORM transaction in order to ensure
- * atomic operations on the database.
- */
 interface RunningTransaction {
     ctx: RequestContext;
     queryRunner: QueryRunner;
     apiInput: EntityInterceptorApiInput | undefined;
     workIsRunning: boolean;
 }
+
+/**
+ * @description
+ * This helper class is used to wrap operations in a TypeORM transaction in order to ensure
+ * atomic operations on the database.
+ */
 
 @Injectable()
 export class TransactionWrapper {
@@ -126,9 +127,9 @@ export class TransactionWrapper {
         }
     }
 
-    getRunningTransaction(queryRunner: QueryRunner): RunningTransaction | undefined {
+    getRunningTransaction(queryRunner: QueryRunner | undefined): RunningTransaction | undefined {
         const transaction = this.transactionStorage.getStore();
-        return transaction?.workIsRunning && transaction.queryRunner === queryRunner
+        return queryRunner && transaction?.workIsRunning && transaction.queryRunner === queryRunner
             ? transaction
             : undefined;
     }

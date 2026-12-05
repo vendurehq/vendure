@@ -302,8 +302,9 @@ export class UserService {
         await this.moduleRef
             .get((await import('./session.service.js')).SessionService)
             .deleteSessionsByUser(ctx, new User({ id: userId }));
-        await this.connection.getEntityOrThrow(ctx, User, userId);
-        await this.connection.getRepository(ctx, User).update({ id: userId }, { deletedAt: new Date() });
+        const user = await this.connection.getEntityOrThrow(ctx, User, userId);
+        user.deletedAt = new Date();
+        await this.connection.getRepository(ctx, User).save(user, { reload: false });
     }
 
     /**

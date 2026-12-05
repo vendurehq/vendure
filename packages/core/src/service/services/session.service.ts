@@ -533,7 +533,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Deletes session related to API-Key
      */
     async deleteApiKeySession(ctx: RequestContext, apiKey: ApiKey): Promise<void> {
-        await this.connection.getRepository(ctx, AuthenticatedSession).delete({
+        await this.connection.bulkDelete(ctx, AuthenticatedSession, {
             token: apiKey.apiKeyHash,
             user: { id: apiKey.userId },
             authenticationStrategy: API_KEY_AUTH_STRATEGY_NAME,

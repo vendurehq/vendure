@@ -1,4 +1,4 @@
-import { mergeConfig } from '@vendure/core';
+import { EntityInterceptor, mergeConfig, VendureEntity } from '@vendure/core';
 import {
     testConfig as defaultTestConfig,
     MysqlInitializer,
@@ -55,8 +55,14 @@ export const testConfig = () => {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
         },
         dbConnectionOptions: getDbConfig(),
+        entityOptions:
+            process.env.PACKAGE === 'core' ? { entityInterceptors: [new BulkWriteCheckInterceptor()] } : {},
     });
 };
+
+class BulkWriteCheckInterceptor implements EntityInterceptor {
+    entities = [VendureEntity];
+}
 
 /**
  * Core has the most e2e specs. Its range, 11000 to 11399, is far from the ports of the services in

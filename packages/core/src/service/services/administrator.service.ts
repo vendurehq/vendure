@@ -211,7 +211,9 @@ export class AdministratorService {
     ): Promise<Administrator | undefined> {
         const administrator = await this.connection.getRepository(ctx, Administrator).findOne({
             // The User is always loaded, since it is what the authority check is based on.
-            relations: findOptionsArrayToObject<Administrator>(unique([...(relations ?? ['avatar']), 'user'])),
+            relations: findOptionsArrayToObject<Administrator>(
+                unique([...(relations ?? ['avatar']), 'user']),
+            ),
             where: {
                 id: administratorId,
                 deletedAt: IsNull(),
@@ -472,11 +474,7 @@ export class AdministratorService {
      * grant the Role on the active Channel and a {@link RoleAssignmentEvent} is published.
      */
     async assignRole(ctx: RequestContext, administratorId: ID, roleId: ID): Promise<Administrator> {
-        const administrator = await this.findManageable(
-            ctx,
-            administratorId,
-            Permission.UpdateAdministrator,
-        );
+        const administrator = await this.findManageable(ctx, administratorId, Permission.UpdateAdministrator);
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
@@ -508,7 +506,8 @@ export class AdministratorService {
         if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
             throw new UserInputError('error.cannot-delete-own-administrator');
         }
-        await this.connection.getRepository(ctx, Administrator).update({ id }, { deletedAt: new Date() });
+        administrator.deletedAt = new Date();
+        await this.connection.getRepository(ctx, Administrator).save(administrator, { reload: false });
         await this.roleAssignmentService.removeAllAssignmentsForUser(ctx, administrator.user.id);
         await this.userService.softDelete(ctx, administrator.user.id);
         await this.eventBus.publish(new AdministratorEvent(ctx, administrator, 'deleted', id));

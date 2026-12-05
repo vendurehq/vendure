@@ -142,8 +142,9 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
 
     /**
      * @description
-     * Called before an existing entity is updated. It is not called when a save changes nothing,
-     * or when the save is a deletion which sets `deletedAt`.
+     * Called before an existing entity is updated: when it is saved with `save()`, and for each
+     * row which {@link TransactionalConnection}`.bulkUpdate()` or `bulkIncrement()` changes. It is
+     * not called when a write changes nothing, or when the write is a deletion which sets `deletedAt`.
      */
     willUpdate?(
         ctx: RequestContext,
@@ -154,8 +155,8 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
     /**
      * @description
      * Called before an entity is deleted: when it is removed with `remove()` or `softRemove()`,
-     * and when a save sets its `deletedAt` date, which is how Vendure deletes entities such as
-     * Product.
+     * for each row which {@link TransactionalConnection}`.bulkDelete()` deletes, and when a write
+     * sets its `deletedAt` date, which is how Vendure deletes entities such as Product.
      */
     willDelete?(
         ctx: RequestContext,

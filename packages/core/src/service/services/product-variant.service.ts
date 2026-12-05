@@ -1588,7 +1588,7 @@ export class ProductVariantService {
             await this.channelService.removeFromChannels(ctx, ProductVariant, variant.id, [channelId]);
             if (!implicitMembers.get(String(variant.id))?.length) {
                 // TODO(v4-channels P2-4): the Channel's price row goes when prices move to price lists.
-                await this.connection.getRepository(ctx, ProductVariantPrice).delete({
+                await this.connection.bulkDelete(ctx, ProductVariantPrice, {
                     channelId,
                     variant: { id: variant.id },
                 });

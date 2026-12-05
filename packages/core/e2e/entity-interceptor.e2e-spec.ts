@@ -1,20 +1,24 @@
-import { DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
+import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Customer,
     EntityInterceptor,
     EntityInterceptorApiInput,
     EntityInterceptorContext,
     EntityInterceptorUpdateContext,
+    Logger,
     mergeConfig,
     Product,
     ProductOption,
     RequestContext,
     Session,
+    StockLevel,
     Tag,
+    TaxCategory,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -25,17 +29,23 @@ import {
 } from './fixtures/test-plugins/entity-interceptor-test-plugin';
 import {
     createTagDocument,
+    createTaxCategoryDocument,
     deleteTagDocument,
     getTagDocument,
     getTagListDocument,
+    getTaxCategoryListDocument,
     updateTagDocument,
 } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import {
+    createCustomerDocument,
     createProductOptionGroupDocument,
+    deleteCustomerDocument,
     deleteProductDocument,
+    getCustomerDocument,
     getOptionGroupDocument,
     getProductSimpleDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 
 type Intercepted = Tag | InterceptedNote;
@@ -154,6 +164,64 @@ class ProductOptionDeleteInterceptor implements EntityInterceptor<ProductOption>
     }
 }
 
+const CUSTOMER_DELETE_REJECTION = 'This customer is synced with the ERP and cannot be deleted.';
+
+class CustomerDeleteInterceptor implements EntityInterceptor<Customer> {
+    entities = [Customer];
+
+    willDelete(ctx: RequestContext, customer: Customer) {
+        if (customer.emailAddress === 'synced@test.com') {
+            return CUSTOMER_DELETE_REJECTION;
+        }
+    }
+}
+
+const TAX_CATEGORY_REJECTION = 'The locked tax category must stay the default.';
+const taxCategoryUpdates: Array<{
+    name: string;
+    isDefault: boolean;
+    before: boolean;
+    changedFields: string[];
+}> = [];
+
+class TaxCategoryInterceptor implements EntityInterceptor<TaxCategory> {
+    entities = [TaxCategory];
+
+    willUpdate(
+        ctx: RequestContext,
+        taxCategory: TaxCategory,
+        { before, changedFields }: EntityInterceptorUpdateContext<TaxCategory>,
+    ) {
+        taxCategoryUpdates.push({
+            name: taxCategory.name,
+            isDefault: taxCategory.isDefault,
+            before: !!before.isDefault,
+            changedFields,
+        });
+        if (taxCategory.name === 'Locked default' && !taxCategory.isDefault) {
+            return TAX_CATEGORY_REJECTION;
+        }
+    }
+}
+
+const stockLevelUpdates: Array<{ stockOnHand: number; before: number; changedFields: string[] }> = [];
+
+class StockLevelInterceptor implements EntityInterceptor<StockLevel> {
+    entities = [StockLevel];
+
+    willUpdate(
+        ctx: RequestContext,
+        stockLevel: StockLevel,
+        { before, changedFields }: EntityInterceptorUpdateContext<StockLevel>,
+    ) {
+        stockLevelUpdates.push({
+            stockOnHand: stockLevel.stockOnHand,
+            before: Number(before.stockOnHand),
+            changedFields,
+        });
+    }
+}
+
 describe('EntityInterceptor', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -165,6 +233,9 @@ describe('EntityInterceptor', () => {
                     new ProductDeleteInterceptor(),
                     new ProductOptionDeleteInterceptor(),
                     new SessionInterceptor(),
+                    new CustomerDeleteInterceptor(),
+                    new TaxCategoryInterceptor(),
+                    new StockLevelInterceptor(),
                 ],
             },
         }),
@@ -185,6 +256,8 @@ describe('EntityInterceptor', () => {
 
     beforeEach(() => {
         calls.length = 0;
+        taxCategoryUpdates.length = 0;
+        stockLevelUpdates.length = 0;
     });
 
     async function tagValues() {
@@ -257,7 +330,21 @@ describe('EntityInterceptor', () => {
             expect(product?.id).toBe('T_1');
         });
 
-        it('returns the rejection as the message of a NOT_DELETED result from a delete which catches errors', async () => {
+        it('rejects the delete of a Customer, which sets deletedAt', async () => {
+            const { createCustomer } = await adminClient.query(createCustomerDocument, {
+                input: { firstName: 'Synced', lastName: 'Customer', emailAddress: 'synced@test.com' },
+            });
+            const customerId = (createCustomer as { id: string }).id;
+
+            await expect(adminClient.query(deleteCustomerDocument, { id: customerId })).rejects.toThrow(
+                CUSTOMER_DELETE_REJECTION,
+            );
+
+            const { customer } = await adminClient.query(getCustomerDocument, { id: customerId });
+            expect(customer?.emailAddress).toBe('synced@test.com');
+        });
+
+        it('rejects the hard delete of a ProductOption, whose errors used to be logged and dropped', async () => {
             const { createProductOptionGroup: group } = await adminClient.query(
                 createProductOptionGroupDocument,
                 {
@@ -274,14 +361,9 @@ describe('EntityInterceptor', () => {
                 },
             );
 
-            const { deleteProductOption } = await adminClient.query(deleteProductOptionDocument, {
-                id: group.options[0].id,
-            });
-
-            expect(deleteProductOption).toEqual({
-                result: DeletionResult.NOT_DELETED,
-                message: PRODUCT_OPTION_DELETE_REJECTION,
-            });
+            await expect(
+                adminClient.query(deleteProductOptionDocument, { id: group.options[0].id }),
+            ).rejects.toThrow(PRODUCT_OPTION_DELETE_REJECTION);
             const { productOptionGroup } = await adminClient.query(getOptionGroupDocument, { id: group.id });
             expect(productOptionGroup?.options.map(o => o.code)).toEqual(['protected-option']);
         });
@@ -336,6 +418,84 @@ describe('EntityInterceptor', () => {
                     },
                 },
             ]);
+        });
+    });
+
+    describe('bulk writes', () => {
+        it('runs willUpdate() for each row of a bulk update, and rolls back on a rejection', async () => {
+            await adminClient.query(createTaxCategoryDocument, {
+                input: { name: 'Locked default', isDefault: true },
+            });
+
+            await expect(
+                adminClient.query(createTaxCategoryDocument, {
+                    input: { name: 'New default', isDefault: true },
+                }),
+            ).rejects.toThrow(TAX_CATEGORY_REJECTION);
+
+            expect(taxCategoryUpdates).toEqual([
+                { name: 'Locked default', isDefault: false, before: true, changedFields: ['isDefault'] },
+            ]);
+            const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+            expect(taxCategories.items.filter(c => c.isDefault).map(c => c.name)).toEqual(['Locked default']);
+            expect(taxCategories.items.map(c => c.name)).not.toContain('New default');
+        });
+
+        it('passes the new value of a bulk increment to willUpdate()', async () => {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_1', stockOnHand: 42 }],
+            });
+            stockLevelUpdates.length = 0;
+
+            const { updateProductVariants } = await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_1', stockOnHand: 50 }],
+            });
+
+            expect(updateProductVariants[0]?.stockOnHand).toBe(50);
+            expect(stockLevelUpdates).toEqual([
+                { stockOnHand: 50, before: 42, changedFields: ['stockOnHand'] },
+            ]);
+        });
+
+        it('runs willDelete() for each row of a bulk delete, and rolls back on a rejection', async () => {
+            await createNotes(['bulk-deletable', 'bulk-deletable', 'protected']);
+            calls.length = 0;
+
+            await adminClient.query(bulkDeleteInterceptedNotesDocument, { value: 'bulk-deletable' });
+            await expect(
+                adminClient.query(bulkDeleteInterceptedNotesDocument, { value: 'protected' }),
+            ).rejects.toThrow(FIRST_REJECTION);
+
+            expect(calls.map(c => `${c.hook} ${c.value}`)).toEqual([
+                'willDelete bulk-deletable',
+                'willDelete bulk-deletable',
+                'willDelete protected',
+            ]);
+            const values = await noteValues();
+            expect(values).not.toContain('bulk-deletable');
+            expect(values).toContain('protected');
+        });
+
+        it('logs a warning for a repository update which skips the interceptors', async () => {
+            const warn = vi.spyOn(Logger, 'warn');
+            try {
+                await createNotes(['rename-me']);
+                calls.length = 0;
+
+                await adminClient.query(renameInterceptedNotesWithRepositoryUpdateDocument, {
+                    from: 'rename-me',
+                    to: 'renamed',
+                });
+
+                expect(await noteValues()).toContain('renamed');
+                expect(calls).toEqual([]);
+                expect(warn).toHaveBeenCalledWith(
+                    expect.stringMatching(/^A bulk update of InterceptedNote skipped its EntityInterceptors/),
+                    'EntityInterceptor',
+                );
+            } finally {
+                warn.mockRestore();
+            }
         });
     });
 
@@ -470,6 +630,18 @@ const updateInterceptedNoteDocument = gql`
             id
             value
         }
+    }
+`;
+
+const bulkDeleteInterceptedNotesDocument = gql`
+    mutation BulkDeleteInterceptedNotes($value: String!) {
+        bulkDeleteInterceptedNotes(value: $value)
+    }
+`;
+
+const renameInterceptedNotesWithRepositoryUpdateDocument = gql`
+    mutation RenameInterceptedNotesWithRepositoryUpdate($from: String!, $to: String!) {
+        renameInterceptedNotesWithRepositoryUpdate(from: $from, to: $to)
     }
 `;
 

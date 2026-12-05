@@ -211,9 +211,8 @@ export class PromotionService {
         const promotion = await this.connection.getEntityOrThrow(ctx, Promotion, promotionId, {
             channelId: ctx.storeId,
         });
-        await this.connection
-            .getRepository(ctx, Promotion)
-            .update({ id: promotionId }, { deletedAt: new Date() });
+        promotion.deletedAt = new Date();
+        await this.connection.getRepository(ctx, Promotion).save(promotion, { reload: false });
         await this.eventBus.publish(new PromotionEvent(ctx, promotion, 'deleted', promotionId));
 
         return {

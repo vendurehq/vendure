@@ -207,14 +207,7 @@ export class ProductOptionService {
             await this.connection.getRepository(ctx, ProductOption).save(productOption, { reload: false });
         } else {
             // hard delete
-            try {
-                await this.connection.getRepository(ctx, ProductOption).remove(productOption);
-            } catch (e: any) {
-                return {
-                    result: DeletionResult.NOT_DELETED,
-                    message: e.message,
-                };
-            }
+            await this.connection.getRepository(ctx, ProductOption).remove(productOption);
         }
         await this.eventBus.publish(new ProductOptionEvent(ctx, deletedProductOption, 'deleted', id));
         return {

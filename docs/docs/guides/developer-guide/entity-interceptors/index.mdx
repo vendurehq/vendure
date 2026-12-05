@@ -8,6 +8,10 @@ An [EntityInterceptor](/reference/typescript-api/configuration/entity-intercepto
 
 Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
 
+:::caution
+An interceptor is not a security or data integrity boundary. It sees the writes that Vendure and your plugins make through TypeORM in a transaction of a request. A raw SQL query, a write outside a transaction, a migration or another application on the same database skips it. Use [permissions](/guides/core-concepts/permissions/) to decide who may change data, and database constraints to keep data valid.
+:::
+
 ## Writing an interceptor
 
 An interceptor lists the entities it runs for, and implements any of `willCreate()`, `willUpdate()` and `willDelete()`. Each method returns nothing to let the change through, or a string to reject it. It can be `async`.
@@ -55,13 +59,13 @@ Every method gets a `RequestContext`, the entity and a context object.
 
 The `RequestContext` is the one of the transaction which the write is made in. When a service writes with a different context inside that transaction, for example one for another Channel, the interceptor still gets the context of the transaction.
 
-`context.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received, with decoded IDs. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments.
+`context.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received, with decoded IDs. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments. The `args` are the raw input of the mutation and can hold secrets such as a password, so don't log them.
 
 `apiInput` is set for every write made while the transaction of the mutation runs, when the mutation has the `Transaction` decorator. It is `undefined` for every other write, for example in a job, or in a `withTransaction()` call of a mutation which has no decorator.
 
 For `willUpdate()` the context object also has:
 
-- `before`: the entity as it is stored in the database. It has every column. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity.
+- `before`: the entity as it is stored in the database when the write runs. It has every column. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity. When a service saves the same entity twice in one mutation, the second `willUpdate()` gets the result of the first save as `before`, not the entity as it was when the request started.
 - `changedFields`: the property paths of the columns and relations which change, for example `['emailAddress', 'customFields.externalId']`.
 
 In `willCreate()` the entity has no `id` yet when the database generates it.
@@ -69,6 +73,12 @@ In `willCreate()` the entity has no `id` yet when the database generates it.
 ## When interceptors run
 
 Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when its class or a parent class is listed, so `Session` matches both `AuthenticatedSession` and `AnonymousSession`. The first rejection stops the change, and the interceptors after it are not called.
+
+That order holds for the interceptors of one entity. One `save()` can write several entities, for example a Product and its translations, and TypeORM calls the hooks of all of them at the same time. Don't rely on the hooks of one entity running before the hooks of another.
+
+Vendure deletes some entities by setting their `deletedAt` column: Products, ProductVariants, ProductOptions, ProductOptionGroups, ShippingMethods, Customers, Administrators, Users, API keys and Promotions. For these, interceptors get `willDelete()`, not `willUpdate()`.
+
+When the database reports a deadlock, or another error which a second attempt may fix, Vendure runs the whole transaction again, up to 5 times. The interceptors run again too. An interceptor which calls an external system must be safe to call more than once for the same change.
 
 Interceptors run for writes inside a database transaction which has a `RequestContext`. That covers every call to `TransactionalConnection.withTransaction()` and every resolver with the [`Transaction` decorator](/reference/typescript-api/request/transaction-decorator/). All of Vendure's own mutations use the decorator, apart from the ones listed below. Outside a transaction, a rejection cannot undo the writes the request made before it, so interceptors do not run there.
 
@@ -87,6 +97,46 @@ Interceptors also run for the writes of a `modifyOrder` mutation with `dryRun: t
 
 Interceptors run inside the transaction of the request, which keeps its database connection and row locks until the interceptor returns. An interceptor can call an external system, for example to ask an ERP whether a change is allowed, but a slow call slows down every request which waits for those locks.
 
+## Bulk writes
+
+TypeORM only passes the entity to interceptors for `save()`, `remove()` and `softRemove()`. A call to `update()`, `delete()`, `increment()` or `decrement()` of a repository, and an update or delete built with the QueryBuilder, change rows without loading them, so interceptors do not see them. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+
+Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
+
+To change rows without loading them and still run the interceptors, use the bulk methods of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/):
+
+- `bulkUpdate(ctx, Entity, where, values)` instead of `update()`
+- `bulkIncrement(ctx, Entity, where, property, value)` instead of `increment()` and `decrement()`
+- `bulkDelete(ctx, Entity, where)` instead of `delete()`
+
+```ts title="src/plugins/loyalty/loyalty.service.ts"
+import { Injectable } from '@nestjs/common';
+import { RequestContext, TransactionalConnection } from '@vendure/core';
+import { LessThan } from 'typeorm';
+
+import { LoyaltyCard } from './loyalty-card.entity';
+
+@Injectable()
+export class LoyaltyService {
+    constructor(private connection: TransactionalConnection) {}
+
+    async expireCards(ctx: RequestContext, before: Date) {
+        await this.connection.bulkUpdate(
+            ctx,
+            LoyaltyCard,
+            { validUntil: LessThan(before) },
+            { active: false },
+        );
+    }
+}
+```
+
+Each method makes the same single UPDATE or DELETE statement as the repository method. When an interceptor is registered for the entity, it first loads the rows which match `where` and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. When no interceptor is registered, the rows are not loaded.
+
+The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `bulkIncrement()` passes to `willUpdate()` can differ from the stored result.
+
+Vendure core makes its own bulk writes this way, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs a write which skips the interceptors, and the write is not in that list.
+
 ## Which hook to use
 
 | To do this                                                                                       | Use                                                                              | Configured in                      |
@@ -104,37 +154,12 @@ To react to a change after it is saved, without the option to reject it, subscri
 
 ## Known gaps
 
-### Updates and deletes which TypeORM does not pass to subscribers
+### Bulk writes which core still makes
 
-TypeORM only passes the entity to its subscribers for `save()`, `remove()` and `softRemove()`. A call to `update()`, `delete()`, `increment()` or `decrement()` of a repository, and an update or delete built with the QueryBuilder, change rows without loading an entity, so interceptors do not see them.
+Vendure core makes these updates and deletes without running interceptors:
 
-Inserts are different: TypeORM runs `willCreate()` for every insert. When the entity is inserted with `insert()`, `upsert()` or the QueryBuilder, the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
-
-Vendure core makes these writes which interceptors do not see:
-
-| Entity                                                                            | Change                                                                                                                   | Made by                                                                                                                  |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `Order`                                                                           | Setting and unsetting the shipping and billing address                                                                   | `OrderService.setShippingAddress()`, `setBillingAddress()`, `unsetShippingAddress()`, `unsetBillingAddress()`            |
-| `Order`                                                                           | Deleting an Order                                                                                                        | `OrderService.deleteOrder()`                                                                                             |
-| `OrderLine`                                                                       | Setting `orderPlacedQuantity` when an Order is placed                                                                    | the default `OrderProcess`                                                                                               |
-| `OrderLine`                                                                       | Setting the shipping line of each line                                                                                   | `OrderModifier.setShippingMethods()`                                                                                     |
-| `Surcharge`                                                                       | Updating and removing the surcharges of an Order                                                                         | `saveSurchargePrices()`, when an Order's prices are saved                                                                |
-| `Customer`                                                                        | Deleting a Customer, which sets `deletedAt`                                                                              | `CustomerService.softDelete()`                                                                                           |
-| `Address`                                                                         | Clearing the default billing or shipping flag of a Customer's other addresses                                            | `CustomerService.createAddress()`, `updateAddress()`                                                                     |
-| `Administrator`                                                                   | Deleting an Administrator, which sets `deletedAt`                                                                        | `AdministratorService.softDelete()`                                                                                      |
-| `User`                                                                            | Deleting a User, which sets `deletedAt`                                                                                  | `UserService.softDelete()`                                                                                               |
-| `ApiKey`                                                                          | Deleting an API key, which sets `deletedAt`, and setting `lastUsedAt`                                                    | `ApiKeyService.softDelete()`, `updateLastUsedAtByLookupId()`                                                             |
-| `Promotion`                                                                       | Deleting a Promotion, which sets `deletedAt`                                                                             | `PromotionService.softDeletePromotion()`                                                                                 |
-| `TaxCategory`                                                                     | Clearing `isDefault` on the other categories when one becomes the default                                                | `TaxCategoryService.create()`, `update()`                                                                                |
-| `StockLevel`                                                                      | Changing stock on hand and allocated stock, and the `trackInventory` flag                                                | `StockLevelService`, `StockMovementService.adjustProductVariantStock()`                                                  |
-| `ProductVariantPrice`                                                             | Removing prices when a variant leaves a Channel or a Channel is deleted, and changing the currency of a Channel's prices | `ProductVariantService.removeVariantsFromChannel()`, `ChannelService.delete()`, `ChannelService.update()`                |
-| `ProductAsset`, `ProductVariantAsset`, `CollectionAsset`                          | Removing the assets of an entity                                                                                         | `AssetService.updateEntityAssets()`                                                                                      |
-| `ProductStore`, `CollectionStore` and the other Store and Channel assignment rows | Assigning entities to and removing them from Stores and Channels                                                         | `ChannelAssignmentService`                                                                                               |
-| `Channel`                                                                         | Deleting a Channel, and following a changed country code in `taxCountryCode`                                             | `ChannelService.delete()`, `CountryService.update()`                                                                     |
-| `Store`, `Market`, `SalesChannel`                                                 | Keeping the Store, Market and SalesChannel of each Channel in step with it                                               | `ChannelService.create()`, `update()`, `delete()`, `CountryService.update()`                                             |
-| `Session`, `AuthenticatedSession`                                                 | Removing the session of an API key, extending a session's expiry, and clearing sessions of a deleted Channel or Order    | `SessionService.deleteApiKeySession()`, `updateSessionExpiry()`, `ChannelService.delete()`, `OrderService.deleteOrder()` |
-
-The default cache, job queue, scheduler and search plugins also update and delete the rows of their own tables this way: `CacheItem`, `CacheTag`, `JobRecord`, `JobRecordBuffer`, `ScheduledTaskRecord` and `SearchIndexItem`. So does `SettingsStoreService.cleanupOrphanedEntries()` for `SettingsStoreEntry` rows whose definition no longer exists.
+- The Store, Market and SalesChannel of each Channel copy the Channel. Vendure writes them with bulk updates and deletes when it creates, updates or deletes a Channel, or changes the code of a Country. The write of the Channel itself runs the interceptors, so check the Channel.
+- Writes outside a transaction, which are listed under [When interceptors run](#when-interceptors-run). For example, the expiry date of a Session and the `lastUsedAt` date of an API key are written when a request is authenticated, before its transaction starts. The job queue and scheduler plugins write their own tables, such as `JobRecord`, outside a transaction too, and so does the cache plugin when it sets or deletes a `CacheItem`.
 
 ### Rows the database deletes through a foreign key
 
@@ -142,23 +167,17 @@ Some relations are declared with `onDelete: 'CASCADE'`, so the database deletes 
 
 ### Changes which only touch a many-to-many or one-to-many relation
 
-TypeORM only counts a change to a column, or to a relation which has its own column such as a many-to-one relation. When a save only changes a many-to-many or one-to-many relation, for example the FacetValues of a Product or the Customers of a CustomerGroup, TypeORM writes the join table without updating the entity, and `willUpdate()` is not called.
+TypeORM only counts a change to a column, or to a relation which has its own column such as a many-to-one relation. When a save only changes a many-to-many or one-to-many relation, for example the FacetValues of a Product or the Customers of a CustomerGroup, TypeORM writes the join table, or the foreign key of the related rows, without updating the entity. `willUpdate()` is not called for either side. Assigning an entity to a Channel or Store is such a change too.
 
 ### Translated fields
 
 The name, slug and description of a translatable entity are stored on its translation entity, for example `ProductTranslation` for a `Product`. To check a change of a Product's name, list `ProductTranslation` in `entities`.
 
-### Soft deletes
-
-Vendure deletes some entities by setting their `deletedAt` column. Products, ProductVariants, ProductOptions, ProductOptionGroups and ShippingMethods are saved with `save()`, so `willDelete()` is called for them, and `willUpdate()` is not.
-
-Customers, Administrators, Users, API keys and Promotions are deleted with `update()`, so interceptors do not see their deletion. See the table above.
-
 ### Delete mutations which return a result instead of an error
 
 These Admin API mutations catch the error which a rejection in `willDelete()` throws. They return `result: NOT_DELETED` with your message instead, and the transaction is committed:
 
-- `deleteCustomerGroup`, `deletePaymentMethod`, `deleteProductOption`, `deleteStockLocation`, `deleteTaxCategory` and `deleteTaxRate`
+- `deleteCustomerGroup`, `deletePaymentMethod`, `deleteStockLocation`, `deleteTaxCategory` and `deleteTaxRate`
 - `deleteCustomerNote` and `deleteOrderNote`
 
 The entity is not deleted, but the writes which the mutation made before the deletion are saved. For example, when `deleteStockLocation` gets a `transferToLocationId`, it first moves the stock levels to that location, and they stay there.

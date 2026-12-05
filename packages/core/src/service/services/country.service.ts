@@ -149,9 +149,14 @@ export class CountryService {
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
         const repository = this.connection.getRepository(ctx, Channel);
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
+        await this.connection.bulkUpdate(
+            ctx,
+            Channel,
+            { taxCountryCode: previousCode },
+            { taxCountryCode: code },
+        );
         for (const channel of channels) {
             channel.taxCountryCode = code;
-            await repository.update(channel.id, { taxCountryCode: code });
             await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
                 // TODO(v4-channels P3-1): publishes a ChannelEvent when a Channel's tax country changes; this becomes a MarketTaxSettingsEvent.

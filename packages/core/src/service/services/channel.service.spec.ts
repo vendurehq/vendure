@@ -106,8 +106,8 @@ describe('ChannelService cache', () => {
             },
             getEntityOrThrow: (_ctx: any, _entity: any, id: number) =>
                 Promise.resolve(committed.find(c => c.id === id)),
+            bulkDelete: () => Promise.resolve(),
             getRepository: () => ({
-                delete: () => Promise.resolve(),
                 // ChannelService.delete() also deletes the Channel's Store, Market and SalesChannel,
                 // after checking that the Store owns no entities
                 manager: {

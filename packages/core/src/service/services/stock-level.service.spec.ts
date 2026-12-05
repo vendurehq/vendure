@@ -16,7 +16,7 @@ import { StockLevelService } from './stock-level.service';
 /**
  * Unit tests for the two properties which the e2e tests cannot observe from outside:
  *
- * 1. The stock level change goes through `Repository.increment()`, which writes an atomic
+ * 1. The stock level change goes through `TransactionalConnection.bulkIncrement()`, which writes an atomic
  *    `column = column + change` SQL expression, never a value computed in JavaScript.
  * 2. The saleable stock check reads the StockLevel rows under a `pessimistic_write` lock,
  *    in a fixed row order, and degrades to an unlocked read on drivers which have no
@@ -59,14 +59,6 @@ describe('StockLevelService locking and atomic updates', () => {
                 capturedSaves.push(entity);
                 return Promise.resolve(entity);
             }),
-            increment: vi.fn((conditions: any, property: string, value: number) => {
-                capturedIncrements.push({ conditions, property, value });
-                return Promise.resolve({ affected: 1 });
-            }),
-            update: vi.fn((criteria: any, partial: any) => {
-                capturedUpdates.push({ criteria, partial });
-                return Promise.resolve({ affected: updateAffected });
-            }),
             createQueryBuilder: vi.fn(() => selectQueryBuilder),
         };
     }
@@ -77,6 +69,16 @@ describe('StockLevelService locking and atomic updates', () => {
             getRepository: vi.fn((_ctx: any, entity: any) =>
                 entity === ProductVariant ? variantRepository : createRepository(),
             ),
+            bulkIncrement: vi.fn(
+                (_ctx: any, _entity: any, conditions: any, property: string, value: number) => {
+                    capturedIncrements.push({ conditions, property, value });
+                    return Promise.resolve({ affected: 1 });
+                },
+            ),
+            bulkUpdate: vi.fn((_ctx: any, _entity: any, criteria: any, partial: any) => {
+                capturedUpdates.push({ criteria, partial });
+                return Promise.resolve({ affected: updateAffected });
+            }),
         };
         const configService: any = {
             catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() },

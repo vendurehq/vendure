@@ -90,6 +90,23 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         await this.connection.getRepository(ctx, InterceptedNote).remove(note);
         return true;
     }
+
+    @Transaction()
+    @Mutation()
+    async bulkDeleteInterceptedNotes(@Ctx() ctx: RequestContext, @Args() { value }: { value: string }) {
+        await this.connection.bulkDelete(ctx, InterceptedNote, { value });
+        return true;
+    }
+
+    @Transaction()
+    @Mutation()
+    async renameInterceptedNotesWithRepositoryUpdate(
+        @Ctx() ctx: RequestContext,
+        @Args() { from, to }: { from: string; to: string },
+    ) {
+        await this.connection.getRepository(ctx, InterceptedNote).update({ value: from }, { value: to });
+        return true;
+    }
 }
 
 @VendurePlugin({
@@ -123,6 +140,8 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
                 createInterceptedNoteBeforeManualTransaction(value: String!): InterceptedNote!
                 updateInterceptedNote(id: ID!, value: String!): InterceptedNote!
                 deleteInterceptedNote(id: ID!): Boolean!
+                bulkDeleteInterceptedNotes(value: String!): Boolean!
+                renameInterceptedNotesWithRepositoryUpdate(from: String!, to: String!): Boolean!
             }
         `,
         resolvers: [InterceptedNoteResolver],

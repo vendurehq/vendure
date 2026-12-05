@@ -792,7 +792,7 @@ export class AssetService {
             (this.isOrderableAssetInChannel(ctx, orderableAsset) ? removed : kept).push(orderableAsset);
         }
         if (removed.length) {
-            await this.connection.getRepository(ctx, orderableAssetType).delete({
+            await this.connection.bulkDelete(ctx, orderableAssetType, {
                 id: In(removed.map(orderableAsset => orderableAsset.id)),
             });
         }

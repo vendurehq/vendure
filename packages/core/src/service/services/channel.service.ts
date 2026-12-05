@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, Raw, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -721,9 +721,12 @@ export class ChannelService {
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
             // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
-            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
-                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
-            });
+            await this.connection.bulkUpdate(
+                ctx,
+                Store,
+                { id: updatedChannel.id },
+                { globalCatalog: StoreGlobalCatalog[input.globalCatalog] },
+            );
         }
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
@@ -838,14 +841,12 @@ export class ChannelService {
         }
 
         const deletedChannel = new Channel(channel);
-        await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
+        await this.connection.bulkDelete(ctx, Session, { activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
-        await this.connection.getRepository(ctx, Channel).delete(id);
-        await this.connection.getRepository(ctx, ProductVariantPrice).delete({
-            channelId: id,
-        });
+        await this.connection.bulkDelete(ctx, Channel, { id });
+        await this.connection.bulkDelete(ctx, ProductVariantPrice, { channelId: id });
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
@@ -900,7 +901,7 @@ export class ChannelService {
         oldCurrencyCode: CurrencyCode,
         newCurrencyCode: CurrencyCode | null | undefined,
     ): Promise<void> {
-        const [selectQbQuery, selectQbParams] = this.connection
+        const variantsPricedInNewCurrency = this.connection
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('variant')
             .select('variant.id', 'id')
@@ -908,26 +909,21 @@ export class ChannelService {
             .andWhere('pvp.channelId = :channelId')
             .andWhere('pvp.currencyCode = :newCurrencyCode')
             .groupBy('variant.id')
-            .getQueryAndParameters();
-
-        const qb = this.connection
-            .getRepository(ctx, ProductVariantPrice)
-            .createQueryBuilder('pvp')
-            .update()
-            .where('channelId = :channelId')
-            .andWhere('currencyCode = :oldCurrencyCode')
-            .set({ currencyCode: newCurrencyCode ?? undefined })
-            .setParameters({ channelId, oldCurrencyCode, newCurrencyCode });
-
-        if (this.connection.rawConnection.options.type === 'mysql') {
-            // MySQL does not support sub-queries joining the table that is being updated,
-            // it will cause a "You can't specify target table 'product_variant_price' for update in FROM clause" error.
-            // This is a work-around from https://stackoverflow.com/a/9843719/772859
-            qb.andWhere(`variantId NOT IN (SELECT id FROM (${selectQbQuery}) as temp)`, selectQbParams);
-        } else {
-            qb.andWhere(`variantId NOT IN (${selectQbQuery})`, selectQbParams);
-        }
-        await qb.execute();
+            .getQuery();
+        // MySQL cannot select from the table it updates in a subquery, unless through a derived table.
+        await this.connection.bulkUpdate(
+            ctx,
+            ProductVariantPrice,
+            {
+                channelId,
+                currencyCode: oldCurrencyCode,
+                variantId: Raw(
+                    column => `${column} NOT IN (SELECT id FROM (${variantsPricedInNewCurrency}) AS temp)`,
+                    { channelId, newCurrencyCode },
+                ),
+            },
+            { currencyCode: newCurrencyCode ?? undefined },
+        );
     }
 
     /**

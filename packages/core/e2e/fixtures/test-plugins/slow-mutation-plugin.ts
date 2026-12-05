@@ -64,7 +64,7 @@ export class SlowMutationResolver {
                 position: 0,
             }),
         );
-        await this.connection.getRepository(ctx, Product).update(product.id, { enabled: false });
+        await this.connection.bulkUpdate(ctx, Product, { id: product.id }, { enabled: false });
         return true;
     }
 }

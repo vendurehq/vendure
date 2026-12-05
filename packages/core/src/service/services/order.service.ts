@@ -1325,13 +1325,7 @@ export class OrderService implements OnApplicationBootstrap {
         const order = await this.getOrderOrThrow(ctx, orderId);
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ shippingAddress })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { shippingAddress });
         order.shippingAddress = shippingAddress;
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -1350,13 +1344,7 @@ export class OrderService implements OnApplicationBootstrap {
         const order = await this.getOrderOrThrow(ctx, orderId);
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const billingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ billingAddress })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { billingAddress });
         order.billingAddress = billingAddress;
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -1375,13 +1363,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async unsetShippingAddress(ctx: RequestContext, orderId: ID): Promise<Order> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ shippingAddress: {} })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { shippingAddress: {} });
         order.shippingAddress = {};
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -1400,13 +1382,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async unsetBillingAddress(ctx: RequestContext, orderId: ID): Promise<Order> {
         const order = await this.getOrderOrThrow(ctx, orderId);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ billingAddress: {} })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { billingAddress: {} });
         order.billingAddress = {};
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -1700,13 +1676,6 @@ export class OrderService implements OnApplicationBootstrap {
             return payment;
         }
 
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('payments')
-            .of(freshOrder)
-            .add(payment);
-
         if (payment.state === 'Error') {
             return new PaymentFailedError({ paymentErrorMessage: payment.errorMessage || '' });
         }
@@ -1884,12 +1853,6 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         const payment = await this.paymentService.createManualPayment(ctx, freshManualOrder, amount, input);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .relation('payments')
-            .of(freshManualOrder)
-            .add(payment);
         for (const modification of unsettledModifications) {
             modification.payment = payment;
             await this.connection.getRepository(ctx, OrderModification).save(modification);
@@ -2593,16 +2556,14 @@ export class OrderService implements OnApplicationBootstrap {
                   });
         // If there is a Session referencing the Order to be deleted, we must first remove that
         // reference in order to avoid a foreign key error. See https://github.com/vendurehq/vendure/issues/1454
-        const sessions = await this.connection
-            .getRepository(ctx, Session)
-            .find({ where: { activeOrderId: orderToDelete.id } });
-        if (sessions.length) {
-            await this.connection
-                .getRepository(ctx, Session)
-                .update(sessions.map(s => s.id) as string[], { activeOrder: null });
-        }
+        await this.connection.bulkUpdate(
+            ctx,
+            Session,
+            { activeOrderId: orderToDelete.id },
+            { activeOrderId: null },
+        );
         const deletedOrder = new Order(orderToDelete);
-        await this.connection.getRepository(ctx, Order).delete(orderToDelete.id);
+        await this.connection.bulkDelete(ctx, Order, { id: orderToDelete.id });
         await this.eventBus.publish(new OrderEvent(ctx, deletedOrder, 'deleted'));
     }
 
@@ -3137,9 +3098,12 @@ export class OrderService implements OnApplicationBootstrap {
             const stillRefused = refused.filter(key => asked.has(key));
             if (stillRefused.length !== refused.length) {
                 order.refusedPricingKeys = stillRefused.length ? stillRefused : null;
-                await this.connection
-                    .getRepository(ctx, Order)
-                    .update(order.id, { refusedPricingKeys: order.refusedPricingKeys });
+                await this.connection.bulkUpdate(
+                    ctx,
+                    Order,
+                    { id: order.id },
+                    { refusedPricingKeys: order.refusedPricingKeys },
+                );
             }
             if (!returned?.addLines?.length && !returned?.removeLines?.length) {
                 shortfalls = [];
@@ -3212,9 +3176,12 @@ export class OrderService implements OnApplicationBootstrap {
             ),
             ...problems,
         ];
-        await this.connection
-            .getRepository(ctx, Order)
-            .update(order.id, { pricingProblems: order.pricingProblems });
+        await this.connection.bulkUpdate(
+            ctx,
+            Order,
+            { id: order.id },
+            { pricingProblems: order.pricingProblems },
+        );
     }
 
     /**
@@ -3281,22 +3248,21 @@ export class OrderService implements OnApplicationBootstrap {
         const removedShippingLineIds = shippingLineIdsPre.filter(id => !shippingLineIdsPost.includes(id));
         const newlyAddedShippingLineIds = shippingLineIdsPost.filter(id => !shippingLineIdsPre.includes(id));
 
-        for (const idToRemove of removedShippingLineIds) {
-            await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('shippingLines')
-                .of(order)
-                .remove(idToRemove);
+        if (removedShippingLineIds.length) {
+            await this.connection.bulkUpdate(
+                ctx,
+                ShippingLine,
+                { id: In(removedShippingLineIds) },
+                { order: null },
+            );
         }
-
-        for (const idToAdd of newlyAddedShippingLineIds) {
-            await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('shippingLines')
-                .of(order)
-                .add(idToAdd);
+        if (newlyAddedShippingLineIds.length) {
+            await this.connection.bulkUpdate(
+                ctx,
+                ShippingLine,
+                { id: In(newlyAddedShippingLineIds) },
+                { order: { id: order.id } },
+            );
         }
     }
 
