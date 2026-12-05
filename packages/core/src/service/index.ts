@@ -70,6 +70,7 @@ export * from './services/facet.service';
 export * from './services/fulfillment.service';
 export * from './services/global-settings.service';
 export * from './services/history.service';
+export * from './services/listing.service';
 export * from './services/market.service';
 export * from './services/order-testing.service';
 export * from './services/order.service';

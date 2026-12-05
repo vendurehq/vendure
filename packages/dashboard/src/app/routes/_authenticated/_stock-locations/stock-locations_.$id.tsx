@@ -4,7 +4,9 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
-import {    CustomFieldsPageBlock,
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    CustomFieldsPageBlock,
     DetailFormGrid,
     Page,
     PageActionBar,
@@ -12,7 +14,6 @@ import {    CustomFieldsPageBlock,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -59,6 +60,12 @@ function StockLocationDetailPage() {
                 description: entity.description,
                 customFields: entity.customFields,
             };
+        },
+        // The page has no owner field: the generated form would send the first OwnerKind, GLOBAL,
+        // which a StockLocation can't have. Without an owner, it is owned by the active Store.
+        transformCreateInput: values => {
+            const { owner: _owner, ...input } = values as typeof values & { owner?: unknown };
+            return input;
         },
         params: { id: params.id },
         onSuccess: async data => {

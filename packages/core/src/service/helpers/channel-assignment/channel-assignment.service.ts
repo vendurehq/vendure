@@ -967,8 +967,17 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             );
             return values && structuredClone(values);
         }
-        // A copy, so that changing it does not change a row loaded with a list
-        return { ...row.customFields };
+        // A copy, so that changing it does not change a row loaded with a list. Only the entity
+        // type's Store-scoped values, not the assignment entity's own custom fields (a Listing's)
+        const fields = this.getStoreScopedFieldsByType().get(entityType);
+        const fieldNames = [
+            ...(fields?.columns ?? []),
+            ...(fields?.singleRelations ?? []),
+            ...(fields?.listRelations ?? []),
+        ];
+        return Object.fromEntries(
+            Object.entries(row.customFields ?? {}).filter(([name]) => fieldNames.includes(name)),
+        );
     }
 
     /**
@@ -1146,7 +1155,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * The Store-scoped custom fields of each entity type, from the `customFields` of its assignment
-     * entity: the columns (including the `<name>Id` of single relations), and the relations.
+     * entity: the columns (including the `<name>Id` of single relations), and the relations. The
+     * embedded can hold the assignment entity's own custom fields too, as a {@link Listing}'s, so
+     * only the entity type's Store-scoped fields count.
      */
     private getStoreScopedFieldsByType(): Map<AnyEntity, StoreScopedFields> {
         if (!this.storeScopedFieldsByType) {
@@ -1158,10 +1169,17 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                 if (!embedded) {
                     continue;
                 }
+                const names = new Set(
+                    getStoreScopedCustomFields(
+                        this.configService.customFields,
+                        options.entity().name,
+                    ).flatMap(f => [f.name, `${f.name}Id`]),
+                );
+                const relations = embedded.relations.filter(r => names.has(r.propertyName));
                 const fields: StoreScopedFields = {
-                    columns: embedded.columns.map(c => c.propertyName).filter(name => !name.startsWith('__')),
-                    singleRelations: embedded.relations.filter(r => !r.isManyToMany).map(r => r.propertyName),
-                    listRelations: embedded.relations.filter(r => r.isManyToMany).map(r => r.propertyName),
+                    columns: embedded.columns.map(c => c.propertyName).filter(name => names.has(name)),
+                    singleRelations: relations.filter(r => !r.isManyToMany).map(r => r.propertyName),
+                    listRelations: relations.filter(r => r.isManyToMany).map(r => r.propertyName),
                 };
                 if (fields.columns.length || fields.listRelations.length) {
                     map.set(options.entity(), fields);
