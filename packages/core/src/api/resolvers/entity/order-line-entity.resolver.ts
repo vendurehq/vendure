@@ -2,6 +2,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
 import { Asset, FulfillmentLine, Order, OrderLine, ProductVariant } from '../../../entity';
 import { AssetService, FulfillmentService, OrderService, ProductVariantService } from '../../../service';
+import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { RequestContext } from '../../common/request-context';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -57,5 +58,14 @@ export class OrderLineEntityResolver {
         @Relations(Order) relations: RelationPaths<Order>,
     ): Promise<FulfillmentLine[]> {
         return this.fulfillmentService.getFulfillmentsLinesForOrderLine(ctx, orderLine.id);
+    }
+
+    /**
+     * The reason of the last check, in the terms of the API: the Shop API gives fewer reasons.
+     */
+    @ResolveField()
+    notPurchasableReason(@Ctx() ctx: RequestContext, @Parent() orderLine: OrderLine) {
+        const { notPurchasableReason } = orderLine;
+        return notPurchasableReason ? toApiNotPurchasableReason(ctx, notPurchasableReason) : null;
     }
 }
