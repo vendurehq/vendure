@@ -19,6 +19,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { LoadedFixture, loadFixture, touchpoints, v3ChannelFixtures } from './fixtures/v3-channels';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { addItemToOrderDocument, removeAllOrderLinesDocument } from './graphql/shop-definitions';
+import { inCurrencyMarket } from './utils/currency-market';
 
 const getShopPricesDocument = shopGraphql(`
     query GetMigrationShopPrices {
@@ -184,7 +185,13 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
                 const channel = channels.find(c => String(c.id) === String(id).replace(/^T_/, ''));
                 for (const currencyCode of channel?.availableCurrencyCodes ?? []) {
                     shopClient.setChannelToken(token);
-                    const { products } = await shopClient.query(getShopPricesDocument, {}, { currencyCode });
+                    const { products } = await shopClient.query(
+                        getShopPricesDocument,
+                        {},
+                        currencyCode === channel?.defaultCurrencyCode
+                            ? {}
+                            : inCurrencyMarket(currencyCode, code),
+                    );
                     for (const variant of products.items.flatMap(p => p.variants)) {
                         prices[`${code} ${currencyCode} ${variant.sku}`] =
                             `${variant.price}/${variant.priceWithTax} ${variant.currencyCode}`;
