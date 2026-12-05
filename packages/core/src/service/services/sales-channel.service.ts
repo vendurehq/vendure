@@ -3,6 +3,7 @@ import {
     CreateSalesChannelInput,
     DeletionResponse,
     DeletionResult,
+    SalesChannelAssortmentInput,
     UpdateSalesChannelInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -17,12 +18,20 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
-import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { SalesChannel, SalesChannelAssortment } from '../../entity/sales-channel/sales-channel.entity';
+import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    addCatalogLinks,
+    CatalogLinkPair,
+    clearCatalogLinks,
+    getCatalogLinkIds,
+    removeCatalogLinks,
+} from '../helpers/utils/catalog-links';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import {
     assertSalesChannelValuesFree,
@@ -31,6 +40,9 @@ import {
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 import { ChannelService } from './channel.service';
+import { StockLocationService } from './stock-location.service';
+
+const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
 
 /**
  * @description
@@ -56,6 +68,7 @@ export class SalesChannelService {
         private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
+        private stockLocationService: StockLocationService,
     ) {}
 
     /**
@@ -151,9 +164,11 @@ export class SalesChannelService {
             storeId,
             code: input.code,
             token,
+            assortment: input.assortment ?? SalesChannelAssortment.ALL_EXCEPT,
             customFields: input.customFields,
         });
         await this.setMarkets(ctx, salesChannel, input, true);
+        await this.setStockLocations(ctx, salesChannel, input);
         const saved = await saveWithSalesChannelValueErrors(values, () =>
             this.connection.getRepository(ctx, SalesChannel).save(salesChannel),
         );
@@ -167,7 +182,8 @@ export class SalesChannelService {
     /**
      * @description
      * Updates a SalesChannel. `null` or an empty string for the code or token leaves it
-     * unchanged, as an empty token on create gives a generated one.
+     * unchanged, as an empty token on create gives a generated one. Changing the `assortment`
+     * empties the assortment list, whose meaning it reverses.
      *
      * The code and token of a Store's default SalesChannel are its Channel's, which the mirror
      * writes, so changing them here throws `error.sales-channel-default-follows-channel`: change
@@ -189,16 +205,84 @@ export class SalesChannelService {
             }
             await assertSalesChannelValuesFree(this.connection, ctx, changed);
         }
-        patchEntity(salesChannel, { code, token, customFields: input.customFields });
+        const assortmentChanged = input.assortment != null && input.assortment !== salesChannel.assortment;
+        patchEntity(salesChannel, {
+            code,
+            token,
+            assortment: input.assortment ?? undefined,
+            customFields: input.customFields,
+        });
         await this.setMarkets(ctx, salesChannel, input, false);
+        await this.setStockLocations(ctx, salesChannel, input);
         await saveWithSalesChannelValueErrors(changed, () =>
             this.connection.getRepository(ctx, SalesChannel).save(salesChannel, { reload: false }),
         );
+        if (assortmentChanged) {
+            // The list's meaning is reversed: what was excluded would become the only products
+            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+        }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
         this.channelService.clearStoreCaches(ctx);
         const result = await assertFound(this.findOne(ctx, salesChannel.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
         return result;
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Products and ProductVariants of the SalesChannel's assortment list:
+     * those it does not offer under `ALL_EXCEPT`, and the only ones it offers under `ONLY`.
+     *
+     * @since 4.0.0
+     */
+    getAssortment(
+        ctx: RequestContext,
+        salesChannel: SalesChannel,
+    ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
+        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+    }
+
+    /**
+     * @description
+     * Adds Products and ProductVariants of the Store's catalog to the SalesChannel's assortment
+     * list: under `ALL_EXCEPT` it stops offering them, under `ONLY` it starts. A Product stands for
+     * all its variants, including new ones.
+     *
+     * @since 4.0.0
+     */
+    async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
+        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LIST, input);
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return salesChannel;
+    }
+
+    /**
+     * @description
+     * Removes Products and ProductVariants from the SalesChannel's assortment list. Ids which are
+     * not in it are ignored.
+     *
+     * @since 4.0.0
+     */
+    async removeFromAssortment(
+        ctx: RequestContext,
+        input: SalesChannelAssortmentInput,
+    ): Promise<SalesChannel> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
+        await removeCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST, input);
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return salesChannel;
+    }
+
+    /**
+     * @description
+     * Returns the StockLocations which the SalesChannel is narrowed to. None means all of the
+     * Store's.
+     *
+     * @since 4.0.0
+     */
+    getStockLocations(ctx: RequestContext, salesChannel: SalesChannel): Promise<StockLocation[]> {
+        return this.stockLocationService.getStockLocationList(ctx, SalesChannel, salesChannel.id);
     }
 
     /**
@@ -260,6 +344,24 @@ export class SalesChannelService {
         }
         if (allowed.length && !isAllowed(salesChannel.defaultMarketId)) {
             throw new UserInputError('error.sales-channel-default-market-not-allowed');
+        }
+    }
+
+    /**
+     * Sets the stock location list from the input. The locations must be the Store's, as for a
+     * Market's list.
+     */
+    private async setStockLocations(
+        ctx: RequestContext,
+        salesChannel: SalesChannel,
+        input: Pick<CreateSalesChannelInput, 'stockLocationIds'>,
+    ): Promise<void> {
+        if (input.stockLocationIds != null) {
+            salesChannel.stockLocations = await this.stockLocationService.getStoreStockLocationRefs(
+                ctx,
+                salesChannel.storeId,
+                input.stockLocationIds,
+            );
         }
     }
 

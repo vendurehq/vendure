@@ -1035,6 +1035,12 @@ export class OrderService implements OnApplicationBootstrap {
                 );
                 continue;
             }
+            // The Market and SalesChannel of the request may hide it too
+            const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+            if (gateReason) {
+                errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
+                continue;
+            }
             const existingQuantityInOtherLines = summate(
                 order.lines.filter(
                     l =>
@@ -3074,8 +3080,10 @@ export class OrderService implements OnApplicationBootstrap {
                     const orderId = order.id;
                     for (const line of linesToInsert) {
                         // A guest line that has no price for the Customer, or none in the currency
-                        // of the Order, is not merged. A variant that is no longer listed fails the
-                        // merge, which then keeps the Customer's Order as it was.
+                        // of the Order, is not merged, nor is one which the Market or SalesChannel
+                        // of the request hides (MARKET_EXCLUDED, NOT_IN_SALES_CHANNEL). A variant
+                        // that is no longer listed fails the merge, which then keeps the Customer's
+                        // Order as it was.
                         const result = await this.addItemsToOrder(txCtx, orderId, [line]);
                         const notPurchasable = result.errorResults.some(
                             e => e instanceof VariantNotPurchasableError,

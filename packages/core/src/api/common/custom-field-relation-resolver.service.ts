@@ -239,12 +239,12 @@ export class CustomFieldRelationResolverService {
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         fieldDef: RelationCustomFieldConfig,
-    ) {
+    ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
-            this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
         } else if (scope.channelAware) {
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {
