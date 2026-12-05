@@ -73,7 +73,7 @@ export class CustomFieldRelationResolverService {
                         .createQueryBuilder('relation')
                         .select('relation.id')
                         .where('relation.id IN (:...ids)', { ids });
-                    this.applyTargetScope(ctx, qb, fieldDef);
+                    await this.applyTargetScope(ctx, qb, fieldDef);
                     const visible = new Set((await qb.getMany()).map(e => String(e.id)));
                     return ids.map(id => visible.has(id));
                 }),
@@ -202,7 +202,7 @@ export class CustomFieldRelationResolverService {
                 .getRepository(ctx, fieldDef.entity)
                 .createQueryBuilder('relation')
                 .where('relation.id IN (:...allRelationIds)', { allRelationIds });
-            this.applyTargetScope(ctx, relationQb, fieldDef);
+            await this.applyTargetScope(ctx, relationQb, fieldDef);
 
             FindOptionsUtils.joinEagerRelations(
                 relationQb,
@@ -233,16 +233,16 @@ export class CustomFieldRelationResolverService {
      * Store record (except in a global admin context), and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
-    private applyTargetScope(
+    private async applyTargetScope(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         fieldDef: RelationCustomFieldConfig,
-    ) {
+    ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
-            this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
         } else if (scope.channelAware) {
             // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);

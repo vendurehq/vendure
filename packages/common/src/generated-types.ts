@@ -1232,6 +1232,8 @@ export type CreateRoleInput = {
 export type CreateSalesChannelInput = {
   /** Markets of the Store. Empty or not given means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Defaults to ALL_EXCEPT */
+  assortment?: InputMaybe<SalesChannelAssortment>;
   code: Scalars['String']['input'];
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /**
@@ -1239,6 +1241,8 @@ export type CreateSalesChannelInput = {
    * otherwise to the first allowed Market
    */
   defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
+  /** Stock locations of the Store. Empty or not given means all of the Store's */
+  stockLocationIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   /** The Store of the SalesChannel, in a global context. Defaults to the context's Store */
   storeId?: InputMaybe<Scalars['ID']['input']>;
   /** A random token is generated when none is given */
@@ -3021,6 +3025,10 @@ export type Market = Node & {
   defaultLanguageCode: LanguageCode;
   defaultShippingZone?: Maybe<Zone>;
   defaultTaxZone?: Maybe<Zone>;
+  /** The Products which are not sold in the Market, with all their variants */
+  excludedProductIds: Array<Scalars['ID']['output']>;
+  /** The ProductVariants which are not sold in the Market */
+  excludedVariantIds: Array<Scalars['ID']['output']>;
   id: Scalars['ID']['output'];
   /** True for the Store's default Market, the Market of requests which name none */
   isDefault: Scalars['Boolean']['output'];
@@ -3031,6 +3039,13 @@ export type Market = Node & {
   /** The code of the country whose tax rate the Market's tax-inclusive prices include */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['DateTime']['output'];
+};
+
+export type MarketExclusionsInput = {
+  marketId: Scalars['ID']['input'];
+  /** Products of the Store's catalog, with all their variants */
+  productIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  productVariantIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 export type MarketFilterParameter = {
@@ -3177,12 +3192,19 @@ export type Mutation = {
    * Payment.
    */
   addManualPaymentToOrder: AddManualPaymentToOrderResult;
+  /** Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0 */
+  addMarketExclusions: Market;
   /** Add members to a Zone */
   addMembersToZone: Zone;
   addNoteToCustomer: Customer;
   addNoteToOrder: Order;
   /** Add an OptionGroup to a Product */
   addOptionGroupToProduct: Product;
+  /**
+   * Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
+   * under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
+   */
+  addToSalesChannelAssortment: SalesChannel;
   /** Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available. */
   adjustDraftOrderLine: UpdateOrderItemsResult;
   /** Applies the given coupon code to the draft Order */
@@ -3438,6 +3460,10 @@ export type Mutation = {
   removeDraftOrderLine: RemoveOrderItemsResult;
   /** Removes Facets from the specified Channel */
   removeFacetsFromChannel: Array<RemoveFacetFromChannelResult>;
+  /** Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0 */
+  removeFromSalesChannelAssortment: SalesChannel;
+  /** Sell excluded Products and ProductVariants in a Market again. Since 4.0.0 */
+  removeMarketExclusions: Market;
   /** Remove members from a Zone */
   removeMembersFromZone: Zone;
   /**
@@ -3650,6 +3676,11 @@ export type MutationAddManualPaymentToOrderArgs = {
 };
 
 
+export type MutationAddMarketExclusionsArgs = {
+  input: MarketExclusionsInput;
+};
+
+
 export type MutationAddMembersToZoneArgs = {
   memberIds: Array<Scalars['ID']['input']>;
   zoneId: Scalars['ID']['input'];
@@ -3669,6 +3700,11 @@ export type MutationAddNoteToOrderArgs = {
 export type MutationAddOptionGroupToProductArgs = {
   optionGroupId: Scalars['ID']['input'];
   productId: Scalars['ID']['input'];
+};
+
+
+export type MutationAddToSalesChannelAssortmentArgs = {
+  input: SalesChannelAssortmentInput;
 };
 
 
@@ -4261,6 +4297,16 @@ export type MutationRemoveFacetsFromChannelArgs = {
 };
 
 
+export type MutationRemoveFromSalesChannelAssortmentArgs = {
+  input: SalesChannelAssortmentInput;
+};
+
+
+export type MutationRemoveMarketExclusionsArgs = {
+  input: MarketExclusionsInput;
+};
+
+
 export type MutationRemoveMembersFromZoneArgs = {
   memberIds: Array<Scalars['ID']['input']>;
   zoneId: Scalars['ID']['input'];
@@ -4684,6 +4730,10 @@ export type Node = {
  * variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
  */
 export enum NotPurchasableReason {
+  /** The Market of the request excludes the ProductVariant or its Product */
+  MARKET_EXCLUDED = 'MARKET_EXCLUDED',
+  /** The assortment of the request's SalesChannel does not offer the ProductVariant */
+  NOT_IN_SALES_CHANNEL = 'NOT_IN_SALES_CHANNEL',
   /** The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel */
   NOT_LISTED = 'NOT_LISTED',
   /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
@@ -7414,6 +7464,15 @@ export type SalesChannel = Node & {
   __typename?: 'SalesChannel';
   /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
   allowedMarkets: Array<Market>;
+  /** Which of the Store's products the SalesChannel offers */
+  assortment: SalesChannelAssortment;
+  /**
+   * The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
+   * only ones offered under ONLY
+   */
+  assortmentProductIds: Array<Scalars['ID']['output']>;
+  /** The ProductVariants of the assortment list */
+  assortmentVariantIds: Array<Scalars['ID']['output']>;
   /** Identifies the SalesChannel within its Store */
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
@@ -7423,15 +7482,37 @@ export type SalesChannel = Node & {
   id: Scalars['ID']['output'];
   /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
   isDefault: Scalars['Boolean']['output'];
+  /**
+   * The stock locations which serve the SalesChannel, together with the Market's list. Empty means
+   * all of the Store's
+   */
+  stockLocations: Array<StockLocation>;
   storeId: Scalars['ID']['output'];
   /** The token which Shop API requests send to name the SalesChannel */
   token: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
 
+/** Which of its Store's products a SalesChannel offers. Since 4.0.0 */
+export enum SalesChannelAssortment {
+  /** Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once */
+  ALL_EXCEPT = 'ALL_EXCEPT',
+  /** Only the Products and ProductVariants of its assortment list. A new product waits until it is added */
+  ONLY = 'ONLY'
+}
+
+export type SalesChannelAssortmentInput = {
+  /** Products of the Store's catalog, with all their variants */
+  productIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  productVariantIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  salesChannelId: Scalars['ID']['input'];
+};
+
 export type SalesChannelFilterParameter = {
   _and?: InputMaybe<Array<SalesChannelFilterParameter>>;
   _or?: InputMaybe<Array<SalesChannelFilterParameter>>;
+  /** Which of the Store's products the SalesChannel offers */
+  assortment?: InputMaybe<StringOperators>;
   /** Identifies the SalesChannel within its Store */
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
@@ -8713,10 +8794,14 @@ export type UpdateRoleInput = {
 export type UpdateSalesChannelInput = {
   /** Markets of the Store. Empty means every Market of the Store */
   allowedMarketIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  /** Changing it empties the assortment list, whose meaning it reverses */
+  assortment?: InputMaybe<SalesChannelAssortment>;
   code?: InputMaybe<Scalars['String']['input']>;
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   defaultMarketId?: InputMaybe<Scalars['ID']['input']>;
   id: Scalars['ID']['input'];
+  /** Stock locations of the Store. Empty means all of the Store's */
+  stockLocationIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   token?: InputMaybe<Scalars['String']['input']>;
 };
 

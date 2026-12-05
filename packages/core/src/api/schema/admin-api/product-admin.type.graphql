@@ -57,6 +57,10 @@ variant is unavailable, has its price on request, or is out of stock. Since 4.0.
 enum NotPurchasableReason {
     "The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"
     NOT_LISTED
+    "The Market of the request excludes the ProductVariant or its Product"
+    MARKET_EXCLUDED
+    "The assortment of the request's SalesChannel does not offer the ProductVariant"
+    NOT_IN_SALES_CHANNEL
     "The ProductVariant has a price in the active Channel, but not in the active currency"
     PRICE_MISSING
     "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"

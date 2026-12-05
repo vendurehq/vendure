@@ -914,6 +914,12 @@ export class OrderService implements OnApplicationBootstrap {
                 );
                 continue;
             }
+            // The Market and SalesChannel of the request may hide it too
+            const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
+            if (gateReason) {
+                errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
+                continue;
+            }
             const existingQuantityInOtherLines = summate(
                 order.lines.filter(
                     l =>

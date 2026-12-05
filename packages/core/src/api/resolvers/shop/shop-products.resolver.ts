@@ -76,7 +76,10 @@ export class ShopProductsResolver {
         if (!result) {
             return;
         }
-        if (!(await this.channelEnabledChecker.isEnabled(ctx, Product, result))) {
+        if (
+            !(await this.channelEnabledChecker.isEnabled(ctx, Product, result)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id))
+        ) {
             return;
         }
         result.facetValues = result.facetValues?.filter(fv => !fv.facet.isPrivate) as any;
