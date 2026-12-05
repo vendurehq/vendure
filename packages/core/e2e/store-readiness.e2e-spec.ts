@@ -2,6 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     AddressBasedTaxZoneStrategy,
     EventBus,
+    Market,
     Order,
     OrderLine,
     ShippingLine,
@@ -509,6 +510,146 @@ describe('storeReadiness', () => {
                 { input: { id: activeChannel.id, availableCurrencyCodes: [CurrencyCode.USD] } },
             );
         }
+    });
+
+    it('reports the listed variants with no price in a market', async () => {
+        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+        const { createProduct } = await adminClient.query(gql`
+            mutation {
+                createProduct(
+                    input: {
+                        translations: [
+                            { languageCode: en, name: "Unpriced", slug: "unpriced", description: "" }
+                        ]
+                    }
+                ) {
+                    id
+                }
+            }
+        `);
+        await adminClient.query(
+            gql`
+                mutation ($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: 'UNPRICED',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Unpriced' }],
+                    },
+                ],
+            },
+        );
+        try {
+            const report = await check();
+            const finding = report.findings.find(f => f.code === 'store.channel.missing-prices');
+            const market = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Market)
+                .findOneByOrFail({ storeId: 1 });
+            expect(finding?.message).toMatch(/^1 product variant\(s\) .* in USD in market "/);
+            expect(finding?.message).toContain(`in market "${market.code}",`);
+        } finally {
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        deleteProduct(id: $id) {
+                            result
+                        }
+                    }
+                `,
+                { id: createProduct.id },
+            );
+        }
+    });
+
+    it('warns about the variants whose price rises with quantity', async () => {
+        const code = 'store.channel.price-rises-with-quantity';
+        expect(codes(await check())).not.toContain(code);
+        const { activeChannel } = await adminClient.query(gql`
+            query {
+                activeChannel {
+                    id
+                }
+            }
+        `);
+
+        async function createList(
+            name: string,
+            entries: Array<[string, number, number]>,
+            type: 'FIXED_PRICE' | 'PERCENTAGE_DISCOUNT' = 'FIXED_PRICE',
+        ) {
+            const { createPriceList } = await adminClient.query(
+                gql`
+                    mutation ($input: CreatePriceListInput!) {
+                        createPriceList(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        owner: { kind: 'STORE', storeId: activeChannel.id },
+                        name,
+                        code: name,
+                        currencyCode: CurrencyCode.USD,
+                        priority: 1,
+                    },
+                },
+            );
+            await adminClient.query(
+                gql`
+                    mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+                        upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    priceListId: createPriceList.id,
+                    entries: entries.map(([productVariantId, minQuantity, price]) => ({
+                        productVariantId,
+                        type,
+                        minQuantity,
+                        [type === 'FIXED_PRICE' ? 'price' : 'percentage']: price,
+                    })),
+                },
+            );
+        }
+
+        // T_2 gets cheaper at 10, which is not reported
+        await createList('cheaper-in-bulk', [
+            ['T_2', 1, 200],
+            ['T_2', 10, 100],
+        ]);
+        expect(codes(await check())).not.toContain(code);
+
+        // T_1 gets dearer at 10 within one list, and T_3 because another list takes over there
+        await createList('dearer-in-bulk', [
+            ['T_1', 1, 100],
+            ['T_1', 10, 200],
+            ['T_3', 10, 99_999_900],
+        ]);
+
+        // T_4 takes less off at 10
+        await createList(
+            'less-off-in-bulk',
+            [
+                ['T_4', 1, 20],
+                ['T_4', 10, 10],
+            ],
+            'PERCENTAGE_DISCOUNT',
+        );
+
+        const report = await check();
+        const finding = report.findings.find(f => f.code === code);
+        expect(finding?.severity).toBe('WARNING');
+        expect(finding?.message).toMatch(/^3 product variant\(s\)/);
     });
 
     it('reports each zone for which no shipping method is eligible', async () => {

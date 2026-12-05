@@ -26,28 +26,40 @@ export function variantsInChannel(
 }
 
 /**
- * Joins, at the alias `price`, the variant's entries at quantity 1 in the enabled lists of the Store,
- * and in the global lists, in the currency: those that can give it a catalog price there. The
- * resolver's other rules (Markets, validity, targets) are not checked.
+ * A subquery of the ids of the lists which can price the Store's variants in the currency: the
+ * enabled lists of the Store and the global lists, leaving out those which have ended.
  */
-// TODO(v4-channels P2-8): the store check reuses the resolver's SQL for the catalog price per Market.
+export function storeListsInCurrency(
+    qb: SelectQueryBuilder<ProductVariant>,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+): string {
+    qb.setParameters({ priceCurrencyCode: currencyCode, priceListsNow: new Date() });
+    return qb
+        .subQuery()
+        .select('priceList.id')
+        .from(PriceList, 'priceList')
+        .where('priceList.currencyCode = :priceCurrencyCode')
+        .andWhere('(priceList.validUntil IS NULL OR priceList.validUntil > :priceListsNow)')
+        .andWhere(storePriceListCondition(qb, 'priceList', storeId))
+        .getQuery();
+}
+
+/**
+ * Joins, at the alias `price`, the variant's entries at quantity 1 in the lists of
+ * `storeListsInCurrency()`. This is looser than the resolver: such a list may not have started yet,
+ * or may be limited to other Markets or to particular buyers.
+ */
 export function joinPriceInCurrency(
     qb: SelectQueryBuilder<ProductVariant>,
     storeId: ID,
     currencyCode: CurrencyCode,
 ): SelectQueryBuilder<ProductVariant> {
-    const lists = qb
-        .subQuery()
-        .select('priceList.id')
-        .from(PriceList, 'priceList')
-        .where('priceList.currencyCode = :priceCurrencyCode')
-        .andWhere(storePriceListCondition(qb, 'priceList', storeId))
-        .getQuery();
     return qb.innerJoin(
         PriceListEntry,
         'price',
-        `price.productVariantId = variant.id AND price.minQuantity = 1 AND price.priceListId IN ${lists}`,
-        { priceCurrencyCode: currencyCode },
+        `price.productVariantId = variant.id AND price.minQuantity = 1 ` +
+            `AND price.priceListId IN ${storeListsInCurrency(qb, storeId, currencyCode)}`,
     );
 }
 
