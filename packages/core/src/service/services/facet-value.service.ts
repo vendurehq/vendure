@@ -32,7 +32,10 @@ import { FacetValueEvent } from '../../event-bus/events/facet-value-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import {
+    assertSellerOwnerAllowed,
+    OwnerAccessChecker,
+} from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { getDefaultCreateOwner, getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
@@ -253,6 +256,12 @@ export class FacetValueService {
         if (!isReadableOwned(ctx, facet)) {
             throw new EntityNotFoundError('Facet', facet.id);
         }
+        // A value created in a global context belongs to the owner of its Facet, and otherwise to
+        // the owner of the context, which a Seller may not be
+        const owner = ctx.isGlobal
+            ? { ownerStoreId: facet.ownerStoreId ?? null, ownerSellerId: facet.ownerSellerId ?? null }
+            : getDefaultCreateOwner(ctx);
+        assertSellerOwnerAllowed(owner);
         const facetValue = await this.translatableSaver.create({
             ctx,
             input,
@@ -260,17 +269,8 @@ export class FacetValueService {
             translationType: FacetValueTranslation,
             beforeSave: async fv => {
                 fv.facet = facet;
-                // A Store may add its own values to a global Facet. A value created in a global
-                // context belongs to the owner of its Facet.
-                Object.assign(
-                    fv,
-                    ctx.isGlobal
-                        ? {
-                              ownerStoreId: facet.ownerStoreId ?? null,
-                              ownerSellerId: facet.ownerSellerId ?? null,
-                          }
-                        : getDefaultCreateOwner(ctx),
-                );
+                // A Store may add its own values to a global Facet
+                Object.assign(fv, owner);
                 await this.channelService.assignToCurrentChannel(fv, ctx);
             },
         });
