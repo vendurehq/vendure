@@ -85,6 +85,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="addmarketexclusions"></a>
+
+## addMarketExclusions
+
+<GraphQLDoc
+  type="mutation"
+  typeName="addMarketExclusions"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    MarketExclusionsInput: '/reference/graphql-api/admin/input-types#marketexclusionsinput',
+  }}
+>
+{`"""Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0"""
+type Mutation {
+  addMarketExclusions(input: MarketExclusionsInput!): Market!
+}`}
+</GraphQLDoc>
+
 <a name="addmemberstozone"></a>
 
 ## addMembersToZone
@@ -152,6 +170,27 @@ type Mutation {
 {`"""Add an OptionGroup to a Product"""
 type Mutation {
   addOptionGroupToProduct(productId: ID!, optionGroupId: ID!): Product!
+}`}
+</GraphQLDoc>
+
+<a name="addtosaleschannelassortment"></a>
+
+## addToSalesChannelAssortment
+
+<GraphQLDoc
+  type="mutation"
+  typeName="addToSalesChannelAssortment"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    SalesChannelAssortmentInput: '/reference/graphql-api/admin/input-types#saleschannelassortmentinput',
+  }}
+>
+{`"""
+Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
+under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
+"""
+type Mutation {
+  addToSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
 }`}
 </GraphQLDoc>
 
@@ -2325,6 +2364,42 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="removefromsaleschannelassortment"></a>
+
+## removeFromSalesChannelAssortment
+
+<GraphQLDoc
+  type="mutation"
+  typeName="removeFromSalesChannelAssortment"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    SalesChannelAssortmentInput: '/reference/graphql-api/admin/input-types#saleschannelassortmentinput',
+  }}
+>
+{`"""Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0"""
+type Mutation {
+  removeFromSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
+}`}
+</GraphQLDoc>
+
+<a name="removemarketexclusions"></a>
+
+## removeMarketExclusions
+
+<GraphQLDoc
+  type="mutation"
+  typeName="removeMarketExclusions"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    MarketExclusionsInput: '/reference/graphql-api/admin/input-types#marketexclusionsinput',
+  }}
+>
+{`"""Sell excluded Products and ProductVariants in a Market again. Since 4.0.0"""
+type Mutation {
+  removeMarketExclusions(input: MarketExclusionsInput!): Market!
+}`}
+</GraphQLDoc>
+
 <a name="removemembersfromzone"></a>
 
 ## removeMembersFromZone
@@ -2734,6 +2809,30 @@ type Mutation {
 {`"""Allows any custom fields to be set for the active order"""
 type Mutation {
   setDraftOrderCustomFields(orderId: ID!, input: UpdateOrderInput!): Order!
+}`}
+</GraphQLDoc>
+
+<a name="setdraftordermarket"></a>
+
+## setDraftOrderMarket
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setDraftOrderMarket"
+  typeLinks={{
+    SetOrderMarketResult: '/reference/graphql-api/admin/object-types#setordermarketresult',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+  }}
+>
+{`"""
+Moves a draft Order to another Market of its Store and prices every line there, in the Market's
+currency. If some lines can't be bought in the new Market, it returns an
+\`OrderLinesNotPurchasableError\` listing them and changes nothing, unless \`removeUnpurchasable\`
+is true, which removes them. Since 4.0.0
+"""
+type Mutation {
+  setDraftOrderMarket(orderId: ID!, marketId: ID!, removeUnpurchasable: Boolean): SetOrderMarketResult!
 }`}
 </GraphQLDoc>
 

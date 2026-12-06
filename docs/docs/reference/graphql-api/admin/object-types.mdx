@@ -2686,6 +2686,10 @@ type Market {
   countries: [Country!]!
   """The stock locations the Market is narrowed to. Empty means all of the Store's"""
   stockLocations: [StockLocation!]!
+  """The Products which are not sold in the Market, with all their variants"""
+  excludedProductIds: [ID!]!
+  """The ProductVariants which are not sold in the Market"""
+  excludedVariantIds: [ID!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -2952,6 +2956,7 @@ type NothingToRefundError {
     Order: '/reference/graphql-api/admin/object-types#order',
     ID: '/reference/graphql-api/admin/object-types#id',
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    Market: '/reference/graphql-api/admin/object-types#market',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     OrderType: '/reference/graphql-api/admin/enums#ordertype',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
@@ -2983,6 +2988,13 @@ type NothingToRefundError {
   aggregateOrder: Order
   aggregateOrderId: ID
   channels: [Channel!]!
+  """The Store the Order belongs to. Since 4.0.0"""
+  storeId: ID
+  """The Market whose prices, currency and taxes the Order has. Since 4.0.0"""
+  market: Market
+  marketId: ID
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
+  salesChannelId: ID
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3218,6 +3230,31 @@ type OrderLimitError {
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="orderlinesnotpurchasableerror"></a>
+
+## OrderLinesNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLinesNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    UnpurchasableOrderLine: '/reference/graphql-api/admin/object-types#unpurchasableorderline',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because some of its lines can't be bought
+there, for example because they have no price in its currency. Nothing is changed. Pass
+\`removeUnpurchasable: true\` to remove these lines and move the Order. Since 4.0.0
+"""
+type OrderLinesNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  lines: [UnpurchasableOrderLine!]!
 }`}
 </GraphQLDoc>
 
@@ -5219,6 +5256,8 @@ type RoleAssignment {
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -5242,6 +5281,20 @@ type SalesChannel {
   defaultMarket: Market
   """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
   allowedMarkets: [Market!]!
+  """Which of the Store's products the SalesChannel offers"""
+  assortment: SalesChannelAssortment!
+  """
+  The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
+  only ones offered under ONLY
+  """
+  assortmentProductIds: [ID!]!
+  """The ProductVariants of the assortment list"""
+  assortmentVariantIds: [ID!]!
+  """
+  The stock locations which serve the SalesChannel, together with the Market's list. Empty means
+  all of the Store's
+  """
+  stockLocations: [StockLocation!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -5523,6 +5576,24 @@ type SellerTranslation {
 {`union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError`}
 </GraphQLDoc>
 
+<a name="setordermarketresult"></a>
+
+## SetOrderMarketResult
+
+<GraphQLDoc
+  type="union"
+  typeName="SetOrderMarketResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/admin/object-types#order',
+    OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/admin/object-types#orderlinesnotpurchasableerror',
+    ShippingCountryNotInMarketError: '/reference/graphql-api/admin/object-types#shippingcountrynotinmarketerror',
+    OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+  }}
+>
+{`union SetOrderMarketResult = Order | OrderModificationError | OrderLinesNotPurchasableError | ShippingCountryNotInMarketError | OrderInterceptorError`}
+</GraphQLDoc>
+
 <a name="setordershippingmethodresult"></a>
 
 ## SetOrderShippingMethodResult
@@ -5631,6 +5702,30 @@ type SettlePaymentError {
   }}
 >
 {`union SettleRefundResult = Refund | RefundStateTransitionError`}
+</GraphQLDoc>
+
+<a name="shippingcountrynotinmarketerror"></a>
+
+## ShippingCountryNotInMarketError
+
+<GraphQLDoc
+  type="type"
+  typeName="ShippingCountryNotInMarketError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because its shipping address is in a country
+which that Market does not ship to. Nothing is changed. Since 4.0.0
+"""
+type ShippingCountryNotInMarketError {
+  errorCode: ErrorCode!
+  message: String!
+  countryCode: String!
+  marketCode: String!
+}`}
 </GraphQLDoc>
 
 <a name="shippingline"></a>
@@ -6563,6 +6658,29 @@ type Success {
   }}
 >
 {`union TransitionPaymentToStateResult = Payment | PaymentStateTransitionError`}
+</GraphQLDoc>
+
+<a name="unpurchasableorderline"></a>
+
+## UnpurchasableOrderLine
+
+<GraphQLDoc
+  type="type"
+  typeName="UnpurchasableOrderLine"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""
+A line of an Order which can't be bought in the Market the Order would move to. See
+\`OrderLinesNotPurchasableError\`. Since 4.0.0
+"""
+type UnpurchasableOrderLine {
+  orderLineId: ID!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
+}`}
 </GraphQLDoc>
 
 <a name="updatechannelresult"></a>

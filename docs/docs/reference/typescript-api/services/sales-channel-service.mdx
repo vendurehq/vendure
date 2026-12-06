@@ -2,7 +2,7 @@
 title: "SalesChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="51" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) entities.
 
@@ -17,13 +17,17 @@ and its code and token are the Channel's, so they are changed on the Channel.
 
 ```ts title="Signature"
 class SalesChannelService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
     findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<SalesChannel | undefined>;
     isDefault(ctx: RequestContext, salesChannel: SalesChannel) => Promise<boolean>;
     getAllowedMarkets(ctx: RequestContext, salesChannel: SalesChannel) => Promise<Market[]>;
     create(ctx: RequestContext, input: CreateSalesChannelInput) => Promise<SalesChannel>;
     update(ctx: RequestContext, input: UpdateSalesChannelInput) => Promise<SalesChannel>;
+    getAssortment(ctx: RequestContext, salesChannel: SalesChannel) => Promise<{ productIds: ID[]; productVariantIds: ID[] }>;
+    addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput) => Promise<SalesChannel>;
+    removeFromAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput) => Promise<SalesChannel>;
+    getStockLocations(ctx: RequestContext, salesChannel: SalesChannel) => Promise<StockLocation[]>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
 }
 ```
@@ -67,12 +71,38 @@ the Store's default Market if that one is allowed, and otherwise the first allow
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateSalesChannelInput) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}   />
 
 Updates a SalesChannel. `null` or an empty string for the code or token leaves it
-unchanged, as an empty token on create gives a generated one.
+unchanged, as an empty token on create gives a generated one. Changing the `assortment`
+empties the assortment list, whose meaning it reverses.
 
 The code and token of a Store's default SalesChannel are its Channel's, which the mirror
 writes, so changing them here throws `error.sales-channel-default-follows-channel`: change
 them on the Channel. MarketService.update() does not need this rule, as a Market's code is
 not used to find it in requests.
+### getAssortment
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<{ productIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; productVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] }>`}  since="4.0.0"  />
+
+Returns the ids of the Products and ProductVariants of the SalesChannel's assortment list:
+those it does not offer under `ALL_EXCEPT`, and the only ones it offers under `ONLY`.
+### addToAssortment
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SalesChannelAssortmentInput) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}  since="4.0.0"  />
+
+Adds Products and ProductVariants of the Store's catalog to the SalesChannel's assortment
+list: under `ALL_EXCEPT` it stops offering them, under `ONLY` it starts. A Product stands for
+all its variants, including new ones.
+### removeFromAssortment
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SalesChannelAssortmentInput) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}  since="4.0.0"  />
+
+Removes Products and ProductVariants from the SalesChannel's assortment list. Ids which are
+not in it are ignored.
+### getStockLocations
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
+
+Returns the StockLocations which the SalesChannel is narrowed to. None means all of the
+Store's.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />

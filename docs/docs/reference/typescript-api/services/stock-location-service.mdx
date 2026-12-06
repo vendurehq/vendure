@@ -2,7 +2,7 @@
 title: "StockLocationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="45" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="48" packageName="@vendure/core" />
 
 Contains methods relating to [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) entities.
 
@@ -11,7 +11,9 @@ class StockLocationService {
     constructor(requestContextService: RequestContextService, connection: TransactionalConnection, channelService: ChannelService, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker)
     initStockLocations() => ;
     getUsableStockLocationIds(ctx: RequestContext) => Promise<ID[]>;
+    getStockLocationList(ctx: RequestContext, owner: typeof Market | typeof SalesChannel, id: ID) => Promise<StockLocation[]>;
     getStoreStockLocationIds(ctx: RequestContext, storeId: ID) => Promise<ID[]>;
+    getStoreStockLocationRefs(ctx: RequestContext, storeId: ID, ids: ID[]) => Promise<StockLocation[]>;
     findOne(ctx: RequestContext, stockLocationId: ID) => Promise<StockLocation | undefined>;
     findAll(ctx: RequestContext, options?: ListQueryOptions<StockLocation>, relations?: RelationPaths<StockLocation>) => Promise<PaginatedList<StockLocation>>;
     create(ctx: RequestContext, input: CreateStockLocationInput) => Promise<StockLocation>;
@@ -39,12 +41,26 @@ class StockLocationService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
 
 Returns the ids of the StockLocations which serve the request: those which its Store owns
-or is assigned to, narrowed by the list of its Market. An empty list narrows nothing.
+or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
+empty list narrows nothing.
+### getStockLocationList
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: typeof <a href='/reference/typescript-api/entities/market#market'>Market</a> | typeof <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
+
+Returns the stock location list of a Market or SalesChannel, which narrows the locations
+that serve it. An empty list narrows nothing.
 ### getStoreStockLocationIds
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
 
 Returns the ids of the StockLocations which the Store owns or is assigned to.
+### getStoreStockLocationRefs
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
+
+Returns references to the given StockLocations, for the stock location list of a Market or
+SalesChannel of the Store. Throws EntityNotFoundError for a location which the Store neither
+owns nor is assigned to.
 ### findOne
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | undefined>`}   />

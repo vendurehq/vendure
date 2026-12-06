@@ -159,8 +159,9 @@ pricing data, without an Order. It applies the Channel price and tax (as for the
 The buyer is the `buyer` option, or else the Buyer of the active User from the
 [BuyerIdentityService](/reference/typescript-api/services/buyer-identity-service#buyeridentityservice).
 
-Returns `undefined` if the variant or its Product is not available in the active Channel (see
-[ChannelEnabledChecker](/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledchecker)). Then the strategy does not run. It also returns `undefined` if
+Returns `undefined` if the variant or its Product is not available in the active Channel, or
+the request's Market or SalesChannel hides it (see [ChannelEnabledChecker](/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledchecker)). Then the
+strategy does not run. It also returns `undefined` if
 the strategy gives no price for this buyer. The result has the `metadata`
 of the strategy result. It is not a field of the GraphQL `BuyerPrice` type, but a field resolver
 of a plugin can read it from the parent object.
@@ -187,6 +188,8 @@ in this order:
 
 * `NOT_LISTED`: the variant or its Product is not enabled in the active Channel. A variant
   with no price at all in the Channel counts as not enabled there.
+* `MARKET_EXCLUDED`: the request's Market excludes the variant or its Product.
+* `NOT_IN_SALES_CHANNEL`: the assortment of the request's SalesChannel does not offer it.
 * `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
   context, and the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) gives none either.
 * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).

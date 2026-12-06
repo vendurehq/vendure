@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="280" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="284" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -28,7 +28,7 @@ class OrderService implements OnApplicationBootstrap {
     createDraft(ctx: RequestContext) => ;
     updateCustomFields(ctx: RequestContext, orderId: ID, customFields: any) => ;
     updateOrderCustomer(ctx: RequestContext, { customerId, orderId, note }: SetOrderCustomerInput) => ;
-    updateOrderCurrency(ctx: RequestContext, orderId: ID, currencyCode: CurrencyCode, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
+    setOrderMarket(ctx: RequestContext, orderId: ID, marketId: ID, options: { removeUnpurchasable?: boolean; relations?: RelationPaths<Order> } = {}) => Promise<ErrorResultUnion<SetOrderMarketResult, Order>>;
     setCollectAtStockLocation(ctx: RequestContext, orderId: ID, stockLocationId: ID | null) => Promise<Order>;
     addItemToOrder(ctx: RequestContext, orderId: ID, productVariantId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     addItemsToOrder(ctx: RequestContext, orderId: ID, items: AddItemsInput, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
@@ -176,12 +176,20 @@ Updates the custom fields of an Order.
 
 Updates the Customer which is assigned to a given Order. The target Customer must be assigned to the same
 Channels as the Order, otherwise an error will be thrown.
-### updateOrderCurrency
+### setOrderMarket
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="3.3.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, marketId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { removeUnpurchasable?: boolean; relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>> } = {}) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><SetOrderMarketResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="4.0.0"  />
 
-Updates the currency code of an Order. This will recalculate all prices
-in the new currency using `repriceOrder`.
+Moves an Order to another Market of its Store and prices every line there, in the Market's
+currency. Once an Order has lines, this is the only way its Market changes: a request in
+another Market does not move it.
+
+The lines are checked in the new Market before anything is written. If some can't be
+bought there, for example because they have no price in its currency, an
+`OrderLinesNotPurchasableError` lists them, unless `removeUnpurchasable` is true, in which case
+they are removed from the Order, after the OrderInterceptors' `willRemoveItemFromOrder()`.
+An Order whose shipping address is in a country the new Market does not ship to gets a
+`ShippingCountryNotInMarketError`. The Order must be in the `AddingItems` or `Draft` state.
 ### setCollectAtStockLocation
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0"  />
@@ -512,7 +520,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="240" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="244" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

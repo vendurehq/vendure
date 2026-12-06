@@ -1797,6 +1797,7 @@ input CreatePriceListEntryInput {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -1813,6 +1814,10 @@ input CreatePriceListEntryInput {
   defaultMarketId: ID
   """Markets of the Store. Empty or not given means every Market of the Store"""
   allowedMarketIds: [ID!]
+  """Defaults to ALL_EXCEPT"""
+  assortment: SalesChannelAssortment
+  """Stock locations of the Store. Empty or not given means all of the Store's"""
+  stockLocationIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -2781,6 +2786,25 @@ input IDOperators {
 }`}
 </GraphQLDoc>
 
+<a name="marketexclusionsinput"></a>
+
+## MarketExclusionsInput
+
+<GraphQLDoc
+  type="input"
+  typeName="MarketExclusionsInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`input MarketExclusionsInput {
+  marketId: ID!
+  """Products of the Store's catalog, with all their variants"""
+  productIds: [ID!]
+  productVariantIds: [ID!]
+}`}
+</GraphQLDoc>
+
 <a name="marketfilterparameter"></a>
 
 ## MarketFilterParameter
@@ -3056,6 +3080,11 @@ input NumberOperators {
   customerLastName: StringOperators
   transactionId: StringOperators
   aggregateOrderId: IDOperators
+  """The Store the Order belongs to. Since 4.0.0"""
+  storeId: IDOperators
+  marketId: IDOperators
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
+  salesChannelId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -3164,6 +3193,11 @@ input NumberOperators {
   customerLastName: SortOrder
   transactionId: SortOrder
   aggregateOrderId: SortOrder
+  """The Store the Order belongs to. Since 4.0.0"""
+  storeId: SortOrder
+  marketId: SortOrder
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
+  salesChannelId: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -4650,6 +4684,25 @@ input RoleAssignmentInput {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannelassortmentinput"></a>
+
+## SalesChannelAssortmentInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SalesChannelAssortmentInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`input SalesChannelAssortmentInput {
+  salesChannelId: ID!
+  """Products of the Store's catalog, with all their variants"""
+  productIds: [ID!]
+  productVariantIds: [ID!]
+}`}
+</GraphQLDoc>
+
 <a name="saleschannelfilterparameter"></a>
 
 ## SalesChannelFilterParameter
@@ -4676,6 +4729,8 @@ input RoleAssignmentInput {
   token: StringOperators
   """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
   isDefault: BooleanOperators
+  """Which of the Store's products the SalesChannel offers"""
+  assortment: StringOperators
   _and: [SalesChannelFilterParameter!]
   _or: [SalesChannelFilterParameter!]
 }`}
@@ -6342,6 +6397,7 @@ input UpdateProductVariantPriceInput {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6352,6 +6408,10 @@ input UpdateProductVariantPriceInput {
   defaultMarketId: ID
   """Markets of the Store. Empty means every Market of the Store"""
   allowedMarketIds: [ID!]
+  """Changing it empties the assortment list, whose meaning it reverses"""
+  assortment: SalesChannelAssortment
+  """Stock locations of the Store. Empty means all of the Store's"""
+  stockLocationIds: [ID!]
   customFields: JSON
 }`}
 </GraphQLDoc>

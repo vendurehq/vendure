@@ -2161,6 +2161,31 @@ type OrderLimitError {
 }`}
 </GraphQLDoc>
 
+<a name="orderlinesnotpurchasableerror"></a>
+
+## OrderLinesNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLinesNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+    UnpurchasableOrderLine: '/reference/graphql-api/shop/object-types#unpurchasableorderline',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because some of its lines can't be bought
+there, for example because they have no price in its currency. Nothing is changed. Pass
+\`removeUnpurchasable: true\` to remove these lines and move the Order. Since 4.0.0
+"""
+type OrderLinesNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  lines: [UnpurchasableOrderLine!]!
+}`}
+</GraphQLDoc>
+
 <a name="orderlist"></a>
 
 ## OrderList
@@ -3495,6 +3520,24 @@ type SellerTranslation {
 {`union SetCustomerForOrderResult = Order | AlreadyLoggedInError | EmailAddressConflictError | NoActiveOrderError | GuestCheckoutError`}
 </GraphQLDoc>
 
+<a name="setordermarketresult"></a>
+
+## SetOrderMarketResult
+
+<GraphQLDoc
+  type="union"
+  typeName="SetOrderMarketResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/shop/object-types#order',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/shop/object-types#orderlinesnotpurchasableerror',
+    ShippingCountryNotInMarketError: '/reference/graphql-api/shop/object-types#shippingcountrynotinmarketerror',
+    OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
+  }}
+>
+{`union SetOrderMarketResult = Order | OrderModificationError | OrderLinesNotPurchasableError | ShippingCountryNotInMarketError | OrderInterceptorError`}
+</GraphQLDoc>
+
 <a name="setordershippingmethodresult"></a>
 
 ## SetOrderShippingMethodResult
@@ -3510,6 +3553,30 @@ type SellerTranslation {
   }}
 >
 {`union SetOrderShippingMethodResult = Order | OrderModificationError | IneligibleShippingMethodError | NoActiveOrderError`}
+</GraphQLDoc>
+
+<a name="shippingcountrynotinmarketerror"></a>
+
+## ShippingCountryNotInMarketError
+
+<GraphQLDoc
+  type="type"
+  typeName="ShippingCountryNotInMarketError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because its shipping address is in a country
+which that Market does not ship to. Nothing is changed. Since 4.0.0
+"""
+type ShippingCountryNotInMarketError {
+  errorCode: ErrorCode!
+  message: String!
+  countryCode: String!
+  marketCode: String!
+}`}
 </GraphQLDoc>
 
 <a name="shippingline"></a>
@@ -4129,6 +4196,29 @@ type Success {
   }}
 >
 {`union TransitionOrderToStateResult = Order | OrderStateTransitionError`}
+</GraphQLDoc>
+
+<a name="unpurchasableorderline"></a>
+
+## UnpurchasableOrderLine
+
+<GraphQLDoc
+  type="type"
+  typeName="UnpurchasableOrderLine"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
+  }}
+>
+{`"""
+A line of an Order which can't be bought in the Market the Order would move to. See
+\`OrderLinesNotPurchasableError\`. Since 4.0.0
+"""
+type UnpurchasableOrderLine {
+  orderLineId: ID!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
+}`}
 </GraphQLDoc>
 
 <a name="updatecustomeremailaddressresult"></a>

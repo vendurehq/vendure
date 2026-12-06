@@ -2,7 +2,7 @@
 title: "MarketService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
 
@@ -23,6 +23,9 @@ class MarketService {
     isDefault(ctx: RequestContext, market: Market) => Promise<boolean>;
     getCountries(ctx: RequestContext, market: Market) => Promise<Country[]>;
     getStockLocations(ctx: RequestContext, market: Market) => Promise<StockLocation[]>;
+    getExclusions(ctx: RequestContext, market: Market) => Promise<{ productIds: ID[]; productVariantIds: ID[] }>;
+    addExclusions(ctx: RequestContext, input: MarketExclusionsInput) => Promise<Market>;
+    removeExclusions(ctx: RequestContext, input: MarketExclusionsInput) => Promise<Market>;
     create(ctx: RequestContext, input: CreateMarketInput) => Promise<Market>;
     update(ctx: RequestContext, rawInput: UpdateMarketInput) => Promise<Market>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -58,6 +61,24 @@ Returns the countries the Market sells into. None means every country.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
 
 Returns the StockLocations which the Market is narrowed to. None means all of the Store's.
+### getExclusions
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<{ productIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; productVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] }>`}  since="4.0.0"  />
+
+Returns the ids of the Products and ProductVariants which are not sold in the Market.
+### addExclusions
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: MarketExclusionsInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}  since="4.0.0"  />
+
+Stops selling Products and ProductVariants of the Store's catalog in the Market. A Product
+stands for all its variants, including new ones. The Shop API does not return them to
+requests in the Market, and their purchasable status there is `MARKET_EXCLUDED`.
+### removeExclusions
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: MarketExclusionsInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}  since="4.0.0"  />
+
+Sells excluded Products and ProductVariants in the Market again. Ids which are not excluded
+are ignored.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
@@ -72,15 +93,13 @@ Updates a Market. The settings of a Store's default Market are its Channel's, so
 written with [ChannelService](/reference/typescript-api/services/channel-service#channelservice)`.update()`, which needs the `UpdateChannel` permission
 on the Channel. The default Market's code is its Channel's code, and can't be changed here.
 `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-A Market can't move away from a currency in which the Store has Orders, unless another Market
-of the Store has it.
+A Market with Orders can't change its currency.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 Deletes a Market. A Store's default Market, a Market which is the default or an allowed
-Market of a SalesChannel, and the last Market of the Store in a currency in which it has
-Orders can't be deleted.
+Market of a SalesChannel, and a Market with Orders can't be deleted.
 
 
 </div>

@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="51" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="54" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -16,6 +16,21 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     constructor(input?: DeepPartial<Order>)
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+    @Index()
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
+    store?: Store | null;
+    @EntityId({ nullable: true })
+    storeId?: ID | null;
+    @Index()
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
+    market?: Market | null;
+    @EntityId({ nullable: true })
+    marketId?: ID | null;
+    @Index()
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    salesChannel?: SalesChannel | null;
+    @EntityId({ nullable: true })
+    salesChannelId?: ID | null;
     @Index()
     @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
     collectAtStockLocation?: StockLocation | null;
@@ -124,6 +139,44 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
 ### type
 
 <MemberInfo kind="property" type={`OrderType`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}  since="4.0.0"  />
+
+The [Store](/reference/typescript-api/entities/store#store) the Order belongs to. It is set when the Order is created, from the Store
+of the context. A seller Order belongs to the seller's Store.
+
+The column is nullable only so that the v4 migration can add it to a v3 database before
+the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a> | null`}  since="4.0.0"  />
+
+The [Market](/reference/typescript-api/entities/market#market) of the Order. Its prices, promotions, shipping and taxes are those of
+this Market, and its `currencyCode` is the Market's currency. It is the Market of the context
+the Order is created in, and follows the context's Market until the Order has lines. After
+that, only `OrderService.setOrderMarket()` moves it to another Market.
+### marketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### salesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | null`}  since="4.0.0"  />
+
+The [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) the Order was placed through, if the context it was created in had
+one. It is `null` once that SalesChannel is deleted.
+### salesChannelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### collectAtStockLocation

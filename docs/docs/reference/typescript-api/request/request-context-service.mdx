@@ -35,6 +35,7 @@ class RequestContextService {
     forChannel(ctx: T, channel: Channel, options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean }) => Promise<T>;
     forCurrency(ctx: T, currencyCode: CurrencyCode) => Promise<T>;
     forOrder(ctx: T, orderId: ID) => Promise<T>;
+    forOrderMarket(ctx: T, order: Pick<Order, 'marketId' | 'storeId'> & Partial<Pick<Order, 'salesChannelId'>>) => Promise<T>;
 }
 ```
 
@@ -187,8 +188,9 @@ without a Market in the currency throws an error.
 
 <MemberInfo kind="method" type={`(ctx: T, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<T>`}  since="4.0.0"  />
 
-Returns a copy of the context, scoped to the Channel the Order belongs to and to its Store,
-Market and SalesChannel, as `RequestContextService.forChannel` does. It keeps the
+Returns a copy of the context, scoped to the Channel the Order belongs to and to its Store
+and SalesChannel, as `RequestContextService.forChannel` does, and to the Market the
+Order records, as `RequestContextService.forOrderMarket` does. It keeps the
 transaction, user and session of the given context.
 
 Every Order is also assigned to the default Channel, so an Administrator working in the
@@ -199,10 +201,24 @@ Channel, not the Channel of whoever triggers the action.
 The Order's Channel is its non-default Channel. If a plugin has assigned the Order to several
 non-default Channels, the one with the lowest id is used, so the choice is stable. The
 default Channel is used when it is the only one (e.g. a multivendor aggregate Order). The
-context itself is returned when it is already in that Channel, or the Order has no Channel.
+context itself is returned when it is already in that Channel and Market, or the Order has
+no Channel and no Market.
 
 The Channel is taken from the ChannelService cache, so it is fully loaded (zones, seller,
 custom fields), just like `ctx.channel` of a normal request.
+### forOrderMarket
+
+<MemberInfo kind="method" type={`(ctx: T, order: Pick<<a href='/reference/typescript-api/entities/order#order'>Order</a>, 'marketId' | 'storeId'> &#38; Partial<Pick<<a href='/reference/typescript-api/entities/order#order'>Order</a>, 'salesChannelId'>>) => Promise<T>`}  since="4.0.0"  />
+
+Returns a copy of the context in the Market and SalesChannel the Order records, so that its
+prices, currency, promotions, shipping and taxes are those of the Order's Market, whichever
+Market the request is in. The context itself is returned when it is already in them, or the
+Order records none (an Order of a v3 database which `migrateOrdersToStores()` has not
+reached, or one created in a context without a Store).
+
+A context in another Store, such as an Administrator's in the default Channel acting on an
+Order of another Channel, is first scoped to the Order's Store, as
+`RequestContextService.forChannel` does.
 
 
 </div>

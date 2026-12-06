@@ -407,7 +407,7 @@ total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithT
 *Example*
 
 ```ts
-const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
 return -unitPrice * (args.discount / 100);
 ```
 

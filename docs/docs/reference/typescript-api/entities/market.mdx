@@ -2,7 +2,7 @@
 title: "Market"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
 
 A Market is a region which a [Store](/reference/typescript-api/entities/store#store) sells into, with exactly one currency. It holds the
 languages, the tax settings and the default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s of that region.
@@ -49,6 +49,12 @@ class Market extends VendureEntity implements HasCustomFields {
     @ManyToMany(type => StockLocation)
     @JoinTable()
     stockLocations: StockLocation[];
+    @ManyToMany(type => Product)
+    @JoinTable()
+    excludedProducts: Product[];
+    @ManyToMany(type => ProductVariant)
+    @JoinTable()
+    excludedVariants: ProductVariant[];
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;
 }
@@ -132,6 +138,18 @@ The countries the Market sells into. Empty means no restriction: every country.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]`}  since="4.0.0"  />
 
 Narrows the stock locations which serve the Market. Empty means all of the Store's.
+### excludedProducts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}  since="4.0.0"  />
+
+The Products which are not sold in the Market, with all their variants. Not loaded with the
+Market: use `MarketService.getExclusions()`.
+### excludedVariants
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]`}  since="4.0.0"  />
+
+The ProductVariants which are not sold in the Market. Not loaded with the Market: use
+`MarketService.getExclusions()`.
 ### customFields
 
 <MemberInfo kind="property" type={`CustomMarketFields`}   />

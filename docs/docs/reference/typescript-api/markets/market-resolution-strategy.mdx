@@ -4,7 +4,7 @@ generated: true
 ---
 ## MarketResolutionStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="82" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="84" packageName="@vendure/core" since="4.0.0" />
 
 Picks the [Market](/reference/typescript-api/entities/market#market) of each Shop API and Admin API request which has a Store. A Market
 holds the currency, languages and tax settings of a region, so this decides, for example,
@@ -32,6 +32,12 @@ your VendureConfig.
 ```ts title="Signature"
 interface MarketResolutionStrategy extends InjectableStrategy {
     resolveMarket(input: MarketResolutionInput): Market | undefined | Promise<Market | undefined>;
+    acceptsShippingCountry?(
+        ctx: RequestContext,
+        market: Market,
+        countryCode: string,
+        order: Order,
+    ): boolean | Promise<boolean>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -46,12 +52,24 @@ interface MarketResolutionStrategy extends InjectableStrategy {
 
 Returns the Market of the request: one of `input.markets`, or `undefined` for the Store's
 default Market. Throws an error to reject the request.
+### acceptsShippingCountry
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, countryCode: string, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean | Promise<boolean>`}  since="4.0.0"  />
+
+Whether an Order in the Market may be shipped to the country, which is checked when its
+shipping address is set. An address that is refused is not stored, and the request fails
+with an error.
+
+Without this method, the country must be one of the Market's `countries`, and a Market
+without countries accepts every country, as [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy) does.
+Implement it to relax the rule, for example for a Market which ships worldwide but is picked
+by country.
 
 
 </div>
 ## DefaultMarketResolutionStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
 The default [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy). It picks, in this order:
 
@@ -64,9 +82,13 @@ The default [MarketResolutionStrategy](/reference/typescript-api/markets/market-
 
 So a Store with a single Market always resolves to it.
 
+An Order may be shipped only to a country of its Market, or anywhere when the Market has no
+countries.
+
 ```ts title="Signature"
 class DefaultMarketResolutionStrategy implements MarketResolutionStrategy {
     resolveMarket({ marketCode, store, salesChannel, markets }: MarketResolutionInput) => Market | undefined;
+    acceptsShippingCountry(ctx: RequestContext, market: Market, countryCode: string, order: Order) => boolean;
 }
 ```
 * Implements: [`MarketResolutionStrategy`](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy)
@@ -80,12 +102,17 @@ class DefaultMarketResolutionStrategy implements MarketResolutionStrategy {
 <MemberInfo kind="method" type={`({ marketCode, store, salesChannel, markets }: <a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutioninput'>MarketResolutionInput</a>) => <a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined`}   />
 
 
+### acceptsShippingCountry
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, countryCode: string, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean`}   />
+
+
 
 
 </div>
 ## MarketResolutionInput
 
-<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
 What a [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks the Market of a request from.
 
