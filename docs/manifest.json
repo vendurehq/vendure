@@ -1224,7 +1224,7 @@
                   "title": "CurrencyCode",
                   "slug": "currency-code",
                   "file": "docs/reference/typescript-api/common/currency-code.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "EntityRelationPaths",
@@ -1260,7 +1260,7 @@
                   "title": "JobState",
                   "slug": "job-state",
                   "file": "docs/reference/typescript-api/common/job-state.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "JsonCompatible",
@@ -1272,7 +1272,7 @@
                   "title": "LanguageCode",
                   "slug": "language-code",
                   "file": "docs/reference/typescript-api/common/language-code.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Middleware",
@@ -1290,7 +1290,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -1944,13 +1944,13 @@
                   "title": "Market",
                   "slug": "market",
                   "file": "docs/reference/typescript-api/entities/market.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderableAsset",
@@ -1974,7 +1974,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderLineReference",
@@ -2124,13 +2124,13 @@
                   "title": "SalesChannel",
                   "slug": "sales-channel",
                   "file": "docs/reference/typescript-api/entities/sales-channel.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "SalesChannelAssortment",
                   "slug": "sales-channel-assortment",
                   "file": "docs/reference/typescript-api/entities/sales-channel-assortment.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "ScopeKeyColumn",
@@ -2344,7 +2344,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "EventBus",
@@ -2678,7 +2678,7 @@
                   "title": "MarketResolutionStrategy",
                   "slug": "market-resolution-strategy",
                   "file": "docs/reference/typescript-api/markets/market-resolution-strategy.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 }
               ],
               "lastModified": "2026-12-06T10:11:30Z"
@@ -2815,6 +2815,12 @@
                   "lastModified": "2026-12-06T10:33:14Z"
                 },
                 {
+                  "title": "MigrateOrdersToStores",
+                  "slug": "migrate-orders-to-stores",
+                  "file": "docs/reference/typescript-api/migration/migrate-orders-to-stores.mdx",
+                  "lastModified": "2026-12-06T10:52:16Z"
+                },
+                {
                   "title": "MigrateOutOfStockThresholdToChannels",
                   "slug": "migrate-out-of-stock-threshold-to-channels",
                   "file": "docs/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels.mdx",
@@ -2915,6 +2921,18 @@
                   "slug": "order-pricing-snapshot-index",
                   "file": "docs/reference/typescript-api/migration/order-pricing-snapshot-index.mdx",
                   "lastModified": "2026-12-02T10:22:15Z"
+                },
+                {
+                  "title": "OrderStoresMigrationResult",
+                  "slug": "order-stores-migration-result",
+                  "file": "docs/reference/typescript-api/migration/order-stores-migration-result.mdx",
+                  "lastModified": "2026-12-06T10:52:16Z"
+                },
+                {
+                  "title": "OrdersWithoutMarket",
+                  "slug": "orders-without-market",
+                  "file": "docs/reference/typescript-api/migration/orders-without-market.mdx",
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OutOfStockThresholdMigrationResult",
@@ -3212,7 +3230,7 @@
                   "title": "CancelledOrderLine",
                   "slug": "cancelled-order-line",
                   "file": "docs/reference/typescript-api/orders/cancelled-order-line.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "ChangedPriceHandlingStrategy",
@@ -3302,7 +3320,7 @@
                   "title": "OrderCancellationInput",
                   "slug": "order-cancellation-input",
                   "file": "docs/reference/typescript-api/orders/order-cancellation-input.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderCodeStrategy",
@@ -3350,55 +3368,55 @@
                   "title": "OrderPricingAfterPricingInput",
                   "slug": "order-pricing-after-pricing-input",
                   "file": "docs/reference/typescript-api/orders/order-pricing-after-pricing-input.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingLineChanges",
                   "slug": "order-pricing-line-changes",
                   "file": "docs/reference/typescript-api/orders/order-pricing-line-changes.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingLineToAdd",
                   "slug": "order-pricing-line-to-add",
                   "file": "docs/reference/typescript-api/orders/order-pricing-line-to-add.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingOptions",
                   "slug": "order-pricing-options",
                   "file": "docs/reference/typescript-api/orders/order-pricing-options.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingPrevious",
                   "slug": "order-pricing-previous",
                   "file": "docs/reference/typescript-api/orders/order-pricing-previous.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingProblem",
                   "slug": "order-pricing-problem",
                   "file": "docs/reference/typescript-api/orders/order-pricing-problem.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingProblemCode",
                   "slug": "order-pricing-problem-code",
                   "file": "docs/reference/typescript-api/orders/order-pricing-problem-code.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingReason",
                   "slug": "order-pricing-reason",
                   "file": "docs/reference/typescript-api/orders/order-pricing-reason.mdx",
-                  "lastModified": "2026-12-04T13:41:55Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderPricingStrategy",
                   "slug": "order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderProcess",
@@ -3608,7 +3626,7 @@
                   "title": "BuyerTargetStrategy",
                   "slug": "buyer-target-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-target-strategy.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "CatalogOptions",
@@ -3700,7 +3718,7 @@
                   "title": "Promotion Action",
                   "slug": "promotion-action",
                   "file": "docs/reference/typescript-api/promotions/promotion-action.mdx",
-                  "lastModified": "2026-11-25T15:50:32Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Promotion Condition",
@@ -3780,7 +3798,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "SerializedMarket",
@@ -3874,7 +3892,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "EntityDuplicatorService",
@@ -3892,7 +3910,7 @@
                   "title": "OrderModifier",
                   "slug": "order-modifier",
                   "file": "docs/reference/typescript-api/service-helpers/order-modifier.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OwnedUpdateCheck",
@@ -4020,7 +4038,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "CollectionService",
@@ -4104,13 +4122,13 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "OrderTestingService",
@@ -4122,7 +4140,7 @@
                   "title": "PaymentMethodService",
                   "slug": "payment-method-service",
                   "file": "docs/reference/typescript-api/services/payment-method-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "PaymentService",
@@ -4158,7 +4176,7 @@
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "PromotionService",
@@ -4188,7 +4206,7 @@
                   "title": "SalesChannelService",
                   "slug": "sales-channel-service",
                   "file": "docs/reference/typescript-api/services/sales-channel-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "SearchService",
@@ -4248,7 +4266,7 @@
                   "title": "StockLocationService",
                   "slug": "stock-location-service",
                   "file": "docs/reference/typescript-api/services/stock-location-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "StockMovementService",
@@ -4260,7 +4278,7 @@
                   "title": "StoreReadinessService",
                   "slug": "store-readiness-service",
                   "file": "docs/reference/typescript-api/services/store-readiness-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "TagService",
@@ -4372,7 +4390,7 @@
                   "title": "ShippingCalculator",
                   "slug": "shipping-calculator",
                   "file": "docs/reference/typescript-api/shipping/shipping-calculator.mdx",
-                  "lastModified": "2026-11-19T07:53:12Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "ShippingEligibilityChecker",
@@ -4596,7 +4614,7 @@
                   "title": "Store Helpers",
                   "slug": "store-helpers",
                   "file": "docs/reference/typescript-api/testing/store-helpers.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "TestConfig",
@@ -5348,19 +5366,19 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Queries",
@@ -5372,7 +5390,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5386,7 +5404,7 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/shop/enums.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Input Objects",
@@ -5398,7 +5416,7 @@
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/shop/mutations.mdx",
-                  "lastModified": "2026-11-19T07:53:12Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 },
                 {
                   "title": "Queries",
@@ -5410,7 +5428,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-05T07:22:41Z"
+                  "lastModified": "2026-12-06T10:52:16Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
