@@ -965,6 +965,56 @@ describe('OrderLine Custom Fields', () => {
         });
     });
 
+    describe('relation custom fields and line merging', () => {
+        const add = async (customFields?: { stringField?: string; relationFieldId?: string }) => {
+            const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+                customFields: customFields && customFieldsInput(customFields),
+            });
+            orderGuard.assertSuccess(addItemToOrder);
+            return addItemToOrder.lines.map(line => ({
+                quantity: line.quantity,
+                relationId: line.customFields.relationField?.id ?? null,
+            }));
+        };
+
+        it.each([
+            ['no custom fields', undefined],
+            ['other custom fields only', { stringField: 'a' }],
+        ])('does not merge an add with %s into a line with a relation', async (_, input) => {
+            await add({ ...input, relationFieldId: 'T_1' });
+
+            expect(await add(input)).toEqual([
+                { quantity: 1, relationId: 'T_1' },
+                { quantity: 1, relationId: null },
+            ]);
+        });
+
+        it.each([
+            ['no custom fields', undefined],
+            ['other custom fields only', { stringField: 'a' }],
+        ])('merges an add with %s into a line without a relation', async (_, input) => {
+            await add({ ...input, relationFieldId: 'T_1' });
+            await add(input);
+
+            expect(await add(input)).toEqual([
+                { quantity: 1, relationId: 'T_1' },
+                { quantity: 2, relationId: null },
+            ]);
+        });
+
+        it('merges an add into the line with the same relation', async () => {
+            await add();
+            await add({ relationFieldId: 'T_1' });
+
+            expect(await add({ relationFieldId: 'T_1' })).toEqual([
+                { quantity: 1, relationId: null },
+                { quantity: 2, relationId: 'T_1' },
+            ]);
+        });
+    });
+
     describe('edge cases', () => {
         it('should handle empty custom fields object', async () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
