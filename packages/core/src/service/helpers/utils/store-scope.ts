@@ -7,6 +7,8 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { getStoreRecordEntities } from '../../../entity/store-record/store-record-registry';
 import { Store } from '../../../entity/store/store.entity';
 
+import { getStoreIdOfRead } from './owner-scope';
+
 /**
  * How an entity is scoped to Stores:
  *
@@ -88,12 +90,13 @@ export function restrictToStore<T extends ObjectLiteral>(
 /**
  * The Store whose StoreAware entities and Store records a read in the given context sees, or
  * `undefined` for no limit. A global context outside the Shop API sees every Store's: a global
- * administrator, or a job working on global data. Any other context sees its own Store's, and
- * one without a Store throws, as `ctx.storeId` does.
+ * administrator, or a job working on global data. Any other context sees what
+ * {@link getStoreIdOfRead} gives it: its own Store's, throwing without one, or in a Seller context
+ * the Seller's own rows, which a caller limits with {@link restrictToSellerRows}.
  */
 export function getReadStoreId(ctx: RequestContext): ID | undefined {
     if (ctx.isGlobal && ctx.apiType !== 'shop') {
         return undefined;
     }
-    return ctx.storeId;
+    return getStoreIdOfRead(ctx);
 }

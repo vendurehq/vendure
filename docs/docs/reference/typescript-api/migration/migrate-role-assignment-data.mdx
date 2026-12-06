@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateRoleAssignmentData
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="165" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="173" packageName="@vendure/core" since="4.0.0" />
 
 The first step of the role assignment migration. Populates the `role_assignment` table
 from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
@@ -78,7 +78,12 @@ Table names honor the `entityPrefix` of the connection options, and on Postgres 
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsToStores, migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
+import {
+    migrateChannelsToStores,
+    migrateRoleAssignmentData,
+    narrowApiKeyRoleAssignments,
+    removeLegacyRoleData,
+} from '@vendure/core';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -90,6 +95,8 @@ export class V4Upgrade1234567890 implements MigrationInterface {
         await migrateChannelsToStores(queryRunner);
         // --- Copy the role grants, keep the legacy tables for v3 servers ---
         await migrateRoleAssignmentData(queryRunner);
+        // --- Narrow API keys to their Channels, before api_key_channels_channel is dropped ---
+        await narrowApiKeyRoleAssignments(queryRunner);
         // --- Only when no v3 server or worker is running any more ---
         await removeLegacyRoleData(queryRunner);
     }
@@ -115,7 +122,7 @@ Parameters
 
 ## DefaultChannelAssignments
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
 
 Where [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) puts the v3 grants on the default Channel:
 
@@ -135,7 +142,7 @@ type DefaultChannelAssignments = 'store' | 'global'
 ```
 ## RoleAssignmentMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
 Options of [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
 

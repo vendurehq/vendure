@@ -11,6 +11,7 @@ import { getContextDefaultLanguageCode } from '../../../common/language-fallback
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
@@ -254,8 +255,11 @@ export class SlugValidator {
         const baseType = this.getBaseType(translationEntity);
         // A global context need not have a Store, and `ctx.storeId` throws without one.
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const storeId = ctx.isGlobal ? ctx.store?.id : ctx.storeId;
-        if (storeId != null) {
+        const storeId = ctx.isGlobal || readsSellerRowsOnly(ctx) ? ctx.store?.id : ctx.storeId;
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context finds only the Seller's entities, in whichever Store
+            restrictToSellerRows(qb, ctx, 'base');
+        } else if (storeId != null) {
             // In the Shop API, a Product or Collection which is off sale in the Store must not hide
             // a listed one with the same slug.
             const listed =
@@ -345,6 +349,11 @@ export class SlugValidator {
         if (baseId != null) {
             const rows = await this.getAssignedStoreIds(ctx, translationEntity, [baseId]);
             storeIds.push(...rows.map(r => r.channelId));
+        } else if (readsSellerRowsOnly(ctx)) {
+            // A Seller context without a Store creates entities which are in no Store
+            if (ctx.store) {
+                storeIds.push(ctx.store.id);
+            }
         } else if (!ctx.isGlobal) {
             storeIds.push(ctx.storeId);
         }

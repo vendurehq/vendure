@@ -11,6 +11,7 @@ import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { getStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
 import { PromotionService } from '../../../service/services/promotion.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
@@ -43,7 +44,7 @@ export const promotionDuplicator = new EntityDuplicator({
     async duplicate({ ctx, id }) {
         const promotion = await connection.getEntityOrThrow(ctx, Promotion, id, {
             // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         const translations: PromotionTranslationInput[] = promotion.translations.map(translation => {
             return {
