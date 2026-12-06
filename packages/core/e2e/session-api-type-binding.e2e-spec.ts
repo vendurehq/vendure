@@ -1,4 +1,4 @@
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
@@ -13,7 +13,7 @@ import {
     NativeAuthenticationStrategy,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -85,6 +85,17 @@ function postJson(url: string, headers: Record<string, string>, query: string) {
         body: JSON.stringify({ query }),
     }).then(res => res.json() as Promise<{ data?: any; errors?: any[] }>);
 }
+
+const CREATE_CHANNEL = gql`
+    mutation CreateChannel($input: CreateChannelInput!) {
+        createChannel(input: $input) {
+            ... on Channel {
+                id
+                code
+            }
+        }
+    }
+`;
 
 const SHOP_AUTHENTICATE = gql`
     mutation ShopAuthenticate($input: AuthenticationInput!) {
@@ -563,6 +574,38 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                 '{ me { identifier } }',
             );
             expect(shopResult.errors).toBeUndefined();
+        });
+
+        it('a Shop API key is not tied to a Channel and holds only what its assignments give it', async () => {
+            // A key belongs to no Channel, so the lookup does not filter by one. The key minted here
+            // holds a global Role, which applies in every Channel.
+            const { apiKey } = (await fetch(
+                `${baseUrl}/test-session/synthetic-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+            ).then(res => res.json())) as { apiKey: string };
+            adminClient.setAuthToken('');
+            await adminClient.asSuperAdmin();
+            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
+                input: {
+                    code: 'shop-key-channel',
+                    token: 'shop-key-channel-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            expect(createChannel.code).toBe('shop-key-channel');
+
+            for (const channelToken of [E2E_DEFAULT_CHANNEL_TOKEN, 'shop-key-channel-token']) {
+                const result = await postJson(
+                    shopApiUrl,
+                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-token': channelToken },
+                    '{ me { identifier } }',
+                );
+                expect(result.errors).toBeUndefined();
+                expect(result.data?.me?.identifier).toBe(`apikey-user-${apiKey.split(':')[0]}`);
+            }
         });
 
         it('recovering the session of an Admin API key on the Shop API keeps it an Admin API key', async () => {

@@ -225,6 +225,109 @@ describe('API-key scope', () => {
             expect(apiKeys.items.map(k => k.id)).toContain(emptyKeyId);
         });
     });
+
+    // A key without role assignments belongs to no Store. Seeing it takes the owner or a global
+    // ReadApiKey, and changing it takes the matching permission globally too.
+    describe('a key without roles', () => {
+        const partialAdmin = { emailAddress: 'scope-partial@test.com', password: 'test' };
+        const globalManager = { emailAddress: 'scope-global-manager@test.com', password: 'test' };
+
+        beforeAll(async () => {
+            adminClient.setChannelToken(DEFAULT_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createRole: readRole } = await adminClient.query(CREATE_ROLE, {
+                input: { code: 'key-reader', description: '', permissions: [Permission.ReadApiKey] },
+            });
+            const { createRole: storeManageRole } = await adminClient.query(CREATE_ROLE, {
+                input: {
+                    code: 'key-store-manager',
+                    description: '',
+                    permissions: [Permission.UpdateApiKey, Permission.DeleteApiKey],
+                },
+            });
+            const { createRole: globalManageRole } = await adminClient.query(CREATE_ROLE, {
+                input: {
+                    code: 'key-global-manager',
+                    description: '',
+                    permissions: [Permission.ReadApiKey, Permission.UpdateApiKey, Permission.DeleteApiKey],
+                },
+            });
+            await adminClient.query(CREATE_ADMINISTRATOR, {
+                input: {
+                    ...partialAdmin,
+                    firstName: 'Partial',
+                    lastName: 'Admin',
+                    roleAssignments: [
+                        { roleId: readRole.id, scope: globalScope },
+                        { roleId: storeManageRole.id, scope: storeScope(storeB.id) },
+                    ],
+                },
+            });
+            await adminClient.query(CREATE_ADMINISTRATOR, {
+                input: {
+                    ...globalManager,
+                    firstName: 'Global',
+                    lastName: 'Manager',
+                    roleAssignments: [{ roleId: globalManageRole.id, scope: globalScope }],
+                },
+            });
+        });
+
+        afterAll(async () => {
+            adminClient.setChannelToken(DEFAULT_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        async function newKeyWithoutRoles(): Promise<string> {
+            adminClient.setChannelToken(DEFAULT_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
+                input: keyInput('another key without roles'),
+            });
+            return createApiKey.entityId;
+        }
+
+        it('a global ReadApiKey holder sees it, but changing it needs the global permission', async () => {
+            const keyId = await newKeyWithoutRoles();
+            adminClient.setChannelToken(storeB.token);
+            await adminClient.asUserWithCredentials(partialAdmin.emailAddress, partialAdmin.password);
+
+            const { apiKeys } = await adminClient.query(GET_API_KEYS);
+            expect(apiKeys.items.map(k => k.id)).toContain(keyId);
+
+            // UpdateApiKey and DeleteApiKey are held in Store B only, which is not enough for a key
+            // which belongs to no Store
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(UPDATE_API_KEY, {
+                    input: {
+                        id: keyId,
+                        translations: [{ languageCode: LanguageCode.en, name: 'renamed' }],
+                    },
+                });
+            }, 'No ApiKey with the id')();
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(ROTATE_API_KEY, { id: keyId });
+            }, 'No ApiKey with the id')();
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(DELETE_API_KEYS, { ids: [keyId] });
+            }, 'No ApiKey with the id')();
+        });
+
+        it('a global holder of the matching permissions changes it', async () => {
+            const keyId = await newKeyWithoutRoles();
+            adminClient.setChannelToken(DEFAULT_TOKEN);
+            await adminClient.asUserWithCredentials(globalManager.emailAddress, globalManager.password);
+
+            const { updateApiKey } = await adminClient.query(UPDATE_API_KEY, {
+                input: { id: keyId, translations: [{ languageCode: LanguageCode.en, name: 'renamed' }] },
+            });
+            expect(updateApiKey.id).toBe(keyId);
+            const { rotateApiKey } = await adminClient.query(ROTATE_API_KEY, { id: keyId });
+            expect(rotateApiKey.apiKey).toBeTruthy();
+            const { deleteApiKeys } = await adminClient.query(DELETE_API_KEYS, { ids: [keyId] });
+            expect(deleteApiKeys[0].result).toBe('DELETED');
+        });
+    });
 });
 
 const CREATE_API_KEY = graphql(`
@@ -232,6 +335,30 @@ const CREATE_API_KEY = graphql(`
         createApiKey(input: $input) {
             apiKey
             entityId
+        }
+    }
+`);
+
+const UPDATE_API_KEY = graphql(`
+    mutation ScopeUpdateApiKey($input: UpdateApiKeyInput!) {
+        updateApiKey(input: $input) {
+            id
+        }
+    }
+`);
+
+const ROTATE_API_KEY = graphql(`
+    mutation ScopeRotateApiKey($id: ID!) {
+        rotateApiKey(id: $id) {
+            apiKey
+        }
+    }
+`);
+
+const DELETE_API_KEYS = graphql(`
+    mutation ScopeDeleteApiKeys($ids: [ID!]!) {
+        deleteApiKeys(ids: $ids) {
+            result
         }
     }
 `);
