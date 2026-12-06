@@ -129,7 +129,20 @@ function createService(
         },
     };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
-    const connection = { getRepository: vi.fn(() => orderRepository) };
+    // Seller 7 has an approved Listing in Store 2, and Seller 8 none
+    const listingRepository = {
+        exists: vi.fn(({ where }: { where: { sellerId: unknown; storeId: unknown; status: string } }) =>
+            Promise.resolve(
+                String(where.sellerId) === '7' &&
+                    String(where.storeId) === '2' &&
+                    where.status === 'APPROVED',
+            ),
+        ),
+    };
+    const connection = {
+        getRepository: vi.fn(() => orderRepository),
+        rawConnection: { getRepository: vi.fn(() => listingRepository) },
+    };
     const service = new RequestContextService(
         channelService as any,
         configService as any,
@@ -1126,22 +1139,44 @@ describe('RequestContextService', () => {
             expect(withSeller.storeId).toBe('2');
         });
 
-        it('refuses a Store which a Seller admin does not cover, by header or by token', async () => {
+        it('refuses a Store in which the Seller has no approved Listing, by header or by token', async () => {
             const { service } = createService(fullMirror(), 2);
             await expect(
-                service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7')),
+                service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('8')),
             ).rejects.toThrow('error.forbidden');
             await expect(
-                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], sellerAdmin('7')),
+                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], sellerAdmin('8')),
+            ).rejects.toThrow('error.forbidden');
+            // Also for a global admin: the Seller decides, not the user's coverage
+            await expect(
+                service.fromRequest(request({ vsl: '8', vs: '2' }), adminInfo, [], globalAdmin()),
             ).rejects.toThrow('error.forbidden');
             // The default Channel's token names no Store in a Seller context
             const ctx = await service.fromRequest(
                 request({ vt: 'token-1' }),
                 adminInfo,
                 [],
-                sellerAdmin('7'),
+                sellerAdmin('8'),
             );
             expect(ctx.store).toBeUndefined();
+        });
+
+        it('gives a Seller context a Store in which the Seller has an approved Listing', async () => {
+            const { service, connection } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7'));
+            expect(ctx.sellerId).toBe('7');
+            expect(ctx.storeId).toBe('2');
+            const byToken = await service.fromRequest(
+                request({ vt: 'token-2' }),
+                adminInfo,
+                [],
+                sellerAdmin('7'),
+            );
+            expect(byToken.storeId).toBe('2');
+            // Without a Store the Listings are not read
+            connection.rawConnection.getRepository.mockClear();
+            await service.fromRequest(request(), adminInfo, [], sellerAdmin('7'));
+            expect(connection.rawConnection.getRepository).not.toHaveBeenCalled();
         });
 
         it('refuses an id which is not one', async () => {

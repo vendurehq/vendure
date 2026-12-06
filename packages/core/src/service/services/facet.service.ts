@@ -40,7 +40,12 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
+import {
+    getReadableOwners,
+    getStoreIdOfRead,
+    isReadableOwned,
+    isVisibleInStore,
+} from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { ChannelService } from './channel.service';
@@ -79,7 +84,7 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
                 ctx,
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -111,7 +116,13 @@ export class FacetService {
         facetId: ID,
         options: VendureFindOneOptions<Facet> = {},
     ): Promise<Facet | undefined> {
-        const facet = await this.connection.findOneInChannel(ctx, Facet, facetId, ctx.storeId, options);
+        const facet = await this.connection.findOneInChannel(
+            ctx,
+            Facet,
+            facetId,
+            getStoreIdOfRead(ctx),
+            options,
+        );
         return facet && isReadableOwned(ctx, facet) ? facet : undefined;
     }
 
@@ -330,7 +341,9 @@ export class FacetService {
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const facetsToAssign = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, ctx.storeId, { relations: { values: true } })
+            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
+                relations: { values: true },
+            })
             .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
         // Only the values which the target Channel's Store can see: the global ones and its own. A
         // value of another Store would be hidden there anyway.
@@ -352,7 +365,7 @@ export class FacetService {
                 ctx,
                 Facet,
                 facetsToAssign.map(f => f.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
@@ -380,7 +393,9 @@ export class FacetService {
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const facetsToRemove = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, ctx.storeId, { relations: { values: true } })
+            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
+                relations: { values: true },
+            })
             .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
 
         // Every value of a removed Facet leaves the Channel, whoever owns it: a value whose Facet is

@@ -201,6 +201,12 @@ export class BasePriceService {
                         ownerSeller: '= product.ownerSellerId',
                     }),
                 );
+        } else if (ctx.isSellerContext) {
+            // A Seller context reads only the Seller's own Products, priced by the Seller's base lists
+            qb.andWhere(
+                'list.ownerStoreId IS NULL AND list.isBase = :yes AND list.ownerSellerId = :sellerId',
+                { yes: true, sellerId: ctx.sellerId },
+            );
         } else {
             qb.andWhere(
                 'list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId',

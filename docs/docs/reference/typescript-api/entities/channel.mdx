@@ -2,7 +2,7 @@
 title: "Channel"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="38" packageName="@vendure/core" />
 
 A Channel represents a distinct sales channel and configures defaults for that
 channel.
@@ -106,8 +106,6 @@ class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     stockLocations: StockLocation[];
-    @ManyToMany(type => ApiKey, apiKey => apiKey.channels, { onDelete: 'CASCADE' })
-    apiKeys: ApiKey[];
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -258,11 +256,6 @@ Zone's zone rate is the included rate.
 ### stockLocations
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]`}   />
-
-
-### apiKeys
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/api-key#apikey'>ApiKey</a>[]`}   />
 
 
 

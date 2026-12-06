@@ -170,7 +170,8 @@ type Query {
     ChannelListOptions: '/reference/graphql-api/admin/input-types#channellistoptions',
   }}
 >
-{`type Query {
+{`"""Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for."""
+type Query {
   channels(options: ChannelListOptions): ChannelList!
 }`}
 </GraphQLDoc>
@@ -713,6 +714,28 @@ type Query {
 >
 {`type Query {
   me: CurrentUser
+}`}
+</GraphQLDoc>
+
+<a name="mychannels"></a>
+
+## myChannels
+
+<GraphQLDoc
+  type="query"
+  typeName="myChannels"
+  typeLinks={{
+    ChannelList: '/reference/graphql-api/admin/object-types#channellist',
+    ChannelListOptions: '/reference/graphql-api/admin/input-types#channellistoptions',
+  }}
+>
+{`"""
+The Channels where the active Administrator holds any permission, for a channel switcher. It
+needs no \`ReadChannel\` or \`ReadSettings\` permission. Paged, so it stays cheap with thousands
+of Stores.
+"""
+type Query {
+  myChannels(options: ChannelListOptions): ChannelList!
 }`}
 </GraphQLDoc>
 

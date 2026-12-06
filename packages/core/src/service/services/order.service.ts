@@ -117,6 +117,7 @@ import {
 } from '../../config/order/order-pricing-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
@@ -182,7 +183,7 @@ import {
     isSameSeller,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
-import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
+import { getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
@@ -380,7 +381,7 @@ export class OrderService implements OnApplicationBootstrap {
                     'shippingLines',
                     'payments',
                 ],
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 customPropertyMap: {
                     customerLastName: 'customer.lastName',
                     transactionId: 'payments.transactionId',
@@ -458,10 +459,15 @@ export class OrderService implements OnApplicationBootstrap {
         qb.setFindOptions({
             relations: findOptionsArrayToObject<Order>(orderRelations),
             relationLoadStrategy: 'query',
-        })
-            .leftJoin('order.channels', 'channel')
-            .where('order.id = :orderId', { orderId })
-            .andWhere('channel.id = :channelId', { channelId: ctx.storeId });
+        }).where('order.id = :orderId', { orderId });
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context reads its seller Orders, in the Store it names, if any
+            restrictToSellerRows(qb, ctx);
+        } else {
+            qb.leftJoin('order.channels', 'channel').andWhere('channel.id = :channelId', {
+                channelId: ctx.storeId,
+            });
+        }
 
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
@@ -558,7 +564,7 @@ export class OrderService implements OnApplicationBootstrap {
         return this.listQueryBuilder
             .build(Order, options, {
                 relations: relations ?? ['lines', 'customer', 'channels', 'shippingLines'],
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 ctx,
             })
             .andWhere('order.state != :draftState', { draftState: 'Draft' })
@@ -620,7 +626,8 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     async getAggregateOrder(ctx: RequestContext, order: Order): Promise<Order | undefined> {
-        return order.aggregateOrderId == null
+        // The aggregate Order is the Store's, with the lines of every Seller: not a Seller's own
+        return order.aggregateOrderId == null || readsSellerRowsOnly(ctx)
             ? undefined
             : this.connection
                   .getRepository(ctx, Order)
@@ -1344,7 +1351,7 @@ export class OrderService implements OnApplicationBootstrap {
                     deletedAt: IsNull(),
                 },
                 loadEagerRelations: false,
-                ...(sellerId == null ? { channelId: ctx.storeId } : {}),
+                ...(sellerId == null ? { channelId: getStoreIdOfRead(ctx) } : {}),
             });
         } catch (e: unknown) {
             if (e instanceof EntityNotFoundError) return undefined;
@@ -1958,7 +1965,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getOrderPromotions(ctx: RequestContext, orderId: ID): Promise<Promotion[]> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             relations: ['promotions'],
         });
         return order.promotions.map(p => this.translator.translate(p, ctx)) || [];
@@ -2774,7 +2781,7 @@ export class OrderService implements OnApplicationBootstrap {
      */
     async getOrderSurcharges(ctx: RequestContext, orderId: ID): Promise<Surcharge[]> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             relations: ['surcharges'],
             relationLoadStrategy: 'query',
         });
@@ -3094,7 +3101,7 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
             relations: REFUND_ORDER_RELATIONS,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         // Only Settled Payments are listed, since those are the only ones a refund target or a
         // refund destination is allowed to draw on.

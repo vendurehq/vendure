@@ -11,6 +11,7 @@ import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateEntityError } from '../../../common/error/generated-graphql-admin-errors';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { readsSellerRowsOnly } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
@@ -142,7 +143,8 @@ export class EntityDuplicatorService {
         id: ID,
     ) {
         const storeId = getReadStoreId(ctx);
-        if (storeId == null) {
+        // A Seller context has no Store unless it names one, and reads only its own rows
+        if (storeId == null && !readsSellerRowsOnly(ctx)) {
             return;
         }
         const found = await this.connection.findOneInStore(ctx, entityType, id, storeId, {
