@@ -85,6 +85,13 @@ function RoleDetailPage() {
           : undefined;
     const hasGlobalOwner = !creatingNewEntity && entity?.owner.kind === 'GLOBAL';
     const isShared = hasGlobalOwner || ownerChannel?.code === DEFAULT_CHANNEL_CODE;
+    // A shared role is global. Otherwise the owner is a Store, or a Seller for an existing role.
+    const ownerKind =
+        isShared || !(entity || creatingNewEntity)
+            ? 'GLOBAL'
+            : !creatingNewEntity && entity?.owner.kind === 'SELLER'
+              ? 'SELLER'
+              : 'STORE';
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -155,6 +162,7 @@ function RoleDetailPage() {
                             <PermissionsTableGrid
                                 value={field.value ?? []}
                                 onChange={value => field.onChange(value)}
+                                ownerKind={ownerKind}
                             />
                         )}
                     />
