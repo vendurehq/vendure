@@ -139,7 +139,7 @@ export async function migratePoolScopedEntity(
     const rootsByPool = new Map<string | number, Array<string | number>>();
     for (const [rootId, poolIds] of poolsByRoot) {
         if (poolIds.size > 1) {
-            result.conflicts.push({ id: String(rootId), poolIds: [...poolIds].map(String).sort() });
+            result.conflicts.push({ id: String(rootId), poolIds: [...poolIds].map(String).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) });
             continue;
         }
         const [poolId] = poolIds;
