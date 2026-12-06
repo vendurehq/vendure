@@ -635,6 +635,7 @@ export class RoleService {
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
         // TODO(v4-channels P4-3): a Role created in a Seller context is owned by the Seller.
         const ownerScope = getRoleOwnerScope(getDefaultCreateOwner(ctx));
+        this.assertPermissionsApplyAtOwner(ownerScope, permissions);
         if (
             !(await this.activeUserHasAllPermissionsAt(ctx, ownerScope, [
                 Permission.CreateRole,
@@ -686,6 +687,7 @@ export class RoleService {
         }
         if (input.permissions) {
             const permissions = unique([Permission.Authenticated, ...input.permissions]);
+            this.assertPermissionsApplyAtOwner(ownerScope, permissions);
             const scopes = [ownerScope, ...(await this.getScopesWithAssignments(ctx, role.id))];
             for (const scope of scopes) {
                 if (!(await this.activeUserHasAllPermissionsAt(ctx, scope, permissions))) {
@@ -782,6 +784,29 @@ export class RoleService {
     private async removeAssignmentsOfRole(ctx: RequestContext, roleId: ID): Promise<void> {
         const { RoleAssignmentService } = await import('./role-assignment.service.js');
         await this.moduleRef.get(RoleAssignmentService).removeAllAssignmentsOfRole(ctx, roleId);
+    }
+
+    /**
+     * A Role owned by a Store or a Seller may only hold permissions which apply at that kind of
+     * scope: one tagged global only, such as `CreateStore`, would grant its holders nothing, so
+     * saving it would only mislead. A global Role may hold any permission, because a global
+     * assignment grants all of them and an assignment at a Store grants those which apply there.
+     * A Role which already holds such a permission, from before the tags, keeps it until its
+     * permissions are next updated.
+     */
+    private assertPermissionsApplyAtOwner(ownerScope: RoleAssignmentScope, permissions: Permission[]) {
+        if (isGlobalScope(ownerScope)) {
+            return;
+        }
+        const kind: PermissionScope = ownerScope.storeId != null ? 'store' : 'seller';
+        const { customPermissions } = this.configService.authOptions;
+        const notApplying = permissions.filter(p => !permissionAppliesAt(p, kind, customPermissions));
+        if (notApplying.length) {
+            throw new UserInputError('error.permissions-do-not-apply-at-scope', {
+                permissions: notApplying.join(', '),
+                scope: kind,
+            });
+        }
     }
 
     private checkPermissionsAreValid(permissions?: Permission[] | null) {

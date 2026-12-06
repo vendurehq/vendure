@@ -84,6 +84,7 @@
     "order-modification-cannot-add-to-and-adjust-line": "An Order modification cannot both add units to the OrderLine with the id { id } and adjust its quantity",
     "order-modification-cannot-adjust-line-twice": "An Order modification can adjust the OrderLine with the id { id } only once",
     "pending-identifier-missing": "Could not find the pending email address to update",
+    "permissions-do-not-apply-at-scope": "The permissions { permissions } do not apply to a role owned by a { scope }, so it cannot hold them",
     "permission-invalid": "The permission \"{ permission }\" may not be assigned",
     "price-list-base-always-applies": "A base price list is always enabled and has no validity dates",
     "price-list-base-cannot-be-deleted": "A base price list cannot be deleted. It is deleted with its Store",
