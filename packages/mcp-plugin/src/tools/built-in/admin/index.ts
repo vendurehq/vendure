@@ -24,6 +24,7 @@ import { DeleteTaxCategoryTool } from './delete-tax-category.tool';
 import { DeleteTaxRateTool } from './delete-tax-rate.tool';
 import { DeleteZoneTool } from './delete-zone.tool';
 import { EnableCountriesTool } from './enable-countries.tool';
+import { EndImpersonationSessionTool } from './end-impersonation-session.tool';
 import { GetChannelTool } from './get-channel.tool';
 import { GetCustomerTool } from './get-customer.tool';
 import { AdminGetOrderTool } from './get-order.tool';
@@ -34,6 +35,7 @@ import { ListChannelsTool } from './list-channels.tool';
 import { ListCountriesTool } from './list-countries.tool';
 import { ListCustomerGroupsTool } from './list-customer-groups.tool';
 import { ListCustomersTool } from './list-customers.tool';
+import { ListImpersonationSessionsTool } from './list-impersonation-sessions.tool';
 import { ListOrdersTool } from './list-orders.tool';
 import { ListPaymentMethodsTool } from './list-payment-methods.tool';
 import { ListPaymentOptionsTool } from './list-payment-options.tool';
@@ -75,6 +77,8 @@ export const adminToolProviders = [
     CreateCustomerTool,
     UpdateCustomerTool,
     AddCustomerToGroupTool,
+    ListImpersonationSessionsTool,
+    EndImpersonationSessionTool,
     ListCustomerGroupsTool,
     ListProductsTool,
     AdminGetProductTool,
