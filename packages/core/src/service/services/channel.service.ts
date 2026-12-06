@@ -41,6 +41,7 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
+import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
@@ -893,6 +894,64 @@ export class ChannelService {
                 items,
                 totalItems,
             }));
+    }
+
+    /**
+     * @description
+     * Lists the Channels the active user may see, which is every Channel for a user who holds one
+     * of the `permissions` globally, and otherwise the Channels whose Store they hold one on, and
+     * those of the Sellers they hold one for. Without `permissions`, a user sees the Channels they
+     * hold any permission on, as a channel switcher lists them. The totals and the pagination count
+     * only the visible rows. A context with no active user is not restricted.
+     *
+     * @since 4.0.0
+     */
+    async findAllVisible(
+        ctx: RequestContext,
+        options?: ListQueryOptions<Channel>,
+        permissions?: Permission[],
+    ): Promise<PaginatedList<Channel>> {
+        const qb = this.listQueryBuilder.build(Channel, options, {
+            relations: ['defaultShippingZone', 'defaultTaxZone'],
+            ctx,
+        });
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (visible && !visible.all) {
+            // A Store has the id of its Channel
+            qb.andWhere(
+                new Brackets(visibleQb => {
+                    visibleQb.where('1 = 0');
+                    if (!permissions) {
+                        // Any permission: the scopes of the user's own assignments
+                        const assigned = (column: 'storeId' | 'sellerId') =>
+                            qb
+                                .subQuery()
+                                .select(`visibleAssignment.${column}`)
+                                .from(RoleAssignment, 'visibleAssignment')
+                                .where('visibleAssignment.userId = :visibleUserId')
+                                .andWhere(`visibleAssignment.${column} IS NOT NULL`)
+                                .getQuery();
+                        visibleQb
+                            .orWhere(`${qb.alias}.id IN ${assigned('storeId')}`)
+                            .orWhere(`${qb.alias}.sellerId IN ${assigned('sellerId')}`);
+                        qb.setParameter('visibleUserId', ctx.activeUserId);
+                        return;
+                    }
+                    if (visible.storeIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.id IN (:...visibleStoreIds)`, {
+                            visibleStoreIds: visible.storeIds,
+                        });
+                    }
+                    if (visible.sellerIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.sellerId IN (:...visibleSellerIds)`, {
+                            visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                }),
+            );
+        }
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
     }
 
     findOne(ctx: RequestContext, id: ID): Promise<Channel | undefined> {
