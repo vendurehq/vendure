@@ -40,6 +40,13 @@ type ProductVariant implements Node {
     The total allocated stock, counted in the same way as `stockOnHand`.
     """
     stockAllocated: Int!
+    """
+    The units which active stock reservations hold, of every offer of the ProductVariant: those of
+    the lines of active Orders, and the holds made by plugins. Since 4.0.0
+    """
+    stockReserved: Int!
+    "The active stock reservations, soonest to expire first. Since 4.0.0"
+    stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"
     useGlobalOutOfStockThreshold: Boolean!

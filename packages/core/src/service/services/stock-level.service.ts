@@ -69,6 +69,15 @@ export interface StockLevelReadOptions {
      * @since 4.0.0
      */
     sellerId?: ID | null;
+    /**
+     * @description
+     * The Order whose stock reservations do not count against the saleable stock, so that an Order
+     * does not compete with its own reservations. Only read by
+     * `ProductVariantService.getSaleableStockLevel()`.
+     *
+     * @since 4.0.0
+     */
+    orderId?: ID;
 }
 
 /**

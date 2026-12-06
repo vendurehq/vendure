@@ -39,6 +39,7 @@ import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
+import { StockReservationService } from './stock-reservation.service';
 
 const loggerCtx = 'StockMovementService';
 
@@ -64,6 +65,7 @@ export class StockMovementService {
         private stockLocationService: StockLocationService,
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
+        private stockReservationService: StockReservationService,
     ) {}
 
     /**
@@ -354,6 +356,11 @@ export class StockMovementService {
                 }
             }
             const savedAllocations = await this.connection.getRepository(txCtx, Allocation).save(allocations);
+            // The allocation replaces the stock reservation of each line
+            await this.stockReservationService.releaseOrderLineReservations(
+                txCtx,
+                orderLinesToAllocate.map(({ orderLine }) => orderLine.id),
+            );
             if (savedAllocations.length) {
                 await this.eventBus.publish(new StockMovementEvent(txCtx, savedAllocations));
             }

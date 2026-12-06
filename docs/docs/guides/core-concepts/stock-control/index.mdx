@@ -79,8 +79,11 @@ export const config: VendureConfig = {
 * **Stock on hand:** This refers to the number of physical units of a particular variant which you have in stock right now. This can be zero or more, but not negative.
 * **Allocated:** This refers to the number of units which have been assigned to Orders, but which have not yet been fulfilled.
 * **Out-of-stock threshold:** This value determines the stock level at which the variant is considered "out of stock". This value is set per channel, but can be overridden for specific variants. It defaults to `0`.
+* **Reserved:** This refers to the number of units which carts and other holds keep for a limited time. See [Stock reservations](#stock-reservations).
 * **Saleable:** This means the number of units that can be sold right now. The formula is:
-    `saleable = stockOnHand - allocated - outOfStockThreshold`
+    `saleable = stockOnHand - allocated - outOfStockThreshold - reserved`
+
+    Here `reserved` counts the reservations of the other Orders, so a shopper's own cart does not reduce the stock they see.
 
 Here's a table to better illustrate the relationship between these concepts:
 
@@ -103,6 +106,53 @@ By default, stock gets allocated to an order once the order transitions to the `
 
 With the [`defaultFulfillmentProcess`](/reference/typescript-api/fulfillment/fulfillment-process/#defaultfulfillmentprocess), allocated stock will be converted to **sales** and minused from the `stockOnHand` value when a Fulfillment is created.
 
+
+### Stock reservations
+
+By default, each line of an active Order reserves its quantity for a limited time, so that two shoppers cannot add the same last unit to their carts. The second shopper gets an `InsufficientStockError` when they add the item. This is decided by the [`StockReservationStrategy`](/reference/typescript-api/orders/stock-reservation-strategy/).
+
+The default [`CartHoldStockReservationStrategy`](/reference/typescript-api/orders/cart-hold-stock-reservation-strategy) works like this:
+
+- A guest cart holds its stock for 5 minutes after the last change to the cart. The cart of a signed-in Customer holds it for 15 minutes. You can change both times, and limit how many units one line reserves.
+- Each change to the cart starts the hold again, and so does the move to `ArrangingPayment`. When a hold expires, the checkout checks the saleable stock again.
+- Reservations are released when a line is removed or reduced, when the Order is placed or cancelled, and when stock is allocated for a line.
+- A ProductVariant which does not track inventory never reserves. A Draft Order reserves nothing until it moves to `ArrangingPayment`.
+
+To reserve nothing, set the [`NoStockReservationStrategy`](/reference/typescript-api/orders/no-stock-reservation-strategy):
+
+```ts title="src/vendure-config.ts"
+import { NoStockReservationStrategy, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    // ...
+    orderOptions: {
+        stockReservationStrategy: new NoStockReservationStrategy(),
+    },
+};
+```
+
+A reservation is kept per ProductVariant and Seller, not per stock location, and counts in every Channel which sells the variant. Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. The search index does not change when stock is reserved.
+
+The Admin API shows the reserved units in `ProductVariant.stockReserved` and lists them in `ProductVariant.stockReservations`. The `releaseStockReservation` mutation releases one. The Shop API shows `stockReservedQuantity` and `stockReservationExpiresAt` on each `OrderLine`, which a storefront can use to show how long the cart holds its items.
+
+#### Holding stock from a plugin
+
+A plugin can hold stock outside of an Order, for example for a quote, with the [`StockReservationService`](/reference/typescript-api/services/stock-reservation-service). A hold counts whichever strategy is set, until it expires or is released:
+
+```ts
+const held = await this.stockReservationService.holdStock(ctx, {
+    holder: `quote:${quote.id}`,
+    expiresAt: quote.validUntil,
+    lines: [{ productVariantId: 42, quantity: 10 }],
+});
+// held[0].held is less than 10 when there was not enough stock
+
+await this.stockReservationService.releaseHold(ctx, `quote:${quote.id}`);
+```
+
+Calling `holdStock()` again with the same `holder` replaces the hold.
+
+The [`cleanStockReservationsTask`](/reference/typescript-api/scheduled-tasks/clean-stock-reservations-task) deletes expired reservations every hour when a scheduler runs. Expired reservations do not count either way, so the task only keeps the table small.
 
 ### Back orders
 

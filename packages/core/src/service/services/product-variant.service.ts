@@ -33,7 +33,6 @@ import { idsAreEqual } from '../../common/utils';
 import { ProductVariantOffer } from '../../config/catalog/offer-selection-strategy';
 import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-threshold';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
-import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import {
@@ -83,6 +82,7 @@ import { ListingService } from './listing.service';
 import { RoleService } from './role.service';
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 import { StockMovementService } from './stock-movement.service';
+import { StockReservationService } from './stock-reservation.service';
 import { TaxCategoryService } from './tax-category.service';
 
 /**
@@ -201,6 +201,7 @@ export class ProductVariantService {
         private channelAssignmentService: ChannelAssignmentService,
         private basePriceService: BasePriceService,
         private listingService: ListingService,
+        private stockReservationService: StockReservationService,
     ) {}
 
     async findAll(
@@ -598,22 +599,19 @@ export class ProductVariantService {
      * transaction commits, so that two concurrent checkouts cannot both pass the check and
      * then both allocate the same units. See {@link StockLevelService.getAvailableStock}.
      *
+     * The active {@link StockReservation}s of the offer are subtracted too, except those of
+     * `options.orderId`, so that an Order does not compete with its own reservations. See
+     * {@link StockReservationService.getSaleableStock}.
+     *
      * @since 3.7.4 - Added the `options` parameter
+     * @since 4.0.0 - Subtracts the active stock reservations
      */
     async getSaleableStockLevel(
         ctx: RequestContext,
         variant: ProductVariant,
         options?: StockLevelReadOptions,
     ): Promise<number> {
-        const available = await this.stockLevelService.getAvailableStock(ctx, variant.id, {
-            ...options,
-            productVariant: variant,
-        });
-        const { stockOnHand, stockAllocated } = available;
-        if (await this.stockLevelService.hasUntrackedStock(ctx, variant, available)) {
-            return Number.MAX_SAFE_INTEGER;
-        }
-        return stockOnHand - stockAllocated - resolveOutOfStockThreshold(variant, getStockSettings(ctx));
+        return this.stockReservationService.getSaleableStock(ctx, variant, options);
     }
 
     /**
@@ -651,11 +649,14 @@ export class ProductVariantService {
     /**
      * @description
      * Returns the stockLevel to display to the customer, as specified by the configured
-     * {@link StockDisplayStrategy}.
+     * {@link StockDisplayStrategy}. The stock reservations of the active Order of the session do
+     * not count, so a Customer does not see their own cart as missing stock.
      */
     async getDisplayStockLevel(ctx: RequestContext, variant: ProductVariant): Promise<string> {
         const { stockDisplayStrategy } = this.configService.catalogOptions;
-        const saleableStockLevel = await this.getSaleableStockLevel(ctx, variant);
+        const saleableStockLevel = await this.getSaleableStockLevel(ctx, variant, {
+            orderId: ctx.session?.activeOrderId,
+        });
         return stockDisplayStrategy.getStockLevel(ctx, variant, saleableStockLevel);
     }
 
@@ -1201,16 +1202,26 @@ export class ProductVariantService {
      * and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
      * pricing data, so a line with OrderLine custom fields can still get a price in the cart.
      *
+     * The stock reservations of the `orderId` option do not count against the stock, so that the
+     * lines of an Order are not out of stock because of their own reservations. Without it, those
+     * of the active Order of the session do not count.
+     *
      * @since 4.0.0
      */
     async getPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
-        options: { buyer?: Buyer; sellerId?: ID | null } = {},
+        options: { buyer?: Buyer; sellerId?: ID | null; orderId?: ID } = {},
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
         const sellerId = options.sellerId ?? null;
-        if (options.buyer) {
-            return this.findPurchasableStatus(ctx, variant, options.buyer, sellerId);
+        if (options.buyer || options.orderId != null) {
+            return this.findPurchasableStatus(
+                ctx,
+                variant,
+                options.buyer ?? this.getDefaultBuyer(ctx),
+                sellerId,
+                options.orderId,
+            );
         }
         // Once for each variant, offer and request, for the default buyer
         return this.requestCache.get(
@@ -1347,13 +1358,15 @@ export class ProductVariantService {
      * Whether the buyer can buy an offer of a variant which the Store or Seller offers in the
      * request's Market and SalesChannel, and, if not, the first reason: `PRICE_MISSING` or
      * `NO_BUYER_PRICE` when the strategy gives no buyer price, then `OUT_OF_STOCK`. Used for the
-     * shop's purchasable status and for each offer, so both check in the same order.
+     * shop's purchasable status and for each offer, so both check in the same order. The stock
+     * reservations of `orderId` do not count against the stock.
      */
     private async checkOffer(
         ctx: RequestContext,
         variant: ProductVariant,
         sellerId: ID | null,
         buyer: Buyer,
+        orderId: ID | undefined = ctx.session?.activeOrderId,
     ): Promise<{
         offerVariant: ProductVariant;
         buyerPrice?: BuyerPriceResult;
@@ -1369,7 +1382,7 @@ export class ProductVariantService {
         // variants of the same tick load their stock levels in one query
         const [buyerPrice, saleableStock] = await Promise.all([
             this.runBuyerPriceStrategy(ctx, variant, { quantity: 1, buyer, sellerId }),
-            this.getSaleableStockLevel(ctx, offerVariant, { sellerId }),
+            this.getSaleableStockLevel(ctx, offerVariant, { sellerId, orderId }),
         ]);
         // A variant with no price at all in the Store is NOT_LISTED (see ChannelEnabledChecker), so
         // no catalog price here means none in the currency of the context. A buyer price makes the
@@ -1423,6 +1436,7 @@ export class ProductVariantService {
         variant: ProductVariant,
         buyer: Buyer,
         sellerId: ID | null,
+        orderId?: ID,
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
         // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
@@ -1441,7 +1455,7 @@ export class ProductVariantService {
         if (gateReason) {
             return notPurchasable(gateReason);
         }
-        return (await this.checkOffer(ctx, variant, sellerId, buyer)).purchasable;
+        return (await this.checkOffer(ctx, variant, sellerId, buyer, orderId)).purchasable;
     }
 
     /**

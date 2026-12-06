@@ -10,6 +10,7 @@ import { awaitPromiseOrObservable } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { Order } from '../../../entity/order/order.entity';
+import { StockReservationService } from '../../services/stock-reservation.service';
 
 import { OrderState, OrderTransitionData } from './order-state';
 
@@ -18,7 +19,10 @@ export class OrderStateMachine {
     readonly config: StateMachineConfig<OrderState, OrderTransitionData>;
     private readonly initialState: OrderState = 'Created';
 
-    constructor(private configService: ConfigService) {
+    constructor(
+        private configService: ConfigService,
+        private stockReservationService: StockReservationService,
+    ) {
         this.config = this.initConfig();
     }
 
@@ -98,6 +102,15 @@ export class OrderStateMachine {
                     if (typeof process.onTransitionEnd === 'function') {
                         await awaitPromiseOrObservable(process.onTransitionEnd(fromState, toState, data));
                     }
+                }
+                // After the processes, which decide whether the Order is placed. A placed or
+                // cancelled Order releases its stock reservations. Moving to checkout restarts their
+                // hold, and gives a Draft Order its first reservations.
+                const { ctx, order } = data;
+                if (!order.active || toState === 'Cancelled') {
+                    await this.stockReservationService.releaseOrderReservations(ctx, order.id);
+                } else if (toState === 'ArrangingPayment') {
+                    await this.stockReservationService.updateOrderReservations(ctx, order);
                 }
             },
             onError: async (fromState, toState, message) => {

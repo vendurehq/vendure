@@ -2244,6 +2244,10 @@ msgstr "Default shipping zone"
 msgid "Reason:"
 msgstr "Reason:"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
+msgstr "Units which carts and other holds reserve until they expire, at no particular stock location."
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6869,6 +6873,10 @@ msgstr "Visible to customer"
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
 msgstr "Successfully created option group"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Reserved"
+msgstr "Reserved"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
