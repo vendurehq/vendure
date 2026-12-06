@@ -968,17 +968,19 @@ export type CreateAdministratorInput = {
 export type CreateApiKeyInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /**
-   * Which roles to attach to this ApiKey on which Channels.
-   * You may only grant roles which you, yourself have on those Channels.
+   * Which roles to attach to this ApiKey, each at a scope: global, in a Store or for a Seller. The
+   * key belongs to no Store, so its scope comes only from these assignments. It cannot hold
+   * SuperAdmin.
+   * You may only grant roles which you, yourself have at those scopes.
    * Cannot be combined with roleIds.
    */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
   /**
-   * Which roles to attach to this ApiKey, granted on the active Channel, and globally on the
-   * default Channel.
+   * Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
+   * to the default Channel, and in the request's Store otherwise.
    * You may only grant roles which you, yourself have.
    * Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles on the active Channel only.
+   * @deprecated Use roleAssignments instead. roleIds grants the Roles at the scope of the request only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<CreateApiKeyTranslationInput>;
@@ -6949,6 +6951,7 @@ export type Query = {
   /** Get a list of Assets */
   assets: AssetList;
   channel?: Maybe<Channel>;
+  /** Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for. */
   channels: ChannelList;
   /** Get a Collection either by id or slug. If neither id nor slug is specified, an error will result. */
   collection?: Maybe<Collection>;
@@ -6999,6 +7002,12 @@ export type Query = {
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
+  /**
+   * The Channels where the active Administrator holds any permission, for a channel switcher. It
+   * needs no `ReadChannel` or `ReadSettings` permission. Paged, so it stays cheap with thousands
+   * of Stores.
+   */
+  myChannels: ChannelList;
   order?: Maybe<Order>;
   orders: OrderList;
   paymentMethod?: Maybe<PaymentMethod>;
@@ -7255,6 +7264,11 @@ export type QueryMarketArgs = {
 export type QueryMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+export type QueryMyChannelsArgs = {
+  options?: InputMaybe<ChannelListOptions>;
 };
 
 
@@ -9041,11 +9055,11 @@ export type UpdateApiKeyInput = {
   /** ID of the ApiKey */
   id: Scalars['ID']['input'];
   /**
-   * Which roles to attach to this ApiKey, replacing its Roles on the active Channel, and its global
-   * Roles on the default Channel: Roles held there but absent from the list are removed, Roles in
-   * the list not yet held are assigned.
+   * Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
+   * a request to the default Channel, otherwise the request's Store): Roles held there but absent
+   * from the list are removed, Roles in the list not yet held are assigned.
    * You may only make changes for roles which you, yourself have, including the removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only.
+   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles at the scope of the request only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<UpdateApiKeyTranslationInput>>;

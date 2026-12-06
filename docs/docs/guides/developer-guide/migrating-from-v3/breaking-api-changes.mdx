@@ -84,6 +84,16 @@ export const wishlist = new CrudPermissionDefinition('Wishlist', {
 
 The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
 
+## The `channels` and `sellers` queries show only what the Administrator may read
+
+An Administrator who holds the permission of the query only in some Stores lists only those. `channels` lists the Channels whose Store they hold `ReadChannel` or `ReadSettings` on, and the Channels of the Sellers they hold one for. `sellers` lists the Sellers they hold `ReadSeller` for, and the Sellers of the Channels whose Store they hold it on. A permission held globally lists everything, and holding some other permission does not. The totals and the pagination count only the visible rows, so the channel switcher of the Dashboard shrinks for a Store Administrator.
+
+The new `myChannels` query lists the Channels where the Administrator holds any permission, without needing `ReadChannel` or `ReadSettings`, for a channel switcher. It is paged, so it stays cheap with thousands of Stores.
+
+`ChannelService.findAll()` and `SellerService.findAll()` still list everything. Use the new `findAllVisible()` methods to apply the rule in your own code. A context with no active user is not restricted.
+
+Creating a Channel no longer clears the session cache, because a global assignment already covers a Store created later. Updating or deleting a Channel, and any change to a Role, still clear it.
+
 ## API keys belong to no Channel
 
 `ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The role migration copies the roles of a key's User to every Channel the role was assigned to, and by default turns the grants on the default Channel into global assignments, which would make a key work in more Stores than it did. Call `narrowApiKeyRoleAssignments` after `migrateRoleAssignmentData` and before the statements that drop the `api_key_channels_channel` table, see [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys). It narrows each key to the Stores of the Channels it belonged to.

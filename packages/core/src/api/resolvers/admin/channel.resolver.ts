@@ -9,6 +9,7 @@ import {
     Permission,
     QueryChannelArgs,
     QueryChannelsArgs,
+    QueryMyChannelsArgs,
     UpdateChannelResult,
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
@@ -31,7 +32,19 @@ export class ChannelResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QueryChannelsArgs,
     ): Promise<PaginatedList<Channel>> {
-        return this.channelService.findAll(ctx, args.options || undefined);
+        return this.channelService.findAllVisible(ctx, args.options || undefined, [
+            Permission.ReadSettings,
+            Permission.ReadChannel,
+        ]);
+    }
+
+    @Query()
+    @Allow(Permission.Authenticated)
+    async myChannels(
+        @Ctx() ctx: RequestContext,
+        @Args() args: QueryMyChannelsArgs,
+    ): Promise<PaginatedList<Channel>> {
+        return this.channelService.findAllVisible(ctx, args.options || undefined);
     }
 
     @Query()
