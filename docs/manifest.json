@@ -91,7 +91,7 @@
           "title": "Customers",
           "slug": "customers",
           "file": "docs/guides/core-concepts/customers/index.mdx",
-          "lastModified": "2026-11-16T17:03:49+01:00"
+          "lastModified": "2026-12-06T11:31:04+01:00"
         },
         {
           "title": "Orders",
@@ -175,7 +175,7 @@
           "title": "Channels",
           "slug": "channels",
           "file": "docs/guides/core-concepts/channels/index.mdx",
-          "lastModified": "2026-12-05T10:32:37+01:00"
+          "lastModified": "2026-12-06T11:31:04+01:00"
         },
         {
           "title": "Email",
@@ -307,7 +307,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-06T11:09:48+01:00"
+              "lastModified": "2026-12-06T11:31:04+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -325,7 +325,7 @@
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-11-16T17:03:49+01:00"
+              "lastModified": "2026-12-06T11:31:04+01:00"
             }
           ],
           "lastModified": "2026-12-05T10:32:37+01:00"
