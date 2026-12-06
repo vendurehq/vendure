@@ -658,7 +658,9 @@ export class RequestContext {
      * A Store or Seller assignment only counts with the permissions which apply at its scope (see
      * the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
      * listed together with specific permissions, counts there only if all of those apply: so
-     * `[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment.
+     * `[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment. In a Seller
+     * context every assignment, a global one too, counts only with the permissions which apply to a
+     * Seller: the kind of context decides.
      *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
@@ -685,7 +687,13 @@ export class RequestContext {
         if (!user) {
             return false;
         }
-        return holdsAnyPermission(user, permissions, this.toPermissionTarget(target), getCustomPermissions());
+        return holdsAnyPermission(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
+            this.permissionScopeOfContext,
+        );
     }
 
     /**
@@ -723,6 +731,7 @@ export class RequestContext {
             permissions,
             this.toPermissionTarget(target),
             getCustomPermissions(),
+            this.permissionScopeOfContext,
         );
     }
 
@@ -741,12 +750,20 @@ export class RequestContext {
         // The kind of context decides: in a Seller context, the Seller's assignments count, and an
         // assignment in the Store which the context may also have does not
         if (this._seller?.id != null) {
-            // TODO(v4-channels P4-5): a Seller context still reads the rows of every owner; its reads are filtered to the Seller's own.
             return { sellerId: this._seller.id };
         }
         const storeId = this._store?.id;
         // TODO(v4-channels P11-2): a global context has the default Channel's Store only while Channel exists; decide its target when the default Channel goes.
         return storeId != null ? { storeId } : 'global';
+    }
+
+    /**
+     * The scope at which every permission of this context is checked, whatever role assignment
+     * grants it: the Seller scope in a Seller context, so that a global administrator there holds
+     * only the permissions which apply to a Seller.
+     */
+    private get permissionScopeOfContext(): 'seller' | undefined {
+        return this.isSellerContext ? 'seller' : undefined;
     }
 
     private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {

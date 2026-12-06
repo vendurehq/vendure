@@ -17,7 +17,7 @@ import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated, Translation } from '../../common/types/locale-types';
-import { assertFound } from '../../common/utils';
+import { assertFound, idsAreEqual } from '../../common/utils';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -122,6 +122,10 @@ export class SellerService {
     }
 
     findOne(ctx: RequestContext, sellerId: ID): Promise<Translated<Seller> | undefined> {
+        // A Seller context reads only its own Seller
+        if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, sellerId)) {
+            return Promise.resolve(undefined);
+        }
         return this.connection
             .getRepository(ctx, Seller)
             .findOne({ where: { id: sellerId } })

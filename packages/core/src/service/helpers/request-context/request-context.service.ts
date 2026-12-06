@@ -30,6 +30,7 @@ import {
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -244,7 +245,7 @@ export class RequestContextService {
         // may only log in or run other public operations, so it has no scope to check.
         const scopeUser = apiType === 'admin' ? session?.user : undefined;
         const seller = scopeUser && (await this.resolveSellerOfRequest(req, scopeUser));
-        const ofToken = await this.resolveChannelOfRequest(req, scopeUser, !!seller);
+        const ofToken = await this.resolveChannelOfRequest(req, scopeUser, seller);
         const { channel } = ofToken;
         const mirror = await this.resolveScope(
             channel,
@@ -853,16 +854,20 @@ export class RequestContextService {
      * Store header, checked against the user's role assignments, names the Store and so its
      * Channel. A SalesChannel token sent with it must name a SalesChannel of that Store, and the
      * deprecated Channel token is then not read. Without a Store header the token decides, as
-     * before. In a Seller context a token which names a Store must name one the user covers, as
-     * the Store header must; the default Channel's token names no Store there.
+     * before.
+     *
+     * In a Seller context the Store must be one in which the Seller sells, with an `APPROVED`
+     * Listing, whether the user is a global admin or the Seller's: the Store header, and a token
+     * which names a Store. The default Channel's token names no Store there. Only these requests
+     * look the Listings up.
      */
     private async resolveChannelOfRequest(
         req: Request,
         user: CachedSessionUser | undefined,
-        isSellerContext: boolean,
+        seller: Seller | undefined,
     ): Promise<{ channel: Channel; salesChannel?: SalesChannel; namesStore: boolean }> {
         const { storeHeaderKey, salesChannelTokenKey } = this.configService.apiOptions;
-        const storeId = user && this.getCoveredIdOfHeader(req, user, storeHeaderKey, 'storeId');
+        const storeId = user && (await this.getStoreIdOfHeader(req, user, seller));
         if (storeId != null) {
             const channel = await this.channelService.getChannelOfStore(undefined, storeId);
             if (!channel) {
@@ -887,15 +892,50 @@ export class RequestContextService {
         }
         const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
         const ofToken = await this.findToken(undefined, token, inSalesChannelKey);
-        if (!token || !isSellerContext || !user) {
+        if (!token || !seller || !user) {
             return { ...ofToken, namesStore: !!token };
         }
         const defaultChannel = await this.channelService.getDefaultChannel();
         if (idsAreEqual(ofToken.channel.id, defaultChannel.id)) {
             return { channel: ofToken.channel, namesStore: false };
         }
-        this.assertCovers(user, { storeId: ofToken.channel.id });
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        await this.assertSellerSellsIn(seller.id, ofToken.channel.id);
         return { ...ofToken, namesStore: true };
+    }
+
+    /**
+     * The Store which the request names in the Store header, once checked: a Store the user
+     * covers, or in a Seller context a Store in which the Seller has an `APPROVED` Listing. A
+     * Store which fails the check fails with a `ForbiddenError`.
+     */
+    private async getStoreIdOfHeader(
+        req: Request,
+        user: CachedSessionUser,
+        seller: Seller | undefined,
+    ): Promise<ID | undefined> {
+        const storeHeaderKey = this.configService.apiOptions.storeHeaderKey;
+        if (!seller) {
+            return this.getCoveredIdOfHeader(req, user, storeHeaderKey, 'storeId');
+        }
+        const storeId = this.getIdOfHeader(req, storeHeaderKey);
+        if (storeId != null) {
+            await this.assertSellerSellsIn(seller.id, storeId);
+        }
+        return storeId;
+    }
+
+    /**
+     * A Seller context reaches the Stores in which the Seller sells: those of its approved
+     * Listings. Its reads there are still only the Seller's own rows.
+     */
+    private async assertSellerSellsIn(sellerId: ID, storeId: ID): Promise<void> {
+        const sells = await this.connection.rawConnection.getRepository(Listing).exists({
+            where: { sellerId, storeId, status: ListingStatus.APPROVED },
+        });
+        if (!sells) {
+            throw new ForbiddenError();
+        }
     }
 
     /**
@@ -910,6 +950,18 @@ export class RequestContextService {
         key: string | undefined,
         kind: 'storeId' | 'sellerId',
     ): ID | undefined {
+        const id = this.getIdOfHeader(req, key);
+        if (id != null) {
+            this.assertCovers(user, kind === 'storeId' ? { storeId: id } : { sellerId: id });
+        }
+        return id;
+    }
+
+    /**
+     * The id in the given header or query parameter, or undefined when the request sends none. A
+     * value which is not a valid id fails with a `ForbiddenError`.
+     */
+    private getIdOfHeader(req: Request, key: string | undefined): ID | undefined {
         const value = this.getQueryOrHeader(req, key);
         if (!value) {
             return undefined;
@@ -918,7 +970,6 @@ export class RequestContextService {
         if (id == null) {
             throw new ForbiddenError();
         }
-        this.assertCovers(user, kind === 'storeId' ? { storeId: id } : { sellerId: id });
         return id;
     }
 
