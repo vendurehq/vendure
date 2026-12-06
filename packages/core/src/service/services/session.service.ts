@@ -127,17 +127,17 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /** @internal */
     async afterInsert(event: InsertEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'insert');
     }
 
     /** @internal */
     async afterRemove(event: RemoveEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'remove');
     }
 
     /** @internal */
     async afterUpdate(event: UpdateEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'update');
     }
 
     /** @internal */
@@ -200,12 +200,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     private async clearSessionCacheOnDataChange(
         event: InsertEvent<any> | RemoveEvent<any> | UpdateEvent<any>,
+        change: 'insert' | 'update' | 'remove',
     ) {
         if (event.entity) {
-            // If a Channel or Role changes, potentially all the cached permissions in the
-            // session cache will be wrong, so we just clear the entire cache. It should however
-            // be a very rare occurrence in normal operation, once initial setup is complete.
-            if (event.entity instanceof Channel || event.entity instanceof Role) {
+            // A Channel or Role change can leave the permissions of any cached session wrong, so the
+            // whole cache is cleared. Creating a Channel is no such change: a global assignment
+            // already covers a Store created later, and an assignment can only name an existing one.
+            if ((event.entity instanceof Channel && change !== 'insert') || event.entity instanceof Role) {
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
             // A RoleAssignment write only affects one user's permissions, so their cached
