@@ -57,6 +57,7 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+import { SellerEvent } from '../../event-bus/events/seller-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import {
     StoreStockSetting,
@@ -130,6 +131,10 @@ export class ChannelService {
     private salesChannelTokenCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private salesChannelMissCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
+    private storeChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private storeChannelMissCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
+    private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -156,6 +161,11 @@ export class ChannelService {
         this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
         // The cached Store mirrors include the Store's CustomerPool.
         this.eventBus.ofType(CustomerPoolEvent).subscribe(() => this.clearCache());
+        // The Sellers of Admin API requests, which no other event changes
+        this.eventBus.ofType(SellerEvent).subscribe(() => {
+            this.sellerCache.clear();
+            this.sellerMissCache.clear();
+        });
     }
 
     /**
@@ -679,6 +689,53 @@ export class ChannelService {
         return this.cached(ctx, this.storeCountCache, 'count', repository =>
             repository.manager.getRepository(Store).count(),
         );
+    }
+
+    /**
+     * @description
+     * Returns the Channel which the Store with the given id mirrors, or undefined if there is
+     * none. It is read for every Admin API request which names its Store in the Store header, so
+     * it is cached per process like the Channels of tokens, misses included.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, a Store has the id of its
+     * Channel, and a context is in the Channel of its Store.
+     *
+     * @internal
+     */
+    async getChannelOfStore(ctx: RequestContext | undefined, storeId: ID): Promise<Channel | undefined> {
+        // TODO(v4-channels P11-2): a context names its Store without a Channel once Channel goes.
+        return this.cached(
+            ctx,
+            this.storeChannelCache,
+            String(storeId),
+            repository => this.findChannel(repository, { id: storeId }),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.storeChannelMissCache },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Seller with the given id, or undefined if there is none. It is read for every
+     * Admin API request in a Seller context, so it is cached per process like the Store mirrors,
+     * misses included, and the cache is cleared whenever a Seller is written through its service.
+     * Each call returns a copy of the cached Seller.
+     *
+     * @internal
+     */
+    async getSellerOfContext(ctx: RequestContext | undefined, sellerId: ID): Promise<Seller | undefined> {
+        const seller = await this.cached(
+            ctx,
+            this.sellerCache,
+            String(sellerId),
+            repository =>
+                repository.manager
+                    .getRepository(Seller)
+                    .findOne({ where: { id: sellerId } })
+                    .then(result => result ?? undefined),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerMissCache },
+        );
+        // A copy, so that a change to the Seller of one context does not reach the cache
+        return seller && new Seller({ ...seller, customFields: { ...seller.customFields } });
     }
 
     /**
@@ -1569,6 +1626,10 @@ export class ChannelService {
         this.salesChannelTokenCache.clear();
         this.salesChannelMissCache.clear();
         this.storeCountCache.clear();
+        this.storeChannelCache.clear();
+        this.storeChannelMissCache.clear();
+        this.sellerCache.clear();
+        this.sellerMissCache.clear();
     }
 
     /**

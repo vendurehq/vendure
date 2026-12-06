@@ -20,6 +20,8 @@ interface ApiOptions {
     salesChannelTokenKey?: string;
     channelTokenKey?: string;
     marketCodeKey?: string;
+    storeHeaderKey?: string;
+    sellerHeaderKey?: string;
     marketResolutionStrategy?: MarketResolutionStrategy;
     cors?: boolean | CorsOptions;
     csrfPrevention?: boolean | CSRFPreventionOptions;
@@ -108,6 +110,27 @@ A token in this one is still read when there is none in `salesChannelTokenKey`.
 
 The name of the request header, or query parameter, which names the request's
 [Market](/reference/typescript-api/entities/market#market) by its code. The [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy) reads it.
+### storeHeaderKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-store'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which names the [Store](/reference/typescript-api/entities/store#store) of an
+Admin API request by its id. The administrator must hold a role assignment which covers the
+Store: a global one, or one in that Store. A request which names a Store it does not cover
+fails with a `ForbiddenError`.
+
+A request without it is global for a global administrator. The deprecated `channelTokenKey`
+is still read when it is not sent, and gives the Store of that Channel.
+### sellerHeaderKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-seller'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which names the [Seller](/reference/typescript-api/entities/seller#seller) of an
+Admin API request by its id, and so makes it a Seller context. The administrator must hold a
+role assignment which covers the Seller: a global one, or one for that Seller. A request
+which names a Seller it does not cover fails with a `ForbiddenError`.
+
+An administrator whose only role assignments are for one Seller does not need to send it.
 ### marketResolutionStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy'>MarketResolutionStrategy</a>`} default={`<a href='/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy'>DefaultMarketResolutionStrategy</a>`}  since="4.0.0"  />

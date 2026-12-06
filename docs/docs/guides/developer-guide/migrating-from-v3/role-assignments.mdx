@@ -303,7 +303,7 @@ To grant or revoke a Role, use [`RoleAssignmentService.assign()`](/reference/typ
 Permissions are resolved per scope. A global assignment grants every permission of its Role, in every Store and for every Seller, including Stores created later. A Store or Seller assignment grants only the permissions of its Role which apply at that scope: a permission tagged for the global scope only, such as `UpdateGlobalSettings`, `CreateChannel` or `DeleteChannel`, grants nothing in a Store, even when the Role holds it. See the `scopes` of a [`PermissionDefinition`](/reference/typescript-api/auth/permission-definition).
 
 - `CachedSessionUser` stores the permissions per scope: `globalPermissions`, `storePermissions` (one entry per Store) and `sellerPermissions` (one entry per Seller), with a `shapeVersion`. `channelPermissions` is removed. A cached session without the current `shapeVersion` is loaded from the database again. A custom `SessionCacheStrategy` which stores selected fields must store all of them.
-- `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take a `PermissionTarget`: `'global'`, `{ storeId }` or `{ sellerId }`. The `'global'` target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Store, or `'global'` for a global context without a Store. A plain id is still accepted, and is taken as a Store id, which is the id of the Channel the Store mirrors.
+- `RequestContext.userHasPermissions(permissions, target?)` and `userHasAllPermissions()` take a `PermissionTarget`: `'global'`, `{ storeId }` or `{ sellerId }`. The `'global'` target is covered by global assignments only; a Store or Seller by global assignments and by those at that scope. The default is the context's `permissionTarget`: its Seller in a Seller context, else its Store, or `'global'` for a global context without a Store. A plain id is still accepted, and is taken as a Store id, which is the id of the Channel the Store mirrors.
 - An `@Allow()` list is checked the same way. A Store or Seller assignment counts only with the permissions of the list which apply at its scope, and an aggregate permission such as `UpdateSettings` listed together with specific permissions counts only where all of them apply. So `@Allow(Permission.UpdateSettings, Permission.UpdateGlobalSettings)` on `updateGlobalSettings` needs a global assignment, and the job queue queries, gated by `ReadSettings` together with the global-only `ReadSystem`, need `ReadSettings` held globally.
 - `RoleService.userHasPermissionOn()`, `userHasAnyPermissionsOn()` and `userHasAllPermissionsOn()` check a target the same way, from the role assignments rather than the cached session. The v3 `userHasPermissionOnChannel()`, `userHasAnyPermissionsOnChannel()` and `userHasAllPermissionsOnChannel()` are removed: pass `{ storeId }`, the id of the Channel the Store mirrors.
 - Creating or editing the base data of a global entity, or of an entity owned by another Store, needs the permission through a global assignment, in any context. A Store assignment covers only what its Store owns.
@@ -319,7 +319,7 @@ Removed:
 - `Role.channels`
 - `channelIds` on `CreateRoleInput` and `UpdateRoleInput`
 
-`createRole` creates a global Role in a global context, such as a request with the default Channel's token, and a Role owned by the Store of the active Channel otherwise. The active user must hold `CreateRole` and every permission of the new Role at that scope: globally for a global Role.
+`createRole` creates a global Role in a global context, such as a request with the default Channel's token, a Role owned by the Seller in a Seller context (see [Store and Seller headers](#store-and-seller-headers)), and a Role owned by the Store of the active Channel otherwise. The active user must hold `CreateRole` and every permission of the new Role at that scope: globally for a global Role.
 
 Added:
 
@@ -387,8 +387,22 @@ If you are upgrading from 3.7.3 or later, these already apply:
 - The same rule applies to API keys (GHSA-37xp-mjp8-6f9x, from 3.8.x): `apiKeys`, `apiKey`, `updateApiKey`, `rotateApiKey` and `deleteApiKeys` only see or change a key whose User holds role assignments the actor may grant. `ApiKeyService.create()` refuses to bind a key to an existing User outside the actor's authority.
 - `updateChannel` and `deleteChannel` check `UpdateChannel` / `DeleteChannel` on the target Channel, not the active one.
 
+### Store and Seller headers
+
+An Admin API request names its scope with two new headers, each by the id of the entity:
+
+- `vendure-store` (`apiOptions.storeHeaderKey`) names the Store. The Administrator must hold a role assignment which covers the Store: a global assignment, or one in that Store. A Store which the Administrator does not cover fails with a `ForbiddenError`, so a Store Administrator can't tell whether it exists. For a global Administrator, an id which names no Store fails with an `EntityNotFoundError`. A global Administrator who sends no Store header gets a global context, as before.
+- `vendure-seller` (`apiOptions.sellerHeaderKey`) names a Seller, and makes the request a Seller context: `ctx.seller` is set, `ctx.isSellerContext` is true, and the permissions are checked for the Seller, so the Seller's role assignments count and a Store assignment does not. The Administrator must hold a global assignment or one for that Seller. An Administrator whose only role assignments are for one Seller is in that Seller's context without the header; one with assignments for several Sellers sends the header to choose. A Seller context may also name a Store with the Store header, under the same check. It is never global, and has no Store unless it names one, also when the installation has a single Store. Reading `ctx.storeId` there fails with `error.request-context-seller-without-store`, which names the Store header. A Seller context creates no entity of a type which a Seller cannot own, such as a Collection or a FacetValue: that fails with `error.owner-input-seller-not-supported`.
+
+A request without an active user, such as the login mutation, ignores both headers. Both may also be sent as query parameters of the same name, like the token.
+
+The deprecated `vendure-token` header (`apiOptions.channelTokenKey`) still names the Store of its Channel on the Admin API when no Store header is sent, as before. With a Store header it is not read, and a SalesChannel token in `vendure-sales-channel-token` must name a SalesChannel of that Store, or the request fails with `error.sales-channel-not-in-store`. The Dashboard still sends the Channel token.
+
+`RequestContext` has a `seller`, a `sellerId` accessor which throws outside a Seller context, as `storeId` does without a Store, and `isSellerContext`. `serialize()`, `copy()` and `RequestContextService.forChannel()` keep the Seller, and `RequestContextService.create()` takes a `seller`. In a Seller context, `roleIds` assigns Roles for the Seller, and new entities whose owner is not given are owned by the Seller.
+
 ### Testing
 
+- `SimpleGraphQLClient.setStoreHeader(storeId)` and `setSellerHeader(sellerId)` send the Store and Seller headers with each request; pass `undefined` to stop. `setChannelToken()` is unchanged.
 - Delete the cached e2e data in `e2e/__data__` after upgrading. The cached database still has the v3 tables, and v4 refuses to start on it instead of migrating.
 - `SimpleGraphQLClient.asUserWithCredentials()` switches the client to a Channel token when the login returns exactly one Channel. Customers now get only the Channels they are a member of, so this happens more often. Set the token you want again after logging in.
 

@@ -767,7 +767,8 @@ export class RoleService {
     /**
      * @description
      * Creates a Role owned by the context: a global Role in a global context, which may be
-     * assigned at every scope, and otherwise a Role owned by the context's Store, which may only
+     * assigned at every scope, a Role owned by the Seller in a Seller context, which may only be
+     * assigned for that Seller, and otherwise a Role owned by the context's Store, which may only
      * be assigned in that Store. See {@link Role}.
      *
      * The active user must hold `CreateRole` and every permission of the new Role at the scope
@@ -777,7 +778,6 @@ export class RoleService {
         this.checkPermissionsAreValid(input.permissions);
         this.checkCodeIsNotReserved(input.code);
         const permissions = unique([Permission.Authenticated, ...input.permissions]);
-        // TODO(v4-channels P4-3): a Role created in a Seller context is owned by the Seller.
         const ownerScope = getRoleOwnerScope(getDefaultCreateOwner(ctx));
         this.assertPermissionsApplyAtOwner(ownerScope, permissions);
         if (
