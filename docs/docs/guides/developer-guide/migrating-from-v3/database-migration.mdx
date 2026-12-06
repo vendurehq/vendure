@@ -49,7 +49,7 @@ Upgrade with `synchronize: false`, and run the previews before you migrate. See 
 
 The role assignment migration has two steps:
 
-1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
+1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
 2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
 
 If you stop every v3 server and worker before you migrate, call both helpers from the same migration, and `removeLegacyCatalogAssignmentTables` too. For a rolling deployment, call `removeLegacyRoleData` and `removeLegacyCatalogAssignmentTables` from a second migration once the last v3 server is gone. See [Removing the legacy tables](#removing-the-legacy-tables).
@@ -115,7 +115,8 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // migrateCustomersToPools
            await migrateCustomerStoreLinks(queryRunner);
            // Role assignments: each grant on a Channel becomes an assignment in its Store, so
-           // call it after the Stores have been written
+           // call it after the Stores have been written. The grants on the default Channel
+           // become global; pass { defaultChannelAssignments: 'store' } to keep them in its Store
            await migrateRoleAssignmentData(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyRoleData(queryRunner);

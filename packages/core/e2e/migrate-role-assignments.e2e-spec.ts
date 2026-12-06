@@ -49,8 +49,11 @@ type PermissionSnapshot = Record<string, Record<string, string[]>>;
 // grants created through the v4 API: user_roles_role and role_channels_channel get the
 // rows a v3 instance would have held for the same grants, and role_assignment is emptied.
 // The oracle is the API: every user must have the same permissions after the migration as
-// before it, which the helper's own check cannot show.
-describe('migrateRoleAssignmentData()', () => {
+// before it, which the helper's own check cannot show. That holds with
+// defaultChannelAssignments: 'store', which this suite migrates with. The default, 'global', is
+// covered by the v3 fixtures suite below.
+describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", () => {
+    const options = { defaultChannelAssignments: 'store' } as const;
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
@@ -286,7 +289,12 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     it('previewRoleAssignmentMigration lists the administrators with grants on the default channel', async () => {
-        const preview = await previewRoleAssignmentMigration(queryRunner);
+        expect(
+            (await previewRoleAssignmentMigration(queryRunner)).defaultChannelGrants
+                .defaultChannelAssignments,
+        ).toBe('global');
+
+        const preview = await previewRoleAssignmentMigration(queryRunner, options);
 
         expect(preview.migration.assignmentCount).toBe(triplesBefore.length);
         expect(preview.administrators.superAdminCount).toBe(1);
@@ -310,7 +318,7 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     it('migrateRoleAssignmentData copies the grants and leaves the legacy tables untouched', async () => {
-        const insertedCount = await migrateRoleAssignmentData(queryRunner);
+        const insertedCount = await migrateRoleAssignmentData(queryRunner, options);
 
         expect(insertedCount).toBe(triplesBefore.length);
         expect(await getTriples()).toEqual(triplesBefore);
@@ -460,7 +468,7 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     it('is idempotent', async () => {
-        expect(await migrateRoleAssignmentData(queryRunner)).toBe(0);
+        expect(await migrateRoleAssignmentData(queryRunner, options)).toBe(0);
         await removeLegacyRoleData(queryRunner);
         expect(await getTriples()).toEqual(triplesAfter);
     });
@@ -476,16 +484,29 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     // With synchronize enabled there is no migration to call the helper from, so Vendure
-    // migrates on startup instead.
-    it('migrates on startup when synchronize is enabled', async () => {
-        const expectedPermissions = await snapshotPermissions();
-        const expectedTriples = await getTriples();
+    // migrates on startup instead, with the default option: the grants on the default Channel
+    // become global.
+    it('migrates on startup when synchronize is enabled, with the default option', async () => {
+        const triplesInStores = await getTriples();
         await createLegacyTables(queryRunner);
 
         expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
 
-        expect(await getTriples()).toEqual(expectedTriples);
-        expect(await snapshotPermissions()).toEqual(expectedPermissions);
+        const defaultStore = ` / ${DEFAULT_CHANNEL_CODE}`;
+        expect(await getTriples()).toEqual(
+            triplesInStores
+                .map(t => (t.endsWith(defaultStore) ? t.slice(0, -defaultStore.length) + ` / ${GLOBAL}` : t))
+                .sort(),
+        );
+        // Widened from the default Channel and channel-b to every Store
+        const permissions = await snapshotPermissions();
+        expect(permissions[ADMINS.orders]['channel-c']).toEqual([
+            Permission.Authenticated,
+            Permission.ReadOrder,
+            Permission.UpdateOrder,
+        ]);
+        // A Role on channel-c only is unaffected
+        expect(permissions['api-key']).toEqual(permissionsBefore['api-key']);
         expect((await getRoleOwners()).catalog).toBe('channel-c');
         expect((await getRoleOwners()).orders).toBe(GLOBAL);
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).resolves.toBeUndefined();
@@ -510,9 +531,10 @@ const FORBIDDEN = 'forbidden';
 
 // The partial migration rehearsal of the v3 multi-channel fixtures: before migrating, each
 // Administrator's visible orders per Channel are recorded; after migrating, the visible orders
-// per Store (the Store of a Channel has its id and token) must be the same. With
-// defaultChannelAssignments: 'global', the Administrators with grants on the default Channel
-// are widened to every Store on purpose, and see there what a SuperAdmin sees.
+// per Store (the Store of a Channel has its id and token) must be the same with
+// defaultChannelAssignments: 'store'. With the default, 'global', the Administrators with grants
+// on the default Channel are widened to every Store on purpose, and see there what a SuperAdmin
+// sees.
 describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role can see', () => {
     const config = testConfig();
 
@@ -540,9 +562,12 @@ describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role
             await loaded?.server.destroy();
         });
 
-        async function migrate(defaultChannelAssignments: DefaultChannelAssignments) {
+        async function migrate(defaultChannelAssignments?: DefaultChannelAssignments) {
             await createLegacyTables(queryRunner);
-            await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments });
+            await migrateRoleAssignmentData(
+                queryRunner,
+                defaultChannelAssignments ? { defaultChannelAssignments } : undefined,
+            );
             await removeLegacyRoleData(queryRunner);
         }
 
@@ -564,9 +589,9 @@ describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role
             ).toEqual(before);
         });
 
-        it("with defaultChannelAssignments: 'global', the administrators of the default channel are widened to every Store", async () => {
+        it("by default (defaultChannelAssignments: 'global'), the administrators of the default channel are widened to every Store", async () => {
             // The previous test left the Store assignments of the fixture in place
-            await migrate('global');
+            await migrate();
 
             const expected: OrderVisibility = Object.fromEntries(
                 admins.map(admin => [
@@ -732,6 +757,15 @@ async function createLegacyTables(
         });
     await queryRunner.createTable(joinTable('user_roles_role', 'user', 'role'));
     await queryRunner.createTable(joinTable('role_channels_channel', 'role', 'channel'));
+    // The Channel memberships of Customers, which the preview reads. A v4 schema links Customers
+    // to Stores instead, and the Store of a Channel has the Channel's id
+    if (!(await queryRunner.hasTable('customer_channels_channel'))) {
+        await queryRunner.createTable(joinTable('customer_channels_channel', 'customer', 'channel'));
+        await queryRunner.query(
+            `INSERT INTO ${esc('customer_channels_channel')} (${esc('customerId')}, ${esc('channelId')})
+             SELECT ${esc('customerId')}, ${esc('storeId')} FROM ${esc('customer_store')}`,
+        );
+    }
 
     await queryRunner.query(
         `INSERT INTO ${esc('user_roles_role')} (${esc('userId')}, ${esc('roleId')})
