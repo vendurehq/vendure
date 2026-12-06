@@ -1,0 +1,24 @@
+---
+title: "MigrateStockLocationOwners"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stock_location_owners.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
+
+Gives each v3 StockLocation an owner Store. Run it after `migrateChannelsToStores()`. The Channel
+assignments stay, and are the Stores which the location serves.
+
+The default Channel had every location in v3, so a location in exactly one other Channel belongs
+to that Channel's Store. A location shared by several is owned by the default Channel's Store if
+the default Channel had it, and otherwise by the oldest of them.
+
+Locations which already have an owner are left alone, so it is safe to run again.
+
+```ts title="Signature"
+function migrateStockLocationOwners(queryRunner: QueryRunner): Promise<StockLocationOwnersMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

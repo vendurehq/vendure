@@ -1,0 +1,300 @@
+---
+title: "Store Helpers"
+generated: true
+---
+## createStore
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="159" packageName="@vendure/testing" since="4.0.0" />
+
+Creates a Store, with its default Market and its SalesChannel, through the Admin API of the
+client, which must be logged in as an administrator who may create Channels. While Channel
+still exists, a Store is created by creating a Channel.
+
+*Example*
+
+```ts
+const { storeId, token } = await createStore(adminClient, { code: 'de', currencyCode: CurrencyCode.EUR });
+shopClient.setChannelToken(token);
+```
+
+```ts title="Signature"
+function createStore(adminClient: SimpleGraphQLClient, input: CreateStoreHelperInput): Promise<CreatedStore>
+```
+Parameters
+
+### adminClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### input
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/store-helpers#createstorehelperinput'>CreateStoreHelperInput</a>`} />
+
+## CreateStoreHelperInput
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="14" packageName="@vendure/testing" since="4.0.0" />
+
+The input of [createStore](/reference/typescript-api/testing/store-helpers#createstore). Only the `code` is required.
+
+```ts title="Signature"
+interface CreateStoreHelperInput {
+    code: string;
+    token?: string;
+    defaultLanguageCode?: LanguageCode;
+    currencyCode?: CurrencyCode;
+    pricesIncludeTax?: boolean;
+    defaultTaxZoneId?: string;
+    defaultShippingZoneId?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### token
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultLanguageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultShippingZoneId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## CreatedStore
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="38" packageName="@vendure/testing" since="4.0.0" />
+
+What [createStore](/reference/typescript-api/testing/store-helpers#createstore) returns.
+
+```ts title="Signature"
+interface CreatedStore {
+    storeId: string;
+    token: string;
+    defaultMarketId: string;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### token
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultMarketId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## CreateMarketHelperInput
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="54" packageName="@vendure/testing" since="4.0.0" />
+
+The input of [createMarket](/reference/typescript-api/testing/store-helpers#createmarket). The `storeId` is needed in a global context.
+
+```ts title="Signature"
+interface CreateMarketHelperInput {
+    storeId?: string;
+    code: string;
+    currencyCode: CurrencyCode;
+    defaultLanguageCode?: LanguageCode;
+    availableLanguageCodes?: LanguageCode[];
+    pricesIncludeTax?: boolean;
+    taxCountryCode?: string;
+    defaultTaxZoneId?: string;
+    defaultShippingZoneId?: string;
+    countryIds?: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### defaultLanguageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+
+### availableLanguageCodes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>[]`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultShippingZoneId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### countryIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## CreateSalesChannelHelperInput
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="77" packageName="@vendure/testing" since="4.0.0" />
+
+The input of [createSalesChannel](/reference/typescript-api/testing/store-helpers#createsaleschannel). The `storeId` is needed in a global context.
+
+```ts title="Signature"
+interface CreateSalesChannelHelperInput {
+    storeId?: string;
+    code: string;
+    token?: string;
+    defaultMarketId?: string;
+    allowedMarketIds?: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### token
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultMarketId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### allowedMarketIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## createMarket
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="213" packageName="@vendure/testing" since="4.0.0" />
+
+Creates a Market through the Admin API of the client, in the given Store, or in the Store of
+the client's context.
+
+*Example*
+
+```ts
+const { id } = await createMarket(adminClient, { storeId, code: 'ch', currencyCode: CurrencyCode.CHF });
+shopClient.setMarketCode('ch');
+```
+
+```ts title="Signature"
+function createMarket(adminClient: SimpleGraphQLClient, input: CreateMarketHelperInput): Promise<{ id: string; code: string }>
+```
+Parameters
+
+### adminClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### input
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/store-helpers#createmarkethelperinput'>CreateMarketHelperInput</a>`} />
+
+## createSalesChannel
+
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="245" packageName="@vendure/testing" since="4.0.0" />
+
+Creates a SalesChannel through the Admin API of the client, in the given Store, or in the Store
+of the client's context. Shop API requests name it by its token.
+
+*Example*
+
+```ts
+const { token } = await createSalesChannel(adminClient, { code: 'app' });
+shopClient.setChannelToken(token);
+```
+
+```ts title="Signature"
+function createSalesChannel(adminClient: SimpleGraphQLClient, input: CreateSalesChannelHelperInput): Promise<{ id: string; code: string; token: string }>
+```
+Parameters
+
+### adminClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### input
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/store-helpers#createsaleschannelhelperinput'>CreateSalesChannelHelperInput</a>`} />
+

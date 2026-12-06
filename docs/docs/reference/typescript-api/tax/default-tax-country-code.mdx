@@ -9,29 +9,29 @@ configured [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#tax
 that does can call it to keep the default for some cases.
 
 It returns the country of the Order's shipping address. With no Order or no shipping country, it
-returns the Channel's `taxCountryCode` when `activeTaxZone` is the Channel's default tax Zone, so
+returns the Market's `taxCountryCode` when `activeTaxZone` is the Market's default tax Zone, so
 that product pages and carts before an address is set show the rate of the seller's own country.
 Otherwise it returns `undefined`, and only the zone rate of `activeTaxZone` applies.
 
 *Example*
 
 ```ts
-determineTaxCountryCode(ctx: RequestContext, channel: Channel, activeTaxZone: Zone, order?: Order) {
+determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
     if (isBusinessCustomer(order)) {
         return undefined;
     }
-    return defaultTaxCountryCode(channel, activeTaxZone, order);
+    return defaultTaxCountryCode(market, activeTaxZone, order);
 }
 ```
 
 ```ts title="Signature"
-function defaultTaxCountryCode(channel: Channel, activeTaxZone: Zone, order?: Order): string | undefined
+function defaultTaxCountryCode(market: Pick<Market, 'defaultTaxZone' | 'taxCountryCode'>, activeTaxZone: Zone, order?: Order): string | undefined
 ```
 Parameters
 
-### channel
+### market
 
-<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`} />
+<MemberInfo kind="parameter" type={`Pick<<a href='/reference/typescript-api/entities/market#market'>Market</a>, 'defaultTaxZone' | 'taxCountryCode'>`} />
 
 ### activeTaxZone
 

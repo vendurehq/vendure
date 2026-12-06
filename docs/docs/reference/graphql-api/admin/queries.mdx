@@ -584,6 +584,46 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="market"></a>
+
+## market
+
+<GraphQLDoc
+  type="query"
+  typeName="market"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  market(id: ID!): Market
+}`}
+</GraphQLDoc>
+
+<a name="markets"></a>
+
+## markets
+
+<GraphQLDoc
+  type="query"
+  typeName="markets"
+  typeLinks={{
+    MarketList: '/reference/graphql-api/admin/object-types#marketlist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
+  }}
+>
+{`"""
+Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
+Store. Since 4.0.0
+"""
+type Query {
+  markets(storeId: ID, options: MarketListOptions): MarketList!
+}`}
+</GraphQLDoc>
+
 <a name="me"></a>
 
 ## me
@@ -1131,6 +1171,46 @@ type Query {
 >
 {`type Query {
   roles(options: RoleListOptions): RoleList!
+}`}
+</GraphQLDoc>
+
+<a name="saleschannel"></a>
+
+## salesChannel
+
+<GraphQLDoc
+  type="query"
+  typeName="salesChannel"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  salesChannel(id: ID!): SalesChannel
+}`}
+</GraphQLDoc>
+
+<a name="saleschannels"></a>
+
+## salesChannels
+
+<GraphQLDoc
+  type="query"
+  typeName="salesChannels"
+  typeLinks={{
+    SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+  }}
+>
+{`"""
+Lists the SalesChannels of a Store: the given Store in a global context, and otherwise the
+context's Store. Since 4.0.0
+"""
+type Query {
+  salesChannels(storeId: ID, options: SalesChannelListOptions): SalesChannelList!
 }`}
 </GraphQLDoc>
 

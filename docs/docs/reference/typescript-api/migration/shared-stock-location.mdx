@@ -1,0 +1,43 @@
+---
+title: "SharedStockLocation"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stock_location_owners.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+A StockLocation which several Stores use, with the owner which
+[migrateStockLocationOwners](/reference/typescript-api/migration/migrate-stock-location-owners#migratestocklocationowners) chose.
+
+```ts title="Signature"
+interface SharedStockLocation {
+    stockLocationId: ID;
+    name: string;
+    ownerStoreId: ID;
+    storeIds: ID[];
+}
+```
+
+<div className="members-wrapper">
+
+### stockLocationId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### storeIds
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>[]`}   />
+
+
+
+
+</div>

@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="50" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="51" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -16,6 +16,11 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     constructor(input?: DeepPartial<Order>)
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
+    @Index()
+    @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
+    collectAtStockLocation?: StockLocation | null;
+    @EntityId({ nullable: true })
+    collectAtStockLocationId?: ID | null;
     @OneToMany(type => Order, sellerOrder => sellerOrder.aggregateOrder)
     sellerOrders: Order[];
     @Index()
@@ -119,6 +124,17 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
 ### type
 
 <MemberInfo kind="property" type={`OrderType`}   />
+
+
+### collectAtStockLocation
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | null`}  since="4.0.0"  />
+
+Where the customer collects the Order. Stock for the Order is then allocated from this
+StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
+### collectAtStockLocationId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### sellerOrders

@@ -1,0 +1,25 @@
+---
+title: "MigratePaymentMethodOwners"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_payment_method_owners.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
+
+Gives each v3 PaymentMethod an owner Store. Run it after `migrateChannelsToStores()`.
+
+A method keeps one owner: the default Channel's Store if the default Channel had it, and
+otherwise the oldest of its Channels. Every other Store whose Channel had it gets a copy, with
+the same code, handler, checker, translations and custom fields, and the Channel's Store-scoped
+values. Storefronts keep sending the same code, and get their own Store's method. Many-to-many
+custom field relations, and relations of custom entities to the original, are not copied.
+
+Methods which already have an owner are left alone, so it is safe to run again.
+
+```ts title="Signature"
+function migratePaymentMethodOwners(queryRunner: QueryRunner): Promise<PaymentMethodOwnersMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

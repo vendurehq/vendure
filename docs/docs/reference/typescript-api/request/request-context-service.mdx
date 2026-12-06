@@ -2,7 +2,7 @@
 title: "RequestContextService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="34" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="37" packageName="@vendure/core" />
 
 Creates new [RequestContext](/reference/typescript-api/request/request-context#requestcontext) instances.
 
@@ -33,6 +33,7 @@ class RequestContextService {
     fromRequest(req: Request, info?: GraphQLResolveInfo, requiredPermissions?: Permission[], session?: CachedSession) => Promise<RequestContext>;
     deserialize(serialized: SerializedRequestContext, contextType: { deserialize(serialized: SerializedRequestContext): T } = RequestContext as any) => Promise<T>;
     forChannel(ctx: T, channel: Channel, options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean }) => Promise<T>;
+    forCurrency(ctx: T, currencyCode: CurrencyCode) => Promise<T>;
     forOrder(ctx: T, orderId: ID) => Promise<T>;
 }
 ```
@@ -67,9 +68,14 @@ const ctx = await this.requestContextService.create({
 ```
 
 With a `channelOrToken`, the context is scoped to the Store, Market and SalesChannel which
-mirror that Channel. Without one, the context is global. When the installation has a single
-Store, a global context also has that Store, its Market and its SalesChannel (the
-single-Store rule), so code written for one Store needs no Channel here.
+mirror that Channel. A token may also be that of another SalesChannel of the Store, as in a
+request: the context then has that SalesChannel and its default Market. As for a Channel
+token before v4.0, a token which names neither gives the default Channel while it is the
+only one, and otherwise throws a ChannelNotFoundError.
+
+Without a `channelOrToken`, the context is global. When the installation has a single Store,
+a global context also has that Store, its Market and its SalesChannel (the single-Store
+rule), so code written for one Store needs no Channel here.
 
 When the installation has several Stores, a context created without a Channel still falls
 back to the default Channel and its Store. This fallback is deprecated, and is logged once:
@@ -86,8 +92,11 @@ global context with the default Channel's Store, whatever the number of Stores: 
 Store, which is also the Store the single-Store rule and the default Channel's global scope
 both give.
 
-A global context's currency still defaults to the Channel's default currency: the config has
-no default currency. Pass `currencyCode` to set another.
+The context is in the currency of its Market: the Store's default Market, or the default
+Market of the SalesChannel which the token names. Pass `currencyCode` for a Market of the
+Store in that currency, as `RequestContextService.forCurrency` chooses it. It throws
+when the Store has no Market in that currency. A global context without a Store has no
+Market, and takes `currencyCode` as given.
 ### fromRequest
 
 <MemberInfo kind="method" type={`(req: Request, info?: GraphQLResolveInfo, requiredPermissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], session?: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>) => Promise<<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>>`}   />
@@ -106,11 +115,12 @@ and the Store's pool. The serialized object holds only their ids and scalar colu
 is all that the static `RequestContext.deserialize()` gives.
 
 The rows are those of the serialized Store's id, or for a context serialized before v4.0,
-of its Channel's id, which the mirror shares. They come from the same per-process cache as a
-request's, so this queries the database at most once per Channel and cache period. A global
-context without a Store gets none. A Store without its Market or SalesChannel throws an
-error, as in `create()`: the mirror is complete after startup, so a missing row is a data
-error.
+of its Channel's id, which the mirror shares. The Market and SalesChannel are those the
+context was serialized in, or the Store's default ones if they have been deleted since. They come
+from the same per-process cache as a request's, so this queries the database at most once
+per Channel and cache period. A global context without a Store gets none. A Store without
+its Market or SalesChannel throws an error, as in `create()`: the mirror is complete after
+startup, so a missing row is a data error.
 
 The context keeps the language and currency it was serialized with. Since v4.0, that is the
 currency of the request which enqueued the job; before, a worker ran in the Channel's
@@ -161,6 +171,18 @@ const sellerCtx = await requestContextService.forChannel(ctx, sellerChannel, {
     keepCurrencyAndLanguage: true,
 });
 ```
+### forCurrency
+
+<MemberInfo kind="method" type={`(ctx: T, currencyCode: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>) => Promise<T>`}  since="4.0.0"  />
+
+Returns a copy of the context in a Market of its Store whose currency is the given one, or
+the context itself if its Market has that currency. Since v4.0 a Market has one currency, so
+this is the way to work in another currency of the Store, for example to price an Order in
+the currency it was created in.
+
+The Market is the context's own if it has the currency, else the Store's default Market if
+it has the currency, else the first Market of the Store (by id) with that currency. A Store
+without a Market in the currency throws an error.
 ### forOrder
 
 <MemberInfo kind="method" type={`(ctx: T, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<T>`}  since="4.0.0"  />

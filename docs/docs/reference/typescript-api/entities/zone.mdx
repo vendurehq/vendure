@@ -2,14 +2,21 @@
 title: "Zone"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/zone/zone.entity.ts" sourceLine="19" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/zone/zone.entity.ts" sourceLine="26" packageName="@vendure/core" />
 
 A Zone is a grouping of one or more [Country](/reference/typescript-api/entities/country#country) entities. It is used for
 calculating applicable shipping and taxes.
 
+A Zone is owned globally, and then usable by every Store, or by a Store, which only that Store
+sees. A Seller does not own Zones.
+
 ```ts title="Signature"
-class Zone extends VendureEntity implements HasCustomFields {
+class Zone extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<Zone>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column() name: string;
     @ManyToMany(type => Region)
     @JoinTable()
@@ -27,11 +34,31 @@ class Zone extends VendureEntity implements HasCustomFields {
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: HasCustomFields
+* Implements: HasCustomFields, [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### name
 

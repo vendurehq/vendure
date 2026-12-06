@@ -2599,6 +2599,74 @@ type ManualPaymentStateError {
 }`}
 </GraphQLDoc>
 
+<a name="market"></a>
+
+## Market
+
+<GraphQLDoc
+  type="type"
+  typeName="Market"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    Zone: '/reference/graphql-api/admin/object-types#zone',
+    Country: '/reference/graphql-api/admin/object-types#country',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A region which a Store sells into, with exactly one currency. See the Market entity.
+
+@since 4.0.0
+"""
+type Market {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the Market within its Store, for example in the Market header of a request"""
+  code: String!
+  """True for the Store's default Market, the Market of requests which name none"""
+  isDefault: Boolean!
+  currencyCode: CurrencyCode!
+  defaultLanguageCode: LanguageCode!
+  availableLanguageCodes: [LanguageCode!]!
+  pricesIncludeTax: Boolean!
+  """The code of the country whose tax rate the Market's tax-inclusive prices include"""
+  taxCountryCode: String
+  defaultTaxZone: Zone
+  defaultShippingZone: Zone
+  """The countries the Market sells into. Empty means every country"""
+  countries: [Country!]!
+  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
+  stockLocations: [StockLocation!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="marketlist"></a>
+
+## MarketList
+
+<GraphQLDoc
+  type="type"
+  typeName="MarketList"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type MarketList {
+  items: [Market!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="mimetypeerror"></a>
 
 ## MimeTypeError
@@ -3516,6 +3584,8 @@ type PasswordValidationError {
   type="type"
   typeName="PaymentMethod"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
+    Market: '/reference/graphql-api/admin/object-types#market',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3526,6 +3596,10 @@ type PasswordValidationError {
   }}
 >
 {`type PaymentMethod {
+  """The Store which owns the PaymentMethod. Since 4.0.0"""
+  owner: Owner
+  """The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0"""
+  markets: [Market!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5091,6 +5165,64 @@ type RoleAssignment {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannel"></a>
+
+## SalesChannel
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannel"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+
+@since 4.0.0
+"""
+type SalesChannel {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="saleschannellist"></a>
+
+## SalesChannelList
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannelList"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type SalesChannelList {
+  items: [SalesChannel!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="scheduledtask"></a>
 
 ## ScheduledTask
@@ -5728,6 +5860,7 @@ type SinglePrice {
   type="type"
   typeName="StockLocation"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -5735,6 +5868,8 @@ type SinglePrice {
   }}
 >
 {`type StockLocation {
+  """The Store which owns the location and edits it and its stock"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -6198,6 +6333,7 @@ type Success {
   type="type"
   typeName="TaxRate"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -6211,6 +6347,8 @@ type Success {
   }}
 >
 {`type TaxRate {
+  """The owner of the TaxRate: global, and applied in every Store, or a Store. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -6587,6 +6725,7 @@ type VariantNotPurchasableError {
   type="type"
   typeName="Zone"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -6595,6 +6734,8 @@ type VariantNotPurchasableError {
   }}
 >
 {`type Zone {
+  """The owner of the Zone: global, and usable by every Store, or a Store. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!

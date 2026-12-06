@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="309" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="312" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -51,8 +51,9 @@ class RequestContext {
     copy(channel?: Channel, scope?: RequestContextScope, options?: {
             /**
              * @description
-             * Keeps the currency and language of this context, rather than switching them to the
-             * defaults of the channel. Since 4.0.0.
+             * Keeps the language of this context, rather than switching it to the default of the
+             * channel, and its currency when the copy has no Market. A copy with a Market is in
+             * the Market's currency. Since 4.0.0.
              */
             keepCurrencyAndLanguage?: boolean;
         }) => RequestContext;
@@ -65,13 +66,15 @@ class RequestContext {
     storeId: ID
     market: Market | undefined
     marketId: ID
+    requireMarket() => Market;
     salesChannel: SalesChannel | undefined
     salesChannelId: ID
     pool: CustomerPool | undefined
     isGlobal: boolean
     languageCode: LanguageCode
     acceptedLanguageCodes: LanguageCode[]
-    currencyCode: CurrencyCode
+    currencyCode: CurrencyCode | undefined
+    requireCurrencyCode() => CurrencyCode;
     session: CachedSession | DeserializedCachedSession | undefined
     activeUserId: ID | undefined
     authorizedAsOwnerOnly: boolean
@@ -176,7 +179,7 @@ job data serializable. A RequestContext instance passed straight into job data t
 takes the same path as `serialize()`.
 ### copy
 
-<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the currency and language of this context, rather than switching them to the              * defaults of the channel. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
+<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the language of this context, rather than switching it to the default of the              * channel, and its currency when the copy has no <a href='/reference/typescript-api/entities/market#market'>Market</a>. A copy with a <a href='/reference/typescript-api/entities/market#market'>Market</a> is in              * the <a href='/reference/typescript-api/entities/market#market'>Market</a>'s currency. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
 
 Creates a shallow copy of the RequestContext instance. This means that
 mutations to the copy itself will not affect the original, but deep mutations
@@ -199,9 +202,11 @@ An empty `scope` gets the same fallback.
 A copy which is global and has no Store keeps its language, which for a context from
 `RequestContextService.create()` is the `defaultLanguageCode` of the config.
 
-With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
-language. The copy's `market.currencyCode` is then the Market's, and may differ from the
-copy's `currencyCode`.
+With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's language. Its
+currency is always the currency of its Market: so the currency is kept only when the copy has
+no Market, or a Market in this context's currency. To keep the currency in another Store,
+pass a Market of that Store in the currency as part of the `scope`, which is what
+`RequestContextService.forChannel()` does.
 
 *Example*
 
@@ -276,6 +281,12 @@ The id of `RequestContext.market`. Throws an error if the context has no Market.
 
 Like `channelId`, it is `undefined` when the context's Channel has no id, as in
 `RequestContext.empty`, even though the type is `ID`.
+### requireMarket
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/entities/market#market'>Market</a>`}  since="4.0.0"  />
+
+The `RequestContext.market`, for work which needs one, such as calculating a price or
+a tax. Throws an error if the context has no Market.
 ### salesChannel
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | undefined`}  since="4.0.0"  />
@@ -335,9 +346,20 @@ reason `languageCode` is not: custom codes are permitted. A code with no transla
 it matches nothing and is skipped.
 ### currencyCode
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> | undefined`}   />
 
+The currency of the context: the currency of its `RequestContext.market`. Since v4.0 a
+Market has one currency, so a storefront switches currency by switching Market, with the
+Market header (`apiOptions.marketCodeKey`).
 
+A context without a Market, such as a global context without a Store, has no currency,
+unless it was built by hand with one.
+### requireCurrencyCode
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}  since="4.0.0"  />
+
+The `RequestContext.currencyCode`, for work which needs one, such as pricing an Order.
+Throws an error if the context has no Market and no currency.
 ### session
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a> | <a href='/reference/typescript-api/request/deserialized-cached-session#deserializedcachedsession'>DeserializedCachedSession</a> | undefined`}   />

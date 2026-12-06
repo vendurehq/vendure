@@ -2,7 +2,7 @@
 title: "OwnerAccessChecker"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
 
 Checks who may edit the base data of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, and which owner a new entity gets.
 
@@ -16,7 +16,10 @@ checked: the API's permission guards check the users.
 class OwnerAccessChecker {
     constructor(connection: TransactionalConnection, roleService: RoleService, configService: ConfigService)
     canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<boolean>;
+    canEditOrUnmigrated(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<boolean>;
     assertCanEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
+    assertCanEditOrUnmigrated(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
+    getEditableOrThrow(ctx: RequestContext, entity: T, permissions: Permission[]) => Promise<T>;
     assertCanUpdate(ctx: RequestContext, options: OwnedUpdateCheck) => Promise<void>;
     resolveCreateOwner(ctx: RequestContext, input: OwnerInput | null | undefined, permissions: Permission[]) => Promise<OwnerColumnValues>;
     canCreateFor(ctx: RequestContext, owner: OwnerColumnValues, permissions: Permission[]) => Promise<boolean>;
@@ -30,11 +33,29 @@ class OwnerAccessChecker {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
 
 True if the base data of the entity may be edited in the context.
+### canEditOrUnmigrated
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+As `OwnerAccessChecker.canEdit`, but true for an entity without an owner, for entity
+types which are never global: no owner means a v3 row which has not been migrated yet.
 ### assertCanEdit
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<void>`}   />
 
 Throws a `ForbiddenError` unless the base data of the entity may be edited in the context.
+### assertCanEditOrUnmigrated
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<void>`}   />
+
+As `OwnerAccessChecker.assertCanEdit`, but allows an entity without an owner, as
+`OwnerAccessChecker.canEditOrUnmigrated` does.
+### getEditableOrThrow
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<T>`}   />
+
+Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
+if the context can't read it, and a `ForbiddenError` if it may not edit it.
 ### assertCanUpdate
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: <a href='/reference/typescript-api/service-helpers/owned-update-check#ownedupdatecheck'>OwnedUpdateCheck</a>) => Promise<void>`}   />

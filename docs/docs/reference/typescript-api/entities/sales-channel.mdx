@@ -2,14 +2,16 @@
 title: "SalesChannel"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
 
 A SalesChannel is where a sale happens, such as a web storefront, an app or a point of sale. It
 belongs to one [Store](/reference/typescript-api/entities/store#store), carries the public token which storefront requests send, and has a
-default [Market](/reference/typescript-api/entities/market#market). A SalesChannel never owns data.
+default [Market](/reference/typescript-api/entities/market#market). A SalesChannel never owns data. A Store can have several SalesChannels,
+each with its own token.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)keeps one SalesChannel per Channel, with the Channel's primary key and token. Nothing reads the
-SalesChannel yet.
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)
+keeps one SalesChannel per Channel, with the Channel's token: its Store's default SalesChannel
+(see [Store](/reference/typescript-api/entities/store#store)). Further SalesChannels are created with the [SalesChannelService](/reference/typescript-api/services/sales-channel-service#saleschannelservice).
 
 ```ts title="Signature"
 class SalesChannel extends VendureEntity implements HasCustomFields {
@@ -27,6 +29,9 @@ class SalesChannel extends VendureEntity implements HasCustomFields {
     defaultMarket?: Market | null;
     @EntityId({ nullable: true })
     defaultMarketId?: ID | null;
+    @ManyToMany(type => Market)
+    @JoinTable()
+    allowedMarkets: Market[];
     @Column('varchar', { default: SalesChannelAssortment.ALL_EXCEPT })
     assortment: SalesChannelAssortment;
     @Column(type => CustomSalesChannelFields)
@@ -72,6 +77,13 @@ The Market of requests which do not name one.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
+### allowedMarkets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}  since="4.0.0"  />
+
+The Markets of the Store which requests through the SalesChannel may be in, such as only
+the DE Market for a till in Berlin. Empty means every Market of the Store. The default
+Market is one of them.
 ### assortment
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel-assortment#saleschannelassortment'>SalesChannelAssortment</a>`}   />

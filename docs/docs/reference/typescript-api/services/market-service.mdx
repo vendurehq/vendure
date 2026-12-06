@@ -1,0 +1,86 @@
+---
+title: "MarketService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
+
+A Market belongs to one Store. A context in a Store reads and writes the Markets of that Store
+only. A global context reads and writes the Markets of any Store, and names the Store when it
+creates one.
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Store's default
+Market is the Market of its Channel: it is created and deleted with the Channel, and its
+settings are the Channel's. Updating them here updates the Channel, with the
+[ChannelService](/reference/typescript-api/services/channel-service#channelservice), so its permission checks and events apply.
+
+```ts title="Signature"
+class MarketService {
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
+    findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
+    findOne(ctx: RequestContext, id: ID) => Promise<Market | undefined>;
+    isDefault(ctx: RequestContext, market: Market) => Promise<boolean>;
+    getCountries(ctx: RequestContext, market: Market) => Promise<Country[]>;
+    getStockLocations(ctx: RequestContext, market: Market) => Promise<StockLocation[]>;
+    create(ctx: RequestContext, input: CreateMarketInput) => Promise<Market>;
+    update(ctx: RequestContext, rawInput: UpdateMarketInput) => Promise<Market>;
+    delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+}
+```
+
+<div className="members-wrapper">
+
+### findAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}   />
+
+Returns the Markets of a Store: the given Store in a global context, and otherwise the
+context's Store.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}   />
+
+Returns the Market with its zones, if the context can read it: a Market of the context's
+Store, or any Market in a global context.
+### isDefault
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<boolean>`}   />
+
+True if the Market is its Store's default Market.
+### getCountries
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<<a href='/reference/typescript-api/entities/country#country'>Country</a>[]>`}   />
+
+Returns the countries the Market sells into. None means every country.
+### getStockLocations
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
+
+Returns the StockLocations which the Market is narrowed to. None means all of the Store's.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
+
+Creates a Market in a Store: the given Store in a global context, and otherwise the
+context's Store. Its code must be unused in the Store.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rawInput: UpdateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
+
+Updates a Market. The settings of a Store's default Market are its Channel's, so they are
+written with [ChannelService](/reference/typescript-api/services/channel-service#channelservice)`.update()`, which needs the `UpdateChannel` permission
+on the Channel. The default Market's code is its Channel's code, and can't be changed here.
+`null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
+A Market can't move away from a currency in which the Store has Orders, unless another Market
+of the Store has it.
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Deletes a Market. A Store's default Market, a Market which is the default or an allowed
+Market of a SalesChannel, and the last Market of the Store in a currency in which it has
+Orders can't be deleted.
+
+
+</div>

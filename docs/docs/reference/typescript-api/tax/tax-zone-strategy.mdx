@@ -32,12 +32,12 @@ interface TaxZoneStrategy extends InjectableStrategy {
     determineTaxZone(
         ctx: RequestContext,
         zones: Zone[],
-        channel: Channel,
+        market: Market,
         order?: Order,
     ): Zone | Promise<Zone> | undefined;
     determineTaxCountryCode?(
         ctx: RequestContext,
-        channel: Channel,
+        market: Market,
         activeTaxZone: Zone,
         order?: Order,
     ): string | undefined | Promise<string | undefined>;
@@ -51,12 +51,15 @@ interface TaxZoneStrategy extends InjectableStrategy {
 
 ### determineTaxZone
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>> | undefined`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>> | undefined`}   />
 
 Returns the active tax Zone. The zone rate of this Zone applies when no country rate does.
+
+`market` is the Market the price is calculated in, with its `defaultTaxZone` loaded. Since
+v4.0 it replaces the Channel argument: the tax settings belong to the Market.
 ### determineTaxCountryCode
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, activeTaxZone: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => string | undefined | Promise<string | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, activeTaxZone: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => string | undefined | Promise<string | undefined>`}  since="4.0.0"  />
 
 Returns the country code used to look up country [TaxRate](/reference/typescript-api/entities/tax-rate#taxrate)s. A country rate for this
 country wins over the zone rate of `activeTaxZone`, which is the Zone that `determineTaxZone()`
@@ -79,19 +82,19 @@ A strategy that does expensive work should cache it itself.
 ```ts
 // B2B reverse charge: no VAT for business customers, the default rules for everyone else.
 export class ReverseChargeTaxZoneStrategy implements TaxZoneStrategy {
-    determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order) {
+    determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) {
         if (isBusinessCustomer(order)) {
             return zones.find(zone => zone.name === 'Reverse charge');
         }
-        return channel.defaultTaxZone;
+        return market.defaultTaxZone ?? undefined;
     }
 
-    determineTaxCountryCode(ctx: RequestContext, channel: Channel, activeTaxZone: Zone, order?: Order) {
+    determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
         if (isBusinessCustomer(order)) {
             // No country rate, so the 0% zone rate of the 'Reverse charge' Zone applies
             return undefined;
         }
-        return defaultTaxCountryCode(channel, activeTaxZone, order);
+        return defaultTaxCountryCode(market, activeTaxZone, order);
     }
 }
 ```

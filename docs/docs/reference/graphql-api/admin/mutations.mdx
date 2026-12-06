@@ -258,6 +258,7 @@ type Mutation {
     PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
     AssignPaymentMethodsToChannelInput: '/reference/graphql-api/admin/input-types#assignpaymentmethodstochannelinput',
   }}
+  deprecated="A PaymentMethod is owned by one Store, and only that Store offers it"
 >
 {`"""Assigns PaymentMethods to the specified Channel"""
 type Mutation {
@@ -724,6 +725,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createmarket"></a>
+
+## createMarket
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createMarket"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    CreateMarketInput: '/reference/graphql-api/admin/input-types#createmarketinput',
+  }}
+>
+{`"""
+Create a Market in a Store: the given Store in a global context, and otherwise the context's
+Store. Since 4.0.0
+"""
+type Mutation {
+  createMarket(input: CreateMarketInput!): Market!
+}`}
+</GraphQLDoc>
+
 <a name="createpaymentmethod"></a>
 
 ## createPaymentMethod
@@ -887,6 +909,27 @@ type Mutation {
 {`"""Create a new Role"""
 type Mutation {
   createRole(input: CreateRoleInput!): Role!
+}`}
+</GraphQLDoc>
+
+<a name="createsaleschannel"></a>
+
+## createSalesChannel
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createSalesChannel"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    CreateSalesChannelInput: '/reference/graphql-api/admin/input-types#createsaleschannelinput',
+  }}
+>
+{`"""
+Create a SalesChannel in a Store: the given Store in a global context, and otherwise the
+context's Store. Since 4.0.0
+"""
+type Mutation {
+  createSalesChannel(input: CreateSalesChannelInput!): SalesChannel!
 }`}
 </GraphQLDoc>
 
@@ -1395,6 +1438,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="deletemarket"></a>
+
+## deleteMarket
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deleteMarket"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"""
+type Mutation {
+  deleteMarket(id: ID!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
 <a name="deleteordernote"></a>
 
 ## deleteOrderNote
@@ -1717,6 +1778,24 @@ type Mutation {
 {`"""Delete multiple Roles"""
 type Mutation {
   deleteRoles(ids: [ID!]!): [DeletionResponse!]!
+}`}
+</GraphQLDoc>
+
+<a name="deletesaleschannel"></a>
+
+## deleteSalesChannel
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deleteSalesChannel"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete a SalesChannel. A Store's default SalesChannel can't be deleted. Since 4.0.0"""
+type Mutation {
+  deleteSalesChannel(id: ID!): DeletionResponse!
 }`}
 </GraphQLDoc>
 
@@ -2263,6 +2342,7 @@ type Mutation {
     PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
     RemovePaymentMethodsFromChannelInput: '/reference/graphql-api/admin/input-types#removepaymentmethodsfromchannelinput',
   }}
+  deprecated="A PaymentMethod is owned by one Store, and only that Store offers it"
 >
 {`"""Removes PaymentMethods from the specified Channel"""
 type Mutation {
@@ -3122,6 +3202,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="updatemarket"></a>
+
+## updateMarket
+
+<GraphQLDoc
+  type="mutation"
+  typeName="updateMarket"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    UpdateMarketInput: '/reference/graphql-api/admin/input-types#updatemarketinput',
+  }}
+>
+{`"""
+Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
+settings are written to the Channel too, and its code can't be changed. Since 4.0.0
+"""
+type Mutation {
+  updateMarket(input: UpdateMarketInput!): Market!
+}`}
+</GraphQLDoc>
+
 <a name="updateordernote"></a>
 
 ## updateOrderNote
@@ -3333,6 +3434,27 @@ type Mutation {
 {`"""Update an existing Role"""
 type Mutation {
   updateRole(input: UpdateRoleInput!): Role!
+}`}
+</GraphQLDoc>
+
+<a name="updatesaleschannel"></a>
+
+## updateSalesChannel
+
+<GraphQLDoc
+  type="mutation"
+  typeName="updateSalesChannel"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    UpdateSalesChannelInput: '/reference/graphql-api/admin/input-types#updatesaleschannelinput',
+  }}
+>
+{`"""
+Update a SalesChannel. The default SalesChannel of a Store is the SalesChannel of the Store's
+Channel, so its code and token are changed on the Channel. Since 4.0.0
+"""
+type Mutation {
+  updateSalesChannel(input: UpdateSalesChannelInput!): SalesChannel!
 }`}
 </GraphQLDoc>
 

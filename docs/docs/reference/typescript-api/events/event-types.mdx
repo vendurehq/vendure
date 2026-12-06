@@ -214,70 +214,6 @@ class ChannelEvent extends VendureEntityEvent<Channel, ChannelInputTypes> {
 
 
 </div>
-## ChannelStockSetting
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-stock-settings-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
-
-The Channel settings which decide which of its ProductVariants are in stock, as reported by
-[ChannelStockSettingsEvent](/reference/typescript-api/events/event-types#channelstocksettingsevent).
-
-```ts title="Signature"
-type ChannelStockSetting = 'trackInventory' | 'outOfStockThreshold'
-```
-## ChannelStockSettingsEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-stock-settings-event.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
-
-This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
-[Channel](/reference/typescript-api/entities/channel#channel) changes. `trackInventory` is the default for every ProductVariant and StockLevel
-set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
-`useGlobalOutOfStockThreshold`, so which of the Channel's variants are in stock can change.
-Search plugins subscribe to it to reindex the Channel.
-
-Unlike [ChannelEvent](/reference/typescript-api/events/event-types#channelevent), it is only fired when a value actually changes, not on every
-update which includes it. `changed` lists the settings which changed; `channel` holds the new
-values.
-
-```ts title="Signature"
-class ChannelStockSettingsEvent extends VendureEvent {
-    constructor(ctx: RequestContext, channel: Channel, changed: ChannelStockSetting[])
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
-## ChannelTaxCountryEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-tax-country-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
-
-This event is fired when the `taxCountryCode` of a [Channel](/reference/typescript-api/entities/channel#channel) changes. The tax country
-chooses the rate that the Channel's tax-inclusive prices include, and the tax rate of prices with
-no shipping country, so the prices of the Channel's variants can change. Search plugins subscribe
-to it to reindex the Channel.
-
-Unlike [ChannelEvent](/reference/typescript-api/events/event-types#channelevent), it is only fired when the value actually changes. `channel` holds
-the new value, and `previousTaxCountryCode` the old one.
-
-```ts title="Signature"
-class ChannelTaxCountryEvent extends VendureEvent {
-    constructor(ctx: RequestContext, channel: Channel, previousTaxCountryCode: string | null)
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## CollectionEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/collection-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />
@@ -754,6 +690,101 @@ This event is fired when a user logs out via the shop or admin API `logout` muta
 ```ts title="Signature"
 class LogoutEvent extends VendureEvent {
     constructor(ctx: RequestContext)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## MarketEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [Market](/reference/typescript-api/entities/market#market) is added, updated or deleted through the
+[MarketService](/reference/typescript-api/services/market-service#marketservice). The Market of a Channel's Store which the Channel mirrors is also
+written when the Channel is, which publishes a [ChannelEvent](/reference/typescript-api/events/event-types#channelevent) instead.
+
+```ts title="Signature"
+class MarketEvent extends VendureEntityEvent<Market, MarketInputTypes> {
+    constructor(ctx: RequestContext, entity: Market, type: 'created' | 'updated' | 'deleted', input?: MarketInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Market`](/reference/typescript-api/entities/market#market)`, MarketInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## MarketTaxSetting
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+A tax setting of a [Market](/reference/typescript-api/entities/market#market) which can change the prices of its variants.
+
+```ts title="Signature"
+type MarketTaxSetting = 'taxCountryCode' | 'pricesIncludeTax' | 'defaultTaxZone'
+```
+## MarketTaxSettings
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+The tax settings of a [Market](/reference/typescript-api/entities/market#market) before a change.
+
+```ts title="Signature"
+interface MarketTaxSettings {
+    taxCountryCode: string | null;
+    pricesIncludeTax: boolean;
+    defaultTaxZoneId: ID | null;
+}
+```
+
+<div className="members-wrapper">
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+
+
+</div>
+## MarketTaxSettingsEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when a tax setting of a [Market](/reference/typescript-api/entities/market#market) changes: its `taxCountryCode`,
+`pricesIncludeTax` or default tax Zone. The tax country chooses the rate that tax-inclusive prices
+include, and the tax rate of prices with no shipping country, and the default tax Zone the rate
+of prices with no shipping address, so the prices of the Market's variants can change. Search
+plugins subscribe to it to reindex the Market's Store.
+
+Unlike [MarketEvent](/reference/typescript-api/events/event-types#marketevent), it is only fired when a value actually changes. `market` holds the
+new values, `changed` names the settings which changed, and `previous` holds the old values.
+
+It replaces the `ChannelTaxCountryEvent` of earlier v4 pre-releases: the tax settings belong to
+the Market.
+
+```ts title="Signature"
+class MarketTaxSettingsEvent extends VendureEvent {
+    constructor(ctx: RequestContext, market: Market, changed: MarketTaxSetting[], previous: MarketTaxSettings)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -1276,6 +1307,28 @@ class RoleEvent extends VendureEntityEvent<Role, RoleInputTypes> {
 
 
 </div>
+## SalesChannelEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/sales-channel-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) is added, updated or deleted through the
+[SalesChannelService](/reference/typescript-api/services/sales-channel-service#saleschannelservice). The SalesChannel which mirrors a Channel is also written when the
+Channel is, which publishes a [ChannelEvent](/reference/typescript-api/events/event-types#channelevent) instead.
+
+```ts title="Signature"
+class SalesChannelEvent extends VendureEntityEvent<SalesChannel, SalesChannelInputTypes> {
+    constructor(ctx: RequestContext, entity: SalesChannel, type: 'created' | 'updated' | 'deleted', input?: SalesChannelInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`SalesChannel`](/reference/typescript-api/entities/sales-channel#saleschannel)`, SalesChannelInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## SearchEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/search-event.ts" sourceLine="18" packageName="@vendure/core" since="1.6.0" />
@@ -1506,6 +1559,43 @@ interface StoreListingChange {
 
 <MemberInfo kind="property" type={`boolean`}   />
 
+
+
+
+</div>
+## StoreStockSetting
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-stock-settings-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The Store settings which decide which of its ProductVariants are in stock, as reported by
+[StoreStockSettingsEvent](/reference/typescript-api/events/event-types#storestocksettingsevent).
+
+```ts title="Signature"
+type StoreStockSetting = 'trackInventory' | 'outOfStockThreshold'
+```
+## StoreStockSettingsEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-stock-settings-event.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
+[Store](/reference/typescript-api/entities/store#store) changes. `trackInventory` is the default for every ProductVariant and StockLevel
+set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
+`useGlobalOutOfStockThreshold`, so which of the Store's variants are in stock can change.
+Search plugins subscribe to it to reindex the Store.
+
+It is only fired when a value actually changes. `changed` lists the settings which changed;
+`store` holds the new values.
+
+```ts title="Signature"
+class StoreStockSettingsEvent extends VendureEvent {
+    constructor(ctx: RequestContext, store: Store, changed: StoreStockSetting[])
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
 
 
 

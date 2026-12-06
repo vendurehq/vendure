@@ -2,7 +2,7 @@
 title: "SimpleGraphQLClient"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/testing/src/simple-graphql-client.ts" sourceLine="39" packageName="@vendure/testing" />
+<GenerationInfo sourceFile="packages/testing/src/simple-graphql-client.ts" sourceLine="44" packageName="@vendure/testing" />
 
 A minimalistic GraphQL client for populating and querying test data.
 
@@ -11,6 +11,7 @@ class SimpleGraphQLClient {
     constructor(vendureConfig: Required<VendureConfig>, apiUrl: string = '')
     setAuthToken(token: string) => ;
     setChannelToken(token: string | null) => ;
+    setMarketCode(code: string | null) => ;
     setHeader(key: string, value: string | null) => ;
     getAuthToken() => string;
     query(query: DocumentNode | TypedDocumentNode<T, V>, variables?: V, queryParams?: QueryParams) => Promise<T>;
@@ -39,7 +40,15 @@ Sets the authToken to be used in each GraphQL request.
 
 <MemberInfo kind="method" type={`(token: string | null) => `}   />
 
-Sets the authToken to be used in each GraphQL request.
+Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
+request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
+`null` stops sending the header.
+### setMarketCode
+
+<MemberInfo kind="method" type={`(code: string | null) => `}  since="4.0.0"  />
+
+Sets the code of the Market which each subsequent request names in the Market header
+(`apiOptions.marketCodeKey`), or stops sending the header when passed `null`.
 ### setHeader
 
 <MemberInfo kind="method" type={`(key: string, value: string | null) => `}  since="3.8.0"  />
