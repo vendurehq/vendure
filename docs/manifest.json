@@ -673,6 +673,12 @@
           "lastModified": "2026-03-23T10:11:25+01:00"
         },
         {
+          "title": "Hotspot Editor",
+          "slug": "hotspot-editor",
+          "file": "docs/guides/extending-the-dashboard/hotspot-editor/index.mdx",
+          "lastModified": "2026-12-06T10:15:32+01:00"
+        },
+        {
           "title": "Data Fetching",
           "slug": "data-fetching",
           "file": "docs/guides/extending-the-dashboard/data-fetching/index.mdx",
@@ -5430,6 +5436,18 @@
                   "slug": "facet-value-selector",
                   "file": "docs/reference/dashboard/components/facet-value-selector.mdx",
                   "lastModified": "2026-07-15T13:23:53+02:00"
+                },
+                {
+                  "title": "HotspotCanvas",
+                  "slug": "hotspot-canvas",
+                  "file": "docs/reference/dashboard/components/hotspot-canvas.mdx",
+                  "lastModified": "2026-12-06T10:15:32+01:00"
+                },
+                {
+                  "title": "HotspotEditor",
+                  "slug": "hotspot-editor",
+                  "file": "docs/reference/dashboard/components/hotspot-editor.mdx",
+                  "lastModified": "2026-12-06T10:15:32+01:00"
                 },
                 {
                   "title": "PermissionGuard",
