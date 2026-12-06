@@ -57,7 +57,10 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import {
+    assertSellerOwnerAllowed,
+    OwnerAccessChecker,
+} from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
@@ -799,6 +802,8 @@ export class CollectionService implements OnModuleInit {
                       ownerSellerId: parent.ownerSellerId ?? null,
                   }
                 : getDefaultCreateOwner(ctx);
+        // A Seller does not own Collections
+        assertSellerOwnerAllowed(owner);
         if (
             !(await this.ownerAccessChecker.canCreateFor(ctx, owner, [
                 Permission.CreateCatalog,
