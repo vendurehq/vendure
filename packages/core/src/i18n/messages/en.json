@@ -1,5 +1,6 @@
 {
   "error": {
+    "invalid-metrics-timezone": "Invalid metrics timezone: { timeZone }",
     "active-user-does-not-have-sufficient-permissions": "Active user does not have sufficient permissions",
     "available-currency-codes-must-include-default": "availableCurrencyCodes must include the defaultCurrencyCode ({ defaultCurrencyCode })",
     "cannot-delete-role": "The role \"{ roleCode }\" cannot be deleted",

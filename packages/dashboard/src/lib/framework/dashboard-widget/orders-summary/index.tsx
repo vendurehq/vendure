@@ -43,6 +43,7 @@ function PercentageChange({ value }: PercentageChangeProps) {
 export function OrdersSummaryWidget() {
     const { t } = useLingui();
     const { dateRange } = useWidgetFilters();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const variables = useMemo(() => {
         const rangeLength = differenceInDays(dateRange.to, dateRange.from) + 1;
@@ -59,18 +60,20 @@ export function OrdersSummaryWidget() {
     }, [dateRange]);
 
     const { data } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', dateRange, timeZone],
         queryFn: () =>
             api.query(orderSummaryQuery, {
+                timeZone,
                 start: variables.start,
                 end: variables.end,
             }),
     });
 
     const { data: previousData } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', 'previous', dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'orders-summary', 'previous', dateRange, timeZone],
         queryFn: () =>
             api.query(orderSummaryQuery, {
+                timeZone,
                 start: variables.previousStart,
                 end: variables.previousEnd,
             }),
