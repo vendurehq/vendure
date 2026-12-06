@@ -3,7 +3,6 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToMany, ManyToOne } from 'typeorm';
 
 import { PaymentMethod, Promotion, ShippingMethod, StockLocation } from '..';
-import { ApiKey } from '../api-key/api-key.entity';
 import { VendureEntity } from '../base/base.entity';
 import { Collection } from '../collection/collection.entity';
 import { CustomChannelFields } from '../custom-entity-fields';
@@ -206,9 +205,6 @@ export class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     stockLocations: StockLocation[];
-
-    @ManyToMany(type => ApiKey, apiKey => apiKey.channels, { onDelete: 'CASCADE' })
-    apiKeys: ApiKey[];
 
     private generateToken(): string {
         const randomString = () => Math.random().toString(36).substr(3, 10);
