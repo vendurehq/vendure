@@ -9,8 +9,9 @@ import { Messages } from '../core-entities.js';
  * `RoleAssignmentPair` of `@vendure/core` (as `RoleAssignmentService.assign()` and `remove()`
  * take them) becomes `{ roleId, scope: { storeId: <channelId>, sellerId: null } }`. The Store of
  * a Channel has the Channel's id, so the pair keeps granting the same access. A pair on the
- * default Channel becomes a pair in the default Channel's Store, not a global one, which is also
- * what the role assignment migration does by default.
+ * default Channel becomes a pair in the default Channel's Store, not a global one: the channel id
+ * is a runtime value, so the codemod cannot tell the default Channel apart. The role assignment
+ * migration, which can, makes the grants on the default Channel global by default.
  *
  * Returns the number of rewritten pairs.
  */

@@ -25,10 +25,14 @@ const MIGRATION_GUIDE_URL =
  * @description
  * Where {@link migrateRoleAssignmentData} puts the v3 grants on the default Channel:
  *
- * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
- *   Administrator keeps exactly the Stores they had. This is the default.
  * - `'global'`: as global assignments, which hold in every Store, including Stores created
- *   later. This widens those Administrators to every other Store.
+ *   later, and for the operations which apply only globally, such as editing global entities.
+ *   In v3 the default Channel saw the data of every Channel, so this is the closest match. It
+ *   widens those Administrators to the Stores their Roles were not granted in. This is the
+ *   default.
+ * - `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
+ *   Administrator keeps exactly the Stores they had, but loses the operations which apply only
+ *   globally.
  *
  * {@link previewRoleAssignmentMigration} lists the Administrators this applies to.
  *
@@ -51,7 +55,7 @@ export interface RoleAssignmentMigrationOptions {
      * @description
      * Where the grants on the default Channel go, see {@link DefaultChannelAssignments}.
      *
-     * @default 'store'
+     * @default 'global'
      */
     defaultChannelAssignments?: DefaultChannelAssignments;
 }
@@ -67,9 +71,9 @@ export interface RoleAssignmentMigrationOptions {
  * - **A grant on a Channel** becomes a Store assignment, in the Store of that Channel. Every
  *   Channel has a Store with the same id (see {@link migrateChannelsToStores}), so call this
  *   helper after `migrateChannelsToStores()`. It throws if a Channel has no Store.
- * - **A grant on the default Channel** becomes a Store assignment in the default Channel's
- *   Store by default. With `defaultChannelAssignments: 'global'` it becomes a global
- *   assignment instead (see {@link DefaultChannelAssignments}).
+ * - **A grant on the default Channel** becomes a global assignment by default. With
+ *   `defaultChannelAssignments: 'store'` it becomes a Store assignment in the default
+ *   Channel's Store instead (see {@link DefaultChannelAssignments}).
  * - **A Role carrying the SuperAdmin permission** (the SuperAdmin role) is held globally or
  *   not at all, so each holder receives exactly one global row, whatever
  *   `role_channels_channel` records for the role.
@@ -163,7 +167,7 @@ export async function migrateRoleAssignmentData(
     options: RoleAssignmentMigrationOptions = {},
 ): Promise<number> {
     const t = getTableNames(queryRunner);
-    const defaultChannelAssignments = options.defaultChannelAssignments ?? 'store';
+    const defaultChannelAssignments = options.defaultChannelAssignments ?? 'global';
     if (defaultChannelAssignments !== 'store' && defaultChannelAssignments !== 'global') {
         throw new Error(
             `Unknown defaultChannelAssignments option "${String(defaultChannelAssignments)}". ` +
@@ -676,6 +680,7 @@ async function getRecordedOption(queryRunner: QueryRunner): Promise<DefaultChann
     const rows: Array<{ option: string | null }> = await queryRunner.query(
         `SELECT ${esc('defaultChannelAssignments')} AS ${esc('option')} FROM ${escTable(queryRunner, t.copyRecord)}`,
     );
+    // A copy recorded without the option put the default Channel's grants in its Store
     return rows[0]?.option === 'global' ? 'global' : 'store';
 }
 
