@@ -41,10 +41,11 @@
             {
               "title": "Order Pricing",
               "slug": "order-pricing",
-              "file": "docs/guides/core-concepts/pricing/order-pricing.mdx"
+              "file": "docs/guides/core-concepts/pricing/order-pricing.mdx",
+              "lastModified": "2026-12-06T22:38:06+01:00"
             }
           ],
-          "lastModified": "2026-12-06T19:58:57Z"
+          "lastModified": "2026-12-06T22:38:06+01:00"
         },
         {
           "title": "Products",
@@ -140,7 +141,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-12-06T19:58:57Z"
+          "lastModified": "2026-12-06T22:38:06+01:00"
         },
         {
           "title": "User Management",
@@ -314,24 +315,25 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-06T20:45:24+01:00"
+              "lastModified": "2026-12-06T22:38:06+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-06T19:58:57Z"
+              "lastModified": "2026-12-06T22:38:06+01:00"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-06T20:45:24+01:00"
+              "lastModified": "2026-12-06T22:38:06+01:00"
             },
             {
               "title": "Order Pricing",
               "slug": "order-pricing",
-              "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx"
+              "file": "docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx",
+              "lastModified": "2026-12-06T22:38:06+01:00"
             },
             {
               "title": "Role Assignments",
@@ -340,7 +342,7 @@
               "lastModified": "2026-12-06T12:44:38+01:00"
             }
           ],
-          "lastModified": "2026-12-05T10:32:37+01:00"
+          "lastModified": "2026-12-06T22:38:06+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -972,7 +974,7 @@
                   "title": "AssetOptions",
                   "slug": "asset-options",
                   "file": "docs/reference/typescript-api/assets/asset-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "AssetPreviewStrategy",
@@ -1136,7 +1138,7 @@
                   "title": "SuperadminCredentials",
                   "slug": "superadmin-credentials",
                   "file": "docs/reference/typescript-api/auth/superadmin-credentials.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "VerificationTokenStrategy",
@@ -1420,7 +1422,7 @@
                   "title": "DefaultConfig",
                   "slug": "default-config",
                   "file": "docs/reference/typescript-api/configuration/default-config.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "DefaultSlugStrategy",
@@ -1456,7 +1458,7 @@
                   "title": "EntityOptions",
                   "slug": "entity-options",
                   "file": "docs/reference/typescript-api/configuration/entity-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "MergeConfig",
@@ -1468,7 +1470,7 @@
                   "title": "RuntimeVendureConfig",
                   "slug": "runtime-vendure-config",
                   "file": "docs/reference/typescript-api/configuration/runtime-vendure-config.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "SecretAccessStrategy",
@@ -1498,7 +1500,7 @@
                   "title": "SystemOptions",
                   "slug": "system-options",
                   "file": "docs/reference/typescript-api/configuration/system-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "TrustProxyOptions",
@@ -1510,7 +1512,7 @@
                   "title": "VendureConfig",
                   "slug": "vendure-config",
                   "file": "docs/reference/typescript-api/configuration/vendure-config.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -1968,7 +1970,7 @@
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderableAsset",
@@ -2184,7 +2186,7 @@
                   "title": "ShippingLine",
                   "slug": "shipping-line",
                   "file": "docs/reference/typescript-api/entities/shipping-line.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "ShippingMethod",
@@ -2480,7 +2482,7 @@
                   "title": "ImportExportOptions",
                   "slug": "import-export-options",
                   "file": "docs/reference/typescript-api/import-export/import-export-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "ImportParser",
@@ -2584,7 +2586,7 @@
                   "title": "JobQueueOptions",
                   "slug": "job-queue-options",
                   "file": "docs/reference/typescript-api/job-queue/job-queue-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "JobQueueService",
@@ -2722,7 +2724,7 @@
                   "title": "ApplyV4UpgradeLayout",
                   "slug": "apply-v4upgrade-layout",
                   "file": "docs/reference/typescript-api/migration/apply-v4upgrade-layout.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "BackfillOrderPricingSnapshot",
@@ -2812,7 +2814,7 @@
                   "title": "FinishOrderPricingSnapshotColumns",
                   "slug": "finish-order-pricing-snapshot-columns",
                   "file": "docs/reference/typescript-api/migration/finish-order-pricing-snapshot-columns.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "FormatSkuConflicts",
@@ -2830,7 +2832,7 @@
                   "title": "GenerateMigration",
                   "slug": "generate-migration",
                   "file": "docs/reference/typescript-api/migration/generate-migration.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "LegacyCatalogAssignmentRemovalResult",
@@ -2962,13 +2964,13 @@
                   "title": "MigrationDiagnostic",
                   "slug": "migration-diagnostic",
                   "file": "docs/reference/typescript-api/migration/migration-diagnostic.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "MigrationOptions",
                   "slug": "migration-options",
                   "file": "docs/reference/typescript-api/migration/migration-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderLineSellersMigrationResult",
@@ -3136,19 +3138,19 @@
                   "title": "RevertLastMigration",
                   "slug": "revert-last-migration",
                   "file": "docs/reference/typescript-api/migration/revert-last-migration.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumns",
                   "slug": "revert-order-pricing-snapshot-columns",
                   "file": "docs/reference/typescript-api/migration/revert-order-pricing-snapshot-columns.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumnsOptions",
                   "slug": "revert-order-pricing-snapshot-columns-options",
                   "file": "docs/reference/typescript-api/migration/revert-order-pricing-snapshot-columns-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "RevertTimestamptzMigration",
@@ -3160,13 +3162,13 @@
                   "title": "RunMigrations",
                   "slug": "run-migrations",
                   "file": "docs/reference/typescript-api/migration/run-migrations.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "RunMigrationsOptions",
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "SharedStockLocation",
@@ -3268,13 +3270,13 @@
                   "title": "V4_ORDER_PRICING_SNAPSHOT_INDICES",
                   "slug": "v4_order_pricing_snapshot_indices",
                   "file": "docs/reference/typescript-api/migration/v4_order_pricing_snapshot_indices.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "V4UpgradeLayoutResult",
                   "slug": "v4upgrade-layout-result",
                   "file": "docs/reference/typescript-api/migration/v4upgrade-layout-result.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -3350,13 +3352,13 @@
                   "title": "ApplyRateBasedPrices",
                   "slug": "apply-rate-based-prices",
                   "file": "docs/reference/typescript-api/orders/apply-rate-based-prices.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "CancelledOrderLine",
                   "slug": "cancelled-order-line",
                   "file": "docs/reference/typescript-api/orders/cancelled-order-line.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "ChangedPriceHandlingStrategy",
@@ -3392,13 +3394,13 @@
                   "title": "DefaultOrderPricingStrategy",
                   "slug": "default-order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "DefaultOrderPricingStrategyOptions",
                   "slug": "default-order-pricing-strategy-options",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "DefaultStockAllocationStrategy",
@@ -3428,7 +3430,7 @@
                   "title": "LinePriceCalculationInput",
                   "slug": "line-price-calculation-input",
                   "file": "docs/reference/typescript-api/orders/line-price-calculation-input.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "Merge Strategies",
@@ -3446,7 +3448,7 @@
                   "title": "OrderCancellationInput",
                   "slug": "order-cancellation-input",
                   "file": "docs/reference/typescript-api/orders/order-cancellation-input.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderCodeStrategy",
@@ -3464,7 +3466,7 @@
                   "title": "OrderItemPriceCalculationStrategy",
                   "slug": "order-item-price-calculation-strategy",
                   "file": "docs/reference/typescript-api/orders/order-item-price-calculation-strategy.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderLineDiscountDistributionStrategy",
@@ -3482,7 +3484,7 @@
                   "title": "OrderOptions",
                   "slug": "order-options",
                   "file": "docs/reference/typescript-api/orders/order-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPlacedStrategy",
@@ -3494,19 +3496,19 @@
                   "title": "OrderPricingAfterPricingInput",
                   "slug": "order-pricing-after-pricing-input",
                   "file": "docs/reference/typescript-api/orders/order-pricing-after-pricing-input.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingLineChanges",
                   "slug": "order-pricing-line-changes",
                   "file": "docs/reference/typescript-api/orders/order-pricing-line-changes.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingLineToAdd",
                   "slug": "order-pricing-line-to-add",
                   "file": "docs/reference/typescript-api/orders/order-pricing-line-to-add.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingOptions",
@@ -3518,19 +3520,19 @@
                   "title": "OrderPricingPrevious",
                   "slug": "order-pricing-previous",
                   "file": "docs/reference/typescript-api/orders/order-pricing-previous.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingProblem",
                   "slug": "order-pricing-problem",
                   "file": "docs/reference/typescript-api/orders/order-pricing-problem.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingProblemCode",
                   "slug": "order-pricing-problem-code",
                   "file": "docs/reference/typescript-api/orders/order-pricing-problem-code.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderPricingReason",
@@ -3542,7 +3544,7 @@
                   "title": "OrderPricingStrategy",
                   "slug": "order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderProcess",
@@ -3554,7 +3556,7 @@
                   "title": "OrderRecalculationStrategy",
                   "slug": "order-recalculation-strategy",
                   "file": "docs/reference/typescript-api/orders/order-recalculation-strategy.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderSellerStrategy",
@@ -3578,7 +3580,7 @@
                   "title": "ReconcileGrossAmounts",
                   "slug": "reconcile-gross-amounts",
                   "file": "docs/reference/typescript-api/orders/reconcile-gross-amounts.mdx",
-                  "lastModified": "2026-12-03T11:36:23Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "SaveSurchargePrices",
@@ -3646,7 +3648,7 @@
                   "title": "PaymentOptions",
                   "slug": "payment-options",
                   "file": "docs/reference/typescript-api/payment/payment-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "PaymentProcess",
@@ -3764,7 +3766,7 @@
                   "title": "CatalogOptions",
                   "slug": "catalog-options",
                   "file": "docs/reference/typescript-api/products-stock/catalog-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "DefaultProductVariantPriceCalculationStrategy",
@@ -3868,7 +3870,7 @@
                   "title": "PromotionOptions",
                   "slug": "promotion-options",
                   "file": "docs/reference/typescript-api/promotions/promotion-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -4004,7 +4006,7 @@
                   "title": "SchedulerOptions",
                   "slug": "scheduler-options",
                   "file": "docs/reference/typescript-api/scheduled-tasks/scheduler-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "SchedulerService",
@@ -4278,7 +4280,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "OrderTestingService",
@@ -4564,7 +4566,7 @@
                   "title": "ShippingOptions",
                   "slug": "shipping-options",
                   "file": "docs/reference/typescript-api/shipping/shipping-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "ShouldRunCheckFn",
@@ -4634,19 +4636,19 @@
                   "title": "OrderTaxRounding",
                   "slug": "order-tax-rounding",
                   "file": "docs/reference/typescript-api/tax/order-tax-rounding.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "TaxLineCalculationStrategy",
                   "slug": "tax-line-calculation-strategy",
                   "file": "docs/reference/typescript-api/tax/tax-line-calculation-strategy.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "TaxOptions",
                   "slug": "tax-options",
                   "file": "docs/reference/typescript-api/tax/tax-options.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 },
                 {
                   "title": "TaxRateLine",
@@ -5540,7 +5542,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5578,7 +5580,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-06T19:58:57Z"
+                  "lastModified": "2026-12-06T22:38:06+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
