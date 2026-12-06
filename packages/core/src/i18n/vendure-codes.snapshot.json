@@ -179,6 +179,7 @@
         "core.payment-state-transition-error",
         "core.pending-identifier-missing",
         "core.permission-invalid",
+        "core.permissions-do-not-apply-at-scope",
         "core.price-list-base-always-applies",
         "core.price-list-base-cannot-be-deleted",
         "core.price-list-base-exists",
