@@ -43,19 +43,21 @@ which gets determined by the User who does the request.
 """
 input CreateApiKeyInput {
     """
-    Which roles to attach to this ApiKey, granted on the active Channel, and globally on the
-    default Channel.
+    Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
+    to the default Channel, and in the request's Store otherwise.
     You may only grant roles which you, yourself have.
     Cannot be combined with roleAssignments.
     """
     roleIds: [ID!]
         @deprecated(
-            reason: "Use roleAssignments instead. roleIds grants the Roles on the active Channel only."
+            reason: "Use roleAssignments instead. roleIds grants the Roles at the scope of the request only."
         )
 
     """
-    Which roles to attach to this ApiKey on which Channels.
-    You may only grant roles which you, yourself have on those Channels.
+    Which roles to attach to this ApiKey, each at a scope: global, in a Store or for a Seller. The
+    key belongs to no Store, so its scope comes only from these assignments. It cannot hold
+    SuperAdmin.
+    You may only grant roles which you, yourself have at those scopes.
     Cannot be combined with roleIds.
     """
     roleAssignments: [RoleAssignmentInput!]
@@ -74,14 +76,14 @@ input UpdateApiKeyInput {
     "ID of the ApiKey"
     id: ID!
     """
-    Which roles to attach to this ApiKey, replacing its Roles on the active Channel, and its global
-    Roles on the default Channel: Roles held there but absent from the list are removed, Roles in
-    the list not yet held are assigned.
+    Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
+    a request to the default Channel, otherwise the request's Store): Roles held there but absent
+    from the list are removed, Roles in the list not yet held are assigned.
     You may only make changes for roles which you, yourself have, including the removals.
     """
     roleIds: [ID!]
         @deprecated(
-            reason: "Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only."
+            reason: "Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles at the scope of the request only."
         )
 
     translations: [UpdateApiKeyTranslationInput!]

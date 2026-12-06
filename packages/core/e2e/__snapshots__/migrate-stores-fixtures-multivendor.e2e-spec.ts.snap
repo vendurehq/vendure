@@ -126,9 +126,7 @@ exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each 
       "operator",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],

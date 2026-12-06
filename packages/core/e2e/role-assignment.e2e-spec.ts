@@ -919,36 +919,28 @@ describe('RoleAssignment', () => {
             await adminClient.query(deleteApiKeysDocument, { ids: [createApiKey.entityId] });
         });
 
-        // An API key authenticates only on the Channels it belongs to (the active and the default
-        // Channel at creation), so a grant in another Store could never be used. A global grant
-        // applies wherever the key authenticates.
-        it('an API key cannot be granted a role in a Store it does not belong to', async () => {
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(createApiKeyDocument, {
-                    input: {
-                        roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.id) }],
-                        translations: [{ languageCode: LanguageCode.en, name: 'Off-channel key' }],
-                    },
-                });
-            }, 'An API key can only be granted roles on the channels it belongs to')();
-
+        // A key belongs to no Store: its scope comes only from its role assignments, so it may be
+        // granted a Role in any Store, as well as globally.
+        it('an API key can be granted a role in any Store', async () => {
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: roleEditorRoleId, scope: globalScope }],
-                    translations: [{ languageCode: LanguageCode.en, name: 'Global key' }],
+                    roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.id) }],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Other Store key' }],
                 },
             });
             const { apiKey } = await adminClient.query(apiKeyUserDocument, { id: createApiKey.entityId });
             if (!apiKey) throw new Error('Expected the API key to exist');
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(assignRolesToUserDocument, {
-                    input: {
-                        userId: apiKey.user.id,
-                        assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.id) }],
-                    },
-                });
-            }, 'An API key can only be granted roles on the channels it belongs to')();
+            const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
+                input: {
+                    userId: apiKey.user.id,
+                    assignments: [{ roleId: roleEditorRoleId, scope: globalScope }],
+                },
+            });
 
+            expect(assignRolesToUser.roleAssignments.map(a => a.scope.kind).sort()).toEqual([
+                'GLOBAL',
+                'STORE',
+            ]);
             await adminClient.query(deleteApiKeysDocument, { ids: [createApiKey.entityId] });
         });
 
@@ -1428,20 +1420,24 @@ describe('RoleAssignment', () => {
             }, 'No User with the id')();
         });
 
-        it('an API-key User on another channel cannot be granted a Role', async () => {
-            // The key was created on the default channel only. Every ApiKey is also attached to
-            // the default channel, so the cross-channel case is probed from second-channel.
+        it('an API-key User can be granted a Role while another Store is active', async () => {
+            // A key belongs to no Channel, so it is managed from any of them
             adminClient.setChannelToken(secondChannel.token);
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(secondChannel.token);
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(assignRolesToUserDocument, {
-                    input: {
-                        userId: defaultChannelKeyUserId,
-                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondChannel.id) }],
-                    },
-                });
-            }, 'No User with the id')();
+            const scope = storeScope(secondChannel.id);
+            await adminClient.query(assignRolesToUserDocument, {
+                input: {
+                    userId: defaultChannelKeyUserId,
+                    assignments: [{ roleId: adminManagerRole.id, scope }],
+                },
+            });
+            await adminClient.query(removeRolesFromUserDocument, {
+                input: {
+                    userId: defaultChannelKeyUserId,
+                    assignments: [{ roleId: adminManagerRole.id, scope }],
+                },
+            });
         });
 
         it('an API-key User on the active channel needs UpdateApiKey', async () => {
