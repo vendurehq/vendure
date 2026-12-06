@@ -8,6 +8,7 @@ import { MetricsService } from './metrics.service.js';
 describe('Dashboard MetricsService', () => {
     const queryBuilder = {
         select: vi.fn(),
+        setParameters: vi.fn(),
         addSelect: vi.fn(),
         innerJoin: vi.fn(),
         where: vi.fn(),
@@ -17,11 +18,13 @@ describe('Dashboard MetricsService', () => {
         getRawMany: vi.fn(),
     };
     const repository = {
+        metadata: { findColumnWithPropertyName: vi.fn(() => ({ type: Date })) },
         createQueryBuilder: vi.fn(() => queryBuilder),
     };
     const connection = {
         getRepository: vi.fn(() => repository),
         rawConnection: {
+            driver: { preparePersistentValue: vi.fn((date: Date) => date) },
             options: {
                 type: 'postgres',
             },
@@ -37,6 +40,7 @@ describe('Dashboard MetricsService', () => {
         connection.rawConnection.options.type = 'postgres';
         for (const method of [
             queryBuilder.select,
+            queryBuilder.setParameters,
             queryBuilder.addSelect,
             queryBuilder.innerJoin,
             queryBuilder.where,
@@ -132,10 +136,10 @@ describe('Dashboard MetricsService', () => {
             channelId: ctx.channelId,
         });
         expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt >= :startDate', {
-            startDate: normalizedStart.toISOString(),
+            startDate: normalizedStart,
         });
         expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.orderPlacedAt <= :endDate', {
-            endDate: normalizedEnd.toISOString(),
+            endDate: normalizedEnd,
         });
     });
 

@@ -30,6 +30,7 @@ export function MetricsWidget() {
     const { formatDate, formatCurrency } = useLocalFormat();
     const { activeChannel } = useChannel();
     const { dateRange } = useWidgetFilters();
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const [config, setConfig] = useWidgetConfig<MetricsWidgetConfig>();
     const dataType = config.dataType;
 
@@ -45,10 +46,11 @@ export function MetricsWidget() {
     }, [dataType, t]);
 
     const { data, refetch, isPending, isError } = useQuery({
-        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange],
+        queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange, timeZone],
         queryFn: () => {
             return api.query(orderChartDataQuery, {
                 types: [dataType],
+                timeZone,
                 startDate: dateRange.from.toISOString(),
                 endDate: dateRange.to.toISOString(),
             });
