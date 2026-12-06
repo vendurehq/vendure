@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
+import { Role, TransactionalConnection } from '@vendure/core';
 import {
     createErrorResultGuard,
     createTestEnvironment,
@@ -21,9 +22,13 @@ import {
     createAdministratorDocument,
     createChannelDocument,
     createRoleDocument,
+    deleteAdministratorDocument,
     deleteChannelDocument,
+    getAdministratorsDocument,
+    getChannelsDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
+    updateChannelDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -1070,6 +1075,239 @@ describe('Role resolver', () => {
                     assignments: [{ roleId: orderReaderRole.id, scope: globalScope }],
                 },
             });
+        });
+    });
+
+    // A permission tagged global only grants nothing in a Store, so a Role owned by a Store may
+    // not hold it. A global Role may, and an assignment of it in a Store grants the rest.
+    describe('permission scope tags', () => {
+        let tagChannel: ChannelFragment;
+        let storeRole: ResultOf<typeof createRoleDocument>['createRole'];
+
+        beforeAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code: 'tag-channel',
+                    token: 'tag-channel-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            channelGuard.assertSuccess(createChannel);
+            tagChannel = createChannel;
+            adminClient.setChannelToken(tagChannel.token);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: { code: 'tag-store-role', description: '', permissions: [Permission.ReadOrder] },
+            });
+            storeRole = createRole;
+        });
+
+        afterAll(async () => {
+            // The Roles query below lists every Role, so leave none of these behind
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { administrators } = await adminClient.query(getAdministratorsDocument);
+            for (const admin of administrators.items.filter(
+                a =>
+                    a.emailAddress === 'channel-creator@test.com' ||
+                    a.emailAddress.startsWith('store-permission-'),
+            )) {
+                await adminClient.query(deleteAdministratorDocument, { id: admin.id });
+            }
+            const { roles } = await adminClient.query(getRolesDocument);
+            for (const role of roles.items.filter(
+                r => r.code === 'global-channel-creator' || /^global-(creator|updater|deleter)/.test(r.code),
+            )) {
+                await adminClient.query(deleteRoleDocument, { id: role.id });
+            }
+            await adminClient.query(deleteChannelDocument, { id: tagChannel.id });
+        });
+
+        it(
+            'a Role owned by a Store cannot be created with a global-only permission',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(createRoleDocument, {
+                    input: {
+                        code: 'store-create-store',
+                        description: '',
+                        permissions: [Permission.ReadOrder, Permission.CreateStore],
+                    },
+                });
+            }, 'These permissions do not apply to a role owned by a Store, so it cannot hold them: CreateStore'),
+        );
+
+        it(
+            'a Role owned by a Store cannot be updated to add a global-only permission',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(updateRoleDocument, {
+                    input: {
+                        id: storeRole.id,
+                        permissions: [Permission.ReadOrder, Permission.UpdateGlobalSettings],
+                    },
+                });
+            }, 'These permissions do not apply to a role owned by a Store, so it cannot hold them: UpdateGlobalSettings'),
+        );
+
+        // A Role saved before the permission tags may still hold a global-only permission. The
+        // Dashboard sends the stored permissions back on every save, so that must keep working.
+        it('a Role owned by a Store keeps a global-only permission it already holds', async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: { code: 'tag-legacy-role', description: '', permissions: [Permission.ReadOrder] },
+            });
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Role)
+                .update(
+                    { id: createRole.id.replace(/^T_/, '') },
+                    { permissions: [Permission.Authenticated, Permission.ReadOrder, Permission.CreateStore] },
+                );
+
+            const stored = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Role)
+                .findOneByOrFail({ id: createRole.id.replace(/^T_/, '') });
+            expect(stored.permissions).toContain(Permission.CreateStore);
+
+            const { updateRole: descriptionOnly } = await adminClient.query(updateRoleDocument, {
+                input: { id: createRole.id, description: 'legacy' },
+            });
+            expect(descriptionOnly.description).toBe('legacy');
+
+            const { updateRole: resent } = await adminClient.query(updateRoleDocument, {
+                input: {
+                    id: createRole.id,
+                    description: 'resent',
+                    permissions: [Permission.ReadOrder, Permission.CreateStore],
+                },
+            });
+            expect(resent.permissions).toContain(Permission.CreateStore);
+        });
+
+        it('updating a Role owned by a Store without its permissions is allowed', async () => {
+            const { updateRole } = await adminClient.query(updateRoleDocument, {
+                input: { id: storeRole.id, description: 'renamed' },
+            });
+            expect(updateRole.description).toBe('renamed');
+        });
+
+        it('a global Role may hold a global-only permission', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'global-channel-creator',
+                    description: '',
+                    permissions: [Permission.CreateChannel, Permission.ReadOrder],
+                },
+            });
+            expect(createRole.permissions).toContain(Permission.CreateChannel);
+        });
+
+        it('a Store admin holding CreateChannel at their Store cannot create a Channel', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { roles } = await adminClient.query(getRolesDocument);
+            const channelCreator = roles.items.find(r => r.code === 'global-channel-creator')!;
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Channel',
+                    lastName: 'Creator',
+                    emailAddress: 'channel-creator@test.com',
+                    password: 'test',
+                    roleAssignments: [{ roleId: channelCreator.id, scope: storeScope(tagChannel.id) }],
+                },
+            });
+            adminClient.setChannelToken(tagChannel.token);
+            await adminClient.asUserWithCredentials('channel-creator@test.com', 'test');
+
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(createChannelDocument, {
+                    input: {
+                        code: 'created-by-store-admin',
+                        token: 'created-by-store-admin-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        defaultCurrencyCode: CurrencyCode.GBP,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    },
+                });
+            }, 'You are not currently authorized to perform this action')();
+
+            await adminClient.asSuperAdmin();
+            const { channels } = await adminClient.query(getChannelsDocument);
+            expect(channels.items.map(c => c.code)).not.toContain('created-by-store-admin');
+        });
+
+        describe('Store permissions on the Channel mutations', () => {
+            let createdChannelId: string;
+
+            async function loginAsGlobalHolder(permission: Permission, name: string) {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.asSuperAdmin();
+                const { createRole } = await adminClient.query(createRoleDocument, {
+                    input: { code: `global-${name}`, description: '', permissions: [permission] },
+                });
+                const emailAddress = `store-permission-${name}@test.com`;
+                await adminClient.query(createAdministratorDocument, {
+                    input: {
+                        firstName: name,
+                        lastName: 'Holder',
+                        emailAddress,
+                        password: 'test',
+                        roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
+                    },
+                });
+                await adminClient.asUserWithCredentials(emailAddress, 'test');
+            }
+
+            it('a global CreateStore holder can create a Channel', async () => {
+                await loginAsGlobalHolder(Permission.CreateStore, 'creator');
+                const { createChannel } = await adminClient.query(createChannelDocument, {
+                    input: {
+                        code: 'created-by-create-store',
+                        token: 'created-by-create-store-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        defaultCurrencyCode: CurrencyCode.GBP,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    },
+                });
+                channelGuard.assertSuccess(createChannel);
+                expect(createChannel.code).toBe('created-by-create-store');
+                createdChannelId = createChannel.id;
+            });
+
+            it('a global UpdateStore holder can update a Channel', async () => {
+                await loginAsGlobalHolder(Permission.UpdateStore, 'updater');
+                const { updateChannel } = await adminClient.query(updateChannelDocument, {
+                    input: { id: createdChannelId, pricesIncludeTax: false },
+                });
+                channelGuard.assertSuccess(updateChannel);
+                expect(updateChannel.pricesIncludeTax).toBe(false);
+            });
+
+            it('a global DeleteStore holder can delete a Channel', async () => {
+                await loginAsGlobalHolder(Permission.DeleteStore, 'deleter');
+                const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                    id: createdChannelId,
+                });
+                expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            });
+
+            it(
+                'a CreateStore holder cannot update a Channel',
+                assertThrowsWithMessage(async () => {
+                    await loginAsGlobalHolder(Permission.CreateStore, 'creator-two');
+                    await adminClient.query(updateChannelDocument, {
+                        input: { id: tagChannel.id, pricesIncludeTax: false },
+                    });
+                }, 'You are not currently authorized to perform this action'),
+            );
         });
     });
 
