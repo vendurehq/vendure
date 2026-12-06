@@ -2,7 +2,7 @@
 title: "GrantableRoleScopes"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
 
 The result of `RoleService.getGrantableScopesByRole` for one Role.
 
@@ -10,7 +10,9 @@ The result of `RoleService.getGrantableScopesByRole` for one Role.
 interface GrantableRoleScopes {
     roleId: ID;
     global: boolean;
+    allStores: boolean;
     storeIds: ID[];
+    allSellers: boolean;
     sellerIds: ID[];
     everywhere: boolean;
 }
@@ -28,9 +30,19 @@ interface GrantableRoleScopes {
 <MemberInfo kind="property" type={`boolean`}   />
 
 
+### allStores
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
 ### storeIds
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>[]`}   />
+
+
+### allSellers
+
+<MemberInfo kind="property" type={`boolean`}   />
 
 
 ### sellerIds
