@@ -30,6 +30,11 @@ import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
+import {
+    getSellerReadShape,
+    readsSellerRowsOnly,
+    restrictToSellerRows,
+} from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
 import { getAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
@@ -381,6 +386,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: ListQueryOptions<T> = {},
         extendedOptions: ExtendedListQueryOptions<T> = {},
     ): SelectQueryBuilder<T> {
+        const sellerScope = this.resolveSellerScope(entity, extendedOptions);
+        extendedOptions = sellerScope.extendedOptions;
         const storeOption = this.resolveStoreOption(entity, extendedOptions);
         extendedOptions = storeOption.extendedOptions;
         const apiType = extendedOptions.ctx?.apiType ?? 'shop';
@@ -500,7 +507,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             applyOwnerFilter(qb, extendedOptions.owners);
         }
         storeOption.restrict?.(qb);
-        this.restrictPool(qb, entity, extendedOptions);
+        if (sellerScope.ctx) {
+            restrictToSellerRows(qb, sellerScope.ctx);
+        } else {
+            this.restrictPool(qb, entity, extendedOptions);
+        }
 
         if (extendedOptions.channelId) {
             this.joinChannel(qb, entity, extendedOptions.channelId, channelAssignmentJoin, sortParams, {
@@ -878,6 +889,43 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 filter._and?.some(nestedFilter => this.isPropertyUsedInFilter(property, nestedFilter)) ||
                 filter._or?.some(nestedFilter => this.isPropertyUsedInFilter(property, nestedFilter)))
         );
+    }
+
+    /**
+     * In a Seller context, a list reads only the Seller's rows (see {@link restrictToSellerRows}),
+     * which replaces the Store, Channel, owner and pool scoping the caller asks for: a Seller's own
+     * rows are in no Store, and a Store it names narrows only its records. An entity type with no
+     * rows of a Seller lists nothing when the caller scopes it, and is left to the caller's own
+     * rules otherwise, as the Administrators of the Seller are.
+     */
+    private resolveSellerScope<T extends VendureEntity>(
+        entity: Type<T>,
+        extendedOptions: ExtendedListQueryOptions<T>,
+    ): { extendedOptions: ExtendedListQueryOptions<T>; ctx?: RequestContext } {
+        const { ctx } = extendedOptions;
+        if (!ctx || !readsSellerRowsOnly(ctx)) {
+            return { extendedOptions };
+        }
+        const metadata = this.connection.rawConnection.getMetadata(entity);
+        const scoped =
+            extendedOptions.channelId != null ||
+            extendedOptions.storeId != null ||
+            extendedOptions.owners != null ||
+            extendedOptions.poolId != null ||
+            isPoolScoped(metadata);
+        if (getSellerReadShape(metadata).kind === 'none' && !scoped) {
+            return { extendedOptions };
+        }
+        return {
+            extendedOptions: {
+                ...extendedOptions,
+                channelId: undefined,
+                storeId: undefined,
+                owners: undefined,
+                poolId: undefined,
+            },
+            ctx,
+        };
     }
 
     /**

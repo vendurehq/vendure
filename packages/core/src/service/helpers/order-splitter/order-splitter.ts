@@ -131,7 +131,10 @@ export class OrderSplitter {
         aggregateChannels: Channel[],
         sellerId: ID,
     ): Promise<Channel[]> {
-        // TODO(v4-channels P4-5): joined to the Seller's own Channels so that their admins read it, until Seller admins have a Seller scope.
+        // A Seller context reads the seller Order by its sellerId. Joining it to the Seller's Channels
+        // is for the Store admins of those Channels, as the multivendor example plugin makes its
+        // seller admins.
+        // TODO(v4-channels P6-7): drop the Seller's Channels once multivendor seller admins are Seller-scoped
         const sellerChannels = await this.connection.getRepository(ctx, Channel).find({
             where: { sellerId },
             select: { id: true },

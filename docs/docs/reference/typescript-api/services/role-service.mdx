@@ -2,7 +2,7 @@
 title: "RoleService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="91" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="103" packageName="@vendure/core" />
 
 Contains methods relating to [Role](/reference/typescript-api/entities/role#role) entities.
 
@@ -20,6 +20,7 @@ class RoleService {
     userHasAnyPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
     userHasAllPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
     isGlobalRole(role: Role) => boolean;
+    getActiveUserVisibleScopes(ctx: RequestContext, permissions?: Permission[]) => Promise<{ all: true } | { all: false; storeIds: ID[]; sellerIds: ID[] } | undefined>;
     activeUserHoldsPermissionsAtAnyScope(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
     canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope) => Promise<boolean>;
     assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
@@ -105,6 +106,16 @@ Returns true if the active user holds all of the permissions for the target, see
 
 Whether the Role is a global Role, owned neither by a Store nor by a Seller, and so
 assignable at every scope. See [Role](/reference/typescript-api/entities/role#role).
+### getActiveUserVisibleScopes
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<{ all: true } | { all: false; storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; sellerIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] } | undefined>`}  since="4.0.0"  />
+
+The scopes at which the active user holds one of the permissions, for the lists which show
+only what the actor may read: `all` when they hold one globally, otherwise the ids of the
+Stores and Sellers whose assignments include one. Without `permissions`, any permission
+counts, so it is the scopes the actor has an assignment at. Resolved from the role
+assignments once per request. Returns `undefined` when the context has no active user, such
+as a context built for a server-side task, which is not restricted.
 ### activeUserHoldsPermissionsAtAnyScope
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />

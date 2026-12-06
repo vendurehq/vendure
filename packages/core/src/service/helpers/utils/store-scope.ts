@@ -89,11 +89,13 @@ export function restrictToStore<T extends ObjectLiteral>(
  * The Store whose StoreAware entities and Store records a read in the given context sees, or
  * `undefined` for no limit. A global context outside the Shop API sees every Store's: a global
  * administrator, or a job working on global data. Any other context sees its own Store's, and
- * one without a Store throws, as `ctx.storeId` does.
+ * one without a Store throws, as `ctx.storeId` does. A Seller context reads only its Seller's rows,
+ * which the Store-scoped helpers of the `TransactionalConnection` limit it to: it gets its Store,
+ * or else its Channel's id, and does not throw.
  */
 export function getReadStoreId(ctx: RequestContext): ID | undefined {
     if (ctx.isGlobal && ctx.apiType !== 'shop') {
         return undefined;
     }
-    return ctx.storeId;
+    return ctx.isSellerContext ? (ctx.store?.id ?? ctx.channelId) : ctx.storeId;
 }

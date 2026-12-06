@@ -36,7 +36,7 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfChannel, getStoreIdOfContext } from '../helpers/utils/owner-scope';
+import { getStoreIdOfChannel, getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 
@@ -146,19 +146,20 @@ export class StockLocationService {
     /**
      * @description
      * Returns the StockLocation if the Store of the context owns it or is assigned to it. A global
-     * context of the Admin API also reads the locations of Sellers, which are assigned to no Store.
+     * context of the Admin API also reads the locations of Sellers, which are assigned to no Store,
+     * and a Seller context reads only its own, in any Store.
      */
     async findOne(ctx: RequestContext, stockLocationId: ID): Promise<StockLocation | undefined> {
         const inStore = await this.connection.findOneInChannel(
             ctx,
             StockLocation,
             stockLocationId,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
         );
         if (inStore) {
             return inStore;
         }
-        // TODO(v4-channels P4-5): a Seller context reads its own locations, and lists them.
+        // A Seller context has read its own locations above, which the connection limits it to
         if (ctx.isGlobal && ctx.apiType !== 'shop') {
             const sellerOwned = await this.connection.getRepository(ctx, StockLocation).findOne({
                 where: { id: stockLocationId, ownerSellerId: Not(IsNull()) },
@@ -234,7 +235,7 @@ export class StockLocationService {
     ): Promise<PaginatedList<StockLocation>> {
         return this.listQueryBuilder
             .build(StockLocation, options, {
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 relations,
                 ctx,
             })
@@ -334,7 +335,7 @@ export class StockLocationService {
                 StockLocation,
                 input.transferToLocationId,
                 {
-                    channelId: ctx.storeId,
+                    channelId: getStoreIdOfRead(ctx),
                 },
             );
             await this.assertCanEdit(ctx, target, Permission.UpdateStockLocation);
@@ -417,7 +418,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             input.stockLocationIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
         for (const stockLocation of stockLocations) {
@@ -430,7 +431,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
     }
@@ -461,7 +462,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             input.stockLocationIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
         // The owner Store keeps its locations: it finds and edits them through this assignment
@@ -484,7 +485,7 @@ export class StockLocationService {
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
     }

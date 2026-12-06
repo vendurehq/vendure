@@ -3,7 +3,7 @@ import { SearchInput, SearchResponse } from '@vendure/common/lib/generated-types
 import { Omit } from '@vendure/common/lib/omit';
 
 import { RequestContext } from '../../api/common/request-context';
-import { InternalServerError } from '../../common/error/errors';
+import { ForbiddenError, InternalServerError } from '../../common/error/errors';
 import { getDatabaseType } from '../../connection/database-type';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Collection, FacetValue } from '../../entity';
@@ -55,6 +55,11 @@ export class FulltextSearchService {
         enabledOnly: boolean = false,
     ): Promise<Omit<Omit<SearchResponse, 'facetValues'>, 'collections'>> {
         // TODO(v4-channels P7-3): the index knows no Market exclusions or SalesChannel assortment, so the search returns variants they hide.
+        if (ctx.isSellerContext) {
+            // The index holds the rows of each Store's catalog, which are not a Seller's own
+            // TODO(v4-channels P7-1): index the Seller's own Products, so a Seller context can search them.
+            return { items: [], totalItems: 0 };
+        }
         const items = await this._searchStrategy.getSearchResults(ctx, input, enabledOnly);
         const totalItems = await this._searchStrategy.getTotalCount(ctx, input, enabledOnly);
         await this.eventBus.publish(new SearchEvent(ctx, input));
@@ -73,6 +78,9 @@ export class FulltextSearchService {
         input: SearchInput,
         enabledOnly: boolean = false,
     ): Promise<Array<{ facetValue: FacetValue; count: number }>> {
+        if (ctx.isSellerContext) {
+            return [];
+        }
         const facetValueIdsMap = await this._searchStrategy.getFacetValueIds(ctx, input, enabledOnly);
         const facetValues = await this.facetValueService.findByIds(ctx, Array.from(facetValueIdsMap.keys()));
         return facetValues.map((facetValue, index) => {
@@ -91,6 +99,9 @@ export class FulltextSearchService {
         input: SearchInput,
         enabledOnly: boolean = false,
     ): Promise<Array<{ collection: Collection; count: number }>> {
+        if (ctx.isSellerContext) {
+            return [];
+        }
         const collectionIdsMap = await this._searchStrategy.getCollectionIds(ctx, input, enabledOnly);
         const collections = await this.collectionService.findByIds(ctx, Array.from(collectionIdsMap.keys()));
         return collections.map((collection, index) => {
@@ -105,6 +116,10 @@ export class FulltextSearchService {
      * Rebuilds the full search index.
      */
     async reindex(ctx: RequestContext): Promise<Job> {
+        // A reindex rebuilds a Store's index, which is not a Seller's to rebuild
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
         const job = await this.searchIndexService.reindex(ctx);
         return job as any;
     }
