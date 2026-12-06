@@ -224,8 +224,9 @@ export function getAdminReadChannelId(ctx: RequestContext): ID | undefined {
  * The Store id which a read in the context passes to the Store-scoped helpers of the
  * {@link TransactionalConnection} and the {@link ListQueryBuilder}: `ctx.storeId`, which throws
  * without a Store. A Seller context gets its Store, or none when it names no Store: those helpers
- * read only the Seller's own rows whatever id they get, and refuse a missing id outside a Seller
- * context. So no read in a Seller context falls back to the default Store.
+ * read only the Seller's own rows whatever id they get. Outside a Seller context this function
+ * itself throws, as `ctx.storeId` does, so a missing id never reaches those helpers. So no read in
+ * a Seller context falls back to the default Store.
  *
  * @internal
  */
