@@ -62,8 +62,8 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                             onSubmit={form.handleSubmit(data => onFormSubmit?.(data.username, data.password))}
                         >
                             {loginExtensions.beforeForm.length ? (
-                                loginExtensions.beforeForm.map((extension, index) => (
-                                    <div key={index} className="w-full">
+                                loginExtensions.beforeForm.map(extension => (
+                                    <div key={extension.id} className="w-full">
                                         <extension.component />
                                     </div>
                                 ))
@@ -119,8 +119,8 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                             {loginExtensions.afterForm.length > 0 && (
                                 <>
                                     <Separator className="w-full" />
-                                    {loginExtensions.afterForm.map((extension, index) => (
-                                        <extension.component key={index} />
+                                    {loginExtensions.afterForm.map(extension => (
+                                        <extension.component key={extension.id} />
                                     ))}
                                 </>
                             )}

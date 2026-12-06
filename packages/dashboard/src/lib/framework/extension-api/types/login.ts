@@ -81,6 +81,6 @@ export interface DashboardLoginExtensions {
  */
 export interface RegisteredLoginExtensions {
     logo?: LoginLogoExtension;
-    beforeForm: LoginBeforeFormExtension[];
-    afterForm: LoginAfterFormExtension[];
+    beforeForm: Array<LoginBeforeFormExtension & { id: string }>;
+    afterForm: Array<LoginAfterFormExtension & { id: string }>;
 }
