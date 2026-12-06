@@ -10,6 +10,7 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
@@ -242,6 +243,11 @@ export class CustomFieldRelationResolverService {
     ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context reads only its Seller's own rows
+            restrictToSellerRows(qb, ctx);
+            return;
+        }
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
             await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);

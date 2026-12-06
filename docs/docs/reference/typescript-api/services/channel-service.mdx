@@ -100,14 +100,14 @@ roles themselves.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateChannelInput) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateChannelResult, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>>`}   />
 
 Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-`UpdateChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+`UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
 with no session skips the check.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
-`DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+`DeleteChannel` or `DeleteStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
 with no session skips the check.
 
 The RoleAssignments in the Channel's Store are removed through

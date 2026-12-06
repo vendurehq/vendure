@@ -1,7 +1,15 @@
 import { Query, Resolver } from '@nestjs/graphql';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
-import { Allow, Ctx, PluginCommonModule, RequestContext, VendurePlugin } from '@vendure/core';
+import {
+    Allow,
+    Ctx,
+    Order,
+    PluginCommonModule,
+    RequestContext,
+    TransactionalConnection,
+    VendurePlugin,
+} from '@vendure/core';
 import { CreatedStore, createMarket, createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -17,6 +25,7 @@ import {
     createFacetValueDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
+import { createListingDocument, MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
 import { sellerScope, storeScope } from './utils/role-scope';
 
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
@@ -113,6 +122,139 @@ const marketProbeDocument = gql`
         }
     }
 `;
+
+const createDraftOrderForReadsDocument = gql`
+    mutation CreateDraftOrderForReads {
+        createDraftOrder {
+            id
+        }
+    }
+`;
+
+const createPromotionForReadsDocument = gql`
+    mutation CreatePromotionForReads($input: CreatePromotionInput!) {
+        createPromotion(input: $input) {
+            ... on Promotion {
+                id
+            }
+        }
+    }
+`;
+
+const updatePromotionForReadsDocument = gql`
+    mutation UpdatePromotionForReads($input: UpdatePromotionInput!) {
+        updatePromotion(input: $input) {
+            ... on Promotion {
+                id
+            }
+        }
+    }
+`;
+
+const createProductForReadsDocument = gql`
+    mutation CreateProductForReads($input: CreateProductInput!) {
+        createProduct(input: $input) {
+            id
+        }
+    }
+`;
+
+const updateProductForReadsDocument = gql`
+    mutation UpdateProductForReads($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+        }
+    }
+`;
+
+const collectionForReadsDocument = gql`
+    query CollectionForReads($id: ID!) {
+        collection(id: $id) {
+            id
+        }
+    }
+`;
+
+const sellerReadsDocument = gql`
+    query SellerReads {
+        products {
+            items {
+                id
+            }
+        }
+        promotions {
+            items {
+                id
+            }
+        }
+        orders {
+            items {
+                id
+            }
+        }
+        listings {
+            items {
+                id
+            }
+        }
+    }
+`;
+
+const sellerReadByIdDocument = gql`
+    query SellerReadById(
+        $storeProductId: ID!
+        $kettleId: ID!
+        $sellerProductId: ID!
+        $storePromotionId: ID!
+        $sellerPromotionId: ID!
+        $storeOrderId: ID!
+        $otherSellerOrderId: ID!
+        $sellerOrderId: ID!
+        $otherListingId: ID!
+        $ownListingId: ID!
+    ) {
+        storeProduct: product(id: $storeProductId) {
+            id
+        }
+        kettle: product(id: $kettleId) {
+            id
+        }
+        sellerProduct: product(id: $sellerProductId) {
+            id
+        }
+        storePromotion: promotion(id: $storePromotionId) {
+            id
+        }
+        sellerPromotion: promotion(id: $sellerPromotionId) {
+            id
+        }
+        storeOrder: order(id: $storeOrderId) {
+            id
+        }
+        otherSellerOrder: order(id: $otherSellerOrderId) {
+            id
+        }
+        sellerOrder: order(id: $sellerOrderId) {
+            id
+        }
+        otherListing: listing(id: $otherListingId) {
+            id
+        }
+        ownListing: listing(id: $ownListingId) {
+            id
+        }
+    }
+`;
+
+function promotionInput(name: string) {
+    return {
+        enabled: true,
+        couponCode: `${name.toUpperCase()}-READS`,
+        conditions: [],
+        actions: [{ code: 'order_percentage_discount', arguments: [{ name: 'discount', value: '10' }] }],
+        translations: [{ languageCode: LanguageCode.en, name }],
+    };
+}
 
 /**
  * The Store and Seller headers of the Admin API, which name the scope of a request, and checks
@@ -342,26 +484,28 @@ describe('Admin API Store and Seller headers', () => {
             await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
         });
 
-        it('fails for a Store which a Seller admin does not cover', async () => {
+        it('fails for a Store in which the Seller has no approved Listing', async () => {
             await loginAs('seller-admin-one');
             adminClient.setStoreHeader(storeA.storeId);
             await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
         });
 
-        it('gives a global admin the Seller and the Store which the headers name', async () => {
+        it('gives a global admin the Seller which the header names, but no Store where it does not sell', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(null);
             adminClient.setSellerHeader(sellerTwoId);
-            adminClient.setStoreHeader(storeA.storeId);
             expect(await probe()).toMatchObject({
                 sellerId: sellerTwoId,
-                storeId: storeA.storeId,
+                storeId: null,
                 isSellerContext: true,
                 isGlobal: false,
             });
+            // The kind of context decides: the Seller has no Listing in the Store
+            adminClient.setStoreHeader(storeA.storeId);
+            await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
         });
 
-        it('refuses a Seller owner for a Collection or a FacetValue, which a Seller cannot own', async () => {
+        it('refuses a global admin in a Seller context a Collection or a FacetValue, which a Seller cannot own', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(null);
             adminClient.setStoreHeader(storeA.storeId);
@@ -372,7 +516,10 @@ describe('Admin API Store and Seller headers', () => {
                     translations: [{ languageCode: LanguageCode.en, name: 'Scope headers' }],
                 },
             });
+            adminClient.setStoreHeader(undefined);
             adminClient.setSellerHeader(sellerOneId);
+            // CreateCollection and CreateFacet do not apply to a Seller, also through a global
+            // assignment. The services refuse a Seller owner too.
             await expect(
                 adminClient.query(createCollectionDocument, {
                     input: {
@@ -387,7 +534,7 @@ describe('Admin API Store and Seller headers', () => {
                         filters: [],
                     },
                 }),
-            ).rejects.toThrow('An entity cannot be created with a Seller owner');
+            ).rejects.toThrow(NOT_AUTHORIZED);
             await expect(
                 adminClient.query(createFacetValueDocument, {
                     input: {
@@ -396,7 +543,7 @@ describe('Admin API Store and Seller headers', () => {
                         translations: [{ languageCode: LanguageCode.en, name: 'Seller value' }],
                     },
                 }),
-            ).rejects.toThrow('An entity cannot be created with a Seller owner');
+            ).rejects.toThrow(NOT_AUTHORIZED);
         });
 
         it('makes a Role created in a Seller context owned by the Seller', async () => {
@@ -409,6 +556,257 @@ describe('Admin API Store and Seller headers', () => {
                 },
             });
             expect(createRole.owner).toEqual({ kind: 'SELLER', storeId: null, sellerId: sellerOneId });
+        });
+    });
+
+    // A Seller context reads only the rows of its Seller, also for a global admin. A Store header
+    // names a Store in which the Seller has an APPROVED Listing, and only narrows the reads.
+    describe('Seller-context reads', () => {
+        let m: MarketplaceFixture;
+        const rows = {
+            storeCollectionId: '',
+            storePromotionId: '',
+            sellerPromotionId: '',
+            storeOrderId: '',
+            sellerOrderId: '',
+            outletSellerOrderId: '',
+            otherSellerOrderId: '',
+            storeProductId: '',
+            sellerProductId: '',
+            outletListingId: '',
+        };
+
+        type Actor = 'seller admin' | 'global admin';
+        const actors: Actor[] = ['seller admin', 'global admin'];
+
+        async function actAs(actor: Actor, storeId?: string) {
+            if (actor === 'seller admin') {
+                await loginAs('acme-admin');
+            } else {
+                await adminClient.asSuperAdmin();
+                adminClient.setChannelToken(null);
+                adminClient.setSellerHeader(m.acme.id);
+            }
+            adminClient.setStoreHeader(storeId);
+        }
+
+        /** Makes a draft Order of the Store a seller Order of the Seller, as the order split does. */
+        async function makeSellerOrder(orderId: string, sellerId: string, storeId: string) {
+            const decode = (id: string) => Number(id.replace('T_', ''));
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .update({ id: decode(orderId) }, { sellerId: decode(sellerId), storeId: decode(storeId) });
+        }
+
+        async function createDraftOrderIn(storeId: string): Promise<string> {
+            adminClient.setStoreHeader(storeId);
+            const { createDraftOrder } = await adminClient.query(createDraftOrderForReadsDocument);
+            adminClient.setStoreHeader(undefined);
+            return createDraftOrder.id;
+        }
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            m = await setUpMarketplace(adminClient);
+            adminClient.setChannelToken(null);
+
+            // Store rows of MegaMart
+            adminClient.setStoreHeader(m.megaMart.id);
+            rows.storeCollectionId = (
+                await adminClient.query(createCollectionDocument, {
+                    input: {
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'Mega', slug: 'mega', description: '' },
+                        ],
+                        filters: [],
+                    },
+                })
+            ).createCollection.id;
+            rows.storePromotionId = (
+                await adminClient.query(createPromotionForReadsDocument, { input: promotionInput('Mega') })
+            ).createPromotion.id;
+            rows.storeProductId = (
+                await adminClient.query(createProductForReadsDocument, {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Mega toaster',
+                                slug: 'mega-toaster',
+                                description: '',
+                            },
+                        ],
+                    },
+                })
+            ).createProduct.id;
+            adminClient.setStoreHeader(undefined);
+
+            // Rows of the Seller Acme
+            const acmeOwner = { kind: OwnerKind.SELLER, sellerId: m.acme.id };
+            rows.sellerPromotionId = (
+                await adminClient.query(createPromotionForReadsDocument, {
+                    input: { ...promotionInput('Acme'), owner: acmeOwner },
+                })
+            ).createPromotion.id;
+            rows.sellerProductId = (
+                await adminClient.query(createProductForReadsDocument, {
+                    input: {
+                        owner: acmeOwner,
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Acme grill',
+                                slug: 'acme-grill',
+                                description: '',
+                            },
+                        ],
+                    },
+                })
+            ).createProduct.id;
+
+            // A PENDING Listing of Acme in Outlet, so Acme does not sell there
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: m.acme.id },
+            });
+            rows.outletListingId = createListing.id;
+
+            // Orders: the Store's own, seller Orders of Acme in MegaMart and Outlet, and one of Bolt
+            rows.storeOrderId = await createDraftOrderIn(m.megaMart.id);
+            rows.sellerOrderId = await createDraftOrderIn(m.megaMart.id);
+            rows.outletSellerOrderId = await createDraftOrderIn(m.outlet.id);
+            rows.otherSellerOrderId = await createDraftOrderIn(m.megaMart.id);
+            await makeSellerOrder(rows.sellerOrderId, m.acme.id, m.megaMart.id);
+            await makeSellerOrder(rows.outletSellerOrderId, m.acme.id, m.outlet.id);
+            await makeSellerOrder(rows.otherSellerOrderId, m.bolt.id, m.megaMart.id);
+
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'acme-team',
+                    description: 'The team of Acme',
+                    permissions: [
+                        Permission.ReadCatalog,
+                        Permission.ReadProduct,
+                        Permission.UpdateProduct,
+                        Permission.ReadPromotion,
+                        Permission.UpdatePromotion,
+                        Permission.ReadOrder,
+                    ],
+                },
+            });
+            await createAdmin('acme-admin', [{ roleId: createRole.id, scope: sellerScope(m.acme.id) }]);
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        async function readIds() {
+            const { products, promotions, orders, listings } = await adminClient.query(sellerReadsDocument);
+            const ids = (list: { items: Array<{ id: string }> }) => list.items.map(i => i.id).sort();
+            return {
+                products: ids(products),
+                promotions: ids(promotions),
+                orders: ids(orders),
+                listings: ids(listings),
+            };
+        }
+
+        for (const actor of actors) {
+            describe(`as a ${actor}`, () => {
+                it('lists only the rows of the Seller, without a Store header', async () => {
+                    await actAs(actor);
+                    expect(await readIds()).toEqual({
+                        products: [rows.sellerProductId],
+                        promotions: [rows.sellerPromotionId],
+                        orders: [rows.sellerOrderId, rows.outletSellerOrderId].sort(),
+                        listings: [m.acme.kettleListingId, rows.outletListingId].sort(),
+                    });
+                });
+
+                it('narrows the Seller rows to a Store with an approved Listing', async () => {
+                    await actAs(actor, m.megaMart.id);
+                    expect(await probe()).toMatchObject({ storeId: m.megaMart.id, sellerId: m.acme.id });
+                    expect(await readIds()).toEqual({
+                        products: [rows.sellerProductId],
+                        promotions: [rows.sellerPromotionId],
+                        orders: [rows.sellerOrderId],
+                        listings: [m.acme.kettleListingId],
+                    });
+                });
+
+                it('refuses a Store with only a PENDING Listing, and one with none', async () => {
+                    await actAs(actor, m.outlet.id);
+                    await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
+                    adminClient.setStoreHeader(storeA.storeId);
+                    await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
+                });
+
+                for (const storeHeader of [false, true]) {
+                    const label = storeHeader ? 'with the Store header' : 'without a Store header';
+
+                    it(`reads no Store or other Seller row by id, ${label}`, async () => {
+                        await actAs(actor, storeHeader ? m.megaMart.id : undefined);
+                        const result = await adminClient.query(sellerReadByIdDocument, {
+                            storeProductId: rows.storeProductId,
+                            kettleId: m.kettle.productId,
+                            sellerProductId: rows.sellerProductId,
+                            storePromotionId: rows.storePromotionId,
+                            sellerPromotionId: rows.sellerPromotionId,
+                            storeOrderId: rows.storeOrderId,
+                            otherSellerOrderId: rows.otherSellerOrderId,
+                            sellerOrderId: rows.sellerOrderId,
+                            otherListingId: m.bolt.kettleListingId,
+                            ownListingId: m.acme.kettleListingId,
+                        });
+                        expect(result).toEqual({
+                            storeProduct: null,
+                            kettle: null,
+                            sellerProduct: { id: rows.sellerProductId },
+                            storePromotion: null,
+                            sellerPromotion: { id: rows.sellerPromotionId },
+                            storeOrder: null,
+                            otherSellerOrder: null,
+                            sellerOrder: { id: rows.sellerOrderId },
+                            otherListing: null,
+                            ownListing: { id: m.acme.kettleListingId },
+                        });
+                    });
+
+                    it(`refuses to update a Store row, ${label}`, async () => {
+                        await actAs(actor, storeHeader ? m.megaMart.id : undefined);
+                        await expect(
+                            adminClient.query(updateProductForReadsDocument, {
+                                input: { id: rows.storeProductId, enabled: false },
+                            }),
+                        ).rejects.toThrow(NOT_AUTHORIZED);
+                        await expect(
+                            adminClient.query(updatePromotionForReadsDocument, {
+                                input: { id: rows.storePromotionId, enabled: false },
+                            }),
+                        ).rejects.toThrow(NOT_AUTHORIZED);
+                        // Its own Product it may update
+                        const { updateProduct } = await adminClient.query(updateProductForReadsDocument, {
+                            input: { id: rows.sellerProductId, enabled: true },
+                        });
+                        expect(updateProduct.id).toBe(rows.sellerProductId);
+                    });
+
+                    it(`cannot read a Store Collection, ${label}`, async () => {
+                        await actAs(actor, storeHeader ? m.megaMart.id : undefined);
+                        // ReadCollection does not apply to a Seller, also through a global assignment
+                        await expect(
+                            adminClient.query(collectionForReadsDocument, { id: rows.storeCollectionId }),
+                        ).rejects.toThrow(NOT_AUTHORIZED);
+                    });
+                }
+            });
+        }
+
+        it('a global admin outside a Seller context still reads every row', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(null);
+            const { orders, listings } = await adminClient.query(sellerReadsDocument);
+            const orderIds = orders.items.map((o: { id: string }) => o.id);
+            expect(orderIds).toEqual(expect.arrayContaining([rows.storeOrderId, rows.otherSellerOrderId]));
+            const listingIds = listings.items.map((l: { id: string }) => l.id);
+            expect(listingIds).toEqual(expect.arrayContaining([m.bolt.kettleListingId]));
         });
     });
 });

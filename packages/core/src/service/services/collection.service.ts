@@ -66,7 +66,11 @@ import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/s
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { moveToIndex } from '../helpers/utils/move-to-index';
-import { getDefaultCreateOwner, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import {
+    getDefaultCreateOwner,
+    getStoreIdOfRead,
+    isOwnedBySameOwnerOrGlobal,
+} from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -305,7 +309,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<PaginatedList<Translated<Collection>>> {
         const qb = this.listQueryBuilder.build(Collection, options, {
             relations: relations ?? ['featuredAsset', 'parent', 'channels'],
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: { isRoot: false },
             orderBy: { position: 'ASC' },
             ctx,
@@ -349,7 +353,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             collectionId,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {
                 relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
                 loadEagerRelations: true,
@@ -377,7 +381,7 @@ export class CollectionService implements OnModuleInit {
         ids: ID[],
         relations?: RelationPaths<Collection>,
     ): Promise<Array<Translated<Collection>>> {
-        const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, ctx.storeId, {
+        const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, getStoreIdOfRead(ctx), {
             relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
             loadEagerRelations: true,
         });
@@ -763,7 +767,7 @@ export class CollectionService implements OnModuleInit {
         }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: { deletedAt: IsNull() },
             ctx,
             entityAlias: 'productVariant',
@@ -1325,7 +1329,7 @@ export class CollectionService implements OnModuleInit {
     ): Promise<Collection | undefined> {
         if (parentId) {
             return this.connection
-                .findOneInChannel(ctx, Collection, parentId, ctx.storeId)
+                .findOneInChannel(ctx, Collection, parentId, getStoreIdOfRead(ctx))
                 .then(result => result ?? undefined);
         } else {
             return this.getRootCollection(ctx);
@@ -1382,7 +1386,13 @@ export class CollectionService implements OnModuleInit {
         id: ID,
         options: VendureFindOneOptions<Collection> = {},
     ): Promise<Collection> {
-        const collection = await this.connection.findOneInStore(ctx, Collection, id, ctx.storeId, options);
+        const collection = await this.connection.findOneInStore(
+            ctx,
+            Collection,
+            id,
+            getStoreIdOfRead(ctx),
+            options,
+        );
         if (!collection) {
             throw new EntityNotFoundError('Collection', id);
         }
@@ -1472,7 +1482,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             input.collectionIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {
                 relations: ['assets'],
             },
@@ -1529,7 +1539,7 @@ export class CollectionService implements OnModuleInit {
                 ctx,
                 Collection,
                 collectionsToAssign.map(c => c.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(collections => collections.map(collection => this.translator.translate(collection, ctx)));
@@ -1559,7 +1569,7 @@ export class CollectionService implements OnModuleInit {
             ctx,
             Collection,
             input.collectionIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
 
@@ -1593,7 +1603,7 @@ export class CollectionService implements OnModuleInit {
                 ctx,
                 Collection,
                 collectionsToRemove.map(c => c.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(collections => collections.map(collection => this.translator.translate(collection, ctx)));

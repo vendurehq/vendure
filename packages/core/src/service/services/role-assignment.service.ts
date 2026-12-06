@@ -116,6 +116,9 @@ export class RoleAssignmentService {
         userIdProperty = 'userId',
         unassignedAdministratorPermission?: Permission,
     ): Promise<void> {
+        if (ctx.isSellerContext) {
+            restrictToUsersOfSeller(qb, ctx.sellerId, userIdProperty);
+        }
         // A SuperAdmin may grant every assignment. This early return only saves the query.
         if (ctx.userHasPermissions([Permission.SuperAdmin], 'global')) {
             return;
@@ -246,6 +249,16 @@ export class RoleAssignmentService {
         unassignedPermission: Permission = Permission.ReadAdministrator,
     ): Promise<boolean> {
         const assignments = await this.getAssignmentsForUser(ctx, userId);
+        if (ctx.isSellerContext) {
+            // A Seller context has authority only over the Users of its Seller, also a global admin
+            const sellerId = ctx.sellerId;
+            if (
+                !assignments.length ||
+                !assignments.every(a => a.sellerId != null && idsAreEqual(a.sellerId, sellerId))
+            ) {
+                return false;
+            }
+        }
         if (assignments.length === 0) {
             const isAdministrator = await this.connection
                 .getRepository(ctx, Administrator)
@@ -813,4 +826,34 @@ export class RoleAssignmentService {
  */
 function scopeOf(assignment: RoleAssignment): RoleAssignmentScope {
     return { storeId: assignment.storeId ?? null, sellerId: assignment.sellerId ?? null };
+}
+
+/**
+ * Limits a query to the Users of a Seller, which a Seller context has authority over: those whose
+ * role assignments, at least one, are all for the Seller.
+ */
+function restrictToUsersOfSeller<E extends ObjectLiteral>(
+    qb: SelectQueryBuilder<E>,
+    sellerId: ID,
+    userIdProperty: string,
+): void {
+    qb.andWhere(
+        outerQb => {
+            const userId = `${outerQb.escape(outerQb.alias)}.${outerQb.escape(userIdProperty)}`;
+            const ofSeller = outerQb
+                .subQuery()
+                .select('ofSeller.userId')
+                .from(RoleAssignment, 'ofSeller')
+                .where('ofSeller.sellerId = :usersOfSellerId')
+                .getQuery();
+            const elsewhere = outerQb
+                .subQuery()
+                .select('elsewhere.userId')
+                .from(RoleAssignment, 'elsewhere')
+                .where('(elsewhere.sellerId IS NULL OR elsewhere.sellerId != :usersOfSellerId)')
+                .getQuery();
+            return `${userId} IN ${ofSeller} AND ${userId} NOT IN ${elsewhere}`;
+        },
+        { usersOfSellerId: sellerId },
+    );
 }
