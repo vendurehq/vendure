@@ -96,7 +96,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const customerLinks = await connection.getRepository(CustomerStore).find();
     const orders = await find(Order, 'channels');
 
-    const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
+    const apiKeys = await find(ApiKey, 'translations', 'user');
     const settings = await find(SettingsStoreEntry);
 
     // A variant is in a Store through its shop Listing
@@ -161,8 +161,9 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .filter(a => assignedUserIds.includes(a.user.id))
                 .map(a => a.firstName)
                 .sort(),
+            // A key belongs to no Channel: it is in the Channels where its User holds a Role
             apiKeys: apiKeys
-                .filter(inChannel)
+                .filter(k => assignedUserIds.includes(k.user.id))
                 .map(k => k.translations[0].name)
                 .sort(),
             apiKeyAssignments: apiKeys

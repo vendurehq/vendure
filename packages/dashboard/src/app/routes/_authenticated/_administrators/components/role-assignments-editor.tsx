@@ -30,11 +30,10 @@ export interface RoleAssignmentsEditorProps {
     value: RoleAssignmentPair[];
     onChange: (value: RoleAssignmentPair[]) => void;
     /**
-     * Set for the User of an API key: the Channels the key belongs to. The server refuses
-     * grants of the SuperAdmin Role and grants on other Channels for an API key, so they are
-     * not offered.
+     * Set for the User of an API key. The server refuses grants of the SuperAdmin Role to an API
+     * key, so it is not offered. A key may hold a Role at any scope.
      */
-    apiKeyChannelIds?: string[];
+    forApiKey?: boolean;
 }
 
 let nextRowKey = 0;
@@ -157,11 +156,7 @@ function pairsAreEqual(a: RoleAssignmentPair[], b: RoleAssignmentPair[]): boolea
  * The SuperAdmin Role has no channel scope (it is assigned globally), so its row reads
  * "All Stores" and offers no Channel to pick.
  */
-export function RoleAssignmentsEditor({
-    value,
-    onChange,
-    apiKeyChannelIds,
-}: Readonly<RoleAssignmentsEditorProps>) {
+export function RoleAssignmentsEditor({ value, onChange, forApiKey }: Readonly<RoleAssignmentsEditorProps>) {
     const { activeChannel } = useChannel();
     const { t } = useLingui();
     const { roles } = useRoles();
@@ -261,7 +256,7 @@ export function RoleAssignmentsEditor({
                             excludeIds={[
                                 ...rows.filter(r => r !== row && r.roleId).map(r => r.roleId),
                                 ...nonGrantableRoleIds(row.channelIds),
-                                ...(apiKeyChannelIds
+                                ...(forApiKey
                                     ? roles.filter(role => isSuperAdminRole(role)).map(role => role.id)
                                     : []),
                             ]}
@@ -279,9 +274,7 @@ export function RoleAssignmentsEditor({
                                 onChange={channelIds =>
                                     emit(rows.map(r => (r === row ? { ...r, channelIds } : r)))
                                 }
-                                includeIds={grantableChannelIds(row.roleId || undefined).filter(
-                                    id => !apiKeyChannelIds || apiKeyChannelIds.includes(id),
-                                )}
+                                includeIds={grantableChannelIds(row.roleId || undefined)}
                                 ownChannelsOnly
                                 showSelectAll
                             />

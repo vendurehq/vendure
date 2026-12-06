@@ -36,11 +36,10 @@ export interface RoleAssignmentsTableProps {
      */
     assignments: RoleAssignmentRow[];
     /**
-     * Set for the User of an API key: the Channels the key belongs to. The server refuses
-     * grants of the SuperAdmin Role and grants on other Channels for an API key, so they are
-     * not offered.
+     * Set for the User of an API key. The server refuses grants of the SuperAdmin Role to an API
+     * key, so it is not offered. A key may hold a Role at any scope.
      */
-    apiKeyChannelIds?: string[];
+    forApiKey?: boolean;
     /**
      * Called after an assignment was added or removed, to refetch the User's assignments.
      */
@@ -95,7 +94,7 @@ const FILTER_THRESHOLD = 10;
 export function RoleAssignmentsTable({
     userId,
     assignments,
-    apiKeyChannelIds,
+    forApiKey,
     onChange,
     onChannelSelect,
 }: Readonly<RoleAssignmentsTableProps>) {
@@ -350,7 +349,7 @@ export function RoleAssignmentsTable({
                             onChange={setNewRoleId}
                             excludeIds={[
                                 ...nonGrantableRoleIds(newChannelIds),
-                                ...(apiKeyChannelIds
+                                ...(forApiKey
                                     ? roles.filter(role => isSuperAdminRole(role)).map(role => role.id)
                                     : []),
                             ]}
@@ -366,9 +365,7 @@ export function RoleAssignmentsTable({
                                 multiple={true}
                                 value={newChannelIds}
                                 onChange={setPickedChannelIds}
-                                includeIds={grantableChannelIds(newRoleId || undefined).filter(
-                                    id => !apiKeyChannelIds || apiKeyChannelIds.includes(id),
-                                )}
+                                includeIds={grantableChannelIds(newRoleId || undefined)}
                                 ownChannelsOnly
                                 showSelectAll
                             />

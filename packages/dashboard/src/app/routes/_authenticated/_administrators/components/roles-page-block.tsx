@@ -25,9 +25,9 @@ export interface RolesPageBlockProps {
      */
     onChange: () => void;
     /**
-     * Set for an API key: the Channels the key belongs to. See {@link RoleAssignmentsTable}.
+     * Set for an API key. See {@link RoleAssignmentsTable}.
      */
-    apiKeyChannelIds?: string[];
+    forApiKey?: boolean;
 }
 
 /**
@@ -40,7 +40,7 @@ export function RolesPageBlock({
     createForm,
     user,
     onChange,
-    apiKeyChannelIds,
+    forApiKey,
 }: Readonly<RolesPageBlockProps>) {
     const formAssignments = createForm?.watch('roleAssignments');
     const { channels } = useChannel();
@@ -71,7 +71,7 @@ export function RolesPageBlock({
                         <RoleAssignmentsEditor
                             value={field.value ?? []}
                             onChange={field.onChange}
-                            apiKeyChannelIds={apiKeyChannelIds}
+                            forApiKey={forApiKey}
                         />
                     )}
                 />
@@ -90,7 +90,7 @@ export function RolesPageBlock({
             <RoleAssignmentsTable
                 userId={user.id}
                 assignments={user.roleAssignments}
-                apiKeyChannelIds={apiKeyChannelIds}
+                forApiKey={forApiKey}
                 onChange={onChange}
                 onChannelSelect={showPermissionsOn}
             />

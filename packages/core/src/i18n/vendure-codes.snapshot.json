@@ -290,6 +290,7 @@
         "core.zone-owner-mismatch"
     ],
     "aliases": {
+        "core.api-key-role-channel-not-assigned": "core.role-not-assignable-at-scope",
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable",
