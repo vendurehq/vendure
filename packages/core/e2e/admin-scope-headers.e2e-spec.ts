@@ -184,6 +184,49 @@ const updateVariantsForReadsDocument = gql`
     }
 `;
 
+const createOptionGroupForReadsDocument = gql`
+    mutation CreateOptionGroupForReads($input: CreateProductOptionGroupInput!) {
+        createProductOptionGroup(input: $input) {
+            id
+            options {
+                id
+            }
+        }
+    }
+`;
+
+const addOptionGroupForReadsDocument = gql`
+    mutation AddOptionGroupForReads($productId: ID!, $optionGroupId: ID!) {
+        addOptionGroupToProduct(productId: $productId, optionGroupId: $optionGroupId) {
+            id
+        }
+    }
+`;
+
+const optionForReadsDocument = gql`
+    query OptionForReads($variantId: ID!) {
+        productVariant(id: $variantId) {
+            options {
+                id
+                code
+                group {
+                    id
+                    code
+                }
+            }
+        }
+    }
+`;
+
+const updateOptionForReadsDocument = gql`
+    mutation UpdateOptionForReads($input: UpdateProductOptionInput!) {
+        updateProductOption(input: $input) {
+            id
+            code
+        }
+    }
+`;
+
 const variantForReadsDocument = gql`
     query VariantForReads($id: ID!, $productId: ID!) {
         productVariant(id: $id) {
@@ -733,6 +776,8 @@ describe('Admin API Store and Seller headers', () => {
                         Permission.ReadProduct,
                         Permission.CreateProduct,
                         Permission.UpdateProduct,
+                        Permission.CreateCatalog,
+                        Permission.UpdateCatalog,
                         Permission.ReadPromotion,
                         Permission.UpdatePromotion,
                         Permission.ReadOrder,
@@ -892,6 +937,73 @@ describe('Admin API Store and Seller headers', () => {
                     input: [{ id: variantId, sku: `ACME-PAN-${name}-2` }],
                 });
                 expect(updateProductVariants).toEqual([{ id: variantId, sku: `ACME-PAN-${name}-2` }]);
+            });
+        }
+
+        // A ProductOption is owned through its group, so the read and the update follow the group
+        for (const actor of actors) {
+            it(`as a ${actor}, creates a variant with an option group, then reads and updates its option`, async () => {
+                await actAs(actor);
+                const name = actor === 'seller admin' ? 'seller-admin' : 'global-admin';
+                const { createProductOptionGroup } = await adminClient.query(
+                    createOptionGroupForReadsDocument,
+                    {
+                        input: {
+                            code: `acme-size-${name}`,
+                            translations: [{ languageCode: LanguageCode.en, name: `Size ${name}` }],
+                            options: [
+                                {
+                                    code: `acme-large-${name}`,
+                                    translations: [{ languageCode: LanguageCode.en, name: 'Large' }],
+                                },
+                            ],
+                        },
+                    },
+                );
+                const optionId = createProductOptionGroup.options[0].id;
+                const { createProduct } = await adminClient.query(createProductForReadsDocument, {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: `Acme sized ${name}`,
+                                slug: `acme-sized-${name}`,
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                await adminClient.query(addOptionGroupForReadsDocument, {
+                    productId: createProduct.id,
+                    optionGroupId: createProductOptionGroup.id,
+                });
+                const { createProductVariants } = await adminClient.query(createVariantsForReadsDocument, {
+                    input: [
+                        {
+                            productId: createProduct.id,
+                            sku: `ACME-SIZED-${name}`,
+                            prices: [{ currencyCode: CurrencyCode.EUR, price: 900 }],
+                            optionIds: [optionId],
+                            translations: [{ languageCode: LanguageCode.en, name: `Acme sized ${name}` }],
+                        },
+                    ],
+                });
+
+                const read = await adminClient.query(optionForReadsDocument, {
+                    variantId: createProductVariants[0].id,
+                });
+                expect(read.productVariant.options).toEqual([
+                    {
+                        id: optionId,
+                        code: `acme-large-${name}`,
+                        group: { id: createProductOptionGroup.id, code: `acme-size-${name}` },
+                    },
+                ]);
+
+                const { updateProductOption } = await adminClient.query(updateOptionForReadsDocument, {
+                    input: { id: optionId, code: `acme-xl-${name}` },
+                });
+                expect(updateProductOption).toEqual({ id: optionId, code: `acme-xl-${name}` });
             });
         }
 
