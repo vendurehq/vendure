@@ -21,7 +21,7 @@ import { CustomerStoreLinkService } from '../customer-store-link/customer-store-
 import { joinLinkedToStore } from '../customer-store-link/customer-visibility';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
 import { getActivePoolId } from '../utils/pool-scope';
-import { getRoleOwnerScope, RoleAssignmentPair } from '../utils/role-assignment-scope';
+import { getRoleOwnerScope, RoleAssignmentPair, RoleAssignmentScope } from '../utils/role-assignment-scope';
 
 /**
  * @description
@@ -234,20 +234,20 @@ export class ExternalAuthenticationService {
             firstName?: string;
             lastName?: string;
             /**
-             * Roles to grant. A Role owned by a Store or Seller is granted at that scope; a global
-             * Role in the Store of the active Channel, which the client chooses with the
-             * vendure-token header. To name the Store, use roleAssignments.
-             *
-             * @deprecated since 4.0.0, use roleAssignments
+             * Roles to grant at the scope of the request: globally in a request to the default
+             * Channel, otherwise in the Store of the active Channel, which the client chooses with
+             * the vendure-token header. A Role owned by a Store or Seller is granted at its owner,
+             * and the SuperAdmin Role always globally. To choose the scope, use roleAssignments.
              */
             roles?: Role[];
             /**
-             * The Roles to grant, each in the Store of the given Channel. The Role must be
-             * assignable there: a global Role in any Store, a Store's own Role in that Store only.
+             * The Roles to grant, each at an explicit scope: globally (both ids null), in a Store
+             * (`storeId`) or for a Seller (`sellerId`). The Role must be assignable at that scope,
+             * or the call throws: a global Role at any scope, an owned Role at its owner only.
              *
              * @since 4.0.0
              */
-            roleAssignments?: Array<{ role: Role; channelId: ID }>;
+            roleAssignments?: Array<{ role: Role; scope: RoleAssignmentScope }>;
             /** An optional provider profile image to use as the Administrator avatar. */
             avatar?: Promise<StoredMediaUpload> | StoredMediaUpload;
         },
@@ -268,15 +268,14 @@ export class ExternalAuthenticationService {
         const savedUser = await this.connection.getRepository(ctx, User).save(newUser);
         // The strategy has already decided which Roles this User gets and there is no actor
         // whose grant rights could apply, so the write goes through the unauthorized
-        // primitive, which still enforces Role ownership. The Store of a Channel has its id.
-        const pairs: RoleAssignmentPair[] = (config.roleAssignments ?? []).map(({ role, channelId }) => ({
+        // primitive, which still enforces Role ownership.
+        const pairs: RoleAssignmentPair[] = (config.roleAssignments ?? []).map(({ role, scope }) => ({
             roleId: role.id,
-            scope: { storeId: channelId, sellerId: null },
+            scope: { storeId: scope.storeId ?? null, sellerId: scope.sellerId ?? null },
         }));
-        // A global Role in `roles` is assigned as the deprecated `roleIds` inputs assign it: in
-        // the request's Store, and the SuperAdmin Role globally. A Role owned by a Store or Seller
+        // A Role in `roles` is assigned as the `roleIds` inputs assign a global Role: at the
+        // request's scope, and the SuperAdmin Role globally. A Role owned by a Store or Seller
         // is assigned there, the only scope it allows.
-        // TODO(v4-channels P4-1): give the strategy config an explicit scope per Role, so a strategy can grant a global Role globally.
         const roles = config.roles ?? [];
         pairs.push(
             ...(await this.roleAssignmentService.getDeprecatedInputPairs(

@@ -1455,10 +1455,11 @@ export class CollectionService implements OnModuleInit {
         ctx: RequestContext,
         input: AssignCollectionsToChannelInput,
     ): Promise<Array<Translated<Collection>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateCollection,
-            Permission.UpdateCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateCollection, Permission.UpdateCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -1538,10 +1539,11 @@ export class CollectionService implements OnModuleInit {
         ctx: RequestContext,
         input: RemoveCollectionsFromChannelInput,
     ): Promise<Array<Translated<Collection>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteCollection,
-            Permission.DeleteCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteCollection, Permission.DeleteCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

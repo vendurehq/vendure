@@ -550,9 +550,9 @@ export class AssetService {
         ctx: RequestContext,
         input: AssignAssetsToChannelInput,
     ): Promise<Array<Translated<Asset>>> {
-        const hasPermission = await this.roleService.userHasPermissionOnChannel(
+        const hasPermission = await this.roleService.userHasPermissionOn(
             ctx,
-            input.channelId,
+            { storeId: input.channelId },
             Permission.UpdateCatalog,
         );
         if (!hasPermission) {
@@ -664,7 +664,11 @@ export class AssetService {
     private async hasDeletePermissionForChannels(ctx: RequestContext, channelIds: ID[]): Promise<boolean> {
         const permissions = await Promise.all(
             channelIds.map(async channelId => {
-                return this.roleService.userHasPermissionOnChannel(ctx, channelId, Permission.DeleteCatalog);
+                return this.roleService.userHasPermissionOn(
+                    ctx,
+                    { storeId: channelId },
+                    Permission.DeleteCatalog,
+                );
             }),
         );
         return !permissions.includes(false);

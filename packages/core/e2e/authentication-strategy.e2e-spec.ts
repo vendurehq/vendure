@@ -5,6 +5,7 @@ import {
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    Permission,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
@@ -17,6 +18,7 @@ import {
     NativeAuthenticationMethod,
     NativeAuthenticationStrategy,
     RequestContextService,
+    RoleAssignment,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -37,6 +39,7 @@ import {
     TestAuthenticationStrategy2,
     TestSSOStrategyAdmin,
     TestSSOStrategyAdminAvatarSync,
+    TestSSOStrategyScopedAdmin,
     TestSSOStrategyShop,
     TestSSOStrategyShopChannelScoped,
     TestUnverifiedEmailStrategy,
@@ -48,6 +51,7 @@ import {
     authenticateDocument,
     createChannelDocument,
     createCustomerDocument,
+    createRoleDocument,
     deleteCustomerDocument,
     getActiveAdministratorAvatarDocument,
     getCustomerHistoryDocument,
@@ -116,6 +120,7 @@ describe('AuthenticationStrategy', () => {
                     new NativeAuthenticationStrategy(),
                     new TestSSOStrategyAdmin(),
                     new TestSSOStrategyAdminAvatarSync(),
+                    new TestSSOStrategyScopedAdmin(),
                 ],
             },
         }),
@@ -426,6 +431,66 @@ describe('AuthenticationStrategy', () => {
             );
             expect(afterSecondLogin?.avatar?.source).toContain('second-profile.png');
             expect(afterSecondLogin?.avatar?.id).not.toBe(afterFirstLogin?.avatar?.id);
+        });
+    });
+
+    describe('external administrators at an explicit scope', () => {
+        async function createRole(code: string, channelIds?: string[]) {
+            const result = await adminClient.query(createRoleDocument, {
+                input: { code, description: code, permissions: [Permission.ReadCatalog], channelIds },
+            });
+            return result.createRole;
+        }
+
+        async function assignmentsOf(email: string) {
+            const user = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(User)
+                .findOneOrFail({ where: { identifier: email } });
+            const assignments = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(RoleAssignment)
+                .find({ where: { userId: user.id }, relations: { role: true } });
+            return assignments.map(a => ({
+                code: a.role.code,
+                storeId: a.storeId == null ? null : String(a.storeId),
+            }));
+        }
+
+        async function login(email: string, roleCode: string, storeId?: string) {
+            await adminClient.asAnonymousUser();
+            const { authenticate } = await adminClient.query(authenticateDocument, {
+                input: authInput({ test_sso_strategy_scoped_admin: { email, roleCode, storeId } }),
+            });
+            currentUserGuard.assertSuccess(authenticate);
+            await adminClient.asSuperAdmin();
+        }
+
+        it('grants a global Role globally', async () => {
+            await createRole('ext-global-role');
+            await login('ext-global@test.com', 'ext-global-role');
+            expect(await assignmentsOf('ext-global@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: null },
+            ]);
+        });
+
+        it('grants a Role in a Store', async () => {
+            await adminClient.query(createChannelDocument, {
+                input: {
+                    code: 'ext-auth-store',
+                    token: 'ext-auth-store',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            const channel = await server.app.get(ChannelService).getChannelFromToken('ext-auth-store');
+            await login('ext-store@test.com', 'ext-global-role', String(channel.id));
+            expect(await assignmentsOf('ext-store@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: String(channel.id) },
+            ]);
         });
     });
 
