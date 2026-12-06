@@ -319,10 +319,11 @@ export class ProductOptionGroupService {
         ctx: RequestContext,
         input: AssignProductOptionGroupsToChannelInput,
     ): Promise<Array<Translated<ProductOptionGroup>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -358,10 +359,11 @@ export class ProductOptionGroupService {
     ): Promise<
         Array<ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>>
     > {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteCatalog,
-            Permission.DeleteProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteCatalog, Permission.DeleteProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
