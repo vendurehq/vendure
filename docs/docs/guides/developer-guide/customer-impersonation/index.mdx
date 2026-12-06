@@ -1,0 +1,187 @@
+---
+title: "Customer Impersonation"
+description: "Let administrators log in to the storefront as a Customer, for example to help with an order, and see which administrator acted for the Customer."
+keywords:
+    - impersonation
+    - log in as customer
+    - customer support
+    - authentication
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+<Callout type="note">
+Customer impersonation was added in Vendure v4.0.0
+</Callout>
+
+An administrator can log in to the storefront as a Customer. For example, a support agent can look at the Customer's cart or place an order for them. The storefront shows the session as the Customer's own session, and Vendure records which administrator started it.
+
+The flow is:
+
+1. In the Dashboard, the administrator clicks **Log in as customer** on the Customer detail page. This calls the `createCustomerImpersonationCode` mutation of the Admin API.
+2. Vendure creates a one-time code, valid for 60 seconds, and builds a storefront URL that contains it.
+3. The Dashboard opens that URL in a new tab.
+4. The storefront page exchanges the code for a session with the `startImpersonationSession` mutation of the Shop API.
+
+The administrator needs the `ImpersonateCustomer` permission. It also lets the administrator list and end impersonation sessions.
+
+## Configuration
+
+Set `authOptions.customerImpersonation` in your Vendure config:
+
+```ts title="src/vendure-config.ts"
+import { VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    authOptions: {
+        customerImpersonation: {
+            // The session ends 30 minutes after it starts. Activity does not extend it.
+            sessionDuration: '30m',
+            getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+        },
+    },
+};
+```
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `sessionDuration` | `'30m'` | The time after which the session ends. It counts from the start of the session and is not extended by activity. |
+| `getStorefrontUrl` | none | Returns the URL of the storefront page which exchanges the code. Without it, the Dashboard shows that the feature is not configured. |
+| `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` | Decides whether an administrator may log in as a given Customer. See [Restricting impersonation](#restricting-impersonation). |
+
+`getStorefrontUrl` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.channel` to choose the storefront host.
+
+## The storefront page
+
+The storefront needs one page which exchanges the code for a session. The code is a credential until it is used or it expires, so do not let it stay in browser history, server logs or `Referer` headers:
+
+- Put the code in the URL fragment (`#code=...`), as in the example above. Browsers do not send the fragment to the server.
+- Exchange the code at once, then redirect to a URL without the code.
+- Send the `Referrer-Policy: no-referrer` header with the page.
+
+```ts title="Storefront: /impersonate"
+const code = new URLSearchParams(window.location.hash.slice(1)).get('code');
+const { data } = await shopApi(
+    `mutation StartImpersonationSession($code: String!) {
+        startImpersonationSession(code: $code) {
+            __typename
+            ... on CurrentUser { id identifier }
+            ... on ErrorResult { errorCode message }
+        }
+    }`,
+    { code },
+);
+if (data.startImpersonationSession.__typename === 'CurrentUser') {
+    window.location.replace('/account');
+} else {
+    // The code is unknown, used, expired, or not valid for this storefront.
+    window.location.replace('/');
+}
+```
+
+The mutation sets the session token in the same way as the `login` mutation: in the session cookie, or in the `vendure-auth-token` response header with the bearer token method. The new session replaces any session that the browser has in this storefront. The Customer's own sessions on other devices are not changed.
+
+The mutation returns an `InvalidImpersonationCodeError` if the code is unknown, already used, or expired. It returns the same error if the code is for another Channel or for a Customer of another customer pool, so that the response tells nothing about the code. A code created in the default Channel is valid in every Channel whose customer pool contains the Customer.
+
+### Showing a banner
+
+The `activeImpersonation` query of the Shop API returns the administrator's name and the end of the session, or `null` for a normal session. Use it to show a banner, so that the administrator always knows they act as the Customer:
+
+```graphql
+query {
+    activeImpersonation {
+        administratorName
+        expiresAt
+    }
+}
+```
+
+## What the session can do
+
+The session acts as the Customer: it sees their account, addresses, orders and active order, and it can place orders. These Shop API mutations are refused with a `FORBIDDEN` error:
+
+- `updateCustomerPassword`
+- `requestUpdateCustomerEmailAddress`
+- `updateCustomerEmailAddress`
+
+The session is valid only in the Shop API.
+
+If a plugin adds Shop API operations that change credentials or delete the account, refuse them in an impersonation session too. `RequestContext.impersonatingAdministratorId` holds the id of the administrator in an impersonation session, and is `undefined` in other sessions:
+
+```ts
+if (ctx.impersonatingAdministratorId != null) {
+    throw new ForbiddenError();
+}
+```
+
+## Orders placed in the session
+
+The Customer of an order placed in the session is the impersonated Customer. Vendure adds a private `ORDER_PLACED_ON_BEHALF` entry to the order history, which the Dashboard shows as "Placed by _administrator_ on behalf of _customer_".
+
+<Callout type="note">
+The entry is added only when the order is placed in a request of the impersonation session. If a payment provider places the order later, for example from a webhook, the order has no such entry.
+</Callout>
+
+## Ending a session
+
+A session ends when:
+
+- the time set by `sessionDuration` has passed,
+- the storefront calls the `logout` mutation in the session (only the impersonation session ends, not the Customer's own sessions),
+- an administrator ends it with the `endCustomerImpersonationSession` mutation of the Admin API, or with **End session** on the **Customers > Impersonation sessions** page of the Dashboard.
+
+The `customerImpersonationSessions` query of the Admin API lists the active sessions of the Customers that the administrator can see.
+
+The session also ends when the Customer logs out in their own session, because that deletes all sessions of the Customer, and when the Customer is deleted. An administrator who loses the `ImpersonateCustomer` permission keeps the sessions which they already started until they end.
+
+## Events
+
+A `CustomerImpersonationEvent` is published when a session starts and when it ends. It carries the `sessionId`, the `administratorId` and the `customerId`. For the `ended` type, the `reason` is `logout`, `ended-by-administrator` or `expired`. Expired sessions are reported when the `clean-sessions` job removes them, which the scheduled [`cleanSessionsTask`](/reference/typescript-api/scheduled-tasks/clean-sessions-task) starts.
+
+Use the event to write an audit log or to notify the Customer:
+
+```ts
+this.eventBus.ofType(CustomerImpersonationEvent).subscribe(event => {
+    if (event.type === 'started') {
+        // e.g. record the start in an audit log
+    }
+});
+```
+
+Vendure does not ask the Customer for consent before an administrator logs in as them. If your business needs consent, check it in a custom `CustomerImpersonationStrategy`.
+
+## Restricting impersonation
+
+The [`CustomerImpersonationStrategy`](/reference/typescript-api/auth/customer-impersonation-strategy) decides whether an administrator may log in as a given Customer. The default strategy only checks the `ImpersonateCustomer` permission. This strategy also refuses the Customers of the "VIP" customer group:
+
+```ts title="src/vip-impersonation-strategy.ts"
+import {
+    Customer,
+    CustomerImpersonationStrategy,
+    CustomerService,
+    Injector,
+    Permission,
+    RequestContext,
+} from '@vendure/core';
+
+export class VipImpersonationStrategy implements CustomerImpersonationStrategy {
+    private customerService: CustomerService;
+
+    init(injector: Injector) {
+        this.customerService = injector.get(CustomerService);
+    }
+
+    async canImpersonate(ctx: RequestContext, customer: Customer) {
+        if (!ctx.userHasPermissions([Permission.ImpersonateCustomer])) {
+            return false;
+        }
+        const groups = await this.customerService.getCustomerGroups(ctx, customer.id);
+        return !groups.some(group => group.name === 'VIP');
+    }
+}
+```
+
+These rules apply in all cases:
+
+- Only a Customer with a User account can be impersonated. Guest Customers cannot. The account does not need to be verified.
+- A Customer whose User is also an Administrator cannot be impersonated.

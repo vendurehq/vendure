@@ -342,6 +342,15 @@ A StockLocation is owned by one Store and can be assigned to others. The locatio
 - **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
 - **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
 
+## Customer impersonation
+
+Administrators with the new `ImpersonateCustomer` permission can log in to the storefront as a Customer. See [Customer impersonation](/developer-guide/customer-impersonation).
+
+- **The database schema changes.** The generated v4 migration adds the `customer_impersonation_code` table and the nullable `impersonatingAdministratorId` column of `authenticated_session`. No data migration is needed.
+- **A custom `SessionCacheStrategy` must keep `impersonatingAdministratorId`.** `CachedSession` has the new optional field. A strategy which stores only some fields of the session must store it too. If it does not, an impersonation session acts as a normal session of the Customer, and the password and email address mutations are no longer refused in it.
+- **Plugins with Shop API operations that change credentials or delete the account** should refuse them when `ctx.impersonatingAdministratorId` is set, as the built-in password and email address mutations do.
+- **`HistoryEntryType` has the new `ORDER_PLACED_ON_BEHALF` value.** Update clients which handle every value of the enum.
+
 ## Payment methods are Store-owned
 
 A PaymentMethod belongs to one Store, and only that Store offers it.
