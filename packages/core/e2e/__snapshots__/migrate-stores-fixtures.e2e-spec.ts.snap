@@ -7,9 +7,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "sales",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -509,9 +507,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
       "head-office",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -754,9 +750,7 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
       "platform",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -979,9 +973,7 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
       "manager",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],

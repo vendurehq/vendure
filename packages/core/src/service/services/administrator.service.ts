@@ -286,9 +286,8 @@ export class AdministratorService {
         if (ctx.session?.authenticationStrategy !== API_KEY_AUTH_STRATEGY_NAME) {
             return undefined;
         }
-        // The ApiKey lookup is intentionally not Channel-scoped: the AuthGuard resolves the key
-        // via the Channel-aware ApiKeyService.findOneByLookupId() on every request, so a key which
-        // gets this far is by definition valid for the current Channel.
+        // The AuthGuard has already resolved the key with ApiKeyService.findOneByLookupId() on
+        // every request. A key belongs to no Channel: its role assignments decide what it may do.
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             select: { id: true, ownerId: true },
             where: {
