@@ -429,6 +429,27 @@ class CustomerPoolEvent extends VendureEntityEvent<CustomerPool, CustomerPoolInp
 
 
 </div>
+## CustomerStoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-store-event.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [Customer](/reference/typescript-api/entities/customer#customer) is linked to a [Store](/reference/typescript-api/entities/store#store), or unlinked from
+it. See [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
+
+```ts title="Signature"
+class CustomerStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, customerId: ID, storeId: ID, type: 'linked' | 'unlinked')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## FacetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/facet-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />
@@ -1543,6 +1564,31 @@ Store, alongside the deprecated [ChangeChannelEvent](/reference/typescript-api/e
 ```ts title="Signature"
 class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends VendureEvent {
     constructor(ctx: RequestContext, entity: T, entityType: Type<T>, storeIds: ID[], type: 'assigned' | 'removed')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreLinkEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-link-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired by the [StoreLinkService](/reference/typescript-api/service-helpers/store-link-service#storelinkservice) whenever a root is linked to a
+[Store](/reference/typescript-api/entities/store#store), or unlinked from it. `linkEntity` is the [StoreLink](/reference/typescript-api/entities/store-link#storelink) subclass, which tells
+the kinds of root apart. Customer links publish a [CustomerStoreEvent](/reference/typescript-api/events/event-types#customerstoreevent) instead.
+
+It can be published twice for one change, by two concurrent requests, so subscribers must
+tolerate a repeat.
+
+```ts title="Signature"
+class StoreLinkEvent extends VendureEvent {
+    constructor(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID, type: 'linked' | 'unlinked')
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)

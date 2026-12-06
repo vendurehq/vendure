@@ -238,9 +238,19 @@ Store, as [TransactionalConnection](/reference/typescript-api/data-access/transa
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
 
-Like the TypeOrm `Repository.findOne()` method, but limits the result to a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
+Like the TypeOrm `Repository.findOne()` method, but limits the result to a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)
+entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
 its Store, or every pool in a global context outside the Shop API. Throws an error for an
 entity which is not pool-scoped.
+
+It limits by pool only. For an entity with Store links, a Store's administrators should also
+see only the linked rows: use [restrictToVisibleInStore](/reference/typescript-api/data-access/store-links#restricttovisibleinstore).
+
+*Example*
+
+```ts
+const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
+```
 ### findInPool
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />

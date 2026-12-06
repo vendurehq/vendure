@@ -1026,6 +1026,10 @@ enum Permission {
   UpdateGlobalSettings
   """Grants permission to read the decrypted value of custom fields and config args marked as \`secret\`"""
   ReadSecret
+  """Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store"""
+  ReadPoolCustomers
+  """Grants permission to change the email address of a Customer who is also linked to another Store of the pool"""
+  UpdatePoolCustomers
   """Grants permission to create Products, Facets, Assets, Collections"""
   CreateCatalog
   """Grants permission to read Products, Facets, Assets, Collections"""

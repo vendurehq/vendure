@@ -2,14 +2,14 @@
 title: "ExternalAuthenticationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/external-authentication/external-authentication.service.ts" sourceLine="31" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/external-authentication/external-authentication.service.ts" sourceLine="32" packageName="@vendure/core" />
 
 This is a helper service which exposes methods related to looking up and creating Users based on an
 external [AuthenticationStrategy](/reference/typescript-api/auth/authentication-strategy#authenticationstrategy).
 
 ```ts title="Signature"
 class ExternalAuthenticationService {
-    constructor(connection: TransactionalConnection, roleAssignmentService: RoleAssignmentService, historyService: HistoryService, customerService: CustomerService, administratorService: AdministratorService, channelService: ChannelService, roleService: RoleService)
+    constructor(connection: TransactionalConnection, roleAssignmentService: RoleAssignmentService, historyService: HistoryService, customerService: CustomerService, administratorService: AdministratorService, customerStoreLinkService: CustomerStoreLinkService, roleService: RoleService)
     findCustomerUser(ctx: RequestContext, strategy: string, externalIdentifier: string, checkCurrentChannelOnly:  = true) => Promise<User | undefined>;
     findAdministratorUser(ctx: RequestContext, strategy: string, externalIdentifier: string) => Promise<User | undefined>;
     createCustomerAndUser(ctx: RequestContext, config: {

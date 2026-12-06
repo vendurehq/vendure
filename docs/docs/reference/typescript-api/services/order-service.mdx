@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="284" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="285" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -174,8 +174,8 @@ Updates the custom fields of an Order.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, { customerId, orderId, note }: SetOrderCustomerInput) => `}  since="2.2.0"  />
 
-Updates the Customer which is assigned to a given Order. The target Customer must be assigned to the same
-Channels as the Order, otherwise an error will be thrown.
+Updates the Customer which is assigned to a given Order. The target Customer must be in the
+CustomerPool of the Order's Store, otherwise an error will be thrown.
 ### setOrderMarket
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, marketId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { removeUnpurchasable?: boolean; relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>> } = {}) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><SetOrderMarketResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="4.0.0"  />
@@ -520,7 +520,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="244" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="245" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

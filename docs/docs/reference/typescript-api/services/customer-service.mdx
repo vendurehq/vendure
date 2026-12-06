@@ -2,13 +2,13 @@
 title: "CustomerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/customer.service.ts" sourceLine="84" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/customer.service.ts" sourceLine="92" packageName="@vendure/core" />
 
 Contains methods relating to [Customer](/reference/typescript-api/entities/customer#customer) entities.
 
 ```ts title="Signature"
 class CustomerService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, userService: UserService, countryService: CountryService, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, historyService: HistoryService, channelService: ChannelService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, userService: UserService, countryService: CountryService, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, historyService: HistoryService, customerStoreLinkService: CustomerStoreLinkService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService)
     findAll(ctx: RequestContext, options: ListQueryOptions<Customer> | undefined, relations: RelationPaths<Customer> = []) => Promise<PaginatedList<Customer>>;
     findOne(ctx: RequestContext, id: ID, relations: RelationPaths<Customer> = []) => Promise<Customer | undefined>;
     findOneByUserId(ctx: RequestContext, userId: ID, filterOnChannel:  = true) => Promise<Customer | undefined>;
@@ -29,7 +29,7 @@ class CustomerService {
     requestCustomerPasswordReset(ctx: RequestContext, customerId: ID) => Promise<void>;
     requestUpdateEmailAddress(ctx: RequestContext, userId: ID, newEmailAddress: string) => Promise<boolean | EmailAddressConflictError>;
     updateEmailAddress(ctx: RequestContext, token: string) => Promise<boolean | IdentifierChangeTokenInvalidError | IdentifierChangeTokenExpiredError>;
-    createOrUpdate(ctx: RequestContext, input: Partial<CreateCustomerInput> & { emailAddress: string }, errorOnExistingUser: boolean = false) => Promise<Customer | EmailAddressConflictError>;
+    createOrUpdate(ctx: RequestContext, input: Partial<CreateCustomerInput> & { emailAddress: string }, errorOnExistingUser: boolean = false, options: { linkToStore?: boolean } = {}) => Promise<Customer | EmailAddressConflictError>;
     createAddress(ctx: RequestContext, customerId: ID, input: CreateAddressInput) => Promise<Address>;
     updateAddress(ctx: RequestContext, input: UpdateAddressInput) => Promise<Address>;
     deleteAddress(ctx: RequestContext, id: ID) => Promise<boolean>;
@@ -58,9 +58,10 @@ class CustomerService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, filterOnChannel:  = true) => Promise<<a href='/reference/typescript-api/entities/customer#customer'>Customer</a> | undefined>`}   />
 
 Returns the Customer entity associated with the given userId, if one exists.
-Setting `filterOnChannel` to `true` (the default) limits the result to a Customer which is
-assigned to the active Channel and belongs to the pool of its Store (see
-[CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool)), that is, a Customer who may act on the active Channel.
+Setting `filterOnChannel` to `true` (the default) limits the result to a Customer who may act
+in the active Store: one of the Store's pool (see [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool)) which is linked to the
+Store (see [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore)). A global context serves the whole pool, so there any
+Customer of the pool is found.
 ### findAddressesByCustomerId
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/address#address'>Address</a>[]>`}   />
@@ -178,9 +179,12 @@ Given a valid email update token published in a [IdentifierChangeRequestEvent](/
 will update the Customer & User email address.
 ### createOrUpdate
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: Partial<CreateCustomerInput> &#38; { emailAddress: string }, errorOnExistingUser: boolean = false) => Promise<<a href='/reference/typescript-api/entities/customer#customer'>Customer</a> | EmailAddressConflictError>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: Partial<CreateCustomerInput> &#38; { emailAddress: string }, errorOnExistingUser: boolean = false, options: { linkToStore?: boolean } = {}) => Promise<<a href='/reference/typescript-api/entities/customer#customer'>Customer</a> | EmailAddressConflictError>`}   />
 
 For guest checkouts, we assume that a matching email address is the same customer.
+
+The Customer is linked to the active Store, unless `options.linkToStore` is `false`. Without
+the link, the Store-scoped custom fields of the input are not written.
 ### createAddress
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: CreateAddressInput) => Promise<<a href='/reference/typescript-api/entities/address#address'>Address</a>>`}   />
@@ -200,7 +204,9 @@ Creates a new [Address](/reference/typescript-api/entities/address#address) for 
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
-
+Deletes the Customer and its User. In a Store context, without the `UpdatePoolCustomers`
+permission, a Customer who is also linked to other Stores of the pool is only unlinked from
+the active Store. The result is then `DELETED` with a message which says so.
 ### createAddressesForNewCustomer
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => `}   />

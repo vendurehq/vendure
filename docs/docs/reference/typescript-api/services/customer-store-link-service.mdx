@@ -1,0 +1,95 @@
+---
+title: "CustomerStoreLinkService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/customer-store-link/customer-store-link.service.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+Links Customers to the Stores of their pool. See [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
+
+```ts title="Signature"
+class CustomerStoreLinkService implements OnApplicationBootstrap {
+    constructor(configService: ConfigService, connection: TransactionalConnection, storeLinkService: StoreLinkService, eventBus: EventBus)
+    onApplicationBootstrap() => ;
+    isLinked(ctx: RequestContext, customerId: ID, storeId: ID) => Promise<boolean>;
+    linkToStore(ctx: RequestContext, customerId: ID, storeId: ID | undefined = ctx.store?.id) => ;
+    unlinkFromStore(ctx: RequestContext, customerId: ID, storeId: ID) => ;
+    isServedByActiveStore(ctx: RequestContext, customerId: ID) => Promise<boolean>;
+    mayChangePoolCustomer(ctx: RequestContext, customerId: ID) => Promise<boolean>;
+    assertMayChangePoolCustomer(ctx: RequestContext, customerId: ID) => Promise<void>;
+    tryLinkToActiveStore(ctx: RequestContext) => Promise<void>;
+    tryLinkCustomer(ctx: RequestContext, customer: Customer) => Promise<void>;
+}
+```
+* Implements: OnApplicationBootstrap
+
+
+
+<div className="members-wrapper">
+
+### onApplicationBootstrap
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### isLinked
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />
+
+Whether the Customer is linked to the Store.
+### linkToStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = ctx.store?.id) => `}   />
+
+Links the Customer to the Store, by default the Store of the context. It does nothing when the
+Customer is linked already, or when the context has no Store, as a global context in an
+installation with several Stores.
+
+The caller makes sure that the Store is in the Customer's pool.
+### unlinkFromStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
+
+Removes the link of the Customer to the Store. The Customer loses the `Authenticated`
+permission there, and the Store's administrators no longer see it unless they may read the
+whole pool.
+### isServedByActiveStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />
+
+Whether the active Store serves the Customer: it is linked to the Store, or the context is
+global, which serves the whole pool.
+### mayChangePoolCustomer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />
+
+Whether the context may change or delete the Customer. A Customer's profile, addresses and
+login are shared by every Store of its pool. So an administrator in a Store context may change
+a Customer who is also linked to another Store only with the `UpdatePoolCustomers`
+permission. A global context, and the Shop API, where Customers change their own account,
+may.
+### assertMayChangePoolCustomer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+
+Throws a `ForbiddenError` unless `CustomerStoreLinkService.mayChangePoolCustomer`.
+### tryLinkToActiveStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<void>`}   />
+
+Links the Customer of the active User to the active Store when it signs in, or makes an
+authenticated request, there, unless the [CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy) declines. Called
+by the AuthGuard when a session's active Channel changes.
+
+A global context serves the whole pool, so it links nothing. `disableAuth` links without
+asking the strategy.
+### tryLinkCustomer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => Promise<void>`}   />
+
+Links the Customer to the active Store, unless the [CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy)declines. Used when a Customer signs in, and when a registered account is verified.
+
+A global context serves the whole pool, so it links nothing. `disableAuth` links without
+asking the strategy.
+
+
+</div>

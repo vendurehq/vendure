@@ -1,0 +1,76 @@
+---
+title: "Store Links"
+generated: true
+---
+## VisibleInStoreOptions
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-link/store-link-visibility.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
+
+Options for [restrictToVisibleInStore](/reference/typescript-api/data-access/store-links#restricttovisibleinstore).
+
+```ts title="Signature"
+interface VisibleInStoreOptions {
+    linkEntity: Type<StoreLink>;
+    readPoolPermission: Permission;
+}
+```
+
+<div className="members-wrapper">
+
+### linkEntity
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/store-link#storelink'>StoreLink</a>>`}   />
+
+The [StoreLink](/reference/typescript-api/entities/store-link#storelink) subclass which links the roots to Stores.
+### readPoolPermission
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>`}   />
+
+The permission which, held in the Store, shows every root of the Store's pool.
+
+
+</div>
+## restrictToVisibleInStore
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-link/store-link-visibility.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
+
+Limits a query of a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) root entity with Store links, whose alias is given, to
+the roots which the context may see:
+
+- only the context's pool, or every pool in a global context outside the Shop API;
+- in a Store context of the Admin API, only the roots linked to the Store, unless the
+  administrator has `readPoolPermission` there.
+
+A record which hangs off a root has no scope of its own: join its root and pass the root's alias.
+
+*Example*
+
+```ts
+const qb = this.connection.getRepository(ctx, BuyerAccount).createQueryBuilder('account');
+restrictToVisibleInStore(ctx, qb, 'account', {
+    linkEntity: BuyerAccountStore,
+    readPoolPermission: readPoolBuyerAccounts.Permission,
+});
+```
+
+```ts title="Signature"
+function restrictToVisibleInStore<T extends ObjectLiteral>(ctx: RequestContext, qb: SelectQueryBuilder<T>, rootAlias: string, options: VisibleInStoreOptions): SelectQueryBuilder<T>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### qb
+
+<MemberInfo kind="parameter" type={`SelectQueryBuilder<T>`} />
+
+### rootAlias
+
+<MemberInfo kind="parameter" type={`string`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/store-links#visibleinstoreoptions'>VisibleInStoreOptions</a>`} />
+

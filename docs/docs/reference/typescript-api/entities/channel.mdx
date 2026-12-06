@@ -101,11 +101,6 @@ class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     shippingMethods: ShippingMethod[];
-    @ManyToMany(type => Customer, customer => customer.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    customers: Customer[];
     @ManyToMany(type => StockLocation, stockLocation => stockLocation.channels, {
         onDelete: 'CASCADE',
         onUpdate: 'NO ACTION',
@@ -258,11 +253,6 @@ Zone's zone rate is the included rate.
 ### shippingMethods
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>[]`}   />
-
-
-### customers
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>[]`}   />
 
 
 ### stockLocations

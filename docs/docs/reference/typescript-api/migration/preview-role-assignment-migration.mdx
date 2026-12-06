@@ -120,8 +120,8 @@ regardless of membership. In v4, Customers hold `Authenticated` on their member
 Channels only. A User who keeps access to the Channel through another Role, or as a
 SuperAdmin, is not counted.
 
-The loss is permanent only where the configured [CustomerChannelAssignmentStrategy](/reference/typescript-api/auth/customer-channel-assignment-strategy#customerchannelassignmentstrategy)declines to assign the Customer. With the default strategy a signed-in Customer becomes
-a member of the Channel on their next request there.
+The loss is permanent only where the configured [CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy)declines to link the Customer to the Channel's Store. With the default strategy a signed-in
+Customer is linked to the Store on their next request there.
 ### customerRoleDroppedPermissions
 
 <MemberInfo kind="property" type={`string[]`}   />
