@@ -96,13 +96,26 @@ The preview lists the Users this applies to. To keep only some of them in the de
 
 It also creates the `RoleEditor` Role, without granting it to anyone, and adds the new Role permissions to the SuperAdmin Role. It leaves the v3 tables `user_roles_role` and `role_channels_channel` in place, so v3 servers keep working until the last one is replaced. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) then drops them and deletes the Customer role. The backup taken before the migration is the way back to v3, and holds the v3 grants should you need them later.
 
+### API keys
+
+In v3 a key worked only in the Channels it belonged to (the `api_key_channels_channel` table). In v4 a key belongs to no Channel, and its reach is exactly the role assignments of its User. `migrateRoleAssignmentData` copies the roles of the key's User to every Channel the role was assigned to, and by default turns the grants on the default Channel into global assignments. Left as that, an upgraded key would work in more Stores than before.
+
+[`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) removes that widening. For every key User it deletes the Store assignments outside the Stores of the key's Channels, and replaces a global assignment with Store assignments for those Stores, limited to the Channels the role was assigned to while the `role_channels_channel` table is still there. It logs each key it narrowed and returns the list.
+
+The order matters. Call it after `migrateRoleAssignmentData`, and **before** the statements which drop the `api_key_channels_channel` table. The generated migration drops the table among its first statements: move those statements below the call. The helper throws if the table is already gone while key Users hold role assignments.
+
 ### Calling the helpers
 
 Call both helpers in your v4 migration after the generated statements that create the `role_assignment` table, and after `migrateChannelsToStores`, which writes the Stores the assignments refer to. `migrateRoleAssignmentData` throws an error naming the Channels that have no Store yet. For a rolling deployment, call `removeLegacyRoleData` from a later migration instead. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) for the whole migration.
 
 ```ts
 import { MigrationInterface, QueryRunner } from 'typeorm';
-import { migrateChannelsToStores, migrateRoleAssignmentData, removeLegacyRoleData } from '@vendure/core';
+import {
+    migrateChannelsToStores,
+    migrateRoleAssignmentData,
+    narrowApiKeyRoleAssignments,
+    removeLegacyRoleData,
+} from '@vendure/core';
 
 export class V4Upgrade1234567890 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -114,6 +127,8 @@ export class V4Upgrade1234567890 implements MigrationInterface {
         await migrateChannelsToStores(queryRunner);
         // --- Populate the new table with existing data and verify it ---
         await migrateRoleAssignmentData(queryRunner);
+        // --- Narrow API keys to the Channels they belonged to, before the table which records them is dropped ---
+        await narrowApiKeyRoleAssignments(queryRunner);
         // --- Drop the v3 tables once no v3 server or worker is running ---
         await removeLegacyRoleData(queryRunner);
     }

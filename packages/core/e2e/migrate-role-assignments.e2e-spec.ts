@@ -757,6 +757,27 @@ async function createLegacyTables(
         });
     await queryRunner.createTable(joinTable('user_roles_role', 'user', 'role'));
     await queryRunner.createTable(joinTable('role_channels_channel', 'role', 'channel'));
+    // The Channels of the API keys, which v3 kept in a join table of its own and the schema sync
+    // leaves in place. The Channels of a key were those of its grants.
+    if (!(await queryRunner.hasTable('api_key_channels_channel'))) {
+        await queryRunner.createTable(
+            new Table({
+                name: 'api_key_channels_channel',
+                columns: [
+                    { name: 'apiKeyId', type: idType, isPrimary: true },
+                    { name: 'channelId', type: idType, isPrimary: true },
+                ],
+            }),
+        );
+    }
+    await queryRunner.query(`DELETE FROM ${esc('api_key_channels_channel')}`);
+    await queryRunner.query(
+        `INSERT INTO ${esc('api_key_channels_channel')} (${esc('apiKeyId')}, ${esc('channelId')})
+         SELECT DISTINCT ak.${esc('id')}, ra.${esc('storeId')}
+         FROM ${esc('api_key')} ak
+         INNER JOIN ${esc('role_assignment')} ra ON ra.${esc('userId')} = ak.${esc('userId')}
+         WHERE ra.${esc('storeId')} IS NOT NULL`,
+    );
     // The Channel memberships of Customers, which the preview reads. A v4 schema links Customers
     // to Stores instead, and the Store of a Channel has the Channel's id
     if (!(await queryRunner.hasTable('customer_channels_channel'))) {

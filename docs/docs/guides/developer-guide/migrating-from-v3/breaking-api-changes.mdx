@@ -91,7 +91,7 @@ Vendure v4 stores the prices and totals of every Order, and prices it with an `O
 
 ## API keys belong to no Channel
 
-`ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The migration already turned the per-Channel grants of a key into Store assignments, so a key keeps working where it did, and the schema migration drops the `api_key_channels_channel` table.
+`ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The role migration copies the roles of a key's User to every Channel the role was assigned to, and by default turns the grants on the default Channel into global assignments, which would make a key work in more Stores than it did. Call `narrowApiKeyRoleAssignments` after `migrateRoleAssignmentData` and before the statements that drop the `api_key_channels_channel` table, see [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys). It narrows each key to the Stores of the Channels it belonged to.
 
 - A key can be presented in any Store. It holds only what its assignments give it there.
 - `ApiKeyService.findOneByLookupId()` and the other lookups no longer filter by Channel. `RoleAssignmentService.assertValidApiKeyGrants(ctx, pairs)` no longer takes Channel ids.
