@@ -1628,9 +1628,9 @@ export class ProductVariantService {
         ctx: RequestContext,
         input: AssignProductVariantsToChannelInput,
     ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOnChannel(
+        const hasPermission = await this.roleService.userHasPermissionOn(
             ctx,
-            input.channelId,
+            { storeId: input.channelId },
             Permission.UpdateCatalog,
         );
         if (!hasPermission) {
@@ -1938,9 +1938,9 @@ export class ProductVariantService {
         ctx: RequestContext,
         input: RemoveProductVariantsFromChannelInput,
     ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOnChannel(
+        const hasPermission = await this.roleService.userHasPermissionOn(
             ctx,
-            input.channelId,
+            { storeId: input.channelId },
             Permission.UpdateCatalog,
         );
         if (!hasPermission) {

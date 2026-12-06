@@ -299,51 +299,6 @@ export class RoleService {
 
     /**
      * @description
-     * Returns true if the User has the specified permission on that Channel, that is, in the
-     * Store which mirrors it.
-     *
-     * @deprecated Use {@link RoleService.userHasPermissionOn} with `{ storeId }`.
-     */
-    async userHasPermissionOnChannel(
-        ctx: RequestContext,
-        channelId: ID,
-        permission: Permission,
-    ): Promise<boolean> {
-        return this.userHasPermissionOn(ctx, { storeId: channelId }, permission);
-    }
-
-    /**
-     * @description
-     * Returns true if the User has any of the specified permissions on that Channel, that is, in
-     * the Store which mirrors it.
-     *
-     * @deprecated Use {@link RoleService.userHasAnyPermissionsOn} with `{ storeId }`.
-     */
-    async userHasAnyPermissionsOnChannel(
-        ctx: RequestContext,
-        channelId: ID,
-        permissions: Permission[],
-    ): Promise<boolean> {
-        return this.userHasAnyPermissionsOn(ctx, { storeId: channelId }, permissions);
-    }
-
-    /**
-     * @description
-     * Returns true if the User has all the specified permissions on that Channel, that is, in the
-     * Store which mirrors it.
-     *
-     * @deprecated Use {@link RoleService.userHasAllPermissionsOn} with `{ storeId }`.
-     */
-    async userHasAllPermissionsOnChannel(
-        ctx: RequestContext,
-        channelId: ID,
-        permissions: Permission[],
-    ): Promise<boolean> {
-        return this.userHasAllPermissionsOn(ctx, { storeId: channelId }, permissions);
-    }
-
-    /**
-     * @description
      * Whether the Role is a global Role, owned neither by a Store nor by a Seller, and so
      * assignable at every scope. See {@link Role}.
      *

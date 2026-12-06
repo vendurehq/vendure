@@ -148,8 +148,21 @@ const QUERY_BUILDER_JOIN = /^(left|inner)Join(AndSelect)?$/;
 const TAX_ZONE_CACHE_KEY = /^CacheKey\.ActiveTaxZone(_PPA)?$/;
 const TAX_STRATEGY_METHODS = new Set(['determineTaxZone', 'resolveTaxCountryCode', 'findIncludedTaxRate']);
 const IDENTITY_SCOPE_METHODS = new Set(['isCustomerInChannelScope', 'getScopeForChannel']);
-const ROLE_SCOPE =
-    /roleAssignment|replaceRolesOnChannel|userHasPermissionOnChannel|userHasAllPermissions|assignRole|createRoleEntity|createAssignments/i;
+const ROLE_SCOPE = new RegExp(
+    [
+        'roleAssignment',
+        'replaceRolesOnChannel',
+        'userHas(?:Any|All)?PermissionsOnChannel',
+        'userHasPermissionOnChannel',
+        'userHasAllPermissions',
+        'assignRole',
+        'createRoleEntity',
+        'createAssignments',
+    ].join('|'),
+    'i',
+);
+/** The v3 permission checks which take a Channel id: v4 takes `{ storeId }`, the same id. */
+const CHANNEL_PERMISSION_CHECKS = /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
 const CONFIG_LANGUAGE_DEFAULT = /configService\.defaultLanguageCode|DEFAULT_LANGUAGE_CODE/;
 const GLOBAL_CHECK = /\bisGlobal\b|DEFAULT_CHANNEL_CODE/;
 
@@ -214,6 +227,10 @@ interface ReadContext {
  */
 export function decideChannelRead(access: PropertyAccessExpression): ChannelReadDecision {
     const read = describeRead(access);
+    const permissionCheck = decidePermissionCheck(read, access);
+    if (permissionCheck) {
+        return permissionCheck;
+    }
     if (access.getName() === 'channelId') {
         return decideChannelId(read, access.getNameNode());
     }
@@ -301,6 +318,46 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
         return flag('unknown', `ctx.channel.${field}: a seller is no longer reached through the channel`);
     }
     return flag('unknown', `ctx.channel.${field} has no mapped home in Store, Market or SalesChannel`);
+}
+
+/**
+ * `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` and its Any and All variants
+ * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`: the Store of a Channel has the
+ * Channel's id, so the mapping is one to one. Undefined when the read is not the second argument
+ * of such a call, so the other rules apply.
+ */
+function decidePermissionCheck(
+    read: ReadContext,
+    access: PropertyAccessExpression,
+): ChannelReadDecision | undefined {
+    const callee = read.callee;
+    const call = read.use.getParent();
+    if (!callee || !Node.isPropertyAccessExpression(callee) || !call || !Node.isCallExpression(call)) {
+        return undefined;
+    }
+    const method = callee.getName();
+    if (!CHANNEL_PERMISSION_CHECKS.test(method) || call.getArguments()[1] !== read.use) {
+        return undefined;
+    }
+    const base = access.getExpression();
+    const isChannelId = access.getName() === 'channelId' && read.use === access;
+    const isChannelDotId =
+        access.getName() === 'channel' &&
+        read.use === read.fieldAccess &&
+        read.fieldAccess.getName() === 'id';
+    const baseText = isChannelDotId ? access.getExpression().getText() : base.getText();
+    if ((!isChannelId && !isChannelDotId) || (isChannelDotId && read.fieldAccess?.hasQuestionDotToken())) {
+        return undefined;
+    }
+    return {
+        action: 'rewrite',
+        intent: 'store',
+        edits: [
+            rename(callee.getNameNode(), method.replace(/Channel$/, '')),
+            { start: read.use.getStart(), end: read.use.getEnd(), text: `{ storeId: ${baseText}.storeId }` },
+        ],
+        reason: 'the permission check takes the Store, which has the id of the Channel',
+    };
 }
 
 function decideWholeChannel(read: ReadContext, access: PropertyAccessExpression): ChannelReadDecision {
