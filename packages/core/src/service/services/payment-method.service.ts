@@ -337,10 +337,11 @@ export class PaymentMethodService {
         ctx: RequestContext,
         input: AssignPaymentMethodsToChannelInput,
     ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdatePaymentMethod,
-            Permission.UpdateSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdatePaymentMethod, Permission.UpdateSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -372,10 +373,11 @@ export class PaymentMethodService {
         ctx: RequestContext,
         input: RemovePaymentMethodsFromChannelInput,
     ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeletePaymentMethod,
-            Permission.DeleteSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeletePaymentMethod, Permission.DeleteSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

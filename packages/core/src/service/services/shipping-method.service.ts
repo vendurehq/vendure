@@ -300,10 +300,11 @@ export class ShippingMethodService {
         ctx: RequestContext,
         input: AssignShippingMethodsToChannelInput,
     ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateShippingMethod,
-            Permission.UpdateSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateShippingMethod, Permission.UpdateSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -333,10 +334,11 @@ export class ShippingMethodService {
         ctx: RequestContext,
         input: RemoveShippingMethodsFromChannelInput,
     ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteShippingMethod,
-            Permission.DeleteSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteShippingMethod, Permission.DeleteSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
