@@ -1,14 +1,20 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext, RequestContextScope } from '../../../api/common/request-context';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { DefaultMarketResolutionStrategy } from '../../../config/market/default-market-resolution-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    CachedSessionUser,
+} from '../../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
@@ -98,6 +104,18 @@ function createService(
             const ofStore = String(salesChannel?.storeId) === '2' ? secondChannel : channel;
             return Promise.resolve(salesChannel && { channel: ofStore, salesChannel });
         }),
+        getChannelOfStore: vi.fn((_ctx: unknown, storeId: unknown) =>
+            Promise.resolve(
+                String(storeId) === '2' ? secondChannel : String(storeId) === '1' ? channel : undefined,
+            ),
+        ),
+        getSellerOfContext: vi.fn((_ctx: unknown, sellerId: unknown) =>
+            Promise.resolve(
+                ['7', '8'].includes(String(sellerId))
+                    ? new Seller({ id: String(sellerId), name: `Seller ${String(sellerId)}` })
+                    : undefined,
+            ),
+        ),
     };
     const configService = {
         defaultLanguageCode: LanguageCode.fr,
@@ -105,6 +123,8 @@ function createService(
             salesChannelTokenKey: 'vsc',
             channelTokenKey: 'vt',
             marketCodeKey: 'vm',
+            storeHeaderKey: 'vs',
+            sellerHeaderKey: 'vsl',
             marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
         },
     };
@@ -918,6 +938,290 @@ describe('RequestContextService', () => {
                 expect(ctx.storeId).toBe('2');
                 expect(channelService.getStoreCount).not.toHaveBeenCalled();
             });
+        });
+    });
+
+    describe('Admin API Store and Seller headers', () => {
+        const adminInfo = {
+            schema: { getQueryType: () => ({ getFields: () => ({ administrators: {} }) }) },
+        } as any;
+        const request = (headers: Record<string, string> = {}) => ({ query: {}, headers }) as any;
+
+        function session(user: Partial<CachedSessionUser>): CachedSession {
+            return {
+                id: 's1',
+                token: 't1',
+                expires: new Date(Date.now() + 60_000),
+                cacheExpiry: 60_000,
+                user: {
+                    id: 'u1',
+                    identifier: 'admin',
+                    verified: true,
+                    shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                    globalPermissions: [],
+                    storePermissions: [],
+                    sellerPermissions: [],
+                    ...user,
+                },
+            };
+        }
+        const globalAdmin = () => session({ globalPermissions: [Permission.Authenticated] });
+        const storeAdmin = () =>
+            session({ storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }] });
+        const sellerAdmin = (...sellerIds: string[]) =>
+            session({
+                sellerPermissions: sellerIds.map(sellerId => ({
+                    sellerId,
+                    permissions: [Permission.ReadCatalog],
+                })),
+            });
+
+        it('gives a global admin without a header a global context, with no extra lookup', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
+            vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+            const ctx = await service.fromRequest(request(), adminInfo, [], globalAdmin());
+            expect(ctx.isGlobal).toBe(true);
+            expect(ctx.isSellerContext).toBe(false);
+            expect(channelService.getChannelOfStore).not.toHaveBeenCalled();
+            expect(channelService.getSellerOfContext).not.toHaveBeenCalled();
+            vi.restoreAllMocks();
+        });
+
+        it('gives a global admin the Store which the header names', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], globalAdmin());
+            expect(ctx.storeId).toBe('2');
+            expect(ctx.channelId).toBe('2');
+            expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('gives a Store admin a Store it covers, and refuses one it does not', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(
+                request({ vs: '2' }),
+                adminInfo,
+                [Permission.ReadOrder],
+                storeAdmin(),
+            );
+            expect(ctx.storeId).toBe('2');
+            await expect(
+                service.fromRequest(request({ vs: '1' }), adminInfo, [], storeAdmin()),
+            ).rejects.toThrow('error.forbidden');
+        });
+
+        it('refuses a Store which does not exist for a global admin', async () => {
+            const { service } = createService(fullMirror(), 2);
+            await expect(
+                service.fromRequest(request({ vs: '99' }), adminInfo, [], globalAdmin()),
+            ).rejects.toThrow('error.entity-with-id-not-found');
+        });
+
+        it('ignores the headers of a request without an active user', async () => {
+            const { service, channelService } = createService(fullMirror(), 1);
+            const ctx = await service.fromRequest(request({ vs: '2', vsl: '7' }), adminInfo);
+            expect(ctx.storeId).toBe('1');
+            expect(ctx.isSellerContext).toBe(false);
+            expect(channelService.getChannelOfStore).not.toHaveBeenCalled();
+        });
+
+        it('ignores the headers on the Shop API', async () => {
+            const shopInfo = { schema: { getQueryType: () => ({ getFields: () => ({}) }) } } as any;
+            const { service } = createService(fullMirror(), 1);
+            const ctx = await service.fromRequest(request({ vs: '2' }), shopInfo, [], storeAdmin());
+            expect(ctx.storeId).toBe('1');
+        });
+
+        it('reads the deprecated Channel token when no Store header is sent', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], storeAdmin());
+            expect(ctx.storeId).toBe('2');
+        });
+
+        it('rejects a SalesChannel token of another Store with the Store header', async () => {
+            const app = new SalesChannel({ id: '9', storeId: '1', code: 'app', token: 'app-token' });
+            const { service } = createService(fullMirror(), 2, undefined, undefined, [], [app]);
+            await expect(
+                service.fromRequest(request({ vs: '2', vsc: 'app-token' }), adminInfo, [], globalAdmin()),
+            ).rejects.toThrow('error.sales-channel-not-in-store');
+            const ctx = await service.fromRequest(
+                request({ vs: '1', vsc: 'app-token', vt: 'token-2' }),
+                adminInfo,
+                [],
+                globalAdmin(),
+            );
+            // The deprecated Channel token is not read with the Store header
+            expect(ctx.storeId).toBe('1');
+            expect(ctx.salesChannelId).toBe('9');
+        });
+
+        it('gives an admin with one Seller assignment that Seller without a header', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadCatalog],
+                sellerAdmin('7'),
+            );
+            expect(ctx.sellerId).toBe('7');
+            expect(ctx.isGlobal).toBe(false);
+            expect(ctx.store).toBeUndefined();
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.permissionTarget).toEqual({ sellerId: '7' });
+            expect(ctx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
+        });
+
+        it('gives a Seller context no Store without the header, also with a single Store', async () => {
+            const { service } = createService(fullMirror(), 1);
+            const ctx = await service.fromRequest(request(), adminInfo, [], sellerAdmin('7'));
+            expect(ctx.sellerId).toBe('7');
+            expect(ctx.store).toBeUndefined();
+            expect(() => ctx.storeId).toThrow('error.request-context-seller-without-store');
+            expect(ctx.isGlobal).toBe(false);
+            const created = await service.create({
+                apiType: 'admin',
+                seller: new Seller({ id: '7', name: 'Seller 7' }),
+            });
+            expect(created.store).toBeUndefined();
+        });
+
+        it('needs the Seller header for an admin with several Seller assignments', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const without = await service.fromRequest(request(), adminInfo, [], sellerAdmin('7', '8'));
+            expect(without.isSellerContext).toBe(false);
+            const ctx = await service.fromRequest(
+                request({ vsl: '8' }),
+                adminInfo,
+                [],
+                sellerAdmin('7', '8'),
+            );
+            expect(ctx.sellerId).toBe('8');
+            await expect(
+                service.fromRequest(request({ vsl: '9' }), adminInfo, [], sellerAdmin('7', '8')),
+            ).rejects.toThrow('error.forbidden');
+        });
+
+        it('gives a global admin the Seller which the header names', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(
+                request({ vsl: '7', vs: '2' }),
+                adminInfo,
+                [],
+                globalAdmin(),
+            );
+            expect(ctx.sellerId).toBe('7');
+            expect(ctx.storeId).toBe('2');
+            expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('does not give an admin with a Store assignment a Seller without the header', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const user = session({
+                storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }],
+                sellerPermissions: [{ sellerId: '7', permissions: [Permission.ReadCatalog] }],
+            });
+            const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], user);
+            expect(ctx.isSellerContext).toBe(false);
+            const withSeller = await service.fromRequest(request({ vs: '2', vsl: '7' }), adminInfo, [], user);
+            expect(withSeller.sellerId).toBe('7');
+            expect(withSeller.storeId).toBe('2');
+        });
+
+        it('refuses a Store which a Seller admin does not cover, by header or by token', async () => {
+            const { service } = createService(fullMirror(), 2);
+            await expect(
+                service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7')),
+            ).rejects.toThrow('error.forbidden');
+            await expect(
+                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], sellerAdmin('7')),
+            ).rejects.toThrow('error.forbidden');
+            // The default Channel's token names no Store in a Seller context
+            const ctx = await service.fromRequest(
+                request({ vt: 'token-1' }),
+                adminInfo,
+                [],
+                sellerAdmin('7'),
+            );
+            expect(ctx.store).toBeUndefined();
+        });
+
+        it('refuses an id which is not one', async () => {
+            const { service, configService } = createService(fullMirror(), 2);
+            (configService as any).entityOptions = {
+                entityIdStrategy: {
+                    decodeId: (id: string) => Number(id),
+                    encodeId: (id: number) => String(id),
+                },
+            };
+            for (const id of ['abc', '1.5', '0', '-2']) {
+                await expect(
+                    service.fromRequest(request({ vs: id }), adminInfo, [], globalAdmin()),
+                ).rejects.toThrow('error.forbidden');
+            }
+        });
+
+        it('refuses an id which is not a UUID with a uuid id strategy', async () => {
+            const { service, configService } = createService(fullMirror(), 2);
+            (configService as any).entityOptions = {
+                entityIdStrategy: {
+                    primaryKeyType: 'uuid',
+                    decodeId: (id: string) => id,
+                    encodeId: (id: string) => id,
+                },
+            };
+            await expect(
+                service.fromRequest(request({ vsl: 'not-a-uuid' }), adminInfo, [], globalAdmin()),
+            ).rejects.toThrow('error.forbidden');
+        });
+
+        it('does not turn a failed lookup into a missing Store or Seller', async () => {
+            const { service, channelService } = createService(fullMirror(), 2);
+            vi.mocked(channelService.getChannelOfStore).mockRejectedValueOnce(new Error('db down'));
+            await expect(
+                service.fromRequest(request({ vs: '2' }), adminInfo, [], globalAdmin()),
+            ).rejects.toThrow('db down');
+            vi.mocked(channelService.getSellerOfContext).mockRejectedValueOnce(new Error('db down'));
+            await expect(
+                service.fromRequest(request({ vsl: '7' }), adminInfo, [], globalAdmin()),
+            ).rejects.toThrow('db down');
+        });
+
+        it('create() with a Seller gives a Seller context without a Store, or with the named one', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const seller = new Seller({ id: '7', name: 'Seller 7' });
+            const ctx = await service.create({ apiType: 'admin', seller, isGlobal: true });
+            expect(ctx.sellerId).toBe('7');
+            expect(ctx.isGlobal).toBe(false);
+            expect(ctx.store).toBeUndefined();
+            const inStore = await service.create({ apiType: 'admin', seller, channelOrToken: secondChannel });
+            expect(inStore.sellerId).toBe('7');
+            expect(inStore.storeId).toBe('2');
+        });
+
+        it('deserialize() keeps the Seller, with or without a Store', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const seller = new Seller({ id: '7', name: 'Seller 7' });
+            const ctx = await service.create({ apiType: 'admin', seller });
+            const result = await service.deserialize(JSON.parse(JSON.stringify(ctx.serialize())));
+            expect(result.sellerId).toBe('7');
+            expect(result.store).toBeUndefined();
+            const inStore = await service.create({ apiType: 'admin', seller, channelOrToken: secondChannel });
+            const inStoreResult = await service.deserialize(JSON.parse(JSON.stringify(inStore.serialize())));
+            expect(inStoreResult.sellerId).toBe('7');
+            expect(inStoreResult.storeId).toBe('2');
+            expect(inStoreResult.store?.code).toBe('second');
+        });
+
+        it('forChannel() keeps a Seller context without a Store in its own Channel', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const seller = new Seller({ id: '7', name: 'Seller 7' });
+            const ctx = await service.create({ apiType: 'admin', seller });
+            const same = await service.forChannel(ctx, channel);
+            expect(same.store).toBeUndefined();
+            expect(same.sellerId).toBe('7');
+            const other = await service.forChannel(ctx, secondChannel);
+            expect(other.storeId).toBe('2');
+            expect(other.sellerId).toBe('7');
+            expect(other.isGlobal).toBe(false);
         });
     });
 });

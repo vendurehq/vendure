@@ -254,7 +254,7 @@ export class MultivendorService {
     private async createSellerAdministrator(ctx: RequestContext, input: RegisterSellerInput, seller: Seller) {
         const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const shopCode = normalizeString(input.shopName, '-');
-        // TODO(v4-channels P4-3): a Seller-scoped role replaces this legacy seller Channel, which only scopes the Seller admin's Store role.
+        // TODO(v4-channels P6-7): a Seller-scoped role replaces this legacy seller Channel when the plugin moves to Seller and Listing.
         const channel = await this.channelService.create(ctx, {
             code: shopCode,
             sellerId: seller.id,

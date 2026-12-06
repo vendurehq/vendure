@@ -27,7 +27,9 @@ export type StoreLinkVisibility = { kind: 'all' } | { kind: 'linked'; storeId: I
 export type StoreLinkVisibilityScope = 'global' | 'store' | 'seller';
 
 function getVisibilityScope(ctx: RequestContext): StoreLinkVisibilityScope {
-    // TODO(v4-channels P4-3): return 'seller' in a Seller context, so that Seller admins see no buyer records.
+    if (ctx.isSellerContext) {
+        return 'seller';
+    }
     return ctx.isGlobal ? 'global' : 'store';
 }
 

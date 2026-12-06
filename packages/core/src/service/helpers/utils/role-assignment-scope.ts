@@ -98,7 +98,7 @@ export function scopeToOwner(scope: RoleAssignmentScope): {
  * strategy returns. In a request to the default Channel the Role is assigned globally, as
  * `migrateRoleAssignmentData()` migrates the v3 grants on the default Channel by default: in v3 those
  * applied to everything the default Channel saw. In a request to any other Channel it is assigned
- * in that Channel's Store, as in v3. The SuperAdmin Role is always assigned globally, the only scope
+ * in that Channel's Store, as in v3, and in a Seller context for its Seller. The SuperAdmin Role is always assigned globally, the only scope
  * it may be assigned at, as it applied everywhere in v3. A Role owned by a Store can only be
  * assigned in that Store, so in the default Channel it needs the explicit `scope` input.
  *
@@ -112,7 +112,9 @@ export function getDeprecatedInputPair(
     if (ctx.isGlobal || idsAreEqual(roleId, superAdminRoleId)) {
         return { roleId, scope: { ...GLOBAL_SCOPE } };
     }
-    // TODO(v4-channels P4-3): a Seller context assigns for its Seller.
+    if (ctx.isSellerContext) {
+        return { roleId, scope: { storeId: null, sellerId: ctx.sellerId } };
+    }
     return { roleId, scope: { storeId: ctx.storeId, sellerId: null } };
 }
 
