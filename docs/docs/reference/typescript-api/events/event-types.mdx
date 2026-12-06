@@ -407,6 +407,28 @@ class CustomerGroupEvent extends VendureEntityEvent<CustomerGroup, CustomerGroup
 
 
 </div>
+## CustomerPoolEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-pool-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) is added, updated or deleted.
+
+It is not fired for the default pool which Vendure creates itself.
+
+```ts title="Signature"
+class CustomerPoolEvent extends VendureEntityEvent<CustomerPool, CustomerPoolInputTypes> {
+    constructor(ctx: RequestContext, entity: CustomerPool, type: 'created' | 'updated' | 'deleted', input?: CustomerPoolInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`CustomerPool`](/reference/typescript-api/entities/customer-pool#customerpool)`, CustomerPoolInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## FacetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/facet-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />

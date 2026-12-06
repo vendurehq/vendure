@@ -654,6 +654,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createcustomerpool"></a>
+
+## createCustomerPool
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createCustomerPool"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    CreateCustomerPoolInput: '/reference/graphql-api/admin/input-types#createcustomerpoolinput',
+  }}
+>
+{`"""Create a new CustomerPool. Only available in a global context. Since 4.0.0"""
+type Mutation {
+  createCustomerPool(input: CreateCustomerPoolInput!): CustomerPool!
+}`}
+</GraphQLDoc>
+
 <a name="createdraftorder"></a>
 
 ## createDraftOrder
@@ -1342,6 +1360,24 @@ type Mutation {
 >
 {`type Mutation {
   deleteCustomerNote(id: ID!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
+<a name="deletecustomerpool"></a>
+
+## deleteCustomerPool
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deleteCustomerPool"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Delete a CustomerPool which no Store uses. Only available in a global context. Since 4.0.0"""
+type Mutation {
+  deleteCustomerPool(id: ID!): DeletionResponse!
 }`}
 </GraphQLDoc>
 
@@ -3128,6 +3164,24 @@ type Mutation {
 >
 {`type Mutation {
   updateCustomerNote(input: UpdateCustomerNoteInput!): HistoryEntry!
+}`}
+</GraphQLDoc>
+
+<a name="updatecustomerpool"></a>
+
+## updateCustomerPool
+
+<GraphQLDoc
+  type="mutation"
+  typeName="updateCustomerPool"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    UpdateCustomerPoolInput: '/reference/graphql-api/admin/input-types#updatecustomerpoolinput',
+  }}
+>
+{`"""Update an existing CustomerPool. Only available in a global context. Since 4.0.0"""
+type Mutation {
+  updateCustomerPool(input: UpdateCustomerPoolInput!): CustomerPool!
 }`}
 </GraphQLDoc>
 

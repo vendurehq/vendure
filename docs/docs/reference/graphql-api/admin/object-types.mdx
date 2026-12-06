@@ -1343,10 +1343,10 @@ type CustomFields {
     CustomerGroup: '/reference/graphql-api/admin/object-types#customergroup',
     HistoryEntryList: '/reference/graphql-api/admin/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/admin/input-types#historyentrylistoptions',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
     Address: '/reference/graphql-api/admin/object-types#address',
     OrderList: '/reference/graphql-api/admin/object-types#orderlist',
     OrderListOptions: '/reference/graphql-api/admin/input-types#orderlistoptions',
@@ -1357,10 +1357,8 @@ type CustomFields {
 {`type Customer {
   groups: [CustomerGroup!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
-  """The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0"""
-  identityScope: String!
-  """The Channels in this Customer's identity scope, that is, the storefronts this Customer belongs to. Only Channels the active administrator has permissions on are listed. Since 4.0.0"""
-  identityScopeChannels: [Channel!]!
+  """The CustomerPool this Customer belongs to. An email address identifies one Customer per pool. Since 4.0.0"""
+  pool: CustomerPool!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1384,6 +1382,7 @@ type CustomFields {
   type="type"
   typeName="CustomerGroup"
   typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -1393,6 +1392,8 @@ type CustomFields {
   }}
 >
 {`type CustomerGroup {
+  """The CustomerPool of the group. Only Customers of this pool can be added to it. Since 4.0.0"""
+  pool: CustomerPool!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1434,6 +1435,46 @@ type CustomFields {
 >
 {`type CustomerList {
   items: [Customer!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="customerpool"></a>
+
+## CustomerPool
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerPool"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""The customer accounts which one or more Stores share. Since 4.0.0"""
+type CustomerPool {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  code: String!
+}`}
+</GraphQLDoc>
+
+<a name="customerpoollist"></a>
+
+## CustomerPoolList
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerPoolList"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type CustomerPoolList {
+  items: [CustomerPool!]!
   totalItems: Int!
 }`}
 </GraphQLDoc>
@@ -5447,7 +5488,6 @@ type SellerTranslation {
     String: '/reference/graphql-api/admin/object-types#string',
     PermissionDefinition: '/reference/graphql-api/admin/object-types#permissiondefinition',
     Int: '/reference/graphql-api/admin/object-types#int',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     CustomFields: '/reference/graphql-api/admin/object-types#customfields',
     EntityCustomFields: '/reference/graphql-api/admin/object-types#entitycustomfields',
   }}
@@ -5457,8 +5497,8 @@ type SellerTranslation {
   permittedAssetTypes: [String!]!
   permissions: [PermissionDefinition!]!
   moneyStrategyPrecision: Int!
-  """Whether every Channel shares one customer base, as with the default GlobalIdentityScopeStrategy. Since 4.0.0"""
-  customerIdentityIsGlobal: Boolean!
+  """The number of CustomerPools. With one pool, every Store shares one customer base. Since 4.0.0"""
+  customerPoolCount: Int!
   """
   This field is deprecated in v2.2 in favor of the entityCustomFields field,
   which allows custom fields to be defined on user-supplies entities.

@@ -1,0 +1,86 @@
+---
+title: "Pool Scope"
+generated: true
+---
+## getActivePoolId
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
+
+The id of the [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) whose accounts the given context acts on: the pool of its
+Store. Every lookup of a Customer or a customer User by email address, every login, and every
+new Customer uses this pool.
+
+The pool of a context built by the `RequestContextService` is loaded with its Store. A context
+built another way, for example from a Channel alone, may have a Store without its pool, which is
+then read from the database. A context without a Store, such as a global context in an
+installation with several Stores or `RequestContext.empty()`, uses the only pool when there is
+exactly one, and throws otherwise.
+
+Code which saves a Customer, or another [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) entity, without the CustomerService
+sets its pool with this:
+
+*Example*
+
+```ts
+const customer = new Customer({ ...input, poolId: await getActivePoolId(ctx, this.connection) });
+```
+
+```ts title="Signature"
+function getActivePoolId(ctx: RequestContext, connection: TransactionalConnection): Promise<ID>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### connection
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/transactional-connection#transactionalconnection'>TransactionalConnection</a>`} />
+
+## getReadPoolId
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
+
+The pool whose pool-scoped entities a read in the given context sees, or `undefined` for every
+pool. A global context outside the Shop API reads every pool: a global administrator, or a job
+working on global data. Any other context reads its own Store's pool, as
+[getActivePoolId](/reference/typescript-api/data-access/pool-scope#getactivepoolid) gives it.
+
+```ts title="Signature"
+function getReadPoolId(ctx: RequestContext, connection: TransactionalConnection): Promise<ID | undefined>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### connection
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/transactional-connection#transactionalconnection'>TransactionalConnection</a>`} />
+
+## isInReadPool
+
+<GenerationInfo sourceFile="packages/core/src/service/helpers/utils/pool-scope.ts" sourceLine="204" packageName="@vendure/core" since="4.0.0" />
+
+Whether the given pool-scoped entity is in the pool which a read in the given context sees (see
+[getReadPoolId](/reference/typescript-api/data-access/pool-scope#getreadpoolid)).
+
+```ts title="Signature"
+function isInReadPool(ctx: RequestContext, connection: TransactionalConnection, entity: { poolId: ID }): Promise<boolean>
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### connection
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/data-access/transactional-connection#transactionalconnection'>TransactionalConnection</a>`} />
+
+### entity
+
+<MemberInfo kind="parameter" type={`{ poolId: <a href='/reference/typescript-api/common/id#id'>ID</a> }`} />
+

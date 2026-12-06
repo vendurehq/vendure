@@ -2,7 +2,7 @@
 title: "CustomerGroupService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/customer-group.service.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/customer-group.service.ts" sourceLine="40" packageName="@vendure/core" />
 
 Contains methods relating to [CustomerGroup](/reference/typescript-api/entities/customer-group#customergroup) entities.
 
@@ -31,7 +31,8 @@ class CustomerGroupService {
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>, relations: RelationPaths<<a href='/reference/typescript-api/entities/customer-group#customergroup'>CustomerGroup</a>> = []) => Promise<<a href='/reference/typescript-api/entities/customer-group#customergroup'>CustomerGroup</a> | undefined>`}   />
 
-
+Returns the CustomerGroup with the given id, if it is in the pool the context reads: the
+pool of the active Store, or any pool in a global context.
 ### getGroupCustomers
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: CustomerListOptions) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>>>`}   />
@@ -41,7 +42,8 @@ Returns a [PaginatedList](/reference/typescript-api/common/paginated-list#pagina
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCustomerGroupInput) => Promise<<a href='/reference/typescript-api/entities/customer-group#customergroup'>CustomerGroup</a>>`}   />
 
-
+Creates a CustomerGroup in the pool of the active Store, or in `input.poolId`, which only a
+global context may set to another pool.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateCustomerGroupInput) => Promise<<a href='/reference/typescript-api/entities/customer-group#customergroup'>CustomerGroup</a>>`}   />

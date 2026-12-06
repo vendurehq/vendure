@@ -312,6 +312,42 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="customerpool"></a>
+
+## customerPool
+
+<GraphQLDoc
+  type="query"
+  typeName="customerPool"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Only available in a global context. Since 4.0.0"""
+type Query {
+  customerPool(id: ID!): CustomerPool
+}`}
+</GraphQLDoc>
+
+<a name="customerpools"></a>
+
+## customerPools
+
+<GraphQLDoc
+  type="query"
+  typeName="customerPools"
+  typeLinks={{
+    CustomerPoolList: '/reference/graphql-api/admin/object-types#customerpoollist',
+    CustomerPoolListOptions: '/reference/graphql-api/admin/input-types#customerpoollistoptions',
+  }}
+>
+{`"""The CustomerPools. Only available in a global context. Since 4.0.0"""
+type Query {
+  customerPools(options: CustomerPoolListOptions): CustomerPoolList!
+}`}
+</GraphQLDoc>
+
 <a name="customers"></a>
 
 ## customers

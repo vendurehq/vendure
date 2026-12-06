@@ -24,7 +24,7 @@ Two cases are special-cased rather than materialized per channel:
 
 ```ts title="Signature"
 class RolePermissionResolver {
-    constructor(connection: TransactionalConnection, configService: ConfigService, identityScopeService: IdentityScopeService)
+    constructor(connection: TransactionalConnection, configService: ConfigService)
     resolvePermissions(userId: ID, ctx?: RequestContext) => Promise<ResolvedUserPermissions>;
     expandGlobalPermissions(resolved: ResolvedUserPermissions, ctx?: RequestContext) => Promise<UserChannelPermissions[]>;
 }

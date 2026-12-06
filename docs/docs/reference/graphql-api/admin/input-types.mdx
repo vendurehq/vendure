@@ -1201,6 +1201,8 @@ input CreateApiKeyInput {
   """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
   taxCountryCode: String
   sellerId: ID
+  """The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0"""
+  customerPoolId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1292,6 +1294,8 @@ input CreateApiKeyInput {
 {`input CreateCustomerGroupInput {
   name: String!
   customerIds: [ID!]
+  """The CustomerPool of the group. Defaults to the pool of the active Store. Only a global context may name another pool. Since 4.0.0"""
+  poolId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1315,6 +1319,22 @@ input CreateApiKeyInput {
   phoneNumber: String
   emailAddress: String!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="createcustomerpoolinput"></a>
+
+## CreateCustomerPoolInput
+
+<GraphQLDoc
+  type="input"
+  typeName="CreateCustomerPoolInput"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input CreateCustomerPoolInput {
+  code: String!
 }`}
 </GraphQLDoc>
 
@@ -1967,8 +1987,6 @@ input CreatePriceListEntryInput {
 >
 {`input CustomerFilterParameter {
   postalCode: StringOperators
-  """The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0"""
-  identityScope: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -2081,6 +2099,77 @@ input CreatePriceListEntryInput {
 }`}
 </GraphQLDoc>
 
+<a name="customerpoolfilterparameter"></a>
+
+## CustomerPoolFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerPoolFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    CustomerPoolFilterParameter: '/reference/graphql-api/admin/input-types#customerpoolfilterparameter',
+  }}
+>
+{`input CustomerPoolFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  code: StringOperators
+  _and: [CustomerPoolFilterParameter!]
+  _or: [CustomerPoolFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="customerpoollistoptions"></a>
+
+## CustomerPoolListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerPoolListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    CustomerPoolSortParameter: '/reference/graphql-api/admin/input-types#customerpoolsortparameter',
+    CustomerPoolFilterParameter: '/reference/graphql-api/admin/input-types#customerpoolfilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input CustomerPoolListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: CustomerPoolSortParameter
+  """Allows the results to be filtered"""
+  filter: CustomerPoolFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="customerpoolsortparameter"></a>
+
+## CustomerPoolSortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerPoolSortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input CustomerPoolSortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  code: SortOrder
+}`}
+</GraphQLDoc>
+
 <a name="customersortparameter"></a>
 
 ## CustomerSortParameter
@@ -2093,8 +2182,6 @@ input CreatePriceListEntryInput {
   }}
 >
 {`input CustomerSortParameter {
-  """The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0"""
-  identityScope: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -5639,6 +5726,8 @@ input UpdateAddressInput {
   sellerId: ID
   """Which global Products and Collections the Channel's Store sells. Since 4.0.0"""
   globalCatalog: StoreGlobalCatalog
+  """The CustomerPool of the Channel's Store. It cannot be changed once the Store has Customers or Orders. Only available in a global context. Since 4.0.0"""
+  customerPoolId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -5778,6 +5867,24 @@ input UpdateAddressInput {
 {`input UpdateCustomerNoteInput {
   noteId: ID!
   note: String!
+}`}
+</GraphQLDoc>
+
+<a name="updatecustomerpoolinput"></a>
+
+## UpdateCustomerPoolInput
+
+<GraphQLDoc
+  type="input"
+  typeName="UpdateCustomerPoolInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input UpdateCustomerPoolInput {
+  id: ID!
+  code: String
 }`}
 </GraphQLDoc>
 

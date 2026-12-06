@@ -4,7 +4,7 @@ generated: true
 ---
 ## CustomerChannelAssignmentStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/auth/customer-channel-assignment-strategy.ts" sourceLine="64" packageName="@vendure/core" since="3.7.0" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/customer-channel-assignment-strategy.ts" sourceLine="61" packageName="@vendure/core" since="3.7.0" />
 
 Determines if an authenticated Customer should be automatically assigned to the current Channel.
 Use this to keep customer bases strictly separated in multi-channel or B2B setups.
@@ -30,14 +30,11 @@ registration, checkout account creation, email verification, or when an administ
 a Customer with an email address that already exists (which is how an administrator adds an
 existing Customer to a Channel).
 
-The strategy only decides membership within the Customer's identity scope (see
-[IdentityScopeStrategy](/reference/typescript-api/auth/identity-scope-strategy#identityscopestrategy)). It is never consulted for a Channel outside that scope: the
-Customer never joins such a Channel, and the session is treated as anonymous there, because
-the same email address may belong to a different Customer. With the
-[ChannelIdentityScopeStrategy](/reference/typescript-api/auth/identity-scope-strategy#channelidentityscopestrategy), every scope is a single Channel which the Customer joined
-when they were created, so this strategy is in effect never consulted. Use an identity scope to
-give Channels separate customer bases, and this strategy to limit which Channels of one
-customer base a Customer may use.
+The strategy only decides membership within the Customer's [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool). It is never
+consulted for a Channel whose Store is in another pool: the Customer never joins such a Channel,
+and the session is treated as anonymous there, because the same email address may belong to a
+different Customer. Give Stores separate pools for separate customer bases, and use this
+strategy to limit which Channels of one pool a Customer may use.
 
 *Example*
 
@@ -83,7 +80,7 @@ description).
 Triggered when an authenticated Customer's request targets a different
 Channel than the one currently active on their session. This doesn't run on the default Channel,
 if the Customer is already a member of the Channel, or if the Channel is outside the
-Customer's identity scope.
+Customer's CustomerPool.
 
 
 </div>
