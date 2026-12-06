@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateRoleAssignmentData
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="161" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="165" packageName="@vendure/core" since="4.0.0" />
 
 The first step of the role assignment migration. Populates the `role_assignment` table
 from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
@@ -15,9 +15,9 @@ effective grants are the cross product of the two join tables. Each grant become
 - **A grant on a Channel** becomes a Store assignment, in the Store of that Channel. Every
   Channel has a Store with the same id (see [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores)), so call this
   helper after `migrateChannelsToStores()`. It throws if a Channel has no Store.
-- **A grant on the default Channel** becomes a Store assignment in the default Channel's
-  Store by default. With `defaultChannelAssignments: 'global'` it becomes a global
-  assignment instead (see [DefaultChannelAssignments](/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments)).
+- **A grant on the default Channel** becomes a global assignment by default. With
+  `defaultChannelAssignments: 'store'` it becomes a Store assignment in the default
+  Channel's Store instead (see [DefaultChannelAssignments](/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments)).
 - **A Role carrying the SuperAdmin permission** (the SuperAdmin role) is held globally or
   not at all, so each holder receives exactly one global row, whatever
   `role_channels_channel` records for the role.
@@ -115,14 +115,18 @@ Parameters
 
 ## DefaultChannelAssignments
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
 
 Where [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) puts the v3 grants on the default Channel:
 
-- `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
-  Administrator keeps exactly the Stores they had. This is the default.
 - `'global'`: as global assignments, which hold in every Store, including Stores created
-  later. This widens those Administrators to every other Store.
+  later, and for the operations which apply only globally, such as editing global entities.
+  In v3 the default Channel saw the data of every Channel, so this is the closest match. It
+  widens those Administrators to the Stores their Roles were not granted in. This is the
+  default.
+- `'store'`: in the default Channel's Store, like the grants on any other Channel. Each
+  Administrator keeps exactly the Stores they had, but loses the operations which apply only
+  globally.
 
 [previewRoleAssignmentMigration](/reference/typescript-api/migration/preview-role-assignment-migration#previewroleassignmentmigration) lists the Administrators this applies to.
 
@@ -131,7 +135,7 @@ type DefaultChannelAssignments = 'store' | 'global'
 ```
 ## RoleAssignmentMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
 
 Options of [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
 
@@ -145,7 +149,7 @@ interface RoleAssignmentMigrationOptions {
 
 ### defaultChannelAssignments
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'store'`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'global'`}   />
 
 Where the grants on the default Channel go, see [DefaultChannelAssignments](/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments).
 

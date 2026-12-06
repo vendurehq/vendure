@@ -37,8 +37,8 @@ export interface RoleAssignmentMigrationPreview {
      * Users holding at least one Role other than the Customer role (Administrators and API
      * keys), except the Customers counted in `customersWithRoles`. Their permissions do not
      * change: every grant is copied, which {@link migrateRoleAssignmentData} verifies before
-     * it changes anything. The exception is `defaultChannelAssignments: 'global'`, which widens
-     * the Users listed in `defaultChannelGrants`.
+     * it changes anything. The exception is `defaultChannelAssignments: 'global'` (the default),
+     * which widens the Users listed in `defaultChannelGrants`.
      */
     administrators: {
         userCount: number;
@@ -119,9 +119,9 @@ export interface RoleAssignmentMigrationPreview {
      * @description
      * The grants on the default Channel, other than those of the SuperAdmin and Customer roles,
      * and where `defaultChannelAssignments` puts them. In v3 the default Channel saw the data of
-     * every Channel. With `'store'` (the default) these grants stay in the default Channel's Store.
-     * With `'global'` they become global assignments, which widens their holders to every
-     * other Store, including Stores created later.
+     * every Channel. With `'global'` (the default) they become global assignments, which widens
+     * their holders to every other Store, including Stores created later. With `'store'` these
+     * grants stay in the default Channel's Store.
      */
     defaultChannelGrants: {
         defaultChannelAssignments: DefaultChannelAssignments;
@@ -156,7 +156,7 @@ export interface RoleAssignmentMigrationPreviewOptions {
      * @description
      * The `defaultChannelAssignments` option you will pass to {@link migrateRoleAssignmentData}.
      *
-     * @default 'store'
+     * @default 'global'
      */
     defaultChannelAssignments?: DefaultChannelAssignments;
     /**
@@ -184,7 +184,7 @@ export interface RoleAssignmentMigrationPreviewOptions {
  *
  * const queryRunner = dataSource.createQueryRunner();
  * // Pass the defaultChannelAssignments option you will migrate with
- * const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'store' });
+ * const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'global' });
  * console.log(formatRoleAssignmentMigrationPreview(preview));
  * await queryRunner.release();
  * ```
@@ -198,7 +198,7 @@ export async function previewRoleAssignmentMigration(
     queryRunner: QueryRunner,
     options: RoleAssignmentMigrationPreviewOptions = {},
 ): Promise<RoleAssignmentMigrationPreview> {
-    const defaultChannelAssignments = options.defaultChannelAssignments ?? 'store';
+    const defaultChannelAssignments = options.defaultChannelAssignments ?? 'global';
     const hasLegacyTables =
         (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'user_roles_role'))) &&
         (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'role_channels_channel')));
@@ -612,13 +612,15 @@ export function formatRoleAssignmentMigrationPreview(preview: RoleAssignmentMigr
                       '   it, which become global assignments: from v4 they hold these roles in every',
                       '   Store, including Stores created later. This widens them to every Store their',
                       "   roles were not granted in. To keep them in the default channel's Store only,",
-                      "   migrate with defaultChannelAssignments: 'store' (the default).",
+                      "   migrate with defaultChannelAssignments: 'store'. They then lose the operations",
+                      '   which apply only globally, such as editing global entities.',
                   ]
                 : [
                       "   it, which stay in the default channel's Store: they keep exactly the Stores",
-                      '   they have today. To make them global, so that they hold these roles in every',
-                      '   Store including Stores created later, migrate with defaultChannelAssignments:',
-                      "   'global', or grant the roles globally after migrating.",
+                      '   they have today, but lose the operations which apply only globally, such as',
+                      '   editing global entities. To make them global, so that they hold these roles in',
+                      '   every Store including Stores created later, migrate with',
+                      "   defaultChannelAssignments: 'global' (the default).",
                   ]),
             '',
             ...formatTable(

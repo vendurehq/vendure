@@ -19,7 +19,7 @@ import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } 
 
 const queryRunner = dataSource.createQueryRunner();
 // Pass the defaultChannelAssignments option you will migrate with
-const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'store' });
+const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'global' });
 console.log(formatRoleAssignmentMigrationPreview(preview));
 await queryRunner.release();
 ```
@@ -117,8 +117,8 @@ finishes.
 Users holding at least one Role other than the Customer role (Administrators and API
 keys), except the Customers counted in `customersWithRoles`. Their permissions do not
 change: every grant is copied, which [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) verifies before
-it changes anything. The exception is `defaultChannelAssignments: 'global'`, which widens
-the Users listed in `defaultChannelGrants`.
+it changes anything. The exception is `defaultChannelAssignments: 'global'` (the default),
+which widens the Users listed in `defaultChannelGrants`.
 ### customersWithRoles
 
 <MemberInfo kind="property" type={`{         userCount: number;         /**          * @description          * The number of \`role_assignment\` rows the migration will write for these Customers.          */         assignmentCount: number;         roles: Array<{ roleId: string; roleCode: string; holderCount: number }>;     }`}   />
@@ -172,9 +172,9 @@ Channel becomes owned by that Channel's Store.
 
 The grants on the default Channel, other than those of the SuperAdmin and Customer roles,
 and where `defaultChannelAssignments` puts them. In v3 the default Channel saw the data of
-every Channel. With `'store'` (the default) these grants stay in the default Channel's Store.
-With `'global'` they become global assignments, which widens their holders to every
-other Store, including Stores created later.
+every Channel. With `'global'` (the default) they become global assignments, which widens
+their holders to every other Store, including Stores created later. With `'store'` these
+grants stay in the default Channel's Store.
 ### storeRolesWithGlobalOnlyPermissions
 
 <MemberInfo kind="property" type={`Array<{         roleId: string;         roleCode: string;         channelCode: string;         permissions: string[];     }>`}   />
@@ -203,7 +203,7 @@ interface RoleAssignmentMigrationPreviewOptions {
 
 ### defaultChannelAssignments
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'store'`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'global'`}   />
 
 The `defaultChannelAssignments` option you will pass to [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
 ### customPermissions

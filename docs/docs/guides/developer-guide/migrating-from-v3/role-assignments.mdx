@@ -45,7 +45,7 @@ import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } 
 
 const queryRunner = dataSource.createQueryRunner();
 // Pass the defaultChannelAssignments option you will migrate with, see below
-const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'store' });
+const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'global' });
 console.log(formatRoleAssignmentMigrationPreview(preview));
 await queryRunner.release();
 ```
@@ -57,8 +57,8 @@ With `synchronize: true`, starting Vendure v4 migrates the data straight away. R
 The report has these sections:
 
 - **Migration:** how many Users get rows and how many rows the migration writes, with an estimated run time. The estimate comes from measurements on PostgreSQL. Time the migration on a copy of your production database before you plan the [migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
-- **Administrators and API keys:** no change in access, unless you migrate with `defaultChannelAssignments: 'global'`.
-- **Grants on the default channel:** the Users who hold Roles on the default Channel, and where those grants go. In v3 the default Channel saw the data of every Channel. By default the grants stay in the default Channel's Store, so these Users keep exactly the Stores they had. With `defaultChannelAssignments: 'global'` they become global assignments, which widens these Users to every Store, including Stores created later. See [Grants on the default Channel](#grants-on-the-default-channel).
+- **Administrators and API keys:** every grant is copied. The only change in access is the widening of the Users listed under "Grants on the default channel", which the default option causes.
+- **Grants on the default channel:** the Users who hold Roles on the default Channel, and where those grants go. In v3 the default Channel saw the data of every Channel. By default the grants become global assignments, which widens these Users to every Store, including Stores created later. With `defaultChannelAssignments: 'store'` they stay in the default Channel's Store, so these Users keep exactly the Stores they had, but lose the operations that apply only globally. See [Grants on the default Channel](#grants-on-the-default-channel).
 - **Customers holding other roles:** Customers who are not Administrators but hold a Role besides the Customer role, for example to unlock B2B features. The migration copies those grants like any other. See [Customers holding Roles](#customers-holding-roles).
 - **Shop customers:** per Channel, how many Customers lose access because they are not a member of it, and how many gain access because they are a member of a Channel the Customer role did not cover. See [Storefront changes](#storefront-changes) for what this means for shoppers.
 - **Customer role permissions:** permissions that were added to the Customer role by hand. v4 has no Customer role and no replacement for this, so these are lost.
@@ -71,7 +71,7 @@ The report has these sections:
 
 In v3 a User received each of their Roles' permissions on every Channel the Role was assigned to. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) writes out that cross product as explicit rows, one assignment in the Channel's Store per `(user, role, channel)`, with these exceptions:
 
-- **The default Channel:** its grants become assignments in the default Channel's Store, like those on any other Channel. With `defaultChannelAssignments: 'global'` they become global assignments instead. See [Grants on the default Channel](#grants-on-the-default-channel).
+- **The default Channel:** its grants become global assignments. With `defaultChannelAssignments: 'store'` they become assignments in the default Channel's Store instead, like those on any other Channel. See [Grants on the default Channel](#grants-on-the-default-channel).
 - **Customer role:** no rows. Customers get `Authenticated` on the Channels they are a member of (the `customer_channels_channel` table), derived at check time.
 - **SuperAdmin role** (and any Role carrying the `SuperAdmin` permission): one global row per holder, whatever Channels the Role was assigned to. That row grants every permission in every Store.
 - **Roles assigned to no Channel:** no rows. These Roles granted nothing in v3, so nobody loses access. The Roles themselves stay.
@@ -85,14 +85,14 @@ Seller channels are migrated like any other Channel for now: their grants become
 
 In v3 the default Channel saw the data of every Channel, so an Administrator with a Role on it could work across the whole installation. The option `defaultChannelAssignments` of `migrateRoleAssignmentData` decides where those grants go:
 
-- `'store'` (the default): assignments in the default Channel's Store. Each Administrator keeps exactly the Stores they had.
-- `'global'`: global assignments. These Administrators hold their Roles in every Store, including Stores created later, so this widens them to the Stores their Roles were not granted in.
+- `'global'` (the default): global assignments. These Administrators hold their Roles in every Store, including Stores created later, and for the operations that apply only globally, such as editing global Products and Facets, the global settings, Channels and global Roles. This is the closest match to what the default Channel allowed in v3. It widens them to the Stores their Roles were not granted in.
+- `'store'`: assignments in the default Channel's Store. Each Administrator keeps exactly the Stores they had, but loses the operations that apply only globally, as an Administrator of any other Store would.
 
 ```ts
-await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'global' });
+await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'store' });
 ```
 
-The preview lists the Users this applies to. To widen only some of them, migrate with the default and grant their Roles globally afterwards with `assignRolesToUser`. `removeLegacyRoleData` reads the option the copy ran with from the `role_assignment_migration` table, so pass it only to `migrateRoleAssignmentData`. With `synchronize: true` the default is used.
+The preview lists the Users this applies to. To keep only some of them in the default Channel's Store, migrate with the default, then grant their Roles in that Store with `assignRolesToUser` and remove the global assignments with `removeRolesFromUser`. `removeLegacyRoleData` reads the option the copy ran with from the `role_assignment_migration` table, so pass it only to `migrateRoleAssignmentData`. With `synchronize: true` the default is used.
 
 It also creates the `RoleEditor` Role, without granting it to anyone, and adds the new Role permissions to the SuperAdmin Role. It leaves the v3 tables `user_roles_role` and `role_channels_channel` in place, so v3 servers keep working until the last one is replaced. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) then drops them and deletes the Customer role. The backup taken before the migration is the way back to v3, and holds the v3 grants should you need them later.
 
@@ -127,12 +127,12 @@ export class V4Upgrade1234567890 implements MigrationInterface {
 When it succeeds, `migrateRoleAssignmentData` logs a line like this:
 
 ```text
-Successfully migrated 1240 role assignments to the role_assignment table in 0.8 s, with the grants on the default Channel in the default Channel's Store. It now holds 1240 role assignments for 310 users, of which 2 are global. Compare with the counts of previewRoleAssignmentMigration(). The legacy tables user_roles_role and role_channels_channel are kept for v3 servers. Once none is running, call removeLegacyRoleData().
+Successfully migrated 1240 role assignments to the role_assignment table in 0.8 s, with the grants on the default Channel as global assignments. It now holds 1240 role assignments for 310 users, of which 27 are global. Compare with the counts of previewRoleAssignmentMigration(). The legacy tables user_roles_role and role_channels_channel are kept for v3 servers. Once none is running, call removeLegacyRoleData().
 ```
 
 **Done when:** the role assignment and user counts in that line match the preview's "Role assignments to be written" and "Users with role assignments".
 
-With `dbConnectionOptions.synchronize` enabled, there is no migration to call them from. Vendure runs both on the first v4 startup instead, in one transaction, after it has written the Stores, with `defaultChannelAssignments: 'store'`. Run the preview first all the same.
+With `dbConnectionOptions.synchronize` enabled, there is no migration to call them from. Vendure runs both on the first v4 startup instead, in one transaction, after it has written the Stores, with the default `defaultChannelAssignments: 'global'`. Run the preview first all the same. To migrate with `'store'`, upgrade with `synchronize: false` and call the helpers from a migration.
 
 Table names use the `entityPrefix` of your connection options.
 
@@ -169,7 +169,7 @@ If v3 and v4 servers share a session cache, for example `DefaultSessionCacheStra
 
 ### Check the result
 
-1. Log in to the Dashboard as an Administrator who is not a SuperAdmin. They see the Channels they had access to in v3 (with `defaultChannelAssignments: 'global'`, an Administrator of the default Channel sees every Channel).
+1. Log in to the Dashboard as an Administrator who is not a SuperAdmin. They see the Channels they had access to in v3. An Administrator of the default Channel sees every Channel, unless you migrated with `defaultChannelAssignments: 'store'`.
 2. Run the `roleAssignments` query in the Admin API as a SuperAdmin. It returns the migrated rows.
 
 **Done when:** both checks pass.
