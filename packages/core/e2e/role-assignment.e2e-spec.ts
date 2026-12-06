@@ -1426,18 +1426,29 @@ describe('RoleAssignment', () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(secondChannel.token);
             const scope = storeScope(secondChannel.id);
-            await adminClient.query(assignRolesToUserDocument, {
+            const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: defaultChannelKeyUserId,
                     assignments: [{ roleId: adminManagerRole.id, scope }],
                 },
             });
-            await adminClient.query(removeRolesFromUserDocument, {
+            expect(
+                assignRolesToUser.roleAssignments.some(
+                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondChannel.id,
+                ),
+            ).toBe(true);
+
+            const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: defaultChannelKeyUserId,
                     assignments: [{ roleId: adminManagerRole.id, scope }],
                 },
             });
+            expect(
+                removeRolesFromUser.roleAssignments.some(
+                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondChannel.id,
+                ),
+            ).toBe(false);
         });
 
         it('an API-key User on the active channel needs UpdateApiKey', async () => {
