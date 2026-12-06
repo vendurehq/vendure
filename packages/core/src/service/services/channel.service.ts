@@ -960,14 +960,14 @@ export class ChannelService {
     /**
      * @description
      * Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `UpdateChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      */
     async update(
         ctx: RequestContext,
         input: UpdateChannelInput,
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
-        this.assertHasPermissionOnChannel(ctx, input.id, Permission.UpdateChannel);
+        this.assertHasPermissionOnChannel(ctx, input.id, [Permission.UpdateChannel, Permission.UpdateStore]);
         this.assertStockSettingsNotNull(input);
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
@@ -1198,7 +1198,7 @@ export class ChannelService {
     /**
      * @description
      * Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `DeleteChannel` or `DeleteStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      *
      * The RoleAssignments in the Channel's Store are removed through
@@ -1208,7 +1208,7 @@ export class ChannelService {
      * {@link RoleEvent}.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        this.assertHasPermissionOnChannel(ctx, id, Permission.DeleteChannel);
+        this.assertHasPermissionOnChannel(ctx, id, [Permission.DeleteChannel, Permission.DeleteStore]);
         const channel = await this.connection.getEntityOrThrow(ctx, Channel, id);
         if (channel.code === DEFAULT_CHANNEL_CODE)
             return {
@@ -1312,14 +1312,14 @@ export class ChannelService {
      * the skip fails open: a custom EntityAccessControlStrategy which admits sessionless requests
      * would bypass this check.
      */
-    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) {
+    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) {
         if (!ctx.session?.user) {
             return;
         }
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
             return;
         }
-        if (!ctx.userHasPermissions([permission], channelId)) {
+        if (!permissions.some(permission => ctx.userHasPermissions([permission], channelId))) {
             throw new ForbiddenError();
         }
     }
