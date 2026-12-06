@@ -20,7 +20,7 @@ Vendure prices an Order whenever what the customer asked for changes, and passes
 | `recalculation` | Reading an active Order that the [`OrderRecalculationStrategy`](/reference/typescript-api/orders/order-recalculation-strategy/) reports as stale. |
 | `checkout` | The move to `ArrangingPayment`. The Order is priced once, and the customer pays exactly that price. Nothing prices it while it is in `ArrangingPayment`. |
 | `modification` | A change to a placed Order with `modifyOrder`. |
-| `split` | A seller Order of a multi-vendor split, priced in the seller's Channel. |
+| `split` | A seller Order of a multi-vendor split, priced in the Store and Market of the Aggregate Order, which it belongs to. |
 
 A cancellation isn't a pricing run: Vendure keeps the paid value of the remaining units. See [Cancellations](#cancellations).
 
