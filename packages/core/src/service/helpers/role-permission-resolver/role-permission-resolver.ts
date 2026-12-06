@@ -151,9 +151,8 @@ export class RolePermissionResolver {
         });
         if (customer) {
             // A Customer holds Authenticated in the Stores of its pool which it is linked to, and in
-            // the default Channel, whose global context serves the whole pool. A link to a Store
+            // the default Store, whose global context serves the whole pool. A link to a Store
             // of another pool grants nothing.
-            // TODO(v4-channels P4-2): permissions are keyed by Channel; they will be keyed by Store, so the Channel lookup goes.
             const links = await this.getRepository(ctx, CustomerStore).find({
                 where: { customerId: customer.id },
                 select: { storeId: true },
@@ -162,27 +161,19 @@ export class RolePermissionResolver {
                 where: { id: In(links.map(link => link.storeId)), poolId: customer.poolId },
                 select: { id: true },
             });
-            // Each Store has the id of its Channel.
-            const channels = await this.getRepository(ctx, Channel).find({
-                where: [
-                    ...(storesInPool.length ? [{ id: In(storesInPool.map(store => store.id)) }] : []),
-                    { code: DEFAULT_CHANNEL_CODE },
-                ],
+            storesInPool.forEach(store => addStorePermissions(store.id, CUSTOMER_PERMISSIONS));
+            // TODO(v4-channels P11-2): the default Store is found through its Channel, which has its id; the Channel lookup goes with the Channel.
+            const defaultChannel = await this.getRepository(ctx, Channel).findOne({
+                where: { code: DEFAULT_CHANNEL_CODE },
             });
-            const defaultChannel = channels.find(channel => channel.code === DEFAULT_CHANNEL_CODE);
-            const defaultStoreInPool =
+            if (
                 defaultChannel != null &&
                 (await this.getRepository(ctx, Store).exists({
                     where: { id: defaultChannel.id, poolId: customer.poolId },
-                }));
-            const linkedStoreIds = new Set(storesInPool.map(store => String(store.id)));
-            channels
-                .filter(channel =>
-                    channel.code === DEFAULT_CHANNEL_CODE
-                        ? defaultStoreInPool
-                        : linkedStoreIds.has(String(channel.id)),
-                )
-                .forEach(channel => addStorePermissions(channel.id, CUSTOMER_PERMISSIONS));
+                }))
+            ) {
+                addStorePermissions(defaultChannel.id, CUSTOMER_PERMISSIONS);
+            }
         }
         const byId = (a: ID, b: ID) => (a < b ? -1 : 1);
         return {
