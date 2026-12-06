@@ -69,7 +69,8 @@ owns nor is assigned to.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | undefined>`}   />
 
 Returns the StockLocation if the Store of the context owns it or is assigned to it. A global
-context of the Admin API also reads the locations of Sellers, which are assigned to no Store.
+context of the Admin API also reads the locations of Sellers, which are assigned to no Store,
+and a Seller context reads only its own, in any Store.
 ### getOfferStockLocationIds
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, offer: { storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>; marketId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; salesChannelId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />

@@ -15,6 +15,7 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
@@ -236,7 +237,10 @@ export class CustomFieldRelationService {
             qb.select('target.id');
         }
         const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
-        if (scope.channelAware) {
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context links only its Seller's own rows
+            restrictToSellerRows(qb, ctx, 'target');
+        } else if (scope.channelAware) {
             this.channelAssignmentService.restrictToChannel(
                 qb,
                 field.entity,
@@ -250,7 +254,7 @@ export class CustomFieldRelationService {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);
             }
         }
-        if (scope.poolScoped) {
+        if (scope.poolScoped && !readsSellerRowsOnly(ctx)) {
             const poolId = await getReadPoolId(ctx, this.connection);
             if (poolId != null) {
                 restrictToPool(qb, 'target', poolId);

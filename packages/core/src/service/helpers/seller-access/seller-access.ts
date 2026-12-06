@@ -128,7 +128,7 @@ export function canSetListingStatus(
 
 /**
  * Which Listings the context reads: every Listing in a global context, those of its Store in a
- * Store context, and its own in a Seller context.
+ * Store context, and its own in a Seller context, in the Store it names, if any.
  *
  * @internal
  */
@@ -141,7 +141,10 @@ export function getReadableListingFilter(
             return {};
         case 'store':
             return { storeId: scope.storeId };
-        case 'seller':
-            return { sellerId: scope.sellerId };
+        case 'seller': {
+            // A Store which the Seller context names narrows its Listings to that Store
+            const storeId = ctx.store?.id;
+            return storeId != null ? { sellerId: scope.sellerId, storeId } : { sellerId: scope.sellerId };
+        }
     }
 }

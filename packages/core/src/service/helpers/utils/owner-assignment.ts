@@ -13,7 +13,13 @@ import { ChangeChannelEvent } from '../../../event-bus/events/change-channel-eve
 import { ChannelService } from '../../services/channel.service';
 import { OwnerAccessChecker, STORE_OR_SELLER_OWNED } from '../owner-access-checker/owner-access-checker';
 
-import { getAdminReadChannelId, getOwnerChannelIds, hasSameOwner, OwnerColumnValues } from './owner-scope';
+import {
+    getAdminReadChannelId,
+    getOwnerChannelIds,
+    hasSameOwner,
+    OwnerColumnValues,
+    readsEveryOwner,
+} from './owner-scope';
 
 type OwnedChannelAware = Owned & ChannelAware & VendureEntity;
 
@@ -74,10 +80,9 @@ export async function findOwnedForAssignment<T extends OwnedChannelAware>(
 ): Promise<T[]> {
     // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
     const channelId = getAdminReadChannelId(ctx);
-    const entities =
-        channelId == null
-            ? await connection.getRepository(ctx, entityType).find({ where: { id: In(ids) } as any })
-            : await connection.findByIdsInChannel(ctx, entityType, ids, channelId, {});
+    const entities = readsEveryOwner(ctx)
+        ? await connection.getRepository(ctx, entityType).find({ where: { id: In(ids) } as any })
+        : await connection.findByIdsInChannel(ctx, entityType, ids, channelId, {});
     if (entities.some(entity => entity.ownerSellerId != null)) {
         throw new UserInputError('error.seller-owned-cannot-be-assigned-to-channel');
     }

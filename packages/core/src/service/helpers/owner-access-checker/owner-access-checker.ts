@@ -29,7 +29,8 @@ import {
  * holds one of the given permissions through a global role assignment, may edit any entity. This
  * holds in a global context too: a global entity, or one owned by another Store, needs a global
  * admin there as well. A role assignment in the default Channel's Store, which a request to the
- * default Channel checks its permissions in, does not make a global admin.
+ * default Channel checks its permissions in, does not make a global admin. A Seller context, also
+ * of a global admin, may edit and create only the entities of its Seller.
  *
  * A context with no active user is trusted server code, such as a job or a plugin, and is not
  * checked: the API's permission guards check the users.
@@ -50,7 +51,15 @@ export class OwnerAccessChecker {
      * True if the base data of the entity may be edited in the context.
      */
     async canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]): Promise<boolean> {
-        if (ctx.activeUserId == null || isOwnedByContextStore(ctx, entity)) {
+        if (ctx.activeUserId == null) {
+            return true;
+        }
+        // A Seller context edits only its Seller's own entities, also for a global admin and in a
+        // Store it names
+        if (ctx.isSellerContext) {
+            return isOwnedByContextSeller(ctx, entity);
+        }
+        if (isOwnedByContextStore(ctx, entity)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
@@ -231,7 +240,14 @@ export class OwnerAccessChecker {
             }
             return this.isGlobalAdmin(ctx, permissions);
         }
-        if (ctx.activeUserId == null || isOwnedByContextStore(ctx, owner)) {
+        if (ctx.activeUserId == null) {
+            return true;
+        }
+        // A Seller context creates only for its Seller
+        if (ctx.isSellerContext) {
+            return false;
+        }
+        if (isOwnedByContextStore(ctx, owner)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
@@ -327,6 +343,13 @@ export class OwnerAccessChecker {
     private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
         return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
     }
+}
+
+/**
+ * True if the owner is the Seller of a Seller context.
+ */
+function isOwnedByContextSeller(ctx: RequestContext, owner: OwnerColumnValues): boolean {
+    return owner.ownerSellerId != null && idsAreEqual(owner.ownerSellerId, ctx.sellerId);
 }
 
 /**
