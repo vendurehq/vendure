@@ -534,7 +534,7 @@ export class FastImporterService {
     ) {
         const repository = this.connection.getRepository(this.importCtx, assetType);
         if (replace) {
-            await repository.delete({ [ownerKey]: ownerId });
+            await this.connection.bulkDelete(this.importCtx, assetType, { [ownerKey]: ownerId });
         }
         const rows = assetIds.map(
             (assetId, position) => new assetType({ assetId, [ownerKey]: ownerId, position }),

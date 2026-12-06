@@ -29,17 +29,22 @@ export async function saveSurchargePrices(
     const repository = connection.getRepository(ctx, Surcharge);
     for (const surcharge of order.surcharges) {
         if (surcharge.id != null) {
-            await repository.update(surcharge.id, {
-                source: surcharge.source,
-                type: surcharge.type,
-                description: surcharge.description,
-                sku: surcharge.sku,
-                listPrice: surcharge.listPrice,
-                listPriceIncludesTax: surcharge.listPriceIncludesTax,
-                price: surcharge.price,
-                priceWithTax: surcharge.priceWithTax,
-                taxLines: surcharge.taxLines,
-            });
+            await connection.bulkUpdate(
+                ctx,
+                Surcharge,
+                { id: surcharge.id },
+                {
+                    source: surcharge.source,
+                    type: surcharge.type,
+                    description: surcharge.description,
+                    sku: surcharge.sku,
+                    listPrice: surcharge.listPrice,
+                    listPriceIncludesTax: surcharge.listPriceIncludesTax,
+                    price: surcharge.price,
+                    priceWithTax: surcharge.priceWithTax,
+                    taxLines: surcharge.taxLines,
+                },
+            );
         } else {
             surcharge.order = { id: order.id } as Order;
             await repository.save(surcharge);
@@ -49,6 +54,6 @@ export async function saveSurchargePrices(
         .map(s => s.id)
         .filter(id => id != null && !order.surcharges.some(s => idsAreEqual(s.id, id)));
     if (removedIds.length) {
-        await repository.delete({ id: In(removedIds) });
+        await connection.bulkDelete(ctx, Surcharge, { id: In(removedIds) });
     }
 }

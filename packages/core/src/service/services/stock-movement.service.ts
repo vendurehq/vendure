@@ -15,8 +15,8 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { ShippingCalculator } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
@@ -150,12 +150,12 @@ export class StockMovementService {
                     stockOnHandByLocation.set(locationKey, created.stockOnHand);
                 }
                 if (input.trackInventory != null) {
-                    await this.connection
-                        .getRepository(txCtx, StockLevel)
-                        .update(
-                            { productVariantId, stockLocationId: input.stockLocationId },
-                            { trackInventory: input.trackInventory },
-                        );
+                    await this.connection.bulkUpdate(
+                        txCtx,
+                        StockLevel,
+                        { productVariantId, stockLocationId: input.stockLocationId },
+                        { trackInventory: input.trackInventory },
+                    );
                 }
                 if (input.stockOnHand == null) {
                     // Only the tracking setting changes; there is no stock to adjust.

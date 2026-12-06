@@ -726,9 +726,12 @@ export class ChannelService {
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
             // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
-            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
-                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
-            });
+            await this.connection.bulkUpdate(
+                ctx,
+                Store,
+                { id: updatedChannel.id },
+                { globalCatalog: StoreGlobalCatalog[input.globalCatalog] },
+            );
         }
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
@@ -845,11 +848,11 @@ export class ChannelService {
         }
 
         const deletedChannel = new Channel(channel);
-        await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
+        await this.connection.bulkDelete(ctx, Session, { activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
         await this.roleService.deleteRolesOwnedByChannel(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
-        await this.connection.getRepository(ctx, Channel).delete(id);
+        await this.connection.bulkDelete(ctx, Channel, { id });
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));

@@ -1,4 +1,5 @@
 import { JsonCompatible } from '@vendure/common/lib/shared-types';
+import { In } from 'typeorm';
 
 import { CacheTtlProvider, DefaultCacheTtlProvider } from '../../cache/cache-ttl-provider';
 import { Injector } from '../../common/injector';
@@ -132,12 +133,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 .groupBy('cache_tag.id')
                 .getMany();
 
-            await this.connection
-                .getRepository(ctx, CacheTag)
-                .createQueryBuilder('cache_tag')
-                .delete()
-                .where('cache_tag.tag IN (:...tags)', { tags })
-                .execute();
+            await this.connection.bulkDelete(ctx, CacheTag, { tag: In(tags) });
 
             if (itemIds.length) {
                 const ids = itemIds.map(i => i.itemId);
@@ -146,7 +142,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 for (let i = 0; i < itemIds.length; i += batchSize) {
                     const batch = ids.slice(i, batchSize);
                     try {
-                        await this.connection.getRepository(ctx, CacheItem).delete(batch);
+                        await this.connection.bulkDelete(ctx, CacheItem, { id: In(batch) });
                     } catch (e: any) {
                         Logger.error(`Error deleting items`, e.message);
                     }

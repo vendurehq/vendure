@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable, of } from 'rxjs';
 
 import { internal_getRequestContext, internal_setRequestContext, RequestContext } from '..';
+import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 import { TransactionWrapper } from '../../connection/transaction-wrapper';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { parseContext } from '../common/parse-context';
@@ -27,7 +28,7 @@ export class TransactionInterceptor implements NestInterceptor {
     ) {}
 
     intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
-        const { req } = parseContext(context);
+        const { req, info } = parseContext(context);
         const ctx: RequestContext | undefined = internal_getRequestContext(req, context);
         if (ctx) {
             const transactionMode = this.reflector.get<TransactionMode>(
@@ -38,6 +39,15 @@ export class TransactionInterceptor implements NestInterceptor {
                 TRANSACTION_ISOLATION_LEVEL_METADATA_KEY,
                 context.getHandler(),
             );
+
+            const apiInput =
+                info?.parentType.name === 'Mutation'
+                    ? {
+                          apiType: ctx.apiType,
+                          operation: info.fieldName,
+                          args: GqlExecutionContext.create(context).getArgs(),
+                      }
+                    : undefined;
 
             return of(
                 this.transactionWrapper.executeInTransaction(
@@ -52,6 +62,7 @@ export class TransactionInterceptor implements NestInterceptor {
                     transactionMode,
                     transactionIsolationLevel,
                     this.connection.rawConnection,
+                    apiInput,
                 ),
             );
         } else {

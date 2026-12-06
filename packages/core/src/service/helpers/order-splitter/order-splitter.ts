@@ -84,12 +84,6 @@ export class OrderSplitter {
                 }),
             );
 
-            await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('sellerOrders')
-                .of(order)
-                .add(sellerOrder);
             const sellerCtx = await this.createSellerChannelContext(ctx, partialOrder.channelId);
             // OrderService prices a seller Order as a split run: see its `priceAndSave()`.
             await this.orderService.repriceOrder(sellerCtx, sellerOrder, {
