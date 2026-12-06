@@ -26,6 +26,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) (runs **after** `migrateCustomersToPools`) | [Customers are linked to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#customers-are-linked-to-stores) | None | [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table) | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) (runs **after** `migrateChannelsToStores`) | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) | [`previewRoleAssignmentMigration`](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration) | [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) | Both steps run on the first v4 startup, after the Stores |
+| [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) (runs **after** `migrateRoleAssignmentData` and **before** the statements that drop `api_key_channels_channel`) | [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys) | None | None | Runs on startup with `migrateRoleAssignmentData`. Startup is refused while key Users hold assignments and `api_key_channels_channel` is gone |
 | [`migrateCatalogAssignmentsToStores`](/reference/typescript-api/migration/migrate-catalog-assignments-to-stores) (runs **after** `migrateChannelsToStores`) | [Product and Collection assignments](#product-and-collection-assignments) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateStoreCatalog`](/reference/typescript-api/migration/migrate-store-catalog) (runs **after** `migrateCatalogAssignmentsToStores`) | [The Store catalog](#the-store-catalog) | None | [`removeLegacyCatalogAssignmentTables`](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables) | Runs on startup |
 | [`migrateProductVariantPricesToPriceLists`](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists) (runs **after** `migrateChannelsToStores`) | [ProductVariant prices](#productvariant-prices) | None | [`removeLegacyProductVariantPriceTable`](/reference/typescript-api/migration/remove-legacy-product-variant-price-table) | Runs on startup |
@@ -50,6 +51,7 @@ Upgrade with `synchronize: false`, and run the previews before you migrate. See 
 The role assignment migration has two steps:
 
 1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
+   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. Call it before the statements that drop the `api_key_channels_channel` table, which the generated migration places first: move them below the call.
 2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
 
 If you stop every v3 server and worker before you migrate, call both helpers from the same migration, and `removeLegacyCatalogAssignmentTables` too. For a rolling deployment, call `removeLegacyRoleData` and `removeLegacyCatalogAssignmentTables` from a second migration once the last v3 server is gone. See [Removing the legacy tables](#removing-the-legacy-tables).
@@ -77,6 +79,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        migrateRoleAssignmentData,
        migrateStoreCatalog,
        migrateTrackInventoryToChannels,
+       narrowApiKeyRoleAssignments,
        prepareEntityIdForeignKeys,
        prepareOrderLineSellers,
        removeLegacyCatalogAssignmentTables,
@@ -118,6 +121,9 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
            // call it after the Stores have been written. The grants on the default Channel
            // become global; pass { defaultChannelAssignments: 'store' } to keep them in its Store
            await migrateRoleAssignmentData(queryRunner);
+           // API keys: narrows each key to the Channels it belonged to. Call it before the
+           // generated statements that drop api_key_channels_channel, which you move below it
+           await narrowApiKeyRoleAssignments(queryRunner);
            // For a rolling deployment, leave this out and call it from a later migration
            await removeLegacyRoleData(queryRunner);
            // Product and Collection assignments of Channels which already had a Store. On a

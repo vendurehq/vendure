@@ -232,16 +232,18 @@ export class RoleAssignmentService {
      *
      * An Administrator holding no assignments belongs to no Store, for instance after all of
      * their Roles were removed to suspend them. Such an Administrator is in the authority of an
-     * active user holding `unassignedAdministratorPermission` globally only, so that an
+     * active user holding `unassignedPermission` globally only, so that an
      * Administrator of one Store cannot take over a suspended Administrator of another. The
      * same goes for the User of an ApiKey holding no assignments, which belongs to no Store: it is
-     * in the authority of the User who owns the key, and of an active user holding `ReadApiKey`
-     * globally.
+     * in the authority of the User who owns the key, and of an active user holding
+     * `unassignedPermission` globally. A caller managing keys passes the permission of the
+     * operation, such as `ReadApiKey`, `UpdateApiKey` or `DeleteApiKey`, so that changing a key
+     * needs more than seeing it ({@link restrictUnassignedApiKeys} applies the same rule to lists).
      */
     async activeUserCanManageUser(
         ctx: RequestContext,
         userId: ID,
-        unassignedAdministratorPermission: Permission = Permission.ReadAdministrator,
+        unassignedPermission: Permission = Permission.ReadAdministrator,
     ): Promise<boolean> {
         const assignments = await this.getAssignmentsForUser(ctx, userId);
         if (assignments.length === 0) {
@@ -249,17 +251,13 @@ export class RoleAssignmentService {
                 .getRepository(ctx, Administrator)
                 .exists({ where: { user: { id: userId } } });
             if (isAdministrator) {
-                return ctx.userHasPermissions([unassignedAdministratorPermission], 'global');
+                return ctx.userHasPermissions([unassignedPermission], 'global');
             }
             const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
                 where: { userId, deletedAt: IsNull() },
                 select: { id: true, ownerId: true },
             });
-            return (
-                !apiKey ||
-                idsAreEqual(apiKey.ownerId, ctx.activeUserId) ||
-                ctx.userHasPermissions([Permission.ReadApiKey], 'global')
-            );
+            return !apiKey || this.activeUserOwnsOrHoldsGlobally(ctx, apiKey.ownerId, unassignedPermission);
         }
         for (const assignment of assignments) {
             if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
@@ -267,6 +265,50 @@ export class RoleAssignmentService {
             }
         }
         return true;
+    }
+
+    /**
+     * The rule for an ApiKey which holds no role assignments, so belongs to no Store: only the
+     * User who owns it, and an active user holding the permission globally, have authority over
+     * it. {@link activeUserCanManageUser} and {@link restrictUnassignedApiKeys} both apply it.
+     */
+    private activeUserOwnsOrHoldsGlobally(ctx: RequestContext, ownerId: ID | null, permission: Permission) {
+        return (
+            (ownerId != null && idsAreEqual(ownerId, ctx.activeUserId)) ||
+            ctx.userHasPermissions([permission], 'global')
+        );
+    }
+
+    /**
+     * @description
+     * Restricts a list query of ApiKeys, where a key holds no role assignments, to the keys in the
+     * authority of the active user: the rule of {@link activeUserCanManageUser}, applied to the
+     * query so that `totalItems` and pagination stay correct. Keys which hold assignments are not
+     * affected, {@link restrictToManageableUsers} decides on those.
+     */
+    async restrictUnassignedApiKeys(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<ApiKey>,
+        permission: Permission,
+    ): Promise<void> {
+        // A global holder has authority over every unassigned key, whoever owns it
+        if (this.activeUserOwnsOrHoldsGlobally(ctx, null, permission)) {
+            return;
+        }
+        qb.andWhere(
+            new Brackets(unassignedQb => {
+                const alias = qb.alias;
+                unassignedQb
+                    .where(`${alias}.ownerId = :activeUserId`, { activeUserId: ctx.activeUserId })
+                    .orWhere(
+                        `${alias}.userId IN ${qb
+                            .subQuery()
+                            .select('assigned.userId')
+                            .from(RoleAssignment, 'assigned')
+                            .getQuery()}`,
+                    );
+            }),
+        );
     }
 
     /**

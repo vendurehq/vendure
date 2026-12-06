@@ -14,6 +14,7 @@ import {
 import { QueryRunner, Table } from 'typeorm';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
 
 // Imported from here by other helpers
 export { escTable, qualifiedTableName };
@@ -134,7 +135,12 @@ export interface RoleAssignmentMigrationOptions {
  *
  * ```ts
  * import { MigrationInterface, QueryRunner } from 'typeorm';
- * import { migrateChannelsToStores, migrateRoleAssignmentData, removeLegacyRoleData } from '\@vendure/core';
+ * import {
+ *     migrateChannelsToStores,
+ *     migrateRoleAssignmentData,
+ *     narrowApiKeyRoleAssignments,
+ *     removeLegacyRoleData,
+ * } from '\@vendure/core';
  *
  * export class V4Upgrade1234567890 implements MigrationInterface {
  *     public async up(queryRunner: QueryRunner): Promise<any> {
@@ -146,6 +152,8 @@ export interface RoleAssignmentMigrationOptions {
  *         await migrateChannelsToStores(queryRunner);
  *         // --- Copy the role grants, keep the legacy tables for v3 servers ---
  *         await migrateRoleAssignmentData(queryRunner);
+ *         // --- Narrow API keys to their Channels, before api_key_channels_channel is dropped ---
+ *         await narrowApiKeyRoleAssignments(queryRunner);
  *         // --- Only when no v3 server or worker is running any more ---
  *         await removeLegacyRoleData(queryRunner);
  *     }
@@ -830,6 +838,11 @@ export async function ensureRoleAssignmentDataMigrated(
     await queryRunner.startTransaction();
     try {
         await migrateRoleAssignmentData(queryRunner);
+        // Keys keep no more reach than they had. The legacy tables are still there, which the
+        // narrowing needs. The schema sync leaves the api_key_channels_channel table in place
+        // although no entity maps it any more. If it is gone, the narrowing throws, and startup
+        // is refused while key Users hold assignments which could not be narrowed.
+        await narrowApiKeyRoleAssignments(queryRunner);
         await removeLegacyRoleData(queryRunner);
         await queryRunner.commitTransaction();
         return true;
