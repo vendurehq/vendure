@@ -2,6 +2,8 @@ import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_SELLER_HEADER_KEY,
+    DEFAULT_STORE_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
     SUPER_ADMIN_USER_PASSWORD,
 } from '@vendure/common/lib/shared-constants';
@@ -85,6 +87,34 @@ export class SimpleGraphQLClient {
      */
     setMarketCode(code: string | null) {
         this.setHeader(this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY, code);
+    }
+
+    /**
+     * @description
+     * Sets the id of the Store which each subsequent Admin API request names in the Store header
+     * (`apiOptions.storeHeaderKey`), or stops sending the header when passed `undefined`.
+     *
+     * @since 4.0.0
+     */
+    setStoreHeader(storeId: string | undefined) {
+        this.setHeader(
+            this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
+            storeId ?? null,
+        );
+    }
+
+    /**
+     * @description
+     * Sets the id of the Seller which each subsequent Admin API request names in the Seller header
+     * (`apiOptions.sellerHeaderKey`), or stops sending the header when passed `undefined`.
+     *
+     * @since 4.0.0
+     */
+    setSellerHeader(sellerId: string | undefined) {
+        this.setHeader(
+            this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
+            sellerId ?? null,
+        );
     }
 
     /**
