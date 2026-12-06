@@ -1064,6 +1064,8 @@ export type CreateCustomerGroupInput = {
   poolId?: InputMaybe<Scalars['ID']['input']>;
 };
 
+export type CreateCustomerImpersonationCodeResult = CustomerHasNoUserError | CustomerImpersonationCode;
+
 export type CreateCustomerInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   emailAddress: Scalars['String']['input'];
@@ -1880,6 +1882,70 @@ export type CustomerGroupSortParameter = {
   updatedAt?: InputMaybe<SortOrder>;
 };
 
+/** Returned when the Customer has no User, i.e. is a guest Customer. */
+export type CustomerHasNoUserError = ErrorResult & {
+  __typename?: 'CustomerHasNoUserError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+};
+
+export type CustomerImpersonationCode = {
+  __typename?: 'CustomerImpersonationCode';
+  /** The one-time code. It cannot be read again. */
+  code: Scalars['String']['output'];
+  expiresAt: Scalars['DateTime']['output'];
+  /**
+   * The storefront URL which exchanges the code, from `authOptions.customerImpersonation.getStorefrontUrl`.
+   * Null if that function is not configured.
+   */
+  storefrontUrl?: Maybe<Scalars['String']['output']>;
+};
+
+export type CustomerImpersonationSession = Node & {
+  __typename?: 'CustomerImpersonationSession';
+  administrator: Administrator;
+  createdAt: Scalars['DateTime']['output'];
+  customer: Customer;
+  expiresAt: Scalars['DateTime']['output'];
+  id: Scalars['ID']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type CustomerImpersonationSessionFilterParameter = {
+  _and?: InputMaybe<Array<CustomerImpersonationSessionFilterParameter>>;
+  _or?: InputMaybe<Array<CustomerImpersonationSessionFilterParameter>>;
+  createdAt?: InputMaybe<DateOperators>;
+  expiresAt?: InputMaybe<DateOperators>;
+  id?: InputMaybe<IdOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type CustomerImpersonationSessionList = PaginatedList & {
+  __typename?: 'CustomerImpersonationSessionList';
+  items: Array<CustomerImpersonationSession>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type CustomerImpersonationSessionListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<CustomerImpersonationSessionFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<CustomerImpersonationSessionSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type CustomerImpersonationSessionSortParameter = {
+  createdAt?: InputMaybe<SortOrder>;
+  expiresAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
+};
+
 export type CustomerList = PaginatedList & {
   __typename?: 'CustomerList';
   items: Array<Customer>;
@@ -2131,6 +2197,7 @@ export enum ErrorCode {
   COUPON_CODE_INVALID_ERROR = 'COUPON_CODE_INVALID_ERROR',
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
   CREATE_FULFILLMENT_ERROR = 'CREATE_FULFILLMENT_ERROR',
+  CUSTOMER_HAS_NO_USER_ERROR = 'CUSTOMER_HAS_NO_USER_ERROR',
   DUPLICATE_COUPON_CODE_ERROR = 'DUPLICATE_COUPON_CODE_ERROR',
   DUPLICATE_ENTITY_ERROR = 'DUPLICATE_ENTITY_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
@@ -2535,6 +2602,7 @@ export enum HistoryEntryType {
   ORDER_MODIFIED = 'ORDER_MODIFIED',
   ORDER_NOTE = 'ORDER_NOTE',
   ORDER_PAYMENT_TRANSITION = 'ORDER_PAYMENT_TRANSITION',
+  ORDER_PLACED_ON_BEHALF = 'ORDER_PLACED_ON_BEHALF',
   ORDER_REFUND_TRANSITION = 'ORDER_REFUND_TRANSITION',
   ORDER_SALES_CHANNEL_UPDATED = 'ORDER_SALES_CHANNEL_UPDATED',
   ORDER_STATE_TRANSITION = 'ORDER_STATE_TRANSITION'
@@ -3478,6 +3546,12 @@ export type Mutation = {
   createCustomerAddress: Address;
   /** Create a new CustomerGroup */
   createCustomerGroup: CustomerGroup;
+  /**
+   * Creates a one-time code with which the storefront logs in as the Customer. The code is valid
+   * for 60 seconds and can be exchanged once, with the `startImpersonationSession` mutation of the
+   * Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+   */
+  createCustomerImpersonationCode: CreateCustomerImpersonationCodeResult;
   /** Create a new CustomerPool. Only available in a global context. Since 4.0.0 */
   createCustomerPool: CustomerPool;
   /** Creates a draft Order */
@@ -3647,6 +3721,8 @@ export type Mutation = {
    * Since v2.2.0.
    */
   duplicateEntity: DuplicateEntityResult;
+  /** Ends a session in which an Administrator is logged in to the storefront as a Customer. */
+  endCustomerImpersonationSession: Success;
   flushBufferedJobs: Success;
   importProducts?: Maybe<ImportInfo>;
   /**
@@ -4081,6 +4157,11 @@ export type MutationCreateCustomerGroupArgs = {
 };
 
 
+export type MutationCreateCustomerImpersonationCodeArgs = {
+  customerId: Scalars['ID']['input'];
+};
+
+
 export type MutationCreateCustomerPoolArgs = {
   input: CreateCustomerPoolInput;
 };
@@ -4481,6 +4562,11 @@ export type MutationDeleteZonesArgs = {
 
 export type MutationDuplicateEntityArgs = {
   input: DuplicateEntityInput;
+};
+
+
+export type MutationEndCustomerImpersonationSessionArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -5892,6 +5978,8 @@ export enum Permission {
   DeleteTaxRate = 'DeleteTaxRate',
   /** Grants permission to delete Zone */
   DeleteZone = 'DeleteZone',
+  /** Grants permission to log in to the storefront as a Customer, and to list and end those sessions */
+  ImpersonateCustomer = 'ImpersonateCustomer',
   /** Owner means the user owns this entity, e.g. a Customer's own Order */
   Owner = 'Owner',
   /** Public means any unauthenticated user may perform the operation */
@@ -6930,6 +7018,11 @@ export type Query = {
   customer?: Maybe<Customer>;
   customerGroup?: Maybe<CustomerGroup>;
   customerGroups: CustomerGroupList;
+  /**
+   * The active sessions in which an Administrator is logged in to the storefront as a Customer.
+   * Lists only the sessions of Customers which the active Administrator can see.
+   */
+  customerImpersonationSessions: CustomerImpersonationSessionList;
   /** Only available in a global context. Since 4.0.0 */
   customerPool?: Maybe<CustomerPool>;
   /** The CustomerPools. Only available in a global context. Since 4.0.0 */
@@ -7135,6 +7228,11 @@ export type QueryCustomerGroupArgs = {
 
 export type QueryCustomerGroupsArgs = {
   options?: InputMaybe<CustomerGroupListOptions>;
+};
+
+
+export type QueryCustomerImpersonationSessionsArgs = {
+  options?: InputMaybe<CustomerImpersonationSessionListOptions>;
 };
 
 

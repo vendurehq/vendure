@@ -25,6 +25,11 @@ type Query {
     facet(id: ID!): Facet
     "Returns information about the current authenticated User"
     me: CurrentUser
+    """
+    Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+    in the current session. Null for every other session.
+    """
+    activeImpersonation: ActiveImpersonation
     "Returns the possible next states that the activeOrder can transition to"
     nextOrderStates: [String!]!
     """
@@ -160,8 +165,17 @@ type Mutation {
     login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
     "Authenticates the user using a named authentication strategy"
     authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
-    "End the current authenticated session"
+    """
+    End the current authenticated session. In an impersonation session, only that session ends:
+    the other sessions of the Customer stay logged in.
+    """
     logout: Success!
+    """
+    Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
+    for a session in which an Administrator is logged in as the Customer. The code can be used once.
+    In the session, the Customer's password and email address cannot be changed.
+    """
+    startImpersonationSession(code: String!): StartImpersonationSessionResult!
     """
     Register a Customer account with the given credentials. There are four possible registration flows:
 
@@ -348,6 +362,14 @@ union NativeAuthenticationResult =
     | NotVerifiedError
     | NativeAuthStrategyError
 union AuthenticationResult = CurrentUser | InvalidCredentialsError | NotVerifiedError
+union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError
+
+type ActiveImpersonation {
+    "The first and last name of the Administrator who is logged in as the Customer"
+    administratorName: String!
+    "The time at which the session ends"
+    expiresAt: DateTime!
+}
 union ActiveOrderResult = Order | NoActiveOrderError
 
 """

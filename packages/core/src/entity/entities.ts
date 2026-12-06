@@ -27,6 +27,7 @@ import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
 import { CustomerGroup } from './customer-group/customer-group.entity';
+import { CustomerImpersonationCode } from './customer-impersonation-code/customer-impersonation-code.entity';
 import { CustomerPool } from './customer-pool/customer-pool.entity';
 import { CustomerStore } from './customer-store/customer-store.entity';
 import { Customer } from './customer/customer.entity';
@@ -123,6 +124,7 @@ export const coreEntitiesMap = {
     CollectionTranslation,
     Country,
     Customer,
+    CustomerImpersonationCode,
     CustomerGroup,
     CustomerPool,
     CustomerStore,

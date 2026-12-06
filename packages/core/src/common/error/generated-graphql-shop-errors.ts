@@ -188,6 +188,17 @@ export class InvalidCredentialsError extends ErrorResult {
   }
 }
 
+export class InvalidImpersonationCodeError extends ErrorResult {
+  readonly __typename = 'InvalidImpersonationCodeError';
+  readonly errorCode = 'INVALID_IMPERSONATION_CODE_ERROR' as any;
+  readonly message = 'INVALID_IMPERSONATION_CODE_ERROR';
+  constructor(
+
+  ) {
+    super();
+  }
+}
+
 export class MissingPasswordError extends ErrorResult {
   readonly __typename = 'MissingPasswordError';
   readonly errorCode = 'MISSING_PASSWORD_ERROR' as any;
@@ -446,7 +457,7 @@ export class VerificationTokenInvalidError extends ErrorResult {
 }
 
 
-const errorTypeNames = new Set<string>(['AlreadyLoggedInError', 'CouponCodeExpiredError', 'CouponCodeInvalidError', 'CouponCodeLimitError', 'CouponRemovedDuringCheckoutError', 'EmailAddressConflictError', 'GuestCheckoutError', 'IdentifierChangeTokenExpiredError', 'IdentifierChangeTokenInvalidError', 'IneligiblePaymentMethodError', 'IneligibleShippingMethodError', 'InsufficientStockError', 'InvalidCredentialsError', 'MissingPasswordError', 'NativeAuthStrategyError', 'NegativeQuantityError', 'NoActiveOrderError', 'NotVerifiedError', 'OrderInterceptorError', 'OrderLimitError', 'OrderLinesNotPurchasableError', 'OrderModificationError', 'OrderPaymentStateError', 'OrderStateTransitionError', 'PasswordAlreadySetError', 'PasswordResetTokenExpiredError', 'PasswordResetTokenInvalidError', 'PasswordValidationError', 'PaymentDeclinedError', 'PaymentFailedError', 'ShippingCountryNotInMarketError', 'VariantNotPurchasableError', 'VerificationTokenExpiredError', 'VerificationTokenInvalidError']);
+const errorTypeNames = new Set<string>(['AlreadyLoggedInError', 'CouponCodeExpiredError', 'CouponCodeInvalidError', 'CouponCodeLimitError', 'CouponRemovedDuringCheckoutError', 'EmailAddressConflictError', 'GuestCheckoutError', 'IdentifierChangeTokenExpiredError', 'IdentifierChangeTokenInvalidError', 'IneligiblePaymentMethodError', 'IneligibleShippingMethodError', 'InsufficientStockError', 'InvalidCredentialsError', 'InvalidImpersonationCodeError', 'MissingPasswordError', 'NativeAuthStrategyError', 'NegativeQuantityError', 'NoActiveOrderError', 'NotVerifiedError', 'OrderInterceptorError', 'OrderLimitError', 'OrderLinesNotPurchasableError', 'OrderModificationError', 'OrderPaymentStateError', 'OrderStateTransitionError', 'PasswordAlreadySetError', 'PasswordResetTokenExpiredError', 'PasswordResetTokenInvalidError', 'PasswordValidationError', 'PaymentDeclinedError', 'PaymentFailedError', 'ShippingCountryNotInMarketError', 'VariantNotPurchasableError', 'VerificationTokenExpiredError', 'VerificationTokenInvalidError']);
 function isGraphQLError(input: any): input is import('@vendure/common/lib/generated-types').ErrorResult {
   return input instanceof ErrorResult || errorTypeNames.has(input.__typename);
 }
@@ -525,6 +536,11 @@ export const shopErrorOperationTypeResolvers = {
   SetOrderShippingMethodResult: {
     __resolveType(value: any) {
       return isGraphQLError(value) ? (value as any).__typename : 'Order';
+    },
+  },
+  StartImpersonationSessionResult: {
+    __resolveType(value: any) {
+      return isGraphQLError(value) ? (value as any).__typename : 'CurrentUser';
     },
   },
   TransitionOrderToStateResult: {

@@ -23,6 +23,7 @@ import { DefaultAssetNamingStrategy } from './asset-naming-strategy/default-asse
 import { NoAssetPreviewStrategy } from './asset-preview-strategy/no-asset-preview-strategy';
 import { NoAssetStorageStrategy } from './asset-storage-strategy/no-asset-storage-strategy';
 import { BcryptPasswordHashingStrategy } from './auth/bcrypt-password-hashing-strategy';
+import { DefaultCustomerImpersonationStrategy } from './auth/default-customer-impersonation-strategy';
 import { DefaultCustomerStoreLinkStrategy } from './auth/default-customer-store-link-strategy';
 import { DefaultEntityAccessControlStrategy } from './auth/default-entity-access-control-strategy';
 import { DefaultPasswordValidationStrategy } from './auth/default-password-validation-strategy';
@@ -141,6 +142,10 @@ export const defaultConfig: RuntimeVendureConfig = {
         verificationTokenStrategy: new DefaultVerificationTokenStrategy(),
         entityAccessControlStrategy: new DefaultEntityAccessControlStrategy(),
         customerStoreLinkStrategy: new DefaultCustomerStoreLinkStrategy(),
+        customerImpersonation: {
+            sessionDuration: '30m',
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy(),
+        },
     },
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
