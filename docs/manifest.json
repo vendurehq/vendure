@@ -133,7 +133,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-12-03T08:38:26+01:00"
+          "lastModified": "2026-12-06T14:05:00+01:00"
         },
         {
           "title": "User Management",
@@ -307,13 +307,13 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-06T12:44:38+01:00"
+              "lastModified": "2026-12-06T14:05:00+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-06T13:03:05+01:00"
+              "lastModified": "2026-12-06T14:05:00+01:00"
             },
             {
               "title": "Storefront Migration",
