@@ -142,7 +142,9 @@ that Store, and a global role assignment covers it, as it covers every Store. Se
 A Store or Seller assignment only counts with the permissions which apply at its scope (see
 the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
 listed together with specific permissions, counts there only if all of those apply: so
-`[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment.
+`[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment. In a Seller
+context every assignment, a global one too, counts only with the permissions which apply to a
+Seller: the kind of context decides.
 
 This method uses OR logic - it checks if the user has ANY of the given permissions,
 not ALL of them. For AND logic, use `userHasAllPermissions`.

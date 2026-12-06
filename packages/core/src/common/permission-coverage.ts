@@ -112,6 +112,10 @@ export function getEntriesCoveringTarget(
  * so a Store assignment never satisfies `[UpdateSettings, UpdateGlobalSettings]`. An empty list is
  * never held.
  *
+ * With `actingAt`, every entry counts only with the permissions which apply at that scope, a global
+ * one too. A Seller context checks with `'seller'`: the kind of context decides, so a global
+ * administrator in a Seller context may do what the Seller's own administrators may.
+ *
  * @internal
  */
 export function holdsAnyPermission(
@@ -119,12 +123,13 @@ export function holdsAnyPermission(
     permissions: Permission[],
     target: PermissionTarget,
     customPermissions: PermissionDefinition[],
+    actingAt?: PermissionScope,
 ): boolean {
     if (!permissions.length) {
         return false;
     }
     return getEntriesCoveringTarget(source, target).some(entry => {
-        const allowed = allowedPermissionsAt(permissions, entry.kind, customPermissions);
+        const allowed = allowedPermissionsAt(permissions, actingAt ?? entry.kind, customPermissions);
         return allowed.some(permission => entry.permissions.includes(permission));
     });
 }
@@ -142,12 +147,13 @@ export function holdsAllPermissions(
     permissions: Permission[],
     target: PermissionTarget,
     customPermissions: PermissionDefinition[],
+    actingAt?: PermissionScope,
 ): boolean {
     if (!permissions.length) {
         return holdsSomePermissionFor(source, target);
     }
     return permissions.every(permission =>
-        holdsAnyPermission(source, [permission], target, customPermissions),
+        holdsAnyPermission(source, [permission], target, customPermissions, actingAt),
     );
 }
 

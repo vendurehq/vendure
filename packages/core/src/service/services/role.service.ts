@@ -49,7 +49,7 @@ import {
     ResolvedUserPermissions,
     RolePermissionResolver,
 } from '../helpers/role-permission-resolver/role-permission-resolver';
-import { getDefaultCreateOwner } from '../helpers/utils/owner-scope';
+import { getDefaultCreateOwner, isReadableOwned } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import {
     getRoleOwnerScope,
@@ -273,6 +273,7 @@ export class RoleService {
             permissions,
             target,
             this.configService.authOptions.customPermissions,
+            ctx.isSellerContext ? 'seller' : undefined,
         );
     }
 
@@ -294,6 +295,7 @@ export class RoleService {
             permissions,
             target,
             this.configService.authOptions.customPermissions,
+            ctx.isSellerContext ? 'seller' : undefined,
         );
     }
 
@@ -319,6 +321,10 @@ export class RoleService {
      * they cannot be modified or deleted through the API, so there is nothing to protect.
      */
     private async activeUserCanReadRole(ctx: RequestContext, role: Role): Promise<boolean> {
+        // A Seller context reads only the Roles of its Seller, also a global admin's
+        if (ctx.isSellerContext && !isReadableOwned(ctx, role)) {
+            return false;
+        }
         if (this.isSystemRole(role)) {
             return true;
         }

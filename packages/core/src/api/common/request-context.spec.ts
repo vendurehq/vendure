@@ -660,6 +660,29 @@ describe('RequestContext', () => {
             }
         });
 
+        it('gives a global admin only the permissions which apply to a Seller', () => {
+            const base = createRequestContextWithPermissions([], true, [
+                Permission.ReadProduct,
+                Permission.ReadCustomer,
+                Permission.SuperAdmin,
+            ]);
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel: base.channel,
+                seller: seller(),
+                session: base.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
+            // The kind of context decides: Customers and SuperAdmin do not apply to a Seller
+            expect(ctx.userHasPermissions([Permission.ReadCustomer])).toBe(false);
+            expect(ctx.userHasPermissions([Permission.SuperAdmin], 'global')).toBe(false);
+            expect(ctx.userHasAllPermissions([Permission.ReadProduct, Permission.ReadCustomer])).toBe(false);
+            // Outside a Seller context the global assignment grants them all
+            expect(base.userHasPermissions([Permission.ReadCustomer], 'global')).toBe(true);
+        });
+
         it('throws on sellerId outside a Seller context', () => {
             const ctx = createRequestContext();
             expect(ctx.isSellerContext).toBe(false);
