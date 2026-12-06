@@ -234,8 +234,9 @@ export class RoleAssignmentService {
      * their Roles were removed to suspend them. Such an Administrator is in the authority of an
      * active user holding `unassignedAdministratorPermission` globally only, so that an
      * Administrator of one Store cannot take over a suspended Administrator of another. The
-     * User of an ApiKey holding no assignments is in anyone's authority: ApiKeys are looked up
-     * on the active Channel, which already scopes them.
+     * same goes for the User of an ApiKey holding no assignments, which belongs to no Store: it is
+     * in the authority of the User who owns the key, and of an active user holding `ReadApiKey`
+     * globally.
      */
     async activeUserCanManageUser(
         ctx: RequestContext,
@@ -247,7 +248,18 @@ export class RoleAssignmentService {
             const isAdministrator = await this.connection
                 .getRepository(ctx, Administrator)
                 .exists({ where: { user: { id: userId } } });
-            return !isAdministrator || ctx.userHasPermissions([unassignedAdministratorPermission], 'global');
+            if (isAdministrator) {
+                return ctx.userHasPermissions([unassignedAdministratorPermission], 'global');
+            }
+            const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
+                where: { userId, deletedAt: IsNull() },
+                select: { id: true, ownerId: true },
+            });
+            return (
+                !apiKey ||
+                idsAreEqual(apiKey.ownerId, ctx.activeUserId) ||
+                ctx.userHasPermissions([Permission.ReadApiKey], 'global')
+            );
         }
         for (const assignment of assignments) {
             if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
@@ -333,14 +345,10 @@ export class RoleAssignmentService {
         await this.roleService.assertActiveUserCanGrantRoles(ctx, target);
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             where: { userId, deletedAt: IsNull() },
-            relations: { channels: true },
+            select: { id: true },
         });
         if (apiKey) {
-            await this.assertValidApiKeyGrants(
-                ctx,
-                apiKey.channels.map(channel => channel.id),
-                target,
-            );
+            await this.assertValidApiKeyGrants(ctx, target);
         }
         await this.assertScopesExist(ctx, target);
         await this.createAssignments(ctx, userId, target);
@@ -393,8 +401,7 @@ export class RoleAssignmentService {
      * Asserts that the active user may change the given `(roleId, scope)` pairs of the User
      * through an actor-made {@link assign} or {@link remove}:
      *
-     * - The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey which
-     *   belongs to the active Channel. Any other User, a Customer's User included, is reported
+     * - The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey. Any other User, a Customer's User included, is reported
      *   as not found, so that admin Roles cannot be granted to it and its existence is not
      *   disclosed.
      * - The active user must have authority over the User ({@link activeUserCanManageUser}):
@@ -410,7 +417,7 @@ export class RoleAssignmentService {
      * They check the pairs' scopes with {@link assertActiveUserHasPermissionAtScopes}.
      *
      * @throws {EntityNotFoundError} if the User is neither a non-deleted Administrator nor the
-     * User of a non-deleted ApiKey on the active Channel, or the active user has no authority
+     * User of a non-deleted ApiKey, or the active user has no authority
      * over it
      * @throws {ForbiddenError} if the active user lacks the update permission at the scope of
      * one of the pairs
@@ -456,7 +463,7 @@ export class RoleAssignmentService {
 
     /**
      * The permission which guards changing the assignments of the User: `UpdateAdministrator`
-     * for an Administrator, `UpdateApiKey` for the User of an ApiKey on the active Channel.
+     * for an Administrator, `UpdateApiKey` for the User of an ApiKey.
      */
     private async getSubjectUpdatePermission(ctx: RequestContext, userId: ID): Promise<Permission> {
         const administrator = await this.connection.getRepository(ctx, Administrator).findOne({
@@ -467,11 +474,9 @@ export class RoleAssignmentService {
         }
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             where: { userId, deletedAt: IsNull() },
+            select: { id: true },
         });
-        const apiKeyOnChannel =
-            // TODO(v4-channels P4-6): ApiKey.channels goes; find the key without a Channel filter and check its role assignments.
-            apiKey && (await this.connection.findOneInChannel(ctx, ApiKey, apiKey.id, ctx.channelId));
-        if (!apiKeyOnChannel) {
+        if (!apiKey) {
             throw new EntityNotFoundError('User', userId);
         }
         return Permission.UpdateApiKey;
@@ -479,39 +484,22 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Asserts that the given `(roleId, scope)` pairs may be granted to the User of an API key
-     * which belongs to the given Channels:
-     *
-     * - The SuperAdmin Role cannot be granted to an API key. A key holding it would be a
-     *   credential with every permission everywhere, outside the guard which keeps at least
-     *   one Administrator a SuperAdmin. Keys which already hold it, e.g. after migrating from
-     *   v3, keep it until it is removed.
-     * - A Role can only be granted globally, or in the Store of a Channel the key belongs to.
-     *   An API key authenticates only on its own Channels, so a grant elsewhere could never be
-     *   used.
+     * Asserts that the given `(roleId, scope)` pairs may be granted to the User of an API key.
+     * A key belongs to no Store: its scope comes only from its role assignments, which may be
+     * global, in a Store or for a Seller. The only limit is the SuperAdmin Role, which cannot be
+     * granted to an API key. A key holding it would be a credential with every permission
+     * everywhere, outside the guard which keeps at least one Administrator a SuperAdmin. Keys
+     * which already hold it, e.g. after migrating from v3, keep it until it is removed.
      *
      * {@link assign} applies this to the User of an existing API key. Call it directly for a
      * key which is still being created.
      *
-     * @throws {UserInputError} if a pair names the SuperAdmin Role or a scope the key does not
-     * belong to
+     * @throws {UserInputError} if a pair names the SuperAdmin Role
      */
-    async assertValidApiKeyGrants(
-        ctx: RequestContext,
-        apiKeyChannelIds: ID[],
-        pairs: RoleAssignmentPair[],
-    ): Promise<void> {
+    async assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]): Promise<void> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         if (pairs.some(pair => idsAreEqual(pair.roleId, superAdminRole.id))) {
             throw new UserInputError('error.api-key-cannot-hold-superadmin-role');
-        }
-        // TODO(v4-channels P4-6): ApiKey.channels goes; a key's scope comes only from its role assignments.
-        const isValid = ({ scope }: RoleAssignmentPair) =>
-            isGlobalScope(scope) ||
-            (scope.storeId != null &&
-                apiKeyChannelIds.some(channelId => idsAreEqual(channelId, scope.storeId)));
-        if (!pairs.every(isValid)) {
-            throw new UserInputError('error.api-key-role-channel-not-assigned');
         }
     }
 

@@ -89,6 +89,15 @@ The optional `scopes` lists where the permissions apply: `global`, `store` and `
 
 Vendure v4 stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. [Order pricing](/developer-guide/migrating-from-v3/order-pricing) is the upgrade guide for it: how to tell if you're affected, a recipe for each replacement of `OrderTaxCalculationStrategy`, code that writes prices, `subTotal` without surcharges, and the backfill of the existing Orders. The sections below list the changed APIs.
 
+## API keys belong to no Channel
+
+`ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The migration already turned the per-Channel grants of a key into Store assignments, so a key keeps working where it did, and the schema migration drops the `api_key_channels_channel` table.
+
+- A key can be presented in any Store. It holds only what its assignments give it there.
+- `ApiKeyService.findOneByLookupId()` and the other lookups no longer filter by Channel. `RoleAssignmentService.assertValidApiKeyGrants(ctx, pairs)` no longer takes Channel ids.
+- A key without roles is seen only by its owner and by actors holding `ReadApiKey` globally.
+- Store-scoped custom fields on `ApiKey` are no longer possible. Its custom fields are global.
+
 ## Order item pricing
 
 The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-buyer-price). Without custom strategies, the prices do not change.

@@ -8,7 +8,6 @@ import { AuthenticationMethod } from './authentication-method/authentication-met
 import { ExternalAuthenticationMethod } from './authentication-method/external-authentication-method.entity';
 import { NativeAuthenticationMethod } from './authentication-method/native-authentication-method.entity';
 import {
-    ApiKeyChannel,
     AssetChannel,
     CollectionStore,
     FacetChannel,
@@ -161,7 +160,6 @@ export const coreEntitiesMap = {
     ProductVariant,
     ProductVariantAsset,
     AssetChannel,
-    ApiKeyChannel,
     CollectionStore,
     FacetChannel,
     FacetValueChannel,

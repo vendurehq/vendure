@@ -1,11 +1,9 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { Column } from 'typeorm';
 
-import { ApiKey } from '../api-key/api-key.entity';
 import { Asset } from '../asset/asset.entity';
 import { Collection } from '../collection/collection.entity';
 import {
-    CustomApiKeyFields,
     CustomAssetFields,
     CustomCollectionFields,
     CustomFacetFields,
@@ -65,33 +63,6 @@ export class AssetChannel extends ChannelAssignment {
      * @since 4.0.0
      */
     customFields: Partial<CustomAssetFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link ApiKey} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => ApiKey,
-    entityProperty: 'apiKey',
-    tableName: 'api_key_channels_channel',
-    channelOnUpdate: 'CASCADE',
-})
-export class ApiKeyChannel extends ChannelAssignment {
-    apiKeyId: ID;
-    apiKey: ApiKey;
-
-    /**
-     * @description
-     * The values of the ApiKey's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomApiKeyFields>;
 }
 
 /**
