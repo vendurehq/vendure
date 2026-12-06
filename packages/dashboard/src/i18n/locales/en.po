@@ -480,6 +480,8 @@ msgstr "Hide for now"
 msgid "No widgets to add"
 msgstr "No widgets to add"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -1104,6 +1106,10 @@ msgstr "Show password"
 msgid "(max: {0})"
 msgstr "(max: {0})"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr "Open storefront"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1171,6 +1177,7 @@ msgstr "Go to first page"
 msgid "Failed to create product"
 msgstr "Failed to create product"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2132,6 +2139,7 @@ msgstr "Insert {row} by {col} table"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2534,6 +2542,11 @@ msgstr "Select from globally available languages for this channel"
 msgid "Upload timed out"
 msgstr "Upload timed out"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr "Impersonation sessions"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "Are you sure you want to delete this address?"
@@ -2585,6 +2598,10 @@ msgstr "Failed to extend query document"
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
 msgstr "Failed to update note"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr "Administrator"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -3087,6 +3104,10 @@ msgstr "Collections moved successfully"
 msgid "Change selection"
 msgstr "Change selection"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr "Failed to end impersonation sessions"
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "Registered"
@@ -3346,6 +3367,10 @@ msgstr "New Tax Category"
 #: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "No stock locations available on current channel"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr "Placed by {administratorName} on behalf of {customerName}"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
@@ -3839,6 +3864,11 @@ msgstr "Added to group"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr "Impersonation sessions"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Insights"
 msgstr "Insights"
 
@@ -3859,6 +3889,10 @@ msgstr "Testing shipping method..."
 msgctxt "theme"
 msgid "Dark"
 msgstr "Dark"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr "Log in as {customerName}"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -3989,6 +4023,10 @@ msgstr "Toggle header column"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "New Promotion"
 msgstr "New Promotion"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr "Started"
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -4282,6 +4320,10 @@ msgstr "Bold"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "Available languages"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr "Expires"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -5894,6 +5936,10 @@ msgstr "Loading selected items..."
 msgid "Failed to set billing address for order: {0}"
 msgstr "Failed to set billing address for order: {0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "No shipping address"
@@ -5961,6 +6007,11 @@ msgstr "Add coupon code"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Coupon code set for order"
+
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr "Ended {0} impersonation sessions"
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -6230,6 +6281,10 @@ msgstr "ID"
 msgid "Access denied"
 msgstr "Access denied"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr "No storefront URL is configured"
+
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
 msgstr "Alerts"
@@ -6271,6 +6326,11 @@ msgstr "Your latest orders"
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
 msgstr "Scheduled Tasks"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr "Failed to log in as customer"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
@@ -6605,6 +6665,10 @@ msgstr "Using native authentication strategy"
 msgid "Exists"
 msgstr "Exists"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr "Log in as customer"
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6626,6 +6690,10 @@ msgstr "Top Products Widget"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
 msgstr "Token"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr "End session"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
@@ -7158,6 +7226,10 @@ msgstr "New registrations in the selected period"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Successfully assigned {entityIdsLength} {entityType} to channel"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "Global Languages"
@@ -7505,6 +7577,10 @@ msgstr "New Seller"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Search tax categories..."
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"

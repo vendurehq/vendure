@@ -34,6 +34,7 @@ import { Route as AuthenticatedOptionGroupsOptionGroupsRouteImport } from './rou
 import { Route as AuthenticatedGlobalSettingsGlobalSettingsRouteImport } from './routes/_authenticated/_global-settings/global-settings'
 import { Route as AuthenticatedFacetsFacetsRouteImport } from './routes/_authenticated/_facets/facets'
 import { Route as AuthenticatedCustomersCustomersRouteImport } from './routes/_authenticated/_customers/customers'
+import { Route as AuthenticatedCustomersCustomerImpersonationSessionsRouteImport } from './routes/_authenticated/_customers/customer-impersonation-sessions'
 import { Route as AuthenticatedCustomerGroupsCustomerGroupsRouteImport } from './routes/_authenticated/_customer-groups/customer-groups'
 import { Route as AuthenticatedCountriesCountriesRouteImport } from './routes/_authenticated/_countries/countries'
 import { Route as AuthenticatedCollectionsCollectionsRouteImport } from './routes/_authenticated/_collections/collections'
@@ -210,6 +211,12 @@ const AuthenticatedCustomersCustomersRoute =
   AuthenticatedCustomersCustomersRouteImport.update({
     id: '/_customers/customers',
     path: '/customers',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedCustomersCustomerImpersonationSessionsRoute =
+  AuthenticatedCustomersCustomerImpersonationSessionsRouteImport.update({
+    id: '/_customers/customer-impersonation-sessions',
+    path: '/customer-impersonation-sessions',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedCustomerGroupsCustomerGroupsRoute =
@@ -437,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
@@ -498,6 +506,7 @@ export interface FileRoutesByTo {
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
@@ -561,6 +570,7 @@ export interface FileRoutesById {
   '/_authenticated/_collections/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/_authenticated/_countries/countries': typeof AuthenticatedCountriesCountriesRoute
   '/_authenticated/_customer-groups/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  '/_authenticated/_customers/customer-impersonation-sessions': typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   '/_authenticated/_customers/customers': typeof AuthenticatedCustomersCustomersRoute
   '/_authenticated/_facets/facets': typeof AuthenticatedFacetsFacetsRoute
   '/_authenticated/_global-settings/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
@@ -624,6 +634,7 @@ export interface FileRouteTypes {
     | '/collections'
     | '/countries'
     | '/customer-groups'
+    | '/customer-impersonation-sessions'
     | '/customers'
     | '/facets'
     | '/global-settings'
@@ -685,6 +696,7 @@ export interface FileRouteTypes {
     | '/collections'
     | '/countries'
     | '/customer-groups'
+    | '/customer-impersonation-sessions'
     | '/customers'
     | '/facets'
     | '/global-settings'
@@ -747,6 +759,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_collections/collections'
     | '/_authenticated/_countries/countries'
     | '/_authenticated/_customer-groups/customer-groups'
+    | '/_authenticated/_customers/customer-impersonation-sessions'
     | '/_authenticated/_customers/customers'
     | '/_authenticated/_facets/facets'
     | '/_authenticated/_global-settings/global-settings'
@@ -979,6 +992,13 @@ declare module '@tanstack/react-router' {
       path: '/customers'
       fullPath: '/customers'
       preLoaderRoute: typeof AuthenticatedCustomersCustomersRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_customers/customer-impersonation-sessions': {
+      id: '/_authenticated/_customers/customer-impersonation-sessions'
+      path: '/customer-impersonation-sessions'
+      fullPath: '/customer-impersonation-sessions'
+      preLoaderRoute: typeof AuthenticatedCustomersCustomerImpersonationSessionsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_customer-groups/customer-groups': {
@@ -1238,6 +1258,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCollectionsCollectionsRoute: typeof AuthenticatedCollectionsCollectionsRoute
   AuthenticatedCountriesCountriesRoute: typeof AuthenticatedCountriesCountriesRoute
   AuthenticatedCustomerGroupsCustomerGroupsRoute: typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
+  AuthenticatedCustomersCustomerImpersonationSessionsRoute: typeof AuthenticatedCustomersCustomerImpersonationSessionsRoute
   AuthenticatedCustomersCustomersRoute: typeof AuthenticatedCustomersCustomersRoute
   AuthenticatedFacetsFacetsRoute: typeof AuthenticatedFacetsFacetsRoute
   AuthenticatedGlobalSettingsGlobalSettingsRoute: typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
@@ -1300,6 +1321,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedCountriesCountriesRoute: AuthenticatedCountriesCountriesRoute,
   AuthenticatedCustomerGroupsCustomerGroupsRoute:
     AuthenticatedCustomerGroupsCustomerGroupsRoute,
+  AuthenticatedCustomersCustomerImpersonationSessionsRoute:
+    AuthenticatedCustomersCustomerImpersonationSessionsRoute,
   AuthenticatedCustomersCustomersRoute: AuthenticatedCustomersCustomersRoute,
   AuthenticatedFacetsFacetsRoute: AuthenticatedFacetsFacetsRoute,
   AuthenticatedGlobalSettingsGlobalSettingsRoute:

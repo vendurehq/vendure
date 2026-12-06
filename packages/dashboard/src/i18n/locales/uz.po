@@ -456,6 +456,8 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "Qo'shish uchun vidjetlar yo'q"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -1076,6 +1078,10 @@ msgstr "Parolni ko'rsatish"
 msgid "(max: {0})"
 msgstr "(maksimal: {0})"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1143,6 +1149,7 @@ msgstr "Birinchi sahifaga o'tish"
 msgid "Failed to create product"
 msgstr "Mahsulotni yaratib bo'lmadi"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2079,6 +2086,7 @@ msgstr "{row} x {col} jadval qo'shish"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2467,6 +2475,11 @@ msgstr "Ushbu kanal uchun global mavjud tillardan tanlang"
 msgid "Upload timed out"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "Ushbu manzilni o'chirishni xohlaysizmi?"
@@ -2518,6 +2531,10 @@ msgstr "So'rov hujjatini kengaytirib bo'lmadi"
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
 msgstr "Eslatmani yangilab bo'lmadi"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -3020,6 +3037,10 @@ msgstr "To'plamlar ko'chirildi"
 msgid "Change selection"
 msgstr "Tanlovni o'zgartirish"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "Ro'yxatdan o'tgan"
@@ -3271,6 +3292,10 @@ msgstr "Toʻplamni oʻzining avlodiga koʻchirib boʻlmaydi"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "New Tax Category"
 msgstr "Yangi soliq toifasi"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
@@ -3751,6 +3776,11 @@ msgstr "Guruhga qoʻshildi"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Insights"
 msgstr "Tahlillar"
 
@@ -3767,6 +3797,10 @@ msgstr "Yetkazib berish usuli sinovdan oʻtkazilmoqda..."
 msgctxt "theme"
 msgid "Dark"
 msgstr "Qorongʻi"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -3897,6 +3931,10 @@ msgstr "Sarlavha ustunini almashtirish"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "New Promotion"
 msgstr "Yangi aksiya"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -4190,6 +4228,10 @@ msgstr "Qalin"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "Mavjud tillar"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -5742,6 +5784,10 @@ msgstr "Tanlangan elementlar yuklanmoqda..."
 msgid "Failed to set billing address for order: {0}"
 msgstr "Buyurtma uchun hisob-kitob manzilini o'rnatib bo'lmadi: {0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "Yetkazib berish manzili yo'q"
@@ -5809,6 +5855,11 @@ msgstr "Kupon kodini qo'shish"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Buyurtma uchun kupon kodi o'rnatildi"
+
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -6078,6 +6129,10 @@ msgstr "ID"
 msgid "Access denied"
 msgstr "Ruxsat berilmadi"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
 msgstr "Ogohlantirishlar"
@@ -6119,6 +6174,11 @@ msgstr "So'nggi buyurtmalaringiz"
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
 msgstr "Rejalashtirilgan vazifalar"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
@@ -6429,6 +6489,10 @@ msgstr "Mahalliy autentifikatsiya strategiyasidan foydalanilmoqda"
 msgid "Exists"
 msgstr "Mavjud"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6450,6 +6514,10 @@ msgstr "Eng ko'p sotilgan mahsulotlar vidjeti"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
 msgstr "Token"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
@@ -6970,6 +7038,10 @@ msgstr "Tanlangan davrdagi yangi ro'yxatdan o'tishlar"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} ta {entityType} kanalga muvaffaqiyatli biriktirildi"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "Global tillar"
@@ -7309,6 +7381,10 @@ msgstr "Yangi sotuvchi"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Soliq toifalarini qidirish..."
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"

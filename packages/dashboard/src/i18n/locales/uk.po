@@ -480,6 +480,8 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "Немає віджетів для додавання"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -1104,6 +1106,10 @@ msgstr "Показати пароль"
 msgid "(max: {0})"
 msgstr "(макс: {0})"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1171,6 +1177,7 @@ msgstr "Перейти на першу сторінку"
 msgid "Failed to create product"
 msgstr "Не вдалося створити товар"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2132,6 +2139,7 @@ msgstr "Вставити таблицю {row} на {col}"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2534,6 +2542,11 @@ msgstr "Виберіть з глобально доступних мов для 
 msgid "Upload timed out"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "Ви впевнені, що хочете видалити цю адресу?"
@@ -2585,6 +2598,10 @@ msgstr "Не вдалося розширити документ запиту"
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
 msgstr "Не вдалося оновити примітку"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -3087,6 +3104,10 @@ msgstr "Колекції успішно переміщено"
 msgid "Change selection"
 msgstr "Змінити вибір"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "Зареєстровано"
@@ -3346,6 +3367,10 @@ msgstr "Нова податкова категорія"
 #: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "У поточному каналі немає доступних місць зберігання"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
@@ -3839,6 +3864,11 @@ msgstr "Додано до групи"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Insights"
 msgstr "Аналітика"
 
@@ -3859,6 +3889,10 @@ msgstr "Перевірка способу доставки..."
 msgctxt "theme"
 msgid "Dark"
 msgstr "Темна"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -3989,6 +4023,10 @@ msgstr "Перемкнути стовпець заголовка"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "New Promotion"
 msgstr "Нова акція"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -4282,6 +4320,10 @@ msgstr "Жирний"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "Доступні мови"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -5894,6 +5936,10 @@ msgstr "Завантаження вибраних елементів..."
 msgid "Failed to set billing address for order: {0}"
 msgstr "Не вдалося встановити адресу виставлення рахунку для замовлення: {0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "Немає адреси доставки"
@@ -5961,6 +6007,11 @@ msgstr "Додати код купона"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Код купона встановлено для замовлення"
+
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -6230,6 +6281,10 @@ msgstr "ID"
 msgid "Access denied"
 msgstr "Доступ заборонено"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
 msgstr "Сповіщення"
@@ -6271,6 +6326,11 @@ msgstr "Ваші останні замовлення"
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
 msgstr "Заплановані завдання"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
@@ -6605,6 +6665,10 @@ msgstr "Використання вбудованої стратегії аут�
 msgid "Exists"
 msgstr "Існує"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6626,6 +6690,10 @@ msgstr "Віджет «Топ товарів»"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
 msgstr "Токен"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
@@ -7158,6 +7226,10 @@ msgstr "Нові реєстрації за вибраний період"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} {entityType} успішно призначено каналу"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "Глобальні мови"
@@ -7505,6 +7577,10 @@ msgstr "Новий продавець"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "Пошук податкових категорій..."
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"

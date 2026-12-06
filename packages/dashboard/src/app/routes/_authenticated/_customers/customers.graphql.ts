@@ -258,3 +258,51 @@ export const requestCustomerPasswordResetDocument = graphql(`
         }
     }
 `);
+
+export const createCustomerImpersonationCodeDocument = graphql(`
+    mutation CreateCustomerImpersonationCode($customerId: ID!) {
+        createCustomerImpersonationCode(customerId: $customerId) {
+            __typename
+            ... on CustomerImpersonationCode {
+                storefrontUrl
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
+
+export const customerImpersonationSessionListDocument = graphql(`
+    query GetCustomerImpersonationSessionList($options: CustomerImpersonationSessionListOptions) {
+        customerImpersonationSessions(options: $options) {
+            items {
+                id
+                createdAt
+                updatedAt
+                expiresAt
+                customer {
+                    id
+                    firstName
+                    lastName
+                    emailAddress
+                }
+                administrator {
+                    id
+                    firstName
+                    lastName
+                }
+            }
+            totalItems
+        }
+    }
+`);
+
+export const endCustomerImpersonationSessionDocument = graphql(`
+    mutation EndCustomerImpersonationSession($id: ID!) {
+        endCustomerImpersonationSession(id: $id) {
+            success
+        }
+    }
+`);
