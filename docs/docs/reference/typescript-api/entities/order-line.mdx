@@ -11,10 +11,10 @@ quantity ordered, as well as the price and tax information.
 class OrderLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<OrderLine>)
     @Index()
-    @ManyToOne(type => Channel, { nullable: true, onDelete: 'SET NULL' })
-    sellerChannel?: Channel;
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
     @EntityId({ nullable: true })
-    sellerChannelId?: ID;
+    sellerId?: ID | null;
     @Index()
     @ManyToOne(type => ShippingLine, shippingLine => shippingLine.orderLines, {
         nullable: true,
@@ -121,14 +121,17 @@ class OrderLine extends VendureEntity implements HasCustomFields {
 
 <div className="members-wrapper">
 
-### sellerChannel
+### seller
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}  since="4.0.0"  />
 
-The [Channel](/reference/typescript-api/entities/channel#channel) of the [Seller](/reference/typescript-api/entities/seller#seller) for a multivendor setup.
-### sellerChannelId
+The [Seller](/reference/typescript-api/entities/seller#seller) whose offer the line is, or `null` for the shop's own offer. It is set when
+the line is added, from the `sellerId` of the input, which needs the Seller's approved
+[Listing](/reference/typescript-api/entities/listing#listing) of the variant in the Store. It is part of what makes a line: the same variant
+from two Sellers is two lines. The [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy) splits the Order by it.
+### sellerId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### shippingLine

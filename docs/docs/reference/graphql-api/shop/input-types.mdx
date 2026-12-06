@@ -20,6 +20,8 @@ generated: true
 {`input AddItemInput {
   productVariantId: ID!
   quantity: Int!
+  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 

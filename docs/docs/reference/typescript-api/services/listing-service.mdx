@@ -25,6 +25,7 @@ class ListingService {
     create(ctx: RequestContext, input: CreateListingInput) => Promise<Listing>;
     setStatus(ctx: RequestContext, id: ID, status: ListingStatus) => Promise<Listing>;
     getStoreIdsOfSeller(ctx: RequestContext, sellerId: ID) => Promise<ID[]>;
+    isSellerOfferListed(ctx: RequestContext, offer: { productVariantId: ID; storeId: ID; sellerId: ID }) => Promise<boolean>;
 }
 ```
 
@@ -60,12 +61,23 @@ Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any ot
 or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
 it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
 `enabledInChannel` instead.
+
+Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
+Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the
+Store's enabled Promotion wins the code.
 ### getStoreIdsOfSeller
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
 
 Returns the ids of the Stores in which the Seller has at least one `APPROVED` Listing: the
 Stores the Seller sells in. Cached for the request.
+### isSellerOfferListed
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, offer: { productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>; storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>; sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> }) => Promise<boolean>`}   />
+
+Whether the Seller's offer of the ProductVariant is on sale in the Store: the Seller's Listing
+of the variant there is `APPROVED`. A customer buys that offer by passing the Seller's id when
+adding the variant to an Order. Cached for the request.
 
 
 </div>

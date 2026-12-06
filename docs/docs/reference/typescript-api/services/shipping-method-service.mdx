@@ -19,7 +19,7 @@ class ShippingMethodService {
     getShippingEligibilityCheckers(ctx: RequestContext) => ConfigurableOperationDefinition[];
     getShippingCalculators(ctx: RequestContext) => ConfigurableOperationDefinition[];
     getFulfillmentHandlers(ctx: RequestContext) => ConfigurableOperationDefinition[];
-    getActiveShippingMethods(ctx: RequestContext) => Promise<ShippingMethod[]>;
+    getActiveShippingMethods(ctx: RequestContext, sellerIds: ID[] = []) => Promise<ShippingMethod[]>;
 }
 ```
 
@@ -77,9 +77,10 @@ class ShippingMethodService {
 
 ### getActiveShippingMethods
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] = []) => Promise<<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>[]>`}   />
 
-
+The ShippingMethods of the context's Store, and, since 4.0.0, those of the given Sellers: the
+Sellers of an Order's lines, whose methods ship only their own lines.
 
 
 </div>

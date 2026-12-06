@@ -4,13 +4,13 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="289" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="296" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
 ```ts title="Signature"
 class OrderService implements OnApplicationBootstrap {
-    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, channelService: ChannelService, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService)
+    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, channelService: ChannelService, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService, listingService: ListingService)
     getOrderProcessStates() => OrderProcessState[];
     findAll(ctx: RequestContext, options?: OrderListOptions, relations?: RelationPaths<Order>) => Promise<PaginatedList<Order>>;
     findOne(ctx: RequestContext, orderId: ID, relations?: RelationPaths<Order>) => Promise<Order | undefined>;
@@ -32,7 +32,7 @@ class OrderService implements OnApplicationBootstrap {
     checkOrderLines(ctx: RequestContext, order: Order, options: { lines?: OrderLine[] } = {}) => Promise<OrderLine[]>;
     followRequestSalesChannel(ctx: RequestContext, order: Order) => Promise<Order>;
     setCollectAtStockLocation(ctx: RequestContext, orderId: ID, stockLocationId: ID | null) => Promise<Order>;
-    addItemToOrder(ctx: RequestContext, orderId: ID, productVariantId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
+    addItemToOrder(ctx: RequestContext, orderId: ID, productVariantId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>, options: { sellerId?: ID | null } = {}) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     addItemsToOrder(ctx: RequestContext, orderId: ID, items: AddItemsInput, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
     adjustOrderLine(ctx: RequestContext, orderId: ID, orderLineId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     adjustOrderLines(ctx: RequestContext, orderId: ID, lines: Array<{ orderLineId: ID; quantity: number; customFields?: { [key: string]: any } }>, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
@@ -237,12 +237,14 @@ is then allocated from that StockLocation only. It must serve the context's Stor
 it need not be in the list of the Market.
 ### addItemToOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options: { sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null } = {}) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="4.0.0 - Added the `options` parameter"  />
 
 Adds an item to the Order, either creating a new OrderLine or
 incrementing an existing one.
 
 If you need to add multiple items to an Order, use `addItemsToOrder()` instead.
+
+The `sellerId` option adds the offer of that [Seller](/reference/typescript-api/entities/seller#seller), as `addItemsToOrder()` describes.
 ### addItemsToOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, items: AddItemsInput, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<{ order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>`}  since="3.1.0"  />
@@ -256,6 +258,11 @@ array to determine if any errors occurred.
 
 An item that cannot be bought, for example because it has no price for the buyer, gives a
 `VariantNotPurchasableError` in `errorResults`, and the other items are added.
+
+An item with a `sellerId` adds the offer of that [Seller](/reference/typescript-api/entities/seller#seller): it needs the Seller's approved
+[Listing](/reference/typescript-api/entities/listing#listing) of the variant in the Store, and is otherwise not listed. Its stock is in the
+Seller's own StockLocations. The same variant from two Sellers, or from a Seller and the shop,
+is two OrderLines.
 ### adjustOrderLine
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -558,7 +565,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="249" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="256" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 
@@ -597,7 +604,7 @@ The relations of the returned Order.
 
 How the run treats shipping and the promotions already on the Order: see
 [ApplyPriceAdjustmentsOptions](/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions). On a seller Order, shipping is never recalculated and
-shipping promotions are always tested again.
+the promotions are frozen: it keeps the discounts copied from its aggregate Order.
 ### previous
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-previous#orderpricingprevious'>OrderPricingPrevious</a>`}   />

@@ -2,7 +2,7 @@
 title: "PaymentMethodService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/payment-method.service.ts" sourceLine="60" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/payment-method.service.ts" sourceLine="59" packageName="@vendure/core" />
 
 Contains methods relating to [PaymentMethod](/reference/typescript-api/entities/payment-method#paymentmethod) entities.
 
@@ -52,7 +52,8 @@ The Markets which the PaymentMethod is restricted to. Empty means every Market o
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, paymentMethod: <a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean`}  since="4.0.0"  />
 
 Whether the PaymentMethod's Market restriction allows the Market of the Order, or of the
-context when no Order is given or the Order is a seller Order. The method must have its `markets` relation loaded.
+context when no Order is given. A seller Order has the Market of its aggregate Order. The
+method must have its `markets` relation loaded.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreatePaymentMethodInput) => Promise<<a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>>`}   />

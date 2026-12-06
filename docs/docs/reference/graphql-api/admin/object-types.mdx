@@ -83,6 +83,7 @@ generated: true
   type="type"
   typeName="Adjustment"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     String: '/reference/graphql-api/admin/object-types#string',
     AdjustmentType: '/reference/graphql-api/admin/enums#adjustmenttype',
     Money: '/reference/graphql-api/admin/object-types#money',
@@ -90,6 +91,11 @@ generated: true
   }}
 >
 {`type Adjustment {
+  """
+  Who funds the discount: the Store or Seller which owns its Promotion. Null for an adjustment
+  which is not a Promotion's, and for one recorded before 4.0. Since 4.0.0
+  """
+  funder: Owner
   adjustmentSource: String!
   type: AdjustmentType!
   description: String!
@@ -1226,9 +1232,10 @@ type CreateFulfillmentError {
   typeLinks={{
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     MissingConditionsError: '/reference/graphql-api/admin/object-types#missingconditionserror',
+    DuplicateCouponCodeError: '/reference/graphql-api/admin/object-types#duplicatecouponcodeerror',
   }}
 >
-{`union CreatePromotionResult = Promotion | MissingConditionsError`}
+{`union CreatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError`}
 </GraphQLDoc>
 
 <a name="currentuser"></a>
@@ -1615,17 +1622,48 @@ type DateTimeStructFieldConfig {
   type="type"
   typeName="Discount"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     String: '/reference/graphql-api/admin/object-types#string',
     AdjustmentType: '/reference/graphql-api/admin/enums#adjustmenttype',
     Money: '/reference/graphql-api/admin/object-types#money',
   }}
 >
 {`type Discount {
+  """
+  Who funds the discount: the Store or Seller which owns its Promotion. A Store's Promotion
+  funds its discounts on the Sellers' lines too. Null for a discount which is not a Promotion's,
+  and for one recorded before 4.0. Since 4.0.0
+  """
+  funder: Owner
   adjustmentSource: String!
   type: AdjustmentType!
   description: String!
   amount: Money!
   amountWithTax: Money!
+}`}
+</GraphQLDoc>
+
+<a name="duplicatecouponcodeerror"></a>
+
+## DuplicateCouponCodeError
+
+<GraphQLDoc
+  type="type"
+  typeName="DuplicateCouponCodeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
+Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+in it. Codes which differ only in case are the same. Since 4.0.0
+"""
+type DuplicateCouponCodeError {
+  errorCode: ErrorCode!
+  message: String!
+  couponCode: String!
 }`}
 </GraphQLDoc>
 
@@ -3111,6 +3149,8 @@ type Offer {
   marketId: ID
   """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: ID
+  """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
+  sellerId: ID
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3353,6 +3393,8 @@ type OrderLimitError {
   Since 4.0.0
   """
   notPurchasableReason: NotPurchasableReason
+  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -5614,14 +5656,19 @@ union SearchResultPrice = PriceRange | SinglePrice`}
   type="type"
   typeName="Seller"
   typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    SellerTaxOrigin: '/reference/graphql-api/admin/object-types#sellertaxorigin',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
-    String: '/reference/graphql-api/admin/object-types#string',
     SellerTranslation: '/reference/graphql-api/admin/object-types#sellertranslation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
 {`type Seller {
+  """The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0"""
+  countryCode: String
+  """The Seller's tax origins in single Markets, which override countryCode there. Since 4.0.0"""
+  taxOrigins: [SellerTaxOrigin!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5646,6 +5693,30 @@ union SearchResultPrice = PriceRange | SinglePrice`}
 {`type SellerList {
   items: [Seller!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="sellertaxorigin"></a>
+
+## SellerTaxOrigin
+
+<GraphQLDoc
+  type="type"
+  typeName="SellerTaxOrigin"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
+are sold there.
+
+@since 4.0.0
+"""
+type SellerTaxOrigin {
+  market: Market!
+  countryCode: String!
 }`}
 </GraphQLDoc>
 
@@ -5935,7 +6006,10 @@ type ShippingCountryNotInMarketError {
 {`type ShippingMethod {
   """The Store or Seller which owns the ShippingMethod. Since 4.0.0"""
   owner: Owner
-  """Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0"""
+  """
+  Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+  shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+  """
   availableToSellers: Boolean!
   id: ID!
   createdAt: DateTime!
@@ -6930,9 +7004,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   typeLinks={{
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     MissingConditionsError: '/reference/graphql-api/admin/object-types#missingconditionserror',
+    DuplicateCouponCodeError: '/reference/graphql-api/admin/object-types#duplicatecouponcodeerror',
   }}
 >
-{`union UpdatePromotionResult = Promotion | MissingConditionsError`}
+{`union UpdatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError`}
 </GraphQLDoc>
 
 <a name="upload"></a>

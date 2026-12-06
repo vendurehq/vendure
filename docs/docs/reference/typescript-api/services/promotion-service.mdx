@@ -2,7 +2,7 @@
 title: "PromotionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/promotion.service.ts" sourceLine="66" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/promotion.service.ts" sourceLine="73" packageName="@vendure/core" />
 
 Contains methods relating to [Promotion](/reference/typescript-api/entities/promotion#promotion) entities.
 
@@ -10,7 +10,7 @@ Contains methods relating to [Promotion](/reference/typescript-api/entities/prom
 class PromotionService {
     availableConditions: PromotionCondition[] = [];
     availableActions: PromotionAction[] = [];
-    constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, listQueryBuilder: ListQueryBuilder, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, translatableSaver: TranslatableSaver, translator: TranslatorService, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker)
+    constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, listQueryBuilder: ListQueryBuilder, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, translatableSaver: TranslatableSaver, translator: TranslatorService, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, requestCache: RequestContextCacheService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Promotion>, relations: RelationPaths<Promotion> = []) => Promise<PaginatedList<Promotion>>;
     findOne(ctx: RequestContext, adjustmentSourceId: ID, relations: RelationPaths<Promotion> = []) => Promise<Promotion | undefined>;
     getPromotionConditions(ctx: RequestContext) => ConfigurableOperationDefinition[];
@@ -22,6 +22,7 @@ class PromotionService {
     removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) => ;
     validateCouponCode(ctx: RequestContext, couponCode: string, customerId?: ID, excludeOrderId?: ID) => Promise<JustErrorResults<ApplyCouponCodeResult> | Promotion>;
     getActivePromotionsInChannel(ctx: RequestContext) => ;
+    getActivePromotionsForOrder(ctx: RequestContext, order: Order) => Promise<Promotion[]>;
     getActivePromotionsOnOrder(ctx: RequestContext, orderId: ID) => Promise<Promotion[]>;
     runPromotionSideEffects(ctx: RequestContext, order: Order, promotionsPre: Promotion[]) => ;
     getExhaustedPromotionIds(ctx: RequestContext, promotions: Promotion[], customerId?: ID) => Promise<Set<string>>;
@@ -93,11 +94,21 @@ Checks the validity of a coupon code, by checking that it is associated with an 
 enabled and non-expired Promotion. The comparison is case-insensitive, so e.g. "SUMMER20"
 and "summer20" are treated as the same code. Additionally, if there is a usage limit on the
 coupon code, this method will enforce that limit against the specified Customer.
+
+Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
+own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
 ### getActivePromotionsInChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
 
 
+### getActivePromotionsForOrder
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[]>`}  since="4.0.0"  />
+
+The enabled Promotions which can apply to the Order, sorted by their `priorityScore`: those of
+the context's Store, and those of each Seller with a line on the Order. A Seller's Promotion
+tests and discounts only that Seller's lines (see `Promotion.viewOfOrder`).
 ### getActivePromotionsOnOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[]>`}   />

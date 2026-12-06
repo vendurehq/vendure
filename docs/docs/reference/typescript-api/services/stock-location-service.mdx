@@ -136,7 +136,8 @@ permission on the target channel. StockLocations cannot be removed from the defa
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => `}   />
 
 Returns the locations and quantities to use for allocating stock when an OrderLine is created.
-This uses the configured [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy).
+This uses the configured [StockLocationStrategy](/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy). A line of a [Seller](/reference/typescript-api/entities/seller#seller)'s offer
+draws on the Seller's own locations, and the shop's lines on those which serve the Store.
 ### getReleaseLocations
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => `}   />

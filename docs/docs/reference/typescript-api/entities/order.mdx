@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="54" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="55" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -43,6 +43,11 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     aggregateOrder?: Order;
     @EntityId({ nullable: true })
     aggregateOrderId?: ID;
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
+    @EntityId({ nullable: true })
+    sellerId?: ID | null;
     @Column()
     @Index({ unique: true })
     code: string;
@@ -203,6 +208,18 @@ StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
 ### aggregateOrderId
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}  since="4.0.0"  />
+
+The [Seller](/reference/typescript-api/entities/seller#seller) of a seller Order, which holds the lines of that Seller split from its
+aggregate Order. A seller Order belongs to the Store and Market of its aggregate Order. `null`
+for any other Order.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### code

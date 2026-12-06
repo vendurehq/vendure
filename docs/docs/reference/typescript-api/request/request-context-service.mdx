@@ -198,9 +198,10 @@ default Channel can settle, fulfil, modify or cancel Orders of any Channel. Stoc
 (which StockLocations apply, whether inventory is tracked) must follow the Order's own
 Channel, not the Channel of whoever triggers the action.
 
-The Order's Channel is its non-default Channel. If a plugin has assigned the Order to several
-non-default Channels, the one with the lowest id is used, so the choice is stable. The
-default Channel is used when it is the only one (e.g. a multivendor aggregate Order). The
+The Order's Channel is the Channel of its Store, also for a seller Order, which belongs to the
+Store of its aggregate Order. For an Order with no Store, it is its non-default Channel: if a
+plugin has assigned the Order to several, the one with the lowest id is used, so the choice is
+stable. The default Channel is used when it is the only one. The
 context itself is returned when it is already in that Channel and Market, or the Order has
 no Channel and no Market.
 

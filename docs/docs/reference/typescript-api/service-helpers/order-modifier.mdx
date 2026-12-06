@@ -17,8 +17,8 @@ of these Order-related methods into a more clearly-delineated set of classes.
 class OrderModifier {
     constructor(connection: TransactionalConnection, configService: ConfigService, orderPricingRunner: OrderPricingRunner, paymentService: PaymentService, countryService: CountryService, stockMovementService: StockMovementService, productVariantService: ProductVariantService, customFieldRelationService: CustomFieldRelationService, promotionService: PromotionService, eventBus: EventBus, shippingCalculator: ShippingCalculator, historyService: HistoryService, translator: TranslatorService, stockLevelService: StockLevelService, channelService: ChannelService, requestCache: RequestContextCacheService, requestContextService: RequestContextService)
     constrainQuantityToSaleable(ctx: RequestContext, variant: ProductVariant, quantity: number, existingOrderLineQuantity:  = 0, quantityInOtherOrderLines:  = 0, options?: StockLevelReadOptions) => ;
-    getExistingOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }) => Promise<OrderLine | undefined>;
-    getOrCreateOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }, productVariant?: ProductVariant) => ;
+    getExistingOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }, sellerId: ID | null = null) => Promise<OrderLine | undefined>;
+    getOrCreateOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }, sellerId: ID | null = null, productVariant?: ProductVariant) => ;
     updateOrderLineQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number, order: Order) => Promise<OrderLine>;
     cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[], pricedCancellation?: OrderCancellationPricing) => ;
     modifyOrder(requestCtx: RequestContext, input: ModifyOrderInput, order: Order) => Promise<
@@ -50,17 +50,21 @@ transaction based on the result, so that the check and the allocation cannot be 
 with another transaction for the same ProductVariant. See `StockLevelService.getAvailableStock`.
 ### getExistingOrderLine
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | undefined>`}  since="4.0.0 - Added the `sellerId` parameter"  />
 
 Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
 matches, or `undefined` if no match is found. A line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns,
-one with a `pricingKey`, never matches, so the customer's units don't go into it.
+one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of
+another offer doesn't match either: the `sellerId` of the line must be the given one, which is
+`null` for the shop's own offer.
 ### getOrCreateOrderLine
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, productVariant?: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null, productVariant?: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => `}  since="4.0.0 - Added the `sellerId` and `productVariant` parameters"  />
 
 Returns the OrderLine containing the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), taking into account any custom field values. If no existing
-OrderLine is found, a new OrderLine will be created.
+OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
+Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
+Seller has an approved Listing of the variant in the Store.
 
 A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
 relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still

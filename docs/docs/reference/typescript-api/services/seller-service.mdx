@@ -2,19 +2,21 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="32" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="40" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
 ```ts title="Signature"
 class SellerService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService, requestCache: RequestContextCacheService, marketService: MarketService)
     initSellers() => ;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>) => Promise<PaginatedList<Translated<Seller>>>;
     findOne(ctx: RequestContext, sellerId: ID) => Promise<Translated<Seller> | undefined>;
     create(ctx: RequestContext, input: CreateSellerInput) => Promise<Translated<Seller>>;
     update(ctx: RequestContext, input: UpdateSellerInput) => Promise<Translated<Seller>>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+    getTaxOrigins(ctx: RequestContext, sellerId: ID) => Promise<SellerTaxOrigin[]>;
+    getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID) => Promise<string | undefined>;
 }
 ```
 
@@ -50,6 +52,19 @@ class SellerService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 
+### getTaxOrigins
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/seller-tax-origin#sellertaxorigin'>SellerTaxOrigin</a>[]>`}  since="4.0.0"  />
+
+The tax origins of the Seller in single Markets, with their Market joined. A context of a
+Store gets those of its own Markets only, and a global context those of every Market.
+### getTaxOriginCountryCode
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<string | undefined>`}  since="4.0.0"  />
+
+The country the Seller's goods are taxed from in the Market of the context: the Seller's
+[SellerTaxOrigin](/reference/typescript-api/entities/seller-tax-origin#sellertaxorigin) for that Market, otherwise its own `countryCode`. `undefined`
+when the Seller has neither. It is cached for the request.
 
 
 </div>

@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderItemPriceCalculationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="79" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="80" packageName="@vendure/core" />
 
 The OrderItemPriceCalculationStrategy defines the listPrice of an OrderLine when adding an item to an Order. By default the
 [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) is used.
@@ -78,7 +78,7 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         orderLineCustomFields: { [key: string]: any },
         order: Order,
         quantity: number,
-        options?: { buyer?: Buyer },
+        options?: { buyer?: Buyer; sellerId?: ID | null },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
     calculateLinePrices?(
         ctx: RequestContext,
@@ -95,7 +95,7 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
 
 ### calculateUnitPrice
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, orderLineCustomFields: { [key: string]: any }, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, quantity: number, options?: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> }) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, orderLineCustomFields: { [key: string]: any }, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, quantity: number, options?: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}   />
 
 Receives the ProductVariant to be added to the Order as well as any OrderLine custom fields and returns
 the price for a single unit as an integer at the configured [MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision.
@@ -118,6 +118,11 @@ OrderLine for a different Buyer than the Customer of the Order, for example a co
 shared cart. The [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) passes it to
 `ProductVariantService.calculateBuyerPriceForOrder()`. If it is not given, the price is for the
 Customer of the Order.
+
+The optional `options.sellerId` argument (since v4.0.0) is the [Seller](/reference/typescript-api/entities/seller#seller) of the
+OrderLine's offer, and `null` for the shop's own offer. Vendure passes it, and the
+`productVariant` then has the price of the Seller's offer, from the Seller's own lists. The
+[DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) passes it on to the buyer price strategy.
 ### calculateLinePrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, lines: <a href='/reference/typescript-api/orders/line-price-calculation-input#linepricecalculationinput'>LinePriceCalculationInput</a>[]) => Array<<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult'>LinePriceResult</a> | undefined> | Promise<Array<<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult'>LinePriceResult</a> | undefined>>`}  since="3.9.0"  />
@@ -167,7 +172,7 @@ export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStr
 </div>
 ## LinePriceResult
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="180" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="186" packageName="@vendure/core" since="4.0.0" />
 
 The price of a whole line, returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`.
 `price` is the line total before any discount. The optional `adjustments` and `charges` are the
@@ -216,7 +221,7 @@ Each `adjustmentSource` must be unique within the line.
 </div>
 ## LinePriceAdjustment
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="211" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="217" packageName="@vendure/core" since="4.0.0" />
 
 A discount in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult).
 
@@ -256,7 +261,7 @@ interface LinePriceAdjustment {
 </div>
 ## LinePriceCharge
 
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="229" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="235" packageName="@vendure/core" since="4.0.0" />
 
 A charge in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult). Without `taxLines` it is taxed like its line, and its tax
 is part of the line's tax lines. With `taxLines` it is taxed on its own at those rates, such as

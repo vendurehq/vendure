@@ -2,13 +2,13 @@
 title: "ProductVariantService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="167" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="176" packageName="@vendure/core" />
 
 Contains methods relating to [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) entities.
 
 ```ts title="Signature"
 class ProductVariantService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService, listingService: ListingService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductVariant>) => Promise<PaginatedList<Translated<ProductVariant>>>;
     findOne(ctx: RequestContext, productVariantId: ID, relations?: RelationPaths<ProductVariant>) => Promise<Translated<ProductVariant> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[]) => Promise<Array<Translated<ProductVariant>>>;
@@ -28,12 +28,13 @@ class ProductVariantService {
     hydratePriceFields(ctx: RequestContext, variant: ProductVariant, priceField: F) => Promise<ProductVariant[F]>;
     calculateBuyerPrice(ctx: RequestContext, variant: ProductVariant, options: BuyerPriceOptions = {}) => Promise<BuyerPriceResult | undefined>;
     calculateBuyerPrices(ctx: RequestContext, inputs: Array<BuyerPriceOptions & { productVariantId: ID }>) => Promise<Array<BuyerPriceResult | undefined>>;
-    getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
+    getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer; sellerId?: ID | null } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
     getOffers(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer[]>;
     getDefaultOffer(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer | undefined>;
     calculateBuyerPriceForOrder(ctx: RequestContext, productVariant: ProductVariant, order: Order, options: BuyerPriceForOrderOptions) => Promise<PriceCalculationResult>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
     applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
+    applyOfferPriceAndTax(variant: ProductVariant, ctx: RequestContext, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
     assignProductVariantsToChannel(ctx: RequestContext, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<ProductVariant>>>;
     removeProductVariantsFromChannel(ctx: RequestContext, input: RemoveProductVariantsFromChannelInput) => Promise<Array<Translated<ProductVariant>>>;
 }
@@ -183,7 +184,7 @@ An item is `undefined` if the variant does not exist in the active Channel or is
 the same reasons as in `calculateBuyerPrice()`.
 ### getPurchasableStatus
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> } = {}) => Promise<{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null } = {}) => Promise<{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }>`}  since="4.0.0"  />
 
 Whether the ProductVariant can be bought in the active Channel and, if not, the first reason
 in this order:
@@ -196,6 +197,10 @@ in this order:
   context, and the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) gives none either.
 * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
 * `OUT_OF_STOCK`: the variant tracks its inventory and has no saleable stock.
+
+With the `sellerId` option, the status is that of the [Seller](/reference/typescript-api/entities/seller#seller)'s offer: it is listed by the
+Seller's approved [Listing](/reference/typescript-api/entities/listing#listing) in the Store, and its stock is in the Seller's own
+StockLocations. Without it, it is the shop's own offer.
 
 The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
 and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
@@ -253,6 +258,13 @@ one. See `ProductPriceApplicator.preloadChannelPrices`.
 
 Populates the `price` field with the price for the specified channel. The price fields are
 `null` when the variant has no price, see [ProductPriceApplicator](/reference/typescript-api/service-helpers/product-price-applicator#productpriceapplicator).
+### applyOfferPriceAndTax
+
+<MemberInfo kind="method" type={`(variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}  since="4.0.0"  />
+
+Returns the variant with the price and tax of an offer applied: the [Seller](/reference/typescript-api/entities/seller#seller)'s offer,
+priced from the Seller's own lists, or with a `sellerId` of `null` the shop's own offer, as
+`applyChannelPriceAndTax()` gives it. An OrderLine is priced with the offer of its Seller.
 ### assignProductVariantsToChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>>`}   />

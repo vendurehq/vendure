@@ -2,7 +2,7 @@
 title: "ProductPriceApplicator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="56" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="58" packageName="@vendure/core" />
 
 This helper is used to apply the correct price to a ProductVariant based on the current context
 including active Channel, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
@@ -31,10 +31,10 @@ export class MyCustomService {
 
 ```ts title="Signature"
 class ProductPriceApplicator {
-    constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceListResolver: PriceListResolver)
+    constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceListResolver: PriceListResolver, sellerService: SellerService)
     applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
     copyWithOfferPrice(ctx: RequestContext, variant: ProductVariant, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
-    calculateResolvedPrice(ctx: RequestContext, variant: ProductVariant, resolvedPrice: PriceListResolvedPrice, order?: Order) => Promise<PriceCalculationResult>;
+    calculateResolvedPrice(ctx: RequestContext, variant: ProductVariant, resolvedPrice: PriceListResolvedPrice, order?: Order, sellerId?: ID | null) => Promise<PriceCalculationResult>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
     getCatalogOffers(ctx: RequestContext, variant: ProductVariant) => Promise<PriceListCatalogOffers | undefined>;
 }
@@ -72,11 +72,13 @@ no price. The offers are read from those which the given variant carries, so the
 page need no other query. The variant must have its `taxCategory` joined.
 ### calculateResolvedPrice
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, resolvedPrice: PriceListResolvedPrice, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, resolvedPrice: PriceListResolvedPrice, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />
 
 Applies the [ProductVariantPriceCalculationStrategy](/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy) to a price that the [PriceList](/reference/typescript-api/entities/price-list#pricelist)s
 resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
-uses for the variant. The variant must have its `taxCategory` joined.
+uses for the variant. The variant must have its `taxCategory` joined. For a price of a
+Seller's offer, pass the `sellerId`, so that the tax zone and rate are those of the Seller's
+tax origin, as `copyWithOfferPrice()` uses them.
 ### preloadChannelPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variants: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]) => Promise<void>`}  since="4.0.0"  />

@@ -2203,6 +2203,8 @@ type OrderLimitError {
   Since 4.0.0
   """
   notPurchasableReason: NotPurchasableReason
+  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>

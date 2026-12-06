@@ -18,9 +18,12 @@ generated: true
     Int: '/reference/graphql-api/shop/object-types#int',
   }}
 >
-{`"""Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available."""
+{`"""
+Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+\`sellerId\` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+"""
 type Mutation {
-  addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+  addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
 }`}
 </GraphQLDoc>
 

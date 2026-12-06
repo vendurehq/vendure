@@ -10,6 +10,7 @@ The result of [migrateOrdersToStores](/reference/typescript-api/migration/migrat
 interface OrderStoresMigrationResult {
     migrated: number;
     withoutMarket: OrdersWithoutMarket[];
+    sellerOrders: number;
 }
 ```
 
@@ -23,6 +24,11 @@ interface OrderStoresMigrationResult {
 ### withoutMarket
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/orders-without-market#orderswithoutmarket'>OrdersWithoutMarket</a>[]`}   />
+
+
+### sellerOrders
+
+<MemberInfo kind="property" type={`number`}   />
 
 
 

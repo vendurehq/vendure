@@ -20,6 +20,8 @@ generated: true
 {`input AddItemInput {
   productVariantId: ID!
   quantity: Int!
+  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -38,6 +40,8 @@ generated: true
 {`input AddItemToDraftOrderInput {
   productVariantId: ID!
   quantity: Int!
+  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -1863,12 +1867,17 @@ input CreatePriceListEntryInput {
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
     SellerTranslationInput: '/reference/graphql-api/admin/input-types#sellertranslationinput',
+    SellerTaxOriginInput: '/reference/graphql-api/admin/input-types#sellertaxorigininput',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
 {`input CreateSellerInput {
   name: String!
   translations: [SellerTranslationInput!]
+  """Since 4.0.0"""
+  countryCode: String
+  """Since 4.0.0"""
+  taxOrigins: [SellerTaxOriginInput!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1892,7 +1901,7 @@ input CreatePriceListEntryInput {
 {`input CreateShippingMethodInput {
   """The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0"""
   owner: OwnerInput
-  """Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"""
+  """Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"""
   availableToSellers: Boolean
   code: String!
   fulfillmentHandler: String!
@@ -3207,6 +3216,8 @@ input NumberOperators {
   marketId: IDOperators
   """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: IDOperators
+  """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
+  sellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -3320,6 +3331,8 @@ input NumberOperators {
   marketId: SortOrder
   """The SalesChannel the Order was placed through. Since 4.0.0"""
   salesChannelId: SortOrder
+  """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
+  sellerId: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -4974,13 +4987,15 @@ input RoleAssignmentInput {
   type="input"
   typeName="SellerFilterParameter"
   typeLinks={{
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     SellerFilterParameter: '/reference/graphql-api/admin/input-types#sellerfilterparameter',
   }}
 >
 {`input SellerFilterParameter {
+  """The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0"""
+  countryCode: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -5030,10 +5045,36 @@ input RoleAssignmentInput {
   }}
 >
 {`input SellerSortParameter {
+  """The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0"""
+  countryCode: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
   name: SortOrder
+}`}
+</GraphQLDoc>
+
+<a name="sellertaxorigininput"></a>
+
+## SellerTaxOriginInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SellerTaxOriginInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
+Seller's own countryCode applies there.
+
+@since 4.0.0
+"""
+input SellerTaxOriginInput {
+  marketId: ID!
+  countryCode: String
 }`}
 </GraphQLDoc>
 
@@ -5128,7 +5169,10 @@ input RoleAssignmentInput {
   }}
 >
 {`input ShippingMethodFilterParameter {
-  """Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0"""
+  """
+  Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+  shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+  """
   availableToSellers: BooleanOperators
   id: IDOperators
   createdAt: DateOperators
@@ -6583,6 +6627,7 @@ input UpdateProductVariantPriceInput {
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     SellerTranslationInput: '/reference/graphql-api/admin/input-types#sellertranslationinput',
+    SellerTaxOriginInput: '/reference/graphql-api/admin/input-types#sellertaxorigininput',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6590,6 +6635,10 @@ input UpdateProductVariantPriceInput {
   id: ID!
   name: String
   translations: [SellerTranslationInput!]
+  """Null clears it. Since 4.0.0"""
+  countryCode: String
+  """Sets or removes the tax origins of the given Markets. The others are unchanged. Since 4.0.0"""
+  taxOrigins: [SellerTaxOriginInput!]
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6614,7 +6663,7 @@ input UpdateProductVariantPriceInput {
 {`input UpdateShippingMethodInput {
   """The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0"""
   owner: OwnerInput
-  """Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"""
+  """Whether a Store-owned method also ships the lines of Sellers; rejected for a Seller-owned method. Since 4.0.0"""
   availableToSellers: Boolean
   id: ID!
   code: String
