@@ -84,6 +84,16 @@ export const wishlist = new CrudPermissionDefinition('Wishlist', {
 
 The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
 
+## The `channels` and `sellers` queries show only what the Administrator has a permission on
+
+An Administrator who holds no permission globally now lists only the Channels whose Store they hold a permission on, and the Channels of the Sellers they hold one for. The `sellers` query lists the Sellers they hold a permission for, and the Sellers of those Channels. An Administrator with a global permission sees everything, as before. The totals and the pagination count only the visible rows, so the channel switcher of the Dashboard shrinks for a Store Administrator.
+
+`ChannelService.findAll()` and `SellerService.findAll()` apply the same rule to a context with an active user. A context with no active user, such as one built for a server-side task, is not restricted.
+
+The new `myChannels` query returns the same list without the `ReadChannel` or `ReadSettings` permission, for a channel switcher. It is paged, so it stays cheap with thousands of Stores.
+
+Creating a Channel no longer clears the session cache, because a global assignment already covers a Store created later. Updating or deleting a Channel, and any change to a Role, still clear it.
+
 ## API keys belong to no Channel
 
 `ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The role migration copies the roles of a key's User to every Channel the role was assigned to, and by default turns the grants on the default Channel into global assignments, which would make a key work in more Stores than it did. Call `narrowApiKeyRoleAssignments` after `migrateRoleAssignmentData` and before the statements that drop the `api_key_channels_channel` table, see [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys). It narrows each key to the Stores of the Channels it belonged to.

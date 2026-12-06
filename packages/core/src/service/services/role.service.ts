@@ -30,6 +30,7 @@ import {
     holdsAnyPermission,
     PermissionTarget,
     scopeAsTarget,
+    ScopedPermissions,
 } from '../../common/permission-coverage';
 import { PermissionScope } from '../../common/permission-definition';
 import { permissionAppliesAt } from '../../common/permission-scopes';
@@ -40,8 +41,6 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../entity/role/role.entity';
-import { Seller } from '../../entity/seller/seller.entity';
-import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus';
 import { RoleEvent } from '../../event-bus/events/role-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -63,6 +62,12 @@ import {
 } from '../helpers/utils/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
+/** Where the active user holds permissions: in every Store or Seller, or in the listed ones. */
+interface ScopeCoverage {
+    all: boolean;
+    ids: ID[];
+}
+
 /**
  * @description
  * The result of {@link RoleService.getGrantableScopesByRole} for one Role.
@@ -74,9 +79,16 @@ export interface GrantableRoleScopes {
     roleId: ID;
     /** Whether the active user may grant the Role globally */
     global: boolean;
-    /** The Stores in which the active user may grant the Role */
+    /**
+     * Whether the active user may grant the Role in every Store, including those created later.
+     * Then `storeIds` is empty.
+     */
+    allStores: boolean;
+    /** The Stores in which the active user may grant the Role, when not in all of them */
     storeIds: ID[];
-    /** The Sellers for which the active user may grant the Role */
+    /** Whether the active user may grant the Role for every Seller. Then `sellerIds` is empty. */
+    allSellers: boolean;
+    /** The Sellers for which the active user may grant the Role, when not for all of them */
     sellerIds: ID[];
     /** Whether the active user may grant the Role at every scope it may be assigned at */
     everywhere: boolean;
@@ -410,6 +422,33 @@ export class RoleService {
 
     /**
      * @description
+     * The scopes the active user holds any permission at, for the lists which show only what the
+     * actor has to do with: `all` when they hold a permission globally, otherwise the ids of the
+     * Stores and Sellers of their own assignments. Resolved from the role assignments once per
+     * request. Returns `undefined` when the context has no active user, such as a context built
+     * for a server-side task, which is not restricted.
+     *
+     * @since 4.0.0
+     */
+    async getActiveUserVisibleScopes(
+        ctx: RequestContext,
+    ): Promise<{ all: true } | { all: false; storeIds: ID[]; sellerIds: ID[] } | undefined> {
+        if (ctx.activeUserId == null) {
+            return undefined;
+        }
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
+        if (resolved.globalPermissions.length) {
+            return { all: true };
+        }
+        return {
+            all: false,
+            storeIds: resolved.storePermissions.filter(e => e.permissions.length).map(e => e.storeId),
+            sellerIds: resolved.sellerPermissions.filter(e => e.permissions.length).map(e => e.sellerId),
+        };
+    }
+
+    /**
+     * @description
      * Drops what this request context has cached about the User's permissions, so that later
      * checks with it read their role assignments again. The {@link RoleAssignmentService} calls
      * it after it writes the User's assignments.
@@ -534,41 +573,147 @@ export class RoleService {
      */
     async getGrantableScopesByRole(ctx: RequestContext): Promise<GrantableRoleScopes[]> {
         const roles = await this.connection.getRepository(ctx, Role).find();
-        // TODO(v4-channels P4-7): loops over every Role and every Store; replace with set algebra over the actor's assignments.
-        const stores = await this.connection.getRepository(ctx, Store).find({ select: { id: true } });
-        const sellers = await this.connection.getRepository(ctx, Seller).find({ select: { id: true } });
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
         const result: GrantableRoleScopes[] = [];
         for (const role of roles) {
             const ownerScope = getRoleOwnerScope(role);
-            const isGlobal = isGlobalScope(ownerScope);
-            const assignable: RoleAssignmentScope[] = isGlobal
-                ? [
-                      ownerScope,
-                      ...stores.map(store => ({ storeId: store.id, sellerId: null })),
-                      ...sellers.map(seller => ({ storeId: null, sellerId: seller.id })),
-                  ]
-                : [ownerScope];
-            const grantable: RoleAssignmentScope[] = [];
-            for (const scope of assignable) {
-                if (await this.roleIsGrantableAt(ctx, role, scope)) {
-                    grantable.push(scope);
+            if (!isGlobalScope(ownerScope)) {
+                // Assignable at its owner scope only
+                if (await this.roleIsGrantableAt(ctx, role, ownerScope)) {
+                    result.push({
+                        roleId: role.id,
+                        global: false,
+                        allStores: false,
+                        storeIds: ownerScope.storeId != null ? [ownerScope.storeId] : [],
+                        allSellers: false,
+                        sellerIds: ownerScope.sellerId != null ? [ownerScope.sellerId] : [],
+                        everywhere: true,
+                    });
                 }
+                continue;
             }
-            if (grantable.length) {
+            const global = await this.roleIsGrantableAt(ctx, role, ownerScope);
+            if (role.permissions.includes(Permission.SuperAdmin)) {
+                // Assignable globally only
+                if (global) {
+                    result.push({
+                        roleId: role.id,
+                        global,
+                        allStores: false,
+                        storeIds: [],
+                        allSellers: false,
+                        sellerIds: [],
+                        everywhere: true,
+                    });
+                }
+                continue;
+            }
+            // A global Role is assignable globally, in every Store and for every Seller. Instead of
+            // asking about each Store, find the Stores the actor holds the Role's permissions in:
+            // all of them when a global assignment covers the permissions, otherwise those of the
+            // actor's own Store assignments.
+            const coverage = this.getScopeCoverage(resolved, role.permissions);
+            if (
+                global ||
+                coverage.stores.all ||
+                coverage.stores.ids.length ||
+                coverage.sellers.all ||
+                coverage.sellers.ids.length
+            ) {
                 result.push({
                     roleId: role.id,
-                    global: grantable.some(isGlobalScope),
-                    storeIds: grantable
-                        .filter(scope => scope.storeId != null)
-                        .map(scope => scope.storeId as ID),
-                    sellerIds: grantable
-                        .filter(scope => scope.sellerId != null)
-                        .map(scope => scope.sellerId as ID),
-                    everywhere: grantable.length === assignable.length,
+                    global,
+                    allStores: coverage.stores.all,
+                    storeIds: coverage.stores.ids,
+                    allSellers: coverage.sellers.all,
+                    sellerIds: coverage.sellers.ids,
+                    everywhere: global && coverage.stores.all && coverage.sellers.all,
                 });
             }
         }
         return result;
+    }
+
+    /**
+     * Where the actor holds all the permissions, as set algebra over their assignments instead
+     * of a check per Store: the permissions a global assignment does not cover at the kind of
+     * scope are the only ones a Store or Seller assignment has to provide. When there are none,
+     * the actor holds the permissions in every Store or for every Seller, including those created
+     * later. Otherwise they hold them exactly in the Stores or for the Sellers whose assignments
+     * include them all. This agrees with `activeUserHasAllPermissionsAt` for every scope.
+     */
+    private getScopeCoverage(
+        resolved: ResolvedUserPermissions,
+        permissions: Permission[],
+    ): { stores: ScopeCoverage; sellers: ScopeCoverage } {
+        const { customPermissions } = this.configService.authOptions;
+        const globalOnly: ScopedPermissions = {
+            globalPermissions: resolved.globalPermissions,
+            storePermissions: [],
+            sellerPermissions: [],
+        };
+        const forKind = (
+            kind: 'store' | 'seller',
+            entries: Array<{ id: ID; permissions: Permission[] }>,
+        ): ScopeCoverage => {
+            const needed = permissions.filter(p => permissionAppliesAt(p, kind, customPermissions));
+            if (needed.length === 0) {
+                // Nothing to hold: it takes any permission at the scope, which a global one gives
+                return resolved.globalPermissions.length
+                    ? { all: true, ids: [] }
+                    : { all: false, ids: entries.filter(e => e.permissions.length > 0).map(e => e.id) };
+            }
+            const remaining = needed.filter(
+                p => !holdsAnyPermission(globalOnly, [p], 'global', customPermissions),
+            );
+            if (remaining.length === 0) {
+                return { all: true, ids: [] };
+            }
+            return {
+                all: false,
+                ids: entries.filter(e => remaining.every(p => e.permissions.includes(p))).map(e => e.id),
+            };
+        };
+        return {
+            stores: forKind(
+                'store',
+                resolved.storePermissions.map(e => ({ id: e.storeId, permissions: e.permissions })),
+            ),
+            sellers: forKind(
+                'seller',
+                resolved.sellerPermissions.map(e => ({ id: e.sellerId, permissions: e.permissions })),
+            ),
+        };
+    }
+
+    /**
+     * Whether the active user holds all the permissions at every one of the scopes, without a
+     * check per scope ({@link getScopeCoverage}).
+     */
+    private async activeUserHasAllPermissionsAtScopes(
+        ctx: RequestContext,
+        scopes: RoleAssignmentScope[],
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const resolved = await this.getActiveUserResolvedPermissions(ctx);
+        const coverage = this.getScopeCoverage(resolved, permissions);
+        for (const scope of scopes) {
+            if (isGlobalScope(scope)) {
+                if (!(await this.activeUserHasAllPermissionsAt(ctx, scope, permissions))) {
+                    return false;
+                }
+            } else if (scope.storeId != null) {
+                if (!coverage.stores.all && !coverage.stores.ids.some(id => idsAreEqual(id, scope.storeId))) {
+                    return false;
+                }
+            } else if (
+                !coverage.sellers.all &&
+                !coverage.sellers.ids.some(id => idsAreEqual(id, scope.sellerId))
+            ) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -688,11 +833,20 @@ export class RoleService {
         if (input.permissions) {
             const permissions = unique([Permission.Authenticated, ...input.permissions]);
             this.assertPermissionsApplyAtOwner(ownerScope, permissions, role.permissions);
-            const scopes = [ownerScope, ...(await this.getScopesWithAssignments(ctx, role.id))];
-            for (const scope of scopes) {
-                if (!(await this.activeUserHasAllPermissionsAt(ctx, scope, permissions))) {
-                    throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
-                }
+            // An actor holding the permissions in every Store and for every Seller (as an actor
+            // holding them globally does) holds them wherever the Role is assigned, now or later,
+            // so the assignments need not be read.
+            const resolved = await this.getActiveUserResolvedPermissions(ctx);
+            const coverage = this.getScopeCoverage(resolved, permissions);
+            const holdsEverywhere =
+                coverage.stores.all &&
+                coverage.sellers.all &&
+                (await this.activeUserHasAllPermissionsAt(ctx, GLOBAL_SCOPE, permissions));
+            const scopes = holdsEverywhere
+                ? [ownerScope]
+                : [ownerScope, ...(await this.getScopesWithAssignments(ctx, role.id))];
+            if (!(await this.activeUserHasAllPermissionsAtScopes(ctx, scopes, permissions))) {
+                throw new UserInputError('error.active-user-does-not-have-sufficient-permissions');
             }
         }
         patchEntity(role, {

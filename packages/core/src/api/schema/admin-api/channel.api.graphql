@@ -1,5 +1,12 @@
 type Query {
+    "Lists the Channels. An Administrator without a global permission sees the Channels whose Store they hold a permission on, and those of the Sellers they hold one for."
     channels(options: ChannelListOptions): ChannelList!
+    """
+    The Channels the active Administrator may switch to: the same list as `channels`, which
+    needs no `ReadChannel` or `ReadSettings` permission. Paged, so it stays cheap with thousands
+    of Stores.
+    """
+    myChannels(options: ChannelListOptions): ChannelList!
     channel(id: ID!): Channel
     activeChannel: Channel!
 }

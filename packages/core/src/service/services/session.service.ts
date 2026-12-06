@@ -127,7 +127,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /** @internal */
     async afterInsert(event: InsertEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'insert');
     }
 
     /** @internal */
@@ -200,12 +200,20 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     private async clearSessionCacheOnDataChange(
         event: InsertEvent<any> | RemoveEvent<any> | UpdateEvent<any>,
+        change: 'insert' | 'update' | 'remove' = 'update',
     ) {
         if (event.entity) {
-            // If a Channel or Role changes, potentially all the cached permissions in the
-            // session cache will be wrong, so we just clear the entire cache. It should however
-            // be a very rare occurrence in normal operation, once initial setup is complete.
-            if (event.entity instanceof Channel || event.entity instanceof Role) {
+            // If a Channel is updated or deleted, or a Role changes, potentially all the cached
+            // permissions in the session cache will be wrong, so we just clear the entire cache.
+            // It should however be a very rare occurrence in normal operation, once initial setup
+            // is complete.
+            // Creating a Channel (the Store of the shim) does not: a global assignment already
+            // covers a Store created later, and a Store assignment can only name an existing one.
+            // So the cached permissions of every User stay right, and creating Stores one after
+            // another does not log everybody out of their cache. Sellers, Markets and SalesChannels
+            // are no part of the cached permissions at all.
+            const isChannelInsert = event.entity instanceof Channel && change === 'insert';
+            if ((event.entity instanceof Channel && !isChannelInsert) || event.entity instanceof Role) {
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
             // A RoleAssignment write only affects one user's permissions, so their cached

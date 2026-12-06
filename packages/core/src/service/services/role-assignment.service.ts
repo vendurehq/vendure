@@ -150,45 +150,56 @@ export class RoleAssignmentService {
                     new NotBrackets(grantableQb => {
                         // A Role grantable at every scope it may be assigned at needs no Store
                         // list, which keeps the parameter count down on instances with many Stores.
-                        grantable.forEach(({ roleId, everywhere, global, storeIds, sellerIds }, i) => {
-                            const role = { [`grantableRole${i}`]: roleId };
-                            if (everywhere) {
-                                grantableQb.orWhere(`ungrantable.roleId = :grantableRole${i}`, role);
-                                return;
-                            }
-                            grantableQb.orWhere(
-                                new Brackets(roleQb => {
-                                    roleQb.where(`ungrantable.roleId = :grantableRole${i}`, role).andWhere(
-                                        new Brackets(scopeQb => {
-                                            // A condition which is never true, so that each
-                                            // scope below can be added with orWhere
-                                            scopeQb.where('1 = 0');
-                                            if (global) {
-                                                scopeQb.orWhere(
-                                                    'ungrantable.storeId IS NULL AND ungrantable.sellerId IS NULL',
-                                                );
-                                            }
-                                            if (storeIds.length) {
-                                                // IS NOT NULL keeps the condition false rather than NULL on
-                                                // a global or Seller row, which NOT would keep NULL
-                                                scopeQb.orWhere(
-                                                    `(ungrantable.storeId IS NOT NULL AND ungrantable.storeId IN (:...grantableStores${i}))`,
-                                                    {
-                                                        [`grantableStores${i}`]: storeIds,
-                                                    },
-                                                );
-                                            }
-                                            if (sellerIds.length) {
-                                                scopeQb.orWhere(
-                                                    `(ungrantable.sellerId IS NOT NULL AND ungrantable.sellerId IN (:...grantableSellers${i}))`,
-                                                    { [`grantableSellers${i}`]: sellerIds },
-                                                );
-                                            }
-                                        }),
-                                    );
-                                }),
-                            );
-                        });
+                        grantable.forEach(
+                            (
+                                { roleId, everywhere, global, allStores, storeIds, allSellers, sellerIds },
+                                i,
+                            ) => {
+                                const role = { [`grantableRole${i}`]: roleId };
+                                if (everywhere) {
+                                    grantableQb.orWhere(`ungrantable.roleId = :grantableRole${i}`, role);
+                                    return;
+                                }
+                                grantableQb.orWhere(
+                                    new Brackets(roleQb => {
+                                        roleQb
+                                            .where(`ungrantable.roleId = :grantableRole${i}`, role)
+                                            .andWhere(
+                                                new Brackets(scopeQb => {
+                                                    // A condition which is never true, so that each
+                                                    // scope below can be added with orWhere
+                                                    scopeQb.where('1 = 0');
+                                                    if (global) {
+                                                        scopeQb.orWhere(
+                                                            'ungrantable.storeId IS NULL AND ungrantable.sellerId IS NULL',
+                                                        );
+                                                    }
+                                                    if (allStores) {
+                                                        scopeQb.orWhere('ungrantable.storeId IS NOT NULL');
+                                                    } else if (storeIds.length) {
+                                                        // IS NOT NULL keeps the condition false rather than NULL on
+                                                        // a global or Seller row, which NOT would keep NULL
+                                                        scopeQb.orWhere(
+                                                            `(ungrantable.storeId IS NOT NULL AND ungrantable.storeId IN (:...grantableStores${i}))`,
+                                                            {
+                                                                [`grantableStores${i}`]: storeIds,
+                                                            },
+                                                        );
+                                                    }
+                                                    if (allSellers) {
+                                                        scopeQb.orWhere('ungrantable.sellerId IS NOT NULL');
+                                                    } else if (sellerIds.length) {
+                                                        scopeQb.orWhere(
+                                                            `(ungrantable.sellerId IS NOT NULL AND ungrantable.sellerId IN (:...grantableSellers${i}))`,
+                                                            { [`grantableSellers${i}`]: sellerIds },
+                                                        );
+                                                    }
+                                                }),
+                                            );
+                                    }),
+                                );
+                            },
+                        );
                     }),
                 );
             }

@@ -8,6 +8,7 @@ import {
     UpdateSellerInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { Brackets } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
@@ -18,9 +19,10 @@ import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Channel } from '../../entity/channel/channel.entity';
 import { Country } from '../../entity/region/country.entity';
-import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Role } from '../../entity/role/role.entity';
+import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { SellerTranslation } from '../../entity/seller/seller-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { EventBus, SellerEvent } from '../../event-bus/index';
@@ -61,17 +63,44 @@ export class SellerService {
         await this.ensureDefaultSellerExists();
     }
 
-    findAll(
+    /**
+     * @description
+     * Lists the Sellers. A context whose active user holds no permission globally sees only the
+     * Sellers they hold a permission for, and those of the Channels whose Store they hold one on.
+     */
+    async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<Seller>,
     ): Promise<PaginatedList<Translated<Seller>>> {
-        return this.listQueryBuilder
-            .build(Seller, options, { ctx })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({
-                items: items.map(seller => this.translator.translate(seller, ctx)),
-                totalItems,
-            }));
+        const qb = this.listQueryBuilder.build(Seller, options, { ctx });
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx);
+        if (visible && !visible.all) {
+            qb.andWhere(
+                new Brackets(visibleQb => {
+                    visibleQb.where('1 = 0');
+                    if (visible.sellerIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.id IN (:...visibleSellerIds)`, {
+                            visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                    if (visible.storeIds.length) {
+                        visibleQb.orWhere(
+                            `${qb.alias}.id IN ${qb
+                                .subQuery()
+                                .select('visibleChannel.sellerId')
+                                .from(Channel, 'visibleChannel')
+                                .where('visibleChannel.id IN (:...visibleStoreIds)')
+                                .getQuery()}`,
+                            { visibleStoreIds: visible.storeIds },
+                        );
+                    }
+                }),
+            );
+        }
+        return qb.getManyAndCount().then(([items, totalItems]) => ({
+            items: items.map(seller => this.translator.translate(seller, ctx)),
+            totalItems,
+        }));
     }
 
     findOne(ctx: RequestContext, sellerId: ID): Promise<Translated<Seller> | undefined> {

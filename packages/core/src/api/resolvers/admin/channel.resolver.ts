@@ -35,6 +35,15 @@ export class ChannelResolver {
     }
 
     @Query()
+    @Allow(Permission.Authenticated)
+    async myChannels(
+        @Ctx() ctx: RequestContext,
+        @Args() args: QueryChannelsArgs,
+    ): Promise<PaginatedList<Channel>> {
+        return this.channelService.findAll(ctx, args.options || undefined);
+    }
+
+    @Query()
     @Allow(Permission.ReadSettings, Permission.ReadChannel)
     async channel(@Ctx() ctx: RequestContext, @Args() args: QueryChannelArgs): Promise<Channel | undefined> {
         return this.channelService.findOne(ctx, args.id);

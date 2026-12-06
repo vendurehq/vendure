@@ -878,21 +878,45 @@ export class ChannelService {
         return markets.filter(m => rows.some(row => idsAreEqual(row.marketId, m.id)));
     }
 
-    findAll(
+    /**
+     * @description
+     * Lists the Channels. A context whose active user holds no permission globally sees only the
+     * Channels whose Store they hold a permission on, and those of the Sellers they hold one for.
+     */
+    async findAll(
         ctx: RequestContext,
         options?: ListQueryOptions<Channel>,
         relations?: RelationPaths<Channel>,
     ): Promise<PaginatedList<Channel>> {
-        return this.listQueryBuilder
-            .build(Channel, options, {
-                relations: relations ?? ['defaultShippingZone', 'defaultTaxZone'],
-                ctx,
-            })
-            .getManyAndCount()
-            .then(([items, totalItems]) => ({
-                items,
-                totalItems,
-            }));
+        const qb = this.listQueryBuilder.build(Channel, options, {
+            relations: relations ?? ['defaultShippingZone', 'defaultTaxZone'],
+            ctx,
+        });
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx);
+        if (visible && !visible.all) {
+            // The Channels whose Store the active user holds a permission on, and those of the
+            // Sellers they hold one for. Applied to the query, so that totalItems and pagination
+            // count only these.
+            qb.andWhere(
+                new Brackets(visibleQb => {
+                    visibleQb.where('1 = 0');
+                    if (visible.storeIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.id IN (:...visibleStoreIds)`, {
+                            visibleStoreIds: visible.storeIds,
+                        });
+                    }
+                    if (visible.sellerIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.sellerId IN (:...visibleSellerIds)`, {
+                            visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                }),
+            );
+        }
+        return qb.getManyAndCount().then(([items, totalItems]) => ({
+            items,
+            totalItems,
+        }));
     }
 
     findOne(ctx: RequestContext, id: ID): Promise<Channel | undefined> {
