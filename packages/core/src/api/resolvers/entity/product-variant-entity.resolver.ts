@@ -10,6 +10,7 @@ import { ProductVariantOffer } from '../../../config/catalog/offer-selection-str
 import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
+import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
@@ -19,6 +20,7 @@ import { AssetService } from '../../../service/services/asset.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StockLevelService } from '../../../service/services/stock-level.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
+import { StockReservationService } from '../../../service/services/stock-reservation.service';
 import { ApiType } from '../../common/get-api-type';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
@@ -199,6 +201,7 @@ export class ProductVariantAdminEntityResolver {
         private stockLevelService: StockLevelService,
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextCache: RequestContextCacheService,
+        private stockReservationService: StockReservationService,
     ) {}
 
     @ResolveField()
@@ -252,6 +255,19 @@ export class ProductVariantAdminEntityResolver {
             productVariant,
         });
         return stockAllocated;
+    }
+
+    @ResolveField()
+    stockReserved(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<number> {
+        return this.stockReservationService.getReservedQuantity(ctx, productVariant.id);
+    }
+
+    @ResolveField()
+    stockReservations(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+    ): Promise<StockReservation[]> {
+        return this.stockReservationService.getActiveReservationsForVariant(ctx, productVariant.id);
     }
 
     @ResolveField()

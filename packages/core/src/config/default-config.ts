@@ -15,6 +15,7 @@ import { InMemoryJobQueueStrategy } from '../job-queue/in-memory-job-queue-strat
 import { InMemoryJobBufferStorageStrategy } from '../job-queue/job-buffer/in-memory-job-buffer-storage-strategy';
 import { NoopSchedulerStrategy } from '../scheduler/noop-scheduler-strategy';
 import { cleanSessionsTask } from '../scheduler/tasks/clean-sessions-task';
+import { cleanStockReservationsTask } from '../scheduler/tasks/clean-stock-reservations-task';
 import { priceListValidityTask } from '../scheduler/tasks/price-list-validity-task';
 
 import { RandomBytesApiKeyStrategy } from './api-key-strategy/random-bytes-api-key-strategy';
@@ -43,6 +44,7 @@ import { defaultFulfillmentProcess } from './fulfillment/default-fulfillment-pro
 import { manualFulfillmentHandler } from './fulfillment/manual-fulfillment-handler';
 import { DefaultLogger } from './logger/default-logger';
 import { DefaultMarketResolutionStrategy } from './market/default-market-resolution-strategy';
+import { CartHoldStockReservationStrategy } from './order/cart-hold-stock-reservation-strategy';
 import { DefaultActiveOrderStrategy } from './order/default-active-order-strategy';
 import { DefaultChangedPriceHandlingStrategy } from './order/default-changed-price-handling-strategy';
 import { DefaultGuestCheckoutStrategy } from './order/default-guest-checkout-strategy';
@@ -195,6 +197,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         checkoutMergeStrategy: new UseGuestStrategy(),
         process: [defaultOrderProcess],
         stockAllocationStrategy: new DefaultStockAllocationStrategy(),
+        stockReservationStrategy: new CartHoldStockReservationStrategy(),
         orderCodeStrategy: new DefaultOrderCodeStrategy(),
         orderByCodeAccessStrategy: new DefaultOrderByCodeAccessStrategy('2h'),
         changedPriceHandlingStrategy: new DefaultChangedPriceHandlingStrategy(),
@@ -231,7 +234,12 @@ export const defaultConfig: RuntimeVendureConfig = {
     },
     schedulerOptions: {
         schedulerStrategy: new NoopSchedulerStrategy(),
-        tasks: [cleanSessionsTask, cleanOrphanedSettingsStoreTask, priceListValidityTask],
+        tasks: [
+            cleanSessionsTask,
+            cleanOrphanedSettingsStoreTask,
+            priceListValidityTask,
+            cleanStockReservationsTask,
+        ],
         runTasksInWorkerOnly: true,
     },
     customFields: {
