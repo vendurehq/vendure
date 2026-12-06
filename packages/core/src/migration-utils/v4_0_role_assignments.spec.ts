@@ -180,28 +180,12 @@ describe('migrateRoleAssignmentData()', () => {
         await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (2, 10)`);
     }
 
-    it("puts the grants on the default Channel in the default Channel's Store by default", async () => {
+    it('makes the grants on the default Channel global by default', async () => {
         await createSchema();
         await seedData();
         await seedDefaultChannelGrants();
 
         expect(await migrateRoleAssignmentData(queryRunner)).toBe(5);
-
-        expect(await getAssignments()).toEqual([
-            global(1, 1),
-            store(2, 3, 2),
-            store(2, 10, 1),
-            store(2, 10, 3),
-            store(4, 3, 2),
-        ]);
-    });
-
-    it("makes the grants on the default Channel global with defaultChannelAssignments: 'global'", async () => {
-        await createSchema();
-        await seedData();
-        await seedDefaultChannelGrants();
-
-        expect(await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'global' })).toBe(5);
 
         expect(await getAssignments()).toEqual([
             global(1, 1),
@@ -213,6 +197,25 @@ describe('migrateRoleAssignmentData()', () => {
         expect(
             await queryRunner.query(`SELECT "defaultChannelAssignments" FROM "role_assignment_migration"`),
         ).toEqual([{ defaultChannelAssignments: 'global' }]);
+    });
+
+    it("puts the grants on the default Channel in the default Channel's Store with defaultChannelAssignments: 'store'", async () => {
+        await createSchema();
+        await seedData();
+        await seedDefaultChannelGrants();
+
+        expect(await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'store' })).toBe(5);
+
+        expect(await getAssignments()).toEqual([
+            global(1, 1),
+            store(2, 3, 2),
+            store(2, 10, 1),
+            store(2, 10, 3),
+            store(4, 3, 2),
+        ]);
+        expect(
+            await queryRunner.query(`SELECT "defaultChannelAssignments" FROM "role_assignment_migration"`),
+        ).toEqual([{ defaultChannelAssignments: 'store' }]);
     });
 
     it('rejects an unknown defaultChannelAssignments option', async () => {
@@ -679,6 +682,25 @@ describe('migrateRoleAssignmentData()', () => {
 
             expect((await getAssignments()).filter(a => a.roleId === 10)).toEqual([store(2, 10, 3)]);
             expect(loggedLine(log, 'Deleted')).toContain('sales-admin: default-sales on all Stores (global)');
+            expect(loggedLine(log, 'Not applied')).toBeUndefined();
+            log.mockRestore();
+        });
+
+        it("maps the legacy grants with the option the copy ran with, 'store'", async () => {
+            await createSchema();
+            await seedData();
+            await seedDefaultChannelGrants();
+            await migrateRoleAssignmentData(queryRunner, { defaultChannelAssignments: 'store' });
+            // On a v3 server: the default-sales role is revoked from the default Channel
+            await queryRunner.query(
+                `DELETE FROM "role_channels_channel" WHERE "roleId" = 10 AND "channelId" = 1`,
+            );
+            const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+            await removeLegacyRoleData(queryRunner);
+
+            expect((await getAssignments()).filter(a => a.roleId === 10)).toEqual([store(2, 10, 3)]);
+            expect(loggedLine(log, 'Deleted')).toContain('sales-admin: default-sales on __default_channel__');
             expect(loggedLine(log, 'Not applied')).toBeUndefined();
             log.mockRestore();
         });

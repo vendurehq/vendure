@@ -98,7 +98,7 @@ describe('previewRoleAssignmentMigration()', () => {
             rolesWithoutChannels: [],
             rolesBecomingGlobal: [],
             storeRolesWithGlobalOnlyPermissions: [],
-            defaultChannelGrants: { defaultChannelAssignments: 'store', assignmentCount: 0, users: [] },
+            defaultChannelGrants: { defaultChannelAssignments: 'global', assignmentCount: 0, users: [] },
         });
         expect(formatRoleAssignmentMigrationPreview(preview)).toContain(
             '   No change: every customer is a member of exactly the channels they can use today.',
@@ -258,38 +258,41 @@ describe('previewRoleAssignmentMigration()', () => {
         await queryRunner.query(`INSERT INTO "administrator" ("id", "userId") VALUES (1, 1), (2, 2), (4, 4)`);
     }
 
-    it('lists the users with grants on the default Channel, which stay in its Store by default', async () => {
+    it('lists the users with grants on the default Channel, which become global by default', async () => {
         await seedDefaultChannelGrants();
 
         const preview = await previewRoleAssignmentMigration(queryRunner);
 
         expect(preview.defaultChannelGrants).toEqual({
-            defaultChannelAssignments: 'store',
+            defaultChannelAssignments: 'global',
             assignmentCount: 1,
             users: [{ userId: '2', identifier: 'user-2', roleCodes: ['head-office'] }],
         });
-        // SuperAdmin: one global row; head-office: one Store row; sales: two Store rows
+        // The same number of rows: SuperAdmin: one global row; head-office: one global row;
+        // sales: two Store rows
         expect(preview.administrators).toEqual({ userCount: 3, superAdminCount: 1, assignmentCount: 4 });
         const report = formatRoleAssignmentMigrationPreview(preview);
-        expect(report).toMatch(/Administrators and API keys +\[no change\]/);
+        expect(report).toMatch(/Administrators and API keys +\[review\]/);
         expect(report).toMatch(/Grants on the default channel +\[review\][\s\S]*user-2 +head-office/);
-        expect(report).toContain("which stay in the default channel's Store");
+        expect(report).toContain('which become global assignments');
+        expect(report).toContain("migrate with defaultChannelAssignments: 'store'");
     });
 
-    it("reports the widening with defaultChannelAssignments: 'global'", async () => {
+    it("keeps them in the default Channel's Store with defaultChannelAssignments: 'store'", async () => {
         await seedDefaultChannelGrants();
 
         const preview = await previewRoleAssignmentMigration(queryRunner, {
-            defaultChannelAssignments: 'global',
+            defaultChannelAssignments: 'store',
         });
 
-        expect(preview.defaultChannelGrants.defaultChannelAssignments).toBe('global');
+        expect(preview.defaultChannelGrants.defaultChannelAssignments).toBe('store');
         expect(preview.defaultChannelGrants.users).toHaveLength(1);
-        // The same number of rows: each grant on the default Channel becomes one global row
+        // SuperAdmin: one global row; head-office: one Store row; sales: two Store rows
         expect(preview.administrators.assignmentCount).toBe(4);
         const report = formatRoleAssignmentMigrationPreview(preview);
-        expect(report).toMatch(/Administrators and API keys +\[review\]/);
-        expect(report).toContain('which become global assignments');
+        expect(report).toMatch(/Administrators and API keys +\[no change\]/);
+        expect(report).toContain("which stay in the default channel's Store");
+        expect(report).toContain('lose the operations which apply only globally');
     });
 
     it('lists Store-owned roles holding permissions which apply only globally', async () => {
