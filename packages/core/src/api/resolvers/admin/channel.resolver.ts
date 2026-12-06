@@ -49,7 +49,7 @@ export class ChannelResolver {
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.CreateChannel)
+    @Allow(Permission.SuperAdmin, Permission.CreateChannel, Permission.CreateStore)
     async createChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationCreateChannelArgs,
@@ -59,7 +59,7 @@ export class ChannelResolver {
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.UpdateChannel)
+    @Allow(Permission.SuperAdmin, Permission.UpdateChannel, Permission.UpdateStore)
     async updateChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateChannelArgs,
@@ -69,7 +69,7 @@ export class ChannelResolver {
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.DeleteChannel)
+    @Allow(Permission.SuperAdmin, Permission.DeleteChannel, Permission.DeleteStore)
     async deleteChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeleteChannelArgs,
@@ -84,7 +84,7 @@ export class ChannelResolver {
      */
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.DeleteChannel)
+    @Allow(Permission.SuperAdmin, Permission.DeleteChannel, Permission.DeleteStore)
     async deleteChannels(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeleteChannelsArgs,
