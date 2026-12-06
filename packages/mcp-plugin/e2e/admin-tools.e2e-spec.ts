@@ -1322,7 +1322,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const token = await adminAccessToken();
         const stockReservationService = server.app.get(StockReservationService);
         const variants = connection.getRepository(adminCtx, ProductVariant);
-        const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+        // MySQL and MariaDB store the time without milliseconds.
+        const expiresAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 60 * 60 * 1000);
         // The seeded variants do not track inventory, and an untracked variant never reserves.
         await variants.update(variantId, { trackInventory: GlobalFlag.TRUE });
         try {
