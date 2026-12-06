@@ -1204,6 +1204,7 @@ msgid "Shipping address set for order"
 msgstr "Endereço de entrega definido para o pedido"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "Ponto focal"
@@ -1432,6 +1433,10 @@ msgstr "Administradores"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Removed from group"
 msgstr "Removido do grupo"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -1773,6 +1778,10 @@ msgstr "Modificação de pedido #{0}"
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add column before"
 msgstr "Adicionar coluna antes"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
@@ -3607,6 +3616,10 @@ msgstr "Histórico do cliente"
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "Valores de faceta atualizados com sucesso para {entityIdsLength} {entityType}"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Falha ao remover cliente do grupo"
@@ -3984,6 +3997,10 @@ msgstr "Solicitar um novo link"
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Columns"
 msgstr "Colunas"
+
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -7072,6 +7089,10 @@ msgstr ""
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "A variante não pôde ser adicionada. Certifique-se de que o produto principal esteja habilitado."
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr ""
+
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
 #~ msgstr "Ocorreu um erro desconhecido"
@@ -7839,6 +7860,11 @@ msgstr "Liquidar reembolso"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "Método de pagamento é obrigatório"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Hotspot: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

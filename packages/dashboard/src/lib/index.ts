@@ -100,6 +100,7 @@ export * from './components/shared/asset/asset-preview-selector.js';
 export * from './components/shared/asset/asset-preview.js';
 export * from './components/shared/asset/asset-properties.js';
 export * from './components/shared/asset/asset-upload-modal.js';
+export * from './components/shared/asset/hotspot-editor.js';
 export * from './components/shared/assign-to-channel-bulk-action.js';
 export * from './components/shared/assign-to-channel-dialog.js';
 export * from './components/shared/assign-to-channels.js';
