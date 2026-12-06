@@ -25,7 +25,9 @@ export type SellerActingScope =
  * @internal
  */
 export function getSellerActingScope(ctx: RequestContext): SellerActingScope {
-    // TODO(v4-channels P4-3): return the Seller of a Seller context, so that Seller admins create their own rows and update their own Listings.
+    if (ctx.isSellerContext) {
+        return { kind: 'seller', sellerId: ctx.sellerId };
+    }
     return ctx.isGlobal ? { kind: 'global' } : { kind: 'store', storeId: ctx.storeId };
 }
 

@@ -166,7 +166,7 @@ export class AuthGuard implements CanActivate {
         // In case the session does not have an activeChannelId or the activeChannelId
         // does not correspond to the current channel, the activeChannelId on the session is set
         const activeChannelShouldBeSet =
-            // TODO(v4-channels P3-4): the Shop API session's active Channel becomes its SalesChannel; Admin API headers name the scope.
+            // TODO(v4-channels P3-4): the Shop API session's active Channel becomes its SalesChannel; Admin API Store and Seller headers name the scope per request.
             !session.activeChannelId || session.activeChannelId !== requestContext.channelId;
         if (!activeChannelShouldBeSet) {
             return;
