@@ -1,0 +1,76 @@
+---
+title: 'Stock Reservations'
+metaTitle: 'Vendure v4 Stock Reservations - Migration Guide'
+metaDescription: 'Vendure v4 reserves stock for carts by default. What changes for shoppers and plugins, the new database table, and how to turn reservations off.'
+order: 11
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+In Vendure v3, two shoppers could add the last unit of a variant to their carts, and the stock was checked only at checkout. Vendure v4 reserves stock for carts by default, so the second shopper gets an `InsufficientStockError` when they add the item.
+
+## What changes
+
+The default [`CartHoldStockReservationStrategy`](/reference/typescript-api/orders/cart-hold-stock-reservation-strategy) makes each line of an active Order reserve its quantity:
+
+- A guest cart holds its stock for 5 minutes after the last change to the cart. The cart of a signed-in Customer holds it for 15 minutes.
+- Each change to the cart starts the hold again. Moving to `ArrangingPayment` also starts it again.
+- An expired reservation stops counting at once. The checkout then checks the saleable stock again, as in v3.
+- The saleable stock of a variant is `stockOnHand - allocated - outOfStockThreshold - reserved`, where `reserved` counts the active reservations of the other Orders. A shopper's own cart does not reduce the stock they see.
+- Reservations are released when a line is removed or reduced, when the Order is placed or cancelled, and when stock is allocated for a line.
+- A variant which does not track inventory never reserves.
+- A Draft Order created in the Admin API reserves nothing until it moves to `ArrangingPayment`.
+
+The Shop API and the Admin API show `OrderLine.stockReservedQuantity` and `OrderLine.stockReservationExpiresAt`. The Admin API shows `ProductVariant.stockReserved` and `ProductVariant.stockReservations`, and has a `releaseStockReservation` mutation.
+
+## Migrating the database
+
+Reservations are stored in the new `stock_reservation` table. Generate a migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration). No data needs to be copied.
+
+## Things to check
+
+- **Concurrent add-to-cart requests.** Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. This is short, but a variant which many shoppers buy at the same moment is now added one cart at a time.
+- **Channels.** A reservation counts in every Channel which sells the variant.
+- **Order modification.** An Administrator who modifies a placed Order can add only the stock which no cart reserves.
+- **Search.** The search index does not change when stock is reserved. `inStock` in search results can be `true` for a variant whose stock is all reserved.
+- **Isolation level.** Reservations need `READ COMMITTED`. It is the PostgreSQL default, and Vendure sets it on MySQL and MariaDB. If you set a stricter isolation level on PostgreSQL, two carts can reserve the same unit.
+- **Expired reservations.** The [`cleanStockReservationsTask`](/reference/typescript-api/scheduled-tasks/clean-stock-reservations-task) deletes them every hour when a scheduler runs. Expired reservations do not count either way, so the task only keeps the table small.
+- **Tests.** End-to-end tests which add the last unit of a variant to two carts now get an `InsufficientStockError` for the second cart. Set `NoStockReservationStrategy` in those tests if they test the v3 behaviour.
+
+## Changing the hold times
+
+```ts title="src/vendure-config.ts"
+import { CartHoldStockReservationStrategy, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    // ...
+    orderOptions: {
+        stockReservationStrategy: new CartHoldStockReservationStrategy({
+            guestHoldTime: '10m',
+            customerHoldTime: '30m',
+            // A line with a larger quantity is accepted, and only this many units are reserved.
+            maxReservedQuantityPerOrderLine: 20,
+        }),
+    },
+};
+```
+
+## Turning reservations off
+
+To keep the v3 behaviour, set the [`NoStockReservationStrategy`](/reference/typescript-api/orders/no-stock-reservation-strategy):
+
+```ts title="src/vendure-config.ts"
+import { NoStockReservationStrategy, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+    // ...
+    orderOptions: {
+        stockReservationStrategy: new NoStockReservationStrategy(),
+    },
+};
+```
+
+<Callout type="info">
+    Holds which a plugin creates with `StockReservationService.holdStock()` still count with the
+    `NoStockReservationStrategy`.
+</Callout>
