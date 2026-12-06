@@ -61,10 +61,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                             className="flex flex-col items-center gap-6"
                             onSubmit={form.handleSubmit(data => onFormSubmit?.(data.username, data.password))}
                         >
-                            {loginExtensions.beforeForm ? (
-                                <div className="w-full">
-                                    <loginExtensions.beforeForm.component />
-                                </div>
+                            {loginExtensions.beforeForm.length ? (
+                                loginExtensions.beforeForm.map((extension, index) => (
+                                    <div key={index} className="w-full">
+                                        <extension.component />
+                                    </div>
+                                ))
                             ) : (
                                 <div className="flex flex-col items-center text-center gap-1">
                                     <h1 className="text-2xl font-semibold tracking-tight">
@@ -114,10 +116,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     {!isVerifying && <Trans>Sign in</Trans>}
                                 </Button>
                             </div>
-                            {loginExtensions.afterForm && (
+                            {loginExtensions.afterForm.length > 0 && (
                                 <>
                                     <Separator className="w-full" />
-                                    <loginExtensions.afterForm.component />
+                                    {loginExtensions.afterForm.map((extension, index) => (
+                                        <extension.component key={index} />
+                                    ))}
                                 </>
                             )}
                         </form>

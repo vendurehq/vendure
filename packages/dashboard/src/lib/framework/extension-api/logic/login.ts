@@ -1,5 +1,5 @@
 import { globalRegistry } from '../../registry/global-registry.js';
-import { DashboardLoginExtensions } from '../types/login.js';
+import { DashboardLoginExtensions, RegisteredLoginExtensions } from '../types/login.js';
 
 export function registerLoginExtensions(loginExtensions?: DashboardLoginExtensions) {
     if (!loginExtensions) {
@@ -8,10 +8,14 @@ export function registerLoginExtensions(loginExtensions?: DashboardLoginExtensio
 
     const registryKey = 'loginExtensions';
 
-    globalRegistry.set(registryKey, (oldValue: DashboardLoginExtensions) => {
+    globalRegistry.set(registryKey, (oldValue: RegisteredLoginExtensions | undefined) => {
+        const { logo, beforeForm, afterForm } = loginExtensions;
         return {
-            ...oldValue,
-            ...loginExtensions,
+            logo: logo ?? oldValue?.logo,
+            beforeForm: beforeForm
+                ? [...(oldValue?.beforeForm ?? []), beforeForm]
+                : (oldValue?.beforeForm ?? []),
+            afterForm: afterForm ? [...(oldValue?.afterForm ?? []), afterForm] : (oldValue?.afterForm ?? []),
         };
     });
 }
