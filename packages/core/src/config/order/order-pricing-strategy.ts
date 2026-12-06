@@ -39,7 +39,8 @@ import { Store } from '../../entity/store/store.entity';
  *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
  *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
  * - `modification`: a change to a placed Order by `OrderModifier`.
- * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
+ * - `split`: a seller Order in a multi-vendor split, priced in the Store and Market of the
+ *   Aggregate Order, which the seller Order belongs to. It keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
  *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
  *   A modification of a seller Order is a `modification` run.
