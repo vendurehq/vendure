@@ -3,6 +3,7 @@ import {
     ID,
     idsAreEqual,
     mergeConfig,
+    NoStockReservationStrategy,
     Order,
     OrderService,
     OrderState,
@@ -124,6 +125,8 @@ describe('StockLevelService concurrency', () => {
             },
             orderOptions: {
                 stockAllocationStrategy: new AllocateOnCheckoutStrategy(),
+                // These tests check the stock behaviour without stock reservations
+                stockReservationStrategy: new NoStockReservationStrategy(),
             },
         }),
     );
