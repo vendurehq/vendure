@@ -956,7 +956,12 @@ export class ProductVariantService {
         });
         await this.customFieldRelationService.updateRelations(ctx, ProductVariant, input, updatedVariant);
         if (input.enabledInChannel != null) {
-            // In a Seller context without a Store, this throws: there is no Listing to put on or off sale
+            // There is no Listing to put on or off sale without a Store
+            if (ctx.isSellerContext && !ctx.store) {
+                throw new UserInputError(
+                    'enabledInChannel needs a Store: name one in the Store header of the request',
+                );
+            }
             await this.withListingEvents(ctx, [updatedVariant], [ctx.storeId], () =>
                 this.channelEnabledChecker.updateEnabledInChannel(
                     ctx,
