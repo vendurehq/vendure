@@ -2,7 +2,7 @@
 title: "ProductPriceApplicator"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="55" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/product-price-applicator/product-price-applicator.ts" sourceLine="56" packageName="@vendure/core" />
 
 This helper is used to apply the correct price to a ProductVariant based on the current context
 including active Channel, any current Order, etc. If you use the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection) to
@@ -33,8 +33,10 @@ export class MyCustomService {
 class ProductPriceApplicator {
     constructor(configService: ConfigService, taxRateService: TaxRateService, zoneService: ZoneService, requestCache: RequestContextCacheService, priceListResolver: PriceListResolver)
     applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
+    copyWithOfferPrice(ctx: RequestContext, variant: ProductVariant, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
     calculateResolvedPrice(ctx: RequestContext, variant: ProductVariant, resolvedPrice: PriceListResolvedPrice, order?: Order) => Promise<PriceCalculationResult>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
+    getCatalogOffers(ctx: RequestContext, variant: ProductVariant) => Promise<PriceListCatalogOffers | undefined>;
 }
 ```
 
@@ -58,6 +60,16 @@ Market, its `listPrice`, `price` and
 `priceWithTax` are `null`, never 0, and the [ProductVariantPriceCalculationStrategy](/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy) is not
 called. The tax rate and the currency are still applied. Such a variant cannot be bought: the
 cart gives a `PRICE_MISSING` [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror).
+### copyWithOfferPrice
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>`}  since="4.0.0"  />
+
+Returns a copy of the variant with the price and tax of an offer in the Store of the context
+applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
+is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
+no price. The offers are read from those which the given variant carries, so the variants of a
+page need no other query. The variant must have its `taxCategory` joined.
 ### calculateResolvedPrice
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, resolvedPrice: PriceListResolvedPrice, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />
@@ -75,6 +87,14 @@ batched with the variants priced in the same tick, so call this first only when 
 variants one after the other, for example in a loop which awaits each one. A variant carries
 its prices on the object and on its translated copies, so a price written afterwards is seen
 by an object of the variant loaded afterwards.
+### getCatalogOffers
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<PriceListCatalogOffers | undefined>`}  since="4.0.0"  />
+
+The catalog prices of the offers of the variant in the scope of `ctx`: the shop's, and those of
+the Sellers with an `APPROVED` Listing of it in the Store. `undefined` when `ctx` has no Store
+or no Market. They are loaded with the shop's prices, in the same query when no Seller has a
+Listing of the variants priced in the same tick.
 
 
 </div>

@@ -1895,6 +1895,44 @@ type NotVerifiedError {
 }`}
 </GraphQLDoc>
 
+<a name="offer"></a>
+
+## Offer
+
+<GraphQLDoc
+  type="type"
+  typeName="Offer"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
+    Money: '/reference/graphql-api/shop/object-types#money',
+    String: '/reference/graphql-api/shop/object-types#string',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
+    BuyerPrice: '/reference/graphql-api/shop/object-types#buyerprice',
+  }}
+>
+{`"""
+An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+an approved Listing. Since 4.0.0
+"""
+type Offer {
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: ID
+  seller: Seller
+  """The Listing of the offer. Null for a shop offer which the Store lists without a Listing row"""
+  listingId: ID
+  """The catalog price without tax. Null when the offer has no price in the active Market"""
+  price: Money
+  """The catalog price with tax. Null when the offer has no price in the active Market"""
+  priceWithTax: Money
+  """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
+  stockLevel: String!
+  purchasable: PurchasableStatus!
+  """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
+  buyerPrice: BuyerPrice
+}`}
+</GraphQLDoc>
+
 <a name="order"></a>
 
 ## Order
@@ -2093,6 +2131,7 @@ type OrderLimitError {
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     Order: '/reference/graphql-api/shop/object-types#order',
     FulfillmentLine: '/reference/graphql-api/shop/object-types#fulfillmentline',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2157,6 +2196,13 @@ type OrderLimitError {
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
+  """
+  Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+  not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+  in the Order until it is removed, and blocks the checkout with an \`OrderLinesNotPurchasableError\`.
+  Since 4.0.0
+  """
+  notPurchasableReason: NotPurchasableReason
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -2175,9 +2221,11 @@ type OrderLimitError {
   }}
 >
 {`"""
-Returned when an Order can't move to another Market because some of its lines can't be bought
-there, for example because they have no price in its currency. Nothing is changed. Pass
-\`removeUnpurchasable: true\` to remove these lines and move the Order. Since 4.0.0
+Returned when some lines of an Order can't be bought. \`setOrderMarket\` returns it for the lines that
+can't be bought in the new Market, for example because they have no price in its currency, and
+changes nothing; pass \`removeUnpurchasable: true\` to remove these lines and move the Order. The
+transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+(see \`OrderLine.notPurchasableReason\`); remove them to check out. Since 4.0.0
 """
 type OrderLinesNotPurchasableError {
   errorCode: ErrorCode!
@@ -2790,6 +2838,7 @@ type PriceRange {
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
+    Offer: '/reference/graphql-api/shop/object-types#offer',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
@@ -2812,16 +2861,35 @@ type PriceRange {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
   currencyCode: CurrencyCode!
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
-  """Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0"""
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Since 4.0.0
+  """
   purchasable: PurchasableStatus!
+  """
+  The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+  sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+  """
+  offers: [Offer!]!
+  """
+  The offer which the configured OfferSelectionStrategy selects among \`offers\` (the "buy box"): by
+  default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+  tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+  no offer. Since 4.0.0
+  """
+  defaultOffer: Offer
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: String!
   taxRateApplied: TaxRate!
   taxCategory: TaxCategory!
@@ -4193,9 +4261,10 @@ type Success {
   typeLinks={{
     Order: '/reference/graphql-api/shop/object-types#order',
     OrderStateTransitionError: '/reference/graphql-api/shop/object-types#orderstatetransitionerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/shop/object-types#orderlinesnotpurchasableerror',
   }}
 >
-{`union TransitionOrderToStateResult = Order | OrderStateTransitionError`}
+{`union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="unpurchasableorderline"></a>
@@ -4211,8 +4280,8 @@ type Success {
   }}
 >
 {`"""
-A line of an Order which can't be bought in the Market the Order would move to. See
-\`OrderLinesNotPurchasableError\`. Since 4.0.0
+A line of an Order which can't be bought, with the reason. See \`OrderLinesNotPurchasableError\`.
+Since 4.0.0
 """
 type UnpurchasableOrderLine {
   orderLineId: ID!

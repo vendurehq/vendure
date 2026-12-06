@@ -2,7 +2,7 @@
 title: "StockLocationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="52" packageName="@vendure/core" />
 
 Contains methods relating to [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) entities.
 
@@ -10,11 +10,13 @@ Contains methods relating to [StockLocation](/reference/typescript-api/entities/
 class StockLocationService {
     constructor(requestContextService: RequestContextService, connection: TransactionalConnection, channelService: ChannelService, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker)
     initStockLocations() => ;
-    getUsableStockLocationIds(ctx: RequestContext) => Promise<ID[]>;
+    getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null) => Promise<ID[]>;
     getStockLocationList(ctx: RequestContext, owner: typeof Market | typeof SalesChannel, id: ID) => Promise<StockLocation[]>;
     getStoreStockLocationIds(ctx: RequestContext, storeId: ID) => Promise<ID[]>;
     getStoreStockLocationRefs(ctx: RequestContext, storeId: ID, ids: ID[]) => Promise<StockLocation[]>;
     findOne(ctx: RequestContext, stockLocationId: ID) => Promise<StockLocation | undefined>;
+    getOfferStockLocationIds(ctx: RequestContext, offer: { storeId: ID; marketId?: ID | null; salesChannelId?: ID | null; sellerId: ID | null }) => Promise<ID[]>;
+    getSellerStockLocationIds(ctx: RequestContext, sellerId: ID) => Promise<ID[]>;
     findAll(ctx: RequestContext, options?: ListQueryOptions<StockLocation>, relations?: RelationPaths<StockLocation>) => Promise<PaginatedList<StockLocation>>;
     create(ctx: RequestContext, input: CreateStockLocationInput) => Promise<StockLocation>;
     update(ctx: RequestContext, input: UpdateStockLocationInput) => Promise<StockLocation>;
@@ -38,11 +40,12 @@ class StockLocationService {
 
 ### getUsableStockLocationIds
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
 
 Returns the ids of the StockLocations which serve the request: those which its Store owns
 or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
-empty list narrows nothing.
+empty list narrows nothing. With a `sellerId`, those which serve that Seller's offer in the
+request's Store instead (see `getOfferStockLocationIds()`).
 ### getStockLocationList
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: typeof <a href='/reference/typescript-api/entities/market#market'>Market</a> | typeof <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
@@ -65,7 +68,27 @@ owns nor is assigned to.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | undefined>`}   />
 
+Returns the StockLocation if the Store of the context owns it or is assigned to it. A global
+context of the Admin API also reads the locations of Sellers, which are assigned to no Store.
+### getOfferStockLocationIds
 
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, offer: { storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>; marketId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; salesChannelId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
+
+Returns the ids of the StockLocations which serve an offer in a Store, Market and
+SalesChannel (RFC 6.8):
+
+- The shop's own offer (`sellerId: null`) is served by the locations which the Store owns or
+  is assigned to, narrowed by the list of the Market and the list of the SalesChannel.
+- A Seller's offer is served by the Seller's own locations. A Market or SalesChannel list
+  narrows them only when it names any of the Seller's locations.
+
+So a shop location never serves a Seller's line, and a Seller's location never serves the
+shop's. An empty list narrows nothing.
+### getSellerStockLocationIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
+
+Returns the ids of the StockLocations which the Seller owns.
 ### findAll
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>>`}   />
@@ -75,7 +98,10 @@ owns nor is assigned to.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateStockLocationInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>`}   />
 
-
+Creates a StockLocation. Its owner is the given Store or Seller, or else the context's Store.
+A location is assigned to its owner Store, where it serves the shop's lines. A Seller's
+location is assigned to no Store: it serves only the Seller's offers. A Seller owner needs a
+global context.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateStockLocationInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>`}   />

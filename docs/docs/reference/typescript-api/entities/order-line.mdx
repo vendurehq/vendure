@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="41" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -69,6 +69,8 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     charges: PricedCharge[];
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
     @Money({ default: 0 })
     unitPrice: number;
     @Money({ default: 0 })
@@ -255,6 +257,12 @@ included in `proratedLinePrice`.
 
 Identifies a line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns, such as a free gift. It is
 unique within the Order. `null` for a line that the customer added.
+### notPurchasableReason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}  since="4.0.0"  />
+
+Why the line can't be bought, as found by the last check of the line, or `null` when it can.
+It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
 ### unitPrice
 
 <MemberInfo kind="property" type={`number`}   />

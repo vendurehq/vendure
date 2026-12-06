@@ -93,6 +93,8 @@ The input of the \`buyerPrices\` query. When OrderLine custom fields are defined
 input BuyerPriceInput {
   productVariantId: ID!
   quantity: Int
+  """The Seller whose offer the price is for. Omit it for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -1040,14 +1042,18 @@ input PaymentInput {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: NumberOperators
   currencyCode: StringOperators
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: NumberOperators
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: StringOperators
   _and: [ProductVariantFilterParameter!]
   _or: [ProductVariantFilterParameter!]
@@ -1103,13 +1109,17 @@ input PaymentInput {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: SortOrder
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: SortOrder
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: SortOrder
 }`}
 </GraphQLDoc>

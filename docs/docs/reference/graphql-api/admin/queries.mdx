@@ -620,6 +620,46 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="listing"></a>
+
+## listing
+
+<GraphQLDoc
+  type="query"
+  typeName="listing"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Since 4.0.0"""
+type Query {
+  listing(id: ID!): Listing
+}`}
+</GraphQLDoc>
+
+<a name="listings"></a>
+
+## listings
+
+<GraphQLDoc
+  type="query"
+  typeName="listings"
+  typeLinks={{
+    ListingList: '/reference/graphql-api/admin/object-types#listinglist',
+    ListingListOptions: '/reference/graphql-api/admin/input-types#listinglistoptions',
+  }}
+>
+{`"""
+Lists the Listing rows which the context reads: those of its Store, or of every Store in a
+global context. A Store lists some variants without a row (see the Listing entity), so this is
+not a list of everything a Store sells. Since 4.0.0
+"""
+type Query {
+  listings(options: ListingListOptions): ListingList!
+}`}
+</GraphQLDoc>
+
 <a name="market"></a>
 
 ## market

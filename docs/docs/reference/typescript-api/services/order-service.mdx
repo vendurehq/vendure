@@ -4,13 +4,13 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="285" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="289" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
 ```ts title="Signature"
 class OrderService implements OnApplicationBootstrap {
-    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, channelService: ChannelService, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService)
+    constructor(stockLocationService: StockLocationService, connection: TransactionalConnection, configService: ConfigService, productVariantService: ProductVariantService, customerService: CustomerService, countryService: CountryService, orderPricingRunner: OrderPricingRunner, shippingCalculator: ShippingCalculator, orderStateMachine: OrderStateMachine, orderMerger: OrderMerger, paymentService: PaymentService, paymentMethodService: PaymentMethodService, fulfillmentService: FulfillmentService, listQueryBuilder: ListQueryBuilder, refundStateMachine: RefundStateMachine, historyService: HistoryService, promotionService: PromotionService, eventBus: EventBus, channelService: ChannelService, orderModifier: OrderModifier, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, translator: TranslatorService, stockLevelService: StockLevelService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, buyerIdentityService: BuyerIdentityService)
     getOrderProcessStates() => OrderProcessState[];
     findAll(ctx: RequestContext, options?: OrderListOptions, relations?: RelationPaths<Order>) => Promise<PaginatedList<Order>>;
     findOne(ctx: RequestContext, orderId: ID, relations?: RelationPaths<Order>) => Promise<Order | undefined>;
@@ -29,6 +29,8 @@ class OrderService implements OnApplicationBootstrap {
     updateCustomFields(ctx: RequestContext, orderId: ID, customFields: any) => ;
     updateOrderCustomer(ctx: RequestContext, { customerId, orderId, note }: SetOrderCustomerInput) => ;
     setOrderMarket(ctx: RequestContext, orderId: ID, marketId: ID, options: { removeUnpurchasable?: boolean; relations?: RelationPaths<Order> } = {}) => Promise<ErrorResultUnion<SetOrderMarketResult, Order>>;
+    checkOrderLines(ctx: RequestContext, order: Order, options: { lines?: OrderLine[] } = {}) => Promise<OrderLine[]>;
+    followRequestSalesChannel(ctx: RequestContext, order: Order) => Promise<Order>;
     setCollectAtStockLocation(ctx: RequestContext, orderId: ID, stockLocationId: ID | null) => Promise<Order>;
     addItemToOrder(ctx: RequestContext, orderId: ID, productVariantId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     addItemsToOrder(ctx: RequestContext, orderId: ID, items: AddItemsInput, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
@@ -50,7 +52,7 @@ class OrderService implements OnApplicationBootstrap {
     getEligibleShippingMethods(ctx: RequestContext, orderId: ID) => Promise<ShippingMethodQuote[]>;
     getEligiblePaymentMethods(ctx: RequestContext, orderId: ID) => Promise<PaymentMethodQuote[]>;
     setShippingMethod(ctx: RequestContext, orderId: ID, shippingMethods: Array<ID | ShippingMethodSelectionInput>) => Promise<ErrorResultUnion<SetOrderShippingMethodResult, Order>>;
-    transitionToState(ctx: RequestContext, orderId: ID, state: OrderState) => Promise<Order | OrderStateTransitionError>;
+    transitionToState(ctx: RequestContext, orderId: ID, state: OrderState) => Promise<Order | OrderStateTransitionError | OrderLinesNotPurchasableError>;
     transitionFulfillmentToState(ctx: RequestContext, fulfillmentId: ID, state: FulfillmentState) => Promise<Fulfillment | FulfillmentStateTransitionError>;
     transitionRefundToState(ctx: RequestContext, refundId: ID, state: RefundState, transactionId?: string) => Promise<Refund | RefundStateTransitionError>;
     modifyOrder(ctx: RequestContext, input: ModifyOrderInput) => Promise<ErrorResultUnion<ModifyOrderResult, Order>>;
@@ -190,6 +192,42 @@ bought there, for example because they have no price in its currency, an
 they are removed from the Order, after the OrderInterceptors' `willRemoveItemFromOrder()`.
 An Order whose shipping address is in a country the new Market does not ship to gets a
 `ShippingCountryNotInMarketError`. The Order must be in the `AddingItems` or `Draft` state.
+### checkOrderLines
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, options: { lines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[] } = {}) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]>`}  since="4.0.0"  />
+
+Checks lines of the Order against every gate that decides whether its ProductVariant can be
+bought, as `ProductVariantService.getPurchasableStatus()` does: the listing in the Store, the
+Market and SalesChannel, a price for the buyer, and stock. The check runs in the Store, Market
+and SalesChannel the Order records, for the Customer of the Order. All the customer's lines
+are checked, or only the given `lines`; the lines that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns
+never are.
+
+A line that fails stays in the Order with its price, and its `notPurchasableReason` records
+why. A line that passes has its reason cleared. Nothing is removed. Returns the checked lines
+that fail.
+
+The reason is the result of the last check, not a live value: a change of stock, prices or
+catalog shows on the line only at its next check. Vendure checks the lines:
+
+* when the customer logs in and their Orders merge;
+* when an active Order moves to another SalesChannel of its Store, see
+  `followRequestSalesChannel()`;
+* when `setOrderMarket()` moves the Order to another Market;
+* when a line is adjusted, and when more of a line with a reason is added, for that line;
+* on the transition from `AddingItems` to `ArrangingPayment`, which an `OrderLinesNotPurchasableError`
+  refuses while a line fails (see the `arrangingPaymentRequiresPurchasableLines` option of
+  [DefaultOrderProcessOptions](/reference/typescript-api/orders/order-process#defaultorderprocessoptions)).
+### followRequestSalesChannel
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0"  />
+
+An active Order follows the customer across the SalesChannels of its Store. When a Shop API
+request comes through another SalesChannel of the Order's Store, the Order records that
+SalesChannel, with an `ORDER_SALES_CHANNEL_UPDATED` history entry, and its lines are checked
+there with `checkOrderLines()`. The Order keeps its Market. An Order that is not in the
+`AddingItems` state, that belongs to another Store, or that already records the SalesChannel,
+is returned as it is, without a write.
 ### setCollectAtStockLocation
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="4.0.0"  />
@@ -329,7 +367,7 @@ selection which also names one of the ShippingMethod's options by its `shippingO
 Without a code, the cheapest option is used.
 ### transitionToState
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, state: <a href='/reference/typescript-api/orders/order-process#orderstate'>OrderState</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderStateTransitionError>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, state: <a href='/reference/typescript-api/orders/order-process#orderstate'>OrderState</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderStateTransitionError | OrderLinesNotPurchasableError>`}   />
 
 Transitions the Order to the given state.
 ### transitionFulfillmentToState
@@ -520,7 +558,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="245" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="249" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

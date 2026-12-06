@@ -2,7 +2,7 @@
 title: "PriceListService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="55" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [PriceList](/reference/typescript-api/entities/price-list#pricelist) and [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) entities.
 
@@ -12,7 +12,7 @@ Store, never through this service, and their base flag can't be changed.
 
 ```ts title="Signature"
 class PriceListService {
-    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService)
+    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService, listingService: ListingService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<PriceList>, relations?: RelationPaths<PriceList>) => Promise<PaginatedList<PriceList>>;
     findOne(ctx: RequestContext, id: ID) => Promise<PriceList | undefined>;
     getMarketIds(ctx: RequestContext, list: PriceList) => Promise<ID[]>;

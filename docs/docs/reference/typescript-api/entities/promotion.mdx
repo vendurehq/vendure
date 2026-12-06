@@ -2,7 +2,7 @@
 title: "Promotion"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="66" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="71" packageName="@vendure/core" />
 
 A Promotion is used to define a set of conditions under which promotions actions (typically discounts)
 will be applied to an Order.
@@ -10,13 +10,19 @@ will be applied to an Order.
 Each assigned [PromotionCondition](/reference/typescript-api/promotions/promotion-condition#promotioncondition) is checked against the Order, and if they all return `true`,
 then each assign [PromotionItemAction](/reference/typescript-api/promotions/promotion-action#promotionitemaction) / [PromotionLineAction](/reference/typescript-api/promotions/promotion-action#promotionlineaction) / [PromotionOrderAction](/reference/typescript-api/promotions/promotion-action#promotionorderaction) / [PromotionShippingAction](/reference/typescript-api/promotions/promotion-action#promotionshippingaction) is applied to the Order.
 
+A Promotion is owned by a Store or a Seller, never globally.
+
 ```ts title="Signature"
-class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable, HasCustomFields, Translatable {
+class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned {
     type = AdjustmentType.PROMOTION;
     constructor(input?: DeepPartial<Promotion> & {
             promotionConditions?: Array<PromotionCondition<any>>;
             promotionActions?: Array<PromotionAction<any>>;
         })
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
     @Column({ type: Date, nullable: true })
@@ -55,7 +61,7 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 * Extends: AdjustmentSource
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -64,6 +70,26 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 ### type
 
 <MemberInfo kind="property" type={``}   />
+
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
 
 
 ### deletedAt

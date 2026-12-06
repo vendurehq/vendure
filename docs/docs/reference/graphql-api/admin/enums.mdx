@@ -523,6 +523,7 @@ enum CustomFieldScope {
   ORDER_MODIFIED
   ORDER_CUSTOMER_UPDATED
   ORDER_CURRENCY_UPDATED
+  ORDER_SALES_CHANNEL_UPDATED
 }`}
 </GraphQLDoc>
 
@@ -879,6 +880,30 @@ enum LanguageCode {
 }`}
 </GraphQLDoc>
 
+<a name="listingstatus"></a>
+
+## ListingStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="ListingStatus"
+  typeLinks={{}}
+>
+{`"""
+The status of a Listing.
+
+@since 4.0.0
+"""
+enum ListingStatus {
+  """Waiting for the Store's approval. Not on sale"""
+  PENDING
+  """On sale in the Store, if the variant is enabled too"""
+  APPROVED
+  """Taken off sale in the Store"""
+  PAUSED
+}`}
+</GraphQLDoc>
+
 <a name="logicaloperator"></a>
 
 ## LogicalOperator
@@ -973,6 +998,8 @@ enum OwnerKind {
   GLOBAL
   """Owned by a Store: an admin of that Store, or a global admin, may edit it"""
   STORE
+  """Owned by a Seller: an admin of that Seller, or a global admin, may edit it"""
+  SELLER
 }`}
 </GraphQLDoc>
 

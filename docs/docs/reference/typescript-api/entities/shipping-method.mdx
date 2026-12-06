@@ -2,7 +2,7 @@
 title: "ShippingMethod"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/shipping-method/shipping-method.entity.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/shipping-method/shipping-method.entity.ts" sourceLine="44" packageName="@vendure/core" />
 
 A ShippingMethod is used to apply a shipping price to an [Order](/reference/typescript-api/entities/order#order). It is composed of a
 [ShippingEligibilityChecker](/reference/typescript-api/shipping/shipping-eligibility-checker#shippingeligibilitychecker) and a [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator#shippingcalculator). For a given Order,
@@ -10,9 +10,15 @@ the `checker` is used to determine whether this ShippingMethod can be used. If y
 the ShippingMethod can be applied and the `calculator` is used to determine the price of
 shipping.
 
+A ShippingMethod is owned by a Store or a Seller, never globally.
+
 ```ts title="Signature"
-class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletable, HasCustomFields, Translatable {
+class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned {
     constructor(input?: DeepPartial<ShippingMethod>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
     @Column() code: string;
@@ -22,6 +28,8 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
     @Column('simple-json') calculator: ConfigurableOperation;
     @Column()
     fulfillmentHandlerCode: string;
+    @Column({ default: false })
+    availableToSellers: boolean;
     @ManyToMany(type => Channel, channel => channel.shippingMethods)
     // The junction table is owned by the channel assignment entity, which manages its schema.
     @JoinTable({ synchronize: false })
@@ -40,11 +48,31 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### deletedAt
 
@@ -81,6 +109,12 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
 <MemberInfo kind="property" type={`string`}   />
 
 
+### availableToSellers
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether a Store-owned method also ships the lines of Sellers. Not used yet: shipping
+eligibility does not read it. A Seller-owned method cannot set it.
 ### channels
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />

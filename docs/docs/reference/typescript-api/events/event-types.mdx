@@ -672,11 +672,12 @@ interface ListingStatusChange {
 </div>
 ## ListingEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
 
 This event is fired when the [Listing](/reference/typescript-api/entities/listing#listing) of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store) is
 written: when the variant is created, assigned to the Store or removed from it, or when its
-`enabledInChannel` changes. `seller` is the Seller of the Listing, or `null` for the shop's own.
+`enabledInChannel` changes, and when a Seller's Listing is created or its status is set
+(`ListingService`). `seller` is the Seller of the Listing, or `null` for the shop's own.
 `status` gives the Listing's status before and after the change (see
 [ListingStatusChange](/reference/typescript-api/events/event-types#listingstatuschange)). It is fired for every variant in the request, also when nothing
 changes.
@@ -1219,11 +1220,11 @@ class ProductVariantEvent extends VendureEntityEvent<ProductVariant[], ProductVa
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/promotion-event.ts" sourceLine="18" packageName="@vendure/core" />
 
 This event is fired whenever a [Promotion](/reference/typescript-api/entities/promotion#promotion) is added, updated
-or deleted.
+or deleted. When an update changes the owner, `previousOwner` holds the owner it had.
 
 ```ts title="Signature"
 class PromotionEvent extends VendureEntityEvent<Promotion, PromotionInputTypes> {
-    constructor(ctx: RequestContext, entity: Promotion, type: 'created' | 'updated' | 'deleted', input?: PromotionInputTypes)
+    constructor(ctx: RequestContext, entity: Promotion, type: 'created' | 'updated' | 'deleted', input?: PromotionInputTypes, previousOwner?: { ownerStoreId: ID | null; ownerSellerId: ID | null })
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Promotion`](/reference/typescript-api/entities/promotion#promotion)`, PromotionInputTypes>`
@@ -1417,11 +1418,11 @@ class SellerEvent extends VendureEntityEvent<Seller, SellerInputTypes> {
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/shipping-method-event.ts" sourceLine="18" packageName="@vendure/core" />
 
 This event is fired whenever a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) is added, updated
-or deleted.
+or deleted. When an update changes the owner, `previousOwner` holds the owner it had.
 
 ```ts title="Signature"
 class ShippingMethodEvent extends VendureEntityEvent<ShippingMethod, ShippingMethodInputTypes> {
-    constructor(ctx: RequestContext, entity: ShippingMethod, type: 'created' | 'updated' | 'deleted', input?: ShippingMethodInputTypes)
+    constructor(ctx: RequestContext, entity: ShippingMethod, type: 'created' | 'updated' | 'deleted', input?: ShippingMethodInputTypes, previousOwner?: { ownerStoreId: ID | null; ownerSellerId: ID | null })
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`ShippingMethod`](/reference/typescript-api/entities/shipping-method#shippingmethod)`, ShippingMethodInputTypes>`

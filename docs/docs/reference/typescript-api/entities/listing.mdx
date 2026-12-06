@@ -40,7 +40,8 @@ class Listing extends VendureEntity {
     readonly sellerScopeKey: string;
     @Column('varchar', { length: 16, default: ListingStatus.APPROVED })
     status: ListingStatus;
-    customFields: Partial<CustomProductVariantFields>;
+    @Column(type => CustomListingFields)
+    customFields: CustomListingFields & Partial<CustomProductVariantFields>;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -93,10 +94,13 @@ Whether the variant is on sale in the Store. It is available there only if it is
 globally (`ProductVariant.enabled`).
 ### customFields
 
-<MemberInfo kind="property" type={`Partial<CustomProductVariantFields>`}   />
+<MemberInfo kind="property" type={`CustomListingFields &#38; Partial<CustomProductVariantFields>`}   />
 
-The values of the ProductVariant's Store-scoped custom fields in this Store. Only present if
-the ProductVariant has any. See [ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+The Listing's own custom fields, declared as `customFields.Listing` in the config: the
+details of an offer, such as a Seller's own SKU, condition or lead time. A shop Listing also
+holds here the values of the ProductVariant's Store-scoped custom fields in this Store (see
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment)). The names of the two can't overlap, which Vendure checks at
+startup.
 
 
 </div>

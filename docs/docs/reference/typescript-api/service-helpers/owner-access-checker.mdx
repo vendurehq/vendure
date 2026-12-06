@@ -2,7 +2,7 @@
 title: "OwnerAccessChecker"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
 
 Checks who may edit the base data of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, and which owner a new entity gets.
 
@@ -21,7 +21,7 @@ class OwnerAccessChecker {
     assertCanEditOrUnmigrated(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
     getEditableOrThrow(ctx: RequestContext, entity: T, permissions: Permission[]) => Promise<T>;
     assertCanUpdate(ctx: RequestContext, options: OwnedUpdateCheck) => Promise<void>;
-    resolveCreateOwner(ctx: RequestContext, input: OwnerInput | null | undefined, permissions: Permission[]) => Promise<OwnerColumnValues>;
+    resolveCreateOwner(ctx: RequestContext, input: OwnerInput | null | undefined, permissions: Permission[], options: ResolveCreateOwnerOptions = {}) => Promise<OwnerColumnValues>;
     canCreateFor(ctx: RequestContext, owner: OwnerColumnValues, permissions: Permission[]) => Promise<boolean>;
 }
 ```
@@ -69,17 +69,23 @@ which sends back every field of the entity, changed or not, is not refused. Fiel
 `undefined` in the input are not changes, and the `id` field is ignored.
 ### resolveCreateOwner
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OwnerInput | null | undefined, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<OwnerColumnValues>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OwnerInput | null | undefined, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], options: <a href='/reference/typescript-api/service-helpers/resolve-create-owner-options#resolvecreateowneroptions'>ResolveCreateOwnerOptions</a> = {}) => Promise<OwnerColumnValues>`}   />
 
 The owner columns of an entity created in the context. With no input, the owner comes from
 the context: global in a global context, and the context's Store otherwise. An owner other
-than the context's own needs a global admin.
+than the context's own needs a global admin, and a Seller owner a context which acts for the
+Seller (see `canCreateFor()`).
+
+`options.allowedKinds` names the owner kinds of the entity type. An entity type which is never
+global (see `STORE_OR_SELLER_OWNED`) defaults to the context's Store, also in a global
+context.
 ### canCreateFor
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: OwnerColumnValues, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
 
 True if an entity with the given owner may be created in the context: the context's own
-owner (see `resolveCreateOwner()`), or any owner for a global admin.
+owner (see `resolveCreateOwner()`), or any owner for a global admin. A Seller owner needs a
+context which acts for the Seller: a global context, not a Store context.
 
 
 </div>

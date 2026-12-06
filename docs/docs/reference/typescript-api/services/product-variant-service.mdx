@@ -2,7 +2,7 @@
 title: "ProductVariantService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="158" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="167" packageName="@vendure/core" />
 
 Contains methods relating to [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) entities.
 
@@ -29,6 +29,8 @@ class ProductVariantService {
     calculateBuyerPrice(ctx: RequestContext, variant: ProductVariant, options: BuyerPriceOptions = {}) => Promise<BuyerPriceResult | undefined>;
     calculateBuyerPrices(ctx: RequestContext, inputs: Array<BuyerPriceOptions & { productVariantId: ID }>) => Promise<Array<BuyerPriceResult | undefined>>;
     getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
+    getOffers(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer[]>;
+    getDefaultOffer(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer | undefined>;
     calculateBuyerPriceForOrder(ctx: RequestContext, productVariant: ProductVariant, order: Order, options: BuyerPriceForOrderOptions) => Promise<PriceCalculationResult>;
     preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]) => Promise<void>;
     applyChannelPriceAndTax(variant: ProductVariant, ctx: RequestContext, order?: Order) => Promise<ProductVariant>;
@@ -198,6 +200,27 @@ in this order:
 The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
 and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
 pricing data, so a line with OrderLine custom fields can still get a price in the cart.
+### getOffers
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> } = {}) => Promise<<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a>[]>`}  since="4.0.0"  />
+
+The offers of the ProductVariant in the Store and Market of the context: the shop's own, if the
+Store sells it, and one for each Seller with an `APPROVED` Listing of it in the Store. Each has
+its catalog price, the saleable stock of its stock locations, whether it can be bought, and,
+when the request has a buyer, its buyer price at a quantity of 1. A variant which the request's
+Market or SalesChannel hides has no offers.
+
+The Sellers' Listings are found by the query of the shop's prices, so a Store without Seller
+offers needs no other query.
+### getDefaultOffer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> } = {}) => Promise<<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a> | undefined>`}  since="4.0.0"  />
+
+The default offer of the ProductVariant, which the configured [OfferSelectionStrategy](/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy)selects among its offers (see `getOffers()`), or `undefined` for none. Only a variant with an
+offer of a Seller needs the strategy: otherwise the default offer is the shop's.
+
+The strategy compares the buyer prices of the `buyer` option or, without it, of the logged-in
+Customer in the Shop API: the same buyer whose prices `getOffers()` gives.
 ### calculateBuyerPriceForOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, options: <a href='/reference/typescript-api/services/buyer-price-for-order-options#buyerpricefororderoptions'>BuyerPriceForOrderOptions</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}  since="4.0.0"  />

@@ -1420,6 +1420,27 @@ input CreateApiKeyInput {
 }`}
 </GraphQLDoc>
 
+<a name="createlistinginput"></a>
+
+## CreateListingInput
+
+<GraphQLDoc
+  type="input"
+  typeName="CreateListingInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`input CreateListingInput {
+  productVariantId: ID!
+  """The Store of the Listing. Defaults to the context's Store"""
+  storeId: ID
+  sellerId: ID!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="createmarketinput"></a>
 
 ## CreateMarketInput
@@ -1550,6 +1571,13 @@ input CreatePriceListEntryInput {
   percentageAdjustment: Float
   """Defaults to the public target"""
   targets: [PriceListTargetInput!]
+  """
+  Makes the list its Seller's base list in its currency, which prices the Seller's offers in every
+  Store the Seller sells in. Only a list owned by a Seller may set it, once per currency: a Store's
+  base lists are created with the Store, and global lists have none. Defaults to false.
+  Since 4.0.0
+  """
+  isBase: Boolean
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1721,6 +1749,7 @@ input CreatePriceListEntryInput {
   type="input"
   typeName="CreatePromotionInput"
   typeLinks={{
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -1731,6 +1760,8 @@ input CreatePriceListEntryInput {
   }}
 >
 {`input CreatePromotionInput {
+  """The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0"""
+  owner: OwnerInput
   enabled: Boolean!
   startsAt: DateTime
   endsAt: DateTime
@@ -1850,6 +1881,8 @@ input CreatePriceListEntryInput {
   type="input"
   typeName="CreateShippingMethodInput"
   typeLinks={{
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     String: '/reference/graphql-api/admin/object-types#string',
     ConfigurableOperationInput: '/reference/graphql-api/admin/input-types#configurableoperationinput',
     ShippingMethodTranslationInput: '/reference/graphql-api/admin/input-types#shippingmethodtranslationinput',
@@ -1857,6 +1890,10 @@ input CreatePriceListEntryInput {
   }}
 >
 {`input CreateShippingMethodInput {
+  """The Store or Seller which owns it. Defaults to the active Store. Since 4.0.0"""
+  owner: OwnerInput
+  """Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"""
+  availableToSellers: Boolean
   code: String!
   fulfillmentHandler: String!
   checker: ConfigurableOperationInput!
@@ -1875,12 +1912,19 @@ input CreatePriceListEntryInput {
   typeName="CreateStockLocationInput"
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
 {`input CreateStockLocationInput {
   name: String!
   description: String
+  """
+  The owner of the location: a Store or a Seller. Defaults to the context's Store. A location is
+  assigned to its owner Store; a Seller's location is assigned to no Store and serves only the
+  Seller's offers. A Seller owner needs a global context. Since 4.0.0
+  """
+  owner: OwnerInput
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -2765,6 +2809,84 @@ input IDOperators {
 }`}
 </GraphQLDoc>
 
+<a name="listingfilterparameter"></a>
+
+## ListingFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="ListingFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    ListingFilterParameter: '/reference/graphql-api/admin/input-types#listingfilterparameter',
+  }}
+>
+{`input ListingFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  productVariantId: IDOperators
+  storeId: IDOperators
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: IDOperators
+  status: StringOperators
+  _and: [ListingFilterParameter!]
+  _or: [ListingFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="listinglistoptions"></a>
+
+## ListingListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="ListingListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    ListingSortParameter: '/reference/graphql-api/admin/input-types#listingsortparameter',
+    ListingFilterParameter: '/reference/graphql-api/admin/input-types#listingfilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input ListingListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: ListingSortParameter
+  """Allows the results to be filtered"""
+  filter: ListingFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="listingsortparameter"></a>
+
+## ListingSortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="ListingSortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input ListingSortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  productVariantId: SortOrder
+  storeId: SortOrder
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: SortOrder
+}`}
+</GraphQLDoc>
+
 <a name="manualpaymentinput"></a>
 
 ## ManualPaymentInput
@@ -3256,6 +3378,8 @@ input OwnerInput {
   kind: OwnerKind!
   """Required when \`kind\` is \`STORE\`"""
   storeId: ID
+  """Required when \`kind\` is \`SELLER\`"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -3938,14 +4062,18 @@ input PriceListTargetInput {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: NumberOperators
   currencyCode: StringOperators
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: NumberOperators
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: StringOperators
   _and: [ProductVariantFilterParameter!]
   _or: [ProductVariantFilterParameter!]
@@ -4010,13 +4138,17 @@ input PriceListTargetInput {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: SortOrder
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: SortOrder
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: SortOrder
 }`}
 </GraphQLDoc>
@@ -4988,6 +5120,7 @@ input RoleAssignmentInput {
   type="input"
   typeName="ShippingMethodFilterParameter"
   typeLinks={{
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
@@ -4995,6 +5128,8 @@ input RoleAssignmentInput {
   }}
 >
 {`input ShippingMethodFilterParameter {
+  """Whether a Store-owned method also ships the lines of Sellers. Not used yet. Since 4.0.0"""
+  availableToSellers: BooleanOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -6315,6 +6450,7 @@ input UpdateProductVariantPriceInput {
   type="input"
   typeName="UpdatePromotionInput"
   typeLinks={{
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
     ID: '/reference/graphql-api/admin/object-types#id',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
@@ -6326,6 +6462,8 @@ input UpdateProductVariantPriceInput {
   }}
 >
 {`input UpdatePromotionInput {
+  """The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0"""
+  owner: OwnerInput
   id: ID!
   enabled: Boolean
   startsAt: DateTime
@@ -6464,6 +6602,8 @@ input UpdateProductVariantPriceInput {
   type="input"
   typeName="UpdateShippingMethodInput"
   typeLinks={{
+    OwnerInput: '/reference/graphql-api/admin/input-types#ownerinput',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     ConfigurableOperationInput: '/reference/graphql-api/admin/input-types#configurableoperationinput',
@@ -6472,6 +6612,10 @@ input UpdateProductVariantPriceInput {
   }}
 >
 {`input UpdateShippingMethodInput {
+  """The Store or Seller which owns it. When omitted, the owner is unchanged. Since 4.0.0"""
+  owner: OwnerInput
+  """Whether a Store-owned method also ships the lines of Sellers. Not used yet; rejected for a Seller-owned method. Since 4.0.0"""
+  availableToSellers: Boolean
   id: ID!
   code: String
   fulfillmentHandler: String

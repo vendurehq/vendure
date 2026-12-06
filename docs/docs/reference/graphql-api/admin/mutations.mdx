@@ -782,6 +782,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createlisting"></a>
+
+## createListing
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createListing"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    CreateListingInput: '/reference/graphql-api/admin/input-types#createlistinginput',
+  }}
+>
+{`"""
+Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
+sale once the Store approves it with setListingStatus. Since 4.0.0
+"""
+type Mutation {
+  createListing(input: CreateListingInput!): Listing!
+}`}
+</GraphQLDoc>
+
 <a name="createmarket"></a>
 
 ## createMarket
@@ -2871,6 +2892,30 @@ type Mutation {
 {`"""Sets the shipping method by id, which can be obtained with the \`eligibleShippingMethodsForDraftOrder\` query"""
 type Mutation {
   setDraftOrderShippingMethod(orderId: ID!, shippingMethodId: ID!, shippingOptionCode: String): SetOrderShippingMethodResult!
+}`}
+</GraphQLDoc>
+
+<a name="setlistingstatus"></a>
+
+## setListingStatus
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setListingStatus"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    ListingStatus: '/reference/graphql-api/admin/enums#listingstatus',
+  }}
+>
+{`"""
+Set the status of a Seller's Listing. A change to or from PENDING, such as approving it, needs
+the ApproveListing permission in its Store. Pausing an approved Listing and putting it back on
+sale needs UpdateListing. The shop's own Listing is set with the variant's enabledInChannel.
+Since 4.0.0
+"""
+type Mutation {
+  setListingStatus(id: ID!, status: ListingStatus!): Listing!
 }`}
 </GraphQLDoc>
 

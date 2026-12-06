@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="980" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="981" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -12,6 +12,7 @@ interface CatalogOptions {
     buyerTargetStrategies?: BuyerTargetStrategy[];
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
+    offerSelectionStrategy?: OfferSelectionStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
     stockLocationStrategy?: StockLocationStrategy;
     storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
@@ -44,6 +45,13 @@ on the Channel settings and active tax Zone.
 Defines the strategy that calculates the unit price of a ProductVariant for a buyer and a
 quantity. The default OrderItemPriceCalculationStrategy uses it for the price of each OrderLine,
 and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
+### offerSelectionStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy'>OfferSelectionStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#defaultofferselectionstrategy'>DefaultOfferSelectionStrategy</a>`}  since="4.0.0"  />
+
+Selects the default offer of a ProductVariant among the shop's offer and the offers of the
+Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
+`ProductVariant.defaultOffer`; the variant's own price stays the shop's.
 ### stockDisplayStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy'>StockDisplayStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-display-strategy#defaultstockdisplaystrategy'>DefaultStockDisplayStrategy</a>`}   />

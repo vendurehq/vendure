@@ -1,0 +1,139 @@
+---
+title: "OfferSelectionStrategy"
+generated: true
+---
+## DefaultOfferSelectionStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-offer-selection-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+The default [OfferSelectionStrategy](/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy): the cheapest offer with stock. When no offer has
+stock, the cheapest offer. The shop's own offer wins a tie, and then the offer listed first.
+With a buyer, the offers are compared by their buyer prices, and an offer with no buyer price is
+not selected. An offer which the buyer can't buy for any reason but its stock (e.g. a price on
+request) is not selected either.
+
+```ts title="Signature"
+class DefaultOfferSelectionStrategy implements OfferSelectionStrategy {
+    selectOffer(_ctx: RequestContext, _variant: ProductVariant, offers: ProductVariantOffer[], buyer?: Buyer) => ProductVariantOffer | undefined;
+}
+```
+* Implements: [`OfferSelectionStrategy`](/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy)
+
+
+
+<div className="members-wrapper">
+
+### selectOffer
+
+<MemberInfo kind="method" type={`(_ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, _variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, offers: <a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a>[], buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => <a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a> | undefined`}   />
+
+
+
+
+</div>
+## ProductVariantOffer
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/offer-selection-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+An offer of a ProductVariant in the Store of the request: the shop's own, or a Seller's through
+an `APPROVED` [Listing](/reference/typescript-api/entities/listing#listing), with its catalog price, stock and buyer price in the active Market.
+
+```ts title="Signature"
+interface ProductVariantOffer {
+    sellerId: ID | null;
+    listingId: ID | null;
+    price: number | null;
+    priceWithTax: number | null;
+    saleableStock: number;
+    purchasable: { isPurchasable: boolean; reason?: NotPurchasableReason };
+    buyerPrice?: { price: number; priceWithTax: number };
+}
+```
+
+<div className="members-wrapper">
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+The Seller of the offer, or `null` for the shop's own offer.
+### listingId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+The Listing of the offer. `null` for a shop offer which the Store lists without a row (see
+[Listing](/reference/typescript-api/entities/listing#listing)).
+### price
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+The catalog price without tax, or `null` when the offer has no price in the Market.
+### priceWithTax
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+The catalog price with tax, or `null` when the offer has no price in the Market.
+### saleableStock
+
+<MemberInfo kind="property" type={`number`}   />
+
+The saleable stock of the offer's stock locations. `Number.MAX_SAFE_INTEGER` when its stock is
+not tracked.
+### purchasable
+
+<MemberInfo kind="property" type={`{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }`}   />
+
+Whether the buyer can buy the offer and, if not, why.
+### buyerPrice
+
+<MemberInfo kind="property" type={`{ price: number; priceWithTax: number }`}   />
+
+The unit price for the buyer at a quantity of 1, when the request has a buyer and the
+[ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) gives one.
+
+
+</div>
+## OfferSelectionStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/offer-selection-strategy.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
+
+Selects the default offer of a ProductVariant among its offers in the Store: the "buy box". The
+API gives it as `ProductVariant.defaultOffer`. The `price`, `priceWithTax`, `purchasable` and
+`stockLevel` of the ProductVariant stay those of the shop's own offer, which the cart charges.
+
+The strategy runs only when a Seller has an `APPROVED` Listing of the variant in the Store, so a
+Store without Seller offers uses the shop's price without it.
+
+:::info
+
+This is configured via the `catalogOptions.offerSelectionStrategy` property of
+your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface OfferSelectionStrategy extends InjectableStrategy {
+    selectOffer(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        offers: ProductVariantOffer[],
+        buyer?: Buyer,
+    ): ProductVariantOffer | undefined | Promise<ProductVariantOffer | undefined>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### selectOffer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, offers: <a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a>[], buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => <a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a> | undefined | Promise<<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a> | undefined>`}   />
+
+Returns the default offer, or `undefined` for none. `buyer` is given when the request has a
+buyer: then each offer has its `buyerPrice`. Each offer's `purchasable` is checked for the
+same buyer, or for an anonymous buyer without one.
+
+
+</div>
