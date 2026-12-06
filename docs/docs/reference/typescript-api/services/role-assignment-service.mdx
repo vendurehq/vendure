@@ -28,14 +28,15 @@ class RoleAssignmentService {
     restrictToManageableUsers(ctx: RequestContext, qb: SelectQueryBuilder<E>, userIdProperty:  = 'userId', unassignedAdministratorPermission?: Permission) => Promise<void>;
     getAssignmentsForUser(ctx: RequestContext, userId: ID) => Promise<RoleAssignment[]>;
     getGrantableAssignmentsForUser(ctx: RequestContext, userId: ID) => Promise<RoleAssignment[]>;
-    activeUserCanManageUser(ctx: RequestContext, userId: ID, unassignedAdministratorPermission: Permission = Permission.ReadAdministrator) => Promise<boolean>;
+    activeUserCanManageUser(ctx: RequestContext, userId: ID, unassignedPermission: Permission = Permission.ReadAdministrator) => Promise<boolean>;
+    restrictUnassignedApiKeys(ctx: RequestContext, qb: SelectQueryBuilder<ApiKey>, permission: Permission) => Promise<void>;
     resolveUserRoles(ctx: RequestContext, userId: ID) => Promise<Role[]>;
     isSoleSuperAdminHolder(ctx: RequestContext, userId: ID) => Promise<boolean>;
     assign(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<RoleAssignment[]>;
     remove(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<RoleAssignment[]>;
     assertManageableSubject(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     assertActiveUserHasPermissionAtScopes(ctx: RequestContext, permission: Permission, scopes: RoleAssignmentScope[]) => void;
-    assertValidApiKeyGrants(ctx: RequestContext, apiKeyChannelIds: ID[], pairs: RoleAssignmentPair[]) => Promise<void>;
+    assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
     getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]) => Promise<RoleAssignmentPair[]>;
     getRequestedRoleAssignments(ctx: RequestContext, input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<RoleAssignmentPair[]>;
     replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]) => Promise<void>;
@@ -88,7 +89,7 @@ remove: all of them if the active user has authority over the User
 `User.roleAssignments` resolves to in the Admin API.
 ### activeUserCanManageUser
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, unassignedAdministratorPermission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a> = Permission.ReadAdministrator) => Promise<boolean>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, unassignedPermission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a> = Permission.ReadAdministrator) => Promise<boolean>`}   />
 
 Whether the active user has authority over the given User: true iff they may grant
 (`RoleService.canGrant`) every RoleAssignment the User holds. A SuperAdmin target is
@@ -97,10 +98,21 @@ user may see, update and delete.
 
 An Administrator holding no assignments belongs to no Store, for instance after all of
 their Roles were removed to suspend them. Such an Administrator is in the authority of an
-active user holding `unassignedAdministratorPermission` globally only, so that an
+active user holding `unassignedPermission` globally only, so that an
 Administrator of one Store cannot take over a suspended Administrator of another. The
-User of an ApiKey holding no assignments is in anyone's authority: ApiKeys are looked up
-on the active Channel, which already scopes them.
+same goes for the User of an ApiKey holding no assignments, which belongs to no Store: it is
+in the authority of the User who owns the key, and of an active user holding
+`unassignedPermission` globally. A caller managing keys passes the permission of the
+operation, such as `ReadApiKey`, `UpdateApiKey` or `DeleteApiKey`, so that changing a key
+needs more than seeing it (`restrictUnassignedApiKeys` applies the same rule to lists).
+### restrictUnassignedApiKeys
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<<a href='/reference/typescript-api/entities/api-key#apikey'>ApiKey</a>>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<void>`}   />
+
+Restricts a list query of ApiKeys, where a key holds no role assignments, to the keys in the
+authority of the active user: the rule of `activeUserCanManageUser`, applied to the
+query so that `totalItems` and pagination stay correct. Keys which hold assignments are not
+affected, `restrictToManageableUsers` decides on those.
 ### resolveUserRoles
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/role#role'>Role</a>[]>`}   />
@@ -153,8 +165,7 @@ returns the User's assignments after the write.
 Asserts that the active user may change the given `(roleId, scope)` pairs of the User
 through an actor-made `assign` or `remove`:
 
-- The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey which
-  belongs to the active Channel. Any other User, a Customer's User included, is reported
+- The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey. Any other User, a Customer's User included, is reported
   as not found, so that admin Roles cannot be granted to it and its existence is not
   disclosed.
 - The active user must have authority over the User (`activeUserCanManageUser`):
@@ -180,18 +191,14 @@ one Store and a Role's permissions in another could change that other Store's
 assignments. A global scope needs the permission globally.
 ### assertValidApiKeyGrants
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, apiKeyChannelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}   />
 
-Asserts that the given `(roleId, scope)` pairs may be granted to the User of an API key
-which belongs to the given Channels:
-
-- The SuperAdmin Role cannot be granted to an API key. A key holding it would be a
-  credential with every permission everywhere, outside the guard which keeps at least
-  one Administrator a SuperAdmin. Keys which already hold it, e.g. after migrating from
-  v3, keep it until it is removed.
-- A Role can only be granted globally, or in the Store of a Channel the key belongs to.
-  An API key authenticates only on its own Channels, so a grant elsewhere could never be
-  used.
+Asserts that the given `(roleId, scope)` pairs may be granted to the User of an API key.
+A key belongs to no Store: its scope comes only from its role assignments, which may be
+global, in a Store or for a Seller. The only limit is the SuperAdmin Role, which cannot be
+granted to an API key. A key holding it would be a credential with every permission
+everywhere, outside the guard which keeps at least one Administrator a SuperAdmin. Keys
+which already hold it, e.g. after migrating from v3, keep it until it is removed.
 
 `assign` applies this to the User of an existing API key. Call it directly for a
 key which is still being created.
