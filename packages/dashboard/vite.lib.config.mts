@@ -56,6 +56,13 @@ function skipAppStylesPlugin(): Plugin {
 export default defineConfig({
     // `public/` is published at the package root and served from there, so it is not copied in
     publicDir: false,
+    // Vite replaces `import.meta.env.BASE_URL` with the library build's own base, "/". The
+    // project's build must replace it with the project's `base` instead, because `main.tsx` uses
+    // it as the router `basepath` when the module URL does not give one. Mapping the expression to
+    // itself keeps it in `dist/bundle/main.js` for that build.
+    define: {
+        'import.meta.env.BASE_URL': 'import.meta.env.BASE_URL',
+    },
     plugins: [
         skipAppStylesPlugin(),
         // Compiles the Lingui macros before @vitejs/plugin-react, which does not run Babel.
