@@ -13,6 +13,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -178,6 +179,34 @@ const createDraftOrderDocument = graphqlAdmin(`
     }
 `);
 
+// The typed documents do not know the OrderLine custom field of this test
+const addItemWithCustomizationDocument = gql`
+    mutation ReservationAddItemWithCustomization(
+        $productVariantId: ID!
+        $quantity: Int!
+        $customFields: OrderLineCustomFieldsInput
+    ) {
+        addItemToOrder(
+            productVariantId: $productVariantId
+            quantity: $quantity
+            customFields: $customFields
+        ) {
+            ... on Order {
+                id
+                lines {
+                    id
+                    quantity
+                    stockReservedQuantity
+                }
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+
 const addItemToDraftOrderDocument = graphqlAdmin(`
     mutation ReservationAddItemToDraftOrder($orderId: ID!, $input: AddItemToDraftOrderInput!) {
         addItemToDraftOrder(orderId: $orderId, input: $input) {
@@ -210,6 +239,9 @@ describe('Stock reservations', () => {
         },
         orderOptions: {
             stockReservationStrategy: strategy,
+        },
+        customFields: {
+            OrderLine: [{ name: 'customization', type: 'string', nullable: true }],
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
@@ -322,6 +354,30 @@ describe('Stock reservations', () => {
             expect(lineOf(orderA, 'T_1').quantity).toBe(2);
             expect(lineOf(orderA, 'T_1').stockReservedQuantity).toBe(2);
             expect((await getVariant('T_1')).stockReserved).toBe(2);
+        });
+
+        it('two lines of one variant in a cart do not compete, and checkout checks their total', async () => {
+            await setVariantStock('T_1', 4);
+            const clientA = await customerClient(CUSTOMER_A);
+            for (const customization of ['a', 'b']) {
+                const { addItemToOrder } = await clientA.query(addItemWithCustomizationDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 2,
+                    customFields: { customization },
+                });
+                expect(addItemToOrder.errorCode).toBeUndefined();
+            }
+            expect((await getVariant('T_1')).stockReserved).toBe(4);
+            const clientB = await customerClient(CUSTOMER_B);
+            expect((await addItem(clientB, 'T_1', 1)).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
+
+            // Each line alone fits the new stock, their total does not
+            await setVariantStock('T_1', 3);
+            expect(await proceedToArrangingPayment(clientA)).toBeUndefined();
+            const { transitionOrderToState } = await clientA.query(transitionToStateDocument, {
+                state: 'ArrangingPayment',
+            });
+            expect((transitionOrderToState as any).errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
         });
 
         it('the product stock level excludes the reservations of the own active Order only', async () => {

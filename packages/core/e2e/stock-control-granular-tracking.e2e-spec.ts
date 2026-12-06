@@ -17,6 +17,7 @@ import {
     manualFulfillmentHandler,
     mergeConfig,
     MultiChannelStockLocationStrategy,
+    NoStockReservationStrategy,
     StockLevelService,
     StockShortfallEvent,
     TransactionalConnection,
@@ -385,6 +386,10 @@ describe('Stock control: granular trackInventory', () => {
             },
             catalogOptions: {
                 stockLocationStrategy: new MultiChannelStockLocationStrategy(),
+            },
+            // These tests check the stock behaviour without stock reservations
+            orderOptions: {
+                stockReservationStrategy: new NoStockReservationStrategy(),
             },
         }),
     );
