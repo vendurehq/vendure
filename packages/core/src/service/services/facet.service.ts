@@ -320,10 +320,11 @@ export class FacetService {
         ctx: RequestContext,
         input: AssignFacetsToChannelInput,
     ): Promise<Array<Translated<Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateFacet,
-            Permission.UpdateCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateFacet, Permission.UpdateCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -365,10 +366,11 @@ export class FacetService {
         ctx: RequestContext,
         input: RemoveFacetsFromChannelInput,
     ): Promise<Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteFacet,
-            Permission.DeleteCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteFacet, Permission.DeleteCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

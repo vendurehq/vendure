@@ -3,6 +3,7 @@ import {
     ExternalAuthenticationService,
     Injector,
     RequestContext,
+    Role,
     RoleAssignment,
     RoleService,
     TransactionalConnection,
@@ -424,5 +425,57 @@ export class TestAuthenticationStrategy2 implements AuthenticationStrategy<{ tok
             verified: true,
         });
         return result;
+    }
+}
+
+/**
+ * Creates an Administrator holding the Role named by the input, at the scope the input names: in
+ * the Store `storeId` when it is set, otherwise globally.
+ */
+export class TestSSOStrategyScopedAdmin implements AuthenticationStrategy<{
+    email: string;
+    roleCode: string;
+    storeId?: string | number | null;
+}> {
+    readonly name = 'test_sso_strategy_scoped_admin';
+    private externalAuthenticationService: ExternalAuthenticationService;
+    private connection: TransactionalConnection;
+
+    init(injector: Injector) {
+        this.externalAuthenticationService = injector.get(ExternalAuthenticationService);
+        this.connection = injector.get(TransactionalConnection);
+    }
+
+    defineInputType(): DocumentNode {
+        return gql`
+            input TestSSOInputScopedAdmin {
+                email: String!
+                roleCode: String!
+                storeId: String
+            }
+        `;
+    }
+
+    async authenticate(
+        ctx: RequestContext,
+        data: { email: string; roleCode: string; storeId?: string | number | null },
+    ): Promise<User | false | string> {
+        const { email, roleCode, storeId } = data;
+        const user = await this.externalAuthenticationService.findAdministratorUser(ctx, this.name, email);
+        if (user) {
+            return user;
+        }
+        const role = await this.connection.rawConnection
+            .getRepository(Role)
+            .findOneOrFail({ where: { code: roleCode } });
+        return this.externalAuthenticationService.createAdministratorAndUser(ctx, {
+            strategy: this.name,
+            externalIdentifier: email,
+            emailAddress: email,
+            firstName: 'Scoped SSO Admin First Name',
+            lastName: 'Scoped SSO Admin Last Name',
+            identifier: email,
+            roleAssignments: [{ role, scope: { storeId: storeId ?? null, sellerId: null } }],
+        });
     }
 }

@@ -70,7 +70,11 @@ export declare function resolveOutOfStockThreshold(variant: ProductVariant, chan
 export declare function idsAreEqual(a?: ID, b?: ID): boolean;
 export declare const CacheKey: { ActiveTaxZone(channelId: ID, orderId: ID): string };
 export declare class RequestContextCacheService { get<T>(ctx: RequestContext, key: any, fn: () => T): T }
-export declare class RoleService { userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, p: string): Promise<boolean> }
+export declare class RoleService {
+    userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, p: string): Promise<boolean>;
+    userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
+    userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, p: string[]): Promise<boolean>;
+}
 export declare class ConfigService { defaultLanguageCode: string }
 export declare class VendureEvent {}
 export declare class ProductChannelEvent extends VendureEvent { channelId: ID }
@@ -602,15 +606,31 @@ async function load() {
         );
     });
 
-    it('flags permission checks by callee', () => {
-        const { text, flagged } = transform(`
+    it('rewrites the Channel permission checks to take the Store', () => {
+        const { text, rewritten, flagged } = transform(`
 declare const roleService: RoleService;
 roleService.userHasPermissionOnChannel(ctx, ctx.channelId, 'ReadCatalog');
+roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channelId, ['ReadCatalog']);
+roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog']);
+`);
+        expect(flagged).toBe(0);
+        expect(rewritten).toBe(3);
+        expect(text).toContain("roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');");
+        expect(text).toContain(
+            "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+        );
+        expect(text).toContain(
+            "roleService.userHasAllPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
+        );
+    });
+
+    it('flags a permission check whose Channel id is not a plain context read', () => {
+        const { text, flagged } = transform(`
+declare const roleService: RoleService;
+roleService.userHasAnyPermissionsOnChannel(ctx, ctx.channel?.id, ['ReadCatalog']);
 `);
         expect(flagged).toBe(1);
-        expect(text).toContain(
-            todo('Permission scope: a role is held globally, in a Store or for a Seller.'),
-        );
+        expect(text).not.toContain('userHasAnyPermissionsOn(');
     });
 
     it('flags entities that are not core entities', () => {

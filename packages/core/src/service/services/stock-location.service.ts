@@ -404,9 +404,11 @@ export class StockLocationService {
         ctx: RequestContext,
         input: AssignStockLocationsToChannelInput,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateStockLocation],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -442,9 +444,11 @@ export class StockLocationService {
         ctx: RequestContext,
         input: RemoveStockLocationsFromChannelInput,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteStockLocation,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteStockLocation],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

@@ -19,9 +19,6 @@ class RoleService {
     userHasPermissionOn(ctx: RequestContext, target: PermissionTarget, permission: Permission) => Promise<boolean>;
     userHasAnyPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
     userHasAllPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
-    userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) => Promise<boolean>;
-    userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
-    userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
     isGlobalRole(role: Role) => boolean;
     activeUserHoldsPermissionsAtAnyScope(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
     canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope) => Promise<boolean>;
@@ -102,24 +99,6 @@ the [RoleAssignmentService](/reference/typescript-api/services/role-assignment-s
 
 Returns true if the active user holds all of the permissions for the target, see
 `RoleService.userHasAnyPermissionsOn`.
-### userHasPermissionOnChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<boolean>`}   />
-
-Returns true if the User has the specified permission on that Channel, that is, in the
-Store which mirrors it.
-### userHasAnyPermissionsOnChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
-
-Returns true if the User has any of the specified permissions on that Channel, that is, in
-the Store which mirrors it.
-### userHasAllPermissionsOnChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
-
-Returns true if the User has all the specified permissions on that Channel, that is, in the
-Store which mirrors it.
 ### isGlobalRole
 
 <MemberInfo kind="method" type={`(role: <a href='/reference/typescript-api/entities/role#role'>Role</a>) => boolean`}  since="4.0.0"  />
