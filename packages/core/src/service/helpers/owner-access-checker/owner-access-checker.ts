@@ -132,7 +132,8 @@ export class OwnerAccessChecker {
     /**
      * @description
      * The owner columns of an entity created in the context. With no input, the owner comes from
-     * the context: global in a global context, and the context's Store otherwise. Throws a
+     * the context: the Seller in a Seller context, which needs an entity type a Seller may own,
+     * global in a global context, and the context's Store otherwise. Throws a
      * `ForbiddenError` unless the entity may be created for that owner, see
      * {@link OwnerAccessChecker.canCreateFor}: a global owner, the default in a global context,
      * or another Store needs a global admin, and a Seller owner a context which acts for the Seller.
@@ -149,9 +150,16 @@ export class OwnerAccessChecker {
     ): Promise<OwnerColumnValues> {
         const allowedKinds = options.allowedKinds ?? [OwnerKind.GLOBAL, OwnerKind.STORE];
         if (!input) {
-            const defaultOwner: OwnerColumnValues = allowedKinds.includes(OwnerKind.GLOBAL)
-                ? getDefaultCreateOwner(ctx)
-                : { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null };
+            const defaultOwner: OwnerColumnValues =
+                allowedKinds.includes(OwnerKind.GLOBAL) || ctx.isSellerContext
+                    ? getDefaultCreateOwner(ctx)
+                    : { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null };
+            // A Seller context creates for its Seller, which needs an entity type a Seller may own
+            if (defaultOwner.ownerSellerId != null && !allowedKinds.includes(OwnerKind.SELLER)) {
+                throw new UserInputError('error.owner-input-seller-not-supported', {
+                    kind: OwnerKind.SELLER,
+                });
+            }
             return this.assertCanCreateFor(ctx, defaultOwner, permissions);
         }
         if (!allowedKinds.includes(input.kind)) {

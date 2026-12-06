@@ -185,7 +185,8 @@ SuperAdmin Role may only be assigned globally.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateRoleInput) => Promise<<a href='/reference/typescript-api/entities/role#role'>Role</a>>`}   />
 
 Creates a Role owned by the context: a global Role in a global context, which may be
-assigned at every scope, and otherwise a Role owned by the context's Store, which may only
+assigned at every scope, a Role owned by the Seller in a Seller context, which may only be
+assigned for that Seller, and otherwise a Role owned by the context's Store, which may only
 be assigned in that Store. See [Role](/reference/typescript-api/entities/role#role).
 
 The active user must hold `CreateRole` and every permission of the new Role at the scope

@@ -175,6 +175,7 @@
     "sales-channel-default-follows-channel": "The code and token of a Store's default SalesChannel are those of its Channel: change them on the Channel",
     "sales-channel-market-not-in-store": "The Market { marketId } is not a Market of the SalesChannel's Store",
     "sales-channel-default-market-not-allowed": "The default Market of a SalesChannel must be one of its allowed Markets",
+    "sales-channel-not-in-store": "The token in the \"{ header }\" header names no SalesChannel of the Store { storeId }, which the \"{ storeHeader }\" header names",
     "sales-channel-token-required": "The Store \"{ storeCode }\" has several SalesChannels, so a Shop API request must name one by its token in the \"{ header }\" header",
     "market-not-allowed-in-sales-channel": "The Market \"{ marketCode }\" is not one of the allowed Markets of the SalesChannel \"{ salesChannelCode }\"",
     "market-with-orders-currency-change": "The currency of the Market \"{ code }\" can't change, because it has Orders",

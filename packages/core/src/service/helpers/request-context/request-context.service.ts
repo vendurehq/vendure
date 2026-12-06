@@ -11,20 +11,29 @@ import {
     RequestContextScope,
     SerializedRequestContext,
 } from '../../../api/common/request-context';
-import { ChannelNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
+import {
+    ChannelNotFoundError,
+    EntityNotFoundError,
+    ForbiddenError,
+    InternalServerError,
+    UserInputError,
+} from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
+import { holdsSomePermissionFor, PermissionTarget } from '../../../common/permission-coverage';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
+    CachedSessionUser,
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { User } from '../../../entity/user/user.entity';
 import { ChannelService } from '../../services/channel.service';
@@ -99,6 +108,11 @@ export class RequestContextService {
      * Store, which is also the Store the single-Store rule and the default Channel's global scope
      * both give.
      *
+     * With a `seller`, the context is a Seller context for that Seller, see
+     * {@link RequestContext.seller}. It is never global. It has the Store of its `channelOrToken`,
+     * if any, and otherwise no Store when there are several Stores, as an Admin API request of a
+     * Seller without a Store header.
+     *
      * The context is in the currency of its Market: the Store's default Market, or the default
      * Market of the SalesChannel which the token names. Pass `currencyCode` for a Market of the
      * Store in that currency, as {@link RequestContextService.forCurrency} chooses it. It throws
@@ -124,13 +138,20 @@ export class RequestContextService {
         isGlobal?: boolean;
         /**
          * @description
+         * Creates a Seller context for this Seller. It is never global, so isGlobal is ignored
+         * with it. Since 4.0.0.
+         */
+        seller?: Seller;
+        /**
+         * @description
          * The context of the caller, so that a Channel which was created or changed in the
          * caller's transaction is read through that transaction. Since 4.0.0.
          */
         ctx?: RequestContext;
     }): Promise<RequestContext> {
-        const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId } = config;
-        const explicitlyGlobal = config.isGlobal ?? false;
+        const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId, seller } =
+            config;
+        const explicitlyGlobal = !seller && (config.isGlobal ?? false);
         let channel: Channel;
         let salesChannelOfToken: SalesChannel | undefined;
         if (channelOrToken instanceof Channel) {
@@ -167,7 +188,14 @@ export class RequestContextService {
                 activeOrderId,
             };
         }
-        const mirror = await this.resolveScope(channel, namesStore, explicitlyGlobal, 'create', config.ctx);
+        const mirror = await this.resolveScope(
+            channel,
+            namesStore,
+            explicitlyGlobal,
+            'create',
+            config.ctx,
+            !!seller,
+        );
         const scope = salesChannelOfToken
             ? await this.scopeOfSalesChannel(config.ctx, mirror, salesChannelOfToken)
             : mirror;
@@ -176,6 +204,7 @@ export class RequestContextService {
             apiType,
             channel,
             ...scope,
+            seller,
             // Otherwise derived from the Channel: the default Channel stands for the global scope
             isGlobal: explicitlyGlobal || undefined,
             languageCode:
@@ -195,6 +224,14 @@ export class RequestContextService {
      * Creates a new RequestContext based on an Express request object. This is used internally
      * in the API layer by the AuthGuard, and creates the RequestContext which is then passed
      * to all resolvers & controllers.
+     *
+     * An Admin API request of an active user may name its Store in the Store header
+     * (`apiOptions.storeHeaderKey`) and its Seller in the Seller header
+     * (`apiOptions.sellerHeaderKey`), each by id. The user must hold a role assignment which covers
+     * what the header names: a global assignment, or one in that Store or for that Seller.
+     * Otherwise the request fails with a `ForbiddenError`. A user whose only role assignments are
+     * for one Seller is in that Seller's context without the header. A request without a Store
+     * header may still name its Store with the deprecated Channel token, as before v4.0.
      */
     async fromRequest(
         req: Request,
@@ -202,11 +239,21 @@ export class RequestContextService {
         requiredPermissions?: Permission[],
         session?: CachedSession,
     ): Promise<RequestContext> {
-        const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
-        const ofToken = await this.findToken(undefined, token, inSalesChannelKey);
-        const { channel } = ofToken;
         const apiType = getApiType(info);
-        const mirror = await this.resolveScope(channel, !!token, false, 'request');
+        // Only an Admin API request of an active user names its scope by header. An anonymous one
+        // may only log in or run other public operations, so it has no scope to check.
+        const scopeUser = apiType === 'admin' ? session?.user : undefined;
+        const seller = scopeUser && (await this.resolveSellerOfRequest(req, scopeUser));
+        const ofToken = await this.resolveChannelOfRequest(req, scopeUser, !!seller);
+        const { channel } = ofToken;
+        const mirror = await this.resolveScope(
+            channel,
+            ofToken.namesStore,
+            false,
+            'request',
+            undefined,
+            !!seller,
+        );
         // A copy: the mirror is the cached object
         const scope: RequestContextScope = {
             ...mirror,
@@ -224,6 +271,7 @@ export class RequestContextService {
             apiType,
             channel,
             ...scope,
+            seller,
             languageCode,
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             session,
@@ -279,8 +327,8 @@ export class RequestContextService {
     ): Promise<T> {
         const ctx = contextType.deserialize(serialized);
         const scopeId = ctx.store?.id ?? ctx.channel?.id;
-        // A global context without a Store (several Stores) stays without one
-        if ((ctx.isGlobal && !ctx.store) || scopeId == null) {
+        // A global or Seller context without a Store (several Stores) stays without one
+        if (((ctx.isGlobal || ctx.isSellerContext) && !ctx.store) || scopeId == null) {
             return ctx;
         }
         const mirror = await this.getStoreMirror(ctx.channel, ctx, scopeId);
@@ -340,7 +388,10 @@ export class RequestContextService {
         // A global context without a Store is in the default Channel, and stays without one there,
         // unless the caller needs the Channel's Store
         const keepsNoStore =
-            !options?.withStore && ctx.isGlobal && !ctx.store && idsAreEqual(channel.id, ctx.channelId);
+            !options?.withStore &&
+            (ctx.isGlobal || ctx.isSellerContext) &&
+            !ctx.store &&
+            idsAreEqual(channel.id, ctx.channelId);
         const mirror = keepsNoStore ? undefined : await this.getStoreMirror(channel, ctx);
         const currencyCode = ctx.currencyCode;
         const scope =
@@ -706,8 +757,9 @@ export class RequestContextService {
      *
      * A context which names no Store is global. With a single Store, it gets that Store (the
      * single-Store rule); while Channel still exists, that Store is the default Channel's. With
-     * several Stores, a context created as global has no Store. Any other context which names no
-     * Store falls back to the default Channel's Store: a deprecated path, logged once.
+     * several Stores, a context created as global, and a Seller context, have no Store. Any other
+     * context which names no Store falls back to the default Channel's Store: a deprecated path,
+     * logged once.
      */
     private async resolveScope(
         channel: Channel,
@@ -715,10 +767,14 @@ export class RequestContextService {
         explicitlyGlobal: boolean,
         source: 'create' | 'request',
         ctx?: RequestContext,
+        isSellerContext = false,
     ): Promise<RequestContextScope> {
         if (!namesStore) {
             const storeCount = await this.channelService.getStoreCount(ctx);
             if (1 < storeCount) {
+                if (isSellerContext) {
+                    return {};
+                }
                 if (explicitlyGlobal) {
                     this.logGlobalWithoutStore();
                     return {};
@@ -758,6 +814,146 @@ export class RequestContextService {
     }
 
     /**
+     * The Seller of an Admin API request: the one its Seller header names, which the user must
+     * cover, or else the only Seller of a user whose role assignments are all for that Seller. The
+     * second needs no query beyond the Seller itself, which is cached: the session has the
+     * assignments.
+     */
+    private async resolveSellerOfRequest(req: Request, user: CachedSessionUser): Promise<Seller | undefined> {
+        const sellerId =
+            this.getCoveredIdOfHeader(req, user, this.configService.apiOptions.sellerHeaderKey, 'sellerId') ??
+            this.getOnlySellerId(user);
+        if (sellerId == null) {
+            return undefined;
+        }
+        const seller = await this.channelService
+            .getSellerOfContext(undefined, sellerId)
+            .catch(() => undefined);
+        if (!seller) {
+            throw new EntityNotFoundError('Seller', sellerId);
+        }
+        return seller;
+    }
+
+    /**
+     * The Seller of a user whose role assignments are all for one Seller. A user with a global or
+     * a Store assignment is not in a Seller context unless the request names the Seller.
+     */
+    private getOnlySellerId(user: CachedSessionUser): ID | undefined {
+        const { globalPermissions, storePermissions, sellerPermissions } = user;
+        if (globalPermissions?.length || storePermissions?.length || sellerPermissions?.length !== 1) {
+            return undefined;
+        }
+        return sellerPermissions[0].sellerId;
+    }
+
+    /**
+     * The Channel of a request, and the SalesChannel its token names, if any. On the Admin API a
+     * Store header, checked against the user's role assignments, names the Store and so its
+     * Channel. A SalesChannel token sent with it must name a SalesChannel of that Store, and the
+     * deprecated Channel token is then not read. Without a Store header the token decides, as
+     * before. In a Seller context a token which names a Store must name one the user covers, as
+     * the Store header must; the default Channel's token names no Store there.
+     */
+    private async resolveChannelOfRequest(
+        req: Request,
+        user: CachedSessionUser | undefined,
+        isSellerContext: boolean,
+    ): Promise<{ channel: Channel; salesChannel?: SalesChannel; namesStore: boolean }> {
+        const { storeHeaderKey, salesChannelTokenKey } = this.configService.apiOptions;
+        const storeId = user && this.getCoveredIdOfHeader(req, user, storeHeaderKey, 'storeId');
+        if (storeId != null) {
+            const channel = await this.channelService
+                .getChannelOfStore(undefined, storeId)
+                .catch(() => undefined);
+            if (!channel) {
+                throw new EntityNotFoundError('Store', storeId);
+            }
+            const salesChannelToken = this.getQueryOrHeader(req, salesChannelTokenKey);
+            if (!salesChannelToken) {
+                return { channel, namesStore: true };
+            }
+            const ofSalesChannelToken = await this.channelService.getSalesChannelFromToken(
+                undefined,
+                salesChannelToken,
+            );
+            if (!ofSalesChannelToken || !idsAreEqual(ofSalesChannelToken.salesChannel.storeId, channel.id)) {
+                throw new UserInputError('error.sales-channel-not-in-store', {
+                    header: salesChannelTokenKey,
+                    storeHeader: storeHeaderKey,
+                    storeId: String(storeId),
+                });
+            }
+            return { channel, salesChannel: ofSalesChannelToken.salesChannel, namesStore: true };
+        }
+        const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
+        const ofToken = await this.findToken(undefined, token, inSalesChannelKey);
+        if (!token || !isSellerContext || !user) {
+            return { ...ofToken, namesStore: !!token };
+        }
+        const defaultChannel = await this.channelService.getDefaultChannel();
+        if (idsAreEqual(ofToken.channel.id, defaultChannel.id)) {
+            return { channel: ofToken.channel, namesStore: false };
+        }
+        this.assertCovers(user, { storeId: ofToken.channel.id });
+        return { ...ofToken, namesStore: true };
+    }
+
+    /**
+     * The id which the request names in the given header or query parameter, once checked against
+     * the user's role assignments, or undefined when it names none. An id which the user does not
+     * cover, or which is not a valid id, fails with a `ForbiddenError`, so the response does not
+     * tell whether the Store or Seller exists.
+     */
+    private getCoveredIdOfHeader(
+        req: Request,
+        user: CachedSessionUser,
+        key: string | undefined,
+        kind: 'storeId' | 'sellerId',
+    ): ID | undefined {
+        const value = this.getQueryOrHeader(req, key);
+        if (!value) {
+            return undefined;
+        }
+        const id = this.decodeId(value);
+        if (id == null) {
+            throw new ForbiddenError();
+        }
+        this.assertCovers(user, kind === 'storeId' ? { storeId: id } : { sellerId: id });
+        return id;
+    }
+
+    private assertCovers(user: CachedSessionUser, target: PermissionTarget) {
+        if (!holdsSomePermissionFor(user, target)) {
+            throw new ForbiddenError();
+        }
+    }
+
+    /** An id of the API, as the entity id strategy encodes it, or undefined if it is not one. */
+    private decodeId(value: string): ID | undefined {
+        try {
+            const strategy = this.configService.entityOptions?.entityIdStrategy;
+            const id: ID = strategy ? strategy.decodeId(value) : value;
+            return typeof id === 'number' && !Number.isFinite(id) ? undefined : id;
+        } catch {
+            return undefined;
+        }
+    }
+
+    private getQueryOrHeader(
+        req: Request<any, any, any, { [key: string]: any }>,
+        key: string | undefined,
+    ): string | undefined {
+        if (!key) {
+            return undefined;
+        }
+        // An array (a repeated query parameter) or an empty value does not hide the header
+        return [req?.query?.[key], req?.headers?.[key]].find(
+            (candidate): candidate is string => typeof candidate === 'string' && !!candidate,
+        );
+    }
+
+    /**
      * The token of the request's SalesChannel: in the SalesChannel token header or query
      * parameter, or else in the deprecated Channel token one, whose tokens are those of the
      * Channels' SalesChannels. Each is read from the query first, then from the header.
@@ -768,13 +964,7 @@ export class RequestContextService {
     } {
         const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
         for (const key of [salesChannelTokenKey, channelTokenKey]) {
-            if (!key) {
-                continue;
-            }
-            // An array (a repeated query parameter) or an empty value does not hide the header
-            const value = [req?.query?.[key], req?.headers?.[key]].find(
-                (candidate): candidate is string => typeof candidate === 'string' && !!candidate,
-            );
+            const value = this.getQueryOrHeader(req, key);
             if (value) {
                 return { token: value, inSalesChannelKey: key === salesChannelTokenKey };
             }

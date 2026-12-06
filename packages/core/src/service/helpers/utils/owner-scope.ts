@@ -40,12 +40,16 @@ export function getReadableOwners(ctx: RequestContext): EntityOwner[] | undefine
 
 /**
  * @description
- * The owner of an entity created in the context, when no owner is given: global in a global
- * context, and the context's Store otherwise.
+ * The owner of an entity created in the context, when no owner is given: the Seller in a Seller
+ * context, also one with a Store, global in a global context, and the context's Store otherwise.
  *
  * @internal
  */
 export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
+    if (ctx.isSellerContext) {
+        // TODO(v4-channels P6-1): Asset, Collection, FacetValue and imports skip resolveCreateOwner; limit them to the types a Seller may own.
+        return { ownerStoreId: null, ownerSellerId: ctx.sellerId };
+    }
     return {
         ownerStoreId: ctx.isGlobal ? null : ctx.storeId,
         ownerSellerId: null,

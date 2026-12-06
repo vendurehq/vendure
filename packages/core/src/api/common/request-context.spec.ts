@@ -10,6 +10,8 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { MutableRequestContext } from '../../plugin/default-search-plugin/indexer/mutable-request-context';
 
@@ -608,6 +610,99 @@ describe('RequestContext', () => {
             expect(
                 globalCtx.userHasPermissions([Permission.UpdateSettings, Permission.UpdateGlobalSettings]),
             ).toBe(true);
+        });
+    });
+
+    describe('Seller context', () => {
+        const seller = () => new Seller({ id: '77', name: 'Acme', countryCode: 'DE', customFields: {} });
+        const sellerContext = (store?: Store) => {
+            const base = createRequestContextWithPermissions(
+                [Permission.ReadOrder],
+                true,
+                undefined,
+                undefined,
+                [{ sellerId: '77', permissions: [Permission.ReadProduct] }],
+            );
+            return new RequestContext({
+                apiType: 'admin',
+                channel: base.channel,
+                ...(store ? { store } : {}),
+                seller: seller(),
+                session: base.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+        };
+
+        it('has the Seller, and is not global in the default Channel', () => {
+            const ctx = sellerContext();
+            expect(ctx.isSellerContext).toBe(true);
+            expect(ctx.sellerId).toBe('77');
+            expect(ctx.seller?.name).toBe('Acme');
+            expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('has no Store unless it is given one', () => {
+            expect(sellerContext().store).toBeUndefined();
+            expect(() => sellerContext().storeId).toThrow('error.request-context-scope-not-set');
+            const store = new Store({ id: '995859', code: 'default' });
+            expect(sellerContext(store).storeId).toBe('995859');
+        });
+
+        it('checks permissions for its Seller, also with a Store', () => {
+            const store = new Store({ id: '995859', code: 'default' });
+            for (const ctx of [sellerContext(), sellerContext(store)]) {
+                expect(ctx.permissionTarget).toEqual({ sellerId: '77' });
+                expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
+                // The Store assignment does not count in a Seller context
+                expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(false);
+            }
+        });
+
+        it('throws on sellerId outside a Seller context', () => {
+            const ctx = createRequestContext();
+            expect(ctx.isSellerContext).toBe(false);
+            expect(ctx.seller).toBeUndefined();
+            expect(() => ctx.sellerId).toThrow('error.request-context-scope-not-set');
+        });
+
+        it('keeps the Seller through serialize() and deserialize()', () => {
+            const serialized = sellerContext().serialize();
+            expect(serialized._seller).toEqual({ id: '77', name: 'Acme', countryCode: 'DE' });
+            const result = RequestContext.deserialize(serialized);
+            expect(result.sellerId).toBe('77');
+            expect(result.seller?.name).toBe('Acme');
+            expect(result.isGlobal).toBe(false);
+            expect(result.store).toBeUndefined();
+            const withStore = RequestContext.deserialize(
+                sellerContext(new Store({ id: '995859', code: 'default' })).serialize(),
+            );
+            expect(withStore.sellerId).toBe('77');
+            expect(withStore.storeId).toBe('995859');
+        });
+
+        it('has no Seller after deserialize() of a context serialized without one', () => {
+            const result = RequestContext.deserialize(createRequestContext().serialize());
+            expect(result.isSellerContext).toBe(false);
+        });
+
+        it('keeps the Seller in a copy, which stays without a Store and non-global', () => {
+            const ctx = sellerContext();
+            const plain = ctx.copy();
+            expect(plain.sellerId).toBe('77');
+            const sameChannel = ctx.copy(ctx.channel, {});
+            expect(sameChannel.sellerId).toBe('77');
+            expect(sameChannel.store).toBeUndefined();
+            expect(sameChannel.isGlobal).toBe(false);
+            const other = new Channel({
+                id: OTHER_CHANNEL_ID,
+                code: 'other',
+                defaultLanguageCode: LanguageCode.de,
+            });
+            const otherCopy = ctx.copy(other);
+            expect(otherCopy.sellerId).toBe('77');
+            expect(otherCopy.storeId).toBe(OTHER_CHANNEL_ID);
+            expect(otherCopy.isGlobal).toBe(false);
         });
     });
 

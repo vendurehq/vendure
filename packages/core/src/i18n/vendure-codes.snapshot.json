@@ -246,6 +246,7 @@
         "core.sales-channel-default-follows-channel",
         "core.sales-channel-default-market-not-allowed",
         "core.sales-channel-market-not-in-store",
+        "core.sales-channel-not-in-store",
         "core.sales-channel-store-required",
         "core.sales-channel-token-required",
         "core.sales-channel-token-taken",
