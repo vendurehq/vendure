@@ -9,7 +9,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
@@ -842,6 +842,20 @@ function ProductVariantDetailPage() {
                             </DetailFormGrid>
                         );
                     })}
+                    <DetailFormGrid>
+                        <Field>
+                            <FieldLabel>
+                                <Trans>Reserved</Trans>
+                            </FieldLabel>
+                            <div className="text-sm pt-1.5">{entity?.stockReserved ?? 0}</div>
+                            <FieldDescription>
+                                <Trans>
+                                    Units which carts and other holds reserve until they expire, at no
+                                    particular stock location.
+                                </Trans>
+                            </FieldDescription>
+                        </Field>
+                    </DetailFormGrid>
                     <AddStockLocationDropdown
                         availableStockLocations={stockLocationsData?.stockLocations.items ?? []}
                         usedStockLocationIds={usedStockLocationIds}
