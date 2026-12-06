@@ -405,24 +405,22 @@ export class ChannelEnabledChecker {
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
         // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        channelId: ID = ctx.storeId,
+        channelId?: ID,
     ): Promise<void> {
         if (input.enabledInChannel == null) {
             return;
         }
+        // Read after the check, so an update which sets no flag needs no Store, as in a Seller context
+        const targetId = channelId ?? ctx.storeId;
         const ids = Array.isArray(entityIds) ? entityIds : [entityIds];
         if (input.enabledInChannel && (await this.hasSellerOwned(ctx, entityType, ids))) {
             throw new UserInputError('error.seller-product-not-sold-by-shop');
         }
         const { property, listed, offSale } =
             this.channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
-        await this.channelAssignmentService.update<ProductStore | Listing>(
-            ctx,
-            entityType,
-            ids,
-            [channelId],
-            { [property]: input.enabledInChannel ? listed : offSale },
-        );
+        await this.channelAssignmentService.update<ProductStore | Listing>(ctx, entityType, ids, [targetId], {
+            [property]: input.enabledInChannel ? listed : offSale,
+        });
     }
 
     /**

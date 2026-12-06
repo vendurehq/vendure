@@ -2,7 +2,7 @@
 title: "OwnerAccessChecker"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
 
 Checks who may edit the base data of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, and which owner a new entity gets.
 
@@ -10,7 +10,8 @@ A user may edit an entity owned by the Store of the context, and a global admin,
 holds one of the given permissions through a global role assignment, may edit any entity. This
 holds in a global context too: a global entity, or one owned by another Store, needs a global
 admin there as well. A role assignment in the default Channel's Store, which a request to the
-default Channel checks its permissions in, does not make a global admin.
+default Channel checks its permissions in, does not make a global admin. A Seller context, also
+of a global admin, may edit and create only the entities of its Seller.
 
 A context with no active user is trusted server code, such as a job or a plugin, and is not
 checked: the API's permission guards check the users.

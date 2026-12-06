@@ -11,7 +11,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { isReadableOwned } from '../../../service/helpers/utils/owner-scope';
+import { getStoreIdOfRead, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
 import { EntityDuplicator } from '../entity-duplicator';
@@ -51,7 +51,7 @@ export const facetDuplicator = new EntityDuplicator({
     async duplicate({ ctx, id, args }) {
         const facet = await connection.getEntityOrThrow(ctx, Facet, id, {
             // TODO(v4-channels P11-2): the Channel rows are a filter kept next to the owner; it goes with Channel.
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         // Only a Facet the context may read can be copied. The copy belongs to the context.
         if (!isReadableOwned(ctx, facet)) {

@@ -38,7 +38,7 @@ import {
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
-import { getAdminReadChannelId } from '../helpers/utils/owner-scope';
+import { getAdminReadChannelId, getStoreIdOfRead, readsEveryOwner } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -109,14 +109,10 @@ export class ShippingMethodService {
         // Omitted, the read is an Admin API read, which in a global context is not limited to a
         // Channel. `true` is for pricing, which uses the methods of the context's Channel and the
         // Sellers' methods, which are assigned to no Channel and ship only their Seller's lines.
-        const channelId =
-            filterOnChannel === false
-                ? undefined
-                : filterOnChannel
-                  ? ctx.storeId
-                  : getAdminReadChannelId(ctx);
+        const unscoped = filterOnChannel === false || (filterOnChannel == null && readsEveryOwner(ctx));
+        const channelId = unscoped ? undefined : filterOnChannel ? ctx.storeId : getAdminReadChannelId(ctx);
 
-        if (channelId == null) {
+        if (unscoped) {
             shippingMethod = await this.connection.getRepository(ctx, ShippingMethod).findOne({
                 where: {
                     id: shippingMethodId,
@@ -324,7 +320,7 @@ export class ShippingMethodService {
                 ctx,
                 ShippingMethod,
                 shippingMethods.map(method => method.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -362,7 +358,7 @@ export class ShippingMethodService {
                 ctx,
                 ShippingMethod,
                 shippingMethods.map(method => method.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -408,10 +404,15 @@ export class ShippingMethodService {
     async getActiveShippingMethods(ctx: RequestContext, sellerIds: ID[] = []): Promise<ShippingMethod[]> {
         // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
         const relations = { channels: true, customFields: true };
-        const shippingMethods = await this.connection.findInChannel(ctx, ShippingMethod, ctx.storeId, {
-            where: { deletedAt: IsNull() },
-            relations,
-        });
+        const shippingMethods = await this.connection.findInChannel(
+            ctx,
+            ShippingMethod,
+            getStoreIdOfRead(ctx),
+            {
+                where: { deletedAt: IsNull() },
+                relations,
+            },
+        );
         const sellerMethods = sellerIds.length
             ? await this.connection.getRepository(ctx, ShippingMethod).find({
                   where: { ownerSellerId: In(sellerIds), deletedAt: IsNull() },

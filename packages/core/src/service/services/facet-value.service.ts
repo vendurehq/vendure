@@ -38,7 +38,12 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getDefaultCreateOwner, getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
+import {
+    getDefaultCreateOwner,
+    getReadableOwners,
+    getStoreIdOfRead,
+    isReadableOwned,
+} from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { ChannelService } from './channel.service';
@@ -96,7 +101,7 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -126,7 +131,7 @@ export class FacetValueService {
 
     findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
         // A Store sees the global FacetValues and its own, even on a global Product.
-        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, ctx.storeId, {
+        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, getStoreIdOfRead(ctx), {
             relations: ['facet'],
         });
         return facetValues.then(values =>
@@ -234,7 +239,7 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
                 entityAlias: 'facetValue',
             })
@@ -357,7 +362,7 @@ export class FacetValueService {
      * Store of the context. A global context reads every owner.
      */
     private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<FacetValue> {
-        const facetValue = await this.connection.findOneInChannel(ctx, FacetValue, id, ctx.storeId);
+        const facetValue = await this.connection.findOneInChannel(ctx, FacetValue, id, getStoreIdOfRead(ctx));
         if (!facetValue || !isReadableOwned(ctx, facetValue)) {
             throw new EntityNotFoundError('FacetValue', id);
         }

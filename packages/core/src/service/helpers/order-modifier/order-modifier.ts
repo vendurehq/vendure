@@ -99,6 +99,7 @@ import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
+import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
@@ -1574,7 +1575,7 @@ export class OrderModifier {
                       ctx,
                       ProductVariant,
                       productVariantId,
-                      ctx.storeId,
+                      getStoreIdOfRead(ctx),
                       options,
                   )
                 : await this.connection.getRepository(ctx, ProductVariant).findOne({
