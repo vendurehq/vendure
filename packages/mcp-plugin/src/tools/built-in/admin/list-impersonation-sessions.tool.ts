@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CustomerImpersonationSessionListOptions } from '@vendure/common/lib/generated-types';
 import { CustomerImpersonationService, Permission, RequestContext } from '@vendure/core';
 import { listOptions, McpTool, McpToolHandler, page, paginationFields } from '@vendure/mcp-sdk';
 import { z } from 'zod';
@@ -35,7 +36,10 @@ export class ListImpersonationSessionsTool implements McpToolHandler<ListImperso
     ) {}
 
     async execute(ctx: RequestContext, input: ListImpersonationSessionsInput) {
-        const result = await this.customerImpersonationService.findAll(ctx, listOptions(input));
+        const result = await this.customerImpersonationService.findAll(
+            ctx,
+            listOptions(input) as CustomerImpersonationSessionListOptions,
+        );
         return page(
             result.items.map(session => ({
                 id: session.id,
