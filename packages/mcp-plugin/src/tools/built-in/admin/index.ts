@@ -42,10 +42,12 @@ import { ListRolesTool } from './list-roles.tool';
 import { ListShippingMethodsTool } from './list-shipping-methods.tool';
 import { ListShippingOptionsTool } from './list-shipping-options.tool';
 import { ListStockLocationsTool } from './list-stock-locations.tool';
+import { ListStockReservationsTool } from './list-stock-reservations.tool';
 import { ListTaxCategoriesTool } from './list-tax-categories.tool';
 import { ListTaxRatesTool } from './list-tax-rates.tool';
 import { ListZonesTool } from './list-zones.tool';
 import { RefundOrderTool } from './refund-order.tool';
+import { ReleaseStockReservationTool } from './release-stock-reservation.tool';
 import { SetActiveChannelTool } from './set-active-channel.tool';
 import { SetSettingTool } from './set-setting.tool';
 import { UpdateChannelTool } from './update-channel.tool';
@@ -85,6 +87,8 @@ export const adminToolProviders = [
     UploadAssetTool,
     GetStockLevelsTool,
     AdjustStockTool,
+    ListStockReservationsTool,
+    ReleaseStockReservationTool,
     ListChannelsTool,
     SetActiveChannelTool,
     // Store setup
