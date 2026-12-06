@@ -10,7 +10,7 @@ import {
     UpdateApiKeyInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { Brackets, IsNull, UpdateResult } from 'typeorm';
+import { IsNull, UpdateResult } from 'typeorm';
 
 import { ApiType, RelationPaths, RequestContext } from '../../api';
 import {
@@ -28,7 +28,6 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { AuthenticationMethod, User } from '../../entity';
 import { ApiKeyTranslation } from '../../entity/api-key/api-key-translation.entity';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
-import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { EventBus } from '../../event-bus';
 import { ApiKeyEvent } from '../../event-bus/events/api-key-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
@@ -210,12 +209,16 @@ export class ApiKeyService {
      *
      * @throws {EntityNotFoundError} If the API-Key does not exist or the active user may not manage it
      */
-    private async getManageableApiKeyOrThrow(ctx: RequestContext, id: ID): Promise<ApiKey> {
+    private async getManageableApiKeyOrThrow(
+        ctx: RequestContext,
+        id: ID,
+        permission: Permission,
+    ): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
             includeSoftDeleted: false,
             relations: { user: true },
         });
-        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId))) {
+        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId, permission))) {
             throw new EntityNotFoundError('ApiKey', id);
         }
         return entity;
@@ -235,7 +238,7 @@ export class ApiKeyService {
         // Without this an Administrator holding only UpdateApiKey could rename a higher-privileged
         // key or strip its roles. The roleIds input is additionally checked pair by pair, which
         // stops them raising a key's power.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id);
+        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
 
         if (entity.user.identifier !== this.generateApiKeyUserIdentifier(entity.lookupId)) {
             this.assertNoRoleInputsForImpersonatedUser(input);
@@ -294,7 +297,7 @@ export class ApiKeyService {
      */
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         // Without this an Administrator holding only DeleteApiKey could delete a higher-privileged key.
-        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id);
+        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id, Permission.DeleteApiKey);
 
         const hasAuthMethod = await this.connection.getRepository(ctx, AuthenticationMethod).existsBy({
             user: { id: apiKey.userId },
@@ -337,7 +340,7 @@ export class ApiKeyService {
         // caller's. Without this check an Administrator holding only UpdateApiKey could rotate a
         // higher-privileged key and receive a working credential for it. Runs before any write, so
         // a refused rotation leaves the existing secret intact.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, id);
+        const entity = await this.getManageableApiKeyOrThrow(ctx, id, Permission.UpdateApiKey);
 
         // The API comes from the key, not from the caller who rotates it. Core exposes rotateApiKey on
         // the Admin API only, so taking it from the context would turn every rotated Shop API key into
@@ -384,7 +387,13 @@ export class ApiKeyService {
         // Hide a key the caller may not manage, so its metadata is not disclosed by id lookup to an
         // Administrator who could not grant the key's assignments. The same rule as the mutations,
         // so the read and write policies cannot drift apart (GHSA-37xp-mjp8-6f9x).
-        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId))) {
+        if (
+            !(await this.roleAssignmentService.activeUserCanManageUser(
+                ctx,
+                entity.userId,
+                Permission.ReadApiKey,
+            ))
+        ) {
             return null;
         }
         return this.translator.translate(entity, ctx);
@@ -407,24 +416,7 @@ export class ApiKeyService {
         // Restricted to the keys the caller may manage, in the query so that pagination and
         // totalItems stay correct (GHSA-37xp-mjp8-6f9x).
         await this.roleAssignmentService.restrictToManageableUsers(ctx, qb);
-        // A key which holds no assignments belongs to no Store, so only its owner, and an actor
-        // holding ReadApiKey globally, may see it (see RoleAssignmentService.activeUserCanManageUser)
-        if (!ctx.userHasPermissions([Permission.ReadApiKey], 'global')) {
-            qb.andWhere(
-                new Brackets(unassignedQb => {
-                    const alias = qb.alias;
-                    unassignedQb
-                        .where(`${alias}.ownerId = :activeUserId`, { activeUserId: ctx.activeUserId })
-                        .orWhere(
-                            `${alias}.userId IN ${qb
-                                .subQuery()
-                                .select('assigned.userId')
-                                .from(RoleAssignment, 'assigned')
-                                .getQuery()}`,
-                        );
-                }),
-            );
-        }
+        await this.roleAssignmentService.restrictUnassignedApiKeys(ctx, qb, Permission.ReadApiKey);
         const [keys, totalItems] = await qb.getManyAndCount();
         const items = keys.map(key => this.translator.translate(key, ctx));
         return { items, totalItems };

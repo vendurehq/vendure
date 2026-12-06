@@ -68,6 +68,11 @@ export {
     migratePromotionAndShippingOwners,
 } from './v4_0_promotion_shipping_owners';
 export {
+    NarrowApiKeyRoleAssignmentsResult,
+    NarrowedApiKey,
+    narrowApiKeyRoleAssignments,
+} from './v4_0_api_key_scope';
+export {
     DefaultChannelAssignments,
     RoleAssignmentMigrationOptions,
     migrateRoleAssignmentData,

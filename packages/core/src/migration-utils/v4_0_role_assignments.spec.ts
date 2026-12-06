@@ -541,6 +541,48 @@ describe('migrateRoleAssignmentData()', () => {
         );
     });
 
+    describe('API keys on startup when synchronize is enabled', () => {
+        async function seedApiKey(withChannelTable: boolean) {
+            await createSchema();
+            await seedData();
+            await queryRunner.query(`INSERT INTO "user" ("id", "identifier") VALUES (5, 'apikey-user-1')`);
+            await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (5, 3)`);
+            await queryRunner.query(
+                `CREATE TABLE "api_key" ("id" integer PRIMARY KEY AUTOINCREMENT, "userId" integer NOT NULL)`,
+            );
+            await queryRunner.query(`INSERT INTO "api_key" ("id", "userId") VALUES (1, 5)`);
+            if (withChannelTable) {
+                await queryRunner.query(
+                    `CREATE TABLE "api_key_channels_channel" ("apiKeyId" integer NOT NULL, "channelId" integer NOT NULL)`,
+                );
+                await queryRunner.query(`INSERT INTO "api_key_channels_channel" VALUES (1, 1)`);
+            }
+        }
+
+        async function keyAssignments() {
+            return (await getAssignments()).filter(a => a.userId === 5);
+        }
+
+        it('narrows a key to the Channels it belonged to', async () => {
+            await seedApiKey(true);
+
+            expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
+
+            // The role was assigned to Channel 2 and the key belonged to Channel 1 only
+            expect(await keyAssignments()).toEqual([]);
+        });
+
+        it('refuses to start when the key Channel table is gone', async () => {
+            await seedApiKey(false);
+
+            await expect(
+                ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true }),
+            ).rejects.toThrow(/api_key_channels_channel table does not exist/);
+            // Rolled back, so the next start tries again
+            expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
+        });
+    });
+
     it('runs both steps on startup when synchronize is enabled', async () => {
         await createSchema();
         await seedData();
