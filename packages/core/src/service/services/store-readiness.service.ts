@@ -280,7 +280,7 @@ export class StoreReadinessService {
     }
 
     private canRead(ctx: RequestContext, channel: Channel): Promise<boolean> {
-        return this.roleService.userHasPermissionOnChannel(ctx, channel.id, Permission.ReadSettings);
+        return this.roleService.userHasPermissionOn(ctx, { storeId: channel.id }, Permission.ReadSettings);
     }
 
     private async findRequestedChannels(ctx: RequestContext, channelIds: ID[]): Promise<Channel[]> {
