@@ -37,7 +37,7 @@
           "title": "Pricing",
           "slug": "pricing",
           "file": "docs/guides/core-concepts/pricing/index.mdx",
-          "lastModified": "2026-12-05T10:32:37+01:00"
+          "lastModified": "2026-12-06T11:50:36+01:00"
         },
         {
           "title": "Products",
@@ -307,19 +307,19 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-06T11:31:04+01:00"
+              "lastModified": "2026-12-06T11:50:36+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-06T11:09:48+01:00"
+              "lastModified": "2026-12-06T11:50:36+01:00"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-05T08:20:57+01:00"
+              "lastModified": "2026-12-06T11:50:36+01:00"
             },
             {
               "title": "Role Assignments",
