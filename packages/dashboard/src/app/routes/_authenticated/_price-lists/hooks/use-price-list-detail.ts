@@ -4,7 +4,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 
 import {
@@ -101,22 +101,23 @@ export function usePriceListDetail(id: string) {
         () => Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort(),
         [currencyMarkets],
     );
-    const rules = priceListFieldRules({
-        ownerKind: owner?.kind,
-        isBase: !!detail.entity?.isBase,
-        code: detail.entity?.code,
-    });
+    const ownerKind = owner?.kind;
+    const isBase = !!detail.entity?.isBase;
+    const code = detail.entity?.code;
+    const rules = useMemo(() => priceListFieldRules({ ownerKind, isBase, code }), [ownerKind, isBase, code]);
 
     // A new list's Markets belong to its owner, so another owner clears them
     const ownerKey = `${owner?.kind}:${owner?.storeId ?? ''}:${owner?.sellerId ?? ''}`;
+    const previousOwnerKey = useRef(ownerKey);
     useEffect(() => {
-        if (isNew) {
+        if (isNew && previousOwnerKey.current !== ownerKey) {
             form.setValue('marketIds', []);
         }
+        previousOwnerKey.current = ownerKey;
     }, [isNew, ownerKey, form]);
 
     // ...and a new list gets the values the server requires for its owner
-    const watched = form.watch([
+    const [watchedCurrency, pricesIncludeTax, percentageAdjustment, targets] = form.watch([
         'currencyCode' as any,
         'pricesIncludeTax',
         'percentageAdjustment',
@@ -126,7 +127,6 @@ export function usePriceListDetail(id: string) {
         if (!isNew) {
             return;
         }
-        const [watchedCurrency, pricesIncludeTax, percentageAdjustment, targets] = watched;
         const patch = newListFormPatch(
             { currencyCode: watchedCurrency, pricesIncludeTax, percentageAdjustment, targets },
             rules,
@@ -135,7 +135,7 @@ export function usePriceListDetail(id: string) {
         for (const [field, value] of Object.entries(patch)) {
             form.setValue(field as any, value as any, { shouldDirty: true });
         }
-    });
+    }, [isNew, watchedCurrency, pricesIncludeTax, percentageAdjustment, targets, rules, currencies, form]);
 
     const hasEditPermission = isNew
         ? hasPermissions(['CreatePriceList', 'CreateCatalog'])
