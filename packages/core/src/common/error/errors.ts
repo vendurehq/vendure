@@ -58,6 +58,21 @@ export type NotPurchasableReason = `${AdminNotPurchasableReason}`;
 
 /**
  * @description
+ * Whether a ProductVariant, or one offer of it, can be bought and, if not, why. The `detail` says
+ * more about a `NOT_VISIBLE_TO_BUYER` reason: the {@link BuyerVisibilityStrategy} gives it, and only
+ * when an explicit buyer is checked outside the Shop API.
+ *
+ * @docsCategory errors
+ * @since 4.0.0
+ */
+export interface PurchasableStatus {
+    isPurchasable: boolean;
+    reason?: NotPurchasableReason;
+    detail?: string;
+}
+
+/**
+ * @description
  * This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
  * when it has no price in the Channel (`PRICE_MISSING`), or when the {@link ProductVariantBuyerPriceStrategy}
  * gives no price for the buyer of an OrderLine (`NO_BUYER_PRICE`), see

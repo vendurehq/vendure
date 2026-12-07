@@ -13,7 +13,10 @@ import { StockMovement } from '../../../entity/stock-movement/stock-movement.ent
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
 import { BasePrice } from '../../../service/helpers/price-list/base-price.service';
-import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
+import {
+    ApiPurchasableStatus,
+    toApiPurchasableStatus,
+} from '../../../service/helpers/utils/not-purchasable-reason';
 import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -83,12 +86,9 @@ export class ProductVariantEntityResolver {
     async purchasable(
         @Ctx() ctx: RequestContext,
         @Parent() productVariant: ProductVariant,
-    ): Promise<{ isPurchasable: boolean; reason: string | null }> {
-        const { isPurchasable, reason } = await this.productVariantService.getPurchasableStatus(
-            ctx,
-            productVariant,
-        );
-        return { isPurchasable, reason: reason ? toApiNotPurchasableReason(ctx, reason) : null };
+    ): Promise<ApiPurchasableStatus> {
+        const status = await this.productVariantService.getPurchasableStatus(ctx, productVariant);
+        return toApiPurchasableStatus(ctx, status);
     }
 
     @ResolveField()

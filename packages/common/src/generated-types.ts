@@ -5033,6 +5033,8 @@ export enum NotPurchasableReason {
   NOT_IN_SALES_CHANNEL = 'NOT_IN_SALES_CHANNEL',
   /** The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel */
   NOT_LISTED = 'NOT_LISTED',
+  /** A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0 */
+  NOT_VISIBLE_TO_BUYER = 'NOT_VISIBLE_TO_BUYER',
   /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
   NO_BUYER_PRICE = 'NO_BUYER_PRICE',
   /** The ProductVariant tracks its inventory and has no saleable stock */
@@ -6957,6 +6959,11 @@ export type ProvinceTranslationInput = {
 /** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */
 export type PurchasableStatus = {
   __typename?: 'PurchasableStatus';
+  /**
+   * More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
+   * and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
+   */
+  detail?: Maybe<Scalars['String']['output']>;
   isPurchasable: Scalars['Boolean']['output'];
   /** The reason the ProductVariant cannot be bought, or null when it can */
   reason?: Maybe<NotPurchasableReason>;

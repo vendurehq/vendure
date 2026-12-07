@@ -27,6 +27,7 @@ import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
+import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
@@ -1023,6 +1024,17 @@ export interface CatalogOptions {
      * @default defaultBuyerTargetStrategies
      */
     buyerTargetStrategies?: BuyerTargetStrategy[];
+    /**
+     * @description
+     * The strategies that decide which ProductVariants each buyer may see, for example the buyer
+     * catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+     * Market and SalesChannel allow. With several, a variant is visible only when every strategy
+     * allows it. A plugin pushes its own onto this array. See {@link BuyerVisibilityStrategy}.
+     *
+     * @since 4.0.0
+     * @default []
+     */
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
     /**
      * @description
      * Defines the strategy used for calculating the price of ProductVariants based

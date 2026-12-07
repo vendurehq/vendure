@@ -56,6 +56,7 @@ import { AssetService } from './services/asset.service';
 import { AuthService } from './services/auth.service';
 import { BuyerIdentityService } from './services/buyer-identity.service';
 import { BuyerTargetService } from './services/buyer-target.service';
+import { BuyerVisibilityService } from './services/buyer-visibility.service';
 import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
@@ -136,6 +137,7 @@ const services = [
     ShippingMethodService,
     BuyerIdentityService,
     BuyerTargetService,
+    BuyerVisibilityService,
     SlugService,
     StockLevelService,
     StockLocationService,
