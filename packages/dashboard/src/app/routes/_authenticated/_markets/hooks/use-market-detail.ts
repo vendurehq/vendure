@@ -1,0 +1,122 @@
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { api } from '@/vdb/graphql/api.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { z } from '@/vdb/lib/zod.js';
+import { useLingui } from '@lingui/react/macro';
+import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+
+import { withDefaultLanguage } from '../../../../common/language-codes.js';
+import {
+    addMarketExclusionsDocument,
+    createMarketDocument,
+    marketDetailDocument,
+    removeMarketExclusionsDocument,
+    updateMarketDocument,
+} from '../markets.graphql.js';
+
+export const MARKET_DETAIL_PAGE_ID = 'market-detail';
+
+/**
+ * The form, the mutations and the permission checks of the Market detail page. A new Market is
+ * created in the Store given by `storeId`, or in the active Store.
+ */
+export function useMarketDetail(id: string, storeId: string | undefined) {
+    const navigate = useNavigate();
+    const { t } = useLingui();
+    const { refresh } = useScope();
+    const { hasPermissions } = usePermissions();
+    const creatingNewEntity = id === NEW_ENTITY_PATH;
+    const required = { message: t`This field is required` };
+
+    const detail = useDetailPage({
+        pageId: MARKET_DETAIL_PAGE_ID,
+        queryDocument: marketDetailDocument,
+        createDocument: createMarketDocument,
+        updateDocument: updateMarketDocument,
+        setValuesForUpdate: entity => ({
+            id: entity.id,
+            code: entity.code,
+            currencyCode: entity.currencyCode,
+            defaultLanguageCode: entity.defaultLanguageCode,
+            availableLanguageCodes: entity.availableLanguageCodes,
+            pricesIncludeTax: entity.pricesIncludeTax,
+            taxCountryCode: entity.taxCountryCode,
+            defaultTaxZoneId: entity.defaultTaxZone?.id,
+            defaultShippingZoneId: entity.defaultShippingZone?.id,
+            countryIds: entity.countries.map(country => country.id),
+            stockLocationIds: entity.stockLocations.map(location => location.id),
+            customFields: entity.customFields,
+        }),
+        // A non-nullable enum would otherwise preselect the first currency there is
+        setValuesForCreate: () => ({ currencyCode: null as any }),
+        transformCreateInput: input => ({
+            ...input,
+            storeId,
+            taxCountryCode: input.taxCountryCode || null,
+            defaultTaxZoneId: input.defaultTaxZoneId || undefined,
+            defaultShippingZoneId: input.defaultShippingZoneId || undefined,
+            availableLanguageCodes: withDefaultLanguage(
+                input.availableLanguageCodes,
+                input.defaultLanguageCode,
+            ),
+        }),
+        transformUpdateInput: (input): typeof input => ({
+            ...input,
+            // An empty string clears the tax country, which null would leave as it is
+            ...(input.taxCountryCode === null ? { taxCountryCode: '' } : {}),
+            // Only changed fields are sent, so an unchanged default language is not in the input
+            availableLanguageCodes: withDefaultLanguage(
+                input.availableLanguageCodes,
+                input.defaultLanguageCode ?? detail.form.getValues('defaultLanguageCode'),
+            ),
+        }),
+        extendSchema: schema =>
+            schema.extend({
+                code: z.string().min(1, required),
+                ...(creatingNewEntity
+                    ? {
+                          currencyCode: z
+                              .string()
+                              .nullish()
+                              .refine(value => !!value, required),
+                      }
+                    : {}),
+            }),
+        params: { id },
+        onSuccess: async data => {
+            toast.success(
+                creatingNewEntity ? t`Successfully created market` : t`Successfully updated market`,
+            );
+            // The Market picker lists the active Store's Markets
+            refresh();
+            detail.resetForm();
+            if (creatingNewEntity) {
+                await navigate({ to: '/markets/$id', params: { id: data.id } });
+            }
+        },
+        onError: err => {
+            toast.error(creatingNewEntity ? t`Failed to create market` : t`Failed to update market`, {
+                description: err instanceof Error ? err.message : undefined,
+            });
+        },
+    });
+
+    const marketId = detail.entity?.id;
+    return {
+        ...detail,
+        creatingNewEntity,
+        canUpdate: hasPermissions(['UpdateSettings', 'UpdateMarket']),
+        exclusions: {
+            productIds: detail.entity?.excludedProductIds ?? [],
+            variantIds: detail.entity?.excludedVariantIds ?? [],
+            add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
+                api.mutate(addMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+            remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
+                api.mutate(removeMarketExclusionsDocument, { input: { marketId: marketId!, ...input } }),
+            onChanged: () => void detail.refreshEntity(),
+        },
+    };
+}
