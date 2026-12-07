@@ -190,6 +190,7 @@ import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { BuyerIdentityService } from './buyer-identity.service';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
@@ -327,6 +328,7 @@ export class OrderService implements OnApplicationBootstrap {
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
         private buyerIdentityService: BuyerIdentityService,
+        private buyerVisibilityService: BuyerVisibilityService,
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
     ) {}
@@ -1002,6 +1004,12 @@ export class OrderService implements OnApplicationBootstrap {
                 { relations, where: { deletedAt: IsNull() } },
             );
             const sellerVariantIds = variantIdsOf(linesToCheck.filter(line => line.sellerId != null));
+            // The buyer's visibility keys are resolved again, not taken from the cache, and every
+            // line's variant is checked in one query for each strategy
+            await this.buyerVisibilityService.isVisible(orderCtx, variantIdsOf(linesToCheck), {
+                buyer,
+                fresh: true,
+            });
             const sellerVariants = sellerVariantIds.length
                 ? await this.connection.getRepository(orderCtx, ProductVariant).find({
                       where: { id: In(sellerVariantIds), deletedAt: IsNull() },
@@ -1019,6 +1027,7 @@ export class OrderService implements OnApplicationBootstrap {
                           sellerId,
                           // The line's own stock reservation does not make it out of stock
                           orderId: order.id,
+                          fresh: true,
                       })
                     : { reason: 'NOT_LISTED' as const };
                 reasons.set(line, status.reason ?? null);
@@ -1479,7 +1488,10 @@ export class OrderService implements OnApplicationBootstrap {
         if (!variant) {
             return true;
         }
-        const status = await this.productVariantService.getPurchasableStatus(ctx, variant, { sellerId });
+        const status = await this.productVariantService.getPurchasableStatus(ctx, variant, {
+            sellerId,
+            fresh: true,
+        });
         return status.reason === 'NOT_LISTED';
     }
 

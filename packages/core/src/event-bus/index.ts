@@ -11,6 +11,7 @@ export * from './events/api-key-event';
 export * from './events/asset-event';
 export * from './events/attempted-login-event';
 export * from './events/bootstrapped-event';
+export * from './events/buyer-visibility-change-event';
 export * from './events/change-channel-event';
 export * from './events/channel-event';
 export * from './events/collection-event';
