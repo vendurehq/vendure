@@ -1,0 +1,27 @@
+---
+title: "MapToSearchResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy-utils.ts" sourceLine="38" packageName="@vendure/core" />
+
+Maps a row of the [SqlSearchStrategy](/reference/typescript-api/default-search-plugin/sql-search-strategy#sqlsearchstrategy) statement to a SearchResult. A row without a
+price has a `null` price: the variant has no price in the Market, or the context has no Market.
+An Asset which the context does not see, such as one owned by another Store, is left out.
+
+```ts title="Signature"
+function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolean): SearchResult
+```
+Parameters
+
+### ctx
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`} />
+
+### raw
+
+<MemberInfo kind="parameter" type={`any`} />
+
+### grouped
+
+<MemberInfo kind="parameter" type={`boolean`} />
+

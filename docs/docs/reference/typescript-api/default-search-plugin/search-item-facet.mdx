@@ -1,0 +1,48 @@
+---
+title: "SearchItemFacet"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/entities/search-item-facet.entity.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+A FacetValue of an indexed ProductVariant or of its Product, one row per (variant, FacetValue).
+The search filters and counts FacetValues through this table.
+
+```ts title="Signature"
+class SearchItemFacet {
+    constructor(input?: Partial<SearchItemFacet>)
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productVariantId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    facetValueId: ID;
+    @EntityId({ storeUuidAsVarchar: true })
+    facetId: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### facetValueId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### facetId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+
+
+</div>

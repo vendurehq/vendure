@@ -1,0 +1,61 @@
+---
+title: "SearchSqlDialect"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+
+The SQL which differs between the databases that a [SqlSearchStrategy](/reference/typescript-api/default-search-plugin/sql-search-strategy#sqlsearchstrategy) supports.
+
+```ts title="Signature"
+interface SearchSqlDialect {
+    term(
+        term: string,
+        col: (name: string) => string,
+        param: (value: unknown) => string,
+    ): {
+        condition: string;
+        score: string;
+    };
+    idArray(expression: string): string;
+    boolOr(expression: string): string;
+    jsonPairs(id: string, count: string): string;
+    nameOrder(expression: string): string;
+    ownerCondition?(col: (name: string) => string, param: (value: unknown) => string, storeId: ID): string;
+}
+```
+
+<div className="members-wrapper">
+
+### term
+
+<MemberInfo kind="method" type={`(term: string, col: (name: string) => string, param: (value: unknown) => string) => {         condition: string;         score: string;     }`}   />
+
+
+### idArray
+
+<MemberInfo kind="method" type={`(expression: string) => string`}   />
+
+
+### boolOr
+
+<MemberInfo kind="method" type={`(expression: string) => string`}   />
+
+
+### jsonPairs
+
+<MemberInfo kind="method" type={`(id: string, count: string) => string`}   />
+
+
+### nameOrder
+
+<MemberInfo kind="method" type={`(expression: string) => string`}   />
+
+
+### ownerCondition
+
+<MemberInfo kind="method" type={`(col: (name: string) => string, param: (value: unknown) => string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => string`}   />
+
+
+
+
+</div>
