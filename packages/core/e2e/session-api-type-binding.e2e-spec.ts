@@ -13,7 +13,7 @@ import {
     NativeAuthenticationStrategy,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -85,17 +85,6 @@ function postJson(url: string, headers: Record<string, string>, query: string) {
         body: JSON.stringify({ query }),
     }).then(res => res.json() as Promise<{ data?: any; errors?: any[] }>);
 }
-
-const CREATE_CHANNEL = gql`
-    mutation CreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
-                code
-            }
-        }
-    }
-`;
 
 const SHOP_AUTHENTICATE = gql`
     mutation ShopAuthenticate($input: AuthenticationInput!) {
@@ -584,18 +573,16 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             ).then(res => res.json())) as { apiKey: string };
             adminClient.setAuthToken('');
             await adminClient.asSuperAdmin();
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code: 'shop-key-channel',
-                    token: 'shop-key-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const store = await createStore(adminClient, {
+                code: 'shop-key-channel',
+                token: 'shop-key-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            expect(createChannel.code).toBe('shop-key-channel');
+            expect(store.token).toBe('shop-key-channel-token');
 
             for (const channelToken of [E2E_DEFAULT_CHANNEL_TOKEN, 'shop-key-channel-token']) {
                 const result = await postJson(

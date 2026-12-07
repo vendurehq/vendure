@@ -24,6 +24,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -49,7 +50,6 @@ import { ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     authenticateDocument,
-    createChannelDocument,
     createCustomerDocument,
     createRoleDocument,
     deleteCustomerDocument,
@@ -441,16 +441,14 @@ describe('AuthenticationStrategy', () => {
         let storeBId: string;
 
         async function createTestChannel(token: string) {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: token,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code: token,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             const channel = await server.app.get(ChannelService).getChannelFromToken(token);
             return String(channel.id);
@@ -844,16 +842,14 @@ describe('AuthenticationStrategy', () => {
 
             beforeAll(async () => {
                 for (const token of [SECOND_CHANNEL_TOKEN, THIRD_CHANNEL_TOKEN]) {
-                    await adminClient.query(createChannelDocument, {
-                        input: {
-                            code: token,
-                            token,
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: true,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
+                    await createStore(adminClient, {
+                        code: token,
+                        token,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
                     });
                 }
             });
