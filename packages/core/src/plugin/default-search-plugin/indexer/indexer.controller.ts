@@ -24,14 +24,15 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Market } from '../../../entity/market/market.entity';
-import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { withoutPureSellerChannels } from '../../../service/helpers/store-mirror/seller-channel-record';
 import { isVisibleInStore } from '../../../service/helpers/utils/owner-scope';
 import { ChannelService } from '../../../service/services/channel.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -467,9 +468,10 @@ export class IndexerController {
         ctx: RequestContext,
         options?: FindManyOptions<Channel>,
     ): Promise<Channel[]> {
-        return await this.connection
-            .getRepository(ctx, Channel)
-            .find({ ...options, relationLoadStrategy: 'query' });
+        const repository = this.connection.getRepository(ctx, Channel);
+        const channels = await repository.find({ ...options, relationLoadStrategy: 'query' });
+        // A pure Seller's Channel has no Store to index
+        return withoutPureSellerChannels(repository.manager, channels);
     }
 
     private async getSearchIndexQueryBuilder(

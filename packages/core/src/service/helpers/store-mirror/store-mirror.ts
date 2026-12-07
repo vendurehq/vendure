@@ -22,6 +22,7 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from './base-price-lists';
+import { withoutPureSellerChannels } from './seller-channel-record';
 import { markMirrorRows } from './store-mirror-guard';
 
 /**
@@ -632,7 +633,7 @@ export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
 async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel[]> {
     // Only the columns the mirror reads are selected, so that a column added by a later
     // migration (such as a custom field) can't break the query on an older schema.
-    return manager.getRepository(Channel).find({
+    const channels = await manager.getRepository(Channel).find({
         where: ids ? { id: In(ids) } : {},
         select: {
             id: true,
@@ -652,6 +653,8 @@ async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel
         relations: { defaultTaxZone: true, defaultShippingZone: true },
         order: { id: 'ASC' },
     });
+    // A Channel which the v3 data migration made a pure Seller has no Store to mirror into
+    return withoutPureSellerChannels(manager, channels);
 }
 
 type MirrorRow = Record<string, unknown> & { id: ID; code: string };
