@@ -1,13 +1,9 @@
-import {
-    hasAllowedPermissionInStore,
-    PermissionScopeKind,
-    PermissionScopesByName,
-} from '@/vdb/utils/permissions-in-store.js';
-import { useCallback, useMemo } from 'react';
+import { hasAllowedPermissionInStore } from '@/vdb/utils/permissions-in-store.js';
+import { useCallback } from 'react';
 
 import { useAuth } from './use-auth.js';
 import { useChannel } from './use-channel.js';
-import { useServerConfig } from './use-server-config.js';
+import { usePermissionScopesByName } from './use-permission-scopes-by-name.js';
 
 /**
  * @description
@@ -35,12 +31,7 @@ import { useServerConfig } from './use-server-config.js';
 export function usePermissions() {
     const { scopes } = useAuth();
     const { activeChannel } = useChannel();
-    const serverPermissions = useServerConfig()?.permissions;
-    const scopesByName: PermissionScopesByName = useMemo(
-        () =>
-            new Map((serverPermissions ?? []).map(p => [p.name, p.scopes as readonly PermissionScopeKind[]])),
-        [serverPermissions],
-    );
+    const scopesByName = usePermissionScopesByName();
 
     const hasPermissions = useCallback(
         (permissions: string[]) => {

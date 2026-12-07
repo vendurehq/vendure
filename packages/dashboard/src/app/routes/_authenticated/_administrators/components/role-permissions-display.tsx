@@ -26,6 +26,11 @@ const rolesByIdDocument = graphql(`
 
 interface RolePermissionsDisplayProps {
     value: string[];
+    /**
+     * Whether a permission grants anything where these Roles are shown, e.g. not a global-only
+     * permission in a Store. A permission it rejects is shown as not granted. Defaults to all.
+     */
+    appliesTo?: (permission: string) => boolean;
 }
 
 const CRUD_ORDER = ['Create', 'Read', 'Update', 'Delete'];
@@ -39,7 +44,7 @@ const CRUD_ORDER = ['Create', 'Read', 'Update', 'Delete'];
  * to are determined per-user by RoleAssignments, so the caller passes the Roles granted
  * on one Channel and this is their union on that Channel.
  */
-export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsDisplayProps>) {
+export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RolePermissionsDisplayProps>) {
     const { t } = useLingui();
     const { getTranslatedText } = useDynamicTranslations();
     const groupedPermissions = useGroupedPermissions();
@@ -60,7 +65,9 @@ export function RolePermissionsDisplay({ value = [] }: Readonly<RolePermissionsD
     const roles = data?.roles.items ?? [];
 
     const grantingRoles = (permissionName: string) =>
-        roles.filter(role => role.permissions.includes(permissionName as any));
+        appliesTo && !appliesTo(permissionName)
+            ? []
+            : roles.filter(role => role.permissions.includes(permissionName as any));
 
     if (!roles.length) return null;
 

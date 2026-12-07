@@ -122,6 +122,10 @@ msgstr "Tashqi autentifikatsiya strategiyasi: {strategy}"
 msgid "Select a reason..."
 msgstr "Sababni tanlang..."
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Sellers..."
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
 msgstr "Sarlavha 5"
@@ -241,7 +245,6 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {{1} ta ombor joylashuvini o'chirib bo'lmadi: {messages}} other {{2} ta ombor joylashuvini o'chirib bo'lmadi: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr ""
 
@@ -287,6 +290,7 @@ msgstr "Buyurtma elementlari"
 msgid "File Size"
 msgstr "Fayl hajmi"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -341,6 +345,11 @@ msgstr "Buyurtmani simulyatsiya qilib, ushbu yetkazib berish usuli mosligini va 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Stock Locations"
 msgstr "Zaxira joylashuvlari"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -578,10 +587,8 @@ msgstr "Afzal ko'rgan ekran tili va lokal sozlamalarni tanlang"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} ta optsiya guruhi kanaldan olib tashlandi"
 
-#. placeholder {0}: entry.scope.storeId
-#. placeholder {0}: owner.storeId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.storeId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Store {0}"
 msgstr ""
 
@@ -604,6 +611,12 @@ msgstr "Soliq stavkasi"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr "{fulfilled, plural, one {{0}} other {{1}}}"
+
+#. placeholder {0}: roleLabel(groupToRemove)
+#. placeholder {1}: groupToRemove.assignments.length
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} from {1} scopes?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -659,9 +672,8 @@ msgstr "Zaxira darajalarini yuklab bo'lmadi"
 msgid "City"
 msgstr "Shahar"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "All Stores"
 msgstr ""
 
@@ -680,7 +692,6 @@ msgstr "Administratorlar"
 msgid "Go to next page"
 msgstr "Keyingi sahifaga o'tish"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
 msgstr ""
@@ -726,6 +737,10 @@ msgstr "Bajarilgan elementlar"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Buyurtma yangilandi"
+
+#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+msgid "Effective permissions at"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
@@ -887,8 +902,8 @@ msgstr "Sinovni ishga tushirish"
 #~ msgstr "Soliq stavkasi: {taxRate}%"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{totalCount} channels"
-msgstr ""
+#~ msgid "{totalCount} channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
@@ -1411,6 +1426,7 @@ msgstr "Elektron pochta manzilingizni kiriting, parolingizni tiklash uchun sizga
 msgid "Appearance"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -1444,6 +1460,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Eni"
+
+#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+msgid "Only roles you can grant are shown."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund required"
@@ -1620,8 +1640,8 @@ msgid "No items selected"
 msgstr "Hech qanday element tanlanmagan"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "1 channel"
-msgstr ""
+#~ msgid "1 channel"
+#~ msgstr ""
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -2060,11 +2080,9 @@ msgstr ""
 msgid "Loading addresses..."
 msgstr "Manzillar yuklanmoqda..."
 
-#. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} on {1}"
-msgstr ""
+#~ msgid "Remove {0} on {1}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Select a target collection to move {0} to."
@@ -2115,7 +2133,7 @@ msgid "Insert {row} by {col} table"
 msgstr "{row} x {col} jadval qo'shish"
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -2151,6 +2169,11 @@ msgstr "{row} x {col} jadval qo'shish"
 msgid "Cancel"
 msgstr "Bekor qilish"
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove from all scopes"
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -2165,11 +2188,9 @@ msgstr "Mahsulot varianti muvaffaqiyatli yaratildi"
 msgid "Refund from this method"
 msgstr "Ushbu usuldan pul qaytarish"
 
-#. placeholder {0}: roleLabel(roleToRemove.role)
-#. placeholder {1}: roleToRemove.channels.length
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} from {1} channels?"
-msgstr ""
+#~ msgid "Remove {0} from {1} channels?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -2459,6 +2480,7 @@ msgstr "Boshlanadi"
 msgid "Duplicate"
 msgstr "Nusxalash"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -2638,7 +2660,6 @@ msgstr "Tilni tanlang"
 msgid "Log out"
 msgstr "Chiqish"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
@@ -3129,8 +3150,8 @@ msgstr "{1} dan {0} sahifa"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove from all channels"
-msgstr ""
+#~ msgid "Remove from all channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Rate"
@@ -3280,7 +3301,6 @@ msgstr "Mavjudini biriktirish"
 msgid "Generate variants"
 msgstr "Variantlarni yaratish"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
 msgstr ""
@@ -3299,11 +3319,11 @@ msgstr "Bular <0>{customerGroupName}</0> guruhidagi mijozlar."
 msgid "Manage global views"
 msgstr "Global koʻrinishlarni boshqarish"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Default channel"
 msgstr "Standart kanal"
 
@@ -3319,10 +3339,8 @@ msgstr "Faset qiymatini yaratib boʻlmadi"
 msgid "="
 msgstr "="
 
-#. placeholder {0}: entry.scope.sellerId
-#. placeholder {0}: owner.sellerId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.sellerId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Seller {0}"
 msgstr ""
 
@@ -3605,6 +3623,10 @@ msgstr "Yaratilmoqda..."
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Ushbu global koʻrinishni oʻchirasizmi? Bu amalni bekor qilib boʻlmaydi va barcha foydalanuvchilarga taʼsir qiladi."
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Remove {label}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
@@ -3949,8 +3971,8 @@ msgid "Modify"
 msgstr "Oʻzgartirish"
 
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-msgid "Effective permissions on"
-msgstr ""
+#~ msgid "Effective permissions on"
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "No global languages configured"
@@ -4248,8 +4270,8 @@ msgid "Failed to update profile picture"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-msgid "Only roles you hold are shown."
-msgstr ""
+#~ msgid "Only roles you hold are shown."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
@@ -4303,6 +4325,10 @@ msgstr "Eslatma"
 msgid "Bold"
 msgstr "Qalin"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The SuperAdmin role can only be assigned for all Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
@@ -4319,6 +4345,10 @@ msgstr ""
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
 msgstr "Zaxirada {saleable} ta"
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Seller {id}"
+msgstr ""
 
 #. placeholder {0}: Math.min(remaining, CHILDREN_PAGE_SIZE)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -4453,7 +4483,7 @@ msgstr "So'nggi mijozlar vidjeti"
 msgid "Latest Orders Widget"
 msgstr "So'nggi buyurtmalar vidjeti"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr ""
 
@@ -4499,8 +4529,6 @@ msgstr "Tekshiruvchilar topilmadi"
 msgid "Settle payment"
 msgstr "To'lovni yakunlash"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
@@ -4509,6 +4537,10 @@ msgstr "To'lovni yakunlash"
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Kanallar"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{shownCount} of {totalCount} scopes"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Shipping refunded"
@@ -4536,13 +4568,17 @@ msgid "Select item"
 msgstr "Elementni tanlash"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{shownCount} of {totalCount} channels"
-msgstr ""
+#~ msgid "{shownCount} of {totalCount} channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "New product"
 msgstr "Yangi mahsulot"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "The list could not be loaded"
+msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
@@ -4564,7 +4600,7 @@ msgstr "Elementlar qaytarildi"
 msgid "Add action"
 msgstr "Amal qoʻshish"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr ""
 
@@ -4784,6 +4820,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "Hisob-kitob manzili yo'q"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "An API key cannot hold the SuperAdmin role"
+msgstr ""
+
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
@@ -4862,6 +4902,10 @@ msgstr "Mahsulot nomi"
 msgid "Hidden — you do not have permission to view this value"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Scopes"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
 msgstr "Bajarish holati yangilandi"
@@ -4890,6 +4934,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
 msgstr "API kaliti almashtirildi"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -5948,6 +5996,11 @@ msgstr "Ko'chirish"
 msgid "Edit or delete existing tags"
 msgstr "Mavjud teglarni tahrirlash yoki o'chirish"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Bu yetkazib berish usulining muvofiqlik shartlari joriy buyurtma va manzil uchun bajarilmagan."
@@ -6204,6 +6257,10 @@ msgstr ""
 msgid "Enabled"
 msgstr "Yoqilgan"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The role belongs to another Store or Seller"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Items per page"
 msgstr "Sahifaga elementlar"
@@ -6227,6 +6284,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnId}"
 msgstr "{columnId} bo'yicha filtrlash"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Every Store and every Seller, including those created later."
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "ID"
@@ -6644,7 +6705,7 @@ msgstr "To'plamlarni qidirish..."
 msgid "Add option group to product"
 msgstr "Mahsulotga optsiya guruhi qo'shish"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr ""
 
@@ -6657,7 +6718,7 @@ msgstr "{0} oldindan ko'rinishi"
 msgid "Successfully updated seller"
 msgstr "Sotuvchi muvaffaqiyatli yangilandi"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
@@ -7130,6 +7191,11 @@ msgstr "Resurslarni tanlash"
 msgid "Email update verified"
 msgstr "Elektron pochta yangilanishi tasdiqlandi"
 
+#. placeholder {0}: roleLabel(group)
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} at {label}"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "oralig'ida"
@@ -7235,6 +7301,14 @@ msgstr "Boshqa sana oralig'ini tanlab ko'ring."
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "Hudud muvaffaqiyatli yaratildi"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{totalCount} scopes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Store {id}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Value"
@@ -7385,7 +7459,7 @@ msgstr "Pul qaytarish ID"
 msgid "Order custom fields updated"
 msgstr "Buyurtmaning maxsus maydonlari yangilandi"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr ""
 
@@ -7716,6 +7790,7 @@ msgstr "Faol"
 msgid "Tax base"
 msgstr "Soliq asosi"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -7763,6 +7838,10 @@ msgstr "To'lov hisoblashildi"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Stores..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "Mavjud shartlar"
@@ -7803,17 +7882,9 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "Buyurtmaga to'lov qo'shish"
 
-#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
-#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/relation-selector.tsx
-#: src/lib/components/shared/country-selector.tsx
-#: src/lib/components/shared/customer-group-selector.tsx
-#: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/facet-value-selector.tsx
-#~ msgid "Loading..."
-#~ msgstr "Yuklanmoqda..."
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Loading..."
+msgstr "Yuklanmoqda..."
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
@@ -7883,6 +7954,10 @@ msgstr "Mijozni guruhga qo'shish amalga oshmadi"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "You do not hold every permission of the role here"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Manage variants"
@@ -7932,7 +8007,6 @@ msgstr "Optsiya"
 msgid "Order process"
 msgstr "Buyurtma jarayoni"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr ""

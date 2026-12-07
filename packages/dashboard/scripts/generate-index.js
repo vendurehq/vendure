@@ -14,6 +14,8 @@ const EXCLUDED_PATHS = [
     'hooks/use-admin-custom-fields.ts',
     'framework/form-engine/relation-id-value.ts',
     'framework/page/strip-unchanged-translations.ts',
+    // TODO(v4-channels P10-5): replaced by the Store Admin API's documents
+    'graphql/scope-operations.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');
