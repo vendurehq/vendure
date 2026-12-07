@@ -11,6 +11,8 @@ Vendure v4 changes the database schema. A generated migration handles the new ta
 
 Before you start, complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3): your project must be on v4 packages and compile.
 
+For what each v3 Channel becomes, and the order of the Channel upgrade from the preview to the storefront, see [Channels](/developer-guide/migrating-from-v3/channels).
+
 <Callout type="danger">
 Back up your production data before you migrate. After you go live on v4, restoring this backup is the only way back to v3, and it loses everything written on v4 since.
 </Callout>
@@ -270,7 +272,7 @@ The conversion:
 - converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
 - for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
 
-`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from. If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
+`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
 
 ```ts
 await migrateChannelsFromV3(queryRunner, {
@@ -400,5 +402,6 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 
 ## Next steps
 
+- Update your plugin code and storefront for the Channel redesign: see [Channels](/developer-guide/migrating-from-v3/channels).
 - Update your storefront: see [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration).
 - For the full upgrade order, go back to [Migrating from v3](/developer-guide/migrating-from-v3).

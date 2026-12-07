@@ -1,0 +1,158 @@
+---
+title: "PreviewChannelsMigration"
+generated: true
+---
+## previewChannelsMigration
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="652" packageName="@vendure/core" since="4.0.0" />
+
+Predicts, without writing anything, what [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) will write: the Stores,
+Markets, SalesChannels and CustomerPools, the role assignments and the Orders of each Store. It
+reads the v3 tables only, so it is safe to run against production, before the v4 migration.
+`vendure migrate channels` prints it.
+
+Pass the options you will migrate with. The pools are predicted from `poolForChannel`.
+
+```ts title="Signature"
+function previewChannelsMigration(queryRunner: QueryRunner, options: Pick<
+        ChannelsMigrationOptions,
+        'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels'
+    > = {}): Promise<ChannelsMigrationPreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`Pick<         <a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationoptions'>ChannelsMigrationOptions</a>,         'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels'     >`} />
+
+## previewChannelsMigrationOfDatabase
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="353" packageName="@vendure/core" since="4.0.0" />
+
+Opens the database of the config and runs [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration) on it: what the
+v4.0 data migration of Channels will write, predicted from the v3 tables. It only reads, so it
+is safe to run against production. `vendure migrate channels` calls it.
+
+```ts title="Signature"
+function previewChannelsMigrationOfDatabase(userConfig: Partial<VendureConfig>, options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels'> = {}): Promise<ChannelsMigrationPreview>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`Pick<<a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationoptions'>ChannelsMigrationOptions</a>, 'defaultChannelAssignments' | 'sellerChannels'>`} />
+
+## ChannelsMigrationCounts
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="225" packageName="@vendure/core" since="4.0.0" />
+
+The counts which [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration) predicts and [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3)checks after migrating.
+
+```ts title="Signature"
+interface ChannelsMigrationCounts {
+    stores: number;
+    markets: number;
+    salesChannels: number;
+    ordersByStore: Record<string, number>;
+    sellerListings: number | null;
+}
+```
+
+<div className="members-wrapper">
+
+### stores
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### markets
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### salesChannels
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### ordersByStore
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### sellerListings
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+
+
+</div>
+## ChannelsMigrationPreview
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="250" packageName="@vendure/core" since="4.0.0" />
+
+The result of [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration).
+
+```ts title="Signature"
+interface ChannelsMigrationPreview {
+    before: {
+        channels: number;
+        orders: number;
+        customers: number;
+        productAssignments: number | null;
+        variantAssignments: number | null;
+        collectionAssignments: number | null;
+        prices: number | null;
+    };
+    after: ChannelsMigrationCounts;
+    channels: Array<{ code: string; currencies: string[]; pool: string }>;
+    sellerChannels: SellerChannelClassification[];
+    pools: string[];
+    roleAssignments: number | null;
+}
+```
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`{         channels: number;         orders: number;         customers: number;         productAssignments: number | null;         variantAssignments: number | null;         collectionAssignments: number | null;         prices: number | null;     }`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-channels-migration#channelsmigrationcounts'>ChannelsMigrationCounts</a>`}   />
+
+
+### channels
+
+<MemberInfo kind="property" type={`Array<{ code: string; currencies: string[]; pool: string }>`}   />
+
+
+### sellerChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelclassification'>SellerChannelClassification</a>[]`}   />
+
+
+### pools
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### roleAssignments
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+
+
+</div>
