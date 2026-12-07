@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import { VendureStartupError } from '../../common/error/vendure-startup-error';
 import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-strategy';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
+import { Channel } from '../../entity/channel/channel.entity';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -90,9 +93,23 @@ function strategy(code: string, entity: any, getVisibility: BuyerVisibilityStrat
     } satisfies BuyerVisibilityStrategy;
 }
 
-function setUp(strategies: BuyerVisibilityStrategy[]) {
+function setUp(
+    strategies: BuyerVisibilityStrategy[],
+    entities: Map<any, string[]> = new Map([
+        [CatalogMembership, ['key', 'variantId']],
+        [RegionMembership, ['key', 'variantId']],
+    ]),
+) {
     const cache = new FakeCache();
     const { connection, queries } = fakeConnection();
+    // The entity metadata of the DataSource: each registered entity and its properties
+    (connection as any).rawConnection = {
+        hasMetadata: (entity: any) => entities.has(entity),
+        getMetadata: (entity: any) => ({
+            findColumnWithPropertyName: (name: string) => entities.get(entity)?.includes(name),
+        }),
+    };
+    const transactionSubscriber = { awaitRelease: vi.fn(async (queryRunner: unknown) => queryRunner) };
     const eventBus = { publish: vi.fn(async () => undefined), ofType: vi.fn() };
     const configService = {
         catalogOptions: { buyerVisibilityStrategies: strategies },
@@ -104,9 +121,10 @@ function setUp(strategies: BuyerVisibilityStrategy[]) {
         cache as any,
         new RequestContextCacheService(),
         eventBus as any,
-        { awaitRelease: vi.fn() } as any,
+        transactionSubscriber as any,
+        {} as any,
     );
-    return { service, cache, queries, eventBus };
+    return { service, cache, queries, eventBus, transactionSubscriber };
 }
 
 const catalogs = () =>
@@ -191,6 +209,22 @@ describe('BuyerVisibilityService', () => {
         expect(queries.map(q => q.variantIds)).toEqual([['1', '2', '3'], ['1', '2', '3'], ['4'], ['4']]);
     });
 
+    it('batches the checks of one tick into one query for each strategy', async () => {
+        const { service, queries } = setUp([catalogs(), regions()]);
+        const ctx = RequestContext.empty();
+        await service.getVisibility(ctx, { buyer: buyer(1) });
+        const results = await Promise.all([
+            service.isVisible(ctx, [1], { buyer: buyer(1) }),
+            service.isVisible(ctx, [2], { buyer: buyer(1) }),
+            service.isVisible(ctx, [3], { buyer: buyer(1) }),
+        ]);
+        expect(results).toEqual([[1], [], [3]]);
+        expect(queries.map(q => q.variantIds)).toEqual([
+            ['1', '2', '3'],
+            ['1', '2', '3'],
+        ]);
+    });
+
     it('caches the keys across requests, and fresh asks the strategy again', async () => {
         const strategyA = catalogs();
         const { service, cache } = setUp([strategyA]);
@@ -266,5 +300,82 @@ describe('BuyerVisibilityService', () => {
                 sets: [{ strategyCode: 'catalogs', keys: [], versions: [] }],
             }),
         ).toBe('(1 = 0)');
+    });
+
+    describe('a context of each kind', () => {
+        const contextOf = (apiType: 'shop' | 'admin', token?: string) =>
+            new RequestContext({
+                apiType,
+                channel: new Channel(),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+                session: token ? ({ token } as any) : undefined,
+            });
+
+        it('caches a buyer without a Customer for each Shop API session', async () => {
+            const { service, cache } = setUp([catalogs()]);
+            await service.getVisibility(contextOf('shop', 'token-a'), { buyer: buyer() });
+            expect(cache.set).toHaveBeenCalledWith(
+                expect.stringContaining(':session:'),
+                expect.anything(),
+                expect.anything(),
+            );
+        });
+
+        it('does not share the cache of a buyer without a Customer outside the Shop API', async () => {
+            // An Admin draft order for a guest is not the Administrator's session buyer
+            const strategyA = catalogs();
+            const { service, cache } = setUp([strategyA]);
+            await service.getVisibility(contextOf('admin', 'admin-token'), { buyer: buyer() });
+            await service.getVisibility(contextOf('admin', 'admin-token'), { buyer: buyer() });
+            expect(cache.set).not.toHaveBeenCalled();
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(2);
+        });
+
+        it('clears the cache again once the transaction is released', async () => {
+            const { service, cache, transactionSubscriber } = setUp([catalogs()]);
+            const queryRunner = { isTransactionActive: true };
+            const ctx = RequestContext.empty();
+            (ctx as any)[TRANSACTION_MANAGER_KEY] = { queryRunner };
+            await service.invalidate(ctx, { storeId: 2 });
+            expect(transactionSubscriber.awaitRelease).toHaveBeenCalledWith(queryRunner);
+            await vi.waitFor(() => expect(cache.invalidateTags).toHaveBeenCalledTimes(2));
+            expect(cache.invalidateTags).toHaveBeenNthCalledWith(2, ['buyer-visibility:store:2']);
+        });
+
+        it('clears the cache once outside a transaction', async () => {
+            const { service, cache, transactionSubscriber } = setUp([catalogs()]);
+            await service.invalidate(RequestContext.empty(), { storeId: 2 });
+            expect(transactionSubscriber.awaitRelease).not.toHaveBeenCalled();
+            expect(cache.invalidateTags).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('startup validation and aliases', () => {
+        it('accepts membership tables that are registered entities with both properties', () => {
+            expect(() => setUp([catalogs(), regions()]).service.onApplicationBootstrap()).not.toThrow();
+        });
+
+        it('refuses an unregistered membership entity', () => {
+            const { service } = setUp([catalogs()], new Map());
+            expect(() => service.onApplicationBootstrap()).toThrow(VendureStartupError);
+            expect(() => service.onApplicationBootstrap()).toThrow(/CatalogMembership is not registered/);
+        });
+
+        it('refuses a membership column that the entity does not have', () => {
+            const { service } = setUp([catalogs()], new Map([[CatalogMembership, ['key']]]));
+            expect(() => service.onApplicationBootstrap()).toThrow(/has no column "variantId"/);
+        });
+
+        it('refuses an alias which is not a plain identifier', () => {
+            const { service } = setUp([catalogs()]);
+            const qb: any = { setParameter: vi.fn() };
+            expect(() => service.getVariantCondition(qb, 'variant; DROP', { unrestricted: true })).toThrow(
+                /Invalid query alias/,
+            );
+            expect(() => service.getProductCondition(qb, 'product.id', { unrestricted: true })).toThrow(
+                /Invalid query alias/,
+            );
+        });
     });
 });

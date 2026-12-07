@@ -15,6 +15,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { VendureEntity } from '../../entity/base/base.entity';
 import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
@@ -26,6 +27,7 @@ import { ProductPriceApplicator } from '../../service/helpers/product-price-appl
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
+import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 
 import { RequestContext } from './request-context';
 
@@ -45,6 +47,7 @@ export class CustomFieldRelationResolverService {
         private translator: TranslatorService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private channelAssignmentService: ChannelAssignmentService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     /**
@@ -61,13 +64,14 @@ export class CustomFieldRelationResolverService {
         ctx: RequestContext,
         fieldDef: RelationCustomFieldConfig,
         value: VendureEntity | VendureEntity[],
+        ownerEntityName?: string,
     ): Promise<VendureEntity | VendureEntity[] | null> {
         if (!isScopedRelationTarget(getRelationTargetScope(this.connection.rawConnection, fieldDef.entity))) {
             return value;
         }
         const loader = this.requestCache.get(
             ctx,
-            `CustomFieldRelationVisibility:${fieldDef.entity.name}`,
+            `CustomFieldRelationVisibility:${fieldDef.entity.name}:${String(appliesBuyerVisibility(ownerEntityName))}`,
             () =>
                 new DataLoader<string, boolean>(async ids => {
                     const qb = this.connection
@@ -75,7 +79,7 @@ export class CustomFieldRelationResolverService {
                         .createQueryBuilder('relation')
                         .select('relation.id')
                         .where('relation.id IN (:...ids)', { ids });
-                    await this.applyTargetScope(ctx, qb, fieldDef);
+                    await this.applyTargetScope(ctx, qb, fieldDef, ownerEntityName);
                     const visible = new Set((await qb.getMany()).map(e => String(e.id)));
                     return ids.map(id => visible.has(id));
                 }),
@@ -204,7 +208,7 @@ export class CustomFieldRelationResolverService {
                 .getRepository(ctx, fieldDef.entity)
                 .createQueryBuilder('relation')
                 .where('relation.id IN (:...allRelationIds)', { allRelationIds });
-            await this.applyTargetScope(ctx, relationQb, fieldDef);
+            await this.applyTargetScope(ctx, relationQb, fieldDef, entityName);
 
             FindOptionsUtils.joinEagerRelations(
                 relationQb,
@@ -240,6 +244,7 @@ export class CustomFieldRelationResolverService {
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         fieldDef: RelationCustomFieldConfig,
+        ownerEntityName?: string,
     ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
@@ -251,6 +256,15 @@ export class CustomFieldRelationResolverService {
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
             await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            // Nor a Product or ProductVariant which the active buyer may not see, except on an Order
+            // record, which keeps showing its variants
+            if (appliesBuyerVisibility(ownerEntityName)) {
+                if (fieldDef.entity === ProductVariant) {
+                    await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
+                } else if (fieldDef.entity === Product) {
+                    await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
+                }
+            }
         } else if (scope.channelAware) {
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {
@@ -330,4 +344,23 @@ export class CustomFieldRelationResolverService {
                 }),
         );
     }
+}
+
+/**
+ * The entities of an Order, whose relation custom fields keep showing their Products and variants
+ * whatever the buyer may see now, as order lines and order history do.
+ */
+const ORDER_RECORD_ENTITIES = new Set([
+    'Order',
+    'OrderLine',
+    'OrderModification',
+    'ShippingLine',
+    'Surcharge',
+    'Payment',
+    'Refund',
+    'Fulfillment',
+]);
+
+function appliesBuyerVisibility(ownerEntityName: string | undefined): boolean {
+    return ownerEntityName == null || !ORDER_RECORD_ENTITIES.has(ownerEntityName);
 }
