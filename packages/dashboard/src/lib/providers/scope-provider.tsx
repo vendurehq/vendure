@@ -9,6 +9,7 @@ import {
     scopeStoresDocument,
 } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { SCOPE_LIST_PAGE_SIZE, ScopeListState, usePagedList } from '@/vdb/hooks/use-paged-list.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import {
     chooseDefaultScope,
@@ -24,7 +25,7 @@ import {
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
@@ -57,28 +58,6 @@ export type ScopeMarket = ResultOf<typeof scopeMarketFragment>;
 export type ScopeSeller = ResultOf<typeof scopeSellerFragment>;
 
 type ActiveScopeResult = ResultOf<typeof activeScopeDocument>['activeScope'];
-
-/**
- * @description
- * A paged list of the Stores or Sellers the administrator can switch to, which loads one page at
- * a time and can be searched.
- *
- * @docsCategory hooks
- * @docsPage useScope
- * @since 4.0.0
- */
-export interface ScopeListState<T> {
-    /** The items of the pages loaded so far. */
-    items: T[];
-    totalItems: number;
-    hasNextPage: boolean;
-    fetchNextPage: () => void;
-    isLoading: boolean;
-    isFetchingNextPage: boolean;
-    /** Filters the list by the Store code or Seller name. */
-    searchTerm: string;
-    setSearchTerm: (term: string) => void;
-}
 
 /**
  * @description
@@ -138,45 +117,7 @@ const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = [
     CHANNEL_ADAPTER_STORES_QUERY_KEY,
 ];
 
-const PAGE_SIZE = 25;
-
-type Page<T> = { items: T[]; totalItems: number };
-
-function usePagedList<T>(
-    queryKey: readonly unknown[],
-    fetchPage: (skip: number, searchTerm: string) => Promise<Page<T>>,
-    enabled: boolean,
-): ScopeListState<T> {
-    const [searchTerm, setSearchTerm] = React.useState('');
-    const query = useInfiniteQuery({
-        queryKey: [...queryKey, searchTerm],
-        queryFn: ({ pageParam }) => fetchPage(pageParam, searchTerm),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, pages) => {
-            const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
-            return loaded < lastPage.totalItems && lastPage.items.length ? loaded : undefined;
-        },
-        enabled,
-        retry: false,
-    });
-    const items = React.useMemo(() => query.data?.pages.flatMap(page => page.items) ?? [], [query.data]);
-    const { fetchNextPage, hasNextPage, isPending, isFetchingNextPage } = query;
-    const totalItems = query.data?.pages[0]?.totalItems ?? 0;
-    const loadNextPage = React.useCallback(() => void fetchNextPage(), [fetchNextPage]);
-    return React.useMemo(
-        () => ({
-            items,
-            totalItems,
-            hasNextPage,
-            fetchNextPage: loadNextPage,
-            isLoading: enabled && isPending,
-            isFetchingNextPage,
-            searchTerm,
-            setSearchTerm,
-        }),
-        [items, totalItems, hasNextPage, loadNextPage, enabled, isPending, isFetchingNextPage, searchTerm],
-    );
-}
+const PAGE_SIZE = SCOPE_LIST_PAGE_SIZE;
 
 /**
  * @description

@@ -162,7 +162,7 @@ msgstr "Czy na pewno chcesz usunąć {0} {entityName}?"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Globalny próg braku w magazynie"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "Zarządzaj językami"
@@ -233,9 +233,9 @@ msgid "Conditions"
 msgstr "Warunki"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "current channel"
-msgid "Current"
-msgstr "Bieżący"
+#~ msgctxt "current channel"
+#~ msgid "Current"
+#~ msgstr "Bieżący"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
@@ -310,6 +310,7 @@ msgstr "Rozmiar pliku"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "Sprzedawcy"
 
@@ -330,6 +331,11 @@ msgstr "Przejdź do panelu"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {Pomyślnie anulowano {fulfilled} zadanie} few {Pomyślnie anulowano {fulfilled} zadania} many {Pomyślnie anulowano {fulfilled} zadań} other {Pomyślnie anulowano {fulfilled} zadania}}"
+
+#. placeholder {0}: formatLanguageName(contentLanguage)
+#: src/lib/components/layout/content-language-menu.tsx
+msgid "Content: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Seller"
@@ -697,6 +703,8 @@ msgstr "Miasto"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -783,7 +791,7 @@ msgid "Search payment methods..."
 msgstr "Szukaj metod płatności..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1181,8 +1189,8 @@ msgid "Same as in <0/>"
 msgstr ""
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Content:"
-msgstr "Zawartość:"
+#~ msgid "Content:"
+#~ msgstr "Zawartość:"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Key"
@@ -3367,10 +3375,10 @@ msgid "Manage global views"
 msgstr "Zarządzaj widokami globalnymi"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "Domyślny kanał"
 
@@ -3566,6 +3574,11 @@ msgstr "Wybierz rolę"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "Anulowano zamówienie"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgctxt "current scope"
+msgid "Current"
+msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
 msgid "Available in {channelName}"
@@ -4495,6 +4508,11 @@ msgstr "Nazwa wyświetlana może pominąć rozszerzenie albo zachować {sourceEx
 msgid "Select a country"
 msgstr "Wybierz kraj"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Nie udało się zaktualizować metody wysyłki"
@@ -4605,7 +4623,6 @@ msgstr "Rozlicz płatność"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Kanały"
 
@@ -4902,6 +4919,10 @@ msgstr "{0, plural, one {Nie udało się przypisać {entityIdsLength} {entityTyp
 msgid "No billing address"
 msgstr "Brak adresu rozliczeniowego"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5017,6 +5038,7 @@ msgid "API key rotated successfully"
 msgstr "Rotacja API key zakończona pomyślnie"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5756,7 +5778,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Płatność nie powiodła się"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "Dodaj kanał"
 
@@ -5917,6 +5939,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "Kursywa"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6089,8 +6115,8 @@ msgid "Query extension mismatch: "
 msgstr "Niezgodność rozszerzenia zapytania: "
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6353,8 +6379,8 @@ msgid "State / Province"
 msgstr "Stan / Województwo"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7399,7 +7425,7 @@ msgstr "Źródło"
 msgid "No actions available"
 msgstr "Brak dostępnych akcji"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr "Dostosuj kolory kanałów"
@@ -7903,10 +7929,9 @@ msgstr "Nie udało się utworzyć wariantu produktu"
 msgid "Search..."
 msgstr "Szukaj..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "Język: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "Język: {0}"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
@@ -7933,9 +7958,9 @@ msgid "Added coupon codes"
 msgstr "Dodano kody kuponów"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "Aktywny"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "Aktywny"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -7945,6 +7970,7 @@ msgstr "Podstawa opodatkowania"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "Załaduj więcej"
 

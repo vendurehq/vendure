@@ -1,7 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
+import { LoginPage } from '../../page-objects/login-page.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Dashboard shell sidebar', () => {
     test('shows the platform sidebar-toggle shortcut', async ({ page }) => {
@@ -71,43 +74,197 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(page).toHaveURL(/\/profile$/);
     });
 
-    test('keeps the active Store across a reload and sends it in the Store header', async ({
-        page,
-        browser,
-    }) => {
+    test('keeps the active Store across a reload and sends it in the Store header', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
         try {
-            const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
-            await page.goto('/');
-            // The default scope is the first Store
-            await expect
-                .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
-                .toContain('"kind":"STORE"');
+            await withOwnSession(browser, async page => {
+                const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
+                await page.goto('/');
+                // The default scope is the first Store
+                await expect
+                    .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
+                    .toContain('"kind":"STORE"');
 
-            // Saved as a switch saves it: for the headers, and in the user settings, which win
-            await page.evaluate(
-                ({ key, settingsKey, id }) => {
-                    const scope = { kind: 'STORE', storeId: id };
-                    localStorage.setItem(key, JSON.stringify(scope));
-                    const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
-                    localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
-                },
-                { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
-            );
-            const storeRequest = page.waitForRequest(
-                request =>
-                    request.url().includes('admin-api') && request.headers()['vendure-store'] === storeId,
-            );
-            await page.reload();
-            const request = await storeRequest;
-            expect(request.headers()['vendure-token']).toBeUndefined();
-            await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
-            // The scope is still covered, so it is kept rather than replaced by the first Store
-            await page.waitForLoadState('networkidle');
-            const stored = await page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE);
-            expect(JSON.parse(stored ?? '{}')).toEqual({ kind: 'STORE', storeId });
+                // Saved as a switch saves it: for the headers, and in the user settings, which win
+                await page.evaluate(
+                    ({ key, settingsKey, id }) => {
+                        const scope = { kind: 'STORE', storeId: id };
+                        localStorage.setItem(key, JSON.stringify(scope));
+                        const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+                        localStorage.setItem(
+                            settingsKey,
+                            JSON.stringify({ ...settings, activeScope: scope }),
+                        );
+                    },
+                    { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
+                );
+                const storeRequest = page.waitForRequest(
+                    request =>
+                        request.url().includes('admin-api') && request.headers()['vendure-store'] === storeId,
+                );
+                await page.reload();
+                const request = await storeRequest;
+                expect(request.headers()['vendure-token']).toBeUndefined();
+                await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+                // The scope is still covered, so it is kept rather than replaced by the first Store
+                await page.waitForLoadState('networkidle');
+                const stored = await page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE);
+                expect(JSON.parse(stored ?? '{}')).toEqual({ kind: 'STORE', storeId });
+            });
         } finally {
             await fixtures.cleanUp();
+        }
+    });
+});
+
+// The scope switcher, the Market picker and the content language menu (phase 10, P10-1)
+test.describe('Scope switcher', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const alphaCode = `e2e-a3-alpha-${suffix}`;
+    const betaCode = `e2e-a3-beta-${suffix}`;
+    const sellerName = `E2E A3 Seller ${suffix}`;
+    const storeAdminName = `a3-store-admin-${suffix}`;
+    const sellerAdminName = `a3-seller-admin-${suffix}`;
+    let fixtures: ScopeFixtures;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        const alphaId = await fixtures.createStore(alphaCode);
+        const betaId = await fixtures.createStore(betaCode);
+        await fixtures.gql(`mutation ($input: CreateMarketInput!) { createMarket(input: $input) { id } }`, {
+            input: {
+                storeId: betaId,
+                code: `ch-${suffix}`,
+                currencyCode: 'CHF',
+                defaultLanguageCode: 'en',
+                pricesIncludeTax: true,
+            },
+        });
+        const sellerId = await fixtures.createSeller(sellerName);
+        const storeRole = await fixtures.createRole({
+            code: `a3-store-${suffix}`,
+            description: 'A3 Store role',
+            permissions: ['ReadCatalog'],
+        });
+        const sellerRole = await fixtures.createRole(
+            { code: `a3-seller-${suffix}`, description: 'A3 Seller role', permissions: ['ReadCatalog'] },
+            { sellerId },
+        );
+        await fixtures.createAdministrator(storeAdminName, [
+            { roleId: storeRole, scope: { kind: 'STORE', storeId: alphaId } },
+        ]);
+        await fixtures.createAdministrator(sellerAdminName, [
+            { roleId: sellerRole, scope: { kind: 'SELLER', sellerId } },
+        ]);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    const switcher = (page: Page) => page.getByTestId('scope-switcher');
+    const search = (page: Page) => page.getByRole('textbox', { name: 'Search Stores and Sellers' });
+
+    async function openSwitcher(page: Page) {
+        await switcher(page).getByRole('button').first().click();
+        await expect(search(page)).toBeVisible();
+        // Wait for the opening animation, so that screenshots show the menu fully opaque
+        await expect(page.getByRole('menu')).toHaveCSS('opacity', '1');
+    }
+
+    async function switchTo(page: Page, label: string) {
+        await openSwitcher(page);
+        await search(page).fill(label);
+        await page.getByRole('menuitem', { name: label }).click();
+        await expect(switcher(page)).toContainText(label);
+    }
+
+    test('offers All Stores, the Stores and the Sellers to a global admin, and searches them', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await page.goto('/products');
+            await openSwitcher(page);
+            await expect(page.getByRole('menuitem', { name: 'All Stores' })).toBeVisible();
+            await saveScreenshot(page, 'a3-switcher-open');
+
+            await search(page).fill(suffix);
+            await expect(page.getByRole('menuitem', { name: alphaCode })).toBeVisible();
+            await expect(page.getByRole('menuitem', { name: betaCode })).toBeVisible();
+            await expect(page.getByRole('menuitem', { name: sellerName })).toBeVisible();
+
+            await search(page).fill(alphaCode);
+            await expect(page.getByRole('menuitem', { name: alphaCode })).toBeVisible();
+            await expect(page.getByRole('menuitem', { name: betaCode })).toHaveCount(0);
+            await expect(page.getByRole('menuitem', { name: sellerName })).toHaveCount(0);
+            await saveScreenshot(page, 'a3-switcher-search');
+            await page.keyboard.press('Escape');
+        });
+    });
+
+    test('switches the product list to another Store, and shows the Market picker for two Markets only', async ({
+        browser,
+    }) => {
+        await withOwnSession(browser, async page => {
+            await page.goto('/products');
+            const rows = page.locator('tbody tr');
+            await expect(rows.first()).toBeVisible();
+            const firstProduct = (await rows.first().locator('td').nth(2).innerText()).trim();
+            expect(firstProduct).not.toBe('');
+
+            await switchTo(page, betaCode);
+            // The new Store sells none of the default Store's products
+            await expect(page.getByText(firstProduct, { exact: true })).toHaveCount(0);
+            const marketPicker = page.getByTestId('market-picker');
+            await expect(marketPicker).toBeVisible();
+            await marketPicker.click();
+            await expect(page.getByRole('option', { name: new RegExp(`ch-${suffix}`) })).toBeVisible();
+            await saveScreenshot(page, 'a3-market-picker');
+            await page.keyboard.press('Escape');
+
+            await switchTo(page, alphaCode);
+            await expect(marketPicker).toHaveCount(0);
+
+            await openSwitcher(page);
+            await page.getByRole('menuitem', { name: 'All Stores' }).click();
+            await expect(switcher(page)).toContainText('All Stores');
+            await expect(page.getByRole('menu')).toHaveCount(0);
+            await expect(rows.first().locator('td').nth(2)).not.toHaveText('');
+            await saveScreenshot(page, 'a3-all-stores-active');
+        });
+    });
+
+    async function loginAs(browser: Browser, name: string) {
+        const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+        const page = await context.newPage();
+        const loginPage = new LoginPage(page);
+        await loginPage.goto();
+        await loginPage.login(`${name}@test.com`, 'test-password');
+        await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+        await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+        return { context, page };
+    }
+
+    test('shows no switcher to the admin of one Store', async ({ browser }) => {
+        const { context, page } = await loginAs(browser, storeAdminName);
+        try {
+            await expect(page.getByTestId('content-language-menu')).toBeVisible();
+            await expect(switcher(page)).toHaveCount(0);
+            await saveScreenshot(page, 'a3-single-scope-hidden');
+        } finally {
+            await context.close();
+        }
+    });
+
+    test('shows no switcher to the admin of one Seller', async ({ browser }) => {
+        const { context, page } = await loginAs(browser, sellerAdminName);
+        try {
+            await expect(page.getByTestId('content-language-menu')).toBeVisible();
+            await expect(switcher(page)).toHaveCount(0);
+        } finally {
+            await context.close();
         }
     });
 });

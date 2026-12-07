@@ -91,3 +91,20 @@ export const scopeSellersDocument = graphql(
     `,
     [scopeSellerFragment],
 );
+
+export const storeMarketsDocument = graphql(
+    `
+        query StoreMarkets($id: ID!) {
+            store(id: $id) {
+                id
+                markets(options: { take: 100, sort: { code: ASC } }) {
+                    items {
+                        ...ScopeMarket
+                    }
+                    totalItems
+                }
+            }
+        }
+    `,
+    [scopeMarketFragment],
+);
