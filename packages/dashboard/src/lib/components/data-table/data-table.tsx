@@ -635,7 +635,11 @@ export function DataTable<TData>({
     // toolbar row with the view tabs. The molecule draws the applied-filter
     // chips below either.
     const toolsInHeader = title != null;
-    const hasToolbarContent = !toolsInHeader && (hasSearchOrFilter || showViewsControls || hasHeaderControls);
+    // Without a title the view tabs start the toolbar row and the tools end it.
+    // While rows are selected the bulk bar takes the tabs' place; the tools
+    // (search included) stay, so a user can search for more rows to select.
+    const hasToolbarViews = !toolsInHeader && showViewsControls;
+    const hasToolbarTools = !toolsInHeader && (hasSearchOrFilter || hasHeaderControls);
 
     const renderFacetedEditor = (
         key: string,
@@ -759,25 +763,13 @@ export function DataTable<TData>({
         );
     };
 
-    const renderToolbar = (table: TableType<TData>) => {
-        return (
-            <div className="flex flex-col gap-2 w-full">
-                {/* One band: view tabs anchor the left, search/filter/settings group
-                    on the right — mirroring the tabs-left, tools-right layout of
-                    index tables elsewhere, and avoiding a dead middle. */}
-                {!toolsInHeader && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        {/* As tall as the view tabs, also before the saved views load
-                            and when the server has none, so the toolbar keeps its height. */}
-                        <div className={cn('min-w-0 flex-1', showViewsControls && 'min-h-9')}>
-                            {showViewsControls && <DataTableViewsTabs />}
-                        </div>
-                        {renderTools(table)}
-                    </div>
-                )}
-            </div>
-        );
-    };
+    // As tall as the view tabs, also before the saved views load and when the
+    // server has none, so the toolbar keeps its height.
+    const renderViews = () => (
+        <div className="min-h-9 min-w-0 flex-1">
+            <DataTableViewsTabs />
+        </div>
+    );
 
     const emptyState = hasActiveFilters ? (
         <EmptyState
@@ -872,7 +864,8 @@ export function DataTable<TData>({
                                 </div>
                             ) : undefined
                         }
-                        toolbar={hasToolbarContent ? renderToolbar : undefined}
+                        toolbar={hasToolbarViews ? renderViews : undefined}
+                        toolbarEnd={hasToolbarTools ? renderTools : undefined}
                         filters={{
                             value: columnFilters,
                             onValueChange: setColumnFilters,
