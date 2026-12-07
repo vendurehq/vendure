@@ -70,9 +70,13 @@ function getKitHeaderRow(group: OrderLineGroup, lines: OrderLine[]): OrderTableR
 
 /**
  * The product cell of a kit header row and of a line of a kit. Returns `undefined` for a line
- * which is not part of a kit, so that the caller renders it as usual.
+ * which is not part of a kit, so that the caller renders it as usual. Set `showSku` for a table
+ * which has no SKU column.
  */
-export function renderKitProductCell(row: OrderTableRowData, link: boolean): ReactNode | undefined {
+export function renderKitProductCell(
+    row: OrderTableRowData,
+    { link, showSku }: { link: boolean; showSku: boolean },
+): ReactNode | undefined {
     const { kitGroup, isKitLine, productVariant } = row;
     if (kitGroup) {
         return (
@@ -89,7 +93,7 @@ export function renderKitProductCell(row: OrderTableRowData, link: boolean): Rea
                 <Badge variant="outline">
                     <Trans>Kit</Trans>
                 </Badge>
-                <span className="text-muted-foreground text-xs">{kitGroup.sku}</span>
+                {showSku && <span className="text-muted-foreground text-xs">{kitGroup.sku}</span>}
             </div>
         );
     }

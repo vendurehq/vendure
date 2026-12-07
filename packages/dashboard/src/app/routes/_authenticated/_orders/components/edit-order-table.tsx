@@ -205,7 +205,7 @@ export function EditOrderTable({
                 header: t`Product`,
                 accessorKey: 'productVariant.name',
                 cell: ({ row }) => {
-                    const kitCell = renderKitProductCell(row.original, false);
+                    const kitCell = renderKitProductCell(row.original, { link: false, showSku: false });
                     if (kitCell) {
                         return kitCell;
                     }

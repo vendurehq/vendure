@@ -51,7 +51,7 @@ function createCustomizeColumns(currencyCode: string) {
         productVariant: {
             header: () => <Trans>Product</Trans>,
             cell: ({ row }: { row: any }) => {
-                const kitCell = renderKitProductCell(row.original, true);
+                const kitCell = renderKitProductCell(row.original, { link: true, showSku: true });
                 if (kitCell) {
                     return kitCell;
                 }
