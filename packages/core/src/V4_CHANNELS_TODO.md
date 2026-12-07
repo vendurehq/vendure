@@ -40,4 +40,6 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P6-6:** each Store keeps one active order per customer, and its lines are re-checked on change.
 - **P7-1:** the SQL search index is normalised and keyed by Store, with prices keyed by Market.
 - **P7-2:** the search indexer is reworked for global data and Market prices.
+- **P8-1:** buyer visibility applies to every Shop API read of products and variants.
+- **P8-2:** buyer visibility applies to the search index and its counts.
 - **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.

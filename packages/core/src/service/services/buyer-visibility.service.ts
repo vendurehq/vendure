@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { createHash } from 'crypto';
+import DataLoader from 'dataloader';
 import ms, { StringValue } from 'ms';
 import { QueryRunner, SelectQueryBuilder } from 'typeorm';
 
@@ -19,11 +20,14 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+
+import { BuyerIdentityService } from './buyer-identity.service';
 
 /**
  * @description
@@ -122,6 +126,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         private requestCache: RequestContextCacheService,
         private eventBus: EventBus,
         private transactionSubscriber: TransactionSubscriber,
+        private buyerIdentityService: BuyerIdentityService,
     ) {}
 
     onModuleInit() {
@@ -206,6 +211,88 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             await this.writeCache(identity, visibility);
             return visibility;
         });
+    }
+
+    /**
+     * @description
+     * What the active buyer may see, for the Shop API catalog reads: the visibility of the Buyer of
+     * the active User (`BuyerIdentityService.forActiveUser()`) in the Shop API, and unrestricted
+     * elsewhere. Admin reads, and reads of the lines of an Order, never apply buyer visibility.
+     */
+    getActiveBuyerVisibility(ctx: RequestContext): Promise<BuyerVisibility> {
+        if (ctx.apiType !== 'shop' || !this.hasStrategies()) {
+            return Promise.resolve(UNRESTRICTED);
+        }
+        return this.getVisibility(ctx, { buyer: this.buyerIdentityService.forActiveUser(ctx) });
+    }
+
+    /**
+     * @description
+     * Limits a Shop API query to the ProductVariants that the active buyer may see, as
+     * `applyVariantCondition()` does with `getActiveBuyerVisibility()`. Adds nothing elsewhere.
+     */
+    async applyActiveBuyerVariantCondition(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<any>,
+        variantAlias: string,
+    ): Promise<void> {
+        this.applyVariantCondition(qb, variantAlias, await this.getActiveBuyerVisibility(ctx));
+    }
+
+    /**
+     * @description
+     * Limits a Shop API query to the Products that the active buyer may see, as
+     * `applyProductCondition()` does with `getActiveBuyerVisibility()`. Adds nothing elsewhere.
+     */
+    async applyActiveBuyerProductCondition(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<any>,
+        productAlias: string,
+    ): Promise<void> {
+        this.applyProductCondition(qb, productAlias, await this.getActiveBuyerVisibility(ctx));
+    }
+
+    /**
+     * @description
+     * Whether the buyer may see the ProductVariant. The buyer is the `buyer` argument, which is
+     * checked in any API, or else the active buyer in the Shop API. Without either, as in the Admin
+     * API without a buyer, buyer visibility is not checked. `ProductVariantService.getPurchasableStatus()`
+     * decides the same way. The `fresh` option is that of `getVisibility()`.
+     */
+    async isVisibleToBuyer(
+        ctx: RequestContext,
+        variantId: ID,
+        options: { buyer?: Buyer; fresh?: boolean } = {},
+    ): Promise<boolean> {
+        const { buyer, fresh } = options;
+        if (!this.hasStrategies() || (!buyer && ctx.apiType !== 'shop')) {
+            return true;
+        }
+        const visible = await this.isVisible(ctx, [variantId], {
+            buyer: buyer ?? this.buyerIdentityService.forActiveUser(ctx),
+            fresh,
+        });
+        return visible.length > 0;
+    }
+
+    /**
+     * @description
+     * Whether the active buyer may see the Product: whether it has at least one ProductVariant, not
+     * deleted, that they may see, as `applyProductCondition()` decides. Always true outside the
+     * Shop API.
+     */
+    async isProductVisibleToActiveBuyer(ctx: RequestContext, productId: ID): Promise<boolean> {
+        const visibility = await this.getActiveBuyerVisibility(ctx);
+        if (visibility.unrestricted) {
+            return true;
+        }
+        const qb = this.connection
+            .getRepository(ctx, Product)
+            .createQueryBuilder('product')
+            .select('product.id')
+            .where('product.id = :productId', { productId });
+        this.applyProductCondition(qb, 'product', visibility);
+        return (await qb.getCount()) > 0;
     }
 
     /**
@@ -392,33 +479,32 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         set: BuyerVisibilitySet,
         variantIds: ID[],
     ): Promise<Map<string, boolean>> {
-        // Whether each variant is visible in each set, for the rest of the request
-        const visibleBySet = this.requestCache.get(
+        // One loader for each set and request: the checks of one tick share one query, and each
+        // answer is kept for the rest of the request
+        const loaders = this.requestCache.get(
             ctx,
             'BuyerVisibilityService.visibleBySet',
-            () => new WeakMap<BuyerVisibilitySet, Map<string, Promise<boolean>>>(),
+            () => new WeakMap<BuyerVisibilitySet, DataLoader<string, boolean>>(),
         );
-        let known = visibleBySet.get(set);
-        if (!known) {
-            known = new Map();
-            visibleBySet.set(set, known);
+        let loader = loaders.get(set);
+        if (!loader) {
+            loader = new DataLoader<string, boolean>(async batch => {
+                const visible = await this.findVisibleInSet(ctx, set, [...batch]);
+                return batch.map(id => visible.has(id));
+            });
+            loaders.set(set, loader);
         }
         const ids = unique(variantIds.map(String));
-        const missing = ids.filter(id => !known.has(id));
-        if (missing.length) {
-            const found = this.findVisibleInSet(ctx, set, missing);
-            for (const id of missing) {
-                known.set(
-                    id,
-                    found.then(visible => visible.has(id)),
-                );
-            }
-        }
-        const result = new Map<string, boolean>();
-        for (const id of ids) {
-            result.set(id, await (known.get(id) as Promise<boolean>));
-        }
-        return result;
+        const results = await loader.loadMany(ids);
+        return new Map(
+            ids.map((id, i) => {
+                const result = results[i];
+                if (result instanceof Error) {
+                    throw result;
+                }
+                return [id, result];
+            }),
+        );
     }
 
     private async findVisibleInSet(
