@@ -34,6 +34,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { variantOfferedInStoreCondition } from '../../../service/helpers/channel-assignment/store-catalog-membership';
 import {
     catalogGateFailsCondition,
     findCatalogGates,
@@ -375,26 +376,7 @@ export class IndexerController {
             .setFindOptions({ ...findOptions, loadEagerRelations: false, where });
         if (options.storeId != null) {
             // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-            const member = this.channelAssignmentService.storeCatalogConditionOrThrow(
-                qb,
-                ProductVariant,
-                'productvariant',
-                options.storeId,
-                'member',
-            );
-            const sellerListing = qb
-                .subQuery()
-                .select('1')
-                .from(Listing, 'sellerlisting')
-                .where('sellerlisting.productVariantId = productvariant.id')
-                .andWhere('sellerlisting.storeId = :sellerListingStoreId')
-                .andWhere('sellerlisting.sellerId IS NOT NULL')
-                .andWhere('sellerlisting.status = :sellerListingStatus')
-                .getQuery();
-            qb.andWhere(`(${member} OR EXISTS ${sellerListing})`, {
-                sellerListingStoreId: options.storeId,
-                sellerListingStatus: ListingStatus.APPROVED,
-            });
+            qb.andWhere(variantOfferedInStoreCondition(qb, 'productvariant', options.storeId));
         }
         return qb;
     }
