@@ -9,7 +9,28 @@ export const input = z.object({
             'Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): ' +
                 'global (the default) or the default Store',
         ),
+    seller: z
+        .array(z.string())
+        .optional()
+        .describe(
+            'A Channel code to migrate as a pure Seller, whatever detection finds, as the sellerChannels ' +
+                "option of migrateChannelsFromV3() sets it with 'seller'. Repeat the flag for more Channels",
+        ),
+    sellerAndStore: z
+        .array(z.string())
+        .optional()
+        .describe(
+            "A Channel code to migrate as a Seller which keeps its Store ('seller-and-store'). Repeatable",
+        ),
+    store: z
+        .array(z.string())
+        .optional()
+        .describe(
+            "A Channel code to migrate as a Store ('store'), even if detection finds a Seller. Repeatable",
+        ),
 });
+
+const sellerChannelKind = z.enum(['store', 'seller', 'seller-and-store']);
 
 const nullableCount = z.number().nullable();
 
@@ -31,9 +52,35 @@ export const output = z.object({
             markets: z.number(),
             salesChannels: z.number(),
             ordersByStore: z.record(z.string(), z.number()).describe('By the code of the Channel'),
+            sellerListings: nullableCount.describe(
+                'The Listings of the Sellers. Null when the v3 ProductVariant assignments are gone',
+            ),
         })
         .describe('What the migration writes. migrateChannelsFromV3() checks these counts'),
     channels: z.array(z.object({ code: z.string(), currencies: z.array(z.string()), pool: z.string() })),
+    sellerChannels: z
+        .array(
+            z.object({
+                code: z.string(),
+                channelId: z.union([z.string(), z.number()]),
+                sellerId: z.union([z.string(), z.number()]).nullable(),
+                kind: sellerChannelKind,
+                detectedKind: sellerChannelKind,
+                signals: z
+                    .object({
+                        ownSeller: z.boolean(),
+                        variants: z.number(),
+                        twoChannelShape: z.boolean(),
+                        sellerOrders: z.number(),
+                        storefrontOrders: z.number(),
+                        ownCustomers: z.number(),
+                    })
+                    .nullable(),
+            }),
+        )
+        .describe(
+            'What each Channel other than the default Channel becomes, and the signals it was detected from',
+        ),
     pools: z.array(z.string()),
     roleAssignments: nullableCount.describe('The role assignments written, before API keys are narrowed'),
 });
