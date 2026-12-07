@@ -4,6 +4,11 @@ import { SearchSqlDialect, SqlSearchStrategy } from './sql-search-strategy';
  * @description A rather naive search for SQLite / SQL.js. Rather than proper
  * full-text searching, it uses a weighted `LIKE '%term%'` operator instead.
  *
+ * It searches in one statement, as every {@link SqlSearchStrategy} does, on both SQLite drivers,
+ * `better-sqlite3` and `sqljs`. The search reads the index rows of every Store in the request
+ * language, and joins the prices of the request's Market to them. So with many Stores which share
+ * no products, a search reads the rows of them all: use Postgres for that case.
+ *
  * @docsCategory DefaultSearchPlugin
  */
 export class SqliteSearchStrategy extends SqlSearchStrategy {
