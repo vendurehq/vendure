@@ -864,7 +864,7 @@ describe('Store globalCatalog', () => {
 
             // The Store's Collection first
             expect(await indexJobsOfOneFiltersJob([storeCollectionId, globalCollectionId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-scope', 'COMPLETED', null],
             ]);
             expect(await searchCollectionProductIds(globalCollectionId)).toEqual(['T_2']);
             asChannel('selected-store');
@@ -878,7 +878,7 @@ describe('Store globalCatalog', () => {
             const ownAndOtherId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
 
             expect(await indexJobsOfOneFiltersJob([ownAndOtherId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-scope', 'COMPLETED', null],
             ]);
             asChannel('selected-store');
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
@@ -905,12 +905,12 @@ describe('Store globalCatalog', () => {
                         },
                     }),
                 ),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
 
             expect(
                 await indexJobsOf(() => adminClient.query(deleteCollectionDocument, { id: ownAndOtherId })),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual([]);
         });
 
@@ -964,7 +964,7 @@ describe('Store globalCatalog', () => {
             });
 
             expect(await indexJobsOfOneFiltersJob([globalCollectionId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-scope', 'COMPLETED', null],
             ]);
             asChannel('selected-store');
             expect(await searchCollectionProductIds(globalCollectionId)).toEqual([product.id]);
@@ -992,7 +992,7 @@ describe('Store globalCatalog', () => {
                         },
                     }),
                 ),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             asChannel('all-store');
             expect(await searchIndexedProductIds({ collectionSlug: 'edited-in-a-store' })).toEqual(['T_2']);
         });
