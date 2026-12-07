@@ -21,6 +21,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -386,6 +387,9 @@ export class StockLocationService {
                 new StockLocationEvent(ctx, deletedStockLocation, 'deleted', input.id),
             );
         } catch (e: any) {
+            if (e instanceof EntityInterceptorRejection) {
+                throw e;
+            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

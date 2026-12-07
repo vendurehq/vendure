@@ -47,6 +47,7 @@ import { assertFound, idsAreEqual, normalizeEmailAddress } from '../../common/ut
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../config/config.service';
 import { getStoreScopedCustomFields } from '../../config/custom-field/custom-field-types';
+import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { Address } from '../../entity/address/address.entity';
@@ -1218,6 +1219,9 @@ export class CustomerService {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
+            if (e instanceof EntityInterceptorRejection) {
+                throw e;
+            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

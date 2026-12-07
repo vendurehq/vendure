@@ -78,10 +78,10 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends
  * saved. It works for every entity class which extends {@link VendureEntity}, including the
  * entities which plugins define.
  *
- * Each method returns nothing to let the change through, or a message to reject it. A rejection
- * throws a `UserInputError` with that message. Most mutations then fail and roll back their
- * transaction. A few catch the error and save their other writes, such as the delete mutations
- * which return `NOT_DELETED`. The guide lists them.
+ * Each method returns nothing or an empty string to let the change through, or a message to reject
+ * it. A rejection throws a `UserInputError` with that message. The mutation then fails and its
+ * transaction rolls back. The guide lists the few places which catch the error instead, such as
+ * the merge of a guest order at login.
  *
  * Vendure translates the message as it does its own error messages, so it can be a translation
  * key. A message which is not a key is returned as it is.
@@ -160,7 +160,7 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
     /**
      * @description
      * Called before an entity is deleted: when it is removed with `remove()` or `softRemove()`,
-     * for each row which `delete()` of a repository deletes, and when a write
+     * for each row which `delete()` or `softDelete()` of a repository deletes, and when a write
      * sets its `deletedAt` date, which is how Vendure deletes entities such as Product.
      */
     willDelete?(

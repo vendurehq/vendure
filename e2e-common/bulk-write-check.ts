@@ -39,7 +39,7 @@ if (process.env.PACKAGE === 'core') {
     afterAll(() => {
         expect(
             [...skipped].sort((a, b) => a.localeCompare(b)).join(', '),
-            'Bulk writes which skip the EntityInterceptors. Use the bulk methods of the TransactionalConnection, or add the write to e2e-common/bulk-write-check.ts.',
+            'Bulk writes which skip the EntityInterceptors. Write through the repository which TransactionalConnection.getRepository(ctx, entity) returns, or add the write to e2e-common/bulk-write-check.ts.',
         ).toBe('');
     });
 }

@@ -3,18 +3,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import {
     DeepPartial,
-    DeleteResult,
     EntityManager,
     EntityMetadata,
     FindOptionsWhere,
-    In,
     ObjectLiteral,
     ObjectType,
     QueryRunner,
     Repository,
-    UpdateResult,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { OrmUtils } from 'typeorm/util/OrmUtils';
 
 import { RequestContext } from '../api/common/request-context';
 import { UserInputError } from '../common/error/errors';
@@ -31,12 +29,19 @@ const loggerCtx = 'EntityInterceptor';
 type EntityTarget = EntityMetadata['target'];
 type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
+
+/**
+ * The error which a rejection of an {@link EntityInterceptor} throws. Code which turns errors into
+ * a result rethrows it, so that the rejection rolls back the transaction.
+ */
+export class EntityInterceptorRejection extends UserInputError {}
 type WriteCriteria<T extends ObjectLiteral> = Parameters<Repository<T>['update']>[0];
 
 /**
  * Runs the {@link EntityInterceptor}s for the writes of a transaction which has a RequestContext:
  * for the writes which TypeORM passes to the EntityInterceptorSubscriber, and for the bulk writes
- * of the TransactionalConnection, which load the affected rows first.
+ * of the repositories which `TransactionalConnection.getRepository(ctx, entity)` returns, which load
+ * the affected rows first.
  */
 @Injectable()
 export class EntityInterceptorRunner {
@@ -100,26 +105,41 @@ export class EntityInterceptorRunner {
     }
 
     /**
-     * Returns the repository with its `update()`, `delete()`, `increment()` and `decrement()` run
-     * through the interceptors. TypeORM gives a subscriber no rows for these writes, so they load
-     * the rows first.
+     * Returns the repository with its `update()`, `delete()`, `softDelete()`, `increment()` and
+     * `decrement()` run through the interceptors. TypeORM gives a subscriber no rows for these
+     * writes, so the rows are loaded first.
      */
     wrapRepository<T extends ObjectLiteral>(repository: Repository<T>): Repository<T> {
         return new Proxy(repository, {
             get: (target, prop, receiver) => {
                 switch (prop) {
                     case 'update':
-                        return (criteria: WriteCriteria<T>, values: QueryDeepPartialEntity<T>) =>
-                            this.bulkUpdate(target, toWhere(target, criteria), values);
+                        return (
+                            criteria: WriteCriteria<T>,
+                            values: QueryDeepPartialEntity<T>,
+                            ...rest: unknown[]
+                        ) =>
+                            this.intercepted(
+                                () => this.runUpdateHooks(target, criteria, () => values as DeepPartial<T>),
+                                () => (target.update as Function).call(target, criteria, values, ...rest),
+                            );
                     case 'delete':
+                    case 'softDelete':
                         return (criteria: WriteCriteria<T>) =>
-                            this.bulkDelete(target, toWhere(target, criteria));
+                            this.intercepted(
+                                () => this.runDeleteHooks(target, criteria),
+                                () => target[prop](criteria),
+                            );
                     case 'increment':
+                    case 'decrement': {
+                        const sign = prop === 'increment' ? 1 : -1;
                         return (where: FindOptionsWhere<T>, propertyPath: string, value: number | string) =>
-                            this.bulkIncrement(target, where, propertyPath, Number(value));
-                    case 'decrement':
-                        return (where: FindOptionsWhere<T>, propertyPath: string, value: number | string) =>
-                            this.bulkIncrement(target, where, propertyPath, -Number(value));
+                            this.intercepted(
+                                () =>
+                                    this.runIncrementHooks(target, where, propertyPath, sign * Number(value)),
+                                () => target[prop](where, propertyPath, value),
+                            );
+                    }
                     default:
                         return Reflect.get(target, prop, receiver);
                 }
@@ -127,21 +147,17 @@ export class EntityInterceptorRunner {
         });
     }
 
-    private async bulkUpdate<T extends ObjectLiteral>(
-        repository: Repository<T>,
-        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
-        values: QueryDeepPartialEntity<T>,
-    ): Promise<UpdateResult> {
-        await this.runUpdateHooks(repository, where, () => values as DeepPartial<T>);
-        return this.interceptedBulkWrite.run(true, () => repository.update(where, values));
+    private async intercepted<R>(runHooks: () => Promise<void>, write: () => Promise<R>): Promise<R> {
+        await runHooks();
+        return this.interceptedBulkWrite.run(true, write);
     }
 
-    private async bulkIncrement<T extends ObjectLiteral>(
+    private async runIncrementHooks<T extends ObjectLiteral>(
         repository: Repository<T>,
         where: FindOptionsWhere<T>,
         propertyPath: string,
         value: number,
-    ): Promise<UpdateResult> {
+    ) {
         const column = repository.metadata.findColumnWithPropertyPath(propertyPath);
         if (column) {
             await this.runUpdateHooks(repository, where, before => {
@@ -151,24 +167,23 @@ export class EntityInterceptorRunner {
                 ) as DeepPartial<T>;
             });
         }
-        return this.interceptedBulkWrite.run(true, () => repository.increment(where, propertyPath, value));
     }
 
-    private async bulkDelete<T extends ObjectLiteral>(
+    private async runDeleteHooks<T extends ObjectLiteral>(
         repository: Repository<T>,
-        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
-    ): Promise<DeleteResult> {
+        criteria: WriteCriteria<T>,
+    ) {
         const { queryRunner } = repository.manager;
-        if (this.isIntercepted(queryRunner, repository.metadata.target)) {
-            for (const row of await repository.find({
-                where,
-                withDeleted: true,
-                loadEagerRelations: false,
-            })) {
-                await this.willDelete(queryRunner, row.constructor, row);
-            }
+        if (!this.isIntercepted(queryRunner, repository.metadata.target)) {
+            return;
         }
-        return this.interceptedBulkWrite.run(true, () => repository.delete(where));
+        for (const row of await repository.find({
+            where: toWhere(repository.metadata, criteria),
+            withDeleted: true,
+            loadEagerRelations: false,
+        })) {
+            await this.willDelete(queryRunner, row.constructor, row);
+        }
     }
 
     /**
@@ -193,14 +208,18 @@ export class EntityInterceptorRunner {
 
     private async runUpdateHooks<T extends ObjectLiteral>(
         repository: Repository<T>,
-        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
+        criteria: WriteCriteria<T>,
         getValues: (before: T) => DeepPartial<T>,
     ) {
         const { manager } = repository;
         if (!this.isIntercepted(manager.queryRunner, repository.metadata.target)) {
             return;
         }
-        for (const before of await repository.find({ where, withDeleted: true, loadEagerRelations: false })) {
+        for (const before of await repository.find({
+            where: toWhere(repository.metadata, criteria),
+            withDeleted: true,
+            loadEagerRelations: false,
+        })) {
             const rowClass = before.constructor as ObjectType<T>;
             const values = getValues(before);
             const changedFields = getChangedFields(manager.connection.getMetadata(rowClass), before, values);
@@ -252,41 +271,32 @@ export class EntityInterceptorRunner {
         const { ctx, apiInput } = transaction;
         for (const interceptor of this.interceptorsOf(target, { withSubclasses: false })) {
             const rejection = await callHook(interceptor, ctx, { apiInput });
-            if (typeof rejection === 'string') {
-                throw new UserInputError(rejection);
+            if (rejection) {
+                throw new EntityInterceptorRejection(rejection);
             }
         }
     }
 }
 
-/**
- * Turns the ids which `update()` and `delete()` accept into a `where` object, as TypeORM does for
- * an entity with one primary column.
- */
 function toWhere<T extends ObjectLiteral>(
-    repository: Repository<T>,
+    metadata: EntityMetadata,
     criteria: WriteCriteria<T>,
 ): FindOptionsWhere<T> | Array<FindOptionsWhere<T>> {
-    const isId = (value: unknown) => typeof value === 'string' || typeof value === 'number';
-    const [primaryColumn, ...otherPrimaryColumns] = repository.metadata.primaryColumns;
-    if (!primaryColumn || otherPrimaryColumns.length) {
-        return criteria as FindOptionsWhere<T>;
-    }
-    if (isId(criteria)) {
-        return primaryColumn.createValueMap(criteria) as FindOptionsWhere<T>;
-    }
-    if (Array.isArray(criteria) && criteria.length && criteria.every(isId)) {
-        return primaryColumn.createValueMap(In(criteria as Array<string | number>)) as FindOptionsWhere<T>;
-    }
-    return criteria as FindOptionsWhere<T> | Array<FindOptionsWhere<T>>;
+    return OrmUtils.isPrimitiveCriteria(criteria)
+        ? [criteria].flat().map(id => metadata.ensureEntityIdMap(id) as FindOptionsWhere<T>)
+        : (criteria as FindOptionsWhere<T> | Array<FindOptionsWhere<T>>);
 }
 
 function getChangedFields(metadata: EntityMetadata, before: ObjectLiteral, values: ObjectLiteral): string[] {
     const changedColumns = metadata.columns.filter(column => {
         const value = column.getEntityValue(values);
-        return value !== undefined && !isDeepStrictEqual(value, column.getEntityValue(before));
+        return (
+            !column.isVirtual &&
+            value !== undefined &&
+            !isDeepStrictEqual(value, column.getEntityValue(before))
+        );
     });
-    const changedRelations = metadata.relations.filter(
+    const changedRelations = metadata.relationsWithJoinColumns.filter(
         relation => relation.getEntityValue(values) !== undefined,
     );
     return [...changedColumns, ...changedRelations].map(field => field.propertyPath);

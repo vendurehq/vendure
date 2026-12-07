@@ -1,5 +1,5 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../api/common/request-context';
@@ -37,14 +37,14 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
     const repository = {
         metadata: {
             target: Note,
-            primaryColumns: [{ createValueMap: (value: unknown) => ({ id: value }) }],
+            ensureEntityIdMap: (id: unknown) => ({ id }),
         },
         manager: {
             queryRunner,
             connection: {
                 getMetadata: () => ({
                     columns: [column('id'), column('isDefault'), column('deletedAt')],
-                    relations: [],
+                    relationsWithJoinColumns: [],
                 }),
             },
             create: () => new Note(),
@@ -100,7 +100,7 @@ describe('EntityInterceptorRunner', () => {
         expect(willDelete).toHaveBeenCalledTimes(1);
     });
 
-    it('turns the id of update() into a where condition, as TypeORM does', async () => {
+    it('loads the row of an id which update() gets, and passes the id to TypeORM', async () => {
         const willUpdate = vi.fn();
         const { repository, find, update } = setup(
             [{ entities: [Note], willUpdate }],
@@ -109,12 +109,12 @@ describe('EntityInterceptorRunner', () => {
 
         await repository.update(1, { isDefault: false });
 
-        expect(find.mock.calls[0][0]).toMatchObject({ where: { id: 1 } });
+        expect(find.mock.calls[0][0]).toMatchObject({ where: [{ id: 1 }] });
         expect(willUpdate).toHaveBeenCalledTimes(1);
-        expect(update).toHaveBeenCalledWith({ id: 1 }, { isDefault: false });
+        expect(update).toHaveBeenCalledWith(1, { isDefault: false });
     });
 
-    it('turns the ids of delete() into an In condition', async () => {
+    it('loads the rows of the ids which delete() gets', async () => {
         const willDelete = vi.fn();
         const {
             repository,
@@ -124,9 +124,9 @@ describe('EntityInterceptorRunner', () => {
 
         await repository.delete([1, 2]);
 
-        expect(find.mock.calls[0][0]).toMatchObject({ where: { id: In([1, 2]) } });
+        expect(find.mock.calls[0][0]).toMatchObject({ where: [{ id: 1 }, { id: 2 }] });
         expect(willDelete).toHaveBeenCalledTimes(2);
-        expect(deleteRows).toHaveBeenCalledWith({ id: In([1, 2]) });
+        expect(deleteRows).toHaveBeenCalledWith([1, 2]);
     });
 
     it('passes a where condition of delete() through unchanged', async () => {

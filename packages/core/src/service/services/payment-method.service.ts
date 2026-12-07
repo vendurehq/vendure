@@ -26,6 +26,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { PaymentMethodEligibilityChecker } from '../../config/payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from '../../config/payment/payment-method-handler';
+import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -274,6 +275,9 @@ export class PaymentMethodService {
             );
             return { result: DeletionResult.DELETED };
         } catch (e: any) {
+            if (e instanceof EntityInterceptorRejection) {
+                throw e;
+            }
             return { result: DeletionResult.NOT_DELETED, message: e.message || String(e) };
         }
     }

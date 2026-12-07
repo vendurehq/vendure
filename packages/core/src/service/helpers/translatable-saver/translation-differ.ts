@@ -4,8 +4,8 @@ import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation, TranslationInput } from '../../../common/types/locale-types';
 import { foundIn, not } from '../../../common/utils';
+import { EntityInterceptorRejection } from '../../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { I18nError } from '../../../i18n/i18n-error';
 import { isUniqueConstraintViolationError } from '../utils/db-errors';
 
 export type TranslationContructor<T> = new (
@@ -82,7 +82,9 @@ export class TranslationDiffer<Entity extends Translatable & { id: ID }> {
                     );
                 } catch (err: any) {
                     if (!isUniqueConstraintViolationError(err)) {
-                        throw err instanceof I18nError ? err : new InternalServerError(err.message);
+                        throw err instanceof EntityInterceptorRejection
+                            ? err
+                            : new InternalServerError(err.message);
                     }
                     // A concurrent request inserted a translation for this languageCode between
                     // our initial read and this insert, and has already committed — our insert

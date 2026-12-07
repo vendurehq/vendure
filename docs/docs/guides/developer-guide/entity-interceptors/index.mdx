@@ -78,7 +78,7 @@ Interceptors run in the order of the `entityInterceptors` array, and only for th
 
 That order holds for the interceptors of one entity. One `save()` can write several entities, for example a Product and its translations, and TypeORM calls the hooks of all of them at the same time. Don't rely on the hooks of one entity running before the hooks of another.
 
-Vendure deletes some entities by setting their `deletedAt` column: Products, ProductVariants, ProductOptions, ProductOptionGroups, ShippingMethods, Customers, Administrators, Users, API keys and Promotions. For these, interceptors get `willDelete()`, not `willUpdate()`.
+Vendure deletes some entities by setting their `deletedAt` column: Products, ProductVariants, ProductOptions, ProductOptionGroups, ShippingMethods, Customers, Administrators, Users, API keys, Promotions and Sellers. For these, interceptors get `willDelete()`, not `willUpdate()`.
 
 When the database reports a deadlock, or another error which a second attempt may fix, Vendure runs the whole transaction again, up to 5 times. The interceptors run again too. An interceptor which calls an external system must be safe to call more than once for the same change.
 
@@ -103,9 +103,9 @@ SQLite and sql.js give every request the same database connection, so a second r
 
 ## Bulk writes
 
-TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
+TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `softDelete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
 
-The repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns runs these four methods through the interceptors. You write the update as usual:
+The repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns runs these methods through the interceptors. You write the update as usual:
 
 ```ts title="src/plugins/loyalty/loyalty.service.ts"
 import { Injectable } from '@nestjs/common';
@@ -138,7 +138,7 @@ Inserts always run `willCreate()`, also when they are made with `insert()`, `ups
 
 A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
 
-Vendure core makes its own bulk writes through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs a write which skips the interceptors, and the write is not in that list.
+Vendure core makes its own bulk updates and deletes of entity rows through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs one which skips the interceptors, and the write is not in that list. Writes of join tables are not entity rows, and interceptors do not see them, as [Changes which only touch a many-to-many or one-to-many relation](#changes-which-only-touch-a-many-to-many-or-one-to-many-relation) describes.
 
 ## Which hook to use
 
@@ -179,15 +179,6 @@ The name, slug and description of a translatable entity are stored on its transl
 ### Store-scoped custom fields
 
 A custom field with `scope: 'store'` is stored on the assignment entity of the entity in each Store, for example `ProductStore` for a Product, not on the entity itself. To check a change of such a field, list the assignment entity in `entities`.
-
-### Delete mutations which return a result instead of an error
-
-These Admin API mutations catch the error which a rejection in `willDelete()` throws. They return `result: NOT_DELETED` with your message instead, and the transaction is committed:
-
-- `deleteCustomerGroup`, `deletePaymentMethod`, `deleteStockLocation`, `deleteTaxCategory` and `deleteTaxRate`
-- `deleteCustomerNote` and `deleteOrderNote`
-
-The entity is not deleted, but the writes which the mutation made before the deletion are saved. For example, when `deleteStockLocation` gets a `transferToLocationId`, it first moves the stock levels to that location, and they stay there.
 
 ### Merging orders at login
 

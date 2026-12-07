@@ -35,6 +35,7 @@ import {
     createTagDocument,
     createTaxCategoryDocument,
     deleteTagDocument,
+    deleteTaxCategoryDocument,
     getTagDocument,
     getTagListDocument,
     getTaxCategoryListDocument,
@@ -223,6 +224,8 @@ const taxCategoryUpdates: Array<{
     changedFields: string[];
 }> = [];
 
+const TAX_CATEGORY_DELETE_REJECTION = 'This tax category is synced and cannot be deleted.';
+
 class TaxCategoryInterceptor implements EntityInterceptor<TaxCategory> {
     entities = [TaxCategory];
 
@@ -239,6 +242,12 @@ class TaxCategoryInterceptor implements EntityInterceptor<TaxCategory> {
         });
         if (taxCategory.name === 'Locked default' && !taxCategory.isDefault) {
             return TAX_CATEGORY_REJECTION;
+        }
+    }
+
+    willDelete(ctx: RequestContext, taxCategory: TaxCategory) {
+        if (taxCategory.name === 'Synced tax category') {
+            return TAX_CATEGORY_DELETE_REJECTION;
         }
     }
 }
@@ -518,15 +527,10 @@ describe('EntityInterceptor', () => {
             ]);
         });
 
-        it('rejects a create when the interceptor returns an empty message', async () => {
-            const error = await createNotes(['blocked-without-message']).catch(e => e);
+        it('lets a create through when the interceptor returns an empty message', async () => {
+            await createNotes(['blocked-without-message']);
 
-            expect(error.response.errors[0]).toMatchObject({
-                message: '',
-                extensions: { code: 'USER_INPUT_ERROR' },
-            });
-
-            expect(await noteValues()).not.toContain('blocked-without-message');
+            expect(await noteValues()).toContain('blocked-without-message');
         });
 
         it('calls willUpdate() for a recover(), which clears deletedAt', async () => {
@@ -566,6 +570,19 @@ describe('EntityInterceptor', () => {
             const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
             expect(taxCategories.items.filter(c => c.isDefault).map(c => c.name)).toEqual(['Locked default']);
             expect(taxCategories.items.map(c => c.name)).not.toContain('New default');
+        });
+
+        it('returns an error for a delete mutation which turns other errors into NOT_DELETED', async () => {
+            const { createTaxCategory } = await adminClient.query(createTaxCategoryDocument, {
+                input: { name: 'Synced tax category', isDefault: false },
+            });
+
+            await expect(
+                adminClient.query(deleteTaxCategoryDocument, { id: createTaxCategory.id }),
+            ).rejects.toThrow(TAX_CATEGORY_DELETE_REJECTION);
+
+            const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+            expect(taxCategories.items.map(c => c.name)).toContain('Synced tax category');
         });
 
         it('passes the new value of a bulk increment to willUpdate()', async () => {

@@ -115,6 +115,7 @@ import {
     OrderPricingProblemCode,
     OrderPricingReason,
 } from '../../config/order/order-pricing-strategy';
+import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
@@ -3256,6 +3257,9 @@ export class OrderService implements OnApplicationBootstrap {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
+            if (e instanceof EntityInterceptorRejection) {
+                throw e;
+            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

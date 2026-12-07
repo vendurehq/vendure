@@ -17,6 +17,7 @@ import { createSelfRefreshingCache, SelfRefreshingCache } from '../../common/sel
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
@@ -324,6 +325,9 @@ export class TaxRateService {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
+            if (e instanceof EntityInterceptorRejection) {
+                throw e;
+            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.toString(),

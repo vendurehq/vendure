@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
-    EntityMetadata,
     EntitySubscriberInterface,
     InsertEvent,
-    ObjectLiteral,
     RecoverEvent,
     RemoveEvent,
     SoftRemoveEvent,
@@ -28,7 +26,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         }
         await this.runner.willCreate(
             event.queryRunner,
-            getRowTarget(event.metadata, event.entity),
+            event.metadata.findInheritanceMetadata(event.entity).target,
             event.entity,
         );
     }
@@ -91,16 +89,4 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
             deleteDateColumn.propertyPath,
         ]);
     }
-}
-
-/**
- * The class of a row which is inserted through the repository of a parent class with single
- * table inheritance, which TypeORM only gives as the value of the discriminator column.
- */
-function getRowTarget(metadata: EntityMetadata, row: ObjectLiteral): EntityMetadata['target'] {
-    const discriminator = metadata.discriminatorColumn?.getEntityValue(row);
-    const child = metadata.childEntityMetadatas.find(
-        ({ discriminatorValue }) => discriminatorValue === discriminator,
-    );
-    return child?.target ?? metadata.target;
 }
