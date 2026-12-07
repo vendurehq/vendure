@@ -158,6 +158,17 @@ describe('storeSearchFilter', () => {
         });
     });
 
+    it('leaves out the default Store when asked, also when searching for its label', () => {
+        expect(
+            storeSearchFilter('', 'Default channel', '__default_channel__', { excludeDefaultStore: true }),
+        ).toEqual({ code: { notEq: '__default_channel__' } });
+        expect(
+            storeSearchFilter('Default', 'Default channel', '__default_channel__', {
+                excludeDefaultStore: true,
+            }),
+        ).toEqual({ code: { notEq: '__default_channel__', contains: 'Default' } });
+    });
+
     it('matches labels ignoring case', () => {
         expect(labelMatches('Store 12', 'store 1')).toBe(true);
         expect(labelMatches('Store 12', 'seller')).toBe(false);

@@ -210,10 +210,19 @@ export function labelMatches(label: string, term: string): boolean {
 
 /**
  * The list filter for searching Stores. Stores are searched by code, but the default Store is
- * shown as `defaultStoreLabel`, so a term that matches that label finds it too.
+ * shown as `defaultStoreLabel`, so a term that matches that label finds it too. With
+ * `excludeDefaultStore`, the default Store is never listed.
  */
-export function storeSearchFilter(term: string, defaultStoreLabel: string, defaultStoreCode: string) {
+export function storeSearchFilter(
+    term: string,
+    defaultStoreLabel: string,
+    defaultStoreCode: string,
+    { excludeDefaultStore = false }: { excludeDefaultStore?: boolean } = {},
+) {
     const needle = term.trim();
+    if (excludeDefaultStore) {
+        return { code: { notEq: defaultStoreCode, ...(needle ? { contains: needle } : {}) } };
+    }
     if (!needle) {
         return {};
     }
