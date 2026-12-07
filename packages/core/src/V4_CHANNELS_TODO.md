@@ -43,4 +43,6 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P7-7:** the store check checks the search index per Market, and reports a stale index.
 - **P8-1:** buyer visibility applies to every Shop API read of products and variants.
 - **P8-2:** buyer visibility applies to the search index and its counts.
+- **P9-1:** the v3 data migration detects seller Channels and migrates them to Sellers.
+- **P9-3:** the v3 data migration has recipes for StoreAware, Store record and Owned plugin entities.
 - **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.

@@ -576,6 +576,8 @@ interface MappingRules {
     defaultChannelId: string | null;
     superAdminRoleIds: string[];
     defaultChannelAssignments: DefaultChannelAssignments;
+    /** The escaped `api_key` table, or `null` when it does not exist. */
+    apiKeys: string | null;
 }
 
 async function loadMappingRules(
@@ -598,7 +600,23 @@ async function loadMappingRules(
             .filter(row => (row.permissions ?? '').split(',').includes('SuperAdmin'))
             .map(row => toIdLiteral(row.id)),
         defaultChannelAssignments,
+        apiKeys: (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'api_key')))
+            ? escTable(queryRunner, qualifiedTableName(queryRunner, 'api_key'))
+            : null,
     };
+}
+
+/**
+ * The condition that the User of a `role_assignment` row `ra` is an API key's. Under the
+ * default `'global'` option, a key's grant on the default Channel is copied as a global
+ * assignment, which `narrowApiKeyRoleAssignments()` then replaces with an assignment in the
+ * default Store: in v3 a key worked only in its Channels. Either row holds that grant.
+ */
+function isApiKeyUser(queryRunner: QueryRunner, rules: MappingRules, userColumn: string): string {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    return rules.apiKeys
+        ? `EXISTS (SELECT 1 FROM ${rules.apiKeys} k WHERE k.${esc('userId')} = ${userColumn})`
+        : '1 = 0';
 }
 
 /**
@@ -968,7 +986,10 @@ function getPendingGrantQueries(
              INNER JOIN ${escTable(queryRunner, sources.roleChannels)} rc ON rc.${esc('roleId')} = ur.${esc('roleId')}
                  AND rc.${esc('channelId')} = ${String(rules.defaultChannelId)}
              WHERE ${copiedRole}
-             AND ${notYetAssigned(globalScope)}`,
+             AND ${notYetAssigned(
+                 `(${globalScope} OR (ra.${esc('storeId')} = ${String(rules.defaultChannelId)}
+                     AND ${isApiKeyUser(queryRunner, rules, `ra.${esc('userId')}`)}))`,
+             )}`,
         );
     }
     return queries;
@@ -1018,7 +1039,12 @@ function getExtraGrantsQuery(
          ${copiedOnlyJoin}
          WHERE u.${esc('deletedAt')} IS NOT NULL OR COALESCE(r.${esc('code')}, '') = '${CUSTOMER_ROLE_CODE}' OR NOT (
              (NOT (${isSuperAdminRole}) AND ra.${esc('sellerId')} IS NULL AND ra.${esc('storeId')} IS NOT NULL
-                 ${defaultToGlobal ? `AND ra.${esc('storeId')} <> ${String(rules.defaultChannelId)}` : ''}
+                 ${
+                     defaultToGlobal
+                         ? `AND (ra.${esc('storeId')} <> ${String(rules.defaultChannelId)}
+                             OR ${isApiKeyUser(queryRunner, rules, `ra.${esc('userId')}`)})`
+                         : ''
+                 }
                  AND ${legacyGrant(`rc.${esc('channelId')} = ra.${esc('storeId')}`)})
              OR ((${isSuperAdminRole}) AND ${isGlobal}
                  AND EXISTS (
