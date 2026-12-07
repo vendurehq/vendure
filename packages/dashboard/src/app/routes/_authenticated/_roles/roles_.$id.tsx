@@ -78,6 +78,7 @@ function RoleDetailPage() {
 
     // A new Role is owned by the active channel; an existing one keeps its owner
     // (a Store has the id of its Channel)
+    // TODO(v4-channels P10-5): own a new Role by the active scope from useScope, with an owner picker for global admins, once the Dashboard sends the Store and Seller headers.
     const ownerChannel = creatingNewEntity
         ? activeChannel
         : entity?.owner.kind === 'STORE'

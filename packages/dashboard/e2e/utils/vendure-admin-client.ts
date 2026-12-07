@@ -31,13 +31,20 @@ export class VendureAdminClient {
     /**
      * @param channelToken - runs the operation in that Channel (the `vendure-token` header);
      * defaults to the default Channel.
+     * @param headers - more request headers, such as the Seller header (`vendure-seller`).
      */
-    async gql(query: string, variables?: Record<string, unknown>, channelToken?: string) {
+    async gql(
+        query: string,
+        variables?: Record<string, unknown>,
+        channelToken?: string,
+        headers?: Record<string, string>,
+    ) {
         if (!this.authToken) throw new Error('Call login() first');
         const response = await this.page.request.post(ADMIN_API, {
             headers: {
                 Authorization: `Bearer ${this.authToken}`,
                 ...(channelToken ? { 'vendure-token': channelToken } : {}),
+                ...headers,
             },
             data: { query, variables },
         });

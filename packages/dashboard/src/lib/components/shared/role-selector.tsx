@@ -35,6 +35,7 @@ export function RoleSelector<T extends boolean>(props: RoleSelectorProps<T>) {
             items={items}
             placeholder={t`Select a role`}
             searchPlaceholder={t`Search roles...`}
+            showSearch
         />
     );
 }
