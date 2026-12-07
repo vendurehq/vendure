@@ -224,6 +224,14 @@ export class TestBuyerCatalogResolver {
         `,
         resolvers: [TestBuyerCatalogResolver],
     },
+    // A SKU filter on Shop products, as a plugin can add, to test that it matches only visible variants
+    shopApiExtensions: {
+        schema: gql`
+            input ProductFilterParameter {
+                sku: StringOperators
+            }
+        `,
+    },
     configuration: config => {
         config.catalogOptions.buyerVisibilityStrategies = [
             ...(config.catalogOptions.buyerVisibilityStrategies ?? []),

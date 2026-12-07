@@ -149,6 +149,7 @@ describe('CollectionService apply-collection-filters job', () => {
             {} as any,
             {} as any,
             {} as any,
+            {} as any,
         );
         await service.onModuleInit();
     });
