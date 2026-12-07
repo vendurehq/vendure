@@ -12,6 +12,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
+import { createAdministratorDocument, setAdministratorEnabledDocument } from './graphql/shared-definitions';
 
 describe('ApiKey resolver', () => {
     const config = testConfig();
@@ -293,6 +294,60 @@ describe('ApiKey resolver', () => {
         const { activeAdministrator: afterReAuthentication } =
             await adminClient.query(GET_ACTIVE_ADMINISTRATOR);
         expect(afterReAuthentication?.id).toBeDefined();
+    });
+
+    // OSS-1878 — an API key owned by a disabled Administrator is refused, and works again once the
+    // Administrator is enabled
+    it('API-Key of a disabled owner is refused until the owner is enabled again', async ({ expect }) => {
+        await adminClient.asSuperAdmin();
+        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: 'key-owner@test.com',
+                firstName: 'Key',
+                lastName: 'Owner',
+                password: 'test',
+                roleIds: [fullAccessRoleId],
+            },
+        });
+        await adminClient.asUserWithCredentials('key-owner@test.com', 'test');
+        const { apiKey } = (
+            await adminClient.query(CREATE_API_KEY, {
+                input: {
+                    roleIds: [fullAccessRoleId],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Disabled owner key' }],
+                },
+            })
+        ).createApiKey;
+
+        const readActiveChannel = async () =>
+            (await fetch(adminApiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
+                },
+                body: '{ "query": "query { activeChannel { code } }" }',
+            }).then(res => res.json())) as { data?: { activeChannel?: { code?: string } }; errors?: any[] };
+
+        // Used once first, so that the key's session is in the session cache
+        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: false,
+        });
+        const refused = await readActiveChannel();
+        expect(refused.errors?.[0]?.message).toContain(
+            'You are not currently authorized to perform this action',
+        );
+        expect(refused.data?.activeChannel?.code).toBeUndefined();
+
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: true,
+        });
+        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
     });
 });
 
