@@ -77,7 +77,8 @@ export class ShopProductsResolver {
             return;
         }
         if (
-            !(await this.channelEnabledChecker.isEnabled(ctx, Product, result)) ||
+            // Also a Product which only a Seller sells in the Store
+            !(await this.channelEnabledChecker.isOffered(ctx, Product, result)) ||
             !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id))
         ) {
             return;

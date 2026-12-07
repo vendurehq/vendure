@@ -49,6 +49,7 @@ import {
     StoreCatalogCondition,
     storeCatalogCondition,
     storeCatalogConditionOrThrow,
+    StoreMembershipOptions,
 } from './store-catalog-membership';
 
 /**
@@ -104,7 +105,7 @@ type AnyEntity = Type<any>;
  */
 export type AnyAssignment = ChannelAssignment | StoreAssignment;
 
-export type { StoreCatalogCondition } from './store-catalog-membership';
+export type { StoreCatalogCondition, StoreMembershipOptions } from './store-catalog-membership';
 
 type AssignmentKeys = 'channelId' | 'channel' | 'storeId' | 'store';
 
@@ -257,7 +258,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Collection is listed when it is a member of the Store and its row there, if it has one, lists
      * it: see {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when
      * it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and {@link ListingEvent}
-     * report it before and after a change.
+     * report it before and after a change. Pass another `condition` for the ids which meet it
+     * instead, such as `offered`, which a Seller's Listing meets too.
      *
      * @since 4.0.0
      */
@@ -266,6 +268,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType: AnyEntity,
         entityIds: ID[],
         storeId: ID,
+        condition: StoreCatalogCondition = 'listed',
     ): Promise<Set<string>> {
         if (!entityIds.length) {
             return new Set();
@@ -275,7 +278,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             .createQueryBuilder('entity')
             .select('entity.id', 'id')
             .where('entity.id IN (:...ids)', { ids: entityIds });
-        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, 'listed');
+        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, condition);
         if (!listed) {
             return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
         }
@@ -433,7 +436,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Returns the ids of the Stores of which each of the given Products or Collections is a member
      * (see {@link ChannelAssignmentService.storeCatalogCondition}), keyed by entity id, in one query.
-     * Limited to the given Stores, if any.
+     * Limited to the given Stores, if any. A Seller's `APPROVED` Listing makes a ProductVariant and
+     * its Product members, unless `options.sellerOffers` is `false`.
      *
      * @since 4.0.0
      */
@@ -442,6 +446,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType: AnyEntity,
         entityIds: ID[],
         storeIds?: ID[],
+        options?: StoreMembershipOptions,
     ): Promise<Map<string, string[]>> {
         return getStoreIdsOf(
             this.connection.getRepository(ctx, Store).manager,
@@ -449,6 +454,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             entityIds,
             'member',
             storeIds,
+            options,
         );
     }
 
@@ -465,8 +471,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType: AnyEntity,
         entityIds: ID[],
         relations?: FindOptionsRelations<Channel>,
+        options?: StoreMembershipOptions,
     ): Promise<Map<string, Channel[]>> {
-        const storeIds = await this.getStoreIdsOfMembers(ctx, entityType, entityIds);
+        const storeIds = await this.getStoreIdsOfMembers(ctx, entityType, entityIds, undefined, options);
         const allIds = [...new Set([...storeIds.values()].flat())];
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
         const channels = allIds.length

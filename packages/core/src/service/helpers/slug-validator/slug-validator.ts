@@ -261,7 +261,7 @@ export class SlugValidator {
             restrictToSellerRows(qb, ctx, 'base');
         } else if (storeId != null) {
             // In the Shop API, a Product or Collection which is off sale in the Store must not hide
-            // a listed one with the same slug.
+            // one on sale with the same slug. A Product which only a Seller sells is on sale.
             const listed =
                 ctx.apiType === 'shop'
                     ? this.channelAssignmentService.storeCatalogCondition(
@@ -269,7 +269,7 @@ export class SlugValidator {
                           baseType,
                           'base',
                           storeId,
-                          'listed',
+                          'offered',
                       )
                     : undefined;
             if (listed) {

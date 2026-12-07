@@ -537,6 +537,83 @@ const buyBoxAndOffers: SearchContractCase = {
     },
 };
 
+const SHOP_CATALOG = gql`
+    query SearchContractShopCatalog($productId: ID!, $slug: String!) {
+        product(id: $productId) {
+            id
+            variants {
+                sku
+            }
+        }
+        bySlug: product(slug: $slug) {
+            id
+        }
+        products(options: { take: 100 }) {
+            items {
+                id
+            }
+        }
+    }
+`;
+
+const sellerOnlyCatalog: SearchContractCase = {
+    id: 'seller-only-catalog',
+    description:
+        'the Shop API catalog of a Store has a variant that only a Seller sells there, so search must find it too',
+    async run(env, f) {
+        const checks = new ContractChecks();
+        const { shopClient } = env;
+        const startToken = shopClient.getChannelToken();
+        shopClient.setChannelToken(f.storeC.token);
+        try {
+            const catalog = await shopClient.query<{
+                product: { id: string; variants: Array<{ sku: string }> } | null;
+                bySlug: { id: string } | null;
+                products: { items: Array<{ id: string }> };
+            }>(SHOP_CATALOG, {
+                productId: f.products.lamp.productId,
+                // The fixture's slug of the English name
+                slug: SEARCH_CONTRACT_CATALOG.names.en.lamp.toLowerCase().replace(/\s+/g, '-'),
+            });
+            checks.equal(
+                "Store C's Lamp variants",
+                catalog.product?.variants.map(v => v.sku),
+                ['LAMP'],
+            );
+            checks.equal('the Lamp by slug', catalog.bySlug?.id, f.products.lamp.productId);
+            checks.equal(
+                "Store C's products",
+                catalog.products.items.map(p => p.id),
+                [f.products.lamp.productId],
+            );
+        } finally {
+            shopClient.setChannelToken(startToken);
+        }
+        return checks.failures;
+    },
+};
+
+const sellerOnlyOffers: SearchContractCase = {
+    id: 'seller-only-offers',
+    description: "a variant that only a Seller sells in the Store is found, at the Seller's price",
+    async run(env, f) {
+        const checks = new ContractChecks();
+        const result = await search(env, { token: f.storeC.token }, { groupByProduct: false });
+        checks.equal(
+            'Store C skus',
+            result.items.map(i => i.sku),
+            ['LAMP'],
+        );
+        checks.equal('Store C totalItems', result.totalItems, 1);
+        checks.equal(
+            "the Lamp's price is the Seller's",
+            priceOf(bySku(result, 'LAMP')),
+            SEARCH_CONTRACT_CATALOG.prices.sellerLampInStoreC,
+        );
+        return checks.failures;
+    },
+};
+
 const languages: SearchContractCase = {
     id: 'languages',
     description: 'each language returns its own text, and falls back to the default language',
@@ -611,5 +688,7 @@ export const searchContractCases: readonly SearchContractCase[] = [
     salesChannelAssortment,
     purchasable,
     buyBoxAndOffers,
+    sellerOnlyCatalog,
+    sellerOnlyOffers,
     languages,
 ];

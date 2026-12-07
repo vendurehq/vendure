@@ -65,6 +65,7 @@ import {
     createRoleDocument,
     createTaxRateDocument,
     getCountryListDocument,
+    updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -303,6 +304,39 @@ const shopProductDocument = shopGraphql(`
                 id
                 priceWithTax
             }
+        }
+    }
+`);
+
+const shopProductListDocument = shopGraphql(`
+    query MarketplaceShopProductList($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+            }
+            totalItems
+        }
+    }
+`);
+
+const adminProductDocument = graphql(`
+    query MarketplaceAdminProduct($id: ID!) {
+        product(id: $id) {
+            id
+            variants {
+                id
+                channels {
+                    id
+                }
+            }
+        }
+    }
+`);
+
+const shopProductBySlugDocument = shopGraphql(`
+    query MarketplaceShopProductBySlug($slug: String!) {
+        product(slug: $slug) {
+            id
         }
     }
 `);
@@ -1053,6 +1087,137 @@ describe('Marketplace', () => {
             });
         });
 
+        it('a Seller sells its own Product in a Store through its approved Listing alone', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: toaster.variantId, storeId: m.megaMart.id, sellerId: m.acme.id },
+            });
+            const shopCatalog = async () => {
+                const { product } = await shopClient.query(shopOffersDocument, { id: toaster.productId });
+                const { products } = await shopClient.query(shopProductListDocument, {
+                    options: { filter: { id: { eq: toaster.productId } } },
+                });
+                return {
+                    variants: (product?.variants ?? []).map(v => ({
+                        id: v.id,
+                        offers: v.offers.map(o => [o.sellerId, o.priceWithTax]),
+                    })),
+                    listed: products.totalItems,
+                };
+            };
+            // A PENDING Listing sells nothing, and the Store's admins don't find the Product
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            expect(await shopCatalog()).toEqual({ variants: [], listed: 0 });
+            const { product: pendingProduct } = await adminClient.query(adminProductDocument, {
+                id: toaster.productId,
+            });
+            expect(pendingProduct).toBeNull();
+
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(setListingStatusDocument, {
+                id: createListing.id,
+                status: ListingStatus.APPROVED,
+            });
+            asChannel(m.megaMart.token);
+            expect(await shopCatalog()).toEqual({
+                variants: [{ id: toaster.variantId, offers: [[m.acme.id, 4500]] }],
+                listed: 1,
+            });
+            // The Store's admins find it too, as they approve its Listings
+            const { product: adminProduct } = await adminClient.query(adminProductDocument, {
+                id: toaster.productId,
+            });
+            expect(adminProduct?.variants.map(v => v.id)).toEqual([toaster.variantId]);
+            // and the variant's Channels include the Store's
+            expect(adminProduct?.variants[0].channels.map(c => c.id)).toContain(m.megaMart.id);
+            // The Shop API finds the Product by its slug
+            const { product: bySlug } = await shopClient.query(shopProductBySlugDocument, {
+                slug: 'acme-toaster',
+            });
+            expect(bySlug?.id).toBe(toaster.productId);
+            // The shop has no Listing or price of its own
+            expect(await shopRowsInMegaMart(toaster.variantId)).toEqual({ listings: 0, prices: 0 });
+        });
+
+        it("approving a Listing checks the Product's slugs in the Store, and a Seller offer needs the Seller's price", async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createProduct } = await adminClient.query(createOwnedProductDocument, {
+                input: {
+                    owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Acme Lamp',
+                            slug: 'acme-lamp',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: 'ACME-LAMP',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Acme Lamp' }],
+                        prices: [],
+                    },
+                ],
+            });
+            const variantId = requireItem(createProductVariants[0]).id;
+            // The Store's own Product takes the slug while the Seller's Product is not in the Store
+            asChannel(m.megaMart.token);
+            await adminClient.query(createOwnedProductDocument, {
+                input: {
+                    translations: [
+                        { languageCode: LanguageCode.en, name: 'Lamp', slug: 'acme-lamp', description: '' },
+                    ],
+                },
+            });
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: variantId, storeId: m.megaMart.id, sellerId: m.acme.id },
+            });
+            await expectThrows(
+                () =>
+                    adminClient.query(setListingStatusDocument, {
+                        id: createListing.id,
+                        status: ListingStatus.APPROVED,
+                    }),
+                'The target channel already uses these slugs: acme-lamp',
+            );
+
+            await adminClient.query(updateProductDocument, {
+                input: {
+                    id: createProduct.id,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Acme Lamp', slug: 'acme-lamp-2' }],
+                },
+            });
+            await adminClient.query(setListingStatusDocument, {
+                id: createListing.id,
+                status: ListingStatus.APPROVED,
+            });
+            // Without a price of the Seller, the offer cannot be bought, so the Shop API leaves it out
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            const variantsInShop = async () => {
+                const { product } = await shopClient.query(shopOffersDocument, { id: createProduct.id });
+                return (product?.variants ?? []).map(v => v.id);
+            };
+            expect(await variantsInShop()).toEqual([]);
+
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(upsertEntriesDocument, {
+                priceListId: m.acme.baseListId,
+                entries: [{ productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 }],
+            });
+            asChannel(m.megaMart.token);
+            expect(await variantsInShop()).toEqual([variantId]);
+        });
+
         it('a Seller has no base list in a currency until it creates one', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
@@ -1716,6 +1881,15 @@ describe('Marketplace', () => {
             expect(await lineVariantPrices(m.outlet.token, requireItem(activeOrder).id)).toEqual([
                 MARKETPLACE_PRICES.acme,
             ]);
+            // The Shop API catalog shows the variant, with only the Seller's offer
+            const { product } = await shopClient.query(shopOffersDocument, { id: m.kettle.productId });
+            expect(
+                product?.variants.map(v => ({ id: v.id, sellers: v.offers.map(o => o.sellerId) })),
+            ).toEqual([{ id: m.kettle.variantId, sellers: [m.acme.id] }]);
+            const { products } = await shopClient.query(shopProductListDocument, {
+                options: { filter: { id: { eq: m.kettle.productId } } },
+            });
+            expect(products.totalItems).toBe(1);
             // The shop's own offer is still not on sale in the Outlet
             const { addItemToOrder: shopOffer } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: m.kettle.variantId,
