@@ -46,7 +46,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
-| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal` | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected). |
+| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -246,7 +246,7 @@ A Store sells into Markets, and each Market has one currency, a default language
 - **`TaxZoneStrategy.determineTaxZone(ctx, zones, market, order?)` takes the Market in place of the Channel**, and so does the optional `determineTaxCountryCode(ctx, market, zone, order)`. `defaultTaxCountryCode()` and `TaxRateService.findIncludedTaxRate(ctx, market, taxCategory)` take a Market too. `findIncludedTaxRate()` returns `undefined` when the Market has no default tax Zone.
 - **`MarketTaxSettingsEvent` replaces `ChannelTaxCountryEvent`.** It is published when the tax country, `pricesIncludeTax` or default tax Zone of a Market changes, with the changed settings and their previous values. A change on the Channel publishes it for the Channel's own Market.
 - **Changing a Channel's `availableCurrencyCodes`** creates a Market for each new currency and deletes the Market of each removed one. Removing a currency whose Market has Orders, or is the default Market of a SalesChannel, fails with `error.market-currency-in-use`.
-- **The `DefaultSearchPlugin` indexes the prices of the Channel's own Market**, and with `indexCurrencyCode`, those of the first Market in each other currency of the Store.
+- **The `DefaultSearchPlugin` indexes the prices of every Market of the Store** (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
 
 ## Orders belong to a Store, Market and SalesChannel
 
@@ -408,10 +408,10 @@ A PaymentMethod belongs to one Store, and only that Store offers it.
 
 For a v3 `ChannelAware` entity, the data migration is:
 
-| Shape | What happens to the v3 Channel assignments |
-| --- | --- |
+| Shape     | What happens to the v3 Channel assignments                                                                                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
-| Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
+| Child     | Nothing to move: drop the `channels` relation. The row follows its parent.                                                                                                                                                                                        |
 
 ```ts
 @Entity()
@@ -466,12 +466,34 @@ A ProductVariant is no longer assigned to Channels through a join table. A `List
 - **`ProductVariantChannel` is replaced by `Listing`**, and the variant's Store-scoped custom field values (`scope: 'store'`) move to `Listing.customFields`.
 - **`enabledInChannel` reads the Listing.** The Admin API `ProductVariant.enabledInChannel` field is `true` when the variant is listed in the Store: its Listing there is `APPROVED`, or it is listed without a row. Setting `enabledInChannel: false` writes `PAUSED`, and `true` writes `APPROVED`. The `enabledInChannel` list filter of variants uses the same rule.
 - **Removing a variant from an `ALL` Store pauses it.** The Store lists it without a row, so `removeProductVariantsFromChannel` writes a `PAUSED` Listing there instead of deleting one, and keeps its price there. Assigning it again sets the Listing to `APPROVED`. In a `SELECTED` Store, removing it deletes the Listing, as before.
-- **A variant needs a price in the Channel to be sold.** The Shop API, the order item checks and search leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency.
+- **A variant needs a price in the Channel to be sold.** The Shop API and the order item checks leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency. The `search` query returns it last, with a `null` price (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
 - **`ProductVariantChannelEvent` is replaced by `ListingEvent`.** It carries the `productVariant`, the `store`, the `seller` (`null` for the shop's own Listing) and `status` (a `ListingStatusChange`, `{ before, after }`), the Listing status before and after the change. It is published when a variant is assigned to a Store or removed from one, and when `enabledInChannel` changes. Creating a variant publishes it with `variantCreated: true`, only for the Stores in which the variant gets a Listing row: the active Store, the default Store, and the other Stores and the owner Store of its Product. The `ALL` Stores which list a new global variant without a row get none; the `ProductVariantEvent` of type `created` covers them. `after` is `null` when the Listing is deleted, and `before` is `null` when it is created. A variant that is listed without a row has the status `APPROVED`. As with `ProductStoreEvent`, `event.store.id` is the id that `event.channelId` was while Channels exist.
 - **`ChangeChannelEvent`, `findOneInChannel()`, `findInChannel()`, `assignToChannels()` and `removeFromChannels()`** take a `StoreListed` entity: a `ChannelAware` entity or a `ProductVariant`, which is not `ChannelAware` any more.
 - **The TypeORM subscriber data** of a variant create or update carries the `storeId` of the change, as well as the `channelId`.
 
 Search your code for `ProductVariantChannel`, `ProductVariantChannelEvent` and `variant.channels`. `npx vendure codemod channels` flags each use of `ProductVariantChannelEvent` with a comment.
+
+## The search index is keyed by Store and Market
+
+The `DefaultSearchPlugin` replaces its `search_index_item` table, which had a row per variant, language and Channel (and currency), with four tables:
+
+- `search_item`: the text of a variant, one row per language. A global product in many Stores has one row per language, so a change to its name writes those rows only.
+- `search_item_facet` and `search_item_collection`: the FacetValues and the Collections of each variant.
+- `search_price`: one row per Market and variant, for every Market of every Store which has the variant. It holds the price of the default offer (the buy box, which the `OfferSelectionStrategy` selects without a buyer), the lowest and highest price of all its offers, whether it is on sale in the Market (listed, not paused, not excluded by the Market), and its stock status.
+
+The index is rebuilt, not migrated. The tables hold only data derived from your catalog, so in the generated migration drop `search_index_item`, and run a full `reindex` once after deploying. Until then, the search returns nothing. A full reindex no longer empties the index first: it overwrites the rows and then deletes the ones it did not write, so the search keeps working while it runs.
+
+On Postgres, `search_item` has a `tsv` column, which the indexer writes. On start, the `PostgresSearchStrategy` creates the `btree_gin` extension and a GIN index on the owner Store and `tsv`, so that a Store which owns its catalogue searches only its own rows. If the database user may not create the extension, it creates the index on `tsv` alone and logs a warning. The entity metadata registers the index without synchronizing it, so synchronize and generated migrations leave it in place. On MySQL and MariaDB, the FULLTEXT index can't be narrowed to a Store, so with many Stores which share no products, use Postgres or an external search engine.
+
+- **`SearchResult.price`, `priceWithTax` and `currencyCode` are nullable**, a breaking change for typed storefronts. They are the price of the default offer in the Market of the request. A listed variant without a price in the Market is returned after the variants with one, with a `null` price. A search without a Market, such as one in a Seller context or in a global context of an installation with several Stores, has no prices and no currency. The `inStock` field is nullable for the same reason.
+- **The languages of the index** are those of the product's and the variant's translations, plus the default language of the config, whatever the languages of each Channel. A language without a translation falls back to the default language, as before.
+- **A Seller context** finds the Seller's own products.
+- **A grouped result** is in stock when one of its matching variants is. `inStock: false` with `groupByProduct: true` finds the products with no matching variant in stock.
+- **The Admin API `SearchResult.channelIds` field is deprecated.** Use `storeIds`, the Stores which have the result. While Channels exist, both return the same ids.
+- **The `indexCurrencyCode` option is removed.** A price row's Market fixes its currency, so each Market of a Store returns its own prices.
+- **A `collectionSlug` filter** finds the Collection with the slug in the Store of the request before the search runs. The index no longer holds Collection slugs.
+- **`SearchStrategy` has one method**, `search(ctx, input, { enabledOnly, include })`, which returns the page, the total and the FacetValue and Collection counts of a search, so that a strategy can compute them in one statement. It replaces `getSearchResults()`, `getTotalCount()`, `getFacetValueIds()` and `getCollectionIds()`. The built-in strategies extend the new `SqlSearchStrategy`. `getFieldsToSelect()`, `fieldsToSelect`, `applyLanguageConstraints()`, `createFacetIdCountMap()` and `createCollectionIdCountMap()` are removed, and `mapToSearchResult()` takes the RequestContext.
+- **`SearchIndexItem` is replaced** by `SearchItem`, `SearchItemFacet`, `SearchItemCollection` and `SearchPrice`. Code which reads `search_index_item` directly must read these instead.
 
 ## Collection filters run once, in their owner's context
 
@@ -535,17 +557,9 @@ Requests sent as `application/json` are unaffected. `@vendure/dashboard` and `@v
 
 If a client cannot send either header, name a header it already sends, for example `csrfPrevention: { requestHeaders: ['x-my-client-header', 'apollo-require-preflight'] }`. Setting `csrfPrevention: false` restores the v3 behaviour, and Vendure logs a warning at startup. See [CSRF prevention](/developer-guide/security/#csrf-prevention).
 
-### DefaultSearchPlugin indexes stock status and currency
+### DefaultSearchPlugin indexes stock status
 
-`indexStockStatus` and `indexCurrencyCode` now default to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter, and returns prices in the currency of the request in Channels with more than one currency.
-
-This changes the `search_index_item` table: it gets the `inStock` and `productInStock` columns, and `currencyCode` joins its primary key. The search index only holds data derived from your catalog, so in the generated migration, empty the table before the new columns are added (`DELETE FROM search_index_item`), and run a full reindex after deploying.
-
-To keep the v3 table and behaviour:
-
-```ts
-DefaultSearchPlugin.init({ indexStockStatus: false, indexCurrencyCode: false });
-```
+`indexStockStatus` now defaults to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter. Set `DefaultSearchPlugin.init({ indexStockStatus: false })` to leave them out.
 
 ### DefaultJobQueuePlugin buffers jobs in the database
 
