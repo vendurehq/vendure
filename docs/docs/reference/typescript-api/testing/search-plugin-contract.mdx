@@ -4,7 +4,7 @@ generated: true
 ---
 ## setUpSearchContractFixture
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="292" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="296" packageName="@vendure/testing" since="4.0.0" />
 
 Creates the catalogue of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture) through the Admin API, and waits
 until the search plugin has indexed it. Call it once per server, after `server.init()` and
@@ -35,7 +35,7 @@ Parameters
 
 ## searchContractCases
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="601" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="708" packageName="@vendure/testing" since="4.0.0" />
 
 The cases of the search plugin contract, which every search plugin must pass. Each case takes
 the [SearchContractEnvironment](/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment) and the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and returns its
@@ -68,7 +68,7 @@ describe('search plugin contract', () => {
 
 ## SEARCH_CONTRACT_CATALOG
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="32" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="33" packageName="@vendure/testing" since="4.0.0" />
 
 The catalogue of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture). Prices are net, in minor units, and the
 Stores' prices don't include tax. Every product is global and listed in both Stores, except the
@@ -80,12 +80,13 @@ Blender, which Store B owns.
 | Kettle | KETTLE-BLUE | blue | 3500 | 2900 | 3500 | Vertrag Wasserkocher |
 | Toaster | TOASTER | red | 5000, out of stock | 4200, out of stock | 5000, out of stock | (none) |
 | Mug | MUG-SMALL | blue | 1000 | excluded from the Market | 1000 | Vertrag Becher |
-| Mug | MUG-LARGE | blue | 1200 | excluded from the Market | 1200 | Vertrag Becher |
+| Mug | MUG-LARGE | blue | 1200, out of stock | excluded from the Market | 1200, out of stock | Vertrag Becher |
 | Lamp | LAMP | (none) | 2000 | no price | 2000 | Vertrag Lampe |
 | Blender | BLENDER | red | (not listed) | (not listed) | 4000 | (none) |
 
 Store A's Collection holds the Kettle and the Toaster. Its ONLY SalesChannel sells the Kettle
-and the Mug.
+and the Mug, and its ALL_EXCEPT SalesChannel sells all but the Toaster. Store C lists no product
+itself: the Seller sells the Lamp there, at 2100.
 
 ## SearchContractEnvironment
 
@@ -224,9 +225,11 @@ The catalogue that [setUpSearchContractFixture](/reference/typescript-api/testin
 interface SearchContractFixture {
     storeA: SearchContractStore;
     storeB: SearchContractStore;
+    storeC: SearchContractStore;
     marketsA: { usd: SearchContractMarket; gbp: SearchContractMarket };
     marketB: SearchContractMarket;
     onlyChannelA: { id: string; token: string };
+    exceptChannelA: { id: string; token: string };
     products: {
         kettle: SearchContractProduct;
         toaster: SearchContractProduct;
@@ -252,6 +255,11 @@ interface SearchContractFixture {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
 
 
+### storeC
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
+
+
 ### marketsA
 
 <MemberInfo kind="property" type={`{ usd: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractmarket'>SearchContractMarket</a>; gbp: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractmarket'>SearchContractMarket</a> }`}   />
@@ -263,6 +271,11 @@ interface SearchContractFixture {
 
 
 ### onlyChannelA
+
+<MemberInfo kind="property" type={`{ id: string; token: string }`}   />
+
+
+### exceptChannelA
 
 <MemberInfo kind="property" type={`{ id: string; token: string }`}   />
 
@@ -292,7 +305,7 @@ interface SearchContractFixture {
 </div>
 ## SearchContractCase
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="106" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="110" packageName="@vendure/testing" since="4.0.0" />
 
 One case of the search plugin contract. `run` makes its searches and returns one message per
 failed check, so an empty array is a pass. It doesn't throw on a failed check, so that a test

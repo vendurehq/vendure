@@ -2,7 +2,7 @@
 title: "ChannelAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="131" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="132" packageName="@vendure/core" since="4.0.0" />
 
 Reads and writes the channel assignment rows of [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entities: one row per
 (entity, Channel), holding the data which belongs to the entity in that Channel. See
@@ -25,13 +25,13 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     getMetadata(entityType: AnyEntity) => ChannelAssignmentMetadata | undefined;
     getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID = ctx.channelId) => Promise<T | undefined>;
     getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID = ctx.channelId) => Promise<Map<string, T>>;
-    getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<Set<string>>;
+    getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID, condition: StoreCatalogCondition = 'listed') => Promise<Set<string>>;
     storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string | undefined;
     trackStoreListing(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<() => Promise<(entityId: ID) => StoreListingChange>>;
     restrictToChannel(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, channelId: ID) => void;
     storeCatalogConditionOrThrow(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string;
-    getStoreIdsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds?: ID[]) => Promise<Map<string, string[]>>;
-    getChannelsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], relations?: FindOptionsRelations<Channel>) => Promise<Map<string, Channel[]>>;
+    getStoreIdsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds?: ID[], options?: StoreMembershipOptions) => Promise<Map<string, string[]>>;
+    getChannelsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], relations?: FindOptionsRelations<Channel>, options?: StoreMembershipOptions) => Promise<Map<string, Channel[]>>;
     getStoreIdsWithImplicitMembership(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[]) => Promise<Map<string, string[]>>;
     relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => ;
     getStoreOfChannel(ctx: RequestContext, channelId: ID) => Promise<Store>;
@@ -90,12 +90,13 @@ returned without a query.
 Returns the assignment rows of the given entities in one Channel, keyed by entity id.
 ### getIdsListedInStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Set<string>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a> = 'listed') => Promise<Set<string>>`}  since="4.0.0"  />
 
 Returns the ids of the given entities which the Store lists. A Product, ProductVariant or
 Collection is listed when it is a member of the Store and its row there, if it has one, lists
 it: see `ChannelAssignmentService.storeCatalogCondition`. Any other entity is listed when
-it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and [ListingEvent](/reference/typescript-api/events/event-types#listingevent)report it before and after a change.
+it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and [ListingEvent](/reference/typescript-api/events/event-types#listingevent)report it before and after a change. Pass another `condition` for the ids which meet it
+instead, such as `offered`, which a Seller's Listing meets too.
 ### storeCatalogCondition
 
 <MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string | undefined`}  since="4.0.0"  />
@@ -144,14 +145,15 @@ Like `ChannelAssignmentService.storeCatalogCondition`, but throws for an entity 
 than a Product, ProductVariant or Collection.
 ### getStoreIdsOfMembers
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, string[]>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[], options?: <a href='/reference/typescript-api/service-helpers/store-membership-options#storemembershipoptions'>StoreMembershipOptions</a>) => Promise<Map<string, string[]>>`}  since="4.0.0"  />
 
 Returns the ids of the Stores of which each of the given Products or Collections is a member
 (see `ChannelAssignmentService.storeCatalogCondition`), keyed by entity id, in one query.
-Limited to the given Stores, if any.
+Limited to the given Stores, if any. A Seller's `APPROVED` Listing makes a ProductVariant and
+its Product members, unless `options.sellerOffers` is `false`.
 ### getChannelsOfMembers
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], relations?: FindOptionsRelations<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>) => Promise<Map<string, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], relations?: FindOptionsRelations<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>, options?: <a href='/reference/typescript-api/service-helpers/store-membership-options#storemembershipoptions'>StoreMembershipOptions</a>) => Promise<Map<string, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>>`}  since="4.0.0"  />
 
 Returns the Channels of the Stores of which each of the given Products, Collections or
 ProductVariants is a member, keyed by entity id. It does not check that the entities are in
