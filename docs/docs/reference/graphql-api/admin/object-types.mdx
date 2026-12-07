@@ -5801,6 +5801,7 @@ type SalesChannel {
     Int: '/reference/graphql-api/admin/object-types#int',
     FacetValueResult: '/reference/graphql-api/admin/object-types#facetvalueresult',
     CollectionResult: '/reference/graphql-api/admin/object-types#collectionresult',
+    SearchResponsePriceData: '/reference/graphql-api/admin/object-types#searchresponsepricedata',
   }}
 >
 {`type SearchResponse {
@@ -5808,6 +5809,29 @@ type SalesChannel {
   totalItems: Int!
   facetValues: [FacetValueResult!]!
   collections: [CollectionResult!]!
+  """The prices of the results. Since 4.0.0"""
+  prices: SearchResponsePriceData!
+}`}
+</GraphQLDoc>
+
+<a name="searchresponsepricedata"></a>
+
+## SearchResponsePriceData
+
+<GraphQLDoc
+  type="type"
+  typeName="SearchResponsePriceData"
+  typeLinks={{
+    PriceRange: '/reference/graphql-api/admin/object-types#pricerange',
+  }}
+>
+{`"""
+The lowest and highest price of the results, after every filter. Results without a price are left
+out, and a range is null when no result has a price. Since 4.0.0
+"""
+type SearchResponsePriceData {
+  range: PriceRange
+  rangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -5826,12 +5850,16 @@ type SalesChannel {
     SearchResultPrice: '/reference/graphql-api/admin/object-types#searchresultprice',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Float: '/reference/graphql-api/admin/object-types#float',
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PriceRange: '/reference/graphql-api/admin/object-types#pricerange',
   }}
 >
 {`type SearchResult {
   enabled: Boolean!
   """An array of ids of the Channels in which this result appears"""
   channelIds: [ID!]!
+  """An array of ids of the Stores which have this result"""
+  storeIds: [ID!]!
   sku: String!
   slug: String!
   productId: ID!
@@ -5840,9 +5868,12 @@ type SalesChannel {
   productVariantId: ID!
   productVariantName: String!
   productVariantAsset: SearchResultAsset
-  price: SearchResultPrice!
-  priceWithTax: SearchResultPrice!
-  currencyCode: CurrencyCode!
+  """The price in the Market of the request, or null without one: see SearchResultPrice"""
+  price: SearchResultPrice
+  """The price with tax in the Market of the request, or null without one: see SearchResultPrice"""
+  priceWithTax: SearchResultPrice
+  """The currency of the Market of the request, or null when the request has no Market"""
+  currencyCode: CurrencyCode
   description: String!
   facetIds: [ID!]!
   facetValueIds: [ID!]!
@@ -5850,6 +5881,18 @@ type SalesChannel {
   collectionIds: [ID!]!
   """A relevance score for the result. Differs between database implementations"""
   score: Float!
+  """
+  Whether the result can be bought in the Market of the request: its default offer is on sale there,
+  has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+  """
+  purchasable: PurchasableStatus!
+  """
+  The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+  those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+  """
+  offerPriceRange: PriceRange
+  """As offerPriceRange, with tax. Since 4.0.0"""
+  offerPriceRangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -5885,7 +5928,11 @@ type SalesChannel {
     SinglePrice: '/reference/graphql-api/admin/object-types#singleprice',
   }}
 >
-{`"""The price of a search result product, either as a range or as a single price"""
+{`"""
+The price of a search result product, either as a range or as a single price. It is the price of
+the default offer (the buy box) in the Market of the request. A variant without a price in the
+Market has a null price, and is sorted after the variants with a price.
+"""
 union SearchResultPrice = PriceRange | SinglePrice`}
 </GraphQLDoc>
 

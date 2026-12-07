@@ -4,7 +4,7 @@ generated: true
 ---
 ## createStore
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="178" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="180" packageName="@vendure/testing" since="4.0.0" />
 
 Creates a Store, with its default Market and its SalesChannel, through the Admin API of the
 client, which must be logged in as an administrator who may create Channels. While Channel
@@ -188,6 +188,7 @@ interface CreateMarketHelperInput {
     defaultTaxZoneId?: string;
     defaultShippingZoneId?: string;
     countryIds?: string[];
+    stockLocationIds?: string[];
 }
 ```
 
@@ -243,12 +244,17 @@ interface CreateMarketHelperInput {
 <MemberInfo kind="property" type={`string[]`}   />
 
 
+### stockLocationIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
 
 
 </div>
 ## CreateSalesChannelHelperInput
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="92" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="94" packageName="@vendure/testing" since="4.0.0" />
 
 The input of [createSalesChannel](/reference/typescript-api/testing/store-helpers#createsaleschannel). The `storeId` is needed in a global context.
 
@@ -306,7 +312,7 @@ interface CreateSalesChannelHelperInput {
 </div>
 ## createMarket
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="234" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="236" packageName="@vendure/testing" since="4.0.0" />
 
 Creates a Market through the Admin API of the client, in the given Store, or in the Store of
 the client's context.
@@ -333,7 +339,7 @@ Parameters
 
 ## createSalesChannel
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="266" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="268" packageName="@vendure/testing" since="4.0.0" />
 
 Creates a SalesChannel through the Admin API of the client, in the given Store, or in the Store
 of the client's context. Shop API requests name it by its token.
