@@ -12,7 +12,7 @@ export interface TaxCountrySelectProps {
 
 /**
  * @description
- * Selects the tax country of a Channel by its code, or none. The enabled countries are offered.
+ * Selects the tax country of a Market by its code, or none. The enabled countries are offered.
  * A saved country that is not enabled stays selectable, so that saving the form keeps it. Unlike
  * {@link AddressCountrySelect}, which is for a required field, it can be cleared.
  */
