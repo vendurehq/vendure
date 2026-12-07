@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'b2b_segments' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:sales / education",
+  "global widening of the default Channel administrators: visibleOrders admin:sales / trade",
+  "global widening of the default Channel administrators: visibleOrders admin:sales / wholesale",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'regions' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "products owned by another Store leave the default Store: storefronts default / products / lamp",
+  "products owned by another Store leave the default Store: storefronts default / totalItems",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'single_shop' > behaves the same after migrateChannelsFromV3() 1`] = `[]`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'tenants' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:platform / acme",
+  "global widening of the default Channel administrators: visibleOrders admin:platform / globex",
+  "products owned by another Store leave the default Store: storefronts default / products / lamp",
+  "products owned by another Store leave the default Store: storefronts default / products / mug",
+  "products owned by another Store leave the default Store: storefronts default / products / poster",
+  "products owned by another Store leave the default Store: storefronts default / products / tshirt",
+  "products owned by another Store leave the default Store: storefronts default / totalItems",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'touchpoints' > behaves the same after migrateChannelsFromV3() 1`] = `[]`;
