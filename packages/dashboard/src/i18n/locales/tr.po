@@ -122,7 +122,7 @@ msgstr "Harici kimlik doğrulama stratejisi kullanılıyor: {strategy}"
 msgid "Select a reason..."
 msgstr "Bir neden seçin..."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
 
@@ -249,6 +249,7 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {{1} stok konumu silinemedi: {messages}} other {{2} stok konumu silinemedi: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
@@ -366,8 +367,7 @@ msgstr "Bu kargo yöntemini uygun olup olmadığını ve kargo maliyetinin ne ol
 msgid "Stock Locations"
 msgstr "Stok Konumları"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr ""
 
@@ -1325,6 +1325,10 @@ msgstr "Bölge güncellenemedi"
 msgid "Password"
 msgstr "Şifre"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Failed to delete"
@@ -1430,6 +1434,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Her 5 saniyede"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully created collection"
@@ -1873,8 +1881,8 @@ msgid "Tax country"
 msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role. It can be assigned on every channel."
+#~ msgstr ""
 
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -2435,8 +2443,8 @@ msgid "Failed to update tax category"
 msgstr "Vergi kategorisi güncellenemedi"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role is owned by the channel <0/> and can only be assigned there."
-msgstr ""
+#~ msgid "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
@@ -2547,7 +2555,7 @@ msgstr "Başlangıç"
 msgid "Duplicate"
 msgstr "Çoğalt"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -3386,7 +3394,7 @@ msgstr "Bunlar <0>{customerGroupName}</0> müşteri grubundaki müşterilerdir."
 msgid "Manage global views"
 msgstr "Genel görünümleri yönet"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
@@ -4142,8 +4150,8 @@ msgid "Failed to upload image"
 msgstr "Görsel yüklenemedi"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
-msgstr ""
+#~ msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -4384,6 +4392,10 @@ msgstr "Kargo yöntemi başarıyla güncellendi"
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "Ürün varyantı güncellenemedi"
@@ -4438,7 +4450,7 @@ msgstr ""
 msgid "{saleable} in stock"
 msgstr "Stokta {saleable} adet"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr ""
 
@@ -4672,7 +4684,7 @@ msgstr "Öğe seç"
 msgid "New product"
 msgstr "Yeni ürün"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr ""
 
@@ -4738,6 +4750,7 @@ msgstr ""
 msgid "This field is invalid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Owner"
 msgstr ""
@@ -5549,6 +5562,10 @@ msgstr "Ödeme Tamamlandı"
 msgid "orderState.Shipped"
 msgstr "Gönderildi"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be owned by <0/> and can only be assigned there."
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6148,8 +6165,7 @@ msgstr "Taşı"
 msgid "Edit or delete existing tags"
 msgstr "Mevcut etiketleri düzenle veya sil"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
 msgstr ""
 
@@ -6969,6 +6985,10 @@ msgstr "Bu kargo yöntemini test etmek için \"Testi Çalıştır\"a tıklayın.
 msgid "Gross price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "None picked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
 msgstr "Yönetici başarıyla güncellendi"
@@ -7498,7 +7518,7 @@ msgstr "Bölge başarıyla oluşturuldu"
 msgid "{totalCount} scopes"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr ""
 
@@ -7525,6 +7545,10 @@ msgstr "Yeni özellik"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
+msgstr ""
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role is owned by <0/> and can only be assigned there."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7804,8 +7828,8 @@ msgid "There was a problem loading your latest orders."
 msgstr "Son siparişleriniz yüklenirken bir sorun oluştu."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
-msgstr ""
+#~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgstr ""
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
@@ -7961,6 +7985,10 @@ msgstr "Ara..."
 msgid "Language: {0}"
 msgstr "Dil: {0}"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Seller"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
 msgstr "Genel dil ayarlarını görüntüleme izniniz yok"
@@ -7994,7 +8022,7 @@ msgstr "Etkin"
 msgid "Tax base"
 msgstr "Vergi matrahı"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -8042,7 +8070,7 @@ msgstr "Ödeme tamamlandı"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr ""
 
@@ -8086,7 +8114,7 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "Siparişe ödeme ekle"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Loading..."
 msgstr "Yükleniyor..."
 

@@ -122,7 +122,7 @@ msgstr "Using external authentication strategy: {strategy}"
 msgid "Select a reason..."
 msgstr "Select a reason..."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr "Search Sellers..."
 
@@ -249,6 +249,7 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr "Shared"
 
@@ -366,8 +367,7 @@ msgstr "Test this shipping method by simulating an order to see if it's eligible
 msgid "Stock Locations"
 msgstr "Stock Locations"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr "Select Sellers"
 
@@ -1325,6 +1325,10 @@ msgstr "Failed to update zone"
 msgid "Password"
 msgstr "Password"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr "This is a shared role. It can be assigned in every Store and for every Seller."
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Failed to delete"
@@ -1430,6 +1434,10 @@ msgstr "{maxKits} of {0} kits available to fulfill"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Every 5 seconds"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Store"
+msgstr "A Store"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully created collection"
@@ -1873,8 +1881,8 @@ msgid "Tax country"
 msgstr "Tax country"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role. It can be assigned on every channel."
-msgstr "This is a shared role. It can be assigned on every channel."
+#~ msgid "This is a shared role. It can be assigned on every channel."
+#~ msgstr "This is a shared role. It can be assigned on every channel."
 
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -2435,8 +2443,8 @@ msgid "Failed to update tax category"
 msgstr "Failed to update tax category"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role is owned by the channel <0/> and can only be assigned there."
-msgstr "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgid "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgstr "This role is owned by the channel <0/> and can only be assigned there."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
@@ -2547,7 +2555,7 @@ msgstr "Starts at"
 msgid "Duplicate"
 msgstr "Duplicate"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -3386,7 +3394,7 @@ msgstr "These are the customers in the <0>{customerGroupName}</0> customer group
 msgid "Manage global views"
 msgstr "Manage global views"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
@@ -4142,8 +4150,8 @@ msgid "Failed to upload image"
 msgstr "Failed to upload image"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
-msgstr "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgstr "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -4384,6 +4392,10 @@ msgstr "Successfully updated shipping method"
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
+msgstr "This role will be shared, so it can be assigned in every Store and for every Seller."
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "Failed to update product variant"
@@ -4438,7 +4450,7 @@ msgstr "Color 3"
 msgid "{saleable} in stock"
 msgstr "{saleable} in stock"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr "Seller {id}"
 
@@ -4672,7 +4684,7 @@ msgstr "Select item"
 msgid "New product"
 msgstr "New product"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr "The list could not be loaded"
 
@@ -4738,6 +4750,7 @@ msgstr "Keep the discounts the order was paid with"
 msgid "This field is invalid"
 msgstr "This field is invalid"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Owner"
 msgstr "Owner"
@@ -5549,6 +5562,10 @@ msgstr "Payment settled"
 msgid "orderState.Shipped"
 msgstr "Shipped"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be owned by <0/> and can only be assigned there."
+msgstr "This role will be owned by <0/> and can only be assigned there."
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr "This cannot be saved until the following are fixed:"
@@ -6148,8 +6165,7 @@ msgstr "Move"
 msgid "Edit or delete existing tags"
 msgstr "Edit or delete existing tags"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
 msgstr "Select Stores"
 
@@ -6969,6 +6985,10 @@ msgstr "Click \"Run Test\" to test this shipping method."
 msgid "Gross price"
 msgstr "Gross price"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "None picked"
+msgstr "None picked"
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
 msgstr "Successfully updated administrator"
@@ -7498,7 +7518,7 @@ msgstr "Successfully created zone"
 msgid "{totalCount} scopes"
 msgstr "{totalCount} scopes"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr "Store {id}"
 
@@ -7526,6 +7546,10 @@ msgstr "New facet"
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
 msgstr "Color 5"
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role is owned by <0/> and can only be assigned there."
+msgstr "This role is owned by <0/> and can only be assigned there."
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -7804,8 +7828,8 @@ msgid "There was a problem loading your latest orders."
 msgstr "There was a problem loading your latest orders."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
-msgstr "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgstr "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
@@ -7961,6 +7985,10 @@ msgstr "Search..."
 msgid "Language: {0}"
 msgstr "Language: {0}"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Seller"
+msgstr "A Seller"
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
 msgstr "You don't have permission to view global language settings"
@@ -7994,7 +8022,7 @@ msgstr "Active"
 msgid "Tax base"
 msgstr "Tax base"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -8042,7 +8070,7 @@ msgstr "Payment settled"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr "Search Stores..."
 
@@ -8086,7 +8114,7 @@ msgstr "Order total"
 msgid "Add payment to order"
 msgstr "Add payment to order"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Loading..."
 msgstr "Loading..."
 

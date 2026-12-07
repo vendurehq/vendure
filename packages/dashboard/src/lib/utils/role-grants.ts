@@ -269,15 +269,15 @@ export function listedEntityIds(
 /**
  * @description
  * The scopes picked when the Role is picked: the owner of a Store- or Seller-owned Role, all
- * Stores for the SuperAdmin Role, and otherwise the active Store. None if the active user
- * cannot grant the Role there.
+ * Stores for the SuperAdmin Role, and otherwise the active Store or Seller. None if the active
+ * scope is global, or if the active user cannot grant the Role there.
  *
  * @docsCategory utils
  * @since 4.0.0
  */
 export function defaultGrantScopes(
     role: GrantableRole,
-    activeStoreId: string | undefined,
+    activeScope: RoleScope | undefined,
     scopes: UserScopes | undefined,
     scopesByName: PermissionScopesByName,
     options: GrantOptions = {},
@@ -289,10 +289,33 @@ export function defaultGrantScopes(
           ? { kind: 'STORE', storeId: owner.storeId }
           : owner?.kind === 'SELLER' && owner.sellerId
             ? { kind: 'SELLER', sellerId: owner.sellerId }
-            : activeStoreId
-              ? { kind: 'STORE', storeId: activeStoreId }
-              : undefined;
+            : activeScope?.kind === 'GLOBAL'
+              ? undefined
+              : activeScope;
     return candidate && !grantRefusalAt(role, candidate, scopes, scopesByName, options) ? [candidate] : [];
+}
+
+/**
+ * @description
+ * The Dashboard's active scope as a Role scope: global, the Store, or the Seller. A Seller
+ * working in a Store is the Seller's scope.
+ *
+ * @docsCategory utils
+ * @since 4.0.0
+ */
+export function toRoleScope(
+    scope: { kind: PermissionScopeKind; storeId?: string; sellerId?: string } | undefined,
+): RoleScope | undefined {
+    if (!scope) {
+        return undefined;
+    }
+    if (scope.kind === 'SELLER') {
+        return scope.sellerId ? { kind: 'SELLER', sellerId: scope.sellerId } : undefined;
+    }
+    if (scope.kind === 'STORE') {
+        return scope.storeId ? { kind: 'STORE', storeId: scope.storeId } : undefined;
+    }
+    return { kind: 'GLOBAL' };
 }
 
 /**
