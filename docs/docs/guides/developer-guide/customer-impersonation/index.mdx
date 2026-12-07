@@ -25,6 +25,8 @@ The flow is:
 
 The administrator needs the `ImpersonateCustomer` permission. It also lets the administrator list and end impersonation sessions.
 
+The permission applies only globally, so the administrator must hold it in a global role assignment. The reason: the session of a Customer is valid in every Store of the Customer's pool, not only in the Store where the administrator works. In a Store assignment or in a Seller context, the permission does not count.
+
 ## Configuration
 
 Set `authOptions.customerImpersonation` in your Vendure config:

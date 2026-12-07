@@ -4,6 +4,7 @@ import {
     CurrencyCode,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
     Permission,
 } from '@vendure/common/lib/generated-types';
 import {
@@ -62,6 +63,12 @@ const OTHER_ADMIN = {
     firstName: 'Olly',
     lastName: 'Other',
 };
+const STORE_ADMIN = {
+    emailAddress: 'stella@test.com',
+    password: 'stella-pass',
+    firstName: 'Stella',
+    lastName: 'Store',
+};
 const SAME_POOL_CHANNEL = { code: 'same-pool', token: 'same-pool-token' };
 const OTHER_POOL_CHANNEL = { code: 'other-pool', token: 'other-pool-token' };
 
@@ -113,6 +120,14 @@ const endSessionDocument = adminGraphql(`
     mutation EndCustomerImpersonationSession($id: ID!) {
         endCustomerImpersonationSession(id: $id) {
             success
+        }
+    }
+`);
+
+const createSellerDocument = adminGraphql(`
+    mutation CreateSeller($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
         }
     }
 `);
@@ -185,6 +200,7 @@ describe('Customer impersonation', () => {
 
     let buyer: { id: string; emailAddress: string; firstName: string; lastName: string };
     let guestCustomerId: string;
+    let sellerId: string;
 
     beforeAll(async () => {
         await server.init({
@@ -255,15 +271,29 @@ describe('Customer impersonation', () => {
         await adminClient.query(createAdministratorDocument, {
             input: {
                 ...SUPPORT_ADMIN,
-                roleAssignments: ['T_1', ...channelIds].map(channelId => ({
+                roleAssignments: [{ roleId: impersonator.id, scope: { kind: OwnerKind.GLOBAL } }],
+            },
+        });
+        // The Role in every Store, but not globally
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                ...STORE_ADMIN,
+                roleAssignments: ['T_1', ...channelIds].map(storeId => ({
                     roleId: impersonator.id,
-                    channelId,
+                    scope: { kind: OwnerKind.STORE, storeId },
                 })),
             },
         });
         await adminClient.query(createAdministratorDocument, {
-            input: { ...OTHER_ADMIN, roleAssignments: [{ roleId: reader.id, channelId: 'T_1' }] },
+            input: {
+                ...OTHER_ADMIN,
+                roleAssignments: [{ roleId: reader.id, scope: { kind: OwnerKind.GLOBAL } }],
+            },
         });
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Impersonation Seller' },
+        });
+        sellerId = createSeller.id;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -359,6 +389,29 @@ describe('Customer impersonation', () => {
             await adminClient.asUserWithCredentials(OTHER_ADMIN.emailAddress, OTHER_ADMIN.password);
 
             await expectForbidden(() => adminClient.query(createCodeDocument, { customerId: buyer.id }));
+        });
+
+        // A Customer's session is valid in every Store of the pool, so a Store assignment is not enough
+        it('is refused with the ImpersonateCustomer permission of a Store assignment', async () => {
+            await adminClient.asUserWithCredentials(STORE_ADMIN.emailAddress, STORE_ADMIN.password);
+
+            for (const token of [E2E_DEFAULT_CHANNEL_TOKEN, SAME_POOL_CHANNEL.token]) {
+                adminClient.setChannelToken(token);
+                await expectForbidden(() => adminClient.query(createCodeDocument, { customerId: buyer.id }));
+                await expectForbidden(() => adminClient.query(sessionsDocument));
+            }
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it('is refused in a Seller context', async () => {
+            await adminClient.asUserWithCredentials(SUPPORT_ADMIN.emailAddress, SUPPORT_ADMIN.password);
+            adminClient.setSellerHeader(sellerId);
+            try {
+                await expectForbidden(() => adminClient.query(createCodeDocument, { customerId: buyer.id }));
+                await expectForbidden(() => adminClient.query(sessionsDocument));
+            } finally {
+                adminClient.setSellerHeader(undefined);
+            }
         });
 
         it('is refused for a guest customer', async () => {

@@ -379,7 +379,7 @@ A StockLocation is owned by one Store and can be assigned to others. The locatio
 
 ## Customer impersonation
 
-Administrators with the new `ImpersonateCustomer` permission can log in to the storefront as a Customer. See [Customer impersonation](/developer-guide/customer-impersonation).
+Administrators with the new `ImpersonateCustomer` permission can log in to the storefront as a Customer. See [Customer impersonation](/developer-guide/customer-impersonation). The permission applies only globally: it counts only in a global role assignment, and a Role owned by a Store or a Seller cannot have it.
 
 - **The database schema changes.** The generated v4 migration adds the `customer_impersonation_code` table and the nullable `impersonatingAdministratorId` column of `authenticated_session`. No data migration is needed.
 - **A custom `SessionCacheStrategy` must keep `impersonatingAdministratorId`.** `CachedSession` has the new optional field. A strategy which stores only some fields of the session must store it too. If it does not, an impersonation session acts as a normal session of the Customer, and the password and email address mutations are no longer refused in it.

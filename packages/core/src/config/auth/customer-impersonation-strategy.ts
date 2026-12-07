@@ -11,7 +11,7 @@ import { Customer } from '../../entity/customer/customer.entity';
  *
  * Use it to add rules, for example to limit an administrator to the Customers of the companies
  * assigned to them. The {@link DefaultCustomerImpersonationStrategy} allows every administrator
- * with the `ImpersonateCustomer` permission on the active Channel.
+ * with the `ImpersonateCustomer` permission. Only a global role assignment grants this permission.
  *
  * @example
  * ```ts
