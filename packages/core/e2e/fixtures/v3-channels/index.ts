@@ -166,6 +166,19 @@ export const b2bSegments: FixtureDefinition = {
 };
 
 /**
+ * The `poolForChannel` option which gives each Channel the CustomerPool which the fixture declares,
+ * or `undefined` when every Channel is in the default pool.
+ */
+export function fixturePools(
+    fixture: FixtureDefinition,
+): ((channel: { code: string }) => string) | undefined {
+    const pools = new Map((fixture.channels ?? []).map(c => [c.code, c.customerPool ?? 'default']));
+    return [...pools.values()].some(pool => pool !== 'default')
+        ? channel => pools.get(channel.code) ?? 'default'
+        : undefined;
+}
+
+/**
  * The fixtures which need no plugin. A test server cannot change its plugins within one spec
  * file, so the fixture in `./multivendor` has to be loaded in a spec file of its own.
  */

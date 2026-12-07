@@ -111,14 +111,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         return (inCurrency.find(m => idsAreEqual(m.id, store?.defaultMarketId)) ?? inCurrency[0])?.id ?? null;
     };
     const withoutMarket = new Map<string, OrdersWithoutMarket>();
-    // The seller Channels of the lines: from the v3 column while migrateOrderLineSellers() has not
-    // dropped it, and else the Channels of the Seller of each line
-    const lineSellerChannelsSql = (await sql.columns('order_line')).includes('sellerChannelId')
-        ? `SELECT DISTINCT ${esc('orderId')}, ${esc('sellerChannelId')} FROM ${tbl('order_line')}
-           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
-        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
-           FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
-           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+    const lineSellerChannelsSql = await getLineSellerChannelsSql(sql);
     const isNotSellerOrder = `(${esc('type')} <> :sellerType OR ${esc('aggregateOrderId')} IS NULL)`;
     let migrated = 0;
     let lastId: ID | undefined;
@@ -150,21 +143,11 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
             { storeId: ID; marketId: ID | null; salesChannelId: ID | null; ids: ID[] }
         >();
         for (const order of orders) {
-            const channelIds = assignments
-                .filter(a => idsAreEqual(a.orderId, order.id))
-                .map(a => a.channelId)
-                .sort(compareIdsForLockOrder);
-            const ownChannels = channelIds.filter(
-                id =>
-                    !idsAreEqual(id, defaultChannel.id) &&
-                    !sellerChannels.some(
-                        s => idsAreEqual(s.orderId, order.id) && idsAreEqual(s.sellerChannelId, id),
-                    ),
+            const channelId = chooseOrderChannel(
+                assignments.filter(a => idsAreEqual(a.orderId, order.id)).map(a => a.channelId),
+                defaultChannel.id,
+                sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
             );
-            const channelId =
-                ownChannels[0] ??
-                channelIds.find(id => !idsAreEqual(id, defaultChannel.id)) ??
-                defaultChannel.id;
             const storeId = getStoreIdOfChannel(channelId);
             const marketId = marketOf(storeId, order.currencyCode);
             const salesChannelId = salesChannels.find(s => idsAreEqual(s.storeId, storeId))?.id ?? null;
@@ -206,6 +189,41 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         );
     }
     return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders };
+}
+
+/**
+ * The query for the seller Channels of the lines of some Orders (`:...orderIds`): from the v3
+ * column while `migrateOrderLineSellers()` has not dropped it, and else the Channels of the Seller
+ * of each line.
+ *
+ * @internal
+ */
+export async function getLineSellerChannelsSql(sql: MigrationSql): Promise<string> {
+    const { esc, tbl } = sql;
+    return (await sql.columns('order_line')).includes('sellerChannelId')
+        ? `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')}
+           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
+        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
+           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+}
+
+/**
+ * The Channel whose Store an Order that is not a seller Order goes to: the Channel it was placed
+ * in, leaving out the default Channel and the Channels of the sellers of its lines. With several,
+ * the one with the lowest id, and with none, the default Channel.
+ *
+ * @internal
+ */
+export function chooseOrderChannel(channelIds: ID[], defaultChannelId: ID, sellerChannelIds: ID[]): ID {
+    const sorted = [...channelIds].sort(compareIdsForLockOrder);
+    const nonDefault = sorted.filter(id => !idsAreEqual(id, defaultChannelId));
+    return (
+        nonDefault.find(id => !sellerChannelIds.some(s => idsAreEqual(s, id))) ??
+        nonDefault[0] ??
+        defaultChannelId
+    );
 }
 
 /**

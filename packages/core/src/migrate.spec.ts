@@ -3,6 +3,7 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { VendureEntity } from './entity/base/base.entity';
@@ -14,6 +15,7 @@ import {
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    splitChannelsMigrationStatements,
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
@@ -459,6 +461,121 @@ describe('getTemplate()', () => {
         expect(template).not.toContain('deduplicateTranslations');
         expect(template).not.toContain('@vendure/core');
         expect(template).toContain(upSqls[0]);
+    });
+});
+
+describe('the migration of a v3 database with Channels', () => {
+    const queries = [
+        'ALTER TABLE "api_key_channels_channel" DROP CONSTRAINT "FK_1"',
+        'CREATE TABLE "store" ("id" SERIAL NOT NULL)',
+        'DROP TABLE "api_key_channels_channel"',
+        'ALTER TABLE "order_line" DROP COLUMN "sellerChannelId"',
+    ];
+    const formatted = queries.map(q => `        await queryRunner.query(\`${q}\`);`);
+
+    it('moves the statements which drop api_key_channels_channel after the composer', () => {
+        expect(splitChannelsMigrationStatements(queries, formatted)).toEqual({
+            beforeComposer: [formatted[1], formatted[3]],
+            afterComposer: [formatted[0], formatted[2]],
+        });
+    });
+
+    it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
+        const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);
+        const template = getTemplate('v4-upgrade', 1700000000000, beforeComposer, [], [], { afterComposer });
+        expect(template).toContain(
+            'import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
+        const order = [
+            'await prepareChannelsMigration(queryRunner);',
+            formatted[1],
+            formatted[3],
+            'await migrateChannelsFromV3(queryRunner);',
+            formatted[0],
+            formatted[2],
+            'await removeLegacyChannelTables(queryRunner);',
+            'public async down(',
+        ].map(text => template.indexOf(text));
+        expect(order.every(index => index > template.indexOf('public async up('))).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it('passes the entity mapping to migrateChannelsFromV3 as an object literal', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
+            afterComposer: [],
+            entityMapping: { Review: 'PoolScoped', Banner: null },
+        });
+        expect(template).not.toContain('.json"');
+        expect(template).toContain(
+            [
+                'await migrateChannelsFromV3(queryRunner, {',
+                '            // From vendure-v4-entities.json, when this migration was generated',
+                '            entities: {',
+                '                "Banner": null,',
+                '                "Review": "PoolScoped",',
+                '            },',
+                '        });',
+            ].join('\n'),
+        );
+    });
+
+    // A generated migration must compile in a project with the default tsconfig, which has no
+    // resolveJsonModule. @vendure/core resolves to the source of the three functions it imports.
+    it('generates a migration which type-checks', () => {
+        const template = getTemplate(
+            'v4-upgrade',
+            1700000000000,
+            ['        await queryRunner.query(`SELECT 1`);'],
+            [],
+            ['product_translation'],
+            {
+                afterComposer: ['        await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);'],
+                entityMapping: { Review: 'PoolScoped', Banner: null },
+            },
+        );
+        // Inside the package, so that typeorm resolves from its node_modules
+        const dir = fs.mkdtempSync(path.join(__dirname, '..', '.migration-template-'));
+        try {
+            const file = path.join(dir, '1700000000000-v4-upgrade.ts');
+            fs.writeFileSync(file, template);
+            const stub = path.join(dir, 'vendure-core.ts');
+            const source = (name: string) =>
+                path.join(__dirname, 'migration-utils', name).split(path.sep).join('/');
+            fs.writeFileSync(
+                stub,
+                `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
+                    `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
+            );
+            const program = ts.createProgram([file], {
+                noEmit: true,
+                strict: true,
+                skipLibCheck: true,
+                experimentalDecorators: true,
+                emitDecoratorMetadata: true,
+                target: ts.ScriptTarget.ES2021,
+                module: ts.ModuleKind.CommonJS,
+                moduleResolution: ts.ModuleResolutionKind.Node10,
+                esModuleInterop: true,
+                baseUrl: dir,
+                paths: { '@vendure/core': [stub] },
+            });
+            const diagnostics = ts
+                .getPreEmitDiagnostics(program)
+                .filter(d => d.file?.fileName === file)
+                .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+            expect(diagnostics).toEqual([]);
+        } finally {
+            fs.removeSync(dir);
+        }
+    }, 120_000);
+
+    it('combines the core imports with deduplicateTranslations', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], ['product_translation'], {
+            afterComposer: [],
+        });
+        expect(template).toContain(
+            'import { deduplicateTranslations, migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
     });
 });
 
