@@ -6,6 +6,7 @@ import {
     Brackets,
     EntitySubscriberInterface,
     InsertEvent,
+    Not,
     QueryRunner,
     RemoveEvent,
     TransactionCommitEvent,
@@ -152,7 +153,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         }
     }
 
-    private deferActiveOrderCacheInvalidation(ctx: RequestContext, session: CachedSession): boolean {
+    private deferSessionCacheInvalidation(ctx: RequestContext, token: string): boolean {
         const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
         if (!queryRunner?.isTransactionActive) {
             return false;
@@ -164,7 +165,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             tokens = new Set();
             this.pendingSessionCacheInvalidations.set(queryRunner, tokens);
         }
-        tokens.add(session.token);
+        tokens.add(token);
         return true;
     }
 
@@ -377,7 +378,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             session.activeOrder = order;
             await this.connection.getRepository(ctx, Session).save(session, { reload: false });
             const updatedSerializedSession = this.serializeSession(session);
-            if (!this.deferActiveOrderCacheInvalidation(ctx, updatedSerializedSession)) {
+            if (!this.deferSessionCacheInvalidation(ctx, updatedSerializedSession.token)) {
                 await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));
             }
             return updatedSerializedSession;
@@ -404,7 +405,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 session.activeOrder = null;
                 await this.connection.getRepository(ctx, Session).save(session);
                 const updatedSerializedSession = this.serializeSession(session);
-                if (!this.deferActiveOrderCacheInvalidation(ctx, updatedSerializedSession)) {
+                if (!this.deferSessionCacheInvalidation(ctx, updatedSerializedSession.token)) {
                     await this.sessionCacheStrategy.set(updatedSerializedSession);
                 }
                 return updatedSerializedSession;
@@ -443,6 +444,36 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         await this.connection.getRepository(ctx, AuthenticatedSession).remove(userSessions);
         for (const session of userSessions) {
             await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+        }
+    }
+
+    /**
+     * @description
+     * Deletes the sessions a User created by logging in, for use after their credentials change.
+     * Sessions belonging to the User's API keys are kept, because deleting them would make the keys
+     * unusable. If `exceptSessionToken` is given, that session is kept too, so that the User who
+     * changed their own password stays logged in.
+     *
+     * @since 3.8.3
+     */
+    async deleteLoginSessionsByUser(
+        ctx: RequestContext,
+        userId: ID,
+        options: { exceptSessionToken?: string } = {},
+    ): Promise<void> {
+        const sessions = await this.connection.getRepository(ctx, AuthenticatedSession).find({
+            where: {
+                user: { id: userId },
+                authenticationStrategy: Not(API_KEY_AUTH_STRATEGY_NAME),
+                ...(options.exceptSessionToken ? { token: Not(options.exceptSessionToken) } : {}),
+            },
+        });
+        await this.connection.getRepository(ctx, AuthenticatedSession).remove(sessions);
+        for (const session of sessions) {
+            await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+            // A concurrent request could re-cache a session from the database before this
+            // transaction commits, so evict it again once the transaction ends.
+            this.deferSessionCacheInvalidation(ctx, session.token);
         }
     }
 
