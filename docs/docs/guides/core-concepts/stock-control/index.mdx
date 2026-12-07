@@ -133,7 +133,7 @@ export const config: VendureConfig = {
 
 A reservation is kept per ProductVariant and Seller, not per stock location, and counts in every Channel which sells the variant. Requests which add the same variant to different carts wait for each other, because the stock check and the reservation happen under one lock. The search index does not change when stock is reserved.
 
-The Admin API shows the reserved units in `ProductVariant.stockReserved` and lists them in `ProductVariant.stockReservations`. The `releaseStockReservation` mutation releases one. The Shop API shows `stockReservedQuantity` and `stockReservationExpiresAt` on each `OrderLine`, which a storefront can use to show how long the cart holds its items.
+The Admin API shows the reserved units in `ProductVariant.stockReserved` and lists them in `ProductVariant.stockReservations`. The `releaseStockReservation` mutation releases one. In a Seller context, these fields and the mutation see only the reservations of that Seller. The Shop API shows `stockReservedQuantity` and `stockReservationExpiresAt` on each `OrderLine`, which a storefront can use to show how long the cart holds its items.
 
 #### Holding stock from a plugin
 

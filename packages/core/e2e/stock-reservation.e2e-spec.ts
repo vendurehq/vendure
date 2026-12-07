@@ -171,6 +171,30 @@ const releaseReservationDocument = graphqlAdmin(`
     }
 `);
 
+const createSellerDocument = gql`
+    mutation ReservationCreateSeller($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
+        }
+    }
+`;
+
+const createProductDocument = gql`
+    mutation ReservationCreateProduct($input: CreateProductInput!) {
+        createProduct(input: $input) {
+            id
+        }
+    }
+`;
+
+const createVariantsDocument = gql`
+    mutation ReservationCreateVariants($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+        }
+    }
+`;
+
 const createDraftOrderDocument = graphqlAdmin(`
     mutation ReservationCreateDraftOrder {
         createDraftOrder {
@@ -562,11 +586,11 @@ describe('Stock reservations', () => {
             expect((await getVariant('T_1')).stockReserved).toBe(0);
         });
 
-        it('not with the mutation in a Channel which does not have the variant', async () => {
+        it('not with the mutation in a Store which does not have the variant', async () => {
             await setVariantStock('T_1', 5);
             await addItem(await customerClient(CUSTOMER_A), 'T_1', 2);
             const [reservation] = (await getVariant('T_1')).stockReservations;
-            await adminClient.query(createChannelDocument, {
+            const { createChannel } = await adminClient.query(createChannelDocument, {
                 input: {
                     code: 'other-channel',
                     token: 'other-channel-token',
@@ -578,16 +602,95 @@ describe('Stock reservations', () => {
                 },
             });
 
+            // The Store is selected by its Channel token, then by the Store header, which takes its id
             adminClient.setChannelToken('other-channel-token');
             try {
                 const { releaseStockReservation } = await adminClient.query(releaseReservationDocument, {
                     id: reservation.id,
                 });
                 expect(releaseStockReservation.result).toBe('NOT_DELETED');
+                adminClient.setChannelToken(null);
+                adminClient.setStoreHeader((createChannel as { id: string }).id);
+                const byHeader = await adminClient.query(releaseReservationDocument, { id: reservation.id });
+                expect(byHeader.releaseStockReservation.result).toBe('NOT_DELETED');
             } finally {
+                adminClient.setStoreHeader(undefined);
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
             expect((await getVariant('T_1')).stockReserved).toBe(2);
+        });
+
+        it('in a Seller context, only the reservations of the Seller', async () => {
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'Reserving Seller' },
+            });
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(createSeller.id);
+            try {
+                // A Product created in a Seller context is the Seller's
+                const { createProduct } = await adminClient.query(createProductDocument, {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Seller pan',
+                                slug: 'seller-pan',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                const { createProductVariants } = await adminClient.query(createVariantsDocument, {
+                    input: [
+                        {
+                            productId: createProduct.id,
+                            sku: 'SELLER-PAN',
+                            prices: [],
+                            optionIds: [],
+                            translations: [{ languageCode: LanguageCode.en, name: 'Seller pan' }],
+                        },
+                    ],
+                });
+                const variantId: string = createProductVariants[0].id;
+                const repository = server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(StockReservation);
+                const expiresAt = new Date(Date.now() + 60_000);
+                const dbId = (id: string) => Number(id.replace('T_', ''));
+                const [sellerReservation, shopReservation] = await repository.save([
+                    new StockReservation({
+                        productVariantId: dbId(variantId),
+                        sellerId: dbId(createSeller.id),
+                        holder: 'seller-hold',
+                        quantity: 2,
+                        expiresAt,
+                    }),
+                    new StockReservation({
+                        productVariantId: dbId(variantId),
+                        sellerId: null,
+                        holder: 'shop-hold',
+                        quantity: 3,
+                        expiresAt,
+                    }),
+                ]);
+
+                const variant = await getVariant(variantId);
+                expect(variant.stockReserved).toBe(2);
+                expect(variant.stockReservations.map(r => r.holder)).toEqual(['seller-hold']);
+
+                const refused = await adminClient.query(releaseReservationDocument, {
+                    id: `T_${shopReservation.id}`,
+                });
+                expect(refused.releaseStockReservation.result).toBe('NOT_DELETED');
+                const released = await adminClient.query(releaseReservationDocument, {
+                    id: `T_${sellerReservation.id}`,
+                });
+                expect(released.releaseStockReservation.result).toBe('DELETED');
+                expect((await repository.find()).map(r => r.holder)).toEqual(['shop-hold']);
+            } finally {
+                adminClient.setSellerHeader(undefined);
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
         });
     });
 

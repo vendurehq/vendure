@@ -13,6 +13,7 @@ import { resolveOutOfStockThreshold } from '../../config/catalog/out-of-stock-th
 import { getStockSettings } from '../../config/catalog/stock-settings';
 import { ConfigService } from '../../config/config.service';
 import { NoStockReservationStrategy } from '../../config/order/no-stock-reservation-strategy';
+import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -20,6 +21,7 @@ import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
 
@@ -34,7 +36,8 @@ export interface ReservedQuantityOptions {
     /**
      * @description
      * Only count the reservations of the offer of this {@link Seller}, or of the shop's own offer
-     * when `null`. When omitted, the reservations of every offer count.
+     * when `null`. When omitted, the reservations of every offer count, or in a Seller context
+     * those of its Seller.
      */
     sellerId?: ID | null;
     /**
@@ -191,20 +194,24 @@ export class StockReservationService {
         productVariantId: ID,
         options: ReservedQuantityOptions = {},
     ): Promise<number> {
-        return this.getReservedQuantityLoader(ctx, options).load(productVariantId);
+        const sellerOptions =
+            options.sellerId === undefined && readsSellerRowsOnly(ctx)
+                ? { ...options, sellerId: ctx.sellerId }
+                : options;
+        return this.getReservedQuantityLoader(ctx, sellerOptions).load(productVariantId);
     }
 
     /**
      * @description
      * Returns the active reservations of the ProductVariant, of every offer, soonest to expire
-     * first.
+     * first. In a Seller context, only those of its Seller.
      */
     async getActiveReservationsForVariant(
         ctx: RequestContext,
         productVariantId: ID,
     ): Promise<StockReservation[]> {
         return this.connection.getRepository(ctx, StockReservation).find({
-            where: { productVariantId, expiresAt: MoreThan(new Date()) },
+            where: { productVariantId, expiresAt: MoreThan(new Date()), ...this.sellerRowsWhere(ctx) },
             order: { expiresAt: 'ASC', id: 'ASC' },
         });
     }
@@ -409,7 +416,8 @@ export class StockReservationService {
      * @description
      * Releases one reservation, whether it belongs to an OrderLine or to a hold. A released
      * reservation of an active Order comes back when the cart changes next, if there is stock.
-     * The ProductVariant of the reservation must be in the active Store.
+     * The ProductVariant of the reservation must be in the active Store. In a Seller context, the
+     * reservation must be of its Seller.
      */
     async release(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const reservation = await this.findOne(ctx, id);
@@ -422,11 +430,12 @@ export class StockReservationService {
 
     /**
      * @description
-     * Returns the reservation if its ProductVariant is in the active Store.
+     * Returns the reservation if its ProductVariant is in the active Store. In a Seller context,
+     * only a reservation of its Seller.
      */
     async findOne(ctx: RequestContext, id: ID): Promise<StockReservation | undefined> {
         const reservation = await this.connection.getRepository(ctx, StockReservation).findOne({
-            where: { id },
+            where: { id, ...this.sellerRowsWhere(ctx) },
         });
         if (!reservation) {
             return undefined;
@@ -435,7 +444,7 @@ export class StockReservationService {
             ctx,
             ProductVariant,
             reservation.productVariantId,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
         );
         return variant ? reservation : undefined;
     }
@@ -606,6 +615,13 @@ export class StockReservationService {
             const row = rows.find(r => idsAreEqual(r.productVariantId, id));
             return row ? Number(row.quantity) : 0;
         });
+    }
+
+    /**
+     * A Seller context reads only the reservations of its Seller.
+     */
+    private sellerRowsWhere(ctx: RequestContext): { sellerId?: ID } {
+        return readsSellerRowsOnly(ctx) ? { sellerId: ctx.sellerId } : {};
     }
 
     private offerKey(productVariantId: ID, sellerId: ID | null): string {
