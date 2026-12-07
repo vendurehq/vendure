@@ -2,6 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
+    Logger,
     Market,
     mergeConfig,
     SearchPrice,
@@ -207,5 +208,47 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
 
         await runPendingUpdates();
         await expectNoFindingsOnceIndexed();
+    });
+
+    // After an upgrade the old index is dropped, not migrated, so the plugin says on bootstrap that
+    // the index must be rebuilt
+    it('warns on bootstrap of an empty index while the catalogue has variants, until it is rebuilt', async () => {
+        const message =
+            'The search index is empty, though the catalogue has variants, so search returns no ' +
+            'results. Run the `reindex` mutation to build it.';
+        const pluginWarnings = async (run: () => Promise<unknown>) => {
+            const warn = vi.spyOn(Logger, 'warn');
+            try {
+                await run();
+                return warn.mock.calls
+                    .filter(([, context]) => context === 'DefaultSearchPlugin')
+                    .map(([warning]) => warning);
+            } finally {
+                warn.mockRestore();
+            }
+        };
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        await rawConnection.getRepository(SearchPrice).createQueryBuilder().delete().execute();
+
+        expect(
+            await pluginWarnings(async () => {
+                await server.destroy();
+                await server.bootstrap();
+            }),
+        ).toEqual([message]);
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(gql`
+            mutation {
+                reindex {
+                    id
+                }
+            }
+        `);
+        await awaitRunningJobs(adminClient);
+        // The check of the bootstrap, run again: on SQLite a restart would reload the seed data
+        // The check is private, and the app returns the plugin untyped
+        const plugin: { warnIfIndexIsEmpty(): Promise<void> } = server.app.get(DefaultSearchPlugin);
+        expect(await pluginWarnings(() => plugin.warnIfIndexIsEmpty())).toEqual([]);
     });
 });
