@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -163,23 +163,18 @@ describe('Zone and TaxRate owners', () => {
             ['tax-store-a', STORE_A_TOKEN],
             ['tax-store-b', STORE_B_TOKEN],
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            if (!('id' in createChannel)) {
-                throw new Error('Could not create the Channel');
-            }
-            storeIds.push(createChannel.id);
+            storeIds.push(storeId);
             await adminClient.query(assignProductDocument, {
-                input: { productIds: ['T_1'], channelId: createChannel.id },
+                input: { productIds: ['T_1'], channelId: storeId },
             });
         }
         adminClient.setChannelToken(STORE_A_TOKEN);

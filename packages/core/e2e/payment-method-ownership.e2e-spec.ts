@@ -10,7 +10,12 @@ import {
     Refund,
     TransactionalConnection,
 } from '@vendure/core';
-import { createMarket, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -151,29 +156,15 @@ describe('PaymentMethod owners and Market restriction', () => {
             }
         `);
         defaultStoreId = activeChannel.id;
-        const { createChannel } = await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'payment-b',
-                    token: STORE_B_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
-        storeBId = createChannel.id;
+        ({ storeId: storeBId } = await createStore(adminClient, {
+            code: 'payment-b',
+            token: STORE_B_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        }));
         await adminClient.query(
             gql`
                 mutation ($input: AssignProductsToChannelInput!) {
