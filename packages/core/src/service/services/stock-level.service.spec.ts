@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { DefaultStockComponentStrategy } from '../../config/catalog/default-stock-component-strategy';
 import { DefaultStockLocationStrategy } from '../../config/catalog/default-stock-location-strategy';
+import { StockComponent } from '../../config/catalog/stock-component-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
 import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -84,7 +86,10 @@ describe('StockLevelService locking and atomic updates', () => {
             ),
         };
         const configService: any = {
-            catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() },
+            catalogOptions: {
+                stockLocationStrategy: new DefaultStockLocationStrategy(),
+                stockComponentStrategy: new DefaultStockComponentStrategy(),
+            },
         };
         return new StockLevelService(
             connection,
@@ -390,7 +395,12 @@ describe('StockLevelService locking and atomic updates', () => {
             const service = new StockLevelService(
                 connection,
                 stockLocationServiceMock,
-                { catalogOptions: { stockLocationStrategy: new DefaultStockLocationStrategy() } } as any,
+                {
+                    catalogOptions: {
+                        stockLocationStrategy: new DefaultStockLocationStrategy(),
+                        stockComponentStrategy: new DefaultStockComponentStrategy(),
+                    },
+                } as any,
                 new RequestContextCacheService(),
                 {} as any,
             );
@@ -741,5 +751,65 @@ describe('StockLevelService', () => {
             expect(queryBuilderReads.length).toBe(1);
             expect(find).toHaveBeenCalledTimes(1);
         });
+    });
+});
+
+/**
+ * The movements of an OrderLine record its components, so that they can be read back after the
+ * allocation. That only works for the component lists which these checks let through.
+ */
+describe('StockLevelService.getStockComponents', () => {
+    const ctx = {} as RequestContext;
+    const variant = new ProductVariant({ id: 1 });
+
+    function serviceWith(components: StockComponent[]) {
+        const configService: any = {
+            catalogOptions: { stockComponentStrategy: { getStockComponents: () => components } },
+        };
+        return new StockLevelService(
+            {} as any,
+            stockLocationServiceMock,
+            configService,
+            new RequestContextCacheService(),
+            {} as any,
+        );
+    }
+
+    it('merges the components of the same ProductVariant', async () => {
+        const service = serviceWith([
+            { productVariantId: 5, quantity: 1 },
+            { productVariantId: 6, quantity: 2 },
+            { productVariantId: 5, quantity: 1 },
+        ]);
+
+        expect(await service.getStockComponents(ctx, variant)).toEqual([
+            { productVariantId: 5, quantity: 2 },
+            { productVariantId: 6, quantity: 2 },
+        ]);
+    });
+
+    it.each([0, -1, 1.5])('refuses the quantity %s', async quantity => {
+        const service = serviceWith([{ productVariantId: 5, quantity }]);
+
+        await expect(service.getStockComponents(ctx, variant)).rejects.toThrow('not a positive integer');
+    });
+
+    it('refuses no components', async () => {
+        await expect(serviceWith([]).getStockComponents(ctx, variant)).rejects.toThrow('no components');
+    });
+
+    it('refuses the variant as its only component with a quantity other than 1', async () => {
+        const service = serviceWith([{ productVariantId: 1, quantity: 2 }]);
+
+        await expect(service.getStockComponents(ctx, variant)).rejects.toThrow('only component');
+    });
+
+    it('accepts the variant with a quantity other than 1 next to other components', async () => {
+        const components = [
+            { productVariantId: 1, quantity: 2 },
+            { productVariantId: 5, quantity: 1 },
+        ];
+
+        expect(await serviceWith(components).getStockComponents(ctx, variant)).toEqual(components);
     });
 });

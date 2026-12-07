@@ -3,6 +3,7 @@ import { unique } from '@vendure/common/lib/unique';
 import { FindOptionsWhere } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Allocation } from '../../../entity/stock-movement/allocation.entity';
 import { Cancellation } from '../../../entity/stock-movement/cancellation.entity';
@@ -39,6 +40,10 @@ export interface OutstandingStock {
  * Used both by the StockLocationStrategy (to pick locations) and by the StockMovementService (to
  * decide what each movement changes), so that the two cannot disagree.
  *
+ * The line of a ProductVariant which uses the stock of components (see
+ * {@link StockComponentStrategy}) has movements for each component. Load the ledger with the
+ * `productVariantId` of one component to read the figures of that component.
+ *
  * @since 4.0.0
  */
 export class OrderLineStockLedger {
@@ -49,25 +54,74 @@ export class OrderLineStockLedger {
         private readonly cancellations: Cancellation[],
     ) {}
 
+    /**
+     * @description
+     * Reads the movements of the OrderLine. With `productVariantId`, only those of that
+     * ProductVariant.
+     *
+     * @since 4.0.0 - Added the `productVariantId` parameter
+     */
     static async load(
         ctx: RequestContext,
         connection: TransactionalConnection,
         orderLineId: ID,
+        productVariantId?: ID,
     ): Promise<OrderLineStockLedger> {
-        const where: FindOptionsWhere<Allocation> = { orderLine: { id: orderLineId } };
+        const where: FindOptionsWhere<Allocation> = {
+            orderLine: { id: orderLineId },
+            ...(productVariantId != null ? { productVariant: { id: productVariantId } } : {}),
+        };
         const order = { id: 'ASC' } as const;
+        // Only the id of the ProductVariant, as `{ id }`
+        const loadRelationIds = { relations: ['productVariant'], disableMixedMap: true };
         // Sequential rather than Promise.all: one connection per transaction.
-        const allocations = await connection.getRepository(ctx, Allocation).find({ where, order });
+        const allocations = await connection
+            .getRepository(ctx, Allocation)
+            .find({ where, order, loadRelationIds });
         const releases = await connection
             .getRepository(ctx, Release)
-            .find({ where: where as FindOptionsWhere<Release> });
+            .find({ where: where as FindOptionsWhere<Release>, loadRelationIds });
         const sales = await connection
             .getRepository(ctx, Sale)
-            .find({ where: where as FindOptionsWhere<Sale>, order });
+            .find({ where: where as FindOptionsWhere<Sale>, order, loadRelationIds });
         const cancellations = await connection
             .getRepository(ctx, Cancellation)
-            .find({ where: where as FindOptionsWhere<Cancellation> });
+            .find({ where: where as FindOptionsWhere<Cancellation>, loadRelationIds });
         return new OrderLineStockLedger(allocations, releases, sales, cancellations);
+    }
+
+    /**
+     * @description
+     * The ids of the ProductVariants which the line has Allocations of, in the order of their first
+     * Allocation.
+     *
+     * @since 4.0.0
+     */
+    get allocatedVariantIds(): ID[] {
+        const ids: ID[] = [];
+        for (const row of this.allocations) {
+            const id = row.productVariant?.id;
+            if (id != null && !ids.some(i => idsAreEqual(i, id))) {
+                ids.push(id);
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * @description
+     * The units of the ProductVariant which the line holds, tracked or not: its Allocations minus
+     * its Releases and Cancellations. A Sale does not change it, since the sold units stay with the
+     * line until they are cancelled.
+     *
+     * @since 4.0.0
+     */
+    heldQuantity(productVariantId: ID): number {
+        const sum = (rows: StockMovement[]) =>
+            rows
+                .filter(row => row.productVariant && idsAreEqual(row.productVariant.id, productVariantId))
+                .reduce((total, row) => total + Math.abs(row.quantity), 0);
+        return sum(this.allocations) - sum(this.releases) - sum(this.cancellations);
     }
 
     /** Whether the line has any movement at all. */

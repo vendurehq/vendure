@@ -21,6 +21,7 @@ import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockReservation } from '../../entity/stock-reservation/stock-reservation.entity';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { isSameSeller } from '../helpers/utils/order-utils';
 import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 
 import { StockLevelReadOptions, StockLevelService } from './stock-level.service';
@@ -92,7 +93,9 @@ export interface HeldStock {
      * @description
      * The units which are held: the requested quantity, or less when there is not enough
      * saleable stock. A ProductVariant which does not track inventory is never held, and its
-     * `held` is the requested quantity, since its stock has no limit.
+     * `held` is the requested quantity, since its stock has no limit. For a ProductVariant which
+     * uses the stock of components (see {@link StockComponentStrategy}), the components are held,
+     * and `held` is the units of the variant which they make up.
      */
     held: number;
 }
@@ -116,6 +119,10 @@ export interface StockToReserve {
 interface WantedReservation extends StockToReserve {
     orderLineId: ID;
     expiresAt: Date;
+    /** The units of the line which are to be reserved. */
+    lineQuantity: number;
+    /** The units of this stock which one unit of the line uses. */
+    perUnit: number;
     existing?: StockReservation;
 }
 
@@ -155,12 +162,54 @@ export class StockReservationService {
      * Returns the number of saleable units of the offer of the ProductVariant: its `stockOnHand`,
      * less its `stockAllocated`, its `outOfStockThreshold` and the active reservations of the
      * offer. The reservations of `options.orderId` do not count, so an Order does not compete with
-     * its own reservations. A ProductVariant which does not track inventory returns
-     * `Number.MAX_SAFE_INTEGER`.
+     * its own reservations, and the stock which `options.otherOrderLines` use is subtracted. A
+     * ProductVariant which does not track inventory returns `Number.MAX_SAFE_INTEGER`.
+     *
+     * A ProductVariant which uses the stock of components (see {@link StockComponentStrategy})
+     * returns the lowest saleable stock of its components, each divided by the component quantity
+     * and rounded down. Components which do not track inventory are skipped.
      *
      * `ProductVariantService.getSaleableStockLevel()` returns the same figure.
      */
     async getSaleableStock(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options?: StockLevelReadOptions,
+    ): Promise<number> {
+        const components = await this.stockLevelService.getStockComponents(ctx, variant);
+        const used = await this.getStockUsedByOrderLines(ctx, options?.otherOrderLines, options?.sellerId);
+        const usesOwnStock =
+            components.length === 1 &&
+            idsAreEqual(components[0].productVariantId, variant.id) &&
+            components[0].quantity === 1;
+        const componentVariants = usesOwnStock
+            ? [variant]
+            : await this.connection.getRepository(ctx, ProductVariant).find({
+                  where: { id: In(components.map(c => c.productVariantId)) },
+                  loadEagerRelations: false,
+              });
+        let saleable = Number.MAX_SAFE_INTEGER;
+        for (const component of components) {
+            const componentVariant = componentVariants.find(v =>
+                idsAreEqual(v.id, component.productVariantId),
+            );
+            if (!componentVariant) {
+                return 0;
+            }
+            const own = await this.getOwnSaleableStock(ctx, componentVariant, options);
+            if (own === Number.MAX_SAFE_INTEGER) {
+                continue;
+            }
+            const free = own - (used.get(String(component.productVariantId)) ?? 0);
+            saleable = Math.min(saleable, Math.floor(free / component.quantity));
+        }
+        return saleable;
+    }
+
+    /**
+     * The saleable stock of the offer of the ProductVariant's own StockLevels.
+     */
+    private async getOwnSaleableStock(
         ctx: RequestContext,
         variant: ProductVariant,
         options?: StockLevelReadOptions,
@@ -247,18 +296,48 @@ export class StockReservationService {
 
     /**
      * @description
-     * The stock which the given quantity of the OrderLine reserves: by default that quantity of the
-     * line's own ProductVariant, in the offer of the line. This is the one place which maps an
-     * OrderLine to the stock it reserves.
+     * The stock which the given quantity of the OrderLine reserves, in the offer of the line: that
+     * quantity of the line's own ProductVariant, or of the components of the variant (see
+     * {@link StockComponentStrategy}). This is the one place which maps an OrderLine to the stock
+     * it reserves.
      */
-    getStockToReserve(orderLine: OrderLine, quantity: number): StockToReserve[] {
-        return [
-            {
-                productVariantId: orderLine.productVariantId,
-                sellerId: orderLine.sellerId ?? null,
-                quantity,
-            },
-        ];
+    async getStockToReserve(
+        ctx: RequestContext,
+        orderLine: OrderLine,
+        quantity: number,
+    ): Promise<StockToReserve[]> {
+        const components = await this.stockLevelService.getStockComponents(
+            ctx,
+            orderLine.productVariant ?? orderLine.productVariantId,
+        );
+        return components.map(component => ({
+            productVariantId: component.productVariantId,
+            sellerId: orderLine.sellerId ?? null,
+            quantity: quantity * component.quantity,
+        }));
+    }
+
+    /**
+     * @description
+     * The units of the OrderLine which its active reservations hold, or `null` when it has none.
+     * For a ProductVariant which uses the stock of components, the units of the variant which the
+     * reserved components make up.
+     */
+    async getReservedQuantityOfOrderLine(ctx: RequestContext, orderLine: OrderLine): Promise<number | null> {
+        const reservations = await this.getActiveReservationsForOrderLine(ctx, orderLine.id);
+        if (!reservations.length) {
+            return null;
+        }
+        const components = await this.stockLevelService.getStockComponents(
+            ctx,
+            orderLine.productVariant ?? orderLine.productVariantId,
+        );
+        return Math.min(
+            ...reservations.map(r => {
+                const component = components.find(c => idsAreEqual(c.productVariantId, r.productVariantId));
+                return Math.floor(r.quantity / (component?.quantity ?? 1));
+            }),
+        );
     }
 
     /**
@@ -282,6 +361,9 @@ export class StockReservationService {
      * returns now, so each call restarts the hold. A new reservation, a larger one, or one which
      * had expired, is limited to the saleable stock, read under the StockLevel lock. An Order
      * which is not active (a Draft, or a placed Order) and a seller Order reserve nothing.
+     *
+     * A line whose ProductVariant uses the stock of components reserves whole units: each
+     * component the same number of units of the variant, limited by the scarcest component.
      */
     async updateOrderReservations(ctx: RequestContext, order: Order): Promise<void> {
         if (!this.reservesStock() || !order.active || order.type === OrderType.Seller) {
@@ -315,16 +397,48 @@ export class StockReservationService {
             order.id,
             wanted.filter(want => checkedVariantIds.some(id => idsAreEqual(id, want.productVariantId))),
         );
-        for (const want of [...wanted].sort((a, b) => Number(needsCheck(a)) - Number(needsCheck(b)))) {
-            const offerKey = this.offerKey(want.productVariantId, want.sellerId);
-            const remaining = remainingByOffer.get(offerKey);
-            let quantity = want.quantity;
-            if (remaining !== undefined) {
-                quantity = Math.max(0, Math.min(quantity, remaining));
-                remainingByOffer.set(offerKey, remaining - quantity);
-            }
-            await this.saveReservation(ctx, order.id, want, quantity);
+        // Grouped by line, so that the components of a line reserve the same number of its units
+        const byLine = new Map<string, WantedReservation[]>();
+        for (const want of wanted) {
+            byLine.set(String(want.orderLineId), [...(byLine.get(String(want.orderLineId)) ?? []), want]);
         }
+        const lineNeedsCheck = (wants: WantedReservation[]) => wants.some(needsCheck);
+        const lines = [...byLine.values()].sort(
+            (a, b) => Number(lineNeedsCheck(a)) - Number(lineNeedsCheck(b)),
+        );
+        for (const wants of lines) {
+            const units = this.getUnitsToReserve(wants[0].lineQuantity, wants, remainingByOffer);
+            for (const want of wants) {
+                await this.saveReservation(ctx, order.id, want, units * want.perUnit);
+            }
+        }
+    }
+
+    /**
+     * The units of a line which its stock can reserve, at most `quantity`. Takes the stock of
+     * those units out of `remainingByOffer`. An offer which is not in the map has no limit.
+     */
+    private getUnitsToReserve(
+        quantity: number,
+        parts: Array<{ productVariantId: ID; sellerId: ID | null; perUnit: number }>,
+        remainingByOffer: Map<string, number>,
+    ): number {
+        let units = quantity;
+        for (const part of parts) {
+            const remaining = remainingByOffer.get(this.offerKey(part.productVariantId, part.sellerId));
+            if (remaining !== undefined) {
+                units = Math.min(units, Math.floor(remaining / part.perUnit));
+            }
+        }
+        units = Math.max(0, units);
+        for (const part of parts) {
+            const offerKey = this.offerKey(part.productVariantId, part.sellerId);
+            const remaining = remainingByOffer.get(offerKey);
+            if (remaining !== undefined) {
+                remainingByOffer.set(offerKey, remaining - units * part.perUnit);
+            }
+        }
+        return units;
     }
 
     /**
@@ -361,37 +475,48 @@ export class StockReservationService {
         return this.connection.withTransaction(ctx, async txCtx => {
             const repository = this.connection.getRepository(txCtx, StockReservation);
             await repository.delete({ holder: input.holder });
-            const lines = input.lines.map(line => ({ ...line, sellerId: line.sellerId ?? null }));
             await this.stockLevelService.lockStockLevelsForVariants(
                 txCtx,
-                lines.map(line => line.productVariantId),
+                input.lines.map(line => line.productVariantId),
             );
-            const remainingByOffer = await this.getRemainingStock(txCtx, undefined, lines);
+            const lines = [];
+            for (const line of input.lines) {
+                const sellerId = line.sellerId ?? null;
+                const components = await this.stockLevelService.getStockComponents(
+                    txCtx,
+                    line.productVariantId,
+                );
+                const parts = components.map(component => ({
+                    productVariantId: component.productVariantId,
+                    sellerId,
+                    perUnit: component.quantity,
+                }));
+                lines.push({ ...line, sellerId, parts });
+            }
+            const remainingByOffer = await this.getRemainingStock(
+                txCtx,
+                undefined,
+                lines.flatMap(line => line.parts),
+            );
             const results: HeldStock[] = [];
             for (const line of lines) {
-                const offerKey = this.offerKey(line.productVariantId, line.sellerId);
-                const remaining = remainingByOffer.get(offerKey);
-                if (remaining === undefined) {
-                    results.push({
-                        productVariantId: line.productVariantId,
-                        sellerId: line.sellerId,
-                        requested: line.quantity,
-                        held: line.quantity,
-                    });
-                    continue;
-                }
-                const held = Math.max(0, Math.min(line.quantity, remaining));
-                remainingByOffer.set(offerKey, remaining - held);
-                if (held > 0) {
-                    await repository.save(
-                        new StockReservation({
-                            productVariantId: line.productVariantId,
-                            sellerId: line.sellerId,
-                            holder: input.holder,
-                            quantity: held,
-                            expiresAt: input.expiresAt,
-                        }),
-                    );
+                const held = this.getUnitsToReserve(line.quantity, line.parts, remainingByOffer);
+                for (const part of line.parts) {
+                    // A component which does not track inventory is not held
+                    if (
+                        held > 0 &&
+                        remainingByOffer.has(this.offerKey(part.productVariantId, part.sellerId))
+                    ) {
+                        await repository.save(
+                            new StockReservation({
+                                productVariantId: part.productVariantId,
+                                sellerId: part.sellerId,
+                                holder: input.holder,
+                                quantity: held * part.perUnit,
+                                expiresAt: input.expiresAt,
+                            }),
+                        );
+                    }
                 }
                 results.push({
                     productVariantId: line.productVariantId,
@@ -497,8 +622,14 @@ export class StockReservationService {
             if (!reservation || quantity <= 0) {
                 continue;
             }
-            for (const stock of this.getStockToReserve(line, quantity)) {
-                wanted.push({ ...stock, orderLineId: line.id, expiresAt: reservation.expiresAt });
+            for (const stock of await this.getStockToReserve(ctx, line, quantity)) {
+                wanted.push({
+                    ...stock,
+                    orderLineId: line.id,
+                    expiresAt: reservation.expiresAt,
+                    lineQuantity: quantity,
+                    perUnit: stock.quantity / quantity,
+                });
             }
         }
         if (!wanted.length) {
@@ -535,12 +666,39 @@ export class StockReservationService {
             if (remaining.has(offerKey) || !variant) {
                 continue;
             }
-            const saleable = await this.getSaleableStock(ctx, variant, { sellerId: line.sellerId, orderId });
+            const saleable = await this.getOwnSaleableStock(ctx, variant, {
+                sellerId: line.sellerId,
+                orderId,
+            });
             if (saleable < Number.MAX_SAFE_INTEGER) {
                 remaining.set(offerKey, saleable);
             }
         }
         return remaining;
+    }
+
+    /**
+     * The stock which the given OrderLines use, in the offer of `sellerId`, by ProductVariant id.
+     */
+    private async getStockUsedByOrderLines(
+        ctx: RequestContext,
+        lines: StockLevelReadOptions['otherOrderLines'],
+        sellerId: ID | null | undefined,
+    ): Promise<Map<string, number>> {
+        const used = new Map<string, number>();
+        for (const line of lines ?? []) {
+            if (!isSameSeller(line.sellerId, sellerId)) {
+                continue;
+            }
+            for (const component of await this.stockLevelService.getStockComponents(
+                ctx,
+                line.productVariantId,
+            )) {
+                const key = String(component.productVariantId);
+                used.set(key, (used.get(key) ?? 0) + line.quantity * component.quantity);
+            }
+        }
+        return used;
     }
 
     private async saveReservation(

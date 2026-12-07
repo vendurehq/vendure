@@ -68,6 +68,7 @@ import { Allocation } from '../../../entity/stock-movement/allocation.entity';
 import { Cancellation } from '../../../entity/stock-movement/cancellation.entity';
 import { Release } from '../../../entity/stock-movement/release.entity';
 import { Sale } from '../../../entity/stock-movement/sale.entity';
+import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 import { OrderEvent } from '../../../event-bus';
 import { EventBus } from '../../../event-bus/event-bus';
@@ -468,18 +469,14 @@ export class OrderModifier {
         const { orderItemsLimit, orderLineItemsLimit } = this.configService.orderOptions;
         const otherLines = order.lines.filter(l => l !== existing);
         const variant = await this.getProductVariantOrThrow(ctx, add.productVariantId, order);
-        const inOtherLines = summate(
-            otherLines.filter(l => idsAreEqual(l.productVariantId, variant.id)),
-            'quantity',
-        );
-        const saleable = await this.constrainQuantityToSaleable(
-            stockCtx,
-            variant,
-            add.quantity,
-            0,
-            inOtherLines,
-            { orderId: order.id },
-        );
+        // The other lines draw on the same stock, whatever their offer
+        const saleable = await this.constrainQuantityToSaleable(stockCtx, variant, add.quantity, 0, 0, {
+            orderId: order.id,
+            otherOrderLines: otherLines.map(l => ({
+                productVariantId: l.productVariantId,
+                quantity: l.quantity,
+            })),
+        });
         const quantity = Math.max(
             0,
             Math.min(saleable, orderLineItemsLimit, orderItemsLimit - summate(otherLines, 'quantity')),
@@ -646,33 +643,53 @@ export class OrderModifier {
 
         const allocatedLines: OrderLineInput[] = [];
         const fulfilledLines: OrderLineInput[] = [];
+        // The ProductVariants whose stock the cancelled lines use
+        const stockVariantIds: ID[] = [];
         for (const lineInput of lineInputs) {
             const orderLine = fullOrder.lines.find(l => idsAreEqual(l.id, lineInput.orderLineId));
             if (orderLine && orderLine.quantity < lineInput.quantity) {
                 return new QuantityTooGreatError();
             }
+            // A line which uses the stock of components has movements for each of them. The
+            // movements of one component, divided by its quantity, count the units of the line.
+            const components = orderLine
+                ? await this.stockLevelService.getStockComponentsOfOrderLine(ctx, orderLine)
+                : [];
+            stockVariantIds.push(...components.map(c => c.productVariantId));
+            const component = components[0];
+            const unitsOf = (rows: StockMovement[]) =>
+                summate(
+                    rows.filter(
+                        row => !component || idsAreEqual(row.productVariant.id, component.productVariantId),
+                    ),
+                    'quantity',
+                ) / (component?.quantity ?? 1);
             const allocationsForLine = await this.connection
                 .getRepository(ctx, Allocation)
                 .createQueryBuilder('allocation')
                 .leftJoinAndSelect('allocation.orderLine', 'orderLine')
+                .leftJoin('allocation.productVariant', 'productVariant')
+                .addSelect('productVariant.id')
                 .where('orderLine.id = :orderLineId', { orderLineId: lineInput.orderLineId })
                 .getMany();
             const salesForLine = await this.connection
                 .getRepository(ctx, Sale)
                 .createQueryBuilder('sale')
                 .leftJoinAndSelect('sale.orderLine', 'orderLine')
+                .leftJoin('sale.productVariant', 'productVariant')
+                .addSelect('productVariant.id')
                 .where('orderLine.id = :orderLineId', { orderLineId: lineInput.orderLineId })
                 .getMany();
             const releasesForLine = await this.connection
                 .getRepository(ctx, Release)
                 .createQueryBuilder('release')
                 .leftJoinAndSelect('release.orderLine', 'orderLine')
+                .leftJoin('release.productVariant', 'productVariant')
+                .addSelect('productVariant.id')
                 .where('orderLine.id = :orderLineId', { orderLineId: lineInput.orderLineId })
                 .getMany();
             const totalAllocated =
-                summate(allocationsForLine, 'quantity') +
-                summate(salesForLine, 'quantity') -
-                summate(releasesForLine, 'quantity');
+                unitsOf(allocationsForLine) + unitsOf(salesForLine) - unitsOf(releasesForLine);
             if (0 < totalAllocated) {
                 allocatedLines.push({
                     orderLineId: lineInput.orderLineId,
@@ -689,10 +706,11 @@ export class OrderModifier {
                 .getRepository(ctx, Cancellation)
                 .createQueryBuilder('cancellation')
                 .leftJoinAndSelect('cancellation.orderLine', 'orderLine')
+                .leftJoin('cancellation.productVariant', 'productVariant')
+                .addSelect('productVariant.id')
                 .where('orderLine.id = :orderLineId', { orderLineId: lineInput.orderLineId })
                 .getMany();
-            const totalFulfilled =
-                summate(fulfillmentsForLine, 'quantity') - summate(cancellationsForLine, 'quantity');
+            const totalFulfilled = summate(fulfillmentsForLine, 'quantity') - unitsOf(cancellationsForLine);
             if (0 < totalFulfilled) {
                 fulfilledLines.push({
                     orderLineId: lineInput.orderLineId,
@@ -721,13 +739,9 @@ export class OrderModifier {
         // in the shared order, rather than letting each call lock its own set. Untracked variants
         // are locked too: what these movements change follows the tracked state recorded on the
         // earlier movements, which can differ from the current setting.
-        await this.stockLevelService.lockStockLevelsForVariants(
-            ctx,
-            [...fulfilledLines, ...allocatedLines]
-                .map(line => fullOrder.lines.find(l => idsAreEqual(l.id, line.orderLineId))?.productVariantId)
-                .filter((id): id is ID => id != null),
-            { includeUntrackedVariants: true },
-        );
+        await this.stockLevelService.lockStockLevelsForVariants(ctx, stockVariantIds, {
+            includeUntrackedVariants: true,
+        });
         await this.stockMovementService.createCancellationsForOrderLines(ctx, fulfilledLines);
         await this.stockMovementService.createReleasesForOrderLines(ctx, allocatedLines);
 

@@ -450,7 +450,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         );
                     }
                     // A variant can be on several lines, for example a paid line and a free gift
-                    // of the same variant, so the stock is checked against their total.
+                    // of the same variant, so the stock is checked against their total. The lines
+                    // of other variants count where they use the same stock, for example a
+                    // component of a bundle (see StockComponentStrategy).
                     const quantityByVariant = new Map<
                         string,
                         { variant: ProductVariant; quantity: number }
@@ -469,7 +471,16 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                             stockCtx,
                             variant,
                             // The Order's own stock reservations do not compete with it
-                            { lockStockLevels, orderId: order.id },
+                            {
+                                lockStockLevels,
+                                orderId: order.id,
+                                otherOrderLines: order.lines
+                                    .filter(line => !idsAreEqual(line.productVariantId, variant.id))
+                                    .map(line => ({
+                                        productVariantId: line.productVariantId,
+                                        quantity: line.quantity,
+                                    })),
+                            },
                         );
                         if (quantity > availableStock) {
                             variantsWithInsufficientSaleableStock.push(variant);

@@ -12,16 +12,21 @@ import {
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { InternalServerError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
+import { DefaultStockComponentStrategy } from '../../config/catalog/default-stock-component-strategy';
+import { StockComponent } from '../../config/catalog/stock-component-strategy';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
 import { getStockSettings } from '../../config/catalog/stock-settings';
 import { resolveTrackInventory } from '../../config/catalog/track-inventory';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
+import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { GlobalSettingsService } from './global-settings.service';
@@ -78,6 +83,17 @@ export interface StockLevelReadOptions {
      * @since 4.0.0
      */
     orderId?: ID;
+    /**
+     * @description
+     * Other OrderLines whose stock is not available to the ProductVariant: the stock which they
+     * use, in the offer of `sellerId`, is subtracted. A line uses the stock of its own variant, or
+     * of the components of its variant (see {@link StockComponentStrategy}). Use it for the other
+     * lines of the same Order, which are not reserved or allocated yet. Only read by
+     * `ProductVariantService.getSaleableStockLevel()`.
+     *
+     * @since 4.0.0
+     */
+    otherOrderLines?: Array<{ productVariantId: ID; quantity: number; sellerId?: ID | null }>;
 }
 
 /**
@@ -129,6 +145,127 @@ export class StockLevelService {
         private requestCache: RequestContextCacheService,
         private globalSettingsService: GlobalSettingsService,
     ) {}
+
+    /**
+     * @description
+     * Returns the components whose stock the ProductVariant uses, as the configured
+     * {@link StockComponentStrategy} gives them. Components with the same ProductVariant are
+     * merged. The result is cached for the duration of the request.
+     *
+     * @since 4.0.0
+     */
+    async getStockComponents(
+        ctx: RequestContext,
+        productVariant: ID | ProductVariant,
+    ): Promise<StockComponent[]> {
+        const id = typeof productVariant === 'object' ? productVariant.id : productVariant;
+        const { stockComponentStrategy } = this.configService.catalogOptions;
+        if (
+            stockComponentStrategy.getStockComponents ===
+            DefaultStockComponentStrategy.prototype.getStockComponents
+        ) {
+            // The default needs no ProductVariant to be loaded
+            return [{ productVariantId: id, quantity: 1 }];
+        }
+        return this.requestCache.get(ctx, `StockLevelService.stockComponents:${String(id)}`, async () => {
+            const variant =
+                typeof productVariant === 'object'
+                    ? productVariant
+                    : await this.connection.getRepository(ctx, ProductVariant).findOne({
+                          where: { id },
+                          loadEagerRelations: false,
+                      });
+            if (!variant) {
+                // Not for the strategy to judge: the caller reports the unknown id
+                return [{ productVariantId: id, quantity: 1 }];
+            }
+            const components: StockComponent[] = [];
+            for (const component of await stockComponentStrategy.getStockComponents(ctx, variant)) {
+                if (!Number.isInteger(component.quantity) || component.quantity < 1) {
+                    throw new InternalServerError(
+                        `The StockComponentStrategy gave ProductVariant ${String(id)} a component ` +
+                            `with the quantity ${component.quantity}, which is not a positive integer`,
+                    );
+                }
+                const existing = components.find(c =>
+                    idsAreEqual(c.productVariantId, component.productVariantId),
+                );
+                if (existing) {
+                    existing.quantity += component.quantity;
+                } else {
+                    components.push({
+                        productVariantId: component.productVariantId,
+                        quantity: component.quantity,
+                    });
+                }
+            }
+            if (!components.length) {
+                throw new InternalServerError(
+                    `The StockComponentStrategy gave ProductVariant ${String(id)} no components`,
+                );
+            }
+            // The stock movements of a line of such a variant could not tell it from a variant which
+            // uses its own stock, so the components fixed at allocation could not be read back.
+            if (
+                components.length === 1 &&
+                idsAreEqual(components[0].productVariantId, id) &&
+                components[0].quantity !== 1
+            ) {
+                throw new InternalServerError(
+                    `The StockComponentStrategy gave ProductVariant ${String(id)} itself as its only ` +
+                        'component, with a quantity other than 1',
+                );
+            }
+            return components;
+        });
+    }
+
+    /**
+     * @description
+     * Returns the components whose stock the OrderLine uses. They are fixed when the stock of the
+     * line is first allocated: a line with Allocations reads them from its stock movements, each
+     * component with the units it holds divided by the quantity of the line. A line without
+     * Allocations gets them from {@link StockLevelService.getStockComponents}.
+     *
+     * The quantity of the line and its stock movements must agree: call it before a stock movement
+     * of the line is written, not between that and the change of the line quantity.
+     *
+     * @since 4.0.0
+     */
+    async getStockComponentsOfOrderLine(
+        ctx: RequestContext,
+        orderLine: Pick<OrderLine, 'id' | 'productVariantId' | 'quantity'> & {
+            productVariant?: ProductVariant;
+        },
+    ): Promise<StockComponent[]> {
+        const ledger = await OrderLineStockLedger.load(ctx, this.connection, orderLine.id);
+        const variantIds = ledger.allocatedVariantIds;
+        if (!variantIds.length) {
+            return this.getStockComponents(ctx, orderLine.productVariant ?? orderLine.productVariantId);
+        }
+        if (variantIds.length === 1 && idsAreEqual(variantIds[0], orderLine.productVariantId)) {
+            return [{ productVariantId: orderLine.productVariantId, quantity: 1 }];
+        }
+        if (orderLine.quantity <= 0 || variantIds.every(id => ledger.heldQuantity(id) <= 0)) {
+            // Nothing is held any more, for example after the line was cancelled
+            return this.getStockComponents(ctx, orderLine.productVariant ?? orderLine.productVariantId);
+        }
+        const components: StockComponent[] = [];
+        for (const productVariantId of variantIds) {
+            const held = ledger.heldQuantity(productVariantId);
+            if (held <= 0 || held % orderLine.quantity !== 0) {
+                Logger.warn(
+                    `OrderLine ${String(orderLine.id)}: its stock movements of ProductVariant ` +
+                        `${String(productVariantId)} (${held}) do not divide by its quantity ` +
+                        `(${orderLine.quantity}), so its components are taken from the StockComponentStrategy`,
+                    loggerCtx,
+                );
+                return this.getStockComponents(ctx, orderLine.productVariant ?? orderLine.productVariantId);
+            }
+            components.push({ productVariantId, quantity: held / orderLine.quantity });
+        }
+        return components;
+    }
 
     /**
      * @description
@@ -507,6 +644,9 @@ export class StockLevelService {
      * Two such transactions then take their locks in the same order, so they cannot deadlock, and
      * later stock writes in the transaction meet rows it already holds.
      *
+     * A variant which uses the stock of other variants (see {@link StockComponentStrategy}) also
+     * locks the StockLevels of its components.
+     *
      * Variants which do not track inventory are skipped by default: nothing is checked or counted
      * for them, so locking them would only serialize their checkouts. Pass
      * `{ includeUntrackedVariants: true }` when the transaction derives what it writes from the
@@ -524,6 +664,14 @@ export class StockLevelService {
         const ids = unique(productVariantIds);
         if (!ids.length) {
             return;
+        }
+        // A variant which uses the stock of other variants changes their StockLevels
+        for (const id of [...ids]) {
+            for (const component of await this.getStockComponents(ctx, id)) {
+                if (!ids.some(i => idsAreEqual(i, component.productVariantId))) {
+                    ids.push(component.productVariantId);
+                }
+            }
         }
         const idsToLock = options?.includeUntrackedVariants ? ids : await this.getTrackedVariantIds(ctx, ids);
         for (const productVariantId of [...idsToLock].sort(compareIdsForLockOrder)) {

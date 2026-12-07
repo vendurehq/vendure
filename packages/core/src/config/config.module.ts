@@ -226,6 +226,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             offerSelectionStrategy,
             buyerTargetStrategies,
             stockDisplayStrategy,
+            stockComponentStrategy,
             stockLocationStrategy,
         } = this.configService.catalogOptions;
         const {
@@ -305,6 +306,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             stockAllocationStrategy,
             stockReservationStrategy,
             stockDisplayStrategy,
+            stockComponentStrategy,
             ...errorHandlers,
             assetImportStrategy,
             changedPriceHandlingStrategy,

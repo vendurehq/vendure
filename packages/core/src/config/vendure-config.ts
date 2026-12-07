@@ -31,6 +31,7 @@ import { CollectionFilter } from './catalog/collection-filter';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
+import { StockComponentStrategy } from './catalog/stock-component-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
@@ -1073,6 +1074,15 @@ export interface CatalogOptions {
      * @default DefaultStockDisplayStrategy
      */
     stockDisplayStrategy?: StockDisplayStrategy;
+    /**
+     * @description
+     * Defines whose stock a ProductVariant uses: its own, or the stock of other ProductVariants,
+     * for example for a bundle. See {@link StockComponentStrategy}.
+     *
+     * @default DefaultStockComponentStrategy
+     * @since 4.0.0
+     */
+    stockComponentStrategy?: StockComponentStrategy;
     /**
      * @description
      * Defines the strategy used to determine which StockLocation should be used when performing

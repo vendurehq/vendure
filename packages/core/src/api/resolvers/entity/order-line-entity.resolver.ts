@@ -95,10 +95,6 @@ export class OrderLineEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() orderLine: OrderLine,
     ): Promise<number | null> {
-        const reservations = await this.stockReservationService.getActiveReservationsForOrderLine(
-            ctx,
-            orderLine.id,
-        );
-        return reservations.length ? Math.min(...reservations.map(r => r.quantity)) : null;
+        return this.stockReservationService.getReservedQuantityOfOrderLine(ctx, orderLine);
     }
 }

@@ -180,7 +180,6 @@ import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reas
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
-    isSameSeller,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
 import { getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
@@ -1251,23 +1250,19 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
                 continue;
             }
-            // The other lines of the same offer draw on the same stock
-            const existingQuantityInOtherLines = summate(
-                order.lines.filter(
-                    l =>
-                        idsAreEqual(l.productVariantId, productVariantId) &&
-                        isSameSeller(l.sellerId, sellerId) &&
-                        !idsAreEqual(l.id, existingOrderLine?.id),
-                ),
-                'quantity',
-            );
+            // The other lines of the same offer draw on the same stock, also when they share a
+            // component with this variant (see StockComponentStrategy)
             const correctedQuantity = await this.orderModifier.constrainQuantityToSaleable(
                 stockCtx,
                 variant,
                 quantity,
                 existingOrderLine?.quantity,
-                existingQuantityInOtherLines,
-                { sellerId, orderId: order.id },
+                0,
+                {
+                    sellerId,
+                    orderId: order.id,
+                    otherOrderLines: order.lines.filter(l => !idsAreEqual(l.id, existingOrderLine?.id)),
+                },
             );
             if (correctedQuantity === 0) {
                 errorResults.push(
@@ -1635,22 +1630,17 @@ export class OrderService implements OnApplicationBootstrap {
 
                 orderLine.customFields = mergedCustomFields;
             }
-            const existingQuantityInOtherLines = summate(
-                order.lines.filter(
-                    l =>
-                        idsAreEqual(l.productVariantId, orderLine.productVariantId) &&
-                        isSameSeller(l.sellerId, orderLine.sellerId) &&
-                        !idsAreEqual(l.id, orderLineId),
-                ),
-                'quantity',
-            );
             const correctedQuantity = await this.orderModifier.constrainQuantityToSaleable(
                 stockCtx,
                 orderLine.productVariant,
                 quantity,
                 0,
-                existingQuantityInOtherLines,
-                { sellerId: orderLine.sellerId ?? null, orderId: order.id },
+                0,
+                {
+                    sellerId: orderLine.sellerId ?? null,
+                    orderId: order.id,
+                    otherOrderLines: order.lines.filter(l => !idsAreEqual(l.id, orderLineId)),
+                },
             );
             if (correctedQuantity === 0) {
                 if (quantity === 0) {
@@ -2758,21 +2748,35 @@ export class OrderService implements OnApplicationBootstrap {
 
             // Judged in the Order's Channel, not the Channel of the Administrator fulfilling it.
             const orderCtx = await this.requestContextService.forOrder(ctx, line.order.id);
-            const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
+            // A line may use the stock of components (see StockComponentStrategy)
+            for (const component of await this.stockLevelService.getStockComponentsOfOrderLine(
                 orderCtx,
-                line.productVariant,
-            );
-            if (fulfillableStockLevel < lineInput.quantity) {
-                const { stockOnHand } = await this.stockLevelService.getAvailableStock(
+                line,
+            )) {
+                const variant = idsAreEqual(component.productVariantId, line.productVariantId)
+                    ? line.productVariant
+                    : await this.connection.getEntityOrThrow(
+                          orderCtx,
+                          ProductVariant,
+                          component.productVariantId,
+                          { includeSoftDeleted: true },
+                      );
+                const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
                     orderCtx,
-                    line.productVariant.id,
+                    variant,
                 );
-                const productVariant = this.translator.translate(line.productVariant, ctx);
-                return new InsufficientStockOnHandError({
-                    productVariantId: productVariant.id as string,
-                    productVariantName: productVariant.name,
-                    stockOnHand,
-                });
+                if (fulfillableStockLevel < lineInput.quantity * component.quantity) {
+                    const { stockOnHand } = await this.stockLevelService.getAvailableStock(
+                        orderCtx,
+                        variant.id,
+                    );
+                    const productVariant = this.translator.translate(variant, ctx);
+                    return new InsufficientStockOnHandError({
+                        productVariantId: productVariant.id as string,
+                        productVariantName: productVariant.name,
+                        stockOnHand,
+                    });
+                }
             }
         }
     }
