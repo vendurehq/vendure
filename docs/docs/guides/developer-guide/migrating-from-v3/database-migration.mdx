@@ -72,6 +72,33 @@ The report has two parts:
 
 The detection compares the products, promotions, prices, currencies, languages, tax zones, CustomerPools and Customers of the Channels. Its thresholds are a first guess, so treat a pattern as a hint and check it against what you know of the shop.
 
+### Merging Stores
+
+Once the migration has run, `npx vendure store merge` merges the Stores which the report suggests merging into one Store. It is optional, and you can run it at any time later. Without `--apply` it only shows what the merge does, and changes nothing:
+
+```bash
+# Regions: the Markets of at and ch move to de, with their currencies, countries and tax settings
+npx vendure store merge --into de --store at --store ch --as markets
+
+# Touchpoints: the app's SalesChannel moves to web, and its Market folds into web's Market of the same currency
+npx vendure store merge --into web --store app --as sales-channels
+```
+
+The preview is the merge itself, run in a transaction that is rolled back, so its counts are those the merge writes. It lists:
+
+- the role assignments which widen: those of a source Store whose user had no assignment of the role in the target Store. They now see the Orders and data of every merged Store;
+- which Markets move, or merge into a Market of the target;
+- which tokens move: each SalesChannel moves with its token, so every old token opens the target Store. With `--as markets`, each SalesChannel, also those of the target, is limited to the Markets of its old Store;
+- the catalog rows which move and are written, and the exclusion rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
+- the price lists: with `--as markets`, a source's base list becomes the target's base list for a currency it lacks, and otherwise a list limited to the source's Markets with priority 1. A list which applied in every Market of its Store is limited to those Markets. With `--as sales-channels`, the target's base list takes the prices it lacks, and the source's is removed. A price list can't be limited to SalesChannels, so with `--as sales-channels` every other list is reported as widened: it now applies in each SalesChannel of the merged Store. Review those, or limit them to Customer groups;
+- the Promotions with the same configuration in several Stores, which become one, and those limited by a `sales_channel` condition to the SalesChannels of the Stores which had them. The Orders which used a removed duplicate count as usages of the kept Promotion, so its usage limits still count them, and a used single-use coupon stays used;
+- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). With `--as markets`, the kept payment method is limited to the Markets where a method of its code was offered. A shipping method can't be limited to Markets or SalesChannels, and a payment method can't be limited to SalesChannels, so a method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
+- the stock locations, customers, Orders and settings which move, and the Store settings where a source differs from the target. The target's settings apply.
+
+`--apply` asks for consent to the preview, then merges in one transaction, and only if the merge still equals the preview. The source Stores and their Channels are removed. Back up the database first: reverting a migration does not undo a merge. Then restart the servers and workers, and rebuild the search index.
+
+The merge is refused, and nothing is written, when the Stores are on different CustomerPools, when a Store is a Seller's or the default Store is a source, or when the merged Store would have slug or SKU conflicts, two Promotions with one coupon code, two payment methods with one code and different configurations, or two Facets with one code. `--as sales-channels` also needs a target Market with the same settings for each source Market, and the same base prices where both Stores price a variant. In code, call [`previewStoreMerge`](/reference/typescript-api/migration/merge-stores#previewstoremerge) and [`mergeStores`](/reference/typescript-api/migration/merge-stores).
+
 ## Running the migration
 
 The role assignment migration has two steps:

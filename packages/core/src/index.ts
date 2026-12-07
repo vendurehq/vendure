@@ -20,7 +20,9 @@ export * from './i18n/index';
 export * from './job-queue/index';
 export {
     generateMigration,
+    mergeStoresOfDatabase,
     previewChannelsMigrationOfDatabase,
+    previewStoreMergeOfDatabase,
     revertLastMigration,
     runMigrations,
 } from './migrate';
