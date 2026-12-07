@@ -1,6 +1,6 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { PriceList, PriceListTarget, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { Logger as TypeOrmLogger } from 'typeorm';
@@ -12,7 +12,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     deleteProductVariantDocument,
     getCustomerListDocument,
     updateProductDocument,
@@ -240,22 +239,17 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
         });
 
         it('gives null for a variant of another Channel', async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'buyer-price-second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'buyer-price-second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            if (!('id' in createChannel)) {
-                throw new Error(createChannel.message);
-            }
             const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: createChannel.id, productIds: ['T_2'] },
+                input: { channelId: storeId, productIds: ['T_2'] },
             });
             expect(assignProductsToChannel[0].variants.map(v => v.id)).toEqual(['T_5', 'T_6']);
             shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);

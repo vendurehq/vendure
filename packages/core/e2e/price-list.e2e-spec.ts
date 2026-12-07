@@ -15,7 +15,7 @@ import {
     SettingsStoreEntry,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import { createRequire } from 'module';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,7 +27,6 @@ import { graphql } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
     createProductDocument,
@@ -206,27 +205,22 @@ describe('PriceList', () => {
     let customerGroupId: string;
     let storeACustomerId: string;
 
-    async function createChannel(
+    async function createTestStore(
         code: string,
         token: string,
         currencies: CurrencyCode[] = [CurrencyCode.USD],
     ) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: currencies[0],
-                availableCurrencyCodes: currencies,
-                pricesIncludeTax: false,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: currencies[0],
+            availableCurrencyCodes: currencies,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        if (!('id' in channel)) {
-            throw new Error('Could not create the Channel');
-        }
-        return channel.id;
+        return storeId;
     }
 
     /** The id of the Channel's own Market: another Market of a Store may have taken the Channel's id. */
@@ -260,8 +254,8 @@ describe('PriceList', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        storeAId = await createChannel('price-list-store-a', STORE_A_TOKEN);
-        storeBId = await createChannel('price-list-store-b', STORE_B_TOKEN);
+        storeAId = await createTestStore('price-list-store-a', STORE_A_TOKEN);
+        storeBId = await createTestStore('price-list-store-b', STORE_B_TOKEN);
         globalVariantId = 'T_1';
 
         adminClient.setChannelToken(STORE_A_TOKEN);
@@ -327,7 +321,7 @@ describe('PriceList', () => {
 
     describe('base lists', () => {
         it('gives a new Channel one public base list per currency, owned by its Store', async () => {
-            const channelId = await createChannel('two-currencies', 'two-currencies', [
+            const channelId = await createTestStore('two-currencies', 'two-currencies', [
                 CurrencyCode.EUR,
                 CurrencyCode.GBP,
             ]);
@@ -432,7 +426,7 @@ describe('PriceList', () => {
 
         it('deletes the lists of a Store with its Channel', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('to-delete', 'to-delete');
+            const channelId = await createTestStore('to-delete', 'to-delete');
             await asSuperAdminIn('to-delete');
             await adminClient.query(createPriceListDocument, {
                 input: { name: 'Sale', code: 'sale', currencyCode: CurrencyCode.USD, priority: 5 },
@@ -452,7 +446,7 @@ describe('PriceList', () => {
         // Market must not widen it.
         it('removes the Markets of a deleted Channel from other lists, and disables a list left with none', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const goneId = await createChannel('market-gone', 'market-gone');
+            const goneId = await createTestStore('market-gone', 'market-gone');
             const goneMarketId = await defaultMarketIdOf(goneId);
             const createGlobal = async (code: string, marketIds: string[]) =>
                 (
@@ -483,7 +477,7 @@ describe('PriceList', () => {
 
         it("removes a Market from the lists of its old currency when the Channel's currency changes", async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('market-moves', 'market-moves');
+            const channelId = await createTestStore('market-moves', 'market-moves');
             const { createPriceList } = await adminClient.query(createPriceListDocument, {
                 input: {
                     name: 'USD only',

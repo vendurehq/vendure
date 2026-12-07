@@ -2,6 +2,7 @@
 import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -15,7 +16,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
@@ -57,10 +57,6 @@ describe('Product prices', () => {
     const orderResultGuard: ErrorResultGuard<
         FragmentOf<typeof testOrderFragment> | FragmentOf<typeof updatedOrderFragment>
     > = createErrorResultGuard(input => !!input.lines);
-
-    const createChannelResultGuard: ErrorResultGuard<{ id: string }> = createErrorResultGuard(
-        input => !!input.id,
-    );
 
     beforeAll(async () => {
         await server.init({
@@ -357,20 +353,17 @@ describe('Product prices', () => {
                 ['second-channel', SECOND_CHANNEL_TOKEN],
                 ['third-channel', THIRD_CHANNEL_TOKEN],
             ]) {
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code,
-                        token,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const { storeId } = await createStore(adminClient, {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
-                createChannelResultGuard.assertSuccess(createChannel);
                 await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: createChannel.id, productIds: [multiPriceProduct.id] },
+                    input: { channelId: storeId, productIds: [multiPriceProduct.id] },
                 });
             }
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -426,20 +419,17 @@ describe('Product prices', () => {
 
         // The global default lists stay in their currency, as other Stores may still sell in it
         it('a currency change of the default Channel leaves the global prices of a Store in the old currency', async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'usd-all-store',
-                    token: 'usd-all-store',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'usd-all-store',
+                token: 'usd-all-store',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            createChannelResultGuard.assertSuccess(createChannel);
             await adminClient.query(setGlobalCatalogDocument, {
-                id: createChannel.id,
+                id: storeId,
                 globalCatalog: StoreGlobalCatalog.ALL,
             });
             const priceIn = async (token: string) => {
