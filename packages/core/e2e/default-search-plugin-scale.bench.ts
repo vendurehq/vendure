@@ -22,8 +22,9 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
 import { inCurrencyMarket } from './utils/currency-market';
 
 /**
- * Search at catalogue scale: a shared catalogue of 2,000 global variants which 5 Stores sell, and one
- * Store with 3 Markets. It logs the median time of a Shop search in each case, to compare the
+ * Search at catalogue scale: a shared catalogue of 2,000 global variants which 5 Stores sell, a
+ * Store which sells a tenth of it, and one Store with 3 Markets. Each product has 12 facets: `kind`, `range` and ten of 4 values each, for
+ * the facet counts case. It logs the median time of a Shop search in each case, to compare the
  * search index layouts of two branches. It asserts no timing.
  */
 const PRODUCTS = 400;
@@ -32,11 +33,31 @@ const STORES = 5;
 const MARKET_CURRENCIES = [CurrencyCode.EUR, CurrencyCode.USD, CurrencyCode.GBP];
 const JOBS_TIMEOUT_MS = 20 * 60_000;
 const ITERATIONS = Number(process.env.SEARCH_BENCH_ITERATIONS ?? 200);
+const COUNTED_FACETS = 10;
+const COUNTED_FACET_VALUES = 4;
 
 const assignProductsDocument = graphql(`
     mutation ScaleBenchAssignProducts($input: AssignProductsToChannelInput!) {
         assignProductsToChannel(input: $input) {
             id
+        }
+    }
+`);
+
+const assignFacetsDocument = graphql(`
+    mutation ScaleBenchAssignFacets($input: AssignFacetsToChannelInput!) {
+        assignFacetsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
+const facetIdsDocument = graphql(`
+    query ScaleBenchFacetIds {
+        facets(options: { take: 100 }) {
+            items {
+                id
+            }
         }
     }
 `);
@@ -50,6 +71,32 @@ const productIdsDocument = graphql(`
         }
     }
 `);
+
+const searchFacetCountsDocument = graphql(`
+    query ScaleBenchSearchFacetCounts($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+                sku
+            }
+            facetValues {
+                count
+                facetValue {
+                    id
+                }
+            }
+        }
+    }
+`);
+
+function facetsOf(noun: string, p: number): string {
+    const counted = Array.from(
+        { length: COUNTED_FACETS },
+        (_, f) => `facet ${f}:value ${f}-${(p + f) % COUNTED_FACET_VALUES}`,
+    );
+    return [`kind:${noun}`, `range:range ${p % 10}`, ...counted].join('|');
+}
 
 function writeCatalogueCsv(): string {
     const nouns = ['kettle', 'toaster', 'lamp', 'chair', 'table', 'mug', 'shelf', 'clock', 'rug', 'vase'];
@@ -68,7 +115,7 @@ function writeCatalogueCsv(): string {
                     first ? `scale-${noun}-${p}` : '',
                     first ? `A ${noun} for the search bench` : '',
                     '',
-                    first ? `kind:${noun}|range:range ${p % 10}` : '',
+                    first ? facetsOf(noun, p) : '',
                     first ? 'size' : '',
                     size,
                     `SC-${p}-${size}`,
@@ -151,6 +198,12 @@ const QUERIES = {
     },
 };
 
+// The facet counts: 10 kinds, 10 ranges and 40 counted values, of every product in the Store
+const FACET_COUNT_QUERIES = {
+    'facet counts, grouped': { groupByProduct: true, take: 20 },
+    'facet counts, price range': { groupByProduct: true, take: 20, priceRange: { min: 2000, max: 6000 } },
+};
+
 const results: Array<{ case: string; query: string; p50: string }> = [];
 
 beforeAll(async () => {
@@ -164,6 +217,9 @@ beforeAll(async () => {
 
     const { products } = await adminClient.query(productIdsDocument, { options: { take: PRODUCTS } });
     const productIds = products.items.map(p => p.id);
+    // The Shop API returns the counts of the FacetValues in the Store
+    const { facets } = await adminClient.query(facetIdsDocument);
+    const facetIds = facets.items.map(f => f.id);
     for (let s = 0; s < STORES; s++) {
         const storeId = await createStore(adminClient, `scale-store-${s}`, [CurrencyCode.EUR]);
         for (let i = 0; i < productIds.length; i += 100) {
@@ -171,7 +227,14 @@ beforeAll(async () => {
                 input: { channelId: storeId, productIds: productIds.slice(i, i + 100) },
             });
         }
+        await adminClient.query(assignFacetsDocument, { input: { channelId: storeId, facetIds } });
     }
+    // A Store which sells a tenth of the shared catalogue
+    const partStoreId = await createStore(adminClient, 'scale-part', [CurrencyCode.EUR]);
+    await adminClient.query(assignProductsDocument, {
+        input: { channelId: partStoreId, productIds: productIds.slice(0, PRODUCTS / 10) },
+    });
+    await adminClient.query(assignFacetsDocument, { input: { channelId: partStoreId, facetIds } });
     const marketsStoreId = await createStore(adminClient, 'scale-markets', MARKET_CURRENCIES);
     for (let i = 0; i < productIds.length; i += 100) {
         await adminClient.query(assignProductsDocument, {
@@ -202,6 +265,15 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
             results.push({ case: `${STORES} Stores x 2,000 variants`, query: name, p50: p50.toFixed(2) });
         }, 120_000);
 
+        it(`1 Store with a tenth of the catalogue: ${name}`, async () => {
+            shopClient.setChannelToken('scale-part');
+            const p50 = await median(async () => {
+                const { search } = await shopClient.query(searchProductsShopDocument, { input });
+                expect(search.totalItems).toBeGreaterThan(0);
+            });
+            results.push({ case: '1 Store x 200 of 2,000 variants', query: name, p50: p50.toFixed(2) });
+        }, 120_000);
+
         it(`1 Store, ${MARKET_CURRENCIES.length} Markets: ${name}`, async () => {
             shopClient.setChannelToken('scale-markets');
             let m = 0;
@@ -219,6 +291,20 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
                 query: name,
                 p50: p50.toFixed(2),
             });
+        }, 120_000);
+    }
+
+    for (const [name, input] of Object.entries(FACET_COUNT_QUERIES)) {
+        it(`shared catalogue, ${STORES} Stores: ${name}`, async () => {
+            let s = 0;
+            const p50 = await median(async () => {
+                shopClient.setChannelToken(`scale-store-${s++ % STORES}`);
+                const { search } = await shopClient.query(searchFacetCountsDocument, { input });
+                expect(search.facetValues.length).toBeGreaterThanOrEqual(
+                    COUNTED_FACETS * COUNTED_FACET_VALUES,
+                );
+            });
+            results.push({ case: `${STORES} Stores x 2,000 variants`, query: name, p50: p50.toFixed(2) });
         }, 120_000);
     }
 });
