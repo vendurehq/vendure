@@ -16,6 +16,60 @@ Single-channel storefronts are not affected. Where Customers use more than one C
 
 For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-assignments#storefront-changes).
 
+## SalesChannel tokens
+
+In v4 a storefront token names a SalesChannel, and through it a Store. The migration turns each v3 Channel token into a SalesChannel token, unchanged, so every token keeps working. See [What a v3 Channel becomes](/developer-guide/migrating-from-v3/channels#what-a-v3-channel-becomes).
+
+- **Send the token in the `vendure-sales-channel-token` header** (`apiOptions.salesChannelTokenKey`), or the query parameter of that name. The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0. It is still read when a request sends no token in `vendure-sales-channel-token`.
+- **A Store with several SalesChannels needs a token.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails with `error.sales-channel-token-required`. In a v3 marketplace, the migration adds a SalesChannel to the marketplace Store for each Seller's token, so a storefront which sent no token in v3 must now send its own.
+
+## The `currencyCode` query parameter
+
+`?currencyCode=` no longer chooses the currency. A request is in the currency of its Market, and a v3 Channel with several currencies becomes one Market per currency. Name the Market by its code in the `vendure-market` header (`apiOptions.marketCodeKey`), or the query parameter of that name. A request which still sends `?currencyCode=` works only when it names the currency of its Market. Otherwise it fails with `error.currency-not-in-market`. See [Currency and tax come from the Market](/developer-guide/migrating-from-v3/breaking-api-changes#currency-and-tax-come-from-the-market), and [Changing the currency of an order](#changing-the-currency-of-an-order) below.
+
+## Variants that only a Seller sells
+
+In a v3 marketplace, each Seller had a Channel. After the migration, each of a Seller's ProductVariants has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell such a variant, so in the Shop API:
+
+- `ProductVariant.price` and `priceWithTax` are `null`, and `purchasable` is the status of the shop's own offer, which doesn't exist.
+- The Seller's price is in `ProductVariant.offers`, one offer for each Seller which sells the variant in the Store, and in `defaultOffer`, the offer that the `OfferSelectionStrategy` selects. Each offer has its `sellerId`, `seller`, `price`, `priceWithTax`, `stockLevel` and `purchasable`.
+- `addItemToOrder` without a `sellerId` returns a `VariantNotPurchasableError` with the reason `UNAVAILABLE`.
+
+Read the price and the Seller from `defaultOffer`, and pass its `sellerId` to `addItemToOrder`, or in each input of `addItemsToOrder`:
+
+```graphql
+query {
+    product(slug: "brass-lamp") {
+        variants {
+            id
+            defaultOffer {
+                sellerId
+                seller {
+                    name
+                }
+                priceWithTax
+                purchasable {
+                    isPurchasable
+                }
+            }
+        }
+    }
+}
+
+mutation {
+    addItemToOrder(productVariantId: "42", quantity: 1, sellerId: "3") {
+        ... on Order {
+            id
+        }
+        ... on VariantNotPurchasableError {
+            reason
+        }
+    }
+}
+```
+
+See [Seller detection](/developer-guide/migrating-from-v3/channels#seller-detection) for which Channels become Sellers.
+
 ## CORS and CSRF prevention
 
 Two server defaults changed, and both can stop a storefront from reaching the Shop API:

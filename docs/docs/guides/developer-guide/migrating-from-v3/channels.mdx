@@ -1,0 +1,353 @@
+---
+title: 'Channels'
+metaTitle: 'Vendure v4 Channels - Migrating to Stores, Markets and SalesChannels'
+metaDescription: 'Upgrade v3 Channels to v4 Stores, Markets, SalesChannels, CustomerPools and Sellers: preview the migration, update plugin code, migrate the data and rehearse the result.'
+order: 13
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+In v3 a Channel did several jobs at once: it was a shop's team and order book, its currency and tax settings, its storefront token, its customer base, and in a marketplace a Seller. v4 gives each job its own entity. This guide shows what each of your Channels becomes, and takes you through the upgrade in this order:
+
+1. [Preview the migration](#preview-the-migration) with `npx vendure migrate channels`.
+2. [Check Seller detection](#seller-detection), if you run a marketplace.
+3. [Update your plugin code](#update-your-plugin-code) with `npx vendure codemod channels`.
+4. [Migrate the data](#migrate-the-data) with the generated migration, which calls `migrateChannelsFromV3`.
+5. [Update your storefront](#update-your-storefront).
+
+Optionally, [rehearse the migration](#rehearse-your-migration) on a test fixture first.
+
+The steps fit into the overall order of [Migrating from v3](/developer-guide/migrating-from-v3). The details of each data-migration helper are in [Database migration](/developer-guide/migrating-from-v3/database-migration).
+
+## What a v3 Channel becomes
+
+| v4 entity | Its job | What the migration writes for each v3 Channel |
+| --- | --- | --- |
+| Store | The order book, the team and the merchandising | One Store, with the Channel's code. Its Orders, role assignments, catalog and stock settings move to it. |
+| Market | The region a Store sells into, with one currency, its languages and its tax settings | One Market for the Channel's `defaultCurrencyCode`, with the Channel's code, and one for each other code in `availableCurrencyCodes`, with the code `<channel code>-<currency code in lower case>`. |
+| SalesChannel | Where a sale happens. It carries the storefront token | One SalesChannel, with the Channel's code and its token, unchanged. |
+| CustomerPool | Who has an account. Stores on one pool share their Customers and logins | Every Store goes on one pool, `default`, so all Customers stay one customer base, as in v3. Pass `poolForChannel` to split them. |
+| Seller | Whose goods these are, at whose price, from whose stock | A Channel that [Seller detection](#seller-detection) finds to be a marketplace Seller becomes that Seller instead of a Store, or as well as one. |
+
+The migration never merges Channels. A Channel which is really a region or another storefront of one brand stays its own Store, with its own Market and SalesChannel. No data is lost and no Customer is duplicated.
+
+While the `Channel` entity still exists, each Store, Market and SalesChannel of a Channel has the Channel's id. So `ctx.storeId` is the same value as `ctx.channelId`, and the GraphQL APIs keep working with Channel ids. See [Stores, Markets and SalesChannels](/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels).
+
+## Preview the migration
+
+`npx vendure migrate channels` predicts what the migration will write, without changing anything. It only reads the v3 tables, so you can run it against production, before the v4 migration. Run it from the project root:
+
+```bash
+npx vendure migrate channels
+```
+
+It takes these flags:
+
+- `--default-channel-assignments global|store`: where the role grants on the default Channel go, as you will pass it to `migrateChannelsFromV3`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
+- `--seller <code>`, `--seller-and-store <code>` and `--store <code>`: set the kind of one Channel. See [Overriding detection](#overriding-detection).
+- `--config <path>`: the path to a custom Vendure config file.
+- `--json`: writes the preview as JSON, in the `output` of the envelope that every command writes.
+
+To preview from your own code, call [`previewChannelsMigration`](/reference/typescript-api/migration/preview-channels-migration) with a QueryRunner and the options you will migrate with: `defaultChannelAssignments`, `poolForChannel` and `sellerChannels`.
+
+### Reading the preview
+
+The preview has these parts:
+
+- **Before (the v3 data):** the Channels, Orders and Customers, and the Product, variant and Collection assignments and prices of the v3 tables. "no v3 table" means the table doesn't exist.
+- **After the migration:** the Stores, Markets, SalesChannels, Seller Listings, CustomerPools and role assignments the migration writes, and the Orders of each Store. `migrateChannelsFromV3` checks these counts after migrating, and throws when they differ.
+- **Seller detection:** what each Channel other than the default Channel becomes (Store, Seller or Seller + Store), with the signals it was detected from. An override shows the kind it sets next to the detected one.
+- **Channels:** the currencies of each Channel, which become its Markets, and its pool.
+
+A marketplace with one Seller and one regional shop reads like this:
+
+```text
+After the migration:
+  Stores: 2
+  Markets: 3
+  SalesChannels: 3
+  Seller Listings: 12
+  CustomerPools: default
+  Role assignments: 9
+  Orders by Store:
+    __default_channel__: 40
+    uk: 7
+Seller detection:
+  bobs-parts: Seller
+    own Seller: yes
+    variants: 12, each in this Channel and the default Channel only: yes
+    seller Orders: 15, storefront Orders: 0
+    Customers of its own: 0
+  uk: Store
+    own Seller: no
+    variants: 30, each in this Channel and the default Channel only: no
+    seller Orders: 0, storefront Orders: 7
+    Customers of its own: 5
+```
+
+The preview runs outside your migration, so it can't call your `poolForChannel` function. Its pools, and the role assignments of those pools, are those without `poolForChannel`. Call `previewChannelsMigration` with `poolForChannel` to see the pools of your migration.
+
+{/* TODO(v4-channels P9-2): describe the Patterns and Review items of the report here, once the report lists them. */}
+
+**Done when:** you have read the preview, and each Channel has the kind you expect.
+
+## Seller detection
+
+A v3 marketplace, such as one built with the multivendor plugin example, gave each Seller its own Channel. In v4 a Seller is not a Store: it sells in the Stores of the marketplace through its Listings. So the migration first detects which Channels are Sellers. It never decides from `Channel.sellerId` alone, because every v3 Channel has a Seller.
+
+A Channel other than the default Channel is:
+
+- a **Seller** if it has a Seller of its own, each of its ProductVariants is assigned to it and to the default Channel only, it has seller Orders (the Orders that an Aggregate Order was split into), and it has no Customers of its own;
+- a **Seller + Store** if it is a Seller and also has storefront Orders of its own. It becomes a Seller, and keeps its Store, with its token, its Customers and its own Orders;
+- a **Store** otherwise.
+
+A pure Seller gets no Store. Its products, prices, stock locations and role grants move to the Seller, and its token becomes a SalesChannel of the marketplace Store, where its Listings are. That SalesChannel has an `ONLY` assortment of the Seller's products, so the token opens the same products as in v3. [Seller channels](/developer-guide/migrating-from-v3/database-migration#seller-channels) lists everything the conversion moves, and [Role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) how the grants change.
+
+### Overriding detection
+
+If detection gets a Channel wrong, set its kind by its code with the `sellerChannels` option of `migrateChannelsFromV3`, and preview the result with the matching flags. Each flag names one Channel, and can be repeated:
+
+```bash
+npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+```
+
+```ts
+await migrateChannelsFromV3(queryRunner, {
+    sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store', wholesale: 'store' },
+});
+```
+
+Detection still runs, and an override replaces its result only for the Channel it names. Only a Channel with a Seller of its own can be made a Seller. A code which is not a Channel, or a Channel given two kinds, is an error.
+
+### Variants that only a Seller sells
+
+After the migration, a Seller's variant has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell it, so in the Shop API:
+
+- its `price` and `priceWithTax` are `null`, and its `purchasable` status is that of the shop's own offer, which doesn't exist;
+- its price is in `offers`, one for each Seller which sells it, and in `defaultOffer`, the offer which the `OfferSelectionStrategy` selects;
+- `addItemToOrder` without a `sellerId` returns a `VariantNotPurchasableError` for it.
+
+This is a breaking change for a v3 marketplace storefront. It must read `defaultOffer` (its `seller` and `price`), and pass its `sellerId` to `addItemToOrder`. See [Variants that only a Seller sells](/developer-guide/migrating-from-v3/storefront-migration#variants-that-only-a-seller-sells).
+
+**Done when:** each Channel of the preview has the kind you expect, with an override where detection was wrong, and your migration passes the same overrides.
+
+## Update your plugin code
+
+Run the codemod from the project root, or pass the path of the project:
+
+```bash
+npx vendure codemod channels [path]
+```
+
+It rewrites the code where the replacement has one right answer, and adds a `// TODO(vendure-v4):` comment where it doesn't. A comment left by an earlier version, with a `// TODO(v4-channels):` prefix, counts as already there. Running it twice adds nothing.
+
+It rewrites:
+
+- the Channel fields that moved: `ctx.channel.defaultCurrencyCode` becomes `ctx.market.currencyCode`; `pricesIncludeTax`, `defaultTaxZone`, `defaultShippingZone`, `taxCountryCode` and `availableLanguageCodes` move to `ctx.market`; `defaultLanguageCode`, `trackInventory` and `outOfStockThreshold` move to `ctx.store`;
+- `ctx.channelId` in a query on a Store-scoped core entity, such as Product or Order, to `ctx.storeId`, and the `channelId` option of the `ListQueryBuilder` to `storeId` for Products and Collections;
+- the permission checks which took a Channel id: `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` becomes `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`, and a plain id as the target of `ctx.userHasPermissions()` becomes `{ storeId: <id> }`, with a comment when the id may be a Seller's;
+- each `ChannelAware` entity, to the shape that the mapping file names.
+
+The rewrites use a plain `.`, not `?.`. `ctx.store` and `ctx.market` are optional, so in a strict project `tsc` reports each rewritten read, and in a global context, which has no Store or Market, the read throws rather than returning `undefined`.
+
+For the full list of what it flags, see [Codemods](/developer-guide/migrating-from-v3/breaking-api-changes#codemods).
+
+### The mapping file
+
+The codemod can't tell which v4 shape a `ChannelAware` plugin entity needs. You name it in `vendure-v4-entities.json`, in the project root. The first run writes the file with a `null` shape for each entity it finds:
+
+```json
+{
+    "Brand": null,
+    "ShoppingList": null
+}
+```
+
+Fill in each shape, then run the codemod again:
+
+```json
+{
+    "Brand": "StoreAware",
+    "ShoppingList": "StoreRecord"
+}
+```
+
+If an entity's `channels` relation had `@JoinTable({ name })`, give its entry as `{ "shape": "StoreAware", "channelJoinTable": "<name>" }`.
+
+The generated migration copies the file into its `migrateChannelsFromV3` call, as the `entities` option. So the code and the data use the same decision. An entity with a `null` or unknown shape makes the migration throw before it writes anything.
+
+### Choosing a shape
+
+Ask these questions in order, and take the first shape that fits:
+
+| Question | Shape | Data recipe |
+| --- | --- | --- |
+| Is it a buyer-side account that Stores of one CustomerPool share, as they share Customers? | `PoolScoped` (a pool root) | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity): each row goes to the pool of its Channels' Stores, and with a `linkEntity` is linked to those Stores. |
+| Does it hang off a Customer or a pool root, such as an address or a tax id? | `Child` | None. Drop the `channels` relation: the row follows its parent. |
+| Is it order-book data that belongs to exactly one Store, such as a quote or a shopping list? | `StoreRecord` | `migrateStoreRecordEntity`: each row gets the Store of its one Channel other than the default Channel, or the default Store when that is its only Channel. |
+| Is it a definition that one Store or Seller edits, or nobody (global), as Facets are? | `Owned` | `migrateOwnedEntity`: a row in exactly one Channel other than the default Channel is owned by that Channel's Store. Every other row stays global. |
+| Is it assigned to any number of Stores, as Products are? | `StoreAware` | `migrateStoreAwareEntity`: each Channel assignment becomes an assignment to the Channel's Store, the default Channel's included. |
+
+`migrateChannelsFromV3` runs the recipe of each entity in the mapping file, after it has converted the Sellers. You don't call the recipes yourself, unless your migration calls the helpers one by one. Each recipe can be run again: it writes only what is missing.
+
+A recipe leaves a row it can't place as it is, and lists it in its result. `migrateStoreAwareEntity`, `migrateStoreRecordEntity` and `migrateOwnedEntity` return `{ migrated, conflicts }`, and each conflict has a reason:
+
+- `severalChannels`: a Store record in more than one Channel other than the default Channel;
+- `noChannel`: a Store record in no Channel;
+- `channelWithoutStore`: a row in a Channel which has no Store;
+- `pureSellerChannelOnly`: a `StoreAware` row which was only in the Channels of pure Sellers, so it gets no Store. Assign it to the Stores which need it.
+
+`migratePoolScopedEntity` returns `{ assigned, linked, conflicts }`, where a conflict is a row whose Channels are on several pools. It is not split.
+
+The code of each shape, and its decorators, are in [Plugin entities scoped to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#plugin-entities-scoped-to-stores).
+
+### Replacing `ctx.channel`
+
+The codemod flags a read of `ctx.channel` whose meaning it can't tell, such as `ctx.channel.code` or `ctx.channel.token`. Decide which job the code needs the Channel for. Three cases cover most plugins.
+
+**An order export needs the Store.** The order book and the team belong to the Store, so a destination chosen per shop is chosen per Store:
+
+```ts
+// v3
+const target = exportTargets[ctx.channel.code];
+
+// v4
+const target = exportTargets[ctx.store.code];
+```
+
+In a job, rebuild the context of the order with `RequestContextService.forOrder(ctx, orderId)`, which gives the order's own Store, Market and SalesChannel.
+
+**A storefront integration needs the SalesChannel.** The token belongs to the SalesChannel, and a Store can have several:
+
+```ts
+// v3
+const feedUrl = `${storefrontUrl}/feed?token=${ctx.channel.token}`;
+
+// v4
+const feedUrl = `${storefrontUrl}/feed?token=${ctx.salesChannel.token}`;
+```
+
+**A price lookup needs the Market and the offer's owner.** The currency and the tax settings come from the Market, and in a marketplace the price depends on whose offer it is:
+
+```ts
+// v3
+const includesTax = ctx.channel.pricesIncludeTax;
+const price = variant.price;
+
+// v4
+const includesTax = ctx.requireMarket().pricesIncludeTax;
+const offers = await productVariantService.getOffers(ctx, variant);
+const offer = offers.find(o => idsAreEqual(o.sellerId, orderLine.sellerId));
+const price = offer?.price ?? null;
+```
+
+`getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with an approved Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
+
+A read that compares with the default Channel, such as `ctx.channel.code === DEFAULT_CHANNEL_CODE`, means "global data" in most code. Replace it with `ctx.isGlobal`. See [Global contexts and the single-Store rule](/developer-guide/migrating-from-v3/breaking-api-changes#global-contexts-and-the-single-store-rule).
+
+**Done when:** every entity in `vendure-v4-entities.json` has a shape, `rg "TODO\((vendure-v4|v4-channels)"` finds nothing, and `npx tsc --noEmit` passes.
+
+## Migrate the data
+
+Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations). On a database with v3 Channels, the generated migration calls three functions:
+
+1. `prepareChannelsMigration`, **before** the generated statements. It removes references to deleted rows, which the new foreign keys would reject, and copies the seller Channel of each order line.
+2. `migrateChannelsFromV3`, **after** the generated statements. It runs every data-migration helper of the Channel redesign in order, converts the Sellers, and migrates the plugin entities of the `entities` option. It keeps the v3 tables.
+3. `removeLegacyChannelTables`, which drops the v3 tables. The generated statements that drop `api_key_channels_channel` go before it, and after `migrateChannelsFromV3`, which reads that table.
+
+```ts
+await prepareChannelsMigration(queryRunner);
+// --- Auto-generated DDL ---
+await migrateChannelsFromV3(queryRunner, {
+    // From vendure-v4-entities.json, when this migration was generated
+    entities: {
+        Brand: 'StoreAware',
+        ShoppingList: 'StoreRecord',
+    },
+    sellerChannels: { wholesale: 'store' },
+});
+// --- Auto-generated statements which drop api_key_channels_channel ---
+await removeLegacyChannelTables(queryRunner);
+```
+
+Pass the options you previewed with: `defaultChannelAssignments`, `poolForChannel` and `sellerChannels`. `migrateChannelsFromV3` also takes `onCustomerSplit`, `defaultChannelIsStorefront` and `allStores`, which it passes to the helpers that take them. If you change `vendure-v4-entities.json` after generating the migration, change the `entities` option too.
+
+Before the first step, `migrateChannelsFromV3` predicts the counts of the result, as the preview does. After the last step it compares them with the database, and throws when they differ, so the migration fails rather than passing with wrong data. Pass `verify: false` only to run it again on a database which v4 servers have changed since the first run. If a step fails, the error names it and the steps which ran before it. Each helper skips work which is already done, so the migration can be run again.
+
+The grants on the default Channel become global assignments by default. Those Administrators then see every Store, as the default Channel let them in v3, including Stores they had no Role in. To keep them in the default Channel's Store, pass `defaultChannelAssignments: 'store'`. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel).
+
+### During a rolling deployment
+
+`migrateChannelsFromV3` keeps the v3 tables, so v3 servers keep working while v4 servers start. If you stop every v3 server and worker before you migrate, keep `removeLegacyChannelTables` in the same migration. For a rolling deployment, move it, and the generated statements which drop `api_key_channels_channel`, to a second migration, and run that once the last v3 server has stopped:
+
+```ts
+import { MigrationInterface, QueryRunner } from 'typeorm';
+import { removeLegacyChannelTables } from '@vendure/core';
+
+export class RemoveLegacyChannelTables1234567891 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // The statements which drop api_key_channels_channel, moved from the v4 migration
+        await removeLegacyChannelTables(queryRunner);
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<any> {
+        // Restore the backup taken before the upgrade to go back to v3
+    }
+}
+```
+
+Before it drops each table, it applies or lists what v3 servers changed since the first migration. Until then, don't change Roles, Administrators, API keys or Channels, and avoid catalog and price changes on v3 servers. See [During a rolling deployment](/developer-guide/migrating-from-v3/database-migration#during-a-rolling-deployment) and [Removing the legacy tables](/developer-guide/migrating-from-v3/database-migration#removing-the-legacy-tables).
+
+**Done when:** `migrateChannelsFromV3` has logged the Stores, Markets and SalesChannels it migrated, with no "Differs from the prediction" warning, you have handled the conflicts of the plugin entities, `removeLegacyChannelTables` has run, and Vendure v4 starts.
+
+## Update your storefront
+
+- **Send the token in `vendure-sales-channel-token`.** The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0, and is still read when a request sends no token in `vendure-sales-channel-token` (`apiOptions.salesChannelTokenKey`). Every v3 token keeps working.
+- **Send a token to a Store with several SalesChannels.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails. In a marketplace, the marketplace Store gets a SalesChannel for each pure Seller's token, so a storefront that sent no token in v3 must send one.
+- **`?currencyCode=` no longer chooses the currency.** A request is in the currency of its Market. Name the Market by its code in the `vendure-market` header or query parameter. A request which still sends `?currencyCode=` works only when it names the currency of its Market.
+- **Read the Seller's offer** for [variants that only a Seller sells](#variants-that-only-a-seller-sells).
+
+For the details, see [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration#saleschannel-tokens).
+
+## Rehearse your migration
+
+Counts alone miss the errors that matter: an Administrator who sees other Orders, a buyer who pays another price, or a token that opens another storefront. `@vendure/testing` has a rehearsal harness that compares behaviour before and after a migration, which you can use in an end-to-end test on a fixture shaped like your installation.
+
+`captureBehaviour({ adminClient, shopClient }, plan)` runs four probes through the Admin API and Shop API, and returns what they saw as plain JSON:
+
+- `visibleOrders`: the Orders each Administrator and each API key can see with each token;
+- `buyerPays`: the line prices and subtotal of each buyer's cart;
+- `orderDestinations`: where an export sends each Order: its Store, Market, SalesChannel and Seller;
+- `storefronts`: what each token opens for an anonymous shopper: the first page of products, with their prices.
+
+The plan names the tokens, Administrators, API keys and buyers to probe. The probes use the v4 APIs, so both snapshots come from a v4 server. `compareBehaviour(before, after, { accepted })` returns the differences, and lists those which an accepted difference matches separately:
+
+```ts
+import { acceptGlobalWidening, captureBehaviour, compareBehaviour } from '@vendure/testing';
+
+const plan = {
+    tokens: { uk: { token: 'uk-token' } },
+    admins: { 'head-office': { emailAddress: 'head@example.com', password: 'test-password' } },
+};
+const before = await captureBehaviour({ adminClient, shopClient }, plan);
+await migrate();
+// Clear the session and token caches of the server here
+const after = await captureBehaviour({ adminClient, shopClient }, plan);
+
+const { differences } = compareBehaviour(before, after, {
+    accepted: [acceptGlobalWidening(['admin:head-office'])],
+});
+expect(differences).toEqual([]);
+```
+
+Two accepted differences come with the harness:
+
+- `acceptGlobalWidening(actors)`: the default `defaultChannelAssignments: 'global'` lets the Administrators of the default Channel see what the SuperAdmin sees.
+- `acceptProductsLeavingStorefront(storefront, slugs)`: the default Store no longer lists the products which the migration gives to another Store.
+
+To probe API keys, the server's `authOptions.tokenMethod` must include `'api-key'`. Otherwise every API key is reported as `'forbidden'`.
+
+## Next steps
+
+- Update your storefront: see [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration).
+- For the full upgrade order, go back to [Migrating from v3](/developer-guide/migrating-from-v3).

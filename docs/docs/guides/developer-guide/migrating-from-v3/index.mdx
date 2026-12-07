@@ -11,6 +11,7 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 
 | Change | Affects | Guide |
 |---|---|---|
+| A Channel's jobs are split between a Store, its Markets, a SalesChannel and a CustomerPool. Marketplace Seller Channels become Sellers. The storefront token header is `vendure-sales-channel-token`, and `?currencyCode=` no longer chooses the currency. | Database, plugins which read `ctx.channel` or have `ChannelAware` entities, storefronts, marketplaces | [Channels](/developer-guide/migrating-from-v3/channels) |
 | Roles are granted per Channel through role assignments. Customers no longer hold a Customer role. | Database, plugins, Admin API clients, multi-channel storefronts | [Role assignments](/developer-guide/migrating-from-v3/role-assignments) |
 | TypeORM v1 is the default dependency. TypeORM 0.3 is still supported. | Plugins with custom entities, queries or migrations | [TypeORM v1](/developer-guide/migrating-from-v3/typeorm-v1) |
 | On PostgreSQL, date columns are `timestamptz`. On MySQL and MariaDB, the session time zone is UTC. | PostgreSQL databases, plugins with raw SQL on date columns | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns) |
@@ -65,7 +66,7 @@ Set every `@vendure/*` package in your `package.json` to the same v4 version, in
 
 Do this before the database migration: generating the migration loads your Vendure config and plugins, so they must compile against v4.
 
-1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods).
+1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods). `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
 2. Fix each `// TODO(vendure-v4):` comment the codemods leave.
 3. Search for the code the codemods do not change, using the [search list](/developer-guide/migrating-from-v3/breaking-api-changes#finding-code-to-update), and update it.
 
@@ -73,13 +74,13 @@ Do this before the database migration: generating the migration loads your Vendu
 
 ### 5. Preview the data migrations
 
-Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
+Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate channels` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
 
 **Done when:** you have read each preview report and acted on any section marked "action needed".
 
 ### 6. Migrate your database
 
-On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: the date columns must be converted by the migration. Generate and run the v4 migration. It copies the role grants and keeps the v3 tables, then drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
+On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: the date columns must be converted by the migration. Generate and run the v4 migration. On a database with v3 Channels, it calls `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which migrates the Channels and keeps the v3 tables, then `removeLegacyChannelTables`, which drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
 
 **Done when:** the migration has run, each data-migration helper logged its result, and Vendure v4 starts. For a rolling deployment, also once the migration that drops the v3 tables has run.
 
