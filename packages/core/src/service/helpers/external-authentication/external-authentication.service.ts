@@ -246,7 +246,7 @@ export class ExternalAuthenticationService {
             roles?: Role[];
             /**
              * The Roles to grant, each at an explicit scope: globally (both ids null), in a Store
-             * (`storeId`) or for a Seller (`sellerId`). The Role must be assignable at that scope,
+             * (storeId) or for a Seller (sellerId). The Role must be assignable at that scope,
              * or the call throws: a global Role at any scope, an owned Role at its owner only.
              *
              * @since 4.0.0
