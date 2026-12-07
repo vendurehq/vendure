@@ -141,11 +141,12 @@ export function DataTableBulkActions<TData>({
                     )}
                 </BulkActionMenuContent>
             </BulkActionMenu>
-            {/* On a narrow table the label hides, so the bar stays one line and
-                does not push the search below it down. */}
+            {/* Below 50rem the label hides and the icon stays. The bar then fits
+                beside the search and filter tools (about 24rem) on one line, or
+                above them once they wrap, so selecting a row moves nothing. */}
             <Button variant="ghost" onClick={() => table.resetRowSelection()}>
                 <X className="h-4 w-4" />
-                <span className="@max-sm/table:sr-only">
+                <span className="@max-[50rem]/table:sr-only">
                     <Trans>Reset selection</Trans>
                 </span>
             </Button>
