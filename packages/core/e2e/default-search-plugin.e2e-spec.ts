@@ -1265,7 +1265,7 @@ describe('Default search plugin', () => {
                         productId,
                         optionGroupId: createProductOptionGroup.id,
                     });
-                    // Create the variants in two calls, so that each update-variants job
+                    // Create the variants in two calls, so that each update-scope job
                     // holds fewer than 50 variants and the initial index is complete.
                     const half = variantCount / 2;
                     for (const options of [

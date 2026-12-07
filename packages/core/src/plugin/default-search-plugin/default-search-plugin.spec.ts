@@ -1,53 +1,63 @@
+import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DefaultSearchPlugin } from './default-search-plugin';
-import { emptySearchIndexScope } from './indexer/search-index-scope';
+import { emptySearchIndexScope, SearchIndexScope } from './indexer/search-index-scope';
 
 // The module graph of PluginCommonModule needs a loaded config, which this test does without
 vi.mock('../plugin-common.module', () => ({ PluginCommonModule: class {} }));
 
-describe('DefaultSearchPlugin reindexStoresIn()', () => {
-    it("reindexes the Channel of each Store which the scope's Markets and Stores name", async () => {
-        const channels = [1, 2, 3, 4].map(id => ({ id, code: `c${id}` }));
-        const connection: any = {
-            getRepository: () => ({
-                // The Channels with the ids of Stores 1 and 3
-                find: () => Promise.resolve(channels.filter(c => [1, 3].includes(c.id))),
-            }),
-        };
-        const reindex = vi.fn();
-        const requestContextService: any = { forChannel: (_ctx: unknown, c: unknown) => Promise.resolve(c) };
+describe('DefaultSearchPlugin indexScopeOf()', () => {
+    function setup() {
+        const updateScope = vi.fn();
         const plugin = new DefaultSearchPlugin(
             {} as any,
-            connection,
-            { reindex } as any,
+            {} as any,
+            { updateScope } as any,
             {} as any,
             {} as any,
-            requestContextService,
+            {} as any,
         );
-        const scope = {
-            ...emptySearchIndexScope(),
-            stores: [3],
-            markets: [
-                { marketId: 11, storeId: 1, variants: 'all' as const },
-                { marketId: 12, storeId: 1, variants: 'all' as const },
-            ],
-        };
-        await (plugin as any).reindexStoresIn({}, scope, 'a test');
-        expect(reindex.mock.calls.map(([channel]) => channel.id)).toEqual([1, 3]);
+        // The mapper reads the database, which this test does without
+        vi.spyOn(plugin as any, 'scopeMapper').mockReturnValue({});
+        (plugin as any).writeScopes();
+        const events = new Subject<{ ctx: any; scope?: SearchIndexScope; fail?: boolean }>();
+        (plugin as any).indexScopeOf(
+            events,
+            (_mapper: unknown, event: { scope?: SearchIndexScope; fail?: boolean }) => {
+                if (event.fail) {
+                    throw new Error('mapping failed');
+                }
+                return Promise.resolve(event.scope);
+            },
+            'a test change',
+        );
+        return { events, updateScope };
+    }
+
+    it('adds one job for the scopes of the events of a short window, in the context of the first', async () => {
+        const { events, updateScope } = setup();
+        const ctx = { id: 'first' };
+        events.next({ ctx, scope: { ...emptySearchIndexScope(), stores: [3] } });
+        events.next({ ctx: { id: 'second' }, scope: { ...emptySearchIndexScope(), stores: [4] } });
+        await vi.waitFor(() => expect(updateScope).toHaveBeenCalledTimes(1));
+        expect(updateScope.mock.calls[0][0]).toBe(ctx);
+        expect(updateScope.mock.calls[0][1].stores).toEqual([3, 4]);
     });
 
-    it('queries nothing for an empty scope', async () => {
-        const find = vi.fn();
-        const plugin = new DefaultSearchPlugin(
-            {} as any,
-            { getRepository: () => ({ find }) } as any,
-            {} as any,
-            {} as any,
-            {} as any,
-            {} as any,
-        );
-        await (plugin as any).reindexStoresIn({}, emptySearchIndexScope(), 'a test');
-        expect(find).not.toHaveBeenCalled();
+    it('adds no job for an empty scope', async () => {
+        const { events, updateScope } = setup();
+        events.next({ ctx: {}, scope: emptySearchIndexScope() });
+        await new Promise(resolve => setTimeout(resolve, 120));
+        expect(updateScope).not.toHaveBeenCalled();
+    });
+
+    it('a mapping which fails is logged, and later events are still indexed', async () => {
+        const { events, updateScope } = setup();
+        events.next({ ctx: {}, fail: true });
+        const scope = { ...emptySearchIndexScope(), stores: [4] };
+        events.next({ ctx: {}, scope });
+        await vi.waitFor(() => expect(updateScope).toHaveBeenCalledTimes(1));
+        expect(updateScope.mock.calls[0][1].stores).toEqual(scope.stores);
     });
 });

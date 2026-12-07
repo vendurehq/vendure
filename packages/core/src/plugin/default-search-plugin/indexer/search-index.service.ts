@@ -1,19 +1,17 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { ID } from '@vendure/common/lib/shared-types';
 import { assertNever } from '@vendure/common/lib/shared-utils';
 import { Observable } from 'rxjs';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { JobQueue } from '../../../job-queue/job-queue';
 import { JobQueueService } from '../../../job-queue/job-queue.service';
-import { ReindexMessageResponse, UpdateIndexQueueJobData, UpdateVariantsByIdJobData } from '../types';
+import { ReindexMessageResponse, UpdateIndexQueueJobData } from '../types';
 
 import { IndexerController } from './indexer.controller';
+import { isEmptySearchIndexScope, SearchIndexScope } from './search-index-scope';
 
 /**
  * This service is responsible for messaging the {@link IndexerController} with search index updates.
@@ -36,31 +34,12 @@ export class SearchIndexService implements OnModuleInit {
                     case 'reindex':
                         Logger.verbose('sending ReindexMessage');
                         return this.jobWithProgress(job, this.indexerController.reindex(job));
-                    case 'update-product':
-                        return this.indexerController.updateProduct(data);
-                    case 'update-variants':
-                        return this.indexerController.updateVariants(data);
-                    case 'delete-product':
-                        return this.indexerController.deleteProduct(data);
-                    case 'delete-variant':
-                        return this.indexerController.deleteVariant(data);
-                    case 'update-variants-by-id':
-                        return this.jobWithProgress(
-                            job,
-                            this.indexerController.updateVariantsById(job as Job<UpdateVariantsByIdJobData>),
-                        );
+                    case 'update-scope':
+                        return this.indexerController.updateScope(data);
                     case 'update-asset':
                         return this.indexerController.updateAsset(data);
                     case 'delete-asset':
                         return this.indexerController.deleteAsset(data);
-                    case 'assign-product-to-channel':
-                        return this.indexerController.assignProductToChannel(data);
-                    case 'remove-product-from-channel':
-                        return this.indexerController.removeProductFromChannel(data);
-                    case 'assign-variant-to-channel':
-                        return this.indexerController.assignVariantToChannel(data);
-                    case 'remove-variant-from-channel':
-                        return this.indexerController.removeVariantFromChannel(data);
                     default:
                         assertNever(data);
                         return Promise.resolve();
@@ -73,49 +52,14 @@ export class SearchIndexService implements OnModuleInit {
         return this.updateIndexQueue.add({ type: 'reindex', ctx: ctx.serialize() }, { ctx });
     }
 
-    updateProduct(ctx: RequestContext, product: Product) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'update-product',
-                ctx: ctx.serialize(),
-                productId: product.id,
-            },
-            { ctx },
-        );
-    }
-
-    updateVariants(ctx: RequestContext, variants: ProductVariant[]) {
-        const variantIds = variants.map(v => v.id);
-        return this.updateIndexQueue.add(
-            { type: 'update-variants', ctx: ctx.serialize(), variantIds },
-            { ctx },
-        );
-    }
-
-    deleteProduct(ctx: RequestContext, product: Product) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'delete-product',
-                ctx: ctx.serialize(),
-                productId: product.id,
-            },
-            { ctx },
-        );
-    }
-
-    deleteVariant(ctx: RequestContext, variants: ProductVariant[]) {
-        const variantIds = variants.map(v => v.id);
-        return this.updateIndexQueue.add(
-            { type: 'delete-variant', ctx: ctx.serialize(), variantIds },
-            { ctx },
-        );
-    }
-
-    updateVariantsById(ctx: RequestContext, ids: ID[]) {
-        return this.updateIndexQueue.add(
-            { type: 'update-variants-by-id', ctx: ctx.serialize(), ids },
-            { ctx },
-        );
+    /**
+     * Writes the rows of the index which the scope names. An empty scope adds no job.
+     */
+    updateScope(ctx: RequestContext, scope: SearchIndexScope) {
+        if (isEmptySearchIndexScope(scope)) {
+            return;
+        }
+        return this.updateIndexQueue.add({ type: 'update-scope', ctx: ctx.serialize(), scope }, { ctx });
     }
 
     updateAsset(ctx: RequestContext, asset: Asset) {
@@ -128,54 +72,6 @@ export class SearchIndexService implements OnModuleInit {
     deleteAsset(ctx: RequestContext, asset: Asset) {
         return this.updateIndexQueue.add(
             { type: 'delete-asset', ctx: ctx.serialize(), asset: asset as any },
-            { ctx },
-        );
-    }
-
-    assignProductToChannel(ctx: RequestContext, productId: ID, channelId: ID) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'assign-product-to-channel',
-                ctx: ctx.serialize(),
-                productId,
-                channelId,
-            },
-            { ctx },
-        );
-    }
-
-    removeProductFromChannel(ctx: RequestContext, productId: ID, channelId: ID) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'remove-product-from-channel',
-                ctx: ctx.serialize(),
-                productId,
-                channelId,
-            },
-            { ctx },
-        );
-    }
-
-    assignVariantToChannel(ctx: RequestContext, productVariantId: ID, channelId: ID) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'assign-variant-to-channel',
-                ctx: ctx.serialize(),
-                productVariantId,
-                channelId,
-            },
-            { ctx },
-        );
-    }
-
-    removeVariantFromChannel(ctx: RequestContext, productVariantId: ID, channelId: ID) {
-        return this.updateIndexQueue.add(
-            {
-                type: 'remove-variant-from-channel',
-                ctx: ctx.serialize(),
-                productVariantId,
-                channelId,
-            },
             { ctx },
         );
     }
