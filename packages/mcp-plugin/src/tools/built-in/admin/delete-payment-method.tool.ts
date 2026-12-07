@@ -48,6 +48,7 @@ export class DeletePaymentMethodTool implements McpToolHandler<DeletePaymentMeth
         const { method, others, deletes } = await this.findDeletableMethod(ctx, input);
         const name = `payment method "${method.name}" (code ${method.code}, id ${method.id})`;
         if (!deletes) {
+            // TODO(v4-channels P11-2): payment methods are assigned to Channels until Channel goes; name the Store then.
             return `Remove ${name} from channel "${ctx.channel.code}". Other channels keep it.`;
         }
         return others.length
