@@ -13,6 +13,7 @@ import {
     DashboardLoginExtensions,
     DashboardNavSectionDefinition,
     DashboardPageBlockDefinition,
+    DashboardPriceListTargetInputDefinition,
     DashboardRefundDestinationDefinition,
     DashboardRouteDefinition,
     DashboardToolbarItemDefinition,
@@ -150,6 +151,14 @@ export interface DashboardExtension {
      * @since 3.8.0
      */
     refundDestinations?: DashboardRefundDestinationDefinition[];
+    /**
+     * @description
+     * Registers an input for a price list target type which a plugin's `BuyerTargetStrategy`
+     * adds. Without one, the price list page shows a text input for the type's `targetId`.
+     *
+     * @since 4.0.0
+     */
+    priceListTargetInputs?: DashboardPriceListTargetInputDefinition[];
     /**
      * @description
      * Allows you to define custom toolbar items in the app shell header bar.
