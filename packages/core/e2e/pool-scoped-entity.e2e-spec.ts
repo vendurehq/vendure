@@ -30,6 +30,7 @@ import {
     createChannelDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
+import { storeScope } from './utils/role-scope';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
@@ -95,7 +96,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 lastName: 'Admin',
                 emailAddress: credentials.emailAddress,
                 password: credentials.password,
-                roleAssignments: [{ roleId: createRole.id, channelId: `T_${channelId}` }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${channelId}`) }],
             },
         });
     }

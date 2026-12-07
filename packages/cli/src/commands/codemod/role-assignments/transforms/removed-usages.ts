@@ -34,7 +34,7 @@ export function flagRemovedUsages(sourceFile: SourceFile, flags: FlagCollector) 
     for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
         const entity = getCoreEntityName(access.getExpression().getType());
         if (entity && isRemovedRelation(entity, access.getName())) {
-            flags.add(access, messageForRemovedRelation(entity));
+            flags.add(access, messageForRemovedRelation(entity, access.getName()));
         }
     }
 
@@ -46,7 +46,7 @@ export function flagRemovedUsages(sourceFile: SourceFile, flags: FlagCollector) 
         for (const element of pattern.getElements()) {
             const key = element.getPropertyNameNode()?.getText() ?? element.getName();
             if (isRemovedRelation(entity, key)) {
-                flags.add(element, messageForRemovedRelation(entity));
+                flags.add(element, messageForRemovedRelation(entity, key));
             }
         }
     }
@@ -66,7 +66,7 @@ export function flagRemovedUsages(sourceFile: SourceFile, flags: FlagCollector) 
             }
             const name = property.getName();
             if (entity && isRemovedRelation(entity, name)) {
-                flags.add(property, messageForRemovedRelation(entity));
+                flags.add(property, messageForRemovedRelation(entity, name));
             } else if (isRoleInput && name === 'channelIds') {
                 flags.add(property, Messages.RoleChannelIds);
             }

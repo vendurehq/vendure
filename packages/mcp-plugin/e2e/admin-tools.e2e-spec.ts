@@ -193,7 +193,9 @@ async function provisionLimitedAdmin(
                 lastName: 'Admin',
                 emailAddress: admin.emailAddress,
                 password: LIMITED_ADMIN_PASSWORD,
-                roleAssignments: [{ roleId: role.createRole.id, channelId }],
+                roleAssignments: [
+                    { roleId: role.createRole.id, scope: { kind: 'STORE', storeId: channelId } },
+                ],
             },
         },
     );

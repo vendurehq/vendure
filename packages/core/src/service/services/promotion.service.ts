@@ -59,7 +59,7 @@ import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
-import { getAdminReadChannelId, OwnerColumnValues } from '../helpers/utils/owner-scope';
+import { getAdminReadChannelId, OwnerColumnValues, readsEveryOwner } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -124,16 +124,15 @@ export class PromotionService {
         relations: RelationPaths<Promotion> = [],
     ): Promise<Promotion | undefined> {
         const channelId = getAdminReadChannelId(ctx);
-        const promotion =
-            channelId == null
-                ? await this.connection.getRepository(ctx, Promotion).findOne({
-                      where: { id: adjustmentSourceId, deletedAt: IsNull() },
-                      relations: findOptionsArrayToObject<Promotion>(relations),
-                  })
-                : await this.connection.findOneInChannel(ctx, Promotion, adjustmentSourceId, channelId, {
-                      where: { deletedAt: IsNull() },
-                      relations,
-                  });
+        const promotion = readsEveryOwner(ctx)
+            ? await this.connection.getRepository(ctx, Promotion).findOne({
+                  where: { id: adjustmentSourceId, deletedAt: IsNull() },
+                  relations: findOptionsArrayToObject<Promotion>(relations),
+              })
+            : await this.connection.findOneInChannel(ctx, Promotion, adjustmentSourceId, channelId, {
+                  where: { deletedAt: IsNull() },
+                  relations,
+              });
         return (promotion && this.translator.translate(promotion, ctx)) ?? undefined;
     }
 
@@ -307,9 +306,11 @@ export class PromotionService {
         ctx: RequestContext,
         input: AssignPromotionsToChannelInput,
     ): Promise<Promotion[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdatePromotion,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdatePromotion],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -335,9 +336,11 @@ export class PromotionService {
     }
 
     async removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdatePromotion,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdatePromotion],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }

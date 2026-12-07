@@ -45,6 +45,7 @@ export * from './order-line-reference/refund-line.entity';
 export * from './order-line/order-line.entity';
 export * from './order-modification/order-modification.entity';
 export * from './order/order.entity';
+export { AtMostOneOf } from './owner/at-most-one-of.decorator';
 export { OwnerColumns } from './owner/owner-columns.decorator';
 export { ScopeKeyColumn } from './owner/scope-key-column.decorator';
 export * from './payment-method/payment-method.entity';

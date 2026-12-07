@@ -77,6 +77,7 @@ import {
     setListingStatusDocument,
     setUpMarketplace,
 } from './utils/marketplace-fixture';
+import { storeScope } from './utils/role-scope';
 
 /** Runs the operation, and fails unless it throws an error containing the message */
 async function expectThrows(operation: () => Promise<unknown>, message: string): Promise<void> {
@@ -646,7 +647,7 @@ describe('Marketplace', () => {
                 lastName: 'Admin',
                 emailAddress: email,
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: storeId }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeId) }],
             },
         });
         await adminClient.asUserWithCredentials(email, 'test');

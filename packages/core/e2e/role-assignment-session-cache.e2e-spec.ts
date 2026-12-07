@@ -1,8 +1,11 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_APIKEY_HEADER_KEY } from '@vendure/common/lib/shared-constants';
 import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
     ChannelService,
     CustomerStoreLinkService,
+    ConfigService,
     DefaultCachePlugin,
     InMemorySessionCacheStrategy,
     mergeConfig,
@@ -38,9 +41,10 @@ import {
     removeRolesFromUserDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
+import { globalScope, storeScope } from './utils/role-scope';
 
 /**
- * OSS-792 §5 — permission changes take effect on the next request of a live session. The
+ * Permission changes take effect on the next request of a live session. The
  * RoleAssignment security matrix checks this with the default session cache (the
  * DefaultSessionCacheStrategy over the in-memory CacheStrategy). This suite runs the same
  * scenarios against the other session caches a deployment can use: the
@@ -135,7 +139,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
             const adminApiUrl = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
             // The administrator under test keeps a live session here while adminClient, as the
             // SuperAdmin, changes its assignments.
-            const victimClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+            const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
             const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
                 input => !!input.defaultLanguageCode,
             );
@@ -148,13 +152,14 @@ describe('Role assignment changes reach live sessions with each session cache', 
             let victim: { userId: string; email: string };
             let apiKey: { key: string; userId: string };
 
-            const grant = (userId: string, roleId: string) =>
+            type Scope = typeof globalScope | ReturnType<typeof storeScope>;
+            const grant = (userId: string, roleId: string, scope: Scope = storeScope(A)) =>
                 adminClient.query(assignRolesToUserDocument, {
-                    input: { userId, assignments: [{ roleId, channelId: A }] },
+                    input: { userId, assignments: [{ roleId, scope }] },
                 });
-            const revoke = (userId: string, roleId: string) =>
+            const revoke = (userId: string, roleId: string, scope: Scope = storeScope(A)) =>
                 adminClient.query(removeRolesFromUserDocument, {
-                    input: { userId, assignments: [{ roleId, channelId: A }] },
+                    input: { userId, assignments: [{ roleId, scope }] },
                 });
             const updateProduct = (client: SimpleGraphQLClient) =>
                 client.query(updateProductDocument, { input: { id: productId, enabled: true } });
@@ -212,14 +217,14 @@ describe('Role assignment changes reach live sessions with each session cache', 
                         lastName: 'Cache',
                         emailAddress: email,
                         password: PASSWORD,
-                        roleAssignments: [{ roleId: catalogRoleId, channelId: A }],
+                        roleAssignments: [{ roleId: catalogRoleId, scope: storeScope(A) }],
                     },
                 });
                 victim = { userId: createAdministrator.user.id, email };
 
                 const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                     input: {
-                        roleAssignments: [{ roleId: catalogRoleId, channelId: A }],
+                        roleAssignments: [{ roleId: catalogRoleId, scope: storeScope(A) }],
                         translations: [{ languageCode: LanguageCode.en, name: 'cache-key' }],
                     },
                 });
@@ -250,8 +255,20 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 await grant(victim.userId, catalogRoleId);
             });
 
+            it('a removal of a global assignment is effective on the next request of a live session', async () => {
+                await grant(victim.userId, catalogRoleId, globalScope);
+                await revoke(victim.userId, catalogRoleId);
+                await loginVictim();
+                await updateProduct(victimClient);
+
+                await revoke(victim.userId, catalogRoleId, globalScope);
+                await expect(updateProduct(victimClient)).rejects.toThrow(FORBIDDEN);
+
+                await grant(victim.userId, catalogRoleId);
+            });
+
             it('a removal is effective on the next request of an API-key session', async () => {
-                const keyClient = new SimpleGraphQLClient(config as any, adminApiUrl);
+                const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
                 (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKey.key;
                 keyClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await listProducts(keyClient);
@@ -280,9 +297,81 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
                 await grant(victim.userId, adminReaderRoleId);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
-                expect(administrators.totalItems).toBeGreaterThan(0);
+                // Only the victim: the SuperAdmin's assignment is not one the victim could grant
+                expect(administrators.totalItems).toBe(1);
+                expect(administrators.items.map(item => item.emailAddress)).toEqual([victim.email]);
 
                 await revoke(victim.userId, adminReaderRoleId);
+            });
+
+            // A session cached by an earlier version stores its permissions per Channel. Read with
+            // the current shape it would grant nothing, so it must be read from the database again.
+            it('a cached session in the pre-v4.0 shape is treated as stale', async () => {
+                await loginVictim();
+                await updateProduct(victimClient);
+                const cache = server.app.get(ConfigService).authOptions.sessionCacheStrategy;
+                const token = victimClient.getAuthToken();
+                const cached = (await cache.get(token)) as CachedSession;
+                expect(cached.user?.shapeVersion).toBe(CACHED_SESSION_USER_SHAPE_VERSION);
+
+                const legacyUser = {
+                    id: cached.user?.id,
+                    identifier: cached.user?.identifier,
+                    verified: cached.user?.verified,
+                    channelPermissions: [],
+                };
+                await cache.set({ ...cached, user: legacyUser as any });
+
+                await updateProduct(victimClient);
+                const refreshed = (await cache.get(token)) as CachedSession;
+                expect(refreshed.user?.shapeVersion).toBe(CACHED_SESSION_USER_SHAPE_VERSION);
+                expect(refreshed.user?.storePermissions.map(e => String(e.storeId))).toEqual(['1']);
+            });
+
+            // A global assignment is resolved once, as the user's global permissions, and a check
+            // applies them to any Store. So a Store created after the session was cached is covered
+            // by the cached entry itself.
+            it('a global assignment covers a Store created after the session was cached', async () => {
+                await grant(victim.userId, adminReaderRoleId, globalScope);
+                await loginVictim();
+                await victimClient.query(getAdministratorsDocument, {});
+                const cache = server.app.get(ConfigService).authOptions.sessionCacheStrategy;
+                const token = victimClient.getAuthToken();
+                const cachedBefore = (await cache.get(token)) as CachedSession;
+
+                const { createChannel } = await adminClient.query(createChannelDocument, {
+                    input: {
+                        code: 'channel-later',
+                        token: 'channel-later-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        defaultCurrencyCode: CurrencyCode.GBP,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    },
+                });
+                channelGuard.assertSuccess(createChannel);
+                const laterStoreId = Number(createChannel.id.replace('T_', ''));
+                expect(cachedBefore.user?.storePermissions.map(e => Number(e.storeId))).not.toContain(
+                    laterStoreId,
+                );
+                // Creating a Channel clears the session cache. Put the entry cached before the
+                // Store existed back, so that the check below reads it. Its active Channel is the
+                // new one already, or the visit would re-serialize the session.
+                const reinstated = { ...cachedBefore, activeChannelId: laterStoreId };
+                await cache.set(reinstated);
+
+                victimClient.setChannelToken(createChannel.token);
+                const { administrators } = await victimClient.query(getAdministratorsDocument, {});
+                // Only the victim: the SuperAdmin's assignment is not one the victim could grant
+                expect(administrators.totalItems).toBe(1);
+                expect(administrators.items.map(item => item.emailAddress)).toEqual([victim.email]);
+                const after = (await cache.get(token)) as CachedSession;
+                expect(after.user).toEqual(cachedBefore.user);
+                expect(after.cacheExpiry).toBe(cachedBefore.cacheExpiry);
+
+                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await revoke(victim.userId, adminReaderRoleId, globalScope);
             });
 
             // A Customer holds Authenticated on the Channels of the Stores it is linked to. The first

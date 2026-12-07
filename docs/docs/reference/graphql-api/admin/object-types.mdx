@@ -1250,12 +1250,16 @@ type CreateFulfillmentError {
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     CurrentUserChannel: '/reference/graphql-api/admin/object-types#currentuserchannel',
+    CurrentUserScopes: '/reference/graphql-api/admin/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
+  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
   channels: [CurrentUserChannel!]!
+  """The permissions the user holds globally, per Store and per Seller."""
+  scopes: CurrentUserScopes!
 }`}
 </GraphQLDoc>
 
@@ -1276,6 +1280,66 @@ type CreateFulfillmentError {
   id: ID!
   token: String!
   code: String!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserscopes"></a>
+
+## CurrentUserScopes
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserScopes"
+  typeLinks={{
+    Permission: '/reference/graphql-api/admin/enums#permission',
+    CurrentUserStorePermissions: '/reference/graphql-api/admin/object-types#currentuserstorepermissions',
+    CurrentUserSellerPermissions: '/reference/graphql-api/admin/object-types#currentusersellerpermissions',
+  }}
+>
+{`"""The permissions of a user, grouped by the scope of the role assignments which grant them."""
+type CurrentUserScopes {
+  """The permissions the user holds globally: in every Store and for every Seller, including those created later."""
+  global: [Permission!]!
+  """The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed."""
+  stores: [CurrentUserStorePermissions!]!
+  """The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed."""
+  sellers: [CurrentUserSellerPermissions!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentusersellerpermissions"></a>
+
+## CurrentUserSellerPermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserSellerPermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserSellerPermissions {
+  sellerId: ID!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserstorepermissions"></a>
+
+## CurrentUserStorePermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserStorePermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserStorePermissions {
+  storeId: ID!
   permissions: [Permission!]!
 }`}
 </GraphQLDoc>
@@ -5334,7 +5398,7 @@ type RefundStateTransitionError {
   type="type"
   typeName="Role"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -5344,11 +5408,10 @@ type RefundStateTransitionError {
 >
 {`type Role {
   """
-  The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-  Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-  a rolling upgrade, until the role assignment migration has completed.
+  The owner of this Role. A global Role can be assigned globally, in any Store and for any
+  Seller; a Role owned by a Store or Seller only at that scope.
   """
-  channel: Channel
+  owner: Owner!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5371,12 +5434,12 @@ type RefundStateTransitionError {
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     User: '/reference/graphql-api/admin/object-types#user',
     Role: '/reference/graphql-api/admin/object-types#role',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
   }}
 >
 {`"""
-Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
-default Channel and applies on every Channel.
+Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+Seller, including those created later), in one Store, or for one Seller.
 """
 type RoleAssignment {
   id: ID!
@@ -5386,8 +5449,8 @@ type RoleAssignment {
   user: User!
   roleId: ID!
   role: Role!
-  channelId: ID!
-  channel: Channel!
+  """Where the Role is held: \`GLOBAL\`, a Store or a Seller"""
+  scope: Owner!
 }`}
 </GraphQLDoc>
 

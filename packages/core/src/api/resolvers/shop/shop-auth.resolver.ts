@@ -52,6 +52,7 @@ import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
 import { BaseAuthResolver } from '../base/base-auth.resolver';
+import { CurrentUserWithScopes } from '../entity/current-user-entity.resolver';
 
 @Resolver()
 export class ShopAuthResolver extends BaseAuthResolver {
@@ -129,7 +130,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Ctx() ctx: RequestContext,
         @Context('req') req: Request,
         @Context('res') res: Response,
-    ): Promise<StartImpersonationSessionResult> {
+    ): Promise<StartImpersonationSessionResult | CurrentUserWithScopes> {
         const session = await this.customerImpersonationService.startSession(ctx, args.code);
         if (isGraphQlErrorResult(session)) {
             return session;
@@ -189,7 +190,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Args() args: MutationVerifyCustomerAccountArgs,
         @Context('req') req: Request,
         @Context('res') res: Response,
-    ): Promise<VerifyCustomerAccountResult> {
+    ): Promise<VerifyCustomerAccountResult | CurrentUserWithScopes> {
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;
@@ -267,7 +268,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Args() args: MutationResetPasswordArgs,
         @Context('req') req: Request,
         @Context('res') res: Response,
-    ): Promise<ResetPasswordResult> {
+    ): Promise<ResetPasswordResult | CurrentUserWithScopes> {
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;

@@ -955,7 +955,7 @@ export type CreateAdministratorInput = {
   /** The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds. */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
   /**
-   * Grants the Roles on the active Channel. Cannot be combined with roleAssignments.
+   * Grants the Roles on the active Channel, and globally on the default Channel. Cannot be combined with roleAssignments.
    * @deprecated Use roleAssignments instead. roleIds grants the Roles on the active Channel only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -968,16 +968,19 @@ export type CreateAdministratorInput = {
 export type CreateApiKeyInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   /**
-   * Which roles to attach to this ApiKey on which Channels.
-   * You may only grant roles which you, yourself have on those Channels.
+   * Which roles to attach to this ApiKey, each at a scope: global, in a Store or for a Seller. The
+   * key belongs to no Store, so its scope comes only from these assignments. It cannot hold
+   * SuperAdmin.
+   * You may only grant roles which you, yourself have at those scopes.
    * Cannot be combined with roleIds.
    */
   roleAssignments?: InputMaybe<Array<RoleAssignmentInput>>;
   /**
-   * Which roles to attach to this ApiKey, granted on the active Channel.
+   * Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
+   * to the default Channel, and in the request's Store otherwise.
    * You may only grant roles which you, yourself have.
    * Cannot be combined with roleAssignments.
-   * @deprecated Use roleAssignments instead. roleIds grants the Roles on the active Channel only.
+   * @deprecated Use roleAssignments instead. roleIds grants the Roles at the scope of the request only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations: Array<CreateApiKeyTranslationInput>;
@@ -1698,9 +1701,15 @@ export enum CurrencyCode {
 
 export type CurrentUser = {
   __typename?: 'CurrentUser';
+  /**
+   * Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion.
+   * @deprecated Use scopes
+   */
   channels: Array<CurrentUserChannel>;
   id: Scalars['ID']['output'];
   identifier: Scalars['String']['output'];
+  /** The permissions the user holds globally, per Store and per Seller. */
+  scopes: CurrentUserScopes;
 };
 
 export type CurrentUserChannel = {
@@ -1709,6 +1718,29 @@ export type CurrentUserChannel = {
   id: Scalars['ID']['output'];
   permissions: Array<Permission>;
   token: Scalars['String']['output'];
+};
+
+/** The permissions of a user, grouped by the scope of the role assignments which grant them. */
+export type CurrentUserScopes = {
+  __typename?: 'CurrentUserScopes';
+  /** The permissions the user holds globally: in every Store and for every Seller, including those created later. */
+  global: Array<Permission>;
+  /** The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed. */
+  sellers: Array<CurrentUserSellerPermissions>;
+  /** The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed. */
+  stores: Array<CurrentUserStorePermissions>;
+};
+
+export type CurrentUserSellerPermissions = {
+  __typename?: 'CurrentUserSellerPermissions';
+  permissions: Array<Permission>;
+  sellerId: Scalars['ID']['output'];
+};
+
+export type CurrentUserStorePermissions = {
+  __typename?: 'CurrentUserStorePermissions';
+  permissions: Array<Permission>;
+  storeId: Scalars['ID']['output'];
 };
 
 export type CustomField = {
@@ -3510,10 +3542,10 @@ export type Mutation = {
    */
   assignRoleToAdministrator: Administrator;
   /**
-   * Grants the User each Role on the given Channel. The active user must hold every permission
-   * of the Role on that Channel, be able to grant every assignment the User already holds, and
-   * have UpdateAdministrator (UpdateApiKey for an ApiKey's User) on each Channel involved.
-   * A SuperAdmin grant applies on every Channel.
+   * Grants the User each Role at the given scope: global, a Store or a Seller. The active user
+   * must hold every permission of the Role at that scope, be able to grant every assignment the
+   * User already holds, and have UpdateAdministrator (UpdateApiKey for an ApiKey's User) at each
+   * scope involved. The SuperAdmin Role can only be granted globally.
    */
   assignRolesToUser: User;
   /** Assigns ShippingMethods to the specified Channel */
@@ -3780,9 +3812,8 @@ export type Mutation = {
   /** Removes Promotions from the specified Channel */
   removePromotionsFromChannel: Array<Promotion>;
   /**
-   * Revokes each Role on the given Channel from the User, under the same rules as
-   * assignRolesToUser. Revoking SuperAdmin removes it on every Channel; the sole SuperAdmin
-   * cannot lose it.
+   * Revokes each Role at the given scope from the User, under the same rules as
+   * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
    */
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
@@ -7033,6 +7064,7 @@ export type Query = {
   /** Get a list of Assets */
   assets: AssetList;
   channel?: Maybe<Channel>;
+  /** Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for. */
   channels: ChannelList;
   /** Get a Collection either by id or slug. If neither id nor slug is specified, an error will result. */
   collection?: Maybe<Collection>;
@@ -7088,6 +7120,12 @@ export type Query = {
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
+  /**
+   * The Channels where the active Administrator holds any permission, for a channel switcher. It
+   * needs no `ReadChannel` or `ReadSettings` permission. Paged, so it stays cheap with thousands
+   * of Stores.
+   */
+  myChannels: ChannelList;
   order?: Maybe<Order>;
   orders: OrderList;
   paymentMethod?: Maybe<PaymentMethod>;
@@ -7349,6 +7387,11 @@ export type QueryMarketArgs = {
 export type QueryMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+
+export type QueryMyChannelsArgs = {
+  options?: InputMaybe<ChannelListOptions>;
 };
 
 
@@ -7889,33 +7932,32 @@ export type Return = Node & StockMovement & {
 
 export type Role = Node & {
   __typename?: 'Role';
-  /**
-   * The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-   * Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-   * a rolling upgrade, until the role assignment migration has completed.
-   */
-  channel?: Maybe<Channel>;
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
   description: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /**
+   * The owner of this Role. A global Role can be assigned globally, in any Store and for any
+   * Seller; a Role owned by a Store or Seller only at that scope.
+   */
+  owner: Owner;
   permissions: Array<Permission>;
   updatedAt: Scalars['DateTime']['output'];
 };
 
 /**
- * Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
- * default Channel and applies on every Channel.
+ * Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+ * Seller, including those created later), in one Store, or for one Seller.
  */
 export type RoleAssignment = Node & {
   __typename?: 'RoleAssignment';
-  channel: Channel;
-  channelId: Scalars['ID']['output'];
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
   role: Role;
   roleId: Scalars['ID']['output'];
+  /** Where the Role is held: `GLOBAL`, a Store or a Seller */
+  scope: Owner;
   updatedAt: Scalars['DateTime']['output'];
   user: User;
   userId: Scalars['ID']['output'];
@@ -7924,7 +7966,6 @@ export type RoleAssignment = Node & {
 export type RoleAssignmentFilterParameter = {
   _and?: InputMaybe<Array<RoleAssignmentFilterParameter>>;
   _or?: InputMaybe<Array<RoleAssignmentFilterParameter>>;
-  channelId?: InputMaybe<IdOperators>;
   createdAt?: InputMaybe<DateOperators>;
   id?: InputMaybe<IdOperators>;
   roleId?: InputMaybe<IdOperators>;
@@ -7932,10 +7973,10 @@ export type RoleAssignmentFilterParameter = {
   userId?: InputMaybe<IdOperators>;
 };
 
-/** The grant of a Role on a Channel */
+/** The grant of a Role at a scope: global, a Store or a Seller */
 export type RoleAssignmentInput = {
-  channelId: Scalars['ID']['input'];
   roleId: Scalars['ID']['input'];
+  scope: OwnerInput;
 };
 
 export type RoleAssignmentList = PaginatedList & {
@@ -7958,7 +7999,6 @@ export type RoleAssignmentListOptions = {
 };
 
 export type RoleAssignmentSortParameter = {
-  channelId?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   roleId?: InputMaybe<SortOrder>;
@@ -9123,9 +9163,10 @@ export type UpdateAdministratorInput = {
   lastName?: InputMaybe<Scalars['String']['input']>;
   password?: InputMaybe<Scalars['String']['input']>;
   /**
-   * Replaces the User's Roles on the active Channel: Roles held there but absent from the list
-   * are removed, Roles in the list not yet held are assigned. The active user must be permitted
-   * to make each of those changes, including the removals.
+   * Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
+   * Roles held there but absent from the list are removed, Roles in the list not yet held are
+   * assigned. The active user must be permitted to make each of those changes, including the
+   * removals.
    * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -9136,10 +9177,11 @@ export type UpdateApiKeyInput = {
   /** ID of the ApiKey */
   id: Scalars['ID']['input'];
   /**
-   * Which roles to attach to this ApiKey, replacing its Roles on the active Channel: Roles held
-   * there but absent from the list are removed, Roles in the list not yet held are assigned.
+   * Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
+   * a request to the default Channel, otherwise the request's Store): Roles held there but absent
+   * from the list are removed, Roles in the list not yet held are assigned.
    * You may only make changes for roles which you, yourself have, including the removals.
-   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles on the active Channel only.
+   * @deprecated Use assignRolesToUser / removeRolesFromUser instead. roleIds replaces the Roles at the scope of the request only.
    */
   roleIds?: InputMaybe<Array<Scalars['ID']['input']>>;
   translations?: InputMaybe<Array<UpdateApiKeyTranslationInput>>;

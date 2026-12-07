@@ -41,8 +41,8 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
-    getDefaultCreateOwner,
     getReadableOwners,
+    getStoreIdOfRead,
     isReadableOwned,
     isVisibleInStore,
 } from '../helpers/utils/owner-scope';
@@ -84,7 +84,7 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
                 ctx,
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -116,7 +116,13 @@ export class FacetService {
         facetId: ID,
         options: VendureFindOneOptions<Facet> = {},
     ): Promise<Facet | undefined> {
-        const facet = await this.connection.findOneInChannel(ctx, Facet, facetId, ctx.storeId, options);
+        const facet = await this.connection.findOneInChannel(
+            ctx,
+            Facet,
+            facetId,
+            getStoreIdOfRead(ctx),
+            options,
+        );
         return facet && isReadableOwned(ctx, facet) ? facet : undefined;
     }
 
@@ -192,13 +198,17 @@ export class FacetService {
     }
 
     async create(ctx: RequestContext, input: CreateFacetInput): Promise<Translated<Facet>> {
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, undefined, [
+            Permission.CreateCatalog,
+            Permission.CreateFacet,
+        ]);
         const facet = await this.translatableSaver.create({
             ctx,
             input,
             entityType: Facet,
             translationType: FacetTranslation,
             beforeSave: async f => {
-                Object.assign(f, getDefaultCreateOwner(ctx));
+                Object.assign(f, owner);
                 f.code = await this.ensureUniqueCode(ctx, f.code, f);
                 await this.channelService.assignToCurrentChannel(f, ctx);
             },
@@ -321,16 +331,19 @@ export class FacetService {
         ctx: RequestContext,
         input: AssignFacetsToChannelInput,
     ): Promise<Array<Translated<Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateFacet,
-            Permission.UpdateCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateFacet, Permission.UpdateCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const facetsToAssign = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, ctx.storeId, { relations: { values: true } })
+            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
+                relations: { values: true },
+            })
             .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
         // Only the values which the target Channel's Store can see: the global ones and its own. A
         // value of another Store would be hidden there anyway.
@@ -352,7 +365,7 @@ export class FacetService {
                 ctx,
                 Facet,
                 facetsToAssign.map(f => f.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
@@ -366,10 +379,11 @@ export class FacetService {
         ctx: RequestContext,
         input: RemoveFacetsFromChannelInput,
     ): Promise<Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteFacet,
-            Permission.DeleteCatalog,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteFacet, Permission.DeleteCatalog],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -379,7 +393,9 @@ export class FacetService {
         }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const facetsToRemove = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, ctx.storeId, { relations: { values: true } })
+            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
+                relations: { values: true },
+            })
             .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
 
         // Every value of a removed Facet leaves the Channel, whoever owns it: a value whose Facet is

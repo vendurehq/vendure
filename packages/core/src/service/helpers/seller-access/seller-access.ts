@@ -25,7 +25,9 @@ export type SellerActingScope =
  * @internal
  */
 export function getSellerActingScope(ctx: RequestContext): SellerActingScope {
-    // TODO(v4-channels P4-3): return the Seller of a Seller context, so that Seller admins create their own rows and update their own Listings.
+    if (ctx.isSellerContext) {
+        return { kind: 'seller', sellerId: ctx.sellerId };
+    }
     return ctx.isGlobal ? { kind: 'global' } : { kind: 'store', storeId: ctx.storeId };
 }
 
@@ -126,7 +128,7 @@ export function canSetListingStatus(
 
 /**
  * Which Listings the context reads: every Listing in a global context, those of its Store in a
- * Store context, and its own in a Seller context.
+ * Store context, and its own in a Seller context, in the Store it names, if any.
  *
  * @internal
  */
@@ -139,7 +141,10 @@ export function getReadableListingFilter(
             return {};
         case 'store':
             return { storeId: scope.storeId };
-        case 'seller':
-            return { sellerId: scope.sellerId };
+        case 'seller': {
+            // A Store which the Seller context names narrows its Listings to that Store
+            const storeId = ctx.store?.id;
+            return storeId != null ? { sellerId: scope.sellerId, storeId } : { sellerId: scope.sellerId };
+        }
     }
 }

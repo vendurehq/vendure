@@ -41,6 +41,8 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
+import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
@@ -55,6 +57,7 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+import { SellerEvent } from '../../event-bus/events/seller-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
 import {
     StoreStockSetting,
@@ -128,6 +131,10 @@ export class ChannelService {
     private salesChannelTokenCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private salesChannelMissCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
+    private storeChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private storeChannelMissCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
+    private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -154,6 +161,11 @@ export class ChannelService {
         this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
         // The cached Store mirrors include the Store's CustomerPool.
         this.eventBus.ofType(CustomerPoolEvent).subscribe(() => this.clearCache());
+        // The Sellers of Admin API requests, which no other event changes
+        this.eventBus.ofType(SellerEvent).subscribe(() => {
+            this.sellerCache.clear();
+            this.sellerMissCache.clear();
+        });
     }
 
     /**
@@ -680,6 +692,53 @@ export class ChannelService {
     }
 
     /**
+     * @description
+     * Returns the Channel which the Store with the given id mirrors, or undefined if there is
+     * none. It is read for every Admin API request which names its Store in the Store header, so
+     * it is cached per process like the Channels of tokens, misses included.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, a Store has the id of its
+     * Channel, and a context is in the Channel of its Store.
+     *
+     * @internal
+     */
+    async getChannelOfStore(ctx: RequestContext | undefined, storeId: ID): Promise<Channel | undefined> {
+        // TODO(v4-channels P11-2): a context names its Store without a Channel once Channel goes.
+        return this.cached(
+            ctx,
+            this.storeChannelCache,
+            String(storeId),
+            repository => this.findChannel(repository, { id: storeId }),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.storeChannelMissCache },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Seller with the given id, or undefined if there is none. It is read for every
+     * Admin API request in a Seller context, so it is cached per process like the Store mirrors,
+     * misses included, and the cache is cleared whenever a Seller is written through its service.
+     * Each call returns a copy of the cached Seller.
+     *
+     * @internal
+     */
+    async getSellerOfContext(ctx: RequestContext | undefined, sellerId: ID): Promise<Seller | undefined> {
+        const seller = await this.cached(
+            ctx,
+            this.sellerCache,
+            String(sellerId),
+            repository =>
+                repository.manager
+                    .getRepository(Seller)
+                    .findOne({ where: { id: sellerId } })
+                    .then(result => result ?? undefined),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerMissCache },
+        );
+        // A copy, so that a change to the Seller of one context does not reach the cache
+        return seller && new Seller({ ...seller, customFields: { ...seller.customFields } });
+    }
+
+    /**
      * Clears the cached Channels, Store mirrors, Markets and Store count, after Stores or Markets
      * were written outside this service, as the startup check does when it repairs the mirror. With
      * the context of the write, its transaction skips the caches until it ends.
@@ -894,6 +953,64 @@ export class ChannelService {
             }));
     }
 
+    /**
+     * @description
+     * Lists the Channels the active user may see, which is every Channel for a user who holds one
+     * of the `permissions` globally, and otherwise the Channels whose Store they hold one on, and
+     * those of the Sellers they hold one for. Without `permissions`, a user sees the Channels they
+     * hold any permission on, as a channel switcher lists them. The totals and the pagination count
+     * only the visible rows. A context with no active user is not restricted.
+     *
+     * @since 4.0.0
+     */
+    async findAllVisible(
+        ctx: RequestContext,
+        options?: ListQueryOptions<Channel>,
+        permissions?: Permission[],
+    ): Promise<PaginatedList<Channel>> {
+        const qb = this.listQueryBuilder.build(Channel, options, {
+            relations: ['defaultShippingZone', 'defaultTaxZone'],
+            ctx,
+        });
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (visible && !visible.all) {
+            // A Store has the id of its Channel
+            qb.andWhere(
+                new Brackets(visibleQb => {
+                    visibleQb.where('1 = 0');
+                    if (!permissions) {
+                        // Any permission: the scopes of the user's own assignments
+                        const assigned = (column: 'storeId' | 'sellerId') =>
+                            qb
+                                .subQuery()
+                                .select(`visibleAssignment.${column}`)
+                                .from(RoleAssignment, 'visibleAssignment')
+                                .where('visibleAssignment.userId = :visibleUserId')
+                                .andWhere(`visibleAssignment.${column} IS NOT NULL`)
+                                .getQuery();
+                        visibleQb
+                            .orWhere(`${qb.alias}.id IN ${assigned('storeId')}`)
+                            .orWhere(`${qb.alias}.sellerId IN ${assigned('sellerId')}`);
+                        qb.setParameter('visibleUserId', ctx.activeUserId);
+                        return;
+                    }
+                    if (visible.storeIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.id IN (:...visibleStoreIds)`, {
+                            visibleStoreIds: visible.storeIds,
+                        });
+                    }
+                    if (visible.sellerIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.sellerId IN (:...visibleSellerIds)`, {
+                            visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                }),
+            );
+        }
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
+    }
+
     findOne(ctx: RequestContext, id: ID): Promise<Channel | undefined> {
         return this.connection
             .getRepository(ctx, Channel)
@@ -948,8 +1065,8 @@ export class ChannelService {
         if (customerPool) {
             await this.setStorePool(ctx, newChannel.id, customerPool.id);
         }
-        // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
-        // resolved at check time from the single default-channel row (see RoleAssignment).
+        // No assignment rows are written for the new Channel's Store: global assignments, such as
+        // SuperAdmin, cover it at check time (see RoleAssignment).
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, newChannel, 'created', input));
@@ -959,14 +1076,14 @@ export class ChannelService {
     /**
      * @description
      * Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `UpdateChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      */
     async update(
         ctx: RequestContext,
         input: UpdateChannelInput,
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
-        this.assertHasPermissionOnChannel(ctx, input.id, Permission.UpdateChannel);
+        this.assertHasPermissionOnChannel(ctx, input.id, [Permission.UpdateChannel, Permission.UpdateStore]);
         this.assertStockSettingsNotNull(input);
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
@@ -1197,17 +1314,17 @@ export class ChannelService {
     /**
      * @description
      * Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `DeleteChannel` or `DeleteStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      *
-     * The RoleAssignments on the Channel are removed through
-     * {@link RoleAssignmentService.removeAllAssignmentsOnChannel} before the Channel row goes,
+     * The RoleAssignments in the Channel's Store are removed through
+     * {@link RoleAssignmentService.removeAllAssignmentsOnScope} before the Store row goes,
      * so that a {@link RoleAssignmentEvent} is published and the affected Users' cached
-     * sessions are evicted. The Roles the Channel owns are deleted with it, each with a
+     * sessions are evicted. The Roles the Store owns are deleted with it, each with a
      * {@link RoleEvent}.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        this.assertHasPermissionOnChannel(ctx, id, Permission.DeleteChannel);
+        this.assertHasPermissionOnChannel(ctx, id, [Permission.DeleteChannel, Permission.DeleteStore]);
         const channel = await this.connection.getEntityOrThrow(ctx, Channel, id);
         if (channel.code === DEFAULT_CHANNEL_CODE)
             return {
@@ -1217,11 +1334,12 @@ export class ChannelService {
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
         // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
-        // Channel's prices were.
+        // Channel's prices were, and so are its Roles, below. The repository is only used for its
+        // manager, the transaction's EntityManager.
         const ownedTables = await findTablesOwnedBy(
             this.connection.getRepository(ctx, Channel).manager,
             { kind: 'store', storeId: id },
-            [PriceList, Promotion, ShippingMethod],
+            [PriceList, Promotion, ShippingMethod, Role],
         );
         // Soft-deleted Promotions and ShippingMethods do not block the deletion
         for (const entity of [Promotion, ShippingMethod]) {
@@ -1281,8 +1399,8 @@ export class ChannelService {
         const deletedChannel = new Channel(channel);
         const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
-        await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
-        await this.roleService.deleteRolesOwnedByChannel(ctx, id);
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
+        await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.getRepository(ctx, Channel).delete(id);
         this.clearCache(ctx);
@@ -1310,14 +1428,14 @@ export class ChannelService {
      * the skip fails open: a custom EntityAccessControlStrategy which admits sessionless requests
      * would bypass this check.
      */
-    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) {
+    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) {
         if (!ctx.session?.user) {
             return;
         }
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
             return;
         }
-        if (!ctx.userHasPermissions([permission], channelId)) {
+        if (!permissions.some(permission => ctx.userHasPermissions([permission], channelId))) {
             throw new ForbiddenError();
         }
     }
@@ -1508,6 +1626,10 @@ export class ChannelService {
         this.salesChannelTokenCache.clear();
         this.salesChannelMissCache.clear();
         this.storeCountCache.clear();
+        this.storeChannelCache.clear();
+        this.storeChannelMissCache.clear();
+        this.sellerCache.clear();
+        this.sellerMissCache.clear();
     }
 
     /**

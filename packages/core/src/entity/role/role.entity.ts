@@ -1,38 +1,48 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, Index, ManyToOne } from 'typeorm';
+import { Column, Entity } from 'typeorm';
 
+import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomRoleFields } from '../custom-entity-fields';
-import { EntityId } from '../entity-id.decorator';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 /**
  * @description
  * A Role represents a collection of permissions which determine the authorization
- * level of a {@link User}. The Channels on which a User holds a Role's permissions are
- * determined per-User by {@link RoleAssignment}s.
+ * level of a {@link User}. Where a User holds a Role's permissions is decided per User by
+ * {@link RoleAssignment}s: globally, in a Store, or for a Seller.
  *
- * Every Role is owned by a Channel, which decides who may edit it and where it may be
+ * Every Role has an owner ({@link Owned}), which decides who may edit it and where it may be
  * assigned:
  *
- * - A Role owned by the **default Channel** is a shared Role. It may be assigned on any
- *   Channel, so a single definition (e.g. "Order Fulfillment") serves every vendor of a
- *   multi-vendor marketplace. All Roles of a single-channel instance are shared Roles.
- * - A Role owned by **any other Channel** is private to that Channel. It may only be
- *   assigned on its owning Channel, and is invisible to administrators of other Channels.
+ * - A **global** Role (both owner columns null) may be assigned globally, in any Store and for
+ *   any Seller, so a single definition (e.g. "Order Fulfillment") serves every Store of an
+ *   instance. The system Roles are global, as are all Roles of a single-Store instance.
+ * - A Role owned by a **Store** may only be assigned in that Store, and is invisible to
+ *   administrators of other Stores.
+ * - A Role owned by a **Seller** may only be assigned for that Seller.
  *
- * The owning Channel is set from the active Channel when the Role is created, and does
- * not change afterwards. Deleting a Channel deletes the Roles it owns.
+ * The owner is set from the context when the Role is created (global in a global context, and
+ * the context's Store otherwise), and does not change afterwards. Deleting a Store or Seller
+ * deletes the Roles it owns.
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
-export class Role extends VendureEntity implements HasCustomFields {
+export class Role extends VendureEntity implements HasCustomFields, Owned {
     constructor(input?: DeepPartial<Role>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column() code: string;
 
@@ -42,26 +52,4 @@ export class Role extends VendureEntity implements HasCustomFields {
 
     @Column(type => CustomRoleFields)
     customFields: CustomRoleFields;
-
-    /**
-     * @description
-     * The Channel which owns this Role.
-     *
-     * @since 4.0.0
-     */
-    @Index()
-    @ManyToOne(type => Channel, { onDelete: 'CASCADE' })
-    channel: Channel;
-
-    /**
-     * @description
-     * The id of the owning Channel. Nullable in the database only so that the v4 upgrade can
-     * add the column to existing Roles and v3 servers can keep creating Roles during a rolling
-     * deployment. The role assignment migration sets it on every Role, and a Role without an
-     * owner can be granted by nobody.
-     *
-     * @since 4.0.0
-     */
-    @EntityId({ nullable: true })
-    channelId: ID | null;
 }

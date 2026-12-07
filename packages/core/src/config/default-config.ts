@@ -5,6 +5,8 @@ import {
     DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_SELLER_HEADER_KEY,
+    DEFAULT_STORE_HEADER_KEY,
     INCLUDE_STACK_IN_ERRORS_ENV_VAR,
     SUPER_ADMIN_USER_IDENTIFIER,
     SUPER_ADMIN_USER_PASSWORD,
@@ -98,6 +100,8 @@ export const defaultConfig: RuntimeVendureConfig = {
         salesChannelTokenKey: DEFAULT_SALES_CHANNEL_TOKEN_KEY,
         channelTokenKey: DEFAULT_CHANNEL_TOKEN_KEY,
         marketCodeKey: DEFAULT_MARKET_CODE_KEY,
+        storeHeaderKey: DEFAULT_STORE_HEADER_KEY,
+        sellerHeaderKey: DEFAULT_SELLER_HEADER_KEY,
         marketResolutionStrategy: new DefaultMarketResolutionStrategy(),
         cors: {
             origin: false,

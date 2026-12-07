@@ -18,6 +18,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { loadFixture, v3ChannelFixtures } from './fixtures/v3-channels';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { storeScope } from './utils/role-scope';
 
 /**
  * Promotions and ShippingMethods are owned by a Store or a Seller, never globally.
@@ -218,7 +219,7 @@ describe('Promotion and ShippingMethod owners', () => {
                     lastName: 'Admin',
                     emailAddress: 'bee@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: storeBId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeBId) }],
                 },
             },
         );

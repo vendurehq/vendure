@@ -51,6 +51,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const getShippingMethodIdsDocument = graphql(`
@@ -237,7 +238,10 @@ describe('Order child entity channel scoping', () => {
                 firstName: 'Bob',
                 lastName: 'ChannelB',
                 password: channelBAdmin.password,
-                roleAssignments: [channelBId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [channelBId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
 

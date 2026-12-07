@@ -3,7 +3,7 @@ import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -17,8 +17,9 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useRoles } from '@/vdb/hooks/use-roles.js';
+import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { VariablesOf } from 'gql.tada';
@@ -26,8 +27,8 @@ import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
-    completeRoleAssignmentPairs,
     RoleAssignmentPair,
+    toRoleAssignmentInputs,
 } from '../_administrators/components/role-assignments-editor.js';
 import { RolesPageBlock } from '../_administrators/components/roles-page-block.js';
 import { apiKeyDetailDocument, createApiKeyDocument, updateApiKeyDocument } from './api-keys.graphql.js';
@@ -56,6 +57,8 @@ function ApiKeyDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const { roles } = useRoles();
+    const isSuperAdminRoleId = (roleId: string) => isSuperAdminRole(roles.find(role => role.id === roleId));
     const { formatDate, formatRelativeDate } = useLocalFormat();
 
     const [secretDialogOpen, setSecretDialogOpen] = useState(false);
@@ -82,7 +85,10 @@ function ApiKeyDetailPage() {
         transformCreateInput: input => {
             const transformed = {
                 ...input,
-                roleAssignments: completeRoleAssignmentPairs(input.roleAssignments),
+                roleAssignments: toRoleAssignmentInputs(
+                    input.roleAssignments as unknown as RoleAssignmentPair[] | undefined,
+                    isSuperAdminRoleId,
+                ),
             };
             delete transformed.roleIds;
             return transformed;
@@ -125,13 +131,6 @@ function ApiKeyDetailPage() {
     // input only: once the API key exists, assignments are edited through their own
     // mutations (RolesPageBlock), not through updateApiKey.
     const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
-    // An API key belongs to the Channel it was created on and to the default Channel, and it is
-    // read here through one of them, so these two are always among its Channels. A key created on
-    // another Channel and read from the default Channel gets its grants there by switching to it.
-    const { activeChannel, channels } = useChannel();
-    const defaultChannelId = channels.find(channel => channel.code === DEFAULT_CHANNEL_CODE)?.id;
-    const apiKeyChannelIds = [activeChannel?.id, defaultChannelId].filter((id): id is string => !!id);
-
     const handleRotateSuccess = (newApiKey: string) => {
         setGeneratedApiKey(newApiKey);
         setGeneratedLookupId(entity?.lookupId);
@@ -175,7 +174,7 @@ function ApiKeyDetailPage() {
                     createForm={creatingNewEntity ? createForm : undefined}
                     user={entity?.user}
                     onChange={refreshEntity}
-                    apiKeyChannelIds={apiKeyChannelIds}
+                    forApiKey
                 />
                 <CustomFieldsPageBlock column="main" entityType="ApiKey" control={form.control} />
                 {!creatingNewEntity && entity && (

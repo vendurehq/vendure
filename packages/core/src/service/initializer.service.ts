@@ -61,7 +61,6 @@ export class InitializerService {
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await this.ensureRoleAssignmentDataMigrated();
         await this.assertStockSettingsMigrated();
         await this.assertOrderPricingSnapshotComplete();
         await this.assertCustomerPoolsMigrated();
@@ -78,6 +77,7 @@ export class InitializerService {
         // its token: that would hide a database on which the helper has never run.
         await this.ensureStoreMirrorInSync();
         // After the Store mirror, since the copied rows refer to the Stores
+        await this.ensureRoleAssignmentDataMigrated();
         await this.ensureCatalogAssignmentsMigrated();
         // After the Store mirror, which writes the base lists that the prices go to
         await this.ensureProductVariantPricesMigrated();
@@ -96,7 +96,8 @@ export class InitializerService {
      * Refuses to start on a database whose pre-v4 role grants have not been migrated: the
      * role_assignment table would be empty and every Administrator except the configured
      * superadmin would be locked out. With synchronize enabled there is no migration to run
-     * the data migration from, so it runs here instead.
+     * the data migration from, so it runs here instead. It runs after ensureStoreMirrorInSync(),
+     * because the migrated assignments refer to the Stores of the Channels.
      *
      * The pre-v4 tables which are left in place are reported by warnAboutLegacyTables().
      */

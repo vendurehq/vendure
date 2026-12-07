@@ -193,6 +193,33 @@ export interface ApiOptions {
     marketCodeKey?: string;
     /**
      * @description
+     * The name of the request header, or query parameter, which names the {@link Store} of an
+     * Admin API request by its id. The administrator must hold a role assignment which covers the
+     * Store: a global one, or one in that Store. A request which names a Store it does not cover
+     * fails with a `ForbiddenError`.
+     *
+     * A request without it is global for a global administrator. The deprecated `channelTokenKey`
+     * is still read when it is not sent, and gives the Store of that Channel.
+     *
+     * @default 'vendure-store'
+     * @since 4.0.0
+     */
+    storeHeaderKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the {@link Seller} of an
+     * Admin API request by its id, and so makes it a Seller context. The administrator must hold a
+     * role assignment which covers the Seller: a global one, or one for that Seller. A request
+     * which names a Seller it does not cover fails with a `ForbiddenError`.
+     *
+     * An administrator whose only role assignments are for one Seller does not need to send it.
+     *
+     * @default 'vendure-seller'
+     * @since 4.0.0
+     */
+    sellerHeaderKey?: string;
+    /**
+     * @description
      * Picks the {@link Market} of each request which has a Store.
      *
      * @default DefaultMarketResolutionStrategy

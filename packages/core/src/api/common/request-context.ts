@@ -1,8 +1,13 @@
 import { ExecutionContext } from '@nestjs/common';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DEFAULT_CHANNEL_CODE, DEFAULT_SALES_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import {
+    DEFAULT_CHANNEL_CODE,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_STORE_HEADER_KEY,
+} from '@vendure/common/lib/shared-constants';
 import { ID, JsonCompatible } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { Request } from 'express';
 import { TFunction } from 'i18next';
 import { EntityManager, ReplicationMode } from 'typeorm';
@@ -13,13 +18,20 @@ import {
     TRANSACTION_MANAGER_KEY,
 } from '../../common/constants';
 import { InternalServerError } from '../../common/error/errors';
+import { holdsAllPermissions, holdsAnyPermission, PermissionTarget } from '../../common/permission-coverage';
+import { PermissionDefinition } from '../../common/permission-definition';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
-import { CachedSession } from '../../config/session-cache/session-cache-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    CachedSessionUser,
+} from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
 import { storeMirrorFromChannel } from '../../entity/store/store-mirror-columns';
 import { Store } from '../../entity/store/store.entity';
 
@@ -49,6 +61,10 @@ export type SerializedRequestContext = {
     _market?: SerializedMarket;
     _salesChannel?: SerializedSalesChannel;
     _isGlobal?: boolean;
+    /**
+     * The Seller of a Seller context. Since 4.0.0.
+     */
+    _seller?: SerializedSeller;
 };
 
 /**
@@ -84,10 +100,12 @@ const SERIALIZED_SCOPE_COLUMNS = {
         'defaultShippingZoneId',
     ],
     salesChannel: ['id', 'storeId', 'code', 'defaultMarketId', 'assortment'],
+    seller: ['id', 'name', 'countryCode'],
 } as const satisfies {
     store: ReadonlyArray<keyof Store>;
     market: ReadonlyArray<keyof Market>;
     salesChannel: ReadonlyArray<keyof SalesChannel>;
+    seller: ReadonlyArray<keyof Seller>;
 };
 
 /**
@@ -118,6 +136,15 @@ export type SerializedMarket = JsonCompatible<Pick<Market, (typeof SERIALIZED_SC
 export type SerializedSalesChannel = JsonCompatible<
     Pick<SalesChannel, (typeof SERIALIZED_SCOPE_COLUMNS.salesChannel)[number]>
 >;
+
+/**
+ * @description
+ * The Seller columns in a {@link SerializedRequestContext}.
+ *
+ * @docsCategory request
+ * @since 4.0.0
+ */
+export type SerializedSeller = JsonCompatible<Pick<Seller, (typeof SERIALIZED_SCOPE_COLUMNS.seller)[number]>>;
 
 function pickColumns<T extends object>(entity: T | undefined, columns: readonly string[]): any {
     if (!entity) {
@@ -159,6 +186,15 @@ export interface RequestContextScope {
  * @since 3.8.0
  */
 export type DeserializedCachedSession = Omit<CachedSession, 'token'> & { token?: undefined };
+
+const NO_CUSTOM_PERMISSIONS: PermissionDefinition[] = [];
+
+/**
+ * The custom permissions of the config, whose scope tags the permission checks read.
+ */
+function getCustomPermissions(): PermissionDefinition[] {
+    return getConfig()?.authOptions?.customPermissions ?? NO_CUSTOM_PERMISSIONS;
+}
 
 /**
  * This object is used to store the RequestContext on the Express Request object.
@@ -318,6 +354,7 @@ export class RequestContext {
     private readonly _store?: Store;
     private readonly _market?: Market;
     private readonly _salesChannel?: SalesChannel;
+    private readonly _seller?: Seller;
     private readonly _isGlobal: boolean;
     private readonly _session?: CachedSession | DeserializedCachedSession;
     private readonly _isAuthorized: boolean;
@@ -338,6 +375,7 @@ export class RequestContext {
         store?: Store;
         market?: Market;
         salesChannel?: SalesChannel;
+        seller?: Seller;
         isGlobal?: boolean;
         session?: CachedSession | DeserializedCachedSession;
         languageCode?: LanguageCode;
@@ -353,10 +391,12 @@ export class RequestContext {
         this._apiType = apiType;
         this._channel = channel;
         RequestContext.assertGlobalInDefaultChannel(options.isGlobal, channel);
-        this._isGlobal = options.isGlobal ?? RequestContext.isDefaultChannel(channel);
-        // Only a context created as global may have no Store: a context in the default Channel
-        // still has the default Channel's Store, as the single-Store rule needs
-        const scope = RequestContext.scopeOf(channel, options, options.isGlobal === true);
+        this._seller = options.seller;
+        // A Seller context is never global, also in the default Channel
+        this._isGlobal = !options.seller && (options.isGlobal ?? RequestContext.isDefaultChannel(channel));
+        // Only a context created as global, and a Seller context, may have no Store: a context in
+        // the default Channel still has the default Channel's Store, as the single-Store rule needs
+        const scope = RequestContext.scopeOf(channel, options, options.isGlobal === true || !!options.seller);
         this._store = scope.store;
         this._market = scope.market;
         this._salesChannel = scope.salesChannel;
@@ -512,12 +552,14 @@ export class RequestContext {
             apiType: ctxObject._apiType,
             channel,
             ...RequestContext.deserializedScope(ctxObject, channel),
+            seller: ctxObject._seller && new Seller(ctxObject._seller),
             // A context serialized before v4.0 has no `_isGlobal`: it is then global if its
             // Channel is the default Channel, as for a new context.
             isGlobal: ctxObject._isGlobal,
             session: {
                 ...omit(session, ['token']),
                 expires: session.expires && new Date(session.expires),
+                user: session.user && RequestContext.deserializedSessionUser(session.user),
             } as DeserializedCachedSession,
             languageCode: ctxObject._languageCode,
             // A context serialized without a currency, before v4.0, was in its Channel's default
@@ -527,6 +569,43 @@ export class RequestContext {
             isAuthorized: ctxObject._isAuthorized,
             authorizedAsOwnerOnly: ctxObject._authorizedAsOwnerOnly,
             requestId: ctxObject._requestId,
+        };
+    }
+
+    /**
+     * The session user of a serialized context. A context serialized before v4.0, for example in a
+     * job which was queued before the upgrade, keeps the user's permissions per Channel in
+     * `channelPermissions`. The default Channel's entry becomes global permissions, because before
+     * v4.0 the default Channel saw everything. Each other Channel's entry becomes the entry of the
+     * Store which mirrors that Channel, with the Channel's id. So such a job runs with the
+     * permissions it was queued with.
+     */
+    private static deserializedSessionUser(user: CachedSessionUser): CachedSessionUser {
+        if (user.shapeVersion === CACHED_SESSION_USER_SHAPE_VERSION) {
+            return user;
+        }
+        const legacy = user as Partial<CachedSessionUser> & {
+            channelPermissions?: Array<{ id: ID; code?: string; permissions: Permission[] }>;
+        };
+        const channelPermissions = legacy.channelPermissions ?? [];
+        const defaultChannelPermissions = channelPermissions
+            .filter(entry => entry.code === DEFAULT_CHANNEL_CODE)
+            .flatMap(entry => entry.permissions ?? []);
+        return {
+            id: user.id,
+            identifier: user.identifier,
+            verified: user.verified,
+            shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+            globalPermissions: unique([...(legacy.globalPermissions ?? []), ...defaultChannelPermissions]),
+            storePermissions:
+                legacy.storePermissions ??
+                channelPermissions
+                    .filter(entry => entry.code !== DEFAULT_CHANNEL_CODE)
+                    .map(entry => ({
+                        storeId: entry.id,
+                        permissions: entry.permissions,
+                    })),
+            sellerPermissions: legacy.sellerPermissions ?? [],
         };
     }
 
@@ -564,89 +643,138 @@ export class RequestContext {
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **at least one** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **at least one** of the specified permissions for the given target.
+     *
+     * The target defaults to the scope of this context: its Seller in a Seller context, else its
+     * Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
+     * that Store, and a global role assignment covers it, as it covers every Store. See
+     * {@link PermissionTarget} for the targets and which role assignments cover them:
+     *
+     * - `'global'`: only the User's global role assignments count. Use it for operations on
+     *   global data.
+     * - `{ storeId }`: the User's global assignments and those in that Store.
+     * - `{ sellerId }`: the User's global assignments and those for that Seller.
+     *
+     * A Store or Seller assignment only counts with the permissions which apply at its scope (see
+     * the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
+     * listed together with specific permissions, counts there only if all of those apply: so
+     * `[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment. In a Seller
+     * context every assignment, a global one too, counts only with the permissions which apply to a
+     * Seller: the kind of context decides.
      *
      * This method uses OR logic - it checks if the user has ANY of the given permissions,
      * not ALL of them. For AND logic, use {@link userHasAllPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true if user has ReadProduct OR ReadCatalog on the active Channel
+     * // Returns true if user has ReadProduct OR ReadCatalog in the Store of this context
      * ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
      *
-     * // Returns true if user has UpdateChannel on the Channel with the given id
-     * ctx.userHasPermissions([Permission.UpdateChannel], channelId);
+     * // Returns true if user has UpdateStore in the Store with the given id
+     * ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+     *
+     * // Returns true only if a global role assignment grants UpdateGlobalSettings
+     * ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated and is read as a Store id. A Store has the id of the
+     * Channel it mirrors.
      */
-    userHasPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        if (user.globalPermissions && this.arraysIntersect(user.globalPermissions, permissions)) {
-            return true;
-        }
-        const permissionsOnChannel = this.getUserPermissionsOnChannel(channelId);
-        if (permissionsOnChannel) {
-            return this.arraysIntersect(permissionsOnChannel, permissions);
-        }
-        return false;
+        return holdsAnyPermission(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
+            this.permissionScopeOfContext,
+        );
     }
 
     /**
      * @description
      * Returns `true` if there is an active Session & User associated with this request,
-     * and that User has **all** of the specified permissions on the given Channel.
-     * The Channel defaults to the active Channel of this request.
+     * and that User has **all** of the specified permissions for the given target. The target and
+     * the rules are those of {@link userHasPermissions}. Each permission may be held through a
+     * different role assignment which covers the target.
      *
      * This method uses AND logic - it checks if the user has EVERY one of the given permissions.
      * For OR logic (any permission), use {@link userHasPermissions}.
      *
      * @example
      * ```ts
-     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct on the active Channel
+     * // Returns true only if user has BOTH ReadProduct AND UpdateProduct in the Store of this context
      * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
      *
-     * // Returns true only if user has BOTH permissions on the Channel with the given id
-     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], channelId);
+     * // Returns true only if user has BOTH permissions in the Store with the given id
+     * ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
      * ```
      *
      * @param permissions The permissions to check for.
-     * @param channelId The id of the Channel to check the permissions on. Defaults to the
-     * active Channel of this request. Since 3.7.3.
+     * @param target What to check the permissions for. Defaults to the scope of this context.
+     * Since 4.0.0. A plain id is deprecated, as in {@link userHasPermissions}.
      *
      * @since 3.6.0
      */
-    userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId): boolean {
+    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID): boolean {
         const user = this.session?.user;
-        if (!user || !channelId) {
+        if (!user) {
             return false;
         }
-        const globalPermissions = user.globalPermissions ?? [];
-        const channelPermissions = this.getUserPermissionsOnChannel(channelId) ?? [];
-        if (globalPermissions.length === 0 && channelPermissions.length === 0) {
-            return false;
-        }
-        return permissions.every(
-            permission => globalPermissions.includes(permission) || channelPermissions.includes(permission),
+        return holdsAllPermissions(
+            user,
+            permissions,
+            this.toPermissionTarget(target),
+            getCustomPermissions(),
+            this.permissionScopeOfContext,
         );
     }
 
     /**
-     * Returns the permissions the session User holds on the given Channel, or `undefined` if there
-     * is no session User, no Channel id, or the User holds no Role on that Channel.
+     * @description
+     * The target a permission check of this context is about when it names none: its Seller in a
+     * Seller context, else the context's
+     * Store, or the global scope for a context without one. A request to the default Channel is
+     * global and has the default Channel's Store, so its checks are about that Store, which a
+     * global role assignment covers too. The operations that apply only globally, and edits of
+     * entities which the Store does not own, still need a global role assignment there.
+     *
+     * @since 4.0.0
      */
-    private getUserPermissionsOnChannel(channelId: ID): Permission[] | undefined {
-        const user = this.session?.user;
-        if (!user || !channelId) {
-            return undefined;
+    get permissionTarget(): PermissionTarget {
+        // The kind of context decides: in a Seller context, the Seller's assignments count, and an
+        // assignment in the Store which the context may also have does not
+        if (this._seller?.id != null) {
+            return { sellerId: this._seller.id };
         }
-        return user.channelPermissions.find(c => idsAreEqual(c.id, channelId))?.permissions;
+        const storeId = this._store?.id;
+        // TODO(v4-channels P11-2): a global context has the default Channel's Store only while Channel exists; decide its target when the default Channel goes.
+        return storeId != null ? { storeId } : 'global';
+    }
+
+    /**
+     * The scope at which every permission of this context is checked, whatever role assignment
+     * grants it: the Seller scope in a Seller context, so that a global administrator there holds
+     * only the permissions which apply to a Seller.
+     */
+    private get permissionScopeOfContext(): 'seller' | undefined {
+        return this.isSellerContext ? 'seller' : undefined;
+    }
+
+    private toPermissionTarget(target: PermissionTarget | ID | undefined): PermissionTarget {
+        if (target == null) {
+            return this.permissionTarget;
+        }
+        if (target === 'global' || typeof target === 'object') {
+            return target;
+        }
+        // A plain id is a Store id, which the Store shares with the Channel it mirrors
+        return { storeId: target };
     }
 
     /**
@@ -670,6 +798,7 @@ export class RequestContext {
             _store: pickColumns(this._store, SERIALIZED_SCOPE_COLUMNS.store),
             _market: pickColumns(this._market, SERIALIZED_SCOPE_COLUMNS.market),
             _salesChannel: pickColumns(this._salesChannel, SERIALIZED_SCOPE_COLUMNS.salesChannel),
+            _seller: pickColumns(this._seller, SERIALIZED_SCOPE_COLUMNS.seller),
             _isGlobal: this._isGlobal,
             _languageCode: this._languageCode,
             _currencyCode: this.currencyCode,
@@ -712,9 +841,10 @@ export class RequestContext {
                 id: user.id,
                 identifier: user.identifier,
                 verified: user.verified,
-                channelPermissions: user.channelPermissions,
-                // SuperAdmin access is held here rather than per Channel, so a worker needs it too
+                shapeVersion: user.shapeVersion,
                 globalPermissions: user.globalPermissions,
+                storePermissions: user.storePermissions,
+                sellerPermissions: user.sellerPermissions,
             },
         };
     }
@@ -742,7 +872,8 @@ export class RequestContext {
      * transaction.
      *
      * A copy for another Channel is global only if that Channel is the default Channel, which
-     * stands for the global scope while Channel still exists.
+     * stands for the global scope while Channel still exists. A copy of a Seller context keeps its
+     * Seller, and is never global.
      *
      * The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
      * current scope if the channel is the current one, and otherwise builds the scope from the
@@ -783,13 +914,16 @@ export class RequestContext {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
         const sameChannel = idsAreEqual(channel.id, this._channel?.id);
-        const isGlobal = sameChannel ? this._isGlobal : RequestContext.isDefaultChannel(channel);
-        // A global context without a Store stays without one in its own Channel, even when it is
-        // given a scope whose fields are all undefined
+        const isGlobal = sameChannel
+            ? this._isGlobal
+            : !this._seller && RequestContext.isDefaultChannel(channel);
+        // A global or Seller context without a Store stays without one in its own Channel, even
+        // when it is given a scope whose fields are all undefined
+        const keepsNoStore = sameChannel && !this._store && (this._isGlobal || !!this._seller);
         const newScope =
             !scope && sameChannel
                 ? { store: this._store, market: this._market, salesChannel: this._salesChannel }
-                : RequestContext.scopeOf(channel, scope, sameChannel && this._isGlobal && !this._store);
+                : RequestContext.scopeOf(channel, scope, keepsNoStore);
         return Object.assign(Object.create(Object.getPrototypeOf(this)), this, {
             _channel: channel,
             _store: newScope.store,
@@ -799,10 +933,10 @@ export class RequestContext {
             ...(options?.keepCurrencyAndLanguage
                 ? {}
                 : {
-                      // A global context without a Store has the config's default language, which
-                      // this class can't read
+                      // A global or Seller context without a Store keeps its language: for a global
+                      // one, the config's default language, which this class can't read
                       _languageCode:
-                          isGlobal && !newScope.store
+                          (isGlobal || keepsNoStore) && !newScope.store
                               ? this._languageCode
                               : RequestContext.defaultLanguageCode(channel, newScope),
                   }),
@@ -979,6 +1113,52 @@ export class RequestContext {
     }
 
     /**
+     * @description
+     * The {@link Seller} of a Seller context, such as an Admin API request of a Seller's
+     * administrator. It is not set in any other context.
+     *
+     * On the Admin API, a request is in a Seller context when it names a Seller in the Seller
+     * header (`apiOptions.sellerHeaderKey`), or when its administrator's only role assignments are
+     * for one Seller. A Seller context may also have a Store, named in the Store header. It is
+     * never global, and it checks permissions for its Seller.
+     *
+     * @since 4.0.0
+     */
+    get seller(): Seller | undefined {
+        return this._seller;
+    }
+
+    /**
+     * @description
+     * The id of {@link RequestContext.seller}. Throws an error if the context is not a Seller
+     * context.
+     *
+     * @since 4.0.0
+     */
+    get sellerId(): ID {
+        const id = this._seller?.id;
+        if (id == null) {
+            throw new InternalServerError('error.request-context-scope-not-set', {
+                field: 'seller',
+                accessor: 'sellerId',
+            });
+        }
+        return id;
+    }
+
+    /**
+     * @description
+     * True if this context is a Seller context: it has a {@link RequestContext.seller}. In a Seller
+     * context, the Seller's role assignments decide the permissions, and the Seller owns what is
+     * created. Test this rather than `ctx.seller`.
+     *
+     * @since 4.0.0
+     */
+    get isSellerContext(): boolean {
+        return this._seller?.id != null;
+    }
+
+    /**
      * The id of the given scope field, or a clear error when it is not set.
      *
      * A context whose Channel has no id, as from `RequestContext.empty()`, returns `undefined`
@@ -987,7 +1167,7 @@ export class RequestContext {
      *
      * A global context usually has a Store: with one Store, the single-Store rule gives it that
      * Store, and a context in the default Channel has the default Channel's Store. One without a
-     * Store gets an error which says how to name one.
+     * Store, and a Seller context which names none, get an error which says how to name one.
      */
     private requireId(
         entity: { id: ID } | undefined,
@@ -1001,10 +1181,16 @@ export class RequestContext {
             return undefined as unknown as ID;
         }
         if (entity?.id == null) {
+            if (this.isSellerContext) {
+                throw new InternalServerError('error.request-context-seller-without-store', {
+                    accessor,
+                    header: RequestContext.storeHeaderKey(this._apiType),
+                });
+            }
             if (this.isGlobal) {
                 throw new InternalServerError('error.request-context-global-without-store', {
                     accessor,
-                    header: RequestContext.storeHeaderKey(),
+                    header: RequestContext.storeHeaderKey(this._apiType),
                 });
             }
             throw new InternalServerError('error.request-context-scope-not-set', { field, accessor });
@@ -1013,11 +1199,14 @@ export class RequestContext {
     }
 
     /**
-     * The request header which names the Store: the SalesChannel token header, whose SalesChannel
-     * belongs to the Store.
+     * The request header which names the Store: on the Admin API the Store header, and otherwise
+     * the SalesChannel token header, whose SalesChannel belongs to the Store.
      */
-    private static storeHeaderKey(): string {
-        return getConfig()?.apiOptions?.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY;
+    private static storeHeaderKey(apiType: ApiType): string {
+        const apiOptions = getConfig()?.apiOptions;
+        return apiType === 'admin'
+            ? (apiOptions?.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY)
+            : (apiOptions?.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY);
     }
 
     get languageCode(): LanguageCode {
@@ -1120,15 +1309,6 @@ export class RequestContext {
         } catch (e: any) {
             return `Translation format error: ${JSON.stringify(e.message)}). Original key: ${key}`;
         }
-    }
-
-    /**
-     * Returns true if any element of arr1 appears in arr2.
-     */
-    private arraysIntersect<T>(arr1: T[], arr2: T[]): boolean {
-        return arr1.reduce((intersects, role) => {
-            return intersects || arr2.includes(role);
-        }, false as boolean);
     }
 
     /**
