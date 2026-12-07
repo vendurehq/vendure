@@ -1,3 +1,4 @@
+import { INestApplication } from '@nestjs/common';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -12,7 +13,9 @@ import {
     previewStoreMerge,
     PriceList,
     Promotion,
+    PromotionService,
     removeLegacyChannelTables,
+    RequestContextService,
     StoreMergeOptions,
     StoreMergePreview,
     TransactionalConnection,
@@ -136,6 +139,55 @@ const cases: MergeCase[] = [
                         { order: order.id },
                     );
                     expect(links.map(l => String(l.promotionId))).toEqual([String(kept.id)]);
+                },
+            },
+            {
+                // The de Order has used the kept Promotion and ch's duplicate, the ch Order only the duplicate
+                name: 'keeps one usage of the kept Promotion for an Order which used it and a duplicate',
+                run: async (db, merge) => {
+                    const [duplicate] = await db.ownPromotions('ch', 'de');
+                    const [kept] = await db.ownPromotions('de', 'ch');
+                    const orderOf = async (store: string) =>
+                        (
+                            await db.query<{ id: ID; customerId: ID }>(
+                                'SELECT id, "customerId" AS "customerId" FROM "order" WHERE "storeId" = :store',
+                                { store: await db.storeId(store) },
+                            )
+                        )[0];
+                    const [both, onlyDuplicate] = [await orderOf('de'), await orderOf('ch')];
+                    for (const [order, promotions] of [
+                        [both, [kept.id, duplicate.id]],
+                        [onlyDuplicate, [duplicate.id]],
+                    ] as const) {
+                        await db.query('DELETE FROM order_promotions_promotion WHERE "orderId" = :order', {
+                            order: order.id,
+                        });
+                        for (const promotion of promotions) {
+                            await db.query(
+                                'INSERT INTO order_promotions_promotion ("orderId", "promotionId") VALUES (:order, :promotion)',
+                                { order: order.id, promotion },
+                            );
+                        }
+                    }
+                    expect(await db.promotionUsages(kept.id)).toBe(1);
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    // Only the Order without the kept Promotion gains a usage of it
+                    expect(result.promotions).toEqual([
+                        expect.objectContaining({ couponCode: 'WELCOME', removed: 2, usagesMoved: 1 }),
+                    ]);
+                    for (const order of [both, onlyDuplicate]) {
+                        const links = await db.query<{ promotionId: ID }>(
+                            'SELECT "promotionId" AS "promotionId" FROM order_promotions_promotion WHERE "orderId" = :order',
+                            { order: order.id },
+                        );
+                        expect(links.map(l => String(l.promotionId))).toEqual([String(kept.id)]);
+                    }
+                    expect(await db.promotionUsages(kept.id)).toBe(2);
+                    expect(await db.promotionUsages(duplicate.id)).toBe(0);
+                    expect(await db.promotionUsages(kept.id, both.customerId)).toBe(1);
+                    expect(await db.promotionUsages(kept.id, onlyDuplicate.customerId)).toBe(1);
                 },
             },
         ],
@@ -362,7 +414,7 @@ describe('mergeStores', () => {
             it(
                 `refuses Stores whose data collide: ${conflict.blocker}`,
                 async () => {
-                    const db = database(queryRunner);
+                    const db = database(queryRunner, loaded.server.app);
                     const cleanup = await conflict.prepare?.(db);
                     try {
                         const blockers = await db.rolledBack(async () => {
@@ -382,7 +434,7 @@ describe('mergeStores', () => {
             it(
                 check.name,
                 async () => {
-                    const db = database(queryRunner);
+                    const db = database(queryRunner, loaded.server.app);
                     const cleanup = await check.prepare?.(db);
                     try {
                         await db.rolledBack(() => check.run(db, merge));
@@ -481,7 +533,7 @@ describe('mergeStores', () => {
 type Db = ReturnType<typeof database>;
 
 /** Raw SQL for the tests, written with double quotes, and helpers which find the fixture's rows. */
-function database(queryRunner: QueryRunner) {
+function database(queryRunner: QueryRunner, app: INestApplication) {
     const quote = driverQuote(queryRunner);
     const query = async <T = Record<string, unknown>>(
         sql: string,
@@ -554,8 +606,37 @@ function database(queryRunner: QueryRunner) {
         });
         return { keptId: kept.id, duplicateId: duplicate.id };
     };
+    /**
+     * The usages which PromotionService counts against the usage limits of a Promotion, or of one
+     * Customer, read in the transaction of the test.
+     */
+    const promotionUsages = async (promotionId: ID, customerId?: ID): Promise<number> => {
+        const ctx = await app.get(RequestContextService).create({ apiType: 'admin' });
+        // The services read the transaction of a RequestContext under a key of their module
+        // instance, which an import of the test does not share: take it from a transaction's ctx
+        const key = await app
+            .get(TransactionalConnection)
+            .withTransaction(ctx, inner =>
+                Promise.resolve(
+                    Object.getOwnPropertySymbols(inner).find(k => k.description === 'TRANSACTION_MANAGER'),
+                ),
+            );
+        if (!key) {
+            throw new Error('No transaction manager key on a transactional RequestContext');
+        }
+        (ctx as any)[key] = queryRunner.manager;
+        // The counts are private: the test reads them as the usage limits do
+        const service: {
+            countPromotionUsages(c: unknown, id: ID): Promise<number>;
+            countPromotionUsagesForCustomer(c: unknown, id: ID, customer: ID): Promise<number>;
+        } = app.get(PromotionService);
+        return customerId == null
+            ? service.countPromotionUsages(ctx, promotionId)
+            : service.countPromotionUsagesForCustomer(ctx, promotionId, customerId);
+    };
     return {
         queryRunner,
+        promotionUsages,
         manager: queryRunner.manager,
         query,
         storeId,

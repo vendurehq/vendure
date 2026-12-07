@@ -1469,9 +1469,8 @@ export class StoreMergeRun {
     /**
      * Points the column of a reference from the `from` ids to `to`. In a junction table, a row which
      * `to` has already is dropped. A unique index which another table has on the column blocks the
-     * merge, which is then rolled back.
+     * merge, which is then rolled back. Returns the rows changed.
      */
-    /** Points the reference's rows at `from` to `to`. Returns the rows changed. */
     async repoint(reference: TableReference, from: ID[], to: ID): Promise<number> {
         const { esc } = this.sql;
         const table = escTable(this.queryRunner, reference.table);
