@@ -9,6 +9,7 @@ import {
 import { manualFulfillmentHandler, mergeConfig, PaymentMethodHandler } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -19,12 +20,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import {
-    channelFragment,
-    fulfillmentFragment,
-    paymentFragment,
-    refundFragment,
-} from './graphql/fragments-admin';
+import { fulfillmentFragment, paymentFragment, refundFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql } from './graphql/graphql-admin';
 import {
     addNoteToCustomerDocument,
@@ -32,7 +28,6 @@ import {
     assignProductToChannelDocument,
     cancelPaymentDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createFulfillmentDocument,
     createRoleDocument,
     deleteCustomerNoteDocument,
@@ -65,7 +60,7 @@ const getShippingMethodIdsDocument = graphql(`
 `);
 
 const createPaymentMethodDocument = graphql(`
-    mutation CreateChannelPaymentMethod($input: CreatePaymentMethodInput!) {
+    mutation CreateStorePaymentMethod($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
             id
         }
@@ -136,12 +131,10 @@ describe('Order child entity channel scoping', () => {
     const SECOND_CHANNEL_TOKEN = 'second_channel_token';
     const channelBAdmin = { emailAddress: 'channel-b-admin@test.com', password: 'test-password' };
 
-    type ChannelFragment = FragmentOf<typeof channelFragment>;
     type PaymentFragment = FragmentOf<typeof paymentFragment>;
     type RefundFragment = FragmentOf<typeof refundFragment>;
     type FulfillmentFragment = FragmentOf<typeof fulfillmentFragment>;
 
-    const channelGuard: ErrorResultGuard<ChannelFragment> = createErrorResultGuard(input => !!input.token);
     const paymentGuard: ErrorResultGuard<PaymentFragment> = createErrorResultGuard(input => !!input.state);
     const refundGuard: ErrorResultGuard<RefundFragment> = createErrorResultGuard(input => !!input.state);
     const fulfillmentGuard: ErrorResultGuard<FulfillmentFragment> = createErrorResultGuard(
@@ -185,19 +178,15 @@ describe('Order child entity channel scoping', () => {
         });
         await adminClient.asSuperAdmin();
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'channel-b',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: channelBId } = await createStore(adminClient, {
+            code: 'channel-b',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelGuard.assertSuccess(createChannel);
-        const channelBId = createChannel.id;
 
         await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: channelBId, productIds: ['T_1'], priceFactor: 1 },

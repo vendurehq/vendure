@@ -5,12 +5,11 @@ import {
     OwnerKind,
     PriceListEntryType,
 } from '@vendure/common/lib/generated-types';
-import { E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import { createStore, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
 
 import { graphql } from '../graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     updateProductVariantsDocument,
@@ -111,8 +110,8 @@ export const setListingStatusDocument = graphql(`
  */
 export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promise<MarketplaceFixture> {
     adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    const megaMart = await createStore(adminClient, 'megamart');
-    const outlet = await createStore(adminClient, 'outlet');
+    const megaMart = await createMarketplaceStore(adminClient, 'megamart');
+    const outlet = await createMarketplaceStore(adminClient, 'outlet');
 
     const { createProduct } = await adminClient.query(createProductDocument, {
         input: {
@@ -161,22 +160,20 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
     };
 }
 
-async function createStore(adminClient: SimpleGraphQLClient, code: string): Promise<MarketplaceStore> {
-    const { createChannel } = await adminClient.query(createChannelDocument, {
-        input: {
-            code,
-            token: code,
-            defaultLanguageCode: LanguageCode.en,
-            defaultCurrencyCode: CurrencyCode.EUR,
-            pricesIncludeTax: true,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        },
+async function createMarketplaceStore(
+    adminClient: SimpleGraphQLClient,
+    code: string,
+): Promise<MarketplaceStore> {
+    const { storeId } = await createStore(adminClient, {
+        code,
+        token: code,
+        defaultLanguageCode: LanguageCode.en,
+        currencyCode: CurrencyCode.EUR,
+        pricesIncludeTax: true,
+        defaultShippingZoneId: 'T_1',
+        defaultTaxZoneId: 'T_1',
     });
-    if (!('id' in createChannel)) {
-        throw new Error(`Could not create the Store ${code}`);
-    }
-    return { id: createChannel.id, token: code };
+    return { id: storeId, token: code };
 }
 
 async function createSeller(
