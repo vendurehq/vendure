@@ -58,11 +58,7 @@ const KNOWN_VENDURE_PACKAGES = new Set(Object.values(KNOWN_VENDURE_PLUGINS));
  * requires customers to declare in `devDependencies`. Only these exact names
  * are ever checked in `devDependencies`.
  */
-const CLOUD_HOST_DEV_DEPENDENCIES = new Set([
-    '@vendure/cloud',
-    '@vendure/dashboard',
-    '@dbos-inc/dbos-sdk',
-]);
+const CLOUD_HOST_DEV_DEPENDENCIES = new Set(['@vendure/cloud', '@vendure/dashboard', '@dbos-inc/dbos-sdk']);
 
 /**
  * Determines whether an npm package name belongs to the Vendure plugin
@@ -184,25 +180,30 @@ export class PluginCollector {
                     continue;
                 }
                 visited.add(pkgPath);
-                try {
-                    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-                    const depNames = [
-                        ...Object.keys(pkg.dependencies ?? {}),
-                        ...Object.keys(pkg.optionalDependencies ?? {}),
-                        ...Object.keys(pkg.devDependencies ?? {}),
-                    ];
-                    for (const name of depNames) {
-                        if (CLOUD_HOST_DEV_DEPENDENCIES.has(name)) {
-                            found.add(name);
-                        }
-                    }
-                } catch {
-                    // Ignore unreadable or malformed manifests
+                for (const name of this.readCloudHostPackagesFromManifest(pkgPath)) {
+                    found.add(name);
                 }
             }
         }
 
         return Array.from(found).sort((a, b) => a.localeCompare(b));
+    }
+
+    /**
+     * Returns the allowlisted Vendure Cloud host packages declared in a single
+     * `package.json`, or an empty array if it cannot be read or parsed.
+     */
+    private readCloudHostPackagesFromManifest(pkgPath: string): string[] {
+        try {
+            const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+            return [
+                ...Object.keys(pkg.dependencies ?? {}),
+                ...Object.keys(pkg.optionalDependencies ?? {}),
+                ...Object.keys(pkg.devDependencies ?? {}),
+            ].filter(name => CLOUD_HOST_DEV_DEPENDENCIES.has(name));
+        } catch {
+            return [];
+        }
     }
 
     /**

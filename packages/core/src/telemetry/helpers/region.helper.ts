@@ -121,7 +121,7 @@ export function mapCloudRegionToMacroRegion(rawRegion: string | undefined): Macr
     }
 
     // Vercel codes look like `iad1`, `fra1`, `syd1`
-    const vercelPrefix = region.match(/^([a-z]{3})\d+$/)?.[1];
+    const vercelPrefix = /^([a-z]{3})\d+$/.exec(region)?.[1];
     if (vercelPrefix && SHORT_REGION_MAP[vercelPrefix]) {
         return SHORT_REGION_MAP[vercelPrefix];
     }

@@ -24,44 +24,20 @@ export function estimateCronIntervalMinutes(expression: string): number | undefi
     if (!trimmed) {
         return undefined;
     }
-
-    // Handle standard cron macros
-    switch (trimmed.toLowerCase()) {
-        case '@yearly':
-        case '@annually':
-            return 365 * 24 * 60;
-        case '@monthly':
-            return 28 * 24 * 60;
-        case '@weekly':
-            return 7 * 24 * 60;
-        case '@daily':
-        case '@midnight':
-            return 24 * 60;
-        case '@hourly':
-            return 60;
+    const macroMinutes = CRON_MACRO_MINUTES[trimmed.toLowerCase()];
+    if (macroMinutes !== undefined) {
+        return macroMinutes;
     }
-
-    const parts = trimmed.split(/\s+/);
-    let secField: string | undefined;
-    let minField: string;
-    let hourField: string;
-    let domField: string;
-    let monthField: string;
-    let dowField: string;
-
-    if (parts.length === 5) {
-        [minField, hourField, domField, monthField, dowField] = parts;
-    } else if (parts.length === 6) {
-        [secField, minField, hourField, domField, monthField, dowField] = parts;
-    } else {
+    const fields = splitCronFields(trimmed);
+    if (!fields) {
         return undefined;
     }
 
     // If a 6-field cron runs multiple times per minute (e.g. `*/10 * * * * *`),
     // its interval is under 1 minute.
-    if (secField !== undefined) {
-        const secValues = expandCronField(secField, 0, 59);
-        if (!secValues || secValues.length === 0) {
+    if (fields.sec !== undefined) {
+        const secValues = expandCronField(fields.sec, 0, 59);
+        if (!secValues?.length) {
             return undefined;
         }
         if (secValues.length > 1) {
@@ -69,11 +45,11 @@ export function estimateCronIntervalMinutes(expression: string): number | undefi
         }
     }
 
-    const minutes = expandCronField(minField, 0, 59);
-    const hours = expandCronField(hourField, 0, 23);
-    const doms = expandCronField(domField, 1, 31);
-    const months = expandCronField(monthField, 1, 12);
-    const dows = expandCronField(dowField, 0, 7);
+    const minutes = expandCronField(fields.min, 0, 59);
+    const hours = expandCronField(fields.hour, 0, 23);
+    const doms = expandCronField(fields.dom, 1, 31);
+    const months = expandCronField(fields.month, 1, 12);
+    const dows = expandCronField(fields.dow, 0, 7);
 
     if (!minutes?.length || !hours?.length || !doms?.length || !months?.length || !dows?.length) {
         return undefined;
@@ -89,16 +65,53 @@ export function estimateCronIntervalMinutes(expression: string): number | undefi
         return minGapCyclic(hours, 24) * 60;
     }
 
-    const domWildcard = domField === '*' || domField === '?';
-    const dowWildcard = dowField === '*' || dowField === '?';
-    const monthWildcard = monthField === '*';
+    return estimateDayGap(fields, doms, dows) * 24 * 60;
+}
 
-    // Once a day if neither day-of-month nor day-of-week is restricted
-    if (domWildcard && dowWildcard && monthWildcard) {
-        return 24 * 60;
+const CRON_MACRO_MINUTES: Record<string, number> = {
+    '@yearly': 365 * 24 * 60,
+    '@annually': 365 * 24 * 60,
+    '@monthly': 28 * 24 * 60,
+    '@weekly': 7 * 24 * 60,
+    '@daily': 24 * 60,
+    '@midnight': 24 * 60,
+    '@hourly': 60,
+};
+
+interface CronFields {
+    sec?: string;
+    min: string;
+    hour: string;
+    dom: string;
+    month: string;
+    dow: string;
+}
+
+function splitCronFields(expression: string): CronFields | undefined {
+    const parts = expression.split(/\s+/);
+    if (parts.length === 5) {
+        const [min, hour, dom, month, dow] = parts;
+        return { min, hour, dom, month, dow };
+    }
+    if (parts.length === 6) {
+        const [sec, min, hour, dom, month, dow] = parts;
+        return { sec, min, hour, dom, month, dow };
+    }
+    return undefined;
+}
+
+/**
+ * Minimum gap in days between runs of a cron that fires at most once a day.
+ */
+function estimateDayGap(fields: CronFields, doms: number[], dows: number[]): number {
+    const domWildcard = fields.dom === '*' || fields.dom === '?';
+    const dowWildcard = fields.dow === '*' || fields.dow === '?';
+
+    // Once a day if neither day field is restricted (a month restriction alone still runs daily)
+    if (domWildcard && dowWildcard) {
+        return 1;
     }
 
-    // Compute minimum gap in days across restricted day fields
     let minDays = Number.POSITIVE_INFINITY;
     if (!dowWildcard) {
         const normalizedDows = Array.from(new Set(dows.map(d => (d === 7 ? 0 : d)))).sort((a, b) => a - b);
@@ -107,14 +120,7 @@ export function estimateCronIntervalMinutes(expression: string): number | undefi
     if (!domWildcard) {
         minDays = Math.min(minDays, minGapCyclic(doms, 31));
     }
-    if (!monthWildcard && domWildcard && dowWildcard) {
-        minDays = 1;
-    }
-    if (!Number.isFinite(minDays)) {
-        minDays = 24 * 60;
-    }
-
-    return minDays * 24 * 60;
+    return minDays;
 }
 
 /**
@@ -152,8 +158,7 @@ export function analyzeCustomScheduledTasks(
         customCount++;
         try {
             const rawSchedule = task.options?.schedule ?? task.schedule;
-            const expression =
-                typeof rawSchedule === 'function' ? rawSchedule(CronTime) : rawSchedule;
+            const expression = typeof rawSchedule === 'function' ? rawSchedule(CronTime) : rawSchedule;
             if (typeof expression === 'string') {
                 const interval = estimateCronIntervalMinutes(expression);
                 if (interval !== undefined && (minMinutes === undefined || interval < minMinutes)) {
@@ -180,35 +185,49 @@ function expandCronField(field: string, min: number, max: number): number[] | un
 
     const result = new Set<number>();
     for (const part of cleaned.split(',')) {
-        const stepSplit = part.split('/');
-        if (stepSplit.length > 2) return undefined;
-        const [rangePart, stepStr] = stepSplit;
-        const step = stepStr !== undefined ? Number(stepStr) : 1;
-        if (!Number.isInteger(step) || step <= 0) return undefined;
-
-        if (rangePart === '*' || rangePart === '?') {
-            for (const val of range(min, max, step)) result.add(val);
-        } else if (rangePart.includes('-')) {
-            const bounds = rangePart.split('-');
-            if (bounds.length !== 2) return undefined;
-            const start = Number(bounds[0]);
-            const end = Number(bounds[1]);
-            if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
-                return undefined;
-            }
-            for (const val of range(start, end, step)) result.add(val);
-        } else {
-            const val = Number(rangePart);
-            if (!Number.isInteger(val) || val < min || val > max) return undefined;
-            if (stepStr !== undefined) {
-                for (const v of range(val, max, step)) result.add(v);
-            } else {
-                result.add(val);
-            }
-        }
+        const values = expandCronPart(part, min, max);
+        if (!values) return undefined;
+        for (const value of values) result.add(value);
     }
 
     return Array.from(result).sort((a, b) => a - b);
+}
+
+/**
+ * Expands one comma-separated part of a cron field (`*`, `5`, `1-5`, `*\/15`, `5/10`, `1-30/5`).
+ */
+function expandCronPart(part: string, min: number, max: number): number[] | undefined {
+    const stepSplit = part.split('/');
+    if (stepSplit.length > 2) return undefined;
+    const [rangePart, stepStr] = stepSplit;
+    const step = stepStr === undefined ? 1 : Number(stepStr);
+    if (!Number.isInteger(step) || step <= 0) return undefined;
+
+    if (rangePart === '*' || rangePart === '?') {
+        return range(min, max, step);
+    }
+    if (rangePart.includes('-')) {
+        const bounds = parseCronRange(rangePart, min, max);
+        return bounds ? range(bounds.start, bounds.end, step) : undefined;
+    }
+    const val = Number(rangePart);
+    if (!Number.isInteger(val) || val < min || val > max) return undefined;
+    return stepStr === undefined ? [val] : range(val, max, step);
+}
+
+function parseCronRange(
+    rangePart: string,
+    min: number,
+    max: number,
+): { start: number; end: number } | undefined {
+    const bounds = rangePart.split('-');
+    if (bounds.length !== 2) return undefined;
+    const start = Number(bounds[0]);
+    const end = Number(bounds[1]);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
+        return undefined;
+    }
+    return { start, end };
 }
 
 function range(start: number, end: number, step: number): number[] {

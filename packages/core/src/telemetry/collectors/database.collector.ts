@@ -1,7 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, OrderType } from '@vendure/common/lib/generated-types';
 import fs from 'node:fs';
-import { IsNull, MoreThanOrEqual, Not, type Repository } from 'typeorm';
+import {
+    type DataSource,
+    type FindManyOptions,
+    IsNull,
+    MoreThanOrEqual,
+    Not,
+    type ObjectLiteral,
+    type Repository,
+} from 'typeorm';
 
 import { ConfigService } from '../../config/config.service';
 import { getDatabaseType as getConfiguredDatabaseType } from '../../connection/database-type';
@@ -11,8 +19,8 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { coreEntitiesMap } from '../../entity/entities';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
-import { Payment } from '../../entity/payment/payment.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
+import { Payment } from '../../entity/payment/payment.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 import { normalizePspCode } from '../helpers/psp-normalizer.helper';
 import {
@@ -228,116 +236,48 @@ export class DatabaseCollector {
      * currency codes, and tax-inclusive vs tax-exclusive pricing mix).
      */
     private async collectI18nMetrics(): Promise<TelemetryI18nMetrics | undefined> {
-        try {
-            const rawConnection = this.connection.rawConnection;
-            if (!rawConnection?.isInitialized) {
-                return undefined;
-            }
-
-            const languages = new Set<string>();
-            const currencies = new Set<string>();
-            let sawInclusive = false;
-            let sawExclusive = false;
-            let queriedAny = false;
-
-            // Query v4 Market table first
-            try {
-                const marketRepo = rawConnection.getRepository(Market);
-                if (typeof marketRepo?.find === 'function') {
-                    const markets = await marketRepo.find({
-                        select: {
-                            currencyCode: true,
-                            defaultLanguageCode: true,
-                            availableLanguageCodes: true,
-                            pricesIncludeTax: true,
-                        },
-                    });
-                    queriedAny = true;
-                    for (const market of markets) {
-                        if (market.defaultLanguageCode) {
-                            languages.add(market.defaultLanguageCode);
-                        }
-                        for (const code of market.availableLanguageCodes ?? []) {
-                            languages.add(code);
-                        }
-                        if (market.currencyCode) {
-                            currencies.add(market.currencyCode);
-                        }
-                        if (typeof market.pricesIncludeTax === 'boolean') {
-                            if (market.pricesIncludeTax) sawInclusive = true;
-                            else sawExclusive = true;
-                        }
-                    }
-                }
-            } catch {
-                // Fall back to Channel table if Market query fails
-            }
-
-            // Also merge Channel table for backwards compatibility
-            try {
-                const channelRepo = rawConnection.getRepository(Channel);
-                if (typeof channelRepo?.find === 'function') {
-                    const channels = await channelRepo.find({
-                        select: {
-                            defaultLanguageCode: true,
-                            availableLanguageCodes: true,
-                            defaultCurrencyCode: true,
-                            availableCurrencyCodes: true,
-                            pricesIncludeTax: true,
-                        },
-                    });
-                    queriedAny = true;
-                    for (const channel of channels) {
-                        if (channel.defaultLanguageCode) {
-                            languages.add(channel.defaultLanguageCode);
-                        }
-                        for (const code of channel.availableLanguageCodes ?? []) {
-                            languages.add(code);
-                        }
-                        if (channel.defaultCurrencyCode) {
-                            currencies.add(channel.defaultCurrencyCode);
-                        }
-                        for (const code of channel.availableCurrencyCodes ?? []) {
-                            currencies.add(code);
-                        }
-                        if (typeof channel.pricesIncludeTax === 'boolean') {
-                            if (channel.pricesIncludeTax) sawInclusive = true;
-                            else sawExclusive = true;
-                        }
-                    }
-                }
-            } catch {
-                // Ignore if Channel query fails
-            }
-
-            if (!queriedAny) {
-                return undefined;
-            }
-
-            const activeCurrencies = Array.from(currencies)
-                .filter(code => VALID_CURRENCY_CODES.has(code))
-                .sort((a, b) => a.localeCompare(b))
-                .slice(0, MAX_ACTIVE_CURRENCIES);
-
-            const i18n: TelemetryI18nMetrics = {
-                languages: languages.size,
-                currencies: currencies.size,
-            };
-            if (activeCurrencies.length > 0) {
-                i18n.activeCurrencies = activeCurrencies;
-            }
-            if (sawInclusive && sawExclusive) {
-                i18n.pricesIncludeTaxMix = 'mixed';
-            } else if (sawInclusive) {
-                i18n.pricesIncludeTaxMix = 'inclusive';
-            } else if (sawExclusive) {
-                i18n.pricesIncludeTaxMix = 'exclusive';
-            }
-
-            return i18n;
-        } catch {
+        const rawConnection = this.getInitializedConnection();
+        if (!rawConnection) {
             return undefined;
         }
+        const markets = await safely(() =>
+            findIfSupported(rawConnection.getRepository(Market), {
+                select: {
+                    currencyCode: true,
+                    defaultLanguageCode: true,
+                    availableLanguageCodes: true,
+                    pricesIncludeTax: true,
+                },
+            }),
+        );
+        // Channels are merged in as well for backwards compatibility
+        const channels = await safely(() =>
+            findIfSupported(rawConnection.getRepository(Channel), {
+                select: {
+                    defaultLanguageCode: true,
+                    availableLanguageCodes: true,
+                    defaultCurrencyCode: true,
+                    availableCurrencyCodes: true,
+                    pricesIncludeTax: true,
+                },
+            }),
+        );
+        if (!markets && !channels) {
+            return undefined;
+        }
+        const sources: I18nSource[] = [
+            ...(markets ?? []).map(market => ({
+                languages: [market.defaultLanguageCode, ...(market.availableLanguageCodes ?? [])],
+                currencies: [market.currencyCode],
+                pricesIncludeTax: market.pricesIncludeTax,
+            })),
+            ...(channels ?? []).map(channel => ({
+                languages: [channel.defaultLanguageCode, ...(channel.availableLanguageCodes ?? [])],
+                currencies: [channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])],
+                pricesIncludeTax: channel.pricesIncludeTax,
+            })),
+        ];
+        return buildI18nMetrics(sources);
     }
 
     /**
@@ -349,342 +289,300 @@ export class DatabaseCollector {
         includeSizeMetrics: boolean,
         isLargeAssetTable: boolean,
     ): Promise<DatabaseStorageMetrics | undefined> {
+        const rawConnection = this.getInitializedConnection();
+        if (!rawConnection) {
+            return undefined;
+        }
+        const versionAndSize =
+            typeof rawConnection.query === 'function'
+                ? await this.queryDatabaseVersionAndSize(rawConnection, databaseType, includeSizeMetrics)
+                : {};
+        const assetStorageSizeBucket =
+            includeSizeMetrics && !isLargeAssetTable
+                ? await safely(() => this.queryAssetStorageSize(rawConnection))
+                : undefined;
+        return compact<DatabaseStorageMetrics>({ ...versionAndSize, assetStorageSizeBucket });
+    }
+
+    private async queryDatabaseVersionAndSize(
+        rawConnection: DataSource,
+        databaseType: SupportedDatabaseType,
+        includeSizeMetrics: boolean,
+    ): Promise<DatabaseStorageMetrics> {
+        switch (databaseType) {
+            case 'postgres': {
+                const row = await queryFirstRow(
+                    rawConnection,
+                    includeSizeMetrics
+                        ? `SELECT current_setting('server_version_num') AS version_num, pg_database_size(current_database()) AS db_size`
+                        : `SELECT current_setting('server_version_num') AS version_num`,
+                );
+                const versionNum = Number(row?.version_num);
+                return {
+                    dbMajorVersion:
+                        Number.isFinite(versionNum) && versionNum >= 10_000
+                            ? Math.floor(versionNum / 10_000)
+                            : undefined,
+                    databaseSizeBucket: includeSizeMetrics ? toValidSizeBucket(row?.db_size) : undefined,
+                };
+            }
+            case 'mysql':
+            case 'mariadb': {
+                const versionRow = await queryFirstRow(rawConnection, 'SELECT VERSION() AS version');
+                const sizeRow = includeSizeMetrics
+                    ? await queryFirstRow(
+                          rawConnection,
+                          `SELECT COALESCE(SUM(data_length + index_length), 0) AS db_size FROM information_schema.tables WHERE table_schema = DATABASE()`,
+                      )
+                    : undefined;
+                return {
+                    dbMajorVersion: parseMajorVersion(versionRow?.version),
+                    databaseSizeBucket: toValidSizeBucket(sizeRow?.db_size),
+                };
+            }
+            case 'sqlite': {
+                const versionRow = await queryFirstRow(rawConnection, 'SELECT sqlite_version() AS version');
+                return {
+                    dbMajorVersion: parseMajorVersion(versionRow?.version),
+                    databaseSizeBucket: includeSizeMetrics ? this.getSqliteFileSize() : undefined,
+                };
+            }
+            default:
+                return {};
+        }
+    }
+
+    private getSqliteFileSize(): SizeBucket | undefined {
         try {
-            const rawConnection = this.connection.rawConnection;
-            if (!rawConnection?.isInitialized) {
+            const dbPath = (this.configService.dbConnectionOptions as { database?: unknown })?.database;
+            if (typeof dbPath !== 'string' || dbPath.length === 0 || dbPath === ':memory:') {
                 return undefined;
             }
-
-            const result: DatabaseStorageMetrics = {};
-
-            if (typeof rawConnection.query === 'function') {
-                if (databaseType === 'postgres') {
-                    try {
-                        const sql = includeSizeMetrics
-                            ? `SELECT current_setting('server_version_num') AS version_num, pg_database_size(current_database()) AS db_size`
-                            : `SELECT current_setting('server_version_num') AS version_num`;
-                        const rows = await rawConnection.query(sql);
-                        const row = Array.isArray(rows) ? rows[0] : undefined;
-                        const versionNum = Number(row?.version_num);
-                        if (Number.isFinite(versionNum) && versionNum >= 10_000) {
-                            result.dbMajorVersion = Math.floor(versionNum / 10_000);
-                        }
-                        if (includeSizeMetrics) {
-                            const dbSize = Number(row?.db_size);
-                            if (Number.isFinite(dbSize) && dbSize >= 0) {
-                                result.databaseSizeBucket = toSizeBucket(dbSize);
-                            }
-                        }
-                    } catch {
-                        // Silently ignore permission or dialect errors
-                    }
-                } else if (databaseType === 'mysql' || databaseType === 'mariadb') {
-                    try {
-                        const rows = await rawConnection.query('SELECT VERSION() AS version');
-                        const row = Array.isArray(rows) ? rows[0] : undefined;
-                        const major = parseMajorVersion(row?.version);
-                        if (major !== undefined) {
-                            result.dbMajorVersion = major;
-                        }
-                    } catch {
-                        // Ignore
-                    }
-                    if (includeSizeMetrics) {
-                        try {
-                            const rows = await rawConnection.query(
-                                `SELECT COALESCE(SUM(data_length + index_length), 0) AS db_size FROM information_schema.tables WHERE table_schema = DATABASE()`,
-                            );
-                            const row = Array.isArray(rows) ? rows[0] : undefined;
-                            const dbSize = Number(row?.db_size);
-                            if (Number.isFinite(dbSize) && dbSize >= 0) {
-                                result.databaseSizeBucket = toSizeBucket(dbSize);
-                            }
-                        } catch {
-                            // Ignore
-                        }
-                    }
-                } else if (databaseType === 'sqlite') {
-                    try {
-                        const rows = await rawConnection.query('SELECT sqlite_version() AS version');
-                        const row = Array.isArray(rows) ? rows[0] : undefined;
-                        const major = parseMajorVersion(row?.version);
-                        if (major !== undefined) {
-                            result.dbMajorVersion = major;
-                        }
-                    } catch {
-                        // Ignore
-                    }
-                    if (includeSizeMetrics) {
-                        try {
-                            const dbPath = (this.configService.dbConnectionOptions as { database?: unknown })
-                                ?.database;
-                            if (
-                                typeof dbPath === 'string' &&
-                                dbPath.length > 0 &&
-                                dbPath !== ':memory:' &&
-                                fs.existsSync(dbPath)
-                            ) {
-                                const stat = fs.statSync(dbPath);
-                                result.databaseSizeBucket = toSizeBucket(stat.size);
-                            }
-                        } catch {
-                            // Ignore
-                        }
-                    }
-                }
-            }
-
-            if (includeSizeMetrics && !isLargeAssetTable) {
-                try {
-                    const assetRepo = rawConnection.getRepository(Asset);
-                    if (typeof assetRepo?.createQueryBuilder === 'function') {
-                        const row = await assetRepo
-                            .createQueryBuilder('a')
-                            .select('COALESCE(SUM(a.fileSize), 0)', 'totalBytes')
-                            .getRawOne<{ totalBytes: string | number }>();
-                        const totalBytes = Number(row?.totalBytes);
-                        if (Number.isFinite(totalBytes) && totalBytes >= 0) {
-                            result.assetStorageSizeBucket = toSizeBucket(totalBytes);
-                        }
-                    }
-                } catch {
-                    // Ignore
-                }
-            }
-
-            return Object.keys(result).length > 0 ? result : undefined;
+            return fs.existsSync(dbPath) ? toSizeBucket(fs.statSync(dbPath).size) : undefined;
         } catch {
             return undefined;
         }
+    }
+
+    private async queryAssetStorageSize(rawConnection: DataSource): Promise<SizeBucket | undefined> {
+        const assetRepo = rawConnection.getRepository(Asset);
+        if (typeof assetRepo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const row = await assetRepo
+            .createQueryBuilder('a')
+            .select('COALESCE(SUM(a.fileSize), 0)', 'totalBytes')
+            .getRawOne<{ totalBytes: string | number }>();
+        return toValidSizeBucket(row?.totalBytes);
     }
 
     /**
      * Collects privacy-safe payment capability and active-PSP metrics over the
      * last 30 days. Every query is anchored on the indexed `Order.orderPlacedAt`
      * column (and indexed foreign keys `Payment.orderId` / `Refund.paymentId`).
+     * Each query fails independently, so one failure only drops its own fields.
      *
      * Deliberately NEVER queries monetary totals, GMV, AOV, or decline/refund rates.
      */
     private async collectPaymentMetrics(): Promise<TelemetryPaymentMetrics | undefined> {
+        const rawConnection = this.getInitializedConnection();
+        if (!rawConnection) {
+            return undefined;
+        }
+        const since = new Date(Date.now() - THIRTY_DAYS_MS);
+        const methods = await safely(() => this.queryPaymentMethods(rawConnection));
+        const methodCodeToPsp = methods?.methodCodeToPsp ?? new Map<string, NormalizedPsp>();
+        return compact<TelemetryPaymentMetrics>({
+            enabledMethodCount: methods?.enabledMethodCount,
+            usesMarketScopedMethods: await safely(() => this.queryUsesMarketScopedMethods(rawConnection)),
+            ...(await safely(() => this.queryPaymentBreakdown(rawConnection, since, methodCodeToPsp))),
+            hasMultiPaymentOrders: await safely(() => this.queryHasMultiPaymentOrders(rawConnection, since)),
+            ...(await safely(() => this.queryOrderCurrencies(rawConnection, since))),
+            distinctTaxCountriesLast30d: await safely(() =>
+                this.queryDistinctTaxCountries(rawConnection, since),
+            ),
+            ...(await safely(() => this.queryRefundUsage(rawConnection, since))),
+        });
+    }
+
+    private async queryPaymentMethods(
+        rawConnection: DataSource,
+    ): Promise<{ enabledMethodCount: number; methodCodeToPsp: Map<string, NormalizedPsp> } | undefined> {
+        const methods = await findIfSupported(rawConnection.getRepository(PaymentMethod), {
+            select: { id: true, code: true, enabled: true, handler: true },
+        });
+        if (!methods) {
+            return undefined;
+        }
+        const methodCodeToPsp = new Map<string, NormalizedPsp>();
+        for (const method of methods) {
+            if (method.code) {
+                methodCodeToPsp.set(method.code, normalizePspCode(method.handler?.code ?? method.code));
+            }
+        }
+        return {
+            enabledMethodCount: capSmallCount(methods.filter(method => method.enabled).length),
+            methodCodeToPsp,
+        };
+    }
+
+    private async queryUsesMarketScopedMethods(rawConnection: DataSource): Promise<boolean | undefined> {
+        const repo = rawConnection.getRepository(PaymentMethod);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const row = await repo
+            .createQueryBuilder('pm')
+            .innerJoin('pm.markets', 'm')
+            .select('pm.id', 'id')
+            .limit(1)
+            .getRawOne();
+        return Boolean(row);
+    }
+
+    /**
+     * Last-30-day Payment breakdown by method and state.
+     */
+    private async queryPaymentBreakdown(
+        rawConnection: DataSource,
+        since: Date,
+        methodCodeToPsp: Map<string, NormalizedPsp>,
+    ): Promise<TelemetryPaymentMetrics | undefined> {
+        const repo = rawConnection.getRepository(Payment);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const rows = await repo
+            .createQueryBuilder('p')
+            .innerJoin('p.order', 'o')
+            .select('p.method', 'method')
+            .addSelect('p.state', 'state')
+            .addSelect('COUNT(*)', 'count')
+            .where('o.orderPlacedAt >= :since', { since })
+            .groupBy('p.method')
+            .addGroupBy('p.state')
+            .getRawMany<PaymentBreakdownRow>();
+        return summarizePaymentBreakdown(rows, methodCodeToPsp);
+    }
+
+    /**
+     * Existence check (LIMIT 1) for any order placed in the last 30 days with more than one Payment.
+     */
+    private async queryHasMultiPaymentOrders(
+        rawConnection: DataSource,
+        since: Date,
+    ): Promise<boolean | undefined> {
+        const repo = rawConnection.getRepository(Payment);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const row = await repo
+            .createQueryBuilder('p')
+            .innerJoin('p.order', 'o')
+            .select('o.id', 'orderId')
+            .where('o.orderPlacedAt >= :since', { since })
+            .groupBy('o.id')
+            .having('COUNT(*) > 1')
+            .limit(1)
+            .getRawOne();
+        return Boolean(row);
+    }
+
+    private async queryOrderCurrencies(
+        rawConnection: DataSource,
+        since: Date,
+    ): Promise<
+        Pick<TelemetryPaymentMetrics, 'primaryCurrencyLast30d' | 'multiCurrencyOrdersLast30d'> | undefined
+    > {
+        const repo = rawConnection.getRepository(Order);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const rows = await repo
+            .createQueryBuilder('o')
+            .select('o.currencyCode', 'currencyCode')
+            .addSelect('COUNT(*)', 'count')
+            .where('o.orderPlacedAt >= :since', { since })
+            .groupBy('o.currencyCode')
+            .getRawMany<{ currencyCode: string; count: string | number }>();
+        const validCurrencies = rows
+            .map(row => ({ code: String(row.currencyCode), count: Number(row.count) }))
+            .filter(
+                ({ code, count }) => VALID_CURRENCY_CODES.has(code) && Number.isFinite(count) && count > 0,
+            )
+            .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+        if (validCurrencies.length === 0) {
+            return undefined;
+        }
+        return {
+            primaryCurrencyLast30d: validCurrencies[0].code,
+            multiCurrencyOrdersLast30d: validCurrencies.length > 1,
+        };
+    }
+
+    private async queryDistinctTaxCountries(
+        rawConnection: DataSource,
+        since: Date,
+    ): Promise<number | undefined> {
+        const repo = rawConnection.getRepository(Order);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const row = await repo
+            .createQueryBuilder('o')
+            .select('COUNT(DISTINCT o.taxCountryCode)', 'count')
+            .where('o.orderPlacedAt >= :since', { since })
+            .andWhere('o.taxCountryCode IS NOT NULL')
+            .andWhere("o.taxCountryCode != ''")
+            .getRawOne<{ count: string | number }>();
+        const count = Number(row?.count);
+        return Number.isFinite(count) && count >= 0 ? capSmallCount(count) : undefined;
+    }
+
+    /**
+     * Refund capability booleans (no rates or amounts).
+     */
+    private async queryRefundUsage(
+        rawConnection: DataSource,
+        since: Date,
+    ): Promise<
+        | Pick<
+              TelemetryPaymentMetrics,
+              'usesRefundsLast30d' | 'usesPartialRefundsLast30d' | 'usesAltRefundDestinations'
+          >
+        | undefined
+    > {
+        const repo = rawConnection.getRepository(Refund);
+        if (typeof repo?.createQueryBuilder !== 'function') {
+            return undefined;
+        }
+        const row = await repo
+            .createQueryBuilder('r')
+            .innerJoin('r.payment', 'p')
+            .innerJoin('p.order', 'o')
+            .select('COUNT(*)', 'totalCount')
+            .addSelect('SUM(CASE WHEN r.total < p.amount THEN 1 ELSE 0 END)', 'partialCount')
+            .addSelect('SUM(CASE WHEN r.destination IS NOT NULL THEN 1 ELSE 0 END)', 'altDestCount')
+            .where('o.orderPlacedAt >= :since', { since })
+            .getRawOne<{
+                totalCount: string | number;
+                partialCount: string | number;
+                altDestCount: string | number;
+            }>();
+        if (!row) {
+            return undefined;
+        }
+        return {
+            usesRefundsLast30d: isPositiveCount(row.totalCount),
+            usesPartialRefundsLast30d: isPositiveCount(row.partialCount),
+            usesAltRefundDestinations: isPositiveCount(row.altDestCount),
+        };
+    }
+
+    private getInitializedConnection(): DataSource | undefined {
         try {
             const rawConnection = this.connection.rawConnection;
-            if (!rawConnection?.isInitialized) {
-                return undefined;
-            }
-
-            const since = new Date(Date.now() - THIRTY_DAYS_MS);
-            const payments: TelemetryPaymentMetrics = {};
-            const methodCodeToPsp = new Map<string, NormalizedPsp>();
-
-            // 1. PaymentMethod configuration snapshot (tiny table)
-            try {
-                const pmRepo = rawConnection.getRepository(PaymentMethod);
-                if (typeof pmRepo?.find === 'function') {
-                    const methods = await pmRepo.find({
-                        select: {
-                            id: true,
-                            code: true,
-                            enabled: true,
-                            handler: true,
-                        },
-                    });
-                    let enabledCount = 0;
-                    for (const method of methods) {
-                        if (method.enabled) {
-                            enabledCount++;
-                        }
-                        if (method.code) {
-                            methodCodeToPsp.set(
-                                method.code,
-                                normalizePspCode(method.handler?.code ?? method.code),
-                            );
-                        }
-                    }
-                    payments.enabledMethodCount = capSmallCount(enabledCount);
-                }
-                if (typeof pmRepo?.createQueryBuilder === 'function') {
-                    const scopedRow = await pmRepo
-                        .createQueryBuilder('pm')
-                        .innerJoin('pm.markets', 'm')
-                        .select('pm.id', 'id')
-                        .limit(1)
-                        .getRawOne();
-                    payments.usesMarketScopedMethods = Boolean(scopedRow);
-                }
-            } catch {
-                // Ignore PaymentMethod snapshot failure
-            }
-
-            // 2. Last-30-day Payment breakdown by method & state (via indexed Order.orderPlacedAt)
-            try {
-                const paymentRepo = rawConnection.getRepository(Payment);
-                if (typeof paymentRepo?.createQueryBuilder === 'function') {
-                    const rows = await paymentRepo
-                        .createQueryBuilder('p')
-                        .innerJoin('p.order', 'o')
-                        .select('p.method', 'method')
-                        .addSelect('p.state', 'state')
-                        .addSelect('COUNT(*)', 'count')
-                        .where('o.orderPlacedAt >= :since', { since })
-                        .groupBy('p.method')
-                        .addGroupBy('p.state')
-                        .getRawMany<{ method: string; state: string; count: string | number }>();
-
-                    const activePsps = new Set<NormalizedPsp>();
-                    const settledByPsp = new Map<NormalizedPsp, number>();
-                    const totalByPsp = new Map<NormalizedPsp, number>();
-                    let settledTotal = 0;
-                    let sawAuthorized = false;
-                    let sawSettled = false;
-
-                    for (const row of rows) {
-                        const count = Number(row.count);
-                        if (!Number.isFinite(count) || count <= 0) {
-                            continue;
-                        }
-                        const psp = methodCodeToPsp.get(row.method) ?? normalizePspCode(row.method);
-                        activePsps.add(psp);
-                        totalByPsp.set(psp, (totalByPsp.get(psp) ?? 0) + count);
-
-                        if (row.state === 'Settled') {
-                            sawSettled = true;
-                            settledTotal += count;
-                            settledByPsp.set(psp, (settledByPsp.get(psp) ?? 0) + count);
-                        } else if (row.state === 'Authorized') {
-                            sawAuthorized = true;
-                        }
-                    }
-
-                    payments.settledPaymentsLast30d = toRangeBucket(settledTotal);
-                    if (activePsps.size > 0) {
-                        const sortedPsps = Array.from(activePsps).sort((a, b) => a.localeCompare(b));
-                        payments.activePspsLast30d = sortedPsps;
-                        payments.dummyOnlyLast30d = sortedPsps.length === 1 && sortedPsps[0] === 'dummy';
-
-                        const rankingSource = settledByPsp.size > 0 ? settledByPsp : totalByPsp;
-                        let topPsp: NormalizedPsp | undefined;
-                        let topCount = -1;
-                        for (const [psp, count] of rankingSource.entries()) {
-                            if (count > topCount || (count === topCount && topPsp && psp < topPsp)) {
-                                topPsp = psp;
-                                topCount = count;
-                            }
-                        }
-                        if (topPsp) {
-                            payments.primaryPspLast30d = topPsp;
-                        }
-                    }
-
-                    if (sawAuthorized && sawSettled) {
-                        payments.captureMode = 'mixed';
-                    } else if (sawAuthorized) {
-                        payments.captureMode = 'auth-capture';
-                    } else if (sawSettled) {
-                        payments.captureMode = 'immediate';
-                    }
-                }
-            } catch {
-                // Ignore payment breakdown failure
-            }
-
-            // 3. Multi-payment orders check (LIMIT 1 existence check)
-            try {
-                const paymentRepo = rawConnection.getRepository(Payment);
-                if (typeof paymentRepo?.createQueryBuilder === 'function') {
-                    const multiRow = await paymentRepo
-                        .createQueryBuilder('p')
-                        .innerJoin('p.order', 'o')
-                        .select('o.id', 'orderId')
-                        .where('o.orderPlacedAt >= :since', { since })
-                        .groupBy('o.id')
-                        .having('COUNT(*) > 1')
-                        .limit(1)
-                        .getRawOne();
-                    payments.hasMultiPaymentOrders = Boolean(multiRow);
-                }
-            } catch {
-                // Ignore
-            }
-
-            // 4. Last-30-day order currencies & cross-border distinct tax countries
-            try {
-                const orderRepo = rawConnection.getRepository(Order);
-                if (typeof orderRepo?.createQueryBuilder === 'function') {
-                    const currencyRows = await orderRepo
-                        .createQueryBuilder('o')
-                        .select('o.currencyCode', 'currencyCode')
-                        .addSelect('COUNT(*)', 'count')
-                        .where('o.orderPlacedAt >= :since', { since })
-                        .groupBy('o.currencyCode')
-                        .getRawMany<{ currencyCode: string; count: string | number }>();
-
-                    const validCurrencies: Array<{ code: string; count: number }> = [];
-                    for (const row of currencyRows) {
-                        const code = String(row.currencyCode);
-                        const count = Number(row.count);
-                        if (VALID_CURRENCY_CODES.has(code) && Number.isFinite(count) && count > 0) {
-                            validCurrencies.push({ code, count });
-                        }
-                    }
-                    if (validCurrencies.length > 0) {
-                        validCurrencies.sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
-                        payments.primaryCurrencyLast30d = validCurrencies[0].code;
-                        payments.multiCurrencyOrdersLast30d = validCurrencies.length > 1;
-                    }
-
-                    const countryRow = await orderRepo
-                        .createQueryBuilder('o')
-                        .select('COUNT(DISTINCT o.taxCountryCode)', 'count')
-                        .where('o.orderPlacedAt >= :since', { since })
-                        .andWhere('o.taxCountryCode IS NOT NULL')
-                        .andWhere("o.taxCountryCode != ''")
-                        .getRawOne<{ count: string | number }>();
-                    const countryCount = Number(countryRow?.count);
-                    if (Number.isFinite(countryCount) && countryCount >= 0) {
-                        payments.distinctTaxCountriesLast30d = capSmallCount(countryCount);
-                    }
-                }
-            } catch {
-                // Ignore
-            }
-
-            // 5. Refund capability booleans (no rates or amounts)
-            try {
-                const refundRepo = rawConnection.getRepository(Refund);
-                if (typeof refundRepo?.createQueryBuilder === 'function') {
-                    const refundRow = await refundRepo
-                        .createQueryBuilder('r')
-                        .innerJoin('r.payment', 'p')
-                        .innerJoin('p.order', 'o')
-                        .select('COUNT(*)', 'totalCount')
-                        .addSelect('SUM(CASE WHEN r.total < p.amount THEN 1 ELSE 0 END)', 'partialCount')
-                        .addSelect('SUM(CASE WHEN r.destination IS NOT NULL THEN 1 ELSE 0 END)', 'altDestCount')
-                        .where('o.orderPlacedAt >= :since', { since })
-                        .getRawOne<{
-                            totalCount: string | number;
-                            partialCount: string | number;
-                            altDestCount: string | number;
-                        }>();
-                    if (refundRow) {
-                        const totalCount = Number(refundRow.totalCount ?? 0);
-                        const partialCount = Number(refundRow.partialCount ?? 0);
-                        const altDestCount = Number(refundRow.altDestCount ?? 0);
-                        if (Number.isFinite(totalCount)) {
-                            payments.usesRefundsLast30d = totalCount > 0;
-                        }
-                        if (Number.isFinite(partialCount)) {
-                            payments.usesPartialRefundsLast30d = partialCount > 0;
-                        }
-                        if (Number.isFinite(altDestCount)) {
-                            payments.usesAltRefundDestinations = altDestCount > 0;
-                        }
-                    }
-                }
-            } catch {
-                // Ignore
-            }
-
-            return Object.keys(payments).length > 0 ? payments : undefined;
+            return rawConnection?.isInitialized ? rawConnection : undefined;
         } catch {
             return undefined;
         }
@@ -819,11 +717,160 @@ export class DatabaseCollector {
     }
 }
 
+interface I18nSource {
+    languages: Array<string | null | undefined>;
+    currencies: Array<string | null | undefined>;
+    pricesIncludeTax?: boolean;
+}
+
+interface PaymentBreakdownRow {
+    method: string;
+    state: string;
+    count: string | number;
+}
+
+/**
+ * Runs `fn` and returns `undefined` if it throws. Telemetry never lets a
+ * failed query affect the rest of the payload.
+ */
+async function safely<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    try {
+        return await fn();
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * Drops `undefined` fields and returns `undefined` when nothing is left.
+ */
+function compact<T extends object>(obj: T): T | undefined {
+    const entries = Object.entries(obj).filter(([, value]) => value !== undefined);
+    return entries.length > 0 ? (Object.fromEntries(entries) as T) : undefined;
+}
+
+async function findIfSupported<T extends ObjectLiteral>(
+    repo: Repository<T> | undefined,
+    options: FindManyOptions<T>,
+): Promise<T[] | undefined> {
+    return typeof repo?.find === 'function' ? repo.find(options) : undefined;
+}
+
+async function queryFirstRow(
+    rawConnection: DataSource,
+    sql: string,
+): Promise<Record<string, unknown> | undefined> {
+    const rows = await safely<unknown>(() => rawConnection.query(sql));
+    return Array.isArray(rows) ? rows[0] : undefined;
+}
+
+function toValidSizeBucket(raw: unknown): SizeBucket | undefined {
+    const bytes = Number(raw);
+    return Number.isFinite(bytes) && bytes >= 0 ? toSizeBucket(bytes) : undefined;
+}
+
+function isPositiveCount(raw: unknown): boolean | undefined {
+    const count = Number(raw ?? 0);
+    return Number.isFinite(count) ? count > 0 : undefined;
+}
+
+/**
+ * Describes which of two flags occurred: both, only the first, or only the second.
+ */
+function describeMix<T>(
+    first: boolean,
+    second: boolean,
+    labels: { both: T; first: T; second: T },
+): T | undefined {
+    if (first && second) {
+        return labels.both;
+    }
+    if (first) {
+        return labels.first;
+    }
+    return second ? labels.second : undefined;
+}
+
+function buildI18nMetrics(sources: I18nSource[]): TelemetryI18nMetrics {
+    const languages = new Set(sources.flatMap(source => source.languages).filter(Boolean));
+    const currencies = new Set(sources.flatMap(source => source.currencies).filter(Boolean));
+    const taxFlags = sources.map(source => source.pricesIncludeTax);
+    const activeCurrencies = Array.from(currencies)
+        .filter((code): code is string => VALID_CURRENCY_CODES.has(code as string))
+        .sort((a, b) => a.localeCompare(b))
+        .slice(0, MAX_ACTIVE_CURRENCIES);
+    const i18n: TelemetryI18nMetrics = {
+        languages: languages.size,
+        currencies: currencies.size,
+    };
+    if (activeCurrencies.length > 0) {
+        i18n.activeCurrencies = activeCurrencies;
+    }
+    const pricesIncludeTaxMix = describeMix(taxFlags.includes(true), taxFlags.includes(false), {
+        both: 'mixed' as const,
+        first: 'inclusive' as const,
+        second: 'exclusive' as const,
+    });
+    if (pricesIncludeTaxMix) {
+        i18n.pricesIncludeTaxMix = pricesIncludeTaxMix;
+    }
+    return i18n;
+}
+
+function summarizePaymentBreakdown(
+    rows: PaymentBreakdownRow[],
+    methodCodeToPsp: Map<string, NormalizedPsp>,
+): TelemetryPaymentMetrics {
+    const totalByPsp = new Map<NormalizedPsp, number>();
+    const settledByPsp = new Map<NormalizedPsp, number>();
+    const states = new Set<string>();
+    for (const row of rows) {
+        const count = Number(row.count);
+        if (!Number.isFinite(count) || count <= 0) {
+            continue;
+        }
+        const psp = methodCodeToPsp.get(row.method) ?? normalizePspCode(row.method);
+        totalByPsp.set(psp, (totalByPsp.get(psp) ?? 0) + count);
+        states.add(row.state);
+        if (row.state === 'Settled') {
+            settledByPsp.set(psp, (settledByPsp.get(psp) ?? 0) + count);
+        }
+    }
+    const settledTotal = Array.from(settledByPsp.values()).reduce((sum, count) => sum + count, 0);
+    const result: TelemetryPaymentMetrics = {
+        settledPaymentsLast30d: toRangeBucket(settledTotal),
+    };
+    const activePsps = Array.from(totalByPsp.keys()).sort((a, b) => a.localeCompare(b));
+    if (activePsps.length > 0) {
+        result.activePspsLast30d = activePsps;
+        result.dummyOnlyLast30d = activePsps.length === 1 && activePsps[0] === 'dummy';
+        result.primaryPspLast30d = pickTopPsp(settledByPsp.size > 0 ? settledByPsp : totalByPsp);
+    }
+    const captureMode = describeMix(states.has('Authorized'), states.has('Settled'), {
+        both: 'mixed' as const,
+        first: 'auth-capture' as const,
+        second: 'immediate' as const,
+    });
+    if (captureMode) {
+        result.captureMode = captureMode;
+    }
+    return result;
+}
+
+/**
+ * The PSP with the highest count. Ties go to the alphabetically first PSP.
+ */
+function pickTopPsp(countByPsp: Map<NormalizedPsp, number>): NormalizedPsp | undefined {
+    return Array.from(countByPsp.entries()).sort(
+        ([pspA, countA], [pspB, countB]) => countB - countA || pspA.localeCompare(pspB),
+    )[0]?.[0];
+}
+
 function parseMajorVersion(raw: unknown): number | undefined {
     if (typeof raw !== 'string' && typeof raw !== 'number') {
         return undefined;
     }
-    const match = String(raw).trim().match(/^(\d+)/);
+    const match = /^(\d+)/.exec(String(raw).trim());
     if (!match) {
         return undefined;
     }

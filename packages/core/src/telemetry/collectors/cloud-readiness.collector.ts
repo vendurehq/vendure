@@ -76,30 +76,12 @@ export class CloudReadinessCollector {
             // AdvancedSearchPlugin (Vendure Platform) supports typesense, meilisearch, or database
             const advancedSearch = pluginClasses.find(cls => cls.name === 'AdvancedSearchPlugin');
             if (advancedSearch) {
-                const opts = (advancedSearch as any).options;
-                const engine = typeof opts?.engine === 'string' ? opts.engine.toLowerCase() : undefined;
-                if (engine === 'database') {
-                    return 'database';
-                }
-                if (engine === 'meilisearch' || opts?.meilisearchClientOptions) {
-                    return 'meilisearch';
-                }
-                if (
-                    engine === 'typesense' ||
-                    opts?.typeSenseClientOptions ||
-                    opts?.typesenseClientOptions ||
-                    process.env.VC_MANAGED_SEARCH === 'granted'
-                ) {
-                    return 'typesense';
-                }
-                return 'custom';
+                return detectAdvancedSearchEngine((advancedSearch as any).options);
             }
 
-            for (const pkg of npmSet) {
-                if (pkg.includes('typesense')) return 'typesense';
-                if (pkg.includes('meilisearch')) return 'meilisearch';
-                if (pkg.includes('elasticsearch')) return 'elasticsearch';
-                if (pkg.includes('algolia')) return 'custom';
+            const engineFromPackages = detectSearchEngineFromPackages(npmSet);
+            if (engineFromPackages) {
+                return engineFromPackages;
             }
 
             if (pluginNames.has('DefaultSearchPlugin')) {
@@ -184,7 +166,9 @@ export class CloudReadinessCollector {
 
     private getUsesSynchronize(): boolean | undefined {
         try {
-            return Boolean((this.configService.dbConnectionOptions as { synchronize?: unknown })?.synchronize);
+            return Boolean(
+                (this.configService.dbConnectionOptions as { synchronize?: unknown })?.synchronize,
+            );
         } catch {
             return undefined;
         }
@@ -192,7 +176,8 @@ export class CloudReadinessCollector {
 
     private getMigrationCount(): TelemetryCloudReadiness['migrationCount'] {
         try {
-            const migrations = (this.configService.dbConnectionOptions as { migrations?: unknown })?.migrations;
+            const migrations = (this.configService.dbConnectionOptions as { migrations?: unknown })
+                ?.migrations;
             if (Array.isArray(migrations)) {
                 return toRangeBucket(migrations.length);
             }
@@ -237,12 +222,48 @@ export class CloudReadinessCollector {
 
     private getUsesDbos(npmSet: Set<string>): boolean {
         try {
-            return (
-                npmSet.has('@dbos-inc/dbos-sdk') ||
-                process.env.VC_DURABLE_EXECUTION_ADMITTED === 'true'
-            );
+            return npmSet.has('@dbos-inc/dbos-sdk') || process.env.VC_DURABLE_EXECUTION_ADMITTED === 'true';
         } catch {
             return false;
         }
     }
+}
+
+function detectAdvancedSearchEngine(opts: any): TelemetryCloudReadiness['searchEngine'] {
+    const engine = typeof opts?.engine === 'string' ? opts.engine.toLowerCase() : undefined;
+    if (engine === 'database') {
+        return 'database';
+    }
+    if (engine === 'meilisearch' || opts?.meilisearchClientOptions) {
+        return 'meilisearch';
+    }
+    if (
+        engine === 'typesense' ||
+        opts?.typeSenseClientOptions ||
+        opts?.typesenseClientOptions ||
+        process.env.VC_MANAGED_SEARCH === 'granted'
+    ) {
+        return 'typesense';
+    }
+    return 'custom';
+}
+
+const SEARCH_ENGINE_PACKAGE_HINTS: Array<{ hint: string; engine: TelemetryCloudReadiness['searchEngine'] }> =
+    [
+        { hint: 'typesense', engine: 'typesense' },
+        { hint: 'meilisearch', engine: 'meilisearch' },
+        { hint: 'elasticsearch', engine: 'elasticsearch' },
+        { hint: 'algolia', engine: 'custom' },
+    ];
+
+function detectSearchEngineFromPackages(
+    npmSet: Set<string>,
+): TelemetryCloudReadiness['searchEngine'] | undefined {
+    for (const pkg of npmSet) {
+        const match = SEARCH_ENGINE_PACKAGE_HINTS.find(({ hint }) => pkg.includes(hint));
+        if (match) {
+            return match.engine;
+        }
+    }
+    return undefined;
 }
