@@ -92,6 +92,7 @@ import { Release } from './stock-movement/release.entity';
 import { Sale } from './stock-movement/sale.entity';
 import { StockAdjustment } from './stock-movement/stock-adjustment.entity';
 import { StockMovement } from './stock-movement/stock-movement.entity';
+import { StockReservation } from './stock-reservation/stock-reservation.entity';
 import { Store } from './store/store.entity';
 import { Surcharge } from './surcharge/surcharge.entity';
 import { Tag } from './tag/tag.entity';
@@ -193,6 +194,7 @@ export const coreEntitiesMap = {
     StockLevel,
     StockLocation,
     StockMovement,
+    StockReservation,
     Store,
     Surcharge,
     Tag,

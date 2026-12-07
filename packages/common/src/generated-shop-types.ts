@@ -2461,6 +2461,17 @@ export type OrderLine = Node & {
   quantity: Scalars['Int']['output'];
   /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
   sellerId?: Maybe<Scalars['ID']['output']>;
+  /**
+   * When the stock reservation of the line expires, or null when the line holds no active
+   * reservation. Each change to the cart restarts the hold. Since 4.0.0
+   */
+  stockReservationExpiresAt?: Maybe<Scalars['DateTime']['output']>;
+  /**
+   * The units of the line which an active stock reservation holds. It can be less than the quantity:
+   * the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+   * reservation. Since 4.0.0
+   */
+  stockReservedQuantity?: Maybe<Scalars['Int']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** The price of a single unit, excluding tax and discounts */

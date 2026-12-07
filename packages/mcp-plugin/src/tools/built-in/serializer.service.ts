@@ -36,6 +36,7 @@ import {
     ShippingMethod,
     StockLevel,
     StockLocation,
+    StockReservation,
     TaxCategory,
     TaxRate,
     Zone,
@@ -154,6 +155,18 @@ export class McpToolSerializerService {
             stockLocationName: level.stockLocation?.name ?? null,
             stockOnHand: level.stockOnHand,
             stockAllocated: level.stockAllocated,
+        };
+    }
+
+    stockReservation(reservation: StockReservation) {
+        return {
+            id: reservation.id,
+            quantity: reservation.quantity,
+            expiresAt: reservation.expiresAt.toISOString(),
+            sellerId: reservation.sellerId ?? null,
+            orderId: reservation.orderId ?? null,
+            orderLineId: reservation.orderLineId ?? null,
+            holder: reservation.holder ?? null,
         };
     }
 

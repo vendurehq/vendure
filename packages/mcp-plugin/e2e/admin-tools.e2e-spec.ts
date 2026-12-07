@@ -22,6 +22,7 @@ import {
     Sale,
     StockAdjustment,
     StockLevel,
+    StockReservationService,
     TransactionalConnection,
     VendureEntity,
 } from '@vendure/core';
@@ -1317,6 +1318,57 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(atLocation).not.toHaveProperty('createdAt');
         expect(atLocation).not.toHaveProperty('productVariantId');
         expect(atLocation).not.toHaveProperty('stockLocation');
+    });
+
+    it('lists the stock reservations of a variant and releases one when confirmed', async () => {
+        const token = await adminAccessToken();
+        const stockReservationService = server.app.get(StockReservationService);
+        const variants = connection.getRepository(adminCtx, ProductVariant);
+        // MySQL and MariaDB store the time without milliseconds.
+        const expiresAt = new Date(Math.floor(Date.now() / 1000) * 1000 + 60 * 60 * 1000);
+        // The seeded variants do not track inventory, and an untracked variant never reserves.
+        await variants.update(variantId, { trackInventory: GlobalFlag.TRUE });
+        try {
+            await stockReservationService.holdStock(adminCtx, {
+                holder: 'mcp-e2e-hold',
+                expiresAt,
+                lines: [{ productVariantId: variantId, quantity: 2 }],
+            });
+        } finally {
+            await variants.update(variantId, { trackInventory: GlobalFlag.FALSE });
+        }
+        const listReservations = async (id: number) => {
+            const res = await postMcp(
+                baseUrl(),
+                'admin',
+                callTool('list_stock_reservations', { variantId }, id),
+                { token },
+            );
+            expect(res.body.result.isError).toBeUndefined();
+            return res.body.result.structuredContent.stockReservations as Array<{ id: ID }>;
+        };
+
+        const listed = await listReservations(1);
+        expect(listed).toEqual([
+            {
+                id: expect.anything(),
+                quantity: 2,
+                expiresAt: expiresAt.toISOString(),
+                sellerId: null,
+                orderId: null,
+                orderLineId: null,
+                holder: 'mcp-e2e-hold',
+            },
+        ]);
+
+        const released = await postMcpConfirmed(
+            baseUrl(),
+            'admin',
+            callTool('release_stock_reservation', { id: listed[0].id }, 2),
+            { token },
+        );
+        expect(released.body.result.isError).toBeUndefined();
+        expect(await listReservations(3)).toEqual([]);
     });
 
     it('adjust_stock applies the delta to stock on hand when confirmed', async () => {

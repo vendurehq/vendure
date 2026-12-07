@@ -202,6 +202,7 @@ import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
+import { StockReservationService } from './stock-reservation.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -327,6 +328,7 @@ export class OrderService implements OnApplicationBootstrap {
         private requestContextService: RequestContextService,
         private buyerIdentityService: BuyerIdentityService,
         private listingService: ListingService,
+        private stockReservationService: StockReservationService,
     ) {}
 
     /** @internal */
@@ -1015,6 +1017,8 @@ export class OrderService implements OnApplicationBootstrap {
                     ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, {
                           buyer,
                           sellerId,
+                          // The line's own stock reservation does not make it out of stock
+                          orderId: order.id,
                       })
                     : { reason: 'NOT_LISTED' as const };
                 reasons.set(line, status.reason ?? null);
@@ -1193,7 +1197,12 @@ export class OrderService implements OnApplicationBootstrap {
         await this.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
-        let stockCtx: RequestContext | undefined;
+        const stockCtx = await this.getStockContextForOrderEdit(ctx, order.id);
+        // The saleable stock checks below and the reservations which follow them share one lock
+        await this.stockReservationService.lockStockForOrderEdit(
+            stockCtx,
+            items.map(item => item.productVariantId),
+        );
         addItem: for (const item of items) {
             const { productVariantId, quantity, customFields } = item;
             const sellerId = item.sellerId ?? null;
@@ -1252,14 +1261,13 @@ export class OrderService implements OnApplicationBootstrap {
                 ),
                 'quantity',
             );
-            stockCtx ??= await this.getStockContextForOrderEdit(ctx, order.id);
             const correctedQuantity = await this.orderModifier.constrainQuantityToSaleable(
                 stockCtx,
                 variant,
                 quantity,
                 existingOrderLine?.quantity,
                 existingQuantityInOtherLines,
-                { sellerId },
+                { sellerId, orderId: order.id },
             );
             if (correctedQuantity === 0) {
                 errorResults.push(
@@ -1576,7 +1584,14 @@ export class OrderService implements OnApplicationBootstrap {
         await this.followRequestMarketWhileEmpty(ctx, order);
         const errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> = [];
         const updatedOrderLines: OrderLine[] = [];
-        let stockCtx: RequestContext | undefined;
+        const stockCtx = await this.getStockContextForOrderEdit(ctx, order.id);
+        // The saleable stock checks below and the reservations which follow them share one lock
+        await this.stockReservationService.lockStockForOrderEdit(
+            stockCtx,
+            order.lines
+                .filter(l => lines.some(line => idsAreEqual(line.orderLineId, l.id)))
+                .map(l => l.productVariantId),
+        );
         adjustLine: for (const line of lines) {
             const { orderLineId, quantity, customFields } = line;
             const orderLine = this.getOrderLineOrThrow(order, orderLineId);
@@ -1629,14 +1644,13 @@ export class OrderService implements OnApplicationBootstrap {
                 ),
                 'quantity',
             );
-            stockCtx ??= await this.getStockContextForOrderEdit(ctx, order.id);
             const correctedQuantity = await this.orderModifier.constrainQuantityToSaleable(
                 stockCtx,
                 orderLine.productVariant,
                 quantity,
                 0,
                 existingQuantityInOtherLines,
-                { sellerId: orderLine.sellerId ?? null },
+                { sellerId: orderLine.sellerId ?? null, orderId: order.id },
             );
             if (correctedQuantity === 0) {
                 if (quantity === 0) {
@@ -3874,6 +3888,10 @@ export class OrderService implements OnApplicationBootstrap {
         }
         await this.savePricedOrder(ctx, order, shippingLineIdsPre, activePromotionsPre);
         await this.applyAfterPricing(ctx, order, priced, run);
+        // Each change to the cart restarts the hold of its stock reservations
+        if (input.reason === 'cart') {
+            await this.stockReservationService.updateOrderReservations(ctx, order);
+        }
 
         return assertFound(this.findOneWithPricedLines(ctx, order.id, relations, order));
     }

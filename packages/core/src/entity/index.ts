@@ -88,6 +88,7 @@ export * from './stock-movement/release.entity';
 export * from './stock-movement/sale.entity';
 export * from './stock-movement/stock-adjustment.entity';
 export * from './stock-movement/stock-movement.entity';
+export * from './stock-reservation/stock-reservation.entity';
 export { StoreLink } from './store-link/store-link.entity';
 export { StoreRecordColumns } from './store-record/store-record-columns.decorator';
 export * from './store/store.entity';

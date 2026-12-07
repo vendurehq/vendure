@@ -1,11 +1,11 @@
 ---
 title: 'Built-in Tool Reference'
 metaTitle: 'MCP Built-in Tool Reference | Vendure'
-metaDescription: 'The 81 tools the Vendure MCP plugin ships — 18 shop and 63 admin — grouped by area, with their safety classification, permissions, and how tool exposure and confirmation work.'
+metaDescription: 'The 83 tools the Vendure MCP plugin ships — 18 shop and 65 admin — grouped by area, with their safety classification, permissions, and how tool exposure and confirmation work.'
 order: 9
 ---
 
-The plugin ships 81 built-in tools: 18 on the shop toolset and 63 on the admin toolset. The tables below list
+The plugin ships 83 built-in tools: 18 on the shop toolset and 65 on the admin toolset. The tables below list
 every tool. A tool name that is a link has extra notes in [Tool details](#tool-details).
 
 This page does not cover every input field. The live `tools/list` response for your configuration is the
@@ -148,6 +148,8 @@ from `tools/list` and cannot be called. Tool toggles are the primary lever for s
 |---|---|---|---|
 | [`get_stock_levels`](#get_stock_levels-and-adjust_stock) | readonly | ReadProduct | Get stock levels for a variant |
 | [`adjust_stock`](#get_stock_levels-and-adjust_stock) | **destructive** | UpdateProduct | Adjust stock on hand for a variant |
+| [`list_stock_reservations`](#list_stock_reservations-and-release_stock_reservation) | readonly | ReadProduct | List the active stock reservations of a variant |
+| [`release_stock_reservation`](#list_stock_reservations-and-release_stock_reservation) | **destructive** | UpdateProduct | Release a stock reservation |
 
 ### Channels
 
@@ -424,6 +426,15 @@ Refunds the selected payment.
   and `stockAllocated`.
 - `adjust_stock` refuses a stock location that is not in the administrator's active channel.
 
+### `list_stock_reservations` and `release_stock_reservation`
+
+- A reservation keeps units of a variant for a cart or another hold until it expires. See
+  [Stock reservations](/guides/core-concepts/stock-control/#stock-reservations).
+- `list_stock_reservations` answers with the active reservations, soonest to expire first. Each one carries `id`,
+  `quantity`, `expiresAt`, `sellerId`, and either `orderId` and `orderLineId` or a `holder`.
+- `release_stock_reservation` refuses a reservation whose variant is not in the administrator's active channel. The
+  reservation of an active cart comes back when the cart changes next, if there is stock.
+
 ### `upload_asset`
 
 - Fetches the URL once and does not follow redirects. Give it the final URL of the file.
@@ -493,7 +504,7 @@ tool's schema exactly as a direct call would.
 
 Reach for discovery only when the full list is a problem:
 
-- A host with a low tool cap: 81 tools exceeds some clients' limits.
+- A host with a low tool cap: 83 tools exceeds some clients' limits.
 - A model with no built-in tool search: older Claude and GPT models, Gemini, Grok, GLM, and most open-source
   models.
 
