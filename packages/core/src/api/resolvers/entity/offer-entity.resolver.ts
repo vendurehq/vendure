@@ -1,4 +1,5 @@
-import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { GraphQLResolveInfo } from 'graphql';
 
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -7,6 +8,8 @@ import {
     ApiPurchasableStatus,
     toApiPurchasableStatus,
 } from '../../../service/helpers/utils/not-purchasable-reason';
+import { ProductVariantService } from '../../../service/services/product-variant.service';
+import { PurchasableArgs, PurchasableBuyerArg } from '../../common/purchasable-buyer-arg';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -17,6 +20,8 @@ export class OfferEntityResolver {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
+        private productVariantService: ProductVariantService,
+        private purchasableBuyer: PurchasableBuyerArg,
     ) {}
 
     @ResolveField()
@@ -37,8 +42,21 @@ export class OfferEntityResolver {
     }
 
     @ResolveField()
-    purchasable(@Ctx() ctx: RequestContext, @Parent() offer: OfferResult): ApiPurchasableStatus {
-        return toApiPurchasableStatus(ctx, offer.purchasable);
+    async purchasable(
+        @Ctx() ctx: RequestContext,
+        @Parent() offer: OfferResult,
+        @Args() args: PurchasableArgs,
+        @Info() info: GraphQLResolveInfo,
+    ): Promise<ApiPurchasableStatus> {
+        const buyer = await this.purchasableBuyer.fromArgs(ctx, info, args);
+        const status = buyer
+            ? await this.productVariantService.getPurchasableStatus(ctx, offer.productVariant, {
+                  buyer,
+                  sellerId: offer.sellerId,
+                  fresh: true,
+              })
+            : offer.purchasable;
+        return toApiPurchasableStatus(ctx, status);
     }
 
     @ResolveField()

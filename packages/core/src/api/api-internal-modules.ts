@@ -13,6 +13,7 @@ import { ConfigurableOperationCodec } from './common/configurable-operation-code
 import { CustomFieldRelationResolverService } from './common/custom-field-relation-resolver.service';
 import { IdArgumentDecoder } from './common/id-argument-decoder';
 import { IdCodecService } from './common/id-codec.service';
+import { PurchasableBuyerArg } from './common/purchasable-buyer-arg';
 import { AdministratorResolver } from './resolvers/admin/administrator.resolver';
 import { ApiKeyResolver } from './resolvers/admin/api-key.resolver';
 import { AssetResolver } from './resolvers/admin/asset.resolver';
@@ -21,8 +22,8 @@ import { ChannelResolver } from './resolvers/admin/channel.resolver';
 import { CollectionResolver } from './resolvers/admin/collection.resolver';
 import { CountryResolver } from './resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from './resolvers/admin/customer-group.resolver';
-import { CustomerPoolResolver } from './resolvers/admin/customer-pool.resolver';
 import { CustomerImpersonationResolver } from './resolvers/admin/customer-impersonation.resolver';
+import { CustomerPoolResolver } from './resolvers/admin/customer-pool.resolver';
 import { CustomerResolver } from './resolvers/admin/customer.resolver';
 import { DraftOrderResolver } from './resolvers/admin/draft-order.resolver';
 import { DuplicateEntityResolver } from './resolvers/admin/duplicate-entity.resolver';
@@ -258,12 +259,14 @@ export const adminEntityResolvers = [
     providers: [
         IdCodecService,
         IdArgumentDecoder,
+        PurchasableBuyerArg,
         ConfigurableOperationCodec,
         CustomFieldRelationResolverService,
     ],
     exports: [
         IdCodecService,
         IdArgumentDecoder,
+        PurchasableBuyerArg,
         CacheModule,
         ConfigModule,
         ConfigurableOperationCodec,

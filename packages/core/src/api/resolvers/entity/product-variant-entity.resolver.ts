@@ -1,6 +1,7 @@
-import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { CurrencyCode, StockMovementListOptions } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
+import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
@@ -25,6 +26,7 @@ import { StockLevelService } from '../../../service/services/stock-level.service
 import { StockMovementService } from '../../../service/services/stock-movement.service';
 import { StockReservationService } from '../../../service/services/stock-reservation.service';
 import { ApiType } from '../../common/get-api-type';
+import { PurchasableArgs, PurchasableBuyerArg } from '../../common/purchasable-buyer-arg';
 import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -39,6 +41,7 @@ export type OfferResult = ProductVariantOffer & { productVariant: ProductVariant
 @Resolver('ProductVariant')
 export class ProductVariantEntityResolver {
     constructor(
+        private purchasableBuyer: PurchasableBuyerArg,
         private productVariantService: ProductVariantService,
         private assetService: AssetService,
         private localeStringHydrator: LocaleStringHydrator,
@@ -88,8 +91,15 @@ export class ProductVariantEntityResolver {
     async purchasable(
         @Ctx() ctx: RequestContext,
         @Parent() productVariant: ProductVariant,
+        @Args() args: PurchasableArgs,
+        @Info() info: GraphQLResolveInfo,
     ): Promise<ApiPurchasableStatus> {
-        const status = await this.productVariantService.getPurchasableStatus(ctx, productVariant);
+        const buyer = await this.purchasableBuyer.fromArgs(ctx, info, args);
+        const status = await this.productVariantService.getPurchasableStatus(
+            ctx,
+            productVariant,
+            buyer ? { buyer, fresh: true } : {},
+        );
         return toApiPurchasableStatus(ctx, status);
     }
 

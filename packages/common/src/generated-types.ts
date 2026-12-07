@@ -5181,12 +5181,22 @@ export type Offer = {
   price?: Maybe<Scalars['Money']['output']>;
   /** The catalog price with tax. Null when the offer has no price in the active Market */
   priceWithTax?: Maybe<Scalars['Money']['output']>;
+  /** Whether the offer can be bought. Buyer visibility is checked only with a `buyer`. Since 4.0.0 */
   purchasable: PurchasableStatus;
   seller?: Maybe<Seller>;
   /** The Seller of the offer. Null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   /** The stock level of the offer's stock locations, as the StockDisplayStrategy gives it */
   stockLevel: Scalars['String']['output'];
+};
+
+
+/**
+ * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+ * an approved Listing. Since 4.0.0
+ */
+export type OfferPurchasableArgs = {
+  buyer?: InputMaybe<PurchasableBuyerInput>;
 };
 
 export type Order = Node & {
@@ -6742,7 +6752,8 @@ export type ProductVariant = Node & {
   productId: Scalars['ID']['output'];
   /**
    * Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-   * status of the shop's own offer, as for `price`. Since 4.0.0
+   * status of the shop's own offer, as for `price`. Buyer visibility is checked only with a `buyer`.
+   * Since 4.0.0
    */
   purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
@@ -6778,6 +6789,11 @@ export type ProductVariant = Node & {
   updatedAt: Scalars['DateTime']['output'];
   /** When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings */
   useGlobalOutOfStockThreshold: Scalars['Boolean']['output'];
+};
+
+
+export type ProductVariantPurchasableArgs = {
+  buyer?: InputMaybe<PurchasableBuyerInput>;
 };
 
 
@@ -7074,6 +7090,16 @@ export type ProvinceTranslationInput = {
   id?: InputMaybe<Scalars['ID']['input']>;
   languageCode: LanguageCode;
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** The buyer to check `purchasable` for. Since 4.0.0 */
+export type PurchasableBuyerInput = {
+  /**
+   * The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+   * which must check that the Customer belongs to it
+   */
+  companyId?: InputMaybe<Scalars['ID']['input']>;
+  customerId: Scalars['ID']['input'];
 };
 
 /** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */

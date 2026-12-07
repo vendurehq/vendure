@@ -84,3 +84,27 @@ extend type PurchasableStatus {
     """
     detail: String
 }
+
+extend type ProductVariant {
+    """
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    status of the shop's own offer, as for `price`. Buyer visibility is checked only with a `buyer`.
+    Since 4.0.0
+    """
+    purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
+}
+
+extend type Offer {
+    "Whether the offer can be bought. Buyer visibility is checked only with a `buyer`. Since 4.0.0"
+    purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
+}
+
+"The buyer to check `purchasable` for. Since 4.0.0"
+input PurchasableBuyerInput {
+    customerId: ID!
+    """
+    The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+    which must check that the Customer belongs to it
+    """
+    companyId: ID
+}

@@ -141,6 +141,7 @@ import { Store } from '../../entity/store/store.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
+import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { CouponCodeEvent } from '../../event-bus/events/coupon-code-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
@@ -335,6 +336,11 @@ export class OrderService implements OnApplicationBootstrap {
 
     /** @internal */
     onApplicationBootstrap() {
+        this.eventBus.ofType(BuyerVisibilityChangeEvent).subscribe(event => {
+            void this.checkActiveOrdersOfCustomers(event).catch((e: Error) =>
+                Logger.error(e.message, undefined, e.stack),
+            );
+        });
         // Unassigning a ShippingMethod from a channel leaves a stale ShippingLine on
         // active orders in that channel, which can no longer use the method. The
         // handler blocks so the cleanup shares the removal's transaction and a failure
@@ -354,6 +360,37 @@ export class OrderService implements OnApplicationBootstrap {
                 }
             },
         });
+    }
+
+    /**
+     * Records the reasons of the lines in the active Orders of the Customers whose buyer visibility
+     * changed. Checkout checks again, so an Order missed here is still stopped there.
+     */
+    private async checkActiveOrdersOfCustomers(event: BuyerVisibilityChangeEvent) {
+        const { ctx, customerIds, storeId } = event;
+        if (!customerIds?.length) {
+            return;
+        }
+        const orders = await this.connection.getRepository(ctx, Order).find({
+            where: {
+                customerId: In(customerIds),
+                active: true,
+                ...(storeId != null ? { storeId } : {}),
+            },
+            relations: { lines: true },
+        });
+        for (const order of orders) {
+            try {
+                await this.checkOrderLines(ctx, order);
+            } catch (e: unknown) {
+                const error = e instanceof Error ? e : new Error(String(e));
+                Logger.error(
+                    `Failed to check the lines of Order ${order.code}: ${error.message}`,
+                    undefined,
+                    error.stack,
+                );
+            }
+        }
     }
 
     /**
@@ -1258,6 +1295,18 @@ export class OrderService implements OnApplicationBootstrap {
             const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
             if (gateReason) {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
+                continue;
+            }
+            // The Order's buyer, who in a draft order is not the active User, may not see it. The
+            // keys are resolved again, as an item added to an Order must not rest on cached ones
+            const isVisible = await this.buyerVisibilityService.isVisibleToBuyer(ctx, variant.id, {
+                buyer: this.buyerIdentityService.forCustomer(ctx, order.customerId),
+                fresh: true,
+            });
+            if (!isVisible) {
+                errorResults.push(
+                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_VISIBLE_TO_BUYER' }),
+                );
                 continue;
             }
             // The other lines of the same offer draw on the same stock
