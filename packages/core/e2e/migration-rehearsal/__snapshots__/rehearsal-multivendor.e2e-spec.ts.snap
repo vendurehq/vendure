@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migration rehearsal: the multivendor fixture behaves the same after migrateChannelsFromV3() > 'multivendor' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:operator / alices-wares: "forbidden" -> 3 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:operator / bobs-parts: "forbidden" -> 1 order(s)",
+  "Seller products have no price in the marketplace Store (until Seller detection): buyerPays default ann@example.com / lines / mug: "500/600" -> "VARIANT_NOT_PURCHASABLE_ERROR"",
+  "Seller products have no price in the marketplace Store (until Seller detection): buyerPays default ann@example.com / lines / poster: "2000/2400" -> "VARIANT_NOT_PURCHASABLE_ERROR"",
+  "Seller products have no price in the marketplace Store (until Seller detection): buyerPays default ann@example.com / subTotal: "2500/3000" -> """,
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / mug / MUG / price: 500 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / mug / MUG / priceWithTax: 600 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / mug / MUG / purchasable / isPurchasable: true -> false",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / mug / MUG / purchasable / reason: null -> "UNAVAILABLE"",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / poster / POSTER / price: 2000 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / poster / POSTER / priceWithTax: 2400 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / poster / POSTER / purchasable / isPurchasable: true -> false",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / poster / POSTER / purchasable / reason: null -> "UNAVAILABLE"",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT / price: 1000 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT / priceWithTax: 1200 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT / purchasable / isPurchasable: true -> false",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT / purchasable / reason: null -> "UNAVAILABLE"",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT-L / price: 1200 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT-L / priceWithTax: 1440 -> null",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT-L / purchasable / isPurchasable: true -> false",
+  "Seller products have no price in the marketplace Store (until Seller detection): storefronts default / products / tshirt / TSHIRT-L / purchasable / reason: null -> "UNAVAILABLE"",
+]
+`;
