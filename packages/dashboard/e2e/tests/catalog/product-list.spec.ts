@@ -6,6 +6,8 @@ import {
     selectAssignChannel,
     typePriceFactor,
 } from '../../utils/price-factor-fixture.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 async function openBulkAssignDialog(
@@ -691,5 +693,77 @@ test.describe('per-channel enabled in the product list', () => {
             channelCode,
         );
         expect(product.enabledInChannel).toBe(false);
+    });
+});
+
+// v4 Channel redesign: the Owner column and filter, shown where the server lists every owner's rows
+test.describe('owners in the product list', () => {
+    test("shows each product's owner in the global scope and filters by owner", async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-owner-list-${stamp}`;
+        const productName = `E2E Store Product ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            await fixtures.createProduct(productName, { channelToken: storeCode });
+            // A separate administrator, so the scope picked here is not saved for the superadmin
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-owner-list-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toBeVisible();
+                await saveScreenshot(page, 'b2a-product-list-all-stores');
+
+                await lp.openAddFilterMenu();
+                await page.getByRole('menuitem', { name: 'Owner', exact: true }).click();
+                const filteredRequest = page.waitForRequest(req => {
+                    const body = (req.postData() ?? '').replace(/\s/g, '');
+                    return (
+                        req.url().includes('/admin-api') &&
+                        body.includes(`"ownerStoreId":{"eq":"${storeId}"}`)
+                    );
+                });
+                await page.getByRole('option', { name: storeCode }).click();
+                await filteredRequest;
+                await page.keyboard.press('Escape');
+                await expect(lp.getRows()).toHaveCount(1);
+                await expect(lp.getRows().first()).toContainText(productName);
+                await expect(lp.getRows().first()).toContainText(storeCode);
+                await saveScreenshot(page, 'b2a-owner-filter');
+
+                // Switching to another Store while Owner filter is active in the URL strips the stale filter
+                const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
+                const otherProductName = `E2E Other Store Product ${stamp}`;
+                await fixtures.createProduct(otherProductName, {
+                    channelToken: `e2e-owner-other-${stamp}`,
+                });
+                await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+                await expect(lp.getRows().filter({ hasText: otherProductName })).toHaveCount(1);
+
+                // In the Store's own scope every row is the Store's or global, so there is no column
+                await setDashboardScope(page, { kind: 'STORE', storeId });
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await expect(lp.getRows().filter({ hasText: productName })).toHaveCount(1);
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });

@@ -4,6 +4,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const shippingMethodItemFragment = graphql(`
     fragment ShippingMethodItem on ShippingMethod {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         name
         code
         description

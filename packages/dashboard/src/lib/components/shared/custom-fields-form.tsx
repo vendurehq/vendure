@@ -10,15 +10,15 @@ import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
+import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ResultOf } from 'gql.tada';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Control, Controller, ControllerFieldState, useFormContext } from 'react-hook-form';
-import { applyControlProps } from './apply-control-props.js';
 import { FormControlAdapter } from '../../framework/form-engine/form-control-adapter.js';
+import { applyControlProps } from './apply-control-props.js';
 import { TranslatableFormField } from './translatable-form-field.js';
 
 type CustomFieldConfig = Omit<ResultOf<typeof customFieldConfigFragment>, '__typename'>;
@@ -33,6 +33,11 @@ interface CustomFieldsFormProps {
     control: AnyFormControl;
     formPathPrefix?: string;
     disabled?: boolean;
+    /**
+     * When true, the base data of the entity can't be edited in the active scope: only the
+     * Store-scoped custom fields stay editable.
+     */
+    baseDataReadOnly?: boolean;
 }
 
 export function CustomFieldsForm({
@@ -40,6 +45,7 @@ export function CustomFieldsForm({
     control: formControl,
     formPathPrefix,
     disabled,
+    baseDataReadOnly,
 }: Readonly<CustomFieldsFormProps>) {
     // Custom field paths come from the server config at runtime, so they cannot be
     // checked against the form's field types.
@@ -63,6 +69,9 @@ export function CustomFieldsForm({
     // For a readonly relation: the path of its related entity object(s), `customFields.<name>`
     const getReadonlyRelationValuePath = (fieldDef: CustomFieldConfig) =>
         fieldDef.type === 'relation' && fieldDef.readonly ? getCustomFieldPath(fieldDef.name) : undefined;
+
+    const isDisabled = (fieldDef: CustomFieldConfig) =>
+        disabled || (baseDataReadOnly === true && fieldDef.scope !== 'store');
 
     // Group custom fields by tabs
     const groupedFields = useMemo(() => {
@@ -106,7 +115,7 @@ export function CustomFieldsForm({
                         control={control}
                         fieldName={getFieldName(fieldDef)}
                         readonlyRelationValuePath={getReadonlyRelationValuePath(fieldDef)}
-                        disabled={disabled}
+                        disabled={isDisabled(fieldDef)}
                     />
                 ))}
             </div>
@@ -133,7 +142,7 @@ export function CustomFieldsForm({
                                 control={control}
                                 fieldName={getFieldName(fieldDef)}
                                 readonlyRelationValuePath={getReadonlyRelationValuePath(fieldDef)}
-                                disabled={disabled}
+                                disabled={isDisabled(fieldDef)}
                             />
                         ))}
                     </div>
@@ -244,7 +253,8 @@ function CustomFieldItem({
     };
     const hasCustomFormComponent = fieldDef.ui?.component;
     const isLocaleField = fieldDef.type === 'localeString' || fieldDef.type === 'localeText';
-    const customInputComponentId = typeof fieldDef.ui?.component === 'string' ? fieldDef.ui.component : undefined;
+    const customInputComponentId =
+        typeof fieldDef.ui?.component === 'string' ? fieldDef.ui.component : undefined;
     const inputComponent = getInputComponent(customInputComponentId);
     const shouldBeFullWidth =
         fieldDef.ui?.fullWidth === true || inputComponent?.metadata?.isFullWidth === true;
@@ -264,7 +274,12 @@ function CustomFieldItem({
     const localeFallbackPlaceholder = useMemo(
         () =>
             isLocaleField
-                ? getLocaleFallbackPlaceholder(translations, defaultLanguageCode, contentLanguage, `customFields.${fieldDef.name}`)
+                ? getLocaleFallbackPlaceholder(
+                      translations,
+                      defaultLanguageCode,
+                      contentLanguage,
+                      `customFields.${fieldDef.name}`,
+                  )
                 : undefined,
         [isLocaleField, translations, defaultLanguageCode, contentLanguage, fieldDef.name],
     );
@@ -281,11 +296,7 @@ function CustomFieldItem({
                         const inputElement = hasCustomFormComponent ? (
                             <CustomFormComponent fieldDef={fieldDef} {...field} />
                         ) : (
-                            <FormControlAdapter
-                                fieldDef={fieldDef}
-                                field={field}
-                                valueMode="native"
-                            />
+                            <FormControlAdapter fieldDef={fieldDef} field={field} valueMode="native" />
                         );
                         return (
                             <CustomFieldFormItem
@@ -295,7 +306,9 @@ function CustomFieldItem({
                                 fieldState={fieldState}
                             >
                                 {localeFallbackPlaceholder
-                                    ? applyControlProps(inputElement, { placeholder: localeFallbackPlaceholder })
+                                    ? applyControlProps(inputElement, {
+                                          placeholder: localeFallbackPlaceholder,
+                                      })
                                     : inputElement}
                             </CustomFieldFormItem>
                         );
@@ -353,7 +366,7 @@ function CustomFieldItem({
                             >
                                 <CustomFieldListInput
                                     {...field}
-                                    disabled={isReadonly}
+                                    disabled={isReadonly || disabled}
                                     renderInput={(index, inputField) => (
                                         <StructFormInput {...inputField} fieldDef={fieldDef} />
                                     )}
@@ -441,8 +454,7 @@ function CustomFieldFormItem({
     const { activeChannel, channels } = useChannel();
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
     // the value of the active channel's Store. Only worth saying when there is more than one channel.
-    const showStoreScopedHint =
-        'scope' in fieldDef && fieldDef.scope === 'store' && channels.length > 1;
+    const showStoreScopedHint = 'scope' in fieldDef && fieldDef.scope === 'store' && channels.length > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>

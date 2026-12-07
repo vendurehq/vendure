@@ -19,9 +19,18 @@ export const productVariantListDocument = graphql(
                     currencyCode
                     price
                     priceWithTax
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
                     product {
                         id
                         name
+                        owner {
+                            kind
+                            storeId
+                            sellerId
+                        }
                     }
                     stockLevels {
                         id
@@ -54,6 +63,11 @@ export const productVariantDetailDocument = graphql(
                 product {
                     id
                     name
+                    owner {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     optionGroups {
                         id
                         code
@@ -118,6 +132,10 @@ export const productVariantDetailDocument = graphql(
                 priceWithTax
                 prices {
                     ...ProductVariantPrice
+                }
+                purchasable {
+                    isPurchasable
+                    reason
                 }
                 trackInventory
                 tracksInventory

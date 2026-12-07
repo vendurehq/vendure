@@ -4,11 +4,13 @@ import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { useLingui } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 import {
@@ -26,6 +28,11 @@ interface ProductVariantsTableProps {
     actions?: ReactNode;
 }
 
+// Hoisted to module scope so re-renders (e.g. "Load more" in the dropdown) do not unmount the cell
+const PickAStoreForPriceCell = () => <PickAStorePrompt />;
+const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
+const disabledColumn = { meta: { disabled: true } };
+
 export function ProductVariantsTable({
     productId,
     registerRefresher,
@@ -36,6 +43,9 @@ export function ProductVariantsTable({
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
+    const { scope, store } = useScope();
+    // Prices and stock exist per Store (global or Seller without a Store has none)
+    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -55,9 +65,9 @@ export function ProductVariantsTable({
                 featuredAsset: true,
                 name: true,
                 enabled: true,
-                price: true,
-                priceWithTax: true,
-                stockLevels: true,
+                ...(hasNoStore
+                    ? { pricePrompt: true, stockPrompt: true }
+                    : { price: true, priceWithTax: true, stockLevels: true }),
             }}
             bulkActions={[
                 [
@@ -90,29 +100,55 @@ export function ProductVariantsTable({
                         />
                     ),
                 },
-                currencyCode: {
-                    cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
-                },
-                price: {
-                    meta: {
-                        dependencies: ['currencyCode'],
-                    },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.price} currency={original.currencyCode} />
-                    ),
-                },
-                priceWithTax: {
-                    meta: {
-                        dependencies: ['currencyCode'],
-                    },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.priceWithTax} currency={original.currencyCode} />
-                    ),
-                },
-                stockLevels: {
-                    cell: ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
-                },
+                currencyCode: hasNoStore
+                    ? disabledColumn
+                    : {
+                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
+                      },
+                price: hasNoStore
+                    ? disabledColumn
+                    : {
+                          meta: {
+                              dependencies: ['currencyCode'],
+                          },
+                          cell: ({ row: { original } }) => (
+                              <Money value={original.price} currency={original.currencyCode} />
+                          ),
+                      },
+                priceWithTax: hasNoStore
+                    ? disabledColumn
+                    : {
+                          meta: {
+                              dependencies: ['currencyCode'],
+                          },
+                          cell: ({ row: { original } }) => (
+                              <Money value={original.priceWithTax} currency={original.currencyCode} />
+                          ),
+                      },
+                stockLevels: hasNoStore
+                    ? disabledColumn
+                    : {
+                          cell: ({ row: { original } }) => (
+                              <StockLevelLabel stockLevels={original.stockLevels} />
+                          ),
+                      },
             }}
+            additionalColumns={
+                hasNoStore
+                    ? {
+                          pricePrompt: {
+                              header: t`Price`,
+                              enableSorting: false,
+                              cell: PickAStoreForPriceCell,
+                          },
+                          stockPrompt: {
+                              header: t`Stock levels`,
+                              enableSorting: false,
+                              cell: PickAStoreForStockCell,
+                          },
+                      }
+                    : undefined
+            }
             page={page}
             itemsPerPage={pageSize}
             sorting={sorting}

@@ -16,6 +16,11 @@ export const productListDocument = graphql(`
                 slug
                 enabled
                 enabledInChannel
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 description
             }
             totalItems
@@ -27,6 +32,11 @@ export const productDetailFragment = graphql(
     `
         fragment ProductDetail on Product {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             enabled

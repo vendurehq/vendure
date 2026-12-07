@@ -9,6 +9,7 @@ import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wra
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannelAvailabilityList } from '@/vdb/hooks/use-channel-availability-list.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/_authenticated/_products/products')({
 });
 
 function ProductListPage() {
+    const owner = useOwnerColumn();
     const { t } = useLingui();
     const channelAvailability = useChannelAvailabilityList();
     const reindexMutation = useMutation({
@@ -66,6 +68,7 @@ function ProductListPage() {
                 },
             ]}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
@@ -88,6 +91,7 @@ function ProductListPage() {
                     : {};
             }}
             additionalColumns={{
+                ...owner.additionalColumns,
                 facetValueId: {
                     header: '',
                     cell: () => null,
@@ -97,8 +101,11 @@ function ProductListPage() {
                 },
                 [channelAvailability.filterId]: channelAvailability.filterColumn,
             }}
-            transformVariables={channelAvailability.transformVariables}
+            transformVariables={variables =>
+                owner.transformVariables(channelAvailability.transformVariables(variables))
+            }
             facetedFilters={{
+                ...owner.facetedFilters,
                 [channelAvailability.filterId]: channelAvailability.facetedFilter,
                 facetValueId: {
                     title: t`Facet values`,
@@ -107,6 +114,7 @@ function ProductListPage() {
             }}
             defaultSort={[{ id: 'updatedAt', desc: true }]}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 name: true,
                 featuredAsset: true,
                 slug: true,
