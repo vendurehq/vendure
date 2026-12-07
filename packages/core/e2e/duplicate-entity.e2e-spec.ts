@@ -17,6 +17,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -27,12 +28,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment, promotionFragment, roleFragment } from './graphql/fragments-admin';
+import { promotionFragment, roleFragment } from './graphql/fragments-admin';
 import { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -122,10 +122,6 @@ describe('Duplicating entities', () => {
     const duplicateEntityGuard: ErrorResultGuard<
         Exclude<ResultOf<typeof duplicateEntityDocument>['duplicateEntity'], { errorCode: unknown }>
     > = createErrorResultGuard(result => !!result.newEntityId);
-
-    const createChannelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        result => !!result.id,
-    );
 
     let testRole: FragmentOf<typeof roleFragment>;
     let testAdmin: ResultOf<typeof createAdministratorDocument>['createAdministrator'];
@@ -500,22 +496,19 @@ describe('Duplicating entities', () => {
             });
 
             it('variant prices are duplicated on a channel specific basis', async () => {
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'second-channel',
-                        token: 'second-channel',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const { storeId } = await createStore(adminClient, {
+                    code: 'second-channel',
+                    token: 'second-channel',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
-                createChannelGuard.assertSuccess(createChannel);
 
                 await adminClient.query(assignProductToChannelDocument, {
                     input: {
-                        channelId: createChannel.id,
+                        channelId: storeId,
                         productIds: ['T_1'],
                     },
                 });

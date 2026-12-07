@@ -21,7 +21,9 @@ import {
     variantNameCollectionFilter,
 } from '@vendure/core';
 import {
+    CreatedStore,
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -35,12 +37,11 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { pick } from '../../common/lib/pick';
 
-import { channelFragment, collectionFragment, facetValueFragment } from './graphql/fragments-admin';
+import { collectionFragment, facetValueFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -72,11 +73,7 @@ describe('Collection resolver', () => {
     let computersBreadcrumbsCollection: FragmentOf<typeof collectionFragment>;
     let pearBreadcrumbsCollection: FragmentOf<typeof collectionFragment>;
     const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-    let secondChannel: FragmentOf<typeof channelFragment>;
-
-    const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        input => !!input && !('errorCode' in input),
-    );
+    let secondChannel: CreatedStore;
 
     // Guard for collection query results
     type CollectionResult =
@@ -110,19 +107,15 @@ describe('Collection resolver', () => {
             (values, facet) => [...values, ...facet.values],
             [] as Array<FragmentOf<typeof facetValueFragment>>,
         );
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        secondChannel = await createStore(adminClient, {
+            code: 'second-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelGuard.assertSuccess(createChannel);
-        secondChannel = createChannel;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -2090,7 +2083,7 @@ describe('Collection resolver', () => {
                 assignCollectionsToChannelDocument,
                 {
                     input: {
-                        channelId: secondChannel.id,
+                        channelId: secondChannel.storeId,
                         collectionIds: [testCollection.id],
                     },
                 },
@@ -2110,7 +2103,7 @@ describe('Collection resolver', () => {
                 removeCollectionsFromChannelDocument,
                 {
                     input: {
-                        channelId: secondChannel.id,
+                        channelId: secondChannel.storeId,
                         collectionIds: [testCollection.id],
                     },
                 },
@@ -2342,16 +2335,14 @@ describe('Collection resolver', () => {
                 ['coll-cross-a', CHANNEL_A_TOKEN],
                 ['coll-cross-b', CHANNEL_B_TOKEN],
             ]) {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code,
-                        token,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
@@ -2497,7 +2488,7 @@ describe('Collection resolver', () => {
             expect(inOneChannel.rows).toBeGreaterThan(0);
 
             await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { collectionIds: scalingCollectionIds, channelId: secondChannel.id },
+                input: { collectionIds: scalingCollectionIds, channelId: secondChannel.storeId },
             });
             await awaitRunningJobs(adminClient);
 
@@ -2719,7 +2710,7 @@ describe('Collection resolver', () => {
             const collectionRepo = rawConnection.getRepository(Collection);
             const [realRoot] = await collectionRepo.find({ where: { isRoot: true } });
             const defaultChannelId = 1;
-            const secondChannelId = Number(secondChannel.id.replace('T_', ''));
+            const secondChannelId = Number(secondChannel.storeId.replace('T_', ''));
 
             // A stray root left behind by the bug, later also assigned to the default Channel
             const strayTranslation = await rawConnection.getRepository(CollectionTranslation).save(
@@ -2802,25 +2793,22 @@ describe('Collection resolver', () => {
             },
         ];
 
-        async function createStore(token: string, globalCatalog: StoreGlobalCatalog) {
+        async function createStoreWithCatalog(token: string, globalCatalog: StoreGlobalCatalog) {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: token,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: token,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
             await adminClient.query(setGlobalCatalogDocument, {
-                id: createChannel.id,
+                id: storeId,
                 globalCatalog,
             });
-            return createChannel.id;
+            return storeId;
         }
 
         /** The apply-collection-filters jobs which settled since the last call. */
@@ -2849,8 +2837,8 @@ describe('Collection resolver', () => {
         }
 
         beforeAll(async () => {
-            storeAId = await createStore(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
-            await createStore(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
+            storeAId = await createStoreWithCatalog(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
+            await createStoreWithCatalog(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
             // Store A sells Product T_3 and its variants. Store B sells every global Product.
             const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId: storeAId, productIds: ['T_3'] },
@@ -2925,7 +2913,7 @@ describe('Collection resolver', () => {
         it('does not run the filters again when the Collection is assigned to another Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: secondChannel.id, collectionIds: [globalCollectionId] },
+                input: { channelId: secondChannel.storeId, collectionIds: [globalCollectionId] },
             });
 
             expect(await newFilterJobs()).toEqual([]);
