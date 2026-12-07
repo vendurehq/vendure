@@ -167,7 +167,11 @@ function SalesChannelDetailPage() {
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <StockLocationMultiSelector value={field.value} onChange={field.onChange} />
+                                <StockLocationMultiSelector
+                                    storeId={storeId}
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                />
                             )}
                         />
                     </DetailFormGrid>
