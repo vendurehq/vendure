@@ -1,6 +1,7 @@
 import { useAllBulkActions } from '@/vdb/components/data-table/use-all-bulk-actions.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { DisplayComponent } from '@/vdb/framework/component-registry/display-component.js';
+import { getAdditionalColumns } from '@/vdb/framework/data-table/data-table-extensions.js';
 import {
     FieldInfo,
     getOperationVariablesFields,
@@ -185,7 +186,11 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
 
         let finalColumns = queryBasedColumns.filter(column => column !== null);
 
-        for (const [id, column] of Object.entries(additionalColumns ?? {})) {
+        const registeredColumns =
+            pageId && pageBlock?.blockId ? getAdditionalColumns(pageId, pageBlock.blockId) : {};
+        const allAdditionalColumns = { ...(additionalColumns ?? {}), ...registeredColumns };
+
+        for (const [id, column] of Object.entries(allAdditionalColumns)) {
             if (!id) {
                 throw new Error('Column id is required');
             }

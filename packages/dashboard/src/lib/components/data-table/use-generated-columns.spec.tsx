@@ -302,6 +302,62 @@ describe('useGeneratedColumns additionalColumns', () => {
 
         expect(renderCell(column, skuLabelContext)).toBe('<span>late-registered</span>');
     });
+
+    // #5768 — additional columns can render computed values that are nested on a relation
+    it('renders a value computed from nested relation data through an additional column cell', () => {
+        const pageId = 'test-page-additional-column-nested-cell';
+        const column = generateColumn(pageId, 'variantSku', {
+            variantSku: { cell: ({ row }: { row: any }) => row.original.productVariant?.sku },
+        } as any);
+        const context = {
+            ...cellContext,
+            row: { original: { productVariant: { sku: 'SKU-1' } } },
+        } as unknown as CellContext<any, any>;
+        expect(renderCell(column, context)).toBe('SKU-1');
+    });
+
+    // #5768 - extensions can customize built-in additional columns.
+    it('lets an extension override a built-in additional column', () => {
+        const pageId = 'test-additional-precedence';
+        defineDashboardExtension({
+            dataTables: [
+                {
+                    pageId,
+                    blockId: BLOCK_ID,
+                    additionalColumns: { inventoryStatus: { cell: () => <span>extension</span> } },
+                },
+            ],
+        });
+        executeDashboardExtensionCallbacks();
+        expect(
+            renderColumnCell(pageId, 'inventoryStatus', {
+                inventoryStatus: { cell: () => <span>built-in</span> },
+            } as any),
+        ).toBe('<span>extension</span>');
+    });
+
+    it('applies an additional column registered via the extension API', () => {
+        const pageId = 'test-page-additional-column-via-extension-api';
+
+        defineDashboardExtension({
+            dataTables: [
+                {
+                    pageId,
+                    blockId: BLOCK_ID,
+                    additionalColumns: {
+                        inventoryStatus: {
+                            cell: () => <span>via-extension-api-additional-column</span>,
+                        },
+                    },
+                },
+            ],
+        });
+        executeDashboardExtensionCallbacks();
+
+        expect(renderColumnCell(pageId, 'inventoryStatus')).toBe(
+            '<span>via-extension-api-additional-column</span>',
+        );
+    });
 });
 
 /**

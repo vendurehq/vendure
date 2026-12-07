@@ -1,3 +1,4 @@
+import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { DataDisplayComponent } from '@/vdb/framework/component-registry/component-registry.js';
 import { Table } from '@tanstack/react-table';
 import { CellContext, ColumnOrderState, VisibilityState } from '@tanstack/table-core';
@@ -223,6 +224,35 @@ export interface DashboardDataTableExtensionDefinition {
      * Custom display components for specific columns in the data table.
      */
     displayComponents?: DashboardDataTableDisplayComponent[];
+    /**
+     * @description
+     * Allows you to add additional columns to the data table that are not backed by a field
+     * of the queried entity. Use this to render computed columns built from nested relation
+     * data, such as the SKU of a product variant on an order line.
+     *
+     * @example
+     * ```ts
+     * defineDashboardExtension({
+     *     dataTables: [
+     *         {
+     *             pageId: 'order-detail',
+     *             blockId: 'order-table',
+     *             additionalColumns: {
+     *                 sku: {
+     *                     header: 'SKU',
+     *                     cell: ({ row }) => row.original.productVariant?.sku,
+     *                 },
+     *             },
+     *         },
+     *     ],
+     * });
+     * ```
+     *
+     * @docsCategory extensions-api
+     * @docsPage DataTables
+     * @since 3.9.0
+     */
+    additionalColumns?: Record<string, ColumnDefWithMetaDependencies<any>>;
     /**
      * @description
      * Initial column visibility and order for this data table. These are
