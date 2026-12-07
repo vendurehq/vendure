@@ -1,6 +1,13 @@
+import { createRequire } from 'node:module';
 import path from 'path';
 import swc from 'unplugin-swc';
 import { defineConfig } from 'vitest/config';
+
+const require = createRequire(import.meta.url);
+const { leaseE2eSlot } = require('./e2e-slot.js') as typeof import('./e2e-slot.js');
+
+/** The run leases its e2e slot before Vitest starts any worker (see vitest.config.mts). */
+await leaseE2eSlot();
 
 export default defineConfig({
     test: {
