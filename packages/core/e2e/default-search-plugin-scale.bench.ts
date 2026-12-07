@@ -1,5 +1,10 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { DefaultJobQueuePlugin, DefaultSearchPlugin, mergeConfig } from '@vendure/core';
+import {
+    DefaultJobQueuePlugin,
+    DefaultSearchPlugin,
+    mergeConfig,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -7,7 +12,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '../../../e2e-common/test-config';
 
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
@@ -117,10 +122,22 @@ async function median(run: () => Promise<unknown>): Promise<number> {
     return samples[Math.floor(samples.length / 2)];
 }
 
+/**
+ * Deletes the pending index jobs of the setup, one per Product and Store, which take longer to run
+ * on sqljs than one reindex.
+ */
+async function dropIndexJobs() {
+    const connection = server.app.get(TransactionalConnection).rawConnection;
+    const e = (name: string) => connection.driver.escape(name);
+    await connection.query(
+        `DELETE FROM ${e(connection.getMetadata('JobRecord').tableName)} WHERE ${e('queueName')} = 'update-search-index' AND ${e('state')} = 'PENDING'`,
+    );
+    await awaitRunningJobs(adminClient, JOBS_TIMEOUT_MS);
+}
+
 const { server, adminClient, shopClient } = createTestEnvironment(
     mergeConfig(testConfig(), {
-        // The updates of the setup are buffered and never flushed: one reindex then builds the index
-        plugins: [DefaultSearchPlugin.init({ bufferUpdates: true }), DefaultJobQueuePlugin],
+        plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
     }),
 );
 
@@ -143,7 +160,7 @@ beforeAll(async () => {
         customerCount: 1,
     });
     await adminClient.asSuperAdmin();
-    await awaitRunningJobs(adminClient, JOBS_TIMEOUT_MS);
+    await dropIndexJobs();
 
     const { products } = await adminClient.query(productIdsDocument, { options: { take: PRODUCTS } });
     const productIds = products.items.map(p => p.id);
@@ -162,14 +179,14 @@ beforeAll(async () => {
         });
     }
     adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    await awaitRunningJobs(adminClient, JOBS_TIMEOUT_MS);
+    await dropIndexJobs();
     await adminClient.query(reindexDocument);
     await awaitRunningJobs(adminClient, JOBS_TIMEOUT_MS);
 }, 3 * JOBS_TIMEOUT_MS);
 
 afterAll(async () => {
-    // eslint-disable-next-line no-console
-    console.table(results);
+    const out = process.env.SEARCH_BENCH_OUT ?? path.join(os.tmpdir(), 'search-scale-bench.json');
+    fs.writeFileSync(out, JSON.stringify(results, null, 2));
     await server.destroy();
 });
 

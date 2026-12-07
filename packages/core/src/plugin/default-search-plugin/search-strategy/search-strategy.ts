@@ -65,7 +65,8 @@ export interface SearchStrategyResult {
  * price in the Market. A variant without a price there is returned last, with a `null` price. In a
  * Seller context, the results are the Seller's own Products, in a Store context without a Market,
  * the variants which the Store has, and in a global context without a Market, every Product. These
- * have no price.
+ * have no price. The index knows which variants a Store has from their price rows, one per Market,
+ * so a Store without a Market finds nothing, not even its Products without variants.
  *
  * :::info
  *
