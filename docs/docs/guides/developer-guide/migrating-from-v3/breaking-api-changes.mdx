@@ -9,14 +9,23 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 ## Codemods
 
-| Codemod                                       | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod)                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `npx vendure codemod channels [path]`         | `ctx.channel` and `ctx.channelId` reads, the permission checks that took a Channel id, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again. Each rewritten entity is flagged with the helper that migrates its data, see [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
+| Codemod | Change |
+| --- | --- |
+| `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
+| `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
-**Done when:** each codemod has run, and `rg "TODO\(vendure-v4\)"` lists only comments you still have to work through.
+`npx vendure codemod channels` adds a comment to:
+
+- each `ctx.channel` or `ctx.channelId` read whose target it can't tell, such as `ctx.channel.code`, `ctx.channel.token`, `ctx.channel.customFields`, `ctx.channel.availableCurrencyCodes`, the whole Channel passed to a function, and a comparison with `DEFAULT_CHANNEL_CODE`. The comment says why, and names the likely replacement: see [Replacing `ctx.channel`](/developer-guide/migrating-from-v3/channels#replacing-ctxchannel);
+- each `ChannelAware` entity without a shape in `vendure-v4-entities.json`, and each rewritten entity, with the helper that migrates its data;
+- the Channel events (`ChannelEvent`, `ProductChannelEvent`, `ProductVariantChannelEvent`, `ChangeChannelEvent`, `AssetChannelEvent`, `ChannelStockSettingsEvent` and `ChannelTaxCountryEvent`), and the `channel` and `userAndChannel` scopes of the settings store;
+- a permission target that may be a Seller's id rather than a Store's, `CurrentUser.channels` in code and in GraphQL documents, `SplitOrderContents.channelId`, `OrderSellerStrategy.setOrderLineSellerChannel()`, the `roles` of `ExternalAuthenticationService.createAdministratorAndUser()`, and each class that implements `SessionCacheStrategy`.
+
+A comment written by an earlier version, with a `// TODO(v4-channels):` prefix, counts as already there. Search for both prefixes.
+
+**Done when:** each codemod has run, and `rg "TODO\((vendure-v4|v4-channels)"` lists only comments you still have to work through.
 
 ## Finding code to update
 
