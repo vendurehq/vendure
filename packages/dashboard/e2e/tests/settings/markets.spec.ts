@@ -61,6 +61,8 @@ test.describe('Market settings', () => {
 
     test('should add a second market to a store from the store page', async ({ browser }) => {
         await withOwnSession(browser, async page => {
+            // "Add market" shows where it creates in this Store: in All Stores or the Store's own scope
+            await startInAllStores(page);
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });

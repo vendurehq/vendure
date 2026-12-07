@@ -2,7 +2,8 @@ import { RelationSelector } from '@/vdb/components/data-input/relation-selector.
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { DocumentNode } from 'graphql';
-import { ReactNode } from 'react';
+import { ReactNode, useMemo } from 'react';
+import { uiConfig } from 'virtual:vendure-ui-config';
 
 const countryOptionsDocument = graphql(`
     query CountryOptions($options: CountryListOptions) {
@@ -41,8 +42,14 @@ function NamedEntityMultiSelector({
     value,
     onChange,
     disabled,
+    headers,
 }: Readonly<
-    IdMultiSelectorProps & { listQuery: DocumentNode; placeholder: string; selectorLabel: ReactNode }
+    IdMultiSelectorProps & {
+        listQuery: DocumentNode;
+        placeholder: string;
+        selectorLabel: ReactNode;
+        headers?: Record<string, string>;
+    }
 >) {
     return (
         <RelationSelector<{ id: string; name: string }>
@@ -53,6 +60,7 @@ function NamedEntityMultiSelector({
                 multiple: true,
                 placeholder,
                 buildSearchFilter: term => ({ name: { contains: term } }),
+                headers,
             }}
             selectorLabel={selectorLabel}
             value={value ?? []}
@@ -79,15 +87,24 @@ export function CountryMultiSelector(props: Readonly<IdMultiSelectorProps>) {
 
 /**
  * Picks stock locations by id, for example the stock locations of a Market or a SalesChannel.
+ * With a `storeId`, it lists that Store's stock locations, whatever the active scope.
  */
-export function StockLocationMultiSelector(props: Readonly<IdMultiSelectorProps>) {
+export function StockLocationMultiSelector({
+    storeId,
+    ...props
+}: Readonly<IdMultiSelectorProps & { storeId?: string }>) {
     const { t } = useLingui();
+    const headers = useMemo(
+        () => (storeId ? { [uiConfig.api.storeHeaderKey]: storeId } : undefined),
+        [storeId],
+    );
     return (
         <NamedEntityMultiSelector
             {...props}
             listQuery={stockLocationOptionsDocument}
             placeholder={t`Search stock locations...`}
             selectorLabel={<Trans>Select stock locations</Trans>}
+            headers={headers}
         />
     );
 }
