@@ -1,0 +1,451 @@
+import { Type } from '@vendure/common/lib/shared-types';
+import { EntityMetadata, QueryRunner } from 'typeorm';
+
+import { Logger } from '../config/logger/vendure-logger';
+
+import { escTable, MigrationSql } from './migration-sql';
+import {
+    chunks,
+    defaultChannelJoinTableName,
+    findDefaultStore,
+    readChannelJoinTable,
+} from './plugin-entity-channels';
+
+type RawId = string | number;
+
+/** The number of conflicting rows named in the warning. The result lists all of them. */
+const LOGGED_CONFLICTS = 20;
+
+/**
+ * @description
+ * Options for {@link migrateStoreAwareEntity}, {@link migrateStoreRecordEntity} and
+ * {@link migrateOwnedEntity}.
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export interface PluginEntityMigrationOptions {
+    /**
+     * @description
+     * The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
+     * relation. Besides `channelId` it has one column, with the id of the entity. Pass it when the
+     * relation had `@JoinTable({ name })`. When the table does not exist, the helper logs a warning
+     * and does nothing, as on a re-run after the v3 tables were dropped.
+     *
+     * @default the name the naming strategy of the connection gives the join table of a channels relation, such as brand_channels_channel
+     */
+    channelJoinTable?: string;
+}
+
+/**
+ * @description
+ * Why a row was left as it was by a plugin entity migration:
+ *
+ * - `severalChannels`: a Store record in more than one Channel other than the default Channel.
+ * - `noChannel`: a Store record in no Channel at all.
+ * - `channelWithoutStore`: a row in a Channel which has no Store. Call `migrateChannelsToStores()`
+ *   first.
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export type PluginEntityConflictReason = 'severalChannels' | 'noChannel' | 'channelWithoutStore';
+
+/**
+ * @description
+ * A row which a plugin entity migration left as it was. Decide what to do with it yourself.
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export interface PluginEntityConflict {
+    /** The id of the row. */
+    id: string;
+    reason: PluginEntityConflictReason;
+    /**
+     * The Channels of the row which caused the conflict: those other than the default Channel for
+     * `severalChannels`, the Channels without a Store for `channelWithoutStore`, and none for
+     * `noChannel`.
+     */
+    channelIds: string[];
+}
+
+/**
+ * @description
+ * The result of {@link migrateStoreAwareEntity}, {@link migrateStoreRecordEntity} and
+ * {@link migrateOwnedEntity}.
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export interface PluginEntityMigrationResult {
+    /**
+     * The rows written: Store assignments for a StoreAware entity, and rows given their Store or
+     * their owner Store for a Store record or an Owned entity. A second run writes none.
+     */
+    migrated: number;
+    /** The rows which were left as they are, with the reason. */
+    conflicts: PluginEntityConflict[];
+}
+
+interface EntityChannels {
+    id: RawId;
+    /** The row's Channels which have a Store, with the Store, the default Channel's included. */
+    stores: Array<{ channelId: RawId; storeId: RawId }>;
+    /** The row's Channels which have no Store. */
+    channelsWithoutStore: RawId[];
+}
+
+interface PluginEntityContext {
+    sql: MigrationSql;
+    table: string;
+    defaultStoreId: RawId;
+    joinTable: string;
+    rootColumn: string;
+    channelsOf: Map<string, EntityChannels>;
+}
+
+/**
+ * @description
+ * v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is {@link StoreAware}
+ * in v4. Each v3 Channel assignment becomes an assignment to the Channel's Store, which has the
+ * Channel's id. The default Channel's assignments are copied too, so the default Store lists what
+ * the default Channel did.
+ *
+ * A row in a Channel without a Store is listed in the result's `conflicts`, and that assignment is
+ * not copied. Call it after `migrateChannelsToStores()`. It can be run again: it copies only the
+ * assignments which are missing. It leaves the v3 join table in place.
+ *
+ * @example
+ * ```ts
+ * await migrateChannelsToStores(queryRunner);
+ * const { conflicts } = await migrateStoreAwareEntity(queryRunner, Brand);
+ * ```
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function migrateStoreAwareEntity(
+    queryRunner: QueryRunner,
+    entity: Type<any>,
+    options: PluginEntityMigrationOptions = {},
+): Promise<PluginEntityMigrationResult> {
+    const helper = 'migrateStoreAwareEntity';
+    const metadata = queryRunner.connection.getMetadata(entity);
+    const stores = storesJunction(queryRunner, metadata, helper);
+    const context = await readPluginEntity(queryRunner, metadata, helper, options);
+    if (!context) {
+        return { migrated: 0, conflicts: [] };
+    }
+    const { sql, joinTable, rootColumn } = context;
+    const e = sql.esc;
+    // TODO(v4-channels P9-1): skip the Stores of Seller Channels once Seller detection moves their rows.
+    const migrated = await sql.run(
+        `INSERT INTO ${stores.table} (${stores.entityId}, ${stores.storeId})
+         SELECT m.${rootColumn}, m.${e('channelId')} FROM ${joinTable} m
+         WHERE EXISTS (SELECT 1 FROM ${sql.tbl('store')} s WHERE s.${e('id')} = m.${e('channelId')})
+         AND NOT EXISTS (
+             SELECT 1 FROM ${stores.table} t
+             WHERE t.${stores.entityId} = m.${rootColumn} AND t.${stores.storeId} = m.${e('channelId')}
+         )`,
+    );
+    const conflicts = [...context.channelsOf.values()]
+        .filter(row => row.channelsWithoutStore.length)
+        .map(row => conflict(row.id, 'channelWithoutStore', row.channelsWithoutStore));
+    return report(helper, entity, 'Store assignments copied', { migrated, conflicts });
+}
+
+/**
+ * @description
+ * v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is a
+ * {@link StoreRecord} in v4. Each row without a `storeId` gets the Store of its one Channel:
+ *
+ * - The default Channel is ignored, as v3 gave every entity to it, unless it is the row's only
+ *   Channel. Then the row goes to the default Channel's Store.
+ * - A row in several other Channels, in none, or in a Channel without a Store, is not given a
+ *   Store. It is listed in the result's `conflicts`, without a guess.
+ *
+ * The v4 schema migration must add the `storeId` column nullable: add it so in the generated
+ * migration, call this helper, and make the column NOT NULL once `conflicts` is empty. Call it
+ * after `migrateChannelsToStores()`. It can be run again: it fills only the rows without a
+ * `storeId`. It leaves the v3 join table in place.
+ *
+ * @example
+ * ```ts
+ * await migrateChannelsToStores(queryRunner);
+ * const { conflicts } = await migrateStoreRecordEntity(queryRunner, ShoppingList);
+ * ```
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export async function migrateStoreRecordEntity(
+    queryRunner: QueryRunner,
+    entity: Type<any>,
+    options: PluginEntityMigrationOptions = {},
+): Promise<PluginEntityMigrationResult> {
+    const helper = 'migrateStoreRecordEntity';
+    const metadata = queryRunner.connection.getMetadata(entity);
+    const storeColumn = shapeColumns(metadata, helper, 'a Store record', ['storeId'])[0];
+    const context = await readPluginEntity(queryRunner, metadata, helper, options);
+    if (!context) {
+        return { migrated: 0, conflicts: [] };
+    }
+    const { sql, table, defaultStoreId } = context;
+    const e = sql.esc;
+    const rows = await sql.rows<{ id: RawId }>(
+        `SELECT ${e('id')} AS ${e('id')} FROM ${table} WHERE ${storeColumn} IS NULL`,
+    );
+    const conflicts: PluginEntityConflict[] = [];
+    const idsByStore = new IdsByStore();
+    for (const { id } of rows) {
+        const channels = context.channelsOf.get(String(id));
+        if (!channels) {
+            conflicts.push(conflict(id, 'noChannel', []));
+            continue;
+        }
+        if (channels.channelsWithoutStore.length) {
+            conflicts.push(conflict(id, 'channelWithoutStore', channels.channelsWithoutStore));
+            continue;
+        }
+        const others = otherStores(channels, defaultStoreId);
+        if (others.length > 1) {
+            conflicts.push(
+                conflict(
+                    id,
+                    'severalChannels',
+                    others.map(o => o.channelId),
+                ),
+            );
+            continue;
+        }
+        idsByStore.add(others[0]?.storeId ?? defaultStoreId, id);
+    }
+    const migrated = await idsByStore.update(sql, table, storeColumn, `${storeColumn} IS NULL`);
+    return report(helper, entity, 'rows given their Store', { migrated, conflicts });
+}
+
+/**
+ * @description
+ * v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is {@link Owned} in
+ * v4. It applies the rule of the catalog (see `migrateStoreCatalog()`): a row in exactly one
+ * Channel other than the default Channel becomes owned by that Channel's Store. Every other row
+ * stays global.
+ *
+ * Only global rows are changed. A row in a Channel without a Store stays global, and is listed in
+ * the result's `conflicts`. Call it after `migrateChannelsToStores()`. It can be run again: a row
+ * it made owned is not global any more. It leaves the v3 join table in place.
+ *
+ * @example
+ * ```ts
+ * await migrateChannelsToStores(queryRunner);
+ * await migrateOwnedEntity(queryRunner, Warranty);
+ * ```
+ *
+ * @docsCategory migration
+ * @docsPage Plugin entity migrations
+ * @since 4.0.0
+ */
+export async function migrateOwnedEntity(
+    queryRunner: QueryRunner,
+    entity: Type<any>,
+    options: PluginEntityMigrationOptions = {},
+): Promise<PluginEntityMigrationResult> {
+    const helper = 'migrateOwnedEntity';
+    const metadata = queryRunner.connection.getMetadata(entity);
+    const [ownerStore, ownerSeller] = shapeColumns(metadata, helper, 'Owned', [
+        'ownerStoreId',
+        'ownerSellerId',
+    ]);
+    const context = await readPluginEntity(queryRunner, metadata, helper, options);
+    if (!context) {
+        return { migrated: 0, conflicts: [] };
+    }
+    const { sql, table, defaultStoreId } = context;
+    const e = sql.esc;
+    const globalRows = new Set(
+        (
+            await sql.rows<{ id: RawId }>(
+                `SELECT ${e('id')} AS ${e('id')} FROM ${table}
+                 WHERE ${ownerStore} IS NULL AND ${ownerSeller} IS NULL`,
+            )
+        ).map(row => String(row.id)),
+    );
+    const conflicts: PluginEntityConflict[] = [];
+    const idsByStore = new IdsByStore();
+    for (const channels of context.channelsOf.values()) {
+        if (!globalRows.has(String(channels.id))) {
+            continue;
+        }
+        if (channels.channelsWithoutStore.length) {
+            conflicts.push(conflict(channels.id, 'channelWithoutStore', channels.channelsWithoutStore));
+            continue;
+        }
+        const others = otherStores(channels, defaultStoreId);
+        if (others.length === 1) {
+            // TODO(v4-channels P9-1): Seller detection re-owns the rows of Seller Channels to their Seller.
+            idsByStore.add(others[0].storeId, channels.id);
+        }
+    }
+    const migrated = await idsByStore.update(
+        sql,
+        table,
+        ownerStore,
+        `${ownerStore} IS NULL AND ${ownerSeller} IS NULL`,
+    );
+    return report(helper, entity, 'rows made owned by their Store', { migrated, conflicts });
+}
+
+function otherStores(channels: EntityChannels, defaultStoreId: RawId) {
+    return channels.stores.filter(({ storeId }) => String(storeId) !== String(defaultStoreId));
+}
+
+/**
+ * Row ids grouped by the Store they go to, written with one UPDATE per Store and chunk.
+ */
+class IdsByStore {
+    private readonly groups = new Map<string, { storeId: RawId; ids: RawId[] }>();
+
+    add(storeId: RawId, id: RawId) {
+        const group = this.groups.get(String(storeId)) ?? { storeId, ids: [] };
+        group.ids.push(id);
+        this.groups.set(String(storeId), group);
+    }
+
+    /** Sets the column to each group's Store, on the rows which still match the condition. */
+    async update(sql: MigrationSql, table: string, column: string, condition: string): Promise<number> {
+        let updated = 0;
+        for (const { storeId, ids } of this.groups.values()) {
+            for (const chunk of chunks(ids)) {
+                updated += await sql.run(
+                    `UPDATE ${table} SET ${column} = :storeId WHERE ${sql.esc('id')} IN (:...ids) AND ${condition}`,
+                    { storeId, ids: chunk },
+                );
+            }
+        }
+        return updated;
+    }
+}
+
+async function readPluginEntity(
+    queryRunner: QueryRunner,
+    metadata: EntityMetadata,
+    helper: string,
+    options: PluginEntityMigrationOptions,
+): Promise<PluginEntityContext | undefined> {
+    const sql = new MigrationSql(queryRunner);
+    const e = sql.esc;
+    const joinTableName = options.channelJoinTable ?? defaultChannelJoinTableName(queryRunner, metadata);
+    const join = await readChannelJoinTable(sql, helper, joinTableName);
+    if (!join) {
+        Logger.warn(
+            `${helper}: ${metadata.name}: there is no ${sql.qualified(joinTableName)} table, so nothing ` +
+                'was migrated. Pass channelJoinTable if the v3 join table has another name.',
+        );
+        return undefined;
+    }
+    const defaultStore = await findDefaultStore(sql, helper);
+    const memberships = await sql.rows<{ rootId: RawId; channelId: RawId; storeId: RawId | null }>(
+        `SELECT m.${join.rootColumn} AS ${e('rootId')}, m.${e('channelId')} AS ${e('channelId')},
+                s.${e('id')} AS ${e('storeId')}
+         FROM ${join.table} m LEFT JOIN ${sql.tbl('store')} s ON s.${e('id')} = m.${e('channelId')}`,
+    );
+    const channelsOf = new Map<string, EntityChannels>();
+    for (const { rootId, channelId, storeId } of memberships) {
+        const key = String(rootId);
+        const row = channelsOf.get(key) ?? { id: rootId, stores: [], channelsWithoutStore: [] };
+        if (storeId == null) {
+            row.channelsWithoutStore.push(channelId);
+        } else {
+            row.stores.push({ channelId, storeId });
+        }
+        channelsOf.set(key, row);
+    }
+    return {
+        sql,
+        table: escTable(queryRunner, metadata.tablePath),
+        defaultStoreId: defaultStore.id,
+        joinTable: join.table,
+        rootColumn: join.rootColumn,
+        channelsOf,
+    };
+}
+
+/**
+ * The escaped columns of a shape, after checking that the entity has them.
+ */
+function shapeColumns(metadata: EntityMetadata, helper: string, shape: string, properties: string[]) {
+    const names: string[] = [];
+    for (const property of properties) {
+        const column = metadata.findColumnWithPropertyName(property);
+        if (!column) {
+            throw new Error(
+                `${helper}: ${metadata.name} is not ${shape}: it has no ${properties.join(' or ')}`,
+            );
+        }
+        names.push(metadata.connection.driver.escape(column.databaseName));
+    }
+    return names;
+}
+
+function storesJunction(queryRunner: QueryRunner, metadata: EntityMetadata, helper: string) {
+    const relation = metadata.findRelationWithPropertyPath('stores');
+    const junction = relation?.junctionEntityMetadata;
+    if (
+        !relation?.isManyToMany ||
+        !relation.isOwning ||
+        !junction ||
+        relation.inverseEntityMetadata.name !== 'Store'
+    ) {
+        throw new Error(
+            `${helper}: ${metadata.name} is not StoreAware: it needs a many-to-many stores relation ` +
+                'to Store, with the join table on its side',
+        );
+    }
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    return {
+        table: escTable(queryRunner, junction.tablePath),
+        entityId: esc(junction.ownerColumns[0].databaseName),
+        storeId: esc(junction.inverseColumns[0].databaseName),
+    };
+}
+
+/** Numeric ids in numeric order, uuids in text order. */
+function compareIds(a: string, b: string): number {
+    return a.localeCompare(b, undefined, { numeric: true });
+}
+
+function conflict(id: RawId, reason: PluginEntityConflictReason, channelIds: RawId[]): PluginEntityConflict {
+    return {
+        id: String(id),
+        reason,
+        channelIds: channelIds.map(String).sort(compareIds),
+    };
+}
+
+function report(
+    helper: string,
+    entity: Type<any>,
+    what: string,
+    result: PluginEntityMigrationResult,
+): PluginEntityMigrationResult {
+    result.conflicts.sort((a, b) => compareIds(a.id, b.id));
+    if (result.conflicts.length) {
+        const listed = result.conflicts.slice(0, LOGGED_CONFLICTS).map(c => `${c.id} (${c.reason})`);
+        const more = result.conflicts.length - listed.length;
+        Logger.warn(
+            `${helper}: ${result.conflicts.length} ${entity.name} rows were left as they are: ` +
+                listed.join(', ') +
+                (more > 0 ? ` and ${more} more, listed in the result` : ''),
+        );
+    }
+    Logger.info(`${helper}: ${entity.name}: ${result.migrated} ${what}`);
+    return result;
+}
