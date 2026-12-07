@@ -122,7 +122,7 @@ msgstr "Externe authenticatiestrategie gebruiken: {strategy}"
 msgid "Select a reason..."
 msgstr "Selecteer een reden..."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
 
@@ -249,6 +249,7 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {Kan {1} voorraadlocatie niet verwijderen: {messages}} other {Kan {2} voorraadlocaties niet verwijderen: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
@@ -365,8 +366,7 @@ msgstr "Test deze verzendmethode door een bestelling te simuleren om te zien of 
 msgid "Stock Locations"
 msgstr "Voorraadlocaties"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr ""
 
@@ -1324,6 +1324,10 @@ msgstr "Zone bijwerken mislukt"
 msgid "Password"
 msgstr "Wachtwoord"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Failed to delete"
@@ -1424,6 +1428,10 @@ msgstr "Tabelinstellingen"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Elke 5 seconden"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully created collection"
@@ -1867,8 +1875,8 @@ msgid "Tax country"
 msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role. It can be assigned on every channel."
+#~ msgstr ""
 
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -2429,8 +2437,8 @@ msgid "Failed to update tax category"
 msgstr "Belastingcategorie bijwerken mislukt"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role is owned by the channel <0/> and can only be assigned there."
-msgstr ""
+#~ msgid "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
@@ -2535,7 +2543,7 @@ msgstr "Begint op"
 msgid "Duplicate"
 msgstr "Dupliceren"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -3364,7 +3372,7 @@ msgstr "Dit zijn de klanten in de klantengroep <0>{customerGroupName}</0>."
 msgid "Manage global views"
 msgstr "Globale weergaven beheren"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
@@ -4111,8 +4119,8 @@ msgid "Failed to upload image"
 msgstr "Uploaden van afbeelding mislukt"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
-msgstr ""
+#~ msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -4353,6 +4361,10 @@ msgstr "Verzendmethode succesvol bijgewerkt"
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "Productvariant bijwerken mislukt"
@@ -4407,7 +4419,7 @@ msgstr ""
 msgid "{saleable} in stock"
 msgstr "{saleable} op voorraad"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr ""
 
@@ -4641,7 +4653,7 @@ msgstr "Selecteer item"
 msgid "New product"
 msgstr "Nieuw product"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr ""
 
@@ -4707,6 +4719,7 @@ msgstr ""
 msgid "This field is invalid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Owner"
 msgstr ""
@@ -5506,6 +5519,10 @@ msgstr "Betaling afgehandeld"
 msgid "orderState.Shipped"
 msgstr "Verzonden"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be owned by <0/> and can only be assigned there."
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6105,8 +6122,7 @@ msgstr "Verplaatsen"
 msgid "Edit or delete existing tags"
 msgstr "Bestaande tags bewerken of verwijderen"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
 msgstr ""
 
@@ -6921,6 +6937,10 @@ msgstr "Klik op \"Test uitvoeren\" om deze verzendmethode te testen."
 msgid "Gross price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "None picked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
 msgstr "Beheerder succesvol bijgewerkt"
@@ -7444,7 +7464,7 @@ msgstr "Zone succesvol aangemaakt"
 msgid "{totalCount} scopes"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr ""
 
@@ -7471,6 +7491,10 @@ msgstr "Nieuw facet"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
+msgstr ""
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role is owned by <0/> and can only be assigned there."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7746,8 +7770,8 @@ msgid "There was a problem loading your latest orders."
 msgstr "Er is een probleem opgetreden bij het laden van uw nieuwste bestellingen."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
-msgstr ""
+#~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgstr ""
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
@@ -7903,6 +7927,10 @@ msgstr "Zoeken..."
 msgid "Language: {0}"
 msgstr "Taal: {0}"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Seller"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
 msgstr "U heeft geen toestemming om globale taalinstellingen te bekijken"
@@ -7936,7 +7964,7 @@ msgstr "Actief"
 msgid "Tax base"
 msgstr "Belastinggrondslag"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -7984,7 +8012,7 @@ msgstr "Betaling afgehandeld"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr ""
 
@@ -8028,7 +8056,7 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "Betaling toevoegen aan bestelling"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Loading..."
 msgstr "Laden..."
 

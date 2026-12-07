@@ -142,15 +142,23 @@ function mutate(document: RequestDocument): (variables: Variables) => Promise<un
 function mutate<T, V extends Variables = Variables>(
     document: TypedDocumentNode<T, V>,
     variables: V,
+    requestHeaders?: HeadersInit,
 ): Promise<T>;
-function mutate(document: RequestDocument, variables: Variables): Promise<unknown>;
+function mutate(
+    document: RequestDocument,
+    variables: Variables,
+    requestHeaders?: HeadersInit,
+): Promise<unknown>;
 function mutate<T, V extends Variables = Variables>(
     document: RequestDocument | TypedDocumentNode<T, V>,
     maybeVariables?: V,
+    requestHeaders?: HeadersInit,
 ): Promise<T> | ((variables: V) => Promise<T>) {
     const documentString = typeof document === 'string' ? document : print(document);
+    // Request headers can send the mutation in another scope than the active one
+    const fetchOptions = requestHeaders ? { headers: requestHeaders } : undefined;
     const request = (variables: V): Promise<T> =>
-        awesomeClient.request(documentString, variables).catch(err => {
+        awesomeClient.request(documentString, variables, fetchOptions).catch(err => {
             recordGraphQLError(err, documentString);
             throw err;
         }) as any;
