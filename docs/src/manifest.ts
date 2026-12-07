@@ -329,6 +329,11 @@ const manifestInput: DocsPackageManifestInput = {
                             slug: 'role-assignments',
                             file: file('docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx'),
                         },
+                        {
+                            title: 'Channels',
+                            slug: 'channels',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
+                        },
                     ],
                 },
                 {
