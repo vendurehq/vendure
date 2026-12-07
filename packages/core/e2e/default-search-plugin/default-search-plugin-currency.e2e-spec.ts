@@ -37,9 +37,8 @@ const searchProductsByCurrencyDocument = graphql(`
     }
 `);
 
-const isNonSqliteDatabase = process.env.DB != null && process.env.DB !== 'sqljs';
-
-describe.skipIf(isNonSqliteDatabase)('Default search plugin currency indexing', () => {
+// Each Market of a Store has its own price rows, in the Market's currency
+describe('Default search plugin currency indexing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             plugins: [DefaultSearchPlugin.init({}), DefaultJobQueuePlugin],
@@ -87,7 +86,8 @@ describe.skipIf(isNonSqliteDatabase)('Default search plugin currency indexing', 
     async function search(currencyCode: CurrencyCode, groupByProduct: boolean) {
         return shopClient.query(
             searchProductsByCurrencyDocument,
-            { input: { term: 'Boot A', groupByProduct } },
+            // The SKU: "a" is a stopword in Postgres, so "Boot A" would find every boot
+            { input: { term: 'BA40', groupByProduct } },
             // USD is the currency of the default Market
             currencyCode === CurrencyCode.USD ? undefined : inCurrencyMarket(currencyCode),
         );

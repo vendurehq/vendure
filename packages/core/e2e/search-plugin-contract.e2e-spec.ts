@@ -21,8 +21,6 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  * when their step lands. A test below checks that every id names a case.
  */
 const PENDING = new Set([
-    // TODO(v4-channels P7-1): unpriced variants are returned with a null price and sorted last
-    'unpriced-sorted-last',
     // TODO(v4-channels P7-3): SearchInput.priceRange leaves out unpriced variants
     'unpriced-out-of-price-filters',
     // TODO(v4-channels P7-3): SearchInput.priceRange filters on the buy-box price

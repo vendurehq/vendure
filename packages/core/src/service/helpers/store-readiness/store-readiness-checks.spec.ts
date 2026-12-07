@@ -88,7 +88,12 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
 }
 
 /** A TypeORM query builder stand-in: every chained call returns it, and the terminal calls resolve. */
-function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany?: unknown[] }) {
+function queryBuilder(results: {
+    getOne?: unknown;
+    getCount?: number;
+    getRawMany?: unknown[];
+    getRawOne?: unknown;
+}) {
     const builder: any = new Proxy(
         {},
         {
@@ -96,6 +101,7 @@ function queryBuilder(results: { getOne?: unknown; getCount?: number; getRawMany
                 if (prop === 'getOne') return () => Promise.resolve(results.getOne);
                 if (prop === 'getCount') return () => Promise.resolve(results.getCount ?? 0);
                 if (prop === 'getRawMany') return () => Promise.resolve(results.getRawMany ?? []);
+                if (prop === 'getRawOne') return () => Promise.resolve(results.getRawOne);
                 if (prop === 'getQuery') return () => '(subquery)';
                 return () => builder;
             },
@@ -846,7 +852,11 @@ describe('checkSearchIndex', () => {
         return {
             rawConnection: { hasMetadata: () => hasIndex },
             getRepository: () => ({
-                createQueryBuilder: () => queryBuilder({ getCount: call++ === 0 ? variants : indexed }),
+                // The variants of the Store, then the variants with a price row in the index
+                createQueryBuilder: () =>
+                    queryBuilder(
+                        call++ === 0 ? { getCount: variants } : { getRawOne: { indexed: String(indexed) } },
+                    ),
             }),
         } as any;
     }

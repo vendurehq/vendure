@@ -2,7 +2,8 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { SearchIndexItem } from '../../../plugin/default-search-plugin/entities/search-index-item.entity';
+import { SearchPrice } from '../../../plugin/default-search-plugin/entities/search-price.entity';
+import { SYNTHETIC_VARIANT_ID } from '../../../plugin/default-search-plugin/indexer/index-item-utils';
 
 import {
     ChannelReadinessInput,
@@ -21,7 +22,7 @@ export const searchIndexIncomplete = defineError<{ channel: Channel; indexed: nu
 });
 
 /**
- * The search index holds every variant of the Channel, in the Channel's default language. The check
+ * The search index has a price row for every variant of the Store, in one of its Markets at least. The check
  * reads the DefaultSearchPlugin's index. With another search plugin it finds nothing to compare and
  * reports nothing, so a store is never flagged by mistake.
  */
@@ -29,16 +30,20 @@ export async function checkSearchIndex(
     { ctx, channel }: ChannelReadinessInput,
     connection: TransactionalConnection,
 ): Promise<StoreReadinessFinding[]> {
-    if (!connection.rawConnection.hasMetadata(SearchIndexItem)) {
+    if (!connection.rawConnection.hasMetadata(SearchPrice)) {
         return [];
     }
     const variants = await countChannelVariants(ctx, connection, channel.id);
-    const indexed = await connection
-        .getRepository(ctx, SearchIndexItem)
-        .createQueryBuilder('item')
-        .where('item.channelId = :channelId', { channelId: channel.id })
-        .andWhere('item.languageCode = :languageCode', { languageCode: channel.defaultLanguageCode })
-        .getCount();
+    // TODO(v4-channels P7-7): checked per Store, not per Market; a Market without rows and stale rows are not reported.
+    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+    const row = await connection
+        .getRepository(ctx, SearchPrice)
+        .createQueryBuilder('price')
+        .select('COUNT(DISTINCT price.productVariantId)', 'indexed')
+        .where('price.storeId = :storeId', { storeId: channel.id })
+        .andWhere('price.productVariantId != :synthetic', { synthetic: SYNTHETIC_VARIANT_ID })
+        .getRawOne<{ indexed: number | string }>();
+    const indexed = Number(row?.indexed ?? 0);
     if (indexed >= variants) {
         return [];
     }
