@@ -1,4 +1,6 @@
-import { type Browser } from '@playwright/test';
+import { type Browser, type Page } from '@playwright/test';
+
+import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage-keys.js';
 
 import { VendureAdminClient } from './vendure-admin-client.js';
 
@@ -15,6 +17,7 @@ export class ScopeFixtures {
     readonly sellerIds: string[] = [];
     readonly roleIds: string[] = [];
     readonly administratorIds: string[] = [];
+    readonly customerPoolIds: string[] = [];
 
     private constructor(
         private readonly client: VendureAdminClient,
@@ -38,8 +41,13 @@ export class ScopeFixtures {
         return activeChannel.id;
     }
 
-    /** Creates a Store whose code and Channel token are both `code`. */
-    async createStore(code: string): Promise<string> {
+    /**
+     * Creates a Store whose code and Channel token are both `code`, with the given Store settings.
+     */
+    async createStore(
+        code: string,
+        settings: { globalCatalog?: 'ALL' | 'SELECTED'; poolId?: string } = {},
+    ): Promise<string> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
         );
@@ -62,7 +70,21 @@ export class ScopeFixtures {
             },
         );
         this.storeIds.push(createChannel.id);
+        if (Object.keys(settings).length) {
+            await this.gql(`mutation ($input: UpdateStoreInput!) { updateStore(input: $input) { id } }`, {
+                input: { id: createChannel.id, ...settings },
+            });
+        }
         return createChannel.id;
+    }
+
+    async createCustomerPool(code: string): Promise<string> {
+        const { createCustomerPool } = await this.gql(
+            `mutation ($input: CreateCustomerPoolInput!) { createCustomerPool(input: $input) { id } }`,
+            { input: { code } },
+        );
+        this.customerPoolIds.push(createCustomerPool.id);
+        return createCustomerPool.id;
     }
 
     async createSeller(name: string): Promise<string> {
@@ -124,9 +146,40 @@ export class ScopeFixtures {
                 await this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids });
             }
         }
+        for (const id of this.customerPoolIds) {
+            await this.gql(`mutation ($id: ID!) { deleteCustomerPool(id: $id) { result } }`, { id });
+        }
         for (const id of this.sellerIds) {
             await this.gql(`mutation ($id: ID!) { deleteSeller(id: $id) { result } }`, { id });
         }
         await this.close();
     }
+}
+
+/**
+ * Makes every page load of the page start in the Store scope of the Store, as a switch to it
+ * would. Call it before the first navigation. The session becomes active in the Store, so use it
+ * with withOwnSession for a Store which is deleted afterwards.
+ */
+export async function startInStore(page: Page, storeId: string) {
+    await startInScope(page, { kind: 'STORE', storeId });
+}
+
+/**
+ * Makes every page load of the page start in the All Stores scope, as a switch to it would. Call
+ * it before the first navigation.
+ */
+export async function startInAllStores(page: Page) {
+    await startInScope(page, { kind: 'GLOBAL' });
+}
+
+async function startInScope(page: Page, scope: { kind: 'GLOBAL' } | { kind: 'STORE'; storeId: string }) {
+    await page.addInitScript(
+        ({ key, settingsKey, activeScope }) => {
+            localStorage.setItem(key, JSON.stringify(activeScope));
+            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope }));
+        },
+        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, activeScope: scope },
+    );
 }

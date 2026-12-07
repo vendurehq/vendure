@@ -143,17 +143,17 @@ export function ScopeSwitcher() {
                                         </DropdownMenuItem>
                                     </>
                                 ) : null}
-                                <PermissionGuard requires={['CreateChannel']}>
+                                <PermissionGuard requires={['CreateStore']}>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                         className="gap-2 p-2 cursor-pointer"
-                                        render={<Link to={'/channels/new'} />}
+                                        render={<Link to={'/stores/new'} />}
                                     >
                                         <div className="bg-background flex size-6 items-center justify-center rounded-md border">
                                             <Plus className="size-4" />
                                         </div>
                                         <div className="text-muted-foreground font-medium">
-                                            <Trans>Add channel</Trans>
+                                            <Trans>Add store</Trans>
                                         </div>
                                     </DropdownMenuItem>
                                 </PermissionGuard>
