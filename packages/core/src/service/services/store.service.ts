@@ -1,0 +1,248 @@
+import { Injectable } from '@nestjs/common';
+import {
+    CreateStoreInput,
+    DeletionResponse,
+    Permission,
+    UpdateStoreInput,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+
+import { RequestContext } from '../../api/common/request-context';
+import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { isGraphQlErrorResult } from '../../common/error/error-result';
+import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound, idsAreEqual } from '../../common/utils';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Market } from '../../entity/market/market.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { patchEntity } from '../helpers/utils/patch-entity';
+
+import { ChannelService } from './channel.service';
+import { RoleService } from './role.service';
+
+/**
+ * @description
+ * Options of {@link StoreService}.findCovered().
+ *
+ * @docsCategory services
+ * @docsPage StoreService
+ * @since 4.0.0
+ */
+export interface FindCoveredStoresOptions {
+    /**
+     * Only the Stores in which the active user holds one of these permissions, or every Store
+     * if they hold one globally. By default, any permission covers a Store.
+     */
+    permissions?: Permission[];
+    /**
+     * In a context in a Store, only that Store. By default, the context's scope does not narrow
+     * the list.
+     */
+    contextStoreOnly?: boolean;
+    relations?: RelationPaths<Store>;
+}
+
+/**
+ * @description
+ * Contains methods relating to {@link Store} entities.
+ *
+ * Part of the v4 Channel redesign. While {@link Channel} still exists, each Store is the mirror
+ * of a Channel and has its primary key. So a Store is created, updated and deleted through the
+ * {@link ChannelService}, whose permission checks, events and mirror writes apply, and only the
+ * Store's own columns which no Channel field mirrors are written here.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+@Injectable()
+export class StoreService {
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+        private channelService: ChannelService,
+        private roleService: RoleService,
+        private customFieldRelationService: CustomFieldRelationService,
+    ) {}
+
+    /**
+     * @description
+     * Returns a page of the Stores which the active user covers: those in which they hold any
+     * permission (or one of `options.permissions`), and every Store when they hold it globally.
+     * A Seller assignment covers no Store. A global assignment is not expanded into the Stores: the
+     * paging, the filter and the totals run in the database. A context with no active user, such
+     * as that of a server-side task, covers every Store.
+     */
+    async findCovered(
+        ctx: RequestContext,
+        listOptions?: ListQueryOptions<Store>,
+        options: FindCoveredStoresOptions = {},
+    ): Promise<PaginatedList<Store>> {
+        const qb = this.listQueryBuilder.build(Store, listOptions, {
+            ctx,
+            relations: options.relations ?? [],
+        });
+        const storeIds = await this.getCoveredStoreIds(ctx, options);
+        if (storeIds) {
+            if (storeIds.length) {
+                qb.andWhere(`${qb.alias}.id IN (:...coveredStoreIds)`, { coveredStoreIds: storeIds });
+            } else {
+                qb.andWhere('1 = 0');
+            }
+        }
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
+    }
+
+    /**
+     * @description
+     * Returns the Store if the active user covers it, as findCovered() decides.
+     */
+    async findOne(
+        ctx: RequestContext,
+        id: ID,
+        options: FindCoveredStoresOptions = {},
+    ): Promise<Store | undefined> {
+        const storeIds = await this.getCoveredStoreIds(ctx, options);
+        if (storeIds && !storeIds.some(storeId => idsAreEqual(storeId, id))) {
+            return undefined;
+        }
+        const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id } });
+        return store ?? undefined;
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+     * `undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
+     * example a Listing per Store) to the covered Stores without loading them.
+     */
+    async getCoveredStoreIds(
+        ctx: RequestContext,
+        options: Omit<FindCoveredStoresOptions, 'relations'> = {},
+    ): Promise<ID[] | undefined> {
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, options.permissions);
+        let storeIds: ID[] | undefined = visible && !visible.all ? visible.storeIds : undefined;
+        if (options.contextStoreOnly && ctx.store) {
+            const contextStoreId = ctx.store.id;
+            storeIds = (storeIds ?? [contextStoreId]).filter(id => idsAreEqual(id, contextStoreId));
+        }
+        return storeIds;
+    }
+
+    /**
+     * @description
+     * Returns the Store's default Market.
+     */
+    async getDefaultMarket(ctx: RequestContext, store: Store): Promise<Market> {
+        if (store.defaultMarketId == null) {
+            throw new InternalServerError('error.store-has-no-default-market');
+        }
+        return this.connection.getEntityOrThrow(ctx, Market, store.defaultMarketId);
+    }
+
+    /**
+     * @description
+     * Returns the Store's default SalesChannel.
+     */
+    async getDefaultSalesChannel(ctx: RequestContext, store: Store): Promise<SalesChannel> {
+        if (store.defaultSalesChannelId == null) {
+            throw new InternalServerError('error.store-has-no-default-sales-channel');
+        }
+        return this.connection.getEntityOrThrow(ctx, SalesChannel, store.defaultSalesChannelId);
+    }
+
+    /**
+     * @description
+     * Creates a Store with its default Market and its default SalesChannel. While {@link Channel}
+     * still exists, this creates the Store's Channel, which writes the three.
+     */
+    async create(ctx: RequestContext, input: CreateStoreInput): Promise<Store> {
+        const channel = await this.channelService.create(ctx, {
+            code: input.code,
+            token: input.token,
+            defaultLanguageCode: input.defaultLanguageCode,
+            availableLanguageCodes: input.availableLanguageCodes,
+            defaultCurrencyCode: input.currencyCode,
+            pricesIncludeTax: input.pricesIncludeTax,
+            defaultTaxZoneId: input.defaultTaxZoneId,
+            defaultShippingZoneId: input.defaultShippingZoneId,
+            taxCountryCode: input.taxCountryCode,
+            trackInventory: input.trackInventory,
+            outOfStockThreshold: input.outOfStockThreshold,
+            customerPoolId: input.poolId,
+        });
+        if (isGraphQlErrorResult(channel)) {
+            throw new UserInputError('error.market-language-not-available', {
+                languageCode: channel.languageCode,
+            });
+        }
+        // The Store has the id of its Channel
+        await this.writeOwnFields(ctx, channel.id, input);
+        return assertFound(this.findOne(ctx, channel.id));
+    }
+
+    /**
+     * @description
+     * Updates a Store. While {@link Channel} still exists, its mirrored settings are written
+     * through the Channel, so that the Store's default Market and SalesChannel follow them.
+     */
+    async update(ctx: RequestContext, input: UpdateStoreInput): Promise<Store> {
+        const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id: input.id } });
+        if (!store) {
+            throw new EntityNotFoundError('Store', input.id);
+        }
+        const channel = await this.channelService.update(ctx, {
+            id: input.id,
+            code: input.code ?? undefined,
+            token: input.token ?? undefined,
+            defaultLanguageCode: input.defaultLanguageCode ?? undefined,
+            trackInventory: input.trackInventory ?? undefined,
+            outOfStockThreshold: input.outOfStockThreshold ?? undefined,
+            customerPoolId: input.poolId ?? undefined,
+            globalCatalog: input.globalCatalog ?? undefined,
+        });
+        if (isGraphQlErrorResult(channel)) {
+            throw new UserInputError('error.market-language-not-available', {
+                languageCode: channel.languageCode,
+            });
+        }
+        await this.writeOwnFields(ctx, input.id, { customFields: input.customFields });
+        return assertFound(this.findOne(ctx, input.id));
+    }
+
+    /**
+     * @description
+     * Deletes a Store with its Markets and SalesChannels. While {@link Channel} still exists,
+     * this deletes the Store's Channel, which refuses a Store that still owns entities, and the
+     * first Store of the install.
+     */
+    delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        return this.channelService.delete(ctx, id);
+    }
+
+    /**
+     * Writes the Store's columns which no Channel field mirrors: the global catalog on create (an
+     * update sets it through the Channel) and the custom fields.
+     */
+    private async writeOwnFields(
+        ctx: RequestContext,
+        storeId: ID,
+        input: { globalCatalog?: CreateStoreInput['globalCatalog']; customFields?: Record<string, unknown> },
+    ) {
+        if (!input.globalCatalog && !input.customFields) {
+            return;
+        }
+        const repository = this.connection.getRepository(ctx, Store);
+        const store = await this.connection.getEntityOrThrow(ctx, Store, storeId);
+        patchEntity(store, {
+            globalCatalog: input.globalCatalog ? StoreGlobalCatalog[input.globalCatalog] : undefined,
+            customFields: input.customFields,
+        });
+        await repository.save(store, { reload: false });
+        await this.customFieldRelationService.updateRelations(ctx, Store, input, store);
+    }
+}

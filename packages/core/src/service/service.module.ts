@@ -93,6 +93,7 @@ import { StockLocationService } from './services/stock-location.service';
 import { StockMovementService } from './services/stock-movement.service';
 import { StockReservationService } from './services/stock-reservation.service';
 import { StoreReadinessService } from './services/store-readiness.service';
+import { StoreService } from './services/store.service';
 import { TagService } from './services/tag.service';
 import { TaxCategoryService } from './services/tax-category.service';
 import { TaxRateService } from './services/tax-rate.service';
@@ -131,6 +132,7 @@ const services = [
     RoleService,
     SearchService,
     MarketService,
+    StoreService,
     SalesChannelService,
     ListingService,
     SellerService,
