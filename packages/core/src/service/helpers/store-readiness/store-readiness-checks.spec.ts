@@ -37,11 +37,12 @@ import { checkTaxRateOverlaps } from './tax-rate-overlaps.check';
 import * as taxRatesModule from './tax-rates.check';
 import { checkTaxRates } from './tax-rates.check';
 
-// variantsInChannel() limits the variant queries to the Store with SQL subqueries, which the query
+// variantsInChannel() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
 // builder stand-ins below do not build. The e2e tests cover that condition.
 vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
     ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
     restrictToChannel: vi.fn(),
+    variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 
 const ctx = {} as any;
@@ -136,7 +137,7 @@ describe('store readiness codes', () => {
                 )
                 .map(value => (value as { code: string }).code),
         );
-        expect(codes.length).toBe(24);
+        expect(codes.length).toBe(26);
         expect(codes.filter(code => !code.startsWith('store.') || !isValidErrorCode(code))).toEqual([]);
         expect(new Set(codes).size).toBe(codes.length);
     });
@@ -847,29 +848,127 @@ describe('findRisingPrices', () => {
 });
 
 describe('checkSearchIndex', () => {
-    function connection(hasIndex: boolean, variants: number, indexed: number) {
-        let call = 0;
+    const indexedAt = new Date('2026-12-01T10:00:00Z');
+    const before = new Date('2026-11-30T10:00:00Z');
+    const after = new Date('2026-12-02T10:00:00Z');
+
+    function market(code: string, updatedAt = before, defaultTaxZoneId: string | null = 'z1') {
+        return { id: `m-${code}`, code, currencyCode: CurrencyCode.USD, updatedAt, defaultTaxZoneId } as any;
+    }
+
+    /**
+     * Each repository answers its own query: the variants of the Store, the rows of each Market
+     * keyed by Market id, and the newest changes to the price lists and their entries.
+     */
+    function connection(options: {
+        hasIndex?: boolean;
+        variants: number;
+        indexed?: Record<string, number>;
+        lists?: { updatedAt?: Date; validFrom?: Date; validUntil?: Date };
+        entryUpdatedAt?: Date;
+    }) {
+        const searchPriceQueryBuilder = () => {
+            let marketId: string | undefined;
+            const qb: any = {
+                select: () => qb,
+                addSelect: () => qb,
+                andWhere: () => qb,
+                where: (_sql: string, params: { marketId: string }) => {
+                    marketId = params.marketId;
+                    return qb;
+                },
+                getRawOne: () => {
+                    const indexed = options.indexed?.[marketId as string] ?? 0;
+                    return Promise.resolve({
+                        indexed: String(indexed),
+                        indexedAt: indexed ? indexedAt : null,
+                    });
+                },
+            };
+            return qb;
+        };
+        const repositories = new Map<string, any>([
+            ['ProductVariant', { createQueryBuilder: () => queryBuilder({ getCount: options.variants }) }],
+            ['SearchPrice', { createQueryBuilder: searchPriceQueryBuilder }],
+            ['PriceList', { createQueryBuilder: () => queryBuilder({ getRawOne: options.lists ?? {} }) }],
+            [
+                'PriceListEntry',
+                {
+                    createQueryBuilder: () =>
+                        queryBuilder({ getRawOne: { updatedAt: options.entryUpdatedAt ?? null } }),
+                },
+            ],
+        ]);
         return {
-            rawConnection: { hasMetadata: () => hasIndex },
-            getRepository: () => ({
-                // The variants of the Store, then the variants with a price row in the index
-                createQueryBuilder: () =>
-                    queryBuilder(
-                        call++ === 0 ? { getCount: variants } : { getRawOne: { indexed: String(indexed) } },
-                    ),
-            }),
+            rawConnection: {
+                hasMetadata: () => options.hasIndex ?? true,
+                // The raw dates are Dates already, so they are not hydrated
+                getMetadata: () => ({ findColumnWithPropertyName: () => undefined }),
+            },
+            getRepository: (_ctx: unknown, entity: { name: string }) => repositories.get(entity.name),
         } as any;
     }
 
-    it('warns when the index holds fewer items than the channel has variants', async () => {
-        const [finding] = await checkSearchIndex(input(), connection(true, 5, 2));
-        expect(finding).toMatchObject({ code: 'store.search.index-incomplete', severity: 'WARNING' });
-        expect(finding.message).toContain('holds 2 of its 5');
+    const codesOf = (findings: Array<{ code: string; severity: string }>) =>
+        findings.map(f => [f.code, f.severity]);
+
+    it('reports a Market with no rows as an error, and one with fewer rows than variants', async () => {
+        const markets = [market('eu'), market('us'), market('uk')];
+        const findings = await checkSearchIndex(
+            input({ markets }),
+            connection({ variants: 5, indexed: { 'm-us': 2, 'm-uk': 5 } }),
+        );
+        expect(codesOf(findings)).toEqual([
+            ['store.search.index-missing', 'ERROR'],
+            ['store.search.index-incomplete', 'WARNING'],
+        ]);
+        expect(findings[0].message).toContain('Market "eu"');
+        expect(findings[1].message).toContain('Market "us" of channel "default" holds 2 of its 5');
     });
 
-    it('reports nothing for a full index, or without the default search plugin', async () => {
-        expect(await checkSearchIndex(input(), connection(true, 5, 5))).toEqual([]);
-        expect(await checkSearchIndex(input(), connection(false, 5, 0))).toEqual([]);
+    it('skips a Market without a default tax zone, which another check reports', async () => {
+        const markets = [market('eu', before, null)];
+        expect(await checkSearchIndex(input({ markets }), connection({ variants: 5 }))).toEqual([]);
+    });
+
+    it('warns when the Market, a price list or an entry changed since the newest row', async () => {
+        const indexed = { 'm-eu': 5 };
+        const check = (marketUpdatedAt: Date, lists = {}, entryUpdatedAt?: Date) =>
+            checkSearchIndex(
+                input({ markets: [market('eu', marketUpdatedAt)] }),
+                connection({ variants: 5, indexed, lists, entryUpdatedAt }),
+            );
+        expect(await check(before, { updatedAt: before }, before)).toEqual([]);
+        for (const findings of [
+            await check(after),
+            await check(before, { updatedAt: after }),
+            await check(before, { validFrom: after }),
+            await check(before, { validUntil: after }),
+            await check(before, {}, after),
+        ]) {
+            expect(codesOf(findings)).toEqual([['store.search.index-stale', 'WARNING']]);
+            expect(findings[0].message).toContain(after.toISOString());
+        }
+    });
+
+    it('allows for clock skew between the server and the database', async () => {
+        const skewed = new Date(indexedAt.getTime() + 1500);
+        const findings = await checkSearchIndex(
+            input({ markets: [market('eu', skewed)] }),
+            connection({ variants: 5, indexed: { 'm-eu': 5 } }),
+        );
+        expect(findings).toEqual([]);
+    });
+
+    it('reports nothing for a full index, a Store with no variants, or without the default search plugin', async () => {
+        const markets = [market('eu')];
+        expect(
+            await checkSearchIndex(input({ markets }), connection({ variants: 5, indexed: { 'm-eu': 5 } })),
+        ).toEqual([]);
+        expect(await checkSearchIndex(input({ markets }), connection({ variants: 0 }))).toEqual([]);
+        expect(
+            await checkSearchIndex(input({ markets }), connection({ hasIndex: false, variants: 5 })),
+        ).toEqual([]);
     });
 });
 
