@@ -14,3 +14,4 @@ export * from './initializers/test-database-name';
 export * from './testing-logger';
 export * from './types';
 export * from './utils/store-helpers';
+export * from './migration-rehearsal';

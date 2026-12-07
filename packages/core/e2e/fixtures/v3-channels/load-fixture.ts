@@ -54,8 +54,8 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
-import { listSellerOffers } from '../../utils/seller-offers';
 import { storeScope } from '../../utils/role-scope';
+import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
@@ -110,8 +110,7 @@ export async function loadFixture(
     });
     try {
         await assignCatalogToDefaultStore(env.server.app.get(TransactionalConnection));
-        const channels = await buildFixture(fixture, env);
-        return { ...env, channels };
+        return { ...env, ...(await buildFixture(fixture, env)) };
     } catch (e) {
         await env.server.destroy();
         throw e;
@@ -163,7 +162,8 @@ const zoneCountry: Record<string, string> = { Europe: 'AT', Germany: 'DE', Switz
 async function buildFixture(
     fixture: FixtureDefinition,
     { server, adminClient, shopClient }: Pick<LoadedFixture, 'server' | 'adminClient' | 'shopClient'>,
-): Promise<LoadedFixture['channels']> {
+): Promise<Pick<LoadedFixture, 'channels' | 'apiKeys'>> {
+    const apiKeys: LoadedFixture['apiKeys'] = {};
     const channels: LoadedFixture['channels'] = {
         [DEFAULT]: { id: 'T_1', token: E2E_DEFAULT_CHANNEL_TOKEN },
     };
@@ -324,7 +324,7 @@ async function buildFixture(
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: { code: name, description: name, permissions },
         });
-        await onChannel(codes[0], () =>
+        const { createApiKey } = await onChannel(codes[0], () =>
             adminClient.query(createFixtureApiKeyDocument, {
                 input: {
                     roleAssignments: codes.map(code => ({
@@ -335,6 +335,7 @@ async function buildFixture(
                 },
             }),
         );
+        apiKeys[name] = createApiKey.apiKey;
     }
 
     // A channel-scoped and a user-and-channel-scoped settings entry in every Channel
@@ -545,7 +546,7 @@ async function buildFixture(
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     await rewindSellersToV3(server.app.get(TransactionalConnection));
 
-    return channels;
+    return { channels, apiKeys };
 }
 
 /**
