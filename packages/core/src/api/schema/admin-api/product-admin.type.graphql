@@ -56,6 +56,11 @@ type ProductVariant implements Node {
     "When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"
     useGlobalOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
+    """
+    The entries of the ProductVariant in every PriceList the context can read, with their lists, so
+    its prices can be compared across currencies and Markets. Since 4.0.0
+    """
+    priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
     stockLevels: [StockLevel!]!
     stockMovements(options: StockMovementListOptions): StockMovementList!
     channels: [Channel!]! @deprecated(reason: "Use storeIds")
