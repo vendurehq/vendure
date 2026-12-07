@@ -1035,9 +1035,9 @@ export class ChannelService {
         this.assertStockSettingsNotNull(input);
         const customerPool = await this.getInputCustomerPool(ctx, input.customerPoolId);
         const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
-        const { defaultCurrencyCode } = input;
+        const { defaultCurrencyCode, globalCatalog, ...channelInput } = input;
         const channel = new Channel({
-            ...input,
+            ...channelInput,
             taxCountryCode: taxCountryCode ?? null,
             defaultCurrencyCode,
             availableCurrencyCodes: input.availableCurrencyCodes ?? [defaultCurrencyCode],
@@ -1064,6 +1064,12 @@ export class ChannelService {
         await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
         if (customerPool) {
             await this.setStorePool(ctx, newChannel.id, customerPool.id);
+        }
+        if (globalCatalog) {
+            // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
+            await this.connection.getRepository(ctx, Store).update(newChannel.id, {
+                globalCatalog: StoreGlobalCatalog[globalCatalog],
+            });
         }
         // No assignment rows are written for the new Channel's Store: global assignments, such as
         // SuperAdmin, cover it at check time (see RoleAssignment).

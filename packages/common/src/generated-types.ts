@@ -19,6 +19,25 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
+/**
+ * The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
+ * request names one. While Channel exists, a context in the default Store is global, so a global
+ * scope also has the default Store, its default Market and its default SalesChannel.
+ *
+ * @since 4.0.0
+ */
+export type ActiveScope = {
+  __typename?: 'ActiveScope';
+  /** True when the request is in no Store and no Seller */
+  isGlobal: Scalars['Boolean']['output'];
+  /** The Market of the request: the one its Market header names, or the Store's default */
+  market?: Maybe<Market>;
+  /** The SalesChannel of the request: the Store's default SalesChannel in the Admin API */
+  salesChannel?: Maybe<SalesChannel>;
+  seller?: Maybe<Seller>;
+  store?: Maybe<Store>;
+};
+
 export type AddFulfillmentToOrderResult = CreateFulfillmentError | EmptyOrderLineSelectionError | Fulfillment | FulfillmentStateTransitionError | InsufficientStockOnHandError | InvalidFulfillmentHandlerError | ItemsAlreadyFulfilledError;
 
 export type AddItemInput = {
@@ -1021,6 +1040,8 @@ export type CreateChannelInput = {
   defaultLanguageCode: LanguageCode;
   defaultShippingZoneId: Scalars['ID']['input'];
   defaultTaxZoneId: Scalars['ID']['input'];
+  /** Which global Products and Collections the Channel's Store sells. Defaults to SELECTED. Since 4.0.0 */
+  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
   outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
   pricesIncludeTax: Scalars['Boolean']['input'];
   /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
@@ -1341,6 +1362,32 @@ export type CreateStockLocationInput = {
    * Seller's offers. A Seller owner needs a global context. Since 4.0.0
    */
   owner?: InputMaybe<OwnerInput>;
+};
+
+export type CreateStoreInput = {
+  /** The languages of the Store's default Market. Defaults to the default language */
+  availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
+  /** Also the code of the Store's default Market and SalesChannel */
+  code: Scalars['String']['input'];
+  /** The currency of the Store's default Market */
+  currencyCode: CurrencyCode;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZoneId: Scalars['ID']['input'];
+  defaultTaxZoneId: Scalars['ID']['input'];
+  /** Defaults to SELECTED */
+  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  /** Defaults to 0 */
+  outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
+  /** Defaults to the default CustomerPool */
+  poolId?: InputMaybe<Scalars['ID']['input']>;
+  pricesIncludeTax: Scalars['Boolean']['input'];
+  /** The code of the country whose tax rate the default Market's tax-inclusive prices include */
+  taxCountryCode?: InputMaybe<Scalars['String']['input']>;
+  /** The token of the Store's default SalesChannel */
+  token: Scalars['String']['input'];
+  /** Defaults to true */
+  trackInventory?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type CreateTagInput = {
@@ -3637,6 +3684,11 @@ export type Mutation = {
   /** Create a new ShippingMethod */
   createShippingMethod: ShippingMethod;
   createStockLocation: StockLocation;
+  /**
+   * Create a Store with its default Market and its default SalesChannel. Only available in a global
+   * context. Since 4.0.0
+   */
+  createStore: Store;
   /** Create a new Tag */
   createTag: Tag;
   /** Create a new TaxCategory */
@@ -3735,6 +3787,11 @@ export type Mutation = {
   deleteShippingMethods: Array<DeletionResponse>;
   deleteStockLocation: DeletionResponse;
   deleteStockLocations: Array<DeletionResponse>;
+  /**
+   * Delete a Store with its Markets and SalesChannels. A Store which still owns entities, or the
+   * first Store of the install, can't be deleted. Only available in a global context. Since 4.0.0
+   */
+  deleteStore: DeletionResponse;
   /** Delete an existing Tag */
   deleteTag: DeletionResponse;
   /** Deletes multiple TaxCategories */
@@ -3969,6 +4026,11 @@ export type Mutation = {
   /** Update an existing ShippingMethod */
   updateShippingMethod: ShippingMethod;
   updateStockLocation: StockLocation;
+  /**
+   * Update a Store. The other settings of its default Market and SalesChannel are updated with
+   * updateMarket and updateSalesChannel. Since 4.0.0
+   */
+  updateStore: Store;
   /** Update an existing Tag */
   updateTag: Tag;
   /** Update an existing TaxCategory */
@@ -4294,6 +4356,11 @@ export type MutationCreateStockLocationArgs = {
 };
 
 
+export type MutationCreateStoreArgs = {
+  input: CreateStoreInput;
+};
+
+
 export type MutationCreateTagArgs = {
   input: CreateTagInput;
 };
@@ -4559,6 +4626,11 @@ export type MutationDeleteStockLocationArgs = {
 
 export type MutationDeleteStockLocationsArgs = {
   input: Array<DeleteStockLocationInput>;
+};
+
+
+export type MutationDeleteStoreArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -5042,6 +5114,11 @@ export type MutationUpdateShippingMethodArgs = {
 
 export type MutationUpdateStockLocationArgs = {
   input: UpdateStockLocationInput;
+};
+
+
+export type MutationUpdateStoreArgs = {
+  input: UpdateStoreInput;
 };
 
 
@@ -7093,6 +7170,11 @@ export type Query = {
   __typename?: 'Query';
   activeAdministrator?: Maybe<Administrator>;
   activeChannel: Channel;
+  /**
+   * The scope of the request: global, or a Store with its Market and SalesChannel, and the Seller
+   * of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
+   */
+  activeScope: ActiveScope;
   administrator?: Maybe<Administrator>;
   administrators: AdministratorList;
   apiKey?: Maybe<ApiKey>;
@@ -7238,11 +7320,18 @@ export type Query = {
   slugForEntity: Scalars['String']['output'];
   stockLocation?: Maybe<StockLocation>;
   stockLocations: StockLocationList;
+  /** A Store the active administrator holds any permission in. Since 4.0.0 */
+  store?: Maybe<Store>;
   /**
    * Reports the setup gaps that stop a Channel from taking an order. Checks every Channel on which the
    * active user holds ReadSettings, or only the given ones. It writes nothing.
    */
   storeReadiness: StoreReadinessReport;
+  /**
+   * Lists the Stores the active administrator holds any permission in: every Store for an
+   * administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+   */
+  stores: StoreList;
   tag: Tag;
   tags: TagList;
   taxCategories: TaxCategoryList;
@@ -7615,8 +7704,18 @@ export type QueryStockLocationsArgs = {
 };
 
 
+export type QueryStoreArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type QueryStoreReadinessArgs = {
   channelIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+};
+
+
+export type QueryStoresArgs = {
+  options?: InputMaybe<StoreListOptions>;
 };
 
 
@@ -8768,6 +8867,82 @@ export type StockReservation = Node & {
   updatedAt: Scalars['DateTime']['output'];
 };
 
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type Store = Node & {
+  __typename?: 'Store';
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The language of the Store's admin contexts, which have no Market */
+  defaultLanguageCode: LanguageCode;
+  /** The Market of requests which name none */
+  defaultMarket: Market;
+  /** The SalesChannel of admin requests in the Store */
+  defaultSalesChannel: SalesChannel;
+  /** Which globally owned products and collections the Store sells */
+  globalCatalog: StoreGlobalCatalog;
+  id: Scalars['ID']['output'];
+  markets: MarketList;
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold: Scalars['Int']['output'];
+  /** The CustomerPool which the Store's customers come from */
+  pool: CustomerPool;
+  /** Needs the ReadSettings or ReadSalesChannel permission */
+  salesChannels: SalesChannelList;
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory: Scalars['Boolean']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type StoreMarketsArgs = {
+  options?: InputMaybe<MarketListOptions>;
+};
+
+
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type StoreSalesChannelsArgs = {
+  options?: InputMaybe<SalesChannelListOptions>;
+};
+
+export type StoreFilterParameter = {
+  _and?: InputMaybe<Array<StoreFilterParameter>>;
+  _or?: InputMaybe<Array<StoreFilterParameter>>;
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code?: InputMaybe<StringOperators>;
+  createdAt?: InputMaybe<DateOperators>;
+  /** The language of the Store's admin contexts, which have no Market */
+  defaultLanguageCode?: InputMaybe<StringOperators>;
+  /** Which globally owned products and collections the Store sells */
+  globalCatalog?: InputMaybe<StringOperators>;
+  id?: InputMaybe<IdOperators>;
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold?: InputMaybe<NumberOperators>;
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory?: InputMaybe<BooleanOperators>;
+  updatedAt?: InputMaybe<DateOperators>;
+};
+
 /** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
 export enum StoreGlobalCatalog {
   /** Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale. */
@@ -8775,6 +8950,25 @@ export enum StoreGlobalCatalog {
   /** Only those with a row in the Store, as Channels did in v3. */
   SELECTED = 'SELECTED'
 }
+
+export type StoreList = PaginatedList & {
+  __typename?: 'StoreList';
+  items: Array<Store>;
+  totalItems: Scalars['Int']['output'];
+};
+
+export type StoreListOptions = {
+  /** Allows the results to be filtered */
+  filter?: InputMaybe<StoreFilterParameter>;
+  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
+  filterOperator?: InputMaybe<LogicalOperator>;
+  /** Skips the first n results, for use in pagination */
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Specifies which properties to sort the results by */
+  sort?: InputMaybe<StoreSortParameter>;
+  /** Takes n results, for use in pagination */
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
 
 export type StoreReadinessFinding = {
   __typename?: 'StoreReadinessFinding';
@@ -8815,6 +9009,16 @@ export enum StoreReadinessSeverity {
   ERROR = 'ERROR',
   WARNING = 'WARNING'
 }
+
+export type StoreSortParameter = {
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code?: InputMaybe<SortOrder>;
+  createdAt?: InputMaybe<SortOrder>;
+  id?: InputMaybe<SortOrder>;
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold?: InputMaybe<SortOrder>;
+  updatedAt?: InputMaybe<SortOrder>;
+};
 
 export type StringCustomFieldConfig = CustomField & {
   __typename?: 'StringCustomFieldConfig';
@@ -9583,6 +9787,22 @@ export type UpdateStockLocationInput = {
   description?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   name?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateStoreInput = {
+  /** Also the code of the Store's default Market and SalesChannel */
+  code?: InputMaybe<Scalars['String']['input']>;
+  customFields?: InputMaybe<Scalars['JSON']['input']>;
+  /** Also the default language of the Store's default Market */
+  defaultLanguageCode?: InputMaybe<LanguageCode>;
+  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
+  id: Scalars['ID']['input'];
+  outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
+  /** Only available in a global context */
+  poolId?: InputMaybe<Scalars['ID']['input']>;
+  /** The token of the Store's default SalesChannel */
+  token?: InputMaybe<Scalars['String']['input']>;
+  trackInventory?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type UpdateTagInput = {

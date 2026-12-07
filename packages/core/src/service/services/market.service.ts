@@ -124,11 +124,28 @@ export class MarketService {
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+        return this.findAllOfStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the Markets of the given Store. Unlike findAll(), it does not check that the context
+     * can read the Store's rows, so the caller checks that the active user covers the Store, as the
+     * Store type's fields do.
+     *
+     * @since 4.0.0
+     */
+    findAllOfStore(
+        ctx: RequestContext,
+        storeId: ID,
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
         return this.listQueryBuilder
             .build(Market, options, {
                 ctx,
                 relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
-                where: { storeId: id },
+                where: { storeId },
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
