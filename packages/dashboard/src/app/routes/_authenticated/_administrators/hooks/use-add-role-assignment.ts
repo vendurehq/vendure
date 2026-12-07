@@ -1,6 +1,6 @@
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
-import { defaultScopeKind } from '@/vdb/utils/role-grants.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { defaultScopeKind, toRoleScope } from '@/vdb/utils/role-grants.js';
 import { useState } from 'react';
 
 import {
@@ -25,8 +25,7 @@ export function useAddRoleAssignment({
     existing: readonly RoleAssignmentValue[];
     forApiKey?: boolean;
 }) {
-    // TODO(v4-channels P10-5): default to the active scope from useScope once the Dashboard keeps the active Store and Seller.
-    const { activeChannel } = useChannel();
+    const { scope: activeScope } = useScope();
     const { refusalAt, scopeKindsFor, defaultScopesFor, nonGrantableRoleIds } = useGrantableRoles({
         forApiKey,
     });
@@ -35,7 +34,7 @@ export function useAddRoleAssignment({
     const [scopes, setScopes] = useState<AssignmentScope[]>([]);
 
     const setRoleId = (id: string) => {
-        const defaults = id ? defaultScopesFor(id, activeChannel?.id) : [];
+        const defaults = id ? defaultScopesFor(id, toRoleScope(activeScope)) : [];
         setRoleIdState(id);
         setScopes(defaults);
         setKindState(id ? defaultScopeKind(scopeKindsFor(id), defaults) : 'STORE');
