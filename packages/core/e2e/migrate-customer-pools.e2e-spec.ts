@@ -28,6 +28,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import {
     DEFAULT,
     FixtureDefinition,
+    fixturePools,
     LoadedFixture,
     loadFixture,
     touchpoints,
@@ -52,13 +53,6 @@ describe('migrateCustomersToPools', () => {
         path.join(__dirname, '__data__', `migrate-customer-pools-${name}-${process.env.DB ?? 'sqljs'}`);
 
     /** The pool of each Channel which the fixture declares, or undefined if all are on the default pool. */
-    function fixturePools(fixture: FixtureDefinition) {
-        const pools = new Map((fixture.channels ?? []).map(c => [c.code, c.customerPool ?? 'default']));
-        return [...pools.values()].some(pool => pool !== 'default')
-            ? (channel: Channel) => pools.get(channel.code) ?? 'default'
-            : undefined;
-    }
-
     // The default case and the "who can sign in where" rehearsal: a v3 database keeps one customer
     // base (or the pools which the fixture declares), and every Customer signs in on the same
     // Channels as before, as the same Customer.
