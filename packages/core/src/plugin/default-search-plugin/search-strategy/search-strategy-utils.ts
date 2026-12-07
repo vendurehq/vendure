@@ -1,7 +1,6 @@
 import {
     Coordinate,
     CurrencyCode,
-    LanguageCode,
     PriceRange,
     SearchResult,
     SearchResultAsset,
@@ -10,96 +9,117 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { Brackets, QueryBuilder, SelectQueryBuilder } from 'typeorm';
 
-import { SearchIndexItem } from '../entities/search-index-item.entity';
+import { RequestContext } from '../../../api/common/request-context';
+import { idsAreEqual } from '../../../common/utils';
+import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
 
 /**
- * Maps a raw database result to a SearchResult.
+ * @description
+ * Maps a row of the {@link SqlSearchStrategy} statement to a SearchResult. A row without a
+ * price has a `null` price: the variant has no price in the Market, or the context has no Market.
+ * An Asset which the context does not see, such as one owned by another Store, is left out.
+ *
+ * @docsCategory DefaultSearchPlugin
  */
-export function mapToSearchResult(raw: any, currencyCode: CurrencyCode): SearchResult {
-    const price =
-        raw.minPrice !== undefined
-            ? ({ min: raw.minPrice, max: raw.maxPrice } as PriceRange)
-            : ({ value: raw.si_price } as SinglePrice);
-    const priceWithTax =
-        raw.minPriceWithTax !== undefined
-            ? ({ min: raw.minPriceWithTax, max: raw.maxPriceWithTax } as PriceRange)
-            : ({ value: raw.si_priceWithTax } as SinglePrice);
-
-    const productAsset: SearchResultAsset | undefined = !raw.si_productAssetId
-        ? undefined
-        : {
-              id: raw.si_productAssetId,
-              preview: raw.si_productPreview,
-              focalPoint: parseFocalPoint(raw.si_productPreviewFocalPoint),
-          };
-    const productVariantAsset: SearchResultAsset | undefined = !raw.si_productVariantAssetId
-        ? undefined
-        : {
-              id: raw.si_productVariantAssetId,
-              preview: raw.si_productVariantPreview,
-              focalPoint: parseFocalPoint(raw.si_productVariantPreviewFocalPoint),
-          };
-
-    const enabled = raw.productEnabled != null ? !!Number(raw.productEnabled) : raw.si_enabled;
+export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolean): SearchResult {
+    const priceOf = (min: unknown, max: unknown, value: unknown): PriceRange | SinglePrice | null => {
+        if (grouped) {
+            return min == null || max == null ? null : { min: Number(min), max: Number(max) };
+        }
+        return value == null ? null : { value: Number(value) };
+    };
+    const assetOf = (prefix: 'product' | 'productVariant'): SearchResultAsset | undefined => {
+        const id = raw[`${prefix}AssetId`];
+        const visible = isVisibleTo(
+            ctx,
+            raw[`${prefix}AssetOwnerStoreId`],
+            raw[`${prefix}AssetOwnerSellerId`],
+        );
+        return id == null || !visible
+            ? undefined
+            : {
+                  id,
+                  preview: raw[`${prefix}Preview`],
+                  focalPoint: parseFocalPoint(raw[`${prefix}PreviewFocalPoint`]),
+              };
+    };
+    const storeIds = splitIds(raw.storeIds);
     return {
-        sku: raw.si_sku,
-        slug: raw.si_slug,
-        price,
-        enabled,
-        priceWithTax,
-        currencyCode,
-        productVariantId: raw.si_productVariantId,
-        productId: raw.si_productId,
-        productName: raw.si_productName,
-        productVariantName: raw.si_productVariantName,
-        description: raw.si_description,
-        facetIds: raw.si_facetIds.split(',').map((x: string) => x.trim()),
-        facetValueIds: raw.si_facetValueIds.split(',').map((x: string) => x.trim()),
-        collectionIds: raw.si_collectionIds.split(',').map((x: string) => x.trim()),
-        channelIds: raw.si_channelIds.split(',').map((x: string) => x.trim()),
-        productAsset,
-        productVariantAsset,
-        score: raw.score || 0,
+        sku: raw.sku,
+        slug: raw.slug,
+        price: priceOf(raw.minPrice, raw.maxPrice, raw.price),
+        priceWithTax: priceOf(raw.minPriceWithTax, raw.maxPriceWithTax, raw.priceWithTax),
+        enabled: toBoolean(raw.enabled),
+        currencyCode: (raw.currencyCode ?? null) as CurrencyCode,
+        productVariantId: raw.productVariantId,
+        productId: raw.productId,
+        productName: raw.productName,
+        productVariantName: raw.productVariantName,
+        description: raw.description,
+        facetIds: splitIds(raw.facetIds),
+        facetValueIds: splitIds(raw.facetValueIds),
+        collectionIds: splitIds(raw.collectionIds),
+        // TODO(v4-channels P11-2): channelIds is deprecated, and has the ids of the Stores, which are those of their Channels while Channel exists.
+        channelIds: storeIds,
+        storeIds,
+        productAsset: assetOf('product'),
+        productVariantAsset: assetOf('productVariant'),
+        score: Number(raw.score) || 0,
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
-        inStock: raw.si_inStock,
-    };
+        inStock: raw.inStock == null ? null : toBoolean(raw.inStock),
+    } as SearchResult;
 }
 
 /**
- * Given the raw query results containing rows with a `facetValues` property line "1,2,1,2",
- * this function returns a map of FacetValue ids => count of how many times they occur.
+ * Parses an aggregate of `[id, count]` pairs, as JSON text or as parsed JSON, into a map of id to
+ * count.
  */
-export function createFacetIdCountMap(facetValuesResult: Array<{ facetValues: string }>) {
+export function parseCountPairs(value: unknown): Map<ID, number> {
     const result = new Map<ID, number>();
-    for (const res of facetValuesResult) {
-        const facetValueIds: ID[] = unique(res.facetValues.split(',').filter(x => x !== ''));
-        for (const id of facetValueIds) {
-            const count = result.get(id);
-            const newCount = count ? count + 1 : 1;
-            result.set(id, newCount);
+    const pairs = typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+    if (Array.isArray(pairs)) {
+        for (const pair of pairs) {
+            if (Array.isArray(pair) && pair[0] != null) {
+                result.set(String(pair[0]), Number(pair[1]));
+            }
         }
     }
     return result;
 }
 
-/**
- * Given the raw query results containing rows with a `collections` property line "1,2,1,2",
- * this function returns a map of Collection ids => count of how many times they occur.
- */
-export function createCollectionIdCountMap(collectionsResult: Array<{ collections: string }>) {
-    const result = new Map<ID, number>();
-    for (const res of collectionsResult) {
-        const collectionIds: ID[] = unique(res.collections.split(',').filter(x => x !== ''));
-        for (const id of collectionIds) {
-            const count = result.get(id);
-            const newCount = count ? count + 1 : 1;
-            result.set(id, newCount);
-        }
+/** Whether the context sees an Asset of the given owner: see `getReadableOwners()` */
+function isVisibleTo(ctx: RequestContext, ownerStoreId: ID | null, ownerSellerId: ID | null): boolean {
+    const owners = getReadableOwners(ctx);
+    if (!owners) {
+        return true;
     }
-    return result;
+    return owners.some(owner => {
+        if (owner.kind === 'seller') {
+            return ownerSellerId != null && idsAreEqual(ownerSellerId, owner.sellerId);
+        }
+        if (owner.kind === 'store') {
+            return ownerSellerId == null && ownerStoreId != null && idsAreEqual(ownerStoreId, owner.storeId);
+        }
+        return ownerSellerId == null && ownerStoreId == null;
+    });
+}
+
+function splitIds(value: unknown): string[] {
+    if (value == null || value === '') {
+        return [];
+    }
+    return unique(
+        String(value)
+            .split(',')
+            .map(x => x.trim())
+            .filter(x => x !== ''),
+    );
+}
+
+function toBoolean(value: unknown): boolean {
+    return value === true || value === 1 || value === '1' || value === 't' || value === 'true';
 }
 
 function parseFocalPoint(focalPoint: any): Coordinate | undefined {
@@ -113,10 +133,6 @@ function parseFocalPoint(focalPoint: any): Coordinate | undefined {
     return;
 }
 
-export function createPlaceholderFromId(id: ID): string {
-    return '_' + id.toString().replace(/-/g, '_');
-}
-
 /**
  * Returns true if the given sort parameter actually specifies a field to sort by.
  *
@@ -127,50 +143,4 @@ export function createPlaceholderFromId(id: ID): string {
  */
 export function hasSortParameter(sort?: SearchResultSortParameter | null): sort is SearchResultSortParameter {
     return sort != null && Object.values(sort).some(value => value != null);
-}
-
-/**
- * Applies language constraints for {@link SearchIndexItem} query.
- *
- * @param qb QueryBuilder instance
- * @param languageCode Preferred language code
- * @param defaultLanguageCode Default language code that is used if {@link SearchIndexItem} is not available in preferred language
- */
-export function applyLanguageConstraints(
-    qb: SelectQueryBuilder<SearchIndexItem>,
-    languageCode: LanguageCode,
-    defaultLanguageCode: LanguageCode,
-) {
-    const lcEscaped = qb.escape('languageCode');
-    const ciEscaped = qb.escape('channelId');
-    const pviEscaped = qb.escape('productVariantId');
-
-    if (languageCode === defaultLanguageCode) {
-        qb.andWhere(`si.${lcEscaped} = :languageCode`, {
-            languageCode,
-        });
-    } else {
-        qb.andWhere(`si.${lcEscaped} IN (:...languageCodes)`, {
-            languageCodes: [languageCode, defaultLanguageCode],
-        });
-
-        qb.leftJoin(
-            SearchIndexItem,
-            'sil',
-            `sil.${lcEscaped} = :languageCode AND sil.${ciEscaped} = si.${ciEscaped} AND sil.${pviEscaped} = si.${pviEscaped}`,
-            {
-                languageCode,
-            },
-        );
-
-        qb.andWhere(
-            new Brackets(qb1 => {
-                qb1.where(`si.${lcEscaped} = :languageCode1`, {
-                    languageCode1: languageCode,
-                }).orWhere(`sil.${lcEscaped} IS NULL`);
-            }),
-        );
-    }
-
-    return qb;
 }

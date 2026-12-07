@@ -37,9 +37,8 @@ const searchProductsByCurrencyDocument = graphql(`
     }
 `);
 
-const isNonSqliteDatabase = process.env.DB != null && process.env.DB !== 'sqljs';
-
-describe.skipIf(isNonSqliteDatabase)('Default search plugin currency indexing', () => {
+// Each Market of a Store has its own price rows, in the Market's currency
+describe('Default search plugin currency indexing', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             plugins: [DefaultSearchPlugin.init({}), DefaultJobQueuePlugin],
