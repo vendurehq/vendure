@@ -42,7 +42,7 @@ export enum StoreGlobalCatalog {
  *
  * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
  * keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
- * Channel's id. Nothing reads the Store yet.
+ * Channel's id. The {@link StoreService} writes a Store through its Channel.
  *
  * @docsCategory entities
  * @since 4.0.0
