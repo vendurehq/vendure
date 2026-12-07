@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveSettingsStore, validateStoreIdSearch } from './settings-store.js';
+import { canCreateInStore, resolveSettingsStore, validateStoreIdSearch } from './settings-store.js';
 
 describe('resolveSettingsStore', () => {
     it('leaves the Store to the server in a Store scope', () => {
@@ -13,14 +13,14 @@ describe('resolveSettingsStore', () => {
         ).toEqual({ needsStore: false, storeId: undefined, ready: true });
     });
 
-    it('sends the picked Store in a Store scope', () => {
+    it('ignores a Store picked in the URL in a Store scope, which shows no picker', () => {
         expect(
             resolveSettingsStore({
                 scope: { kind: 'STORE', storeId: '1' },
                 pickedStoreId: '3',
                 firstStoreId: '1',
             }),
-        ).toEqual({ needsStore: false, storeId: '3', ready: true });
+        ).toEqual({ needsStore: false, storeId: undefined, ready: true });
     });
 
     it('is not ready before the scope is chosen', () => {
@@ -56,5 +56,14 @@ describe('validateStoreIdSearch', () => {
     it('reads the Store id as a string and keeps the other parameters', () => {
         expect(validateStoreIdSearch({ storeId: 2, page: 3 })).toEqual({ storeId: '2', page: 3 });
         expect(validateStoreIdSearch({ sort: 'code' })).toEqual({ sort: 'code', storeId: undefined });
+    });
+});
+
+describe('canCreateInStore', () => {
+    it("creates in a Store from the All Stores scope or from that Store's scope only", () => {
+        expect(canCreateInStore({ kind: 'GLOBAL' }, '3')).toBe(true);
+        expect(canCreateInStore({ kind: 'STORE', storeId: '3' }, '3')).toBe(true);
+        expect(canCreateInStore({ kind: 'STORE', storeId: '1' }, '3')).toBe(false);
+        expect(canCreateInStore(undefined, '3')).toBe(false);
     });
 });

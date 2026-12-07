@@ -14,9 +14,10 @@ export interface SettingsStore {
 }
 
 /**
- * Resolves the Store of a settings page: the Store picked on the page, such as the Store whose
- * page links to "Add market". Without one, in a Store or Seller scope the server uses the active
- * Store. In the All Stores scope the server needs a Store as soon as there are two, so it is the
+ * Resolves the Store of a settings page. In a Store or Seller scope the server uses the active
+ * Store, and a Store picked in the URL is ignored: the page shows no picker, so it must not list
+ * another Store's items. In the All Stores scope the server needs a Store as soon as there are
+ * two, so it is the picked Store (such as the Store whose page links to "Add market") or else the
  * first Store.
  */
 export function resolveSettingsStore(input: {
@@ -26,7 +27,7 @@ export function resolveSettingsStore(input: {
 }): SettingsStore {
     const { scope, pickedStoreId, firstStoreId } = input;
     if (scope?.kind !== 'GLOBAL') {
-        return { needsStore: false, storeId: pickedStoreId, ready: !!scope };
+        return { needsStore: false, storeId: undefined, ready: !!scope };
     }
     const storeId = pickedStoreId ?? firstStoreId;
     return { needsStore: true, storeId, ready: !!storeId };
@@ -39,6 +40,23 @@ export function resolveSettingsStore(input: {
 export function useSettingsStore(pickedStoreId: string | undefined): SettingsStore {
     const { scope, stores } = useScope();
     return resolveSettingsStore({ scope, pickedStoreId, firstStoreId: stores.items[0]?.id });
+}
+
+/**
+ * True when a Market or SalesChannel can be created in the given Store from the current scope:
+ * in the All Stores scope, where the new page takes the Store from the URL, or in that Store's
+ * own scope. In another Store's scope the new page would use the active Store instead.
+ */
+export function canCreateInStore(scope: DashboardScope | undefined, storeId: string): boolean {
+    return scope?.kind === 'GLOBAL' || scope?.storeId === storeId;
+}
+
+/**
+ * {@link canCreateInStore} for the active scope.
+ */
+export function useCanCreateInStore(storeId: string): boolean {
+    const { scope } = useScope();
+    return canCreateInStore(scope, storeId);
 }
 
 /**

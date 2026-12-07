@@ -6,12 +6,14 @@ import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
 import { useStoreMarkets } from '../hooks/use-store-settings-lists.js';
 
 /**
  * The Markets of a Store, each linking to its page.
  */
 export function StoreMarketsTable({ storeId }: Readonly<{ storeId: string }>) {
+    const canCreate = useCanCreateInStore(storeId);
     const { data } = useStoreMarkets(storeId);
     return (
         <div className="flex flex-col gap-2" data-testid="store-markets">
@@ -54,17 +56,19 @@ export function StoreMarketsTable({ storeId }: Readonly<{ storeId: string }>) {
                     ))}
                 </TableBody>
             </Table>
-            <PermissionGuard requires={['CreateSettings', 'CreateMarket']}>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-fit"
-                    render={<Link to="/markets/$id" params={{ id: 'new' }} search={{ storeId }} />}
-                >
-                    <PlusIcon />
-                    <Trans>Add market</Trans>
-                </Button>
-            </PermissionGuard>
+            {canCreate && (
+                <PermissionGuard requires={['CreateSettings', 'CreateMarket']}>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-fit"
+                        render={<Link to="/markets/$id" params={{ id: 'new' }} search={{ storeId }} />}
+                    >
+                        <PlusIcon />
+                        <Trans>Add market</Trans>
+                    </Button>
+                </PermissionGuard>
+            )}
         </div>
     );
 }
