@@ -45,6 +45,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | `roleIds` in Admin API calls                                                                                                     | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
+| `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
 | Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal` | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected). |
 
@@ -604,6 +605,16 @@ orderOptions: {
 - Import everything from `@vendure/dashboard`. Imports from the `@/vdb/*` and `@/graphql/*` aliases are deprecated. They still resolve, but now to `@vendure/dashboard`, and log a warning. An import of something that `@vendure/dashboard` does not export fails with a "missing export" error. The aliases will be removed in v5.
 - Remove the `@/vdb/*` path from your `tsconfig.json`. `@vendure/dashboard` now ships type declarations, so TypeScript no longer reads the Dashboard's source.
 - The package no longer ships the Dashboard's TypeScript source. Code that reads files from `node_modules/@vendure/dashboard/src` must import from `@vendure/dashboard` instead.
+
+## The Dashboard works in a Store or Seller scope
+
+The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It no longer sends the `vendure-token` Channel token.
+
+- Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
+- `useChannel()` and `ChannelProvider` are deprecated and kept until Channel is removed. `activeChannel` is the Channel of the active Store, with the currency, tax and language fields of the active Market. A Seller scope has no `activeChannel`. `channels` holds the Stores loaded so far, and `setActiveChannel(id)` sets a Store scope.
+- `usePermissions().hasPermissions()` checks the active scope: the global permissions in an all-Stores scope, and the Store's or Seller's permissions too in a Store or Seller scope.
+- `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`. A saved `activeChannelId` is read once as a Store scope.
+- The `channelTokenKey` option of the Dashboard plugin's `api` options is not read any more. Set `storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey` there only if the Dashboard reaches the server under other header names.
 
 ## CLI login API
 

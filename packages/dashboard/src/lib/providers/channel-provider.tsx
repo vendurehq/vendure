@@ -1,8 +1,10 @@
-import { LS_KEY_SELECTED_CHANNEL_TOKEN } from '@/vdb/constants.js';
-import { api } from '@/vdb/graphql/api.js';
+import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
+import { scopeStoresDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { CHANNEL_ADAPTER_STORES_QUERY_KEY, type ScopeStore } from '@/vdb/providers/scope-provider.js';
+import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
@@ -35,20 +37,6 @@ const activeChannelDocument = graphql(
     [channelFragment],
 );
 
-const channelsDocument = graphql(
-    `
-        query ChannelInformation {
-            channels {
-                items {
-                    ...ChannelInfo
-                }
-                totalItems
-            }
-        }
-    `,
-    [channelFragment],
-);
-
 // Define the type for a channel
 type ActiveChannel = ResultOf<typeof activeChannelDocument>['activeChannel'];
 export type Channel = ResultOf<typeof channelFragment>;
@@ -64,6 +52,10 @@ export type SimpleChannel = Pick<Channel, 'id' | 'code' | 'token'>;
  * Provides information about the active channel, and the means to set a new
  * active channel.
  *
+ * Since 4.0.0, it is an adapter of the {@link ScopeContextValue}: see {@link ChannelProvider}.
+ *
+ * @deprecated Use {@link useScope}. Removed with Channel.
+ *
  * @docsCategory hooks
  * @docsPage useChannel
  * @since 3.3.0
@@ -76,7 +68,9 @@ export interface ChannelContext {
     isLoading: boolean;
     /**
      * @description
-     * An array of all available channels.
+     * The Channels of the Stores the administrator covers, up to 1000
+     * ({@link CHANNEL_ADAPTER_STORE_LIMIT}). For a longer list, use the paged `stores` of
+     * {@link useScope}.
      */
     channels: Channel[];
     /**
@@ -86,7 +80,7 @@ export interface ChannelContext {
     activeChannel: ActiveChannel | undefined;
     /**
      * @description
-     * The function to set the active channel.
+     * The function to set the active channel. Sets the scope of the Channel's Store.
      */
     setActiveChannel: (channelId: string) => void;
     /**
@@ -94,174 +88,154 @@ export interface ChannelContext {
      * The function to refresh the channels.
      */
     refreshChannels: () => void;
-}
-
-/**
- * Retrieves the channel token from localStorage.
- * Returns null if localStorage is unavailable or an error occurs.
- */
-function getChannelTokenFromLocalStorage(): string | null {
-    try {
-        return localStorage.getItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
-    } catch (e) {
-        console.error('Failed to retrieve channel token from localStorage', e);
-        return null;
-    }
-}
-
-/**
- * Sets the channel token in localStorage, which is then used by the `api`
- * object to ensure we add the correct token header to all API calls.
- */
-function setChannelTokenInLocalStorage(channelToken: string) {
-    try {
-        localStorage.setItem(LS_KEY_SELECTED_CHANNEL_TOKEN, channelToken);
-    } catch (e) {
-        console.error('Failed to store selected channel in localStorage', e);
-    }
+    /**
+     * @description
+     * The error of loading `channels`, if it failed.
+     *
+     * @since 4.0.0
+     */
+    channelsError?: Error | null;
 }
 
 // Create the context
 export const ChannelContext = React.createContext<ChannelContext | undefined>(undefined);
 
-export function ChannelProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-    const queryClient = useQueryClient();
-    const {
-        setActiveChannelId,
-        settings: { activeChannelId },
-    } = useUserSettings();
-    const { channels: userChannels, isAuthenticated, refreshCurrentUser } = useAuth();
-    const [selectedChannelId, setSelectedChannelId] = React.useState<string | undefined>(() => {
-        return activeChannelId;
-    });
+/**
+ * The Channel fields of a Store and its default Market, for the `channels` of the context.
+ */
+function storeToChannel(store: ScopeStore): Channel {
+    const market = store.defaultMarket;
+    return {
+        id: store.id,
+        code: store.code,
+        token: store.defaultSalesChannel.token,
+        defaultLanguageCode: store.defaultLanguageCode,
+        defaultCurrencyCode: market.currencyCode,
+        pricesIncludeTax: market.pricesIncludeTax,
+        availableLanguageCodes: market.availableLanguageCodes,
+        availableCurrencyCodes: [market.currencyCode],
+    } as Channel;
+}
 
-    // Fetch active channel
+/**
+ * The most Stores the adapter loads for `channels`. An install with more should use the paged
+ * `stores` of {@link useScope}.
+ */
+export const CHANNEL_ADAPTER_STORE_LIMIT = 1000;
+
+type StorePage = { items: ScopeStore[]; totalItems: number };
+
+/**
+ * Loads up to {@link CHANNEL_ADAPTER_STORE_LIMIT} Stores. The first page has no `take`, so the
+ * server returns as many as its `adminListQueryLimit` allows, and the next pages are of that size.
+ */
+export async function loadAllStores(
+    fetchPage: (skip: number, take: number | undefined) => Promise<StorePage>,
+): Promise<ScopeStore[]> {
+    const first = await fetchPage(0, undefined);
+    const items = [...first.items];
+    const pageSize = first.items.length;
+    const wanted = Math.min(first.totalItems, CHANNEL_ADAPTER_STORE_LIMIT);
+    while (pageSize > 0 && items.length < wanted) {
+        const page = await fetchPage(items.length, Math.min(pageSize, wanted - items.length));
+        if (!page.items.length) {
+            break;
+        }
+        items.push(...page.items);
+    }
+    return items.slice(0, CHANNEL_ADAPTER_STORE_LIMIT);
+}
+
+function fetchStorePage(skip: number, take: number | undefined): Promise<StorePage> {
+    return api
+        .query(scopeStoresDocument, { options: { skip, take, sort: { id: 'ASC' } } }, WITHOUT_SCOPE_HEADERS)
+        .then(result => result.stores);
+}
+
+/**
+ * @description
+ * Provides the {@link ChannelContext} on top of the {@link ScopeProvider}, for code written
+ * before 4.0.0. The active Channel is the Channel of the active Store, which has the Store's id.
+ * Its currency, tax and language fields are those of the active Market, so a Market picked in
+ * the Store applies to them. A Seller scope has no active Channel.
+ *
+ * @deprecated Use {@link useScope}. Removed with Channel.
+ */
+export function ChannelProvider({ children }: Readonly<{ children: React.ReactNode }>) {
+    const { isAuthenticated } = useAuth();
+    const { scope, market, setScope, refresh: refreshScope, isLoading: isScopeLoading } = useScope();
+    const queryClient = useQueryClient();
+    const isSellerScope = scope?.kind === 'SELLER';
+
+    // TODO(v4-channels P11-2): activeChannel goes with Channel; the Store, Market and SalesChannel of useScope() replace it.
     const { data: activeChannelData, isLoading: isActiveChannelLoading } = useQuery({
-        queryKey: ['activeChannel', isAuthenticated],
+        queryKey: ['activeChannel', getScopeKey(scope), isAuthenticated],
         queryFn: () => api.query(activeChannelDocument),
         retry: false,
-        enabled: isAuthenticated,
+        enabled: isAuthenticated && !!scope && !isSellerScope,
     });
 
-    // Fetch all available channels
-    const { data: channelsData } = useQuery({
-        queryKey: ['channels', isAuthenticated],
-        queryFn: () => api.query(channelsDocument),
-        retry: false,
+    // Callers written before 4.0.0 treat `channels` as the full list, so the adapter loads every
+    // page of the Stores in its own query, apart from the scope state's paged and searchable list.
+    // The list doesn't depend on the scope, so it is kept across scope changes (see
+    // QUERY_KEYS_KEPT_ON_SCOPE_CHANGE) and only reloaded by refreshChannels().
+    const { data: allStores, error: channelsError } = useQuery({
+        queryKey: [CHANNEL_ADAPTER_STORES_QUERY_KEY, isAuthenticated],
+        queryFn: () => loadAllStores(fetchStorePage),
+        retry: 1,
+        staleTime: Infinity,
         enabled: isAuthenticated,
     });
+    const channels = React.useMemo(() => (allStores ?? []).map(storeToChannel), [allStores]);
 
-    // Filter channels based on user permissions
-    const channels = React.useMemo(() => {
-        // If user has specific channels assigned, use those
-        if (userChannels && userChannels.length > 0) {
-            // Map user channels to match the Channel type structure
-            return userChannels.map(ch => {
-                const fullChannelData = channelsData?.channels.items.find(c => c.id === ch.id);
-                return {
-                    id: ch.id,
-                    code: fullChannelData?.code ?? ch.code,
-                    token: fullChannelData?.token ?? ch.token,
-                    defaultLanguageCode: fullChannelData?.defaultLanguageCode || 'en',
-                    defaultCurrencyCode: fullChannelData?.defaultCurrencyCode || 'USD',
-                    pricesIncludeTax: fullChannelData?.pricesIncludeTax || false,
-                    availableLanguageCodes: fullChannelData?.availableLanguageCodes || ['en'],
-                    availableCurrencyCodes: fullChannelData?.availableCurrencyCodes || ['USD'],
-                };
-            });
+    const activeChannel = React.useMemo<ActiveChannel | undefined>(() => {
+        const channel = activeChannelData?.activeChannel;
+        if (!channel || isSellerScope) {
+            return undefined;
         }
-        // Otherwise use all channels
-        return channelsData?.channels.items || [];
-    }, [userChannels, channelsData?.channels.items]);
+        if (!market) {
+            return channel;
+        }
+        return {
+            ...channel,
+            defaultCurrencyCode: market.currencyCode,
+            pricesIncludeTax: market.pricesIncludeTax,
+            defaultLanguageCode: market.defaultLanguageCode,
+            availableLanguageCodes: market.availableLanguageCodes,
+            // A Market has one currency, as the Channels of `channels` have
+            availableCurrencyCodes: [market.currencyCode],
+        } as ActiveChannel;
+    }, [activeChannelData, isSellerScope, market]);
 
-    // Set the selected channel and update localStorage
-    const setSelectedChannel = React.useCallback(
-        (channelId: string) => {
-            const channel = channels.find(c => c.id === channelId);
-            if (!channel) {
-                return;
-            }
-            const previousToken = getChannelTokenFromLocalStorage();
-            setChannelTokenInLocalStorage(channel.token);
-            setSelectedChannelId(channelId);
-            setActiveChannelId(channelId);
-            // Only invalidate queries if the channel token actually changed.
-            // A no-op selection (e.g. clicking the already-active channel)
-            // would otherwise cause every visible query to flash through
-            // a fetching state for no reason.
-            if (previousToken !== channel.token) {
-                queryClient.invalidateQueries();
-            }
-        },
-        [queryClient, channels, setActiveChannelId],
+    const setActiveChannel = React.useCallback(
+        (channelId: string) => setScope({ kind: 'STORE', storeId: channelId }),
+        [setScope],
     );
 
-    // If no selected channel is set but we have an active channel, use that
-    // Also validate that the selected channel is accessible to the user
-    React.useEffect(() => {
-        const validChannelIds = channels.map(c => c.id);
-
-        // If selected channel is not valid for this user, reset it
-        if (selectedChannelId && validChannelIds.length && !validChannelIds.includes(selectedChannelId)) {
-            setSelectedChannelId(undefined);
-        } else if (selectedChannelId && channels.length > 0) {
-            // Ensure channel token in localStorage stays in sync with selected channel.
-            // This handles the case where activeChannelId persists but the token was cleared (e.g., after logout).
-            const selectedChannel = channels.find(c => c.id === selectedChannelId);
-            if (selectedChannel) {
-                const currentToken = getChannelTokenFromLocalStorage();
-                if (currentToken !== selectedChannel.token) {
-                    setChannelTokenInLocalStorage(selectedChannel.token);
-                    // Invalidate queries to refetch with the corrected token
-                    queryClient.invalidateQueries({
-                        queryKey: ['activeChannel', isAuthenticated],
-                    });
-                }
-            }
-        } else if (channels.length > 0) {
-            // If no selected channel is set, use the first available channel
-            const defaultChannel = channels[0];
-            setSelectedChannelId(defaultChannel.id);
-            const currentToken = getChannelTokenFromLocalStorage();
-            if (currentToken !== defaultChannel.token) {
-                setChannelTokenInLocalStorage(defaultChannel.token);
-                // The active channel query may have been refetched (e.g. by
-                // refreshChannels() after deleting the current channel) while
-                // localStorage still held the now-deleted channel's token, and
-                // it is not retried (retry: false). Invalidate it now that the
-                // token points at a valid channel so the active channel
-                // recovers without requiring a full page reload.
-                queryClient.invalidateQueries({
-                    queryKey: ['activeChannel', isAuthenticated],
-                });
-            }
-        }
-    }, [selectedChannelId, channels, queryClient, isAuthenticated]);
-
-    const isLoading = isActiveChannelLoading;
-
-    // Find the selected channel from the list of channels
-    const selectedChannel = activeChannelData?.activeChannel;
-
     const refreshChannels = React.useCallback(() => {
-        refreshCurrentUser();
-        queryClient.invalidateQueries({
-            queryKey: ['channels'],
-        });
-        queryClient.invalidateQueries({
-            queryKey: ['activeChannel'],
-        });
-    }, [refreshCurrentUser, queryClient]);
+        refreshScope();
+        void queryClient.invalidateQueries({ queryKey: [CHANNEL_ADAPTER_STORES_QUERY_KEY] });
+        void queryClient.invalidateQueries({ queryKey: ['activeChannel'] });
+    }, [refreshScope, queryClient]);
 
     const contextValue: ChannelContext = React.useMemo(
         () => ({
             channels,
-            activeChannel: selectedChannel,
-            isLoading,
-            setActiveChannel: setSelectedChannel,
+            activeChannel,
+            isLoading: isScopeLoading || isActiveChannelLoading,
+            setActiveChannel,
             refreshChannels,
+            channelsError,
         }),
-        [channels, selectedChannel, isLoading, setSelectedChannel, refreshChannels],
+        [
+            channels,
+            activeChannel,
+            isScopeLoading,
+            isActiveChannelLoading,
+            setActiveChannel,
+            refreshChannels,
+            channelsError,
+        ],
     );
 
     return <ChannelContext.Provider value={contextValue}>{children}</ChannelContext.Provider>;

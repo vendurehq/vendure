@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
     allowedPermissionsAt,
+    getPermissionsInScope,
+    hasAllowedPermissionInScope,
     hasAllowedPermissionInStore,
     PermissionScopesByName,
     UserScopes,
@@ -85,5 +87,111 @@ describe('hasAllowedPermissionInStore()', () => {
 
     it('allows nothing without scopes', () => {
         expect(hasAllowedPermissionInStore(undefined, '2', ['UpdateSettings'], scopesByName)).toBe(false);
+    });
+});
+
+describe('getPermissionsInScope()', () => {
+    const scopes: UserScopes = {
+        global: ['ReadSettings'],
+        stores: [{ storeId: '2', permissions: ['UpdateProduct'] }],
+        sellers: [{ sellerId: '7', permissions: ['ReadOrder'] }],
+    };
+
+    it('holds only the global permissions in a global scope', () => {
+        expect([...getPermissionsInScope(scopes, { kind: 'GLOBAL' })]).toEqual(['ReadSettings']);
+        expect([...getPermissionsInScope(scopes, undefined)]).toEqual(['ReadSettings']);
+    });
+
+    it("adds the Store's permissions in a Store scope", () => {
+        expect([...getPermissionsInScope(scopes, { kind: 'STORE', storeId: '2' })]).toEqual([
+            'ReadSettings',
+            'UpdateProduct',
+        ]);
+        expect([...getPermissionsInScope(scopes, { kind: 'STORE', storeId: '3' })]).toEqual(['ReadSettings']);
+    });
+
+    it("adds the Seller's permissions in a Seller scope, also in a Store", () => {
+        expect([...getPermissionsInScope(scopes, { kind: 'SELLER', sellerId: '7', storeId: '2' })]).toEqual([
+            'ReadSettings',
+            'ReadOrder',
+        ]);
+    });
+});
+
+describe('hasAllowedPermissionInScope()', () => {
+    const scopes: UserScopes = {
+        global: [],
+        stores: [{ storeId: '2', permissions: ['UpdateSettings', 'UpdateFacet'] }],
+        sellers: [{ sellerId: '7', permissions: ['UpdateProduct', 'UpdateFacet'] }],
+    };
+
+    it('allows a global holder in every scope', () => {
+        expect(
+            hasAllowedPermissionInScope(globalAdmin, { kind: 'GLOBAL' }, ['UpdateSettings'], scopesByName),
+        ).toBe(true);
+        expect(
+            hasAllowedPermissionInScope(
+                globalAdmin,
+                { kind: 'SELLER', sellerId: '7' },
+                ['UpdateSettings'],
+                scopesByName,
+            ),
+        ).toBe(true);
+    });
+
+    it('checks only global assignments in a global scope', () => {
+        expect(hasAllowedPermissionInScope(scopes, { kind: 'GLOBAL' }, ['UpdateFacet'], scopesByName)).toBe(
+            false,
+        );
+    });
+
+    it('allows a Store assignment in its Store', () => {
+        expect(
+            hasAllowedPermissionInScope(
+                scopes,
+                { kind: 'STORE', storeId: '2' },
+                ['UpdateFacet'],
+                scopesByName,
+            ),
+        ).toBe(true);
+        expect(
+            hasAllowedPermissionInScope(
+                scopes,
+                { kind: 'STORE', storeId: '3' },
+                ['UpdateFacet'],
+                scopesByName,
+            ),
+        ).toBe(false);
+    });
+
+    it('drops a global-only permission at Store scope', () => {
+        expect(
+            hasAllowedPermissionInScope(
+                scopes,
+                { kind: 'STORE', storeId: '2' },
+                ['UpdateSettings', 'UpdateGlobalSettings'],
+                scopesByName,
+            ),
+        ).toBe(false);
+    });
+
+    it('allows a Seller assignment only with permissions which apply to a Seller', () => {
+        expect(
+            hasAllowedPermissionInScope(
+                scopes,
+                { kind: 'SELLER', sellerId: '7' },
+                ['UpdateProduct'],
+                scopesByName,
+            ),
+        ).toBe(true);
+        // UpdateFacet does not apply at Seller scope
+        expect(
+            hasAllowedPermissionInScope(
+                scopes,
+                { kind: 'SELLER', sellerId: '7' },
+                ['UpdateFacet'],
+                scopesByName,
+            ),
+        ).toBe(false);
     });
 });
