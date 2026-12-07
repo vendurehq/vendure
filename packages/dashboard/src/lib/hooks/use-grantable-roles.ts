@@ -107,9 +107,9 @@ export function useGrantableRoles(options: GrantOptions = {}) {
      * The scopes picked when the Role is picked.
      */
     const defaultScopesFor = useCallback(
-        (roleId: string, activeStoreId: string | undefined): RoleScope[] => {
+        (roleId: string, activeScope: RoleScope | undefined): RoleScope[] => {
             const role = roleById(roleId);
-            return role ? defaultGrantScopes(role, activeStoreId, scopes, scopesByName, grantOptions) : [];
+            return role ? defaultGrantScopes(role, activeScope, scopes, scopesByName, grantOptions) : [];
         },
         [roleById, scopes, scopesByName, grantOptions],
     );
