@@ -515,6 +515,16 @@ describe('the mapping file', () => {
         });
     });
 
+    it('reads an entry with the name of the v3 join table', () => {
+        fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), {
+            Brand: { shape: 'StoreAware', channelJoinTable: 'brand_channels' },
+            Ticket: { shape: 'Store' },
+        });
+        const loaded = readMappingFile(dir);
+        expect(loaded.shapes).toEqual(new Map([['Brand', 'StoreAware']]));
+        expect(loaded.invalid).toEqual(['Ticket']);
+    });
+
     it('reports invalid shapes and refuses a file that is not an object', () => {
         fs.writeJsonSync(path.join(dir, MAPPING_FILE_NAME), { Brand: 'Store' });
         expect(readMappingFile(dir).invalid).toEqual(['Brand']);

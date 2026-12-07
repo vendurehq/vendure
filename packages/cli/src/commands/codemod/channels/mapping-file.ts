@@ -21,7 +21,16 @@ export type EntityShape = (typeof ENTITY_SHAPES)[number];
  */
 export const MAPPING_FILE_NAME = 'vendure-v4-entities.json';
 
-export type EntityMapping = Record<string, EntityShape | null>;
+/**
+ * An entry with the name of the v3 join table of the entity's `channels` relation, for a relation
+ * which had `@JoinTable({ name })`. The data migration reads it; the codemod needs the shape only.
+ */
+export interface EntityMappingEntry {
+    shape: EntityShape;
+    channelJoinTable?: string;
+}
+
+export type EntityMapping = Record<string, EntityShape | EntityMappingEntry | null>;
 
 export interface LoadedMapping {
     /** The entities with a valid shape */
@@ -35,6 +44,22 @@ export interface LoadedMapping {
 
 export function isEntityShape(value: unknown): value is EntityShape {
     return typeof value === 'string' && (ENTITY_SHAPES as readonly string[]).includes(value);
+}
+
+/** The shape of a mapping value: a shape, or an entry with a shape and a join table name. */
+function shapeOf(value: unknown): EntityShape | undefined {
+    if (isEntityShape(value)) {
+        return value;
+    }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const { shape, channelJoinTable } = value as Record<string, unknown>;
+        if (
+            isEntityShape(shape) &&
+            (channelJoinTable === undefined || typeof channelJoinTable === 'string')
+        ) {
+            return shape;
+        }
+    }
 }
 
 /**
@@ -62,8 +87,9 @@ export function readMappingFile(projectDir: string): LoadedMapping {
     const shapes = new Map<string, EntityShape>();
     const invalid: string[] = [];
     for (const [name, value] of Object.entries(raw)) {
-        if (isEntityShape(value)) {
-            shapes.set(name, value);
+        const shape = shapeOf(value);
+        if (shape) {
+            shapes.set(name, shape);
         } else if (value !== null) {
             invalid.push(name);
         }
