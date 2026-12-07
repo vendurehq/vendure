@@ -135,7 +135,8 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         } else if (ctx.isSellerContext) {
             where.push(`${si('ownerSellerId')} = ${param(ctx.sellerId)}`);
         } else if (!ctx.isGlobal && ctx.store) {
-            // A Store context without a Market finds the variants which the Store has, without a price
+            // A Store context without a Market finds the variants which the Store has, without a price.
+            // They are those with a price row in one of its Markets, so a Store without Markets finds none.
             where.push(
                 `EXISTS (SELECT 1 FROM ${table(SearchPrice)} sps WHERE sps.${e('productId')} = ${si('productId')} ` +
                     `AND sps.${e('productVariantId')} = ${si('productVariantId')} AND sps.${e('storeId')} = ${param(ctx.store.id)})`,
