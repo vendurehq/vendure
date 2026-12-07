@@ -51,7 +51,12 @@ function expectedOrdersByStore(fixture: FixtureDefinition): Record<string, numbe
 export function channelsMigrationSuite(
     fixtures: FixtureDefinition[],
     config: Required<VendureConfig>,
-    expectations: { [fixture: string]: (result: ChannelsMigrationResult) => void } = {},
+    expectations: {
+        [fixture: string]: (
+            result: ChannelsMigrationResult,
+            queryRunner: QueryRunner,
+        ) => void | Promise<void>;
+    } = {},
 ) {
     describe.each(fixtures)('$name', fixture => {
         let loaded: LoadedFixture;
@@ -104,7 +109,7 @@ export function channelsMigrationSuite(
             ]) {
                 expect(await queryRunner.hasTable(table), table).toBe(false);
             }
-            expectations[fixture.name]?.(result);
+            await expectations[fixture.name]?.(result, queryRunner);
         });
 
         it('has the expected data in each Store', async () => {

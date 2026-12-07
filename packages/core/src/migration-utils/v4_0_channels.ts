@@ -2,12 +2,15 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import {
+    PURE_SELLER_KIND,
+    SELLER_CHANNEL_TABLE,
+} from '../service/helpers/store-mirror/seller-channel-record';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
-import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
+import { MigrationSql } from './migration-sql';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
 import {
     CustomerPoolsMigrationOptions,
@@ -27,12 +30,7 @@ import {
     OrderLineSellersMigrationResult,
     prepareOrderLineSellers,
 } from './v4_0_order_line_sellers';
-import {
-    chooseOrderChannel,
-    getLineSellerChannelsSql,
-    migrateOrdersToStores,
-    OrderStoresMigrationResult,
-} from './v4_0_order_stores';
+import { countOrdersByChannel, migrateOrdersToStores, OrderStoresMigrationResult } from './v4_0_order_stores';
 import {
     migrateOutOfStockThresholdToChannels,
     OutOfStockThresholdMigrationResult,
@@ -49,6 +47,13 @@ import {
     removeLegacyRoleData,
 } from './v4_0_role_assignments';
 import { previewRoleAssignmentMigration } from './v4_0_role_assignments_preview';
+import {
+    convertSellerChannels,
+    detectSellerChannels,
+    SellerChannelClassification,
+    SellerChannelConversionResult,
+    SellerChannelDetectionOptions,
+} from './v4_0_seller_channels';
 import { migrateStockLocationOwners, StockLocationOwnersMigrationResult } from './v4_0_stock_location_owners';
 import {
     CatalogAssignmentsMigrationResult,
@@ -153,6 +158,12 @@ export interface ChannelsMigrationOptions {
     entities?: PluginEntityMapping;
     /**
      * @description
+     * Sets the kind of a Channel by its code, instead of the kind which
+     * {@link detectSellerChannels} detects: `'store'`, `'seller'` or `'seller-and-store'`.
+     */
+    sellerChannels?: SellerChannelDetectionOptions['sellerChannels'];
+    /**
+     * @description
      * Compares the counts after the migration with the counts that {@link previewChannelsMigration}
      * predicted from the v3 data, and throws when they differ. Turn it off only to re-run the
      * migration on a database which v4 servers have changed since the first run.
@@ -178,14 +189,20 @@ export interface ChannelsMigrationOptions {
  * @since 4.0.0
  */
 export interface ChannelsMigrationCounts {
-    /** One Store per Channel. */
+    /** One Store per Channel, except the Channels of pure Sellers. */
     stores: number;
-    /** One Market per currency of each Channel. */
+    /** One Market per currency of each Store. */
     markets: number;
     /** One SalesChannel per Channel, with the Channel's token. */
     salesChannels: number;
     /** The Orders of each Store, by the code of its Channel. A seller Order is counted in the Store of its aggregate Order. */
     ordersByStore: Record<string, number>;
+    /**
+     * The Listings of Sellers: the shop Listings of a Seller's ProductVariants which become the
+     * Seller's, and those of a "Seller + Store" in its own Store. `null` when the v3 assignments
+     * of ProductVariants are gone, and the prediction can't be made.
+     */
+    sellerListings: number | null;
 }
 
 /**
@@ -211,6 +228,8 @@ export interface ChannelsMigrationPreview {
     after: ChannelsMigrationCounts;
     /** The Channels, each with the currencies which become its Store's Markets and base price lists. */
     channels: Array<{ code: string; currencies: string[]; pool: string }>;
+    /** What each Channel other than the default Channel becomes, and why. See {@link detectSellerChannels}. */
+    sellerChannels: SellerChannelClassification[];
     /** The CustomerPools after the migration, by code. */
     pools: string[];
     /**
@@ -245,6 +264,7 @@ export interface ChannelsMigrationStepResults {
     stockLocationOwners: StockLocationOwnersMigrationResult;
     paymentMethodOwners: PaymentMethodOwnersMigrationResult;
     promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
+    sellerChannels: SellerChannelConversionResult;
     pluginEntities: Record<string, PoolScopedEntityMigrationResult | null>;
 }
 
@@ -322,6 +342,7 @@ interface Step<K extends keyof ChannelsMigrationStepResults> {
 function channelsMigrationSteps(
     queryRunner: QueryRunner,
     options: ChannelsMigrationOptions,
+    preview: ChannelsMigrationPreview,
     log: Log,
 ): Array<Step<keyof ChannelsMigrationStepResults>> {
     const storefront =
@@ -365,6 +386,8 @@ function channelsMigrationSteps(
         stockLocationOwners: () => migrateStockLocationOwners(queryRunner),
         paymentMethodOwners: () => migratePaymentMethodOwners(queryRunner),
         promotionAndShippingOwners: () => migratePromotionAndShippingOwners(queryRunner),
+        // After every per-Store step: it moves what each Seller holds from its Channel's Store
+        sellerChannels: () => convertSellerChannels(queryRunner, preview.sellerChannels),
         // After the pools, which the pool roots go to
         pluginEntities: () => migratePluginEntities(queryRunner, options.entities ?? {}),
     };
@@ -479,7 +502,7 @@ export async function migrateChannelsFromV3(
         steps: {},
     };
     const steps: Partial<Record<keyof ChannelsMigrationStepResults, unknown>> = result.steps;
-    for (const step of channelsMigrationSteps(queryRunner, options, log)) {
+    for (const step of channelsMigrationSteps(queryRunner, options, preview, log)) {
         let stepResult: unknown;
         try {
             stepResult = await step.run();
@@ -509,6 +532,12 @@ export async function migrateChannelsFromV3(
     }
     for (const difference of differences) {
         log.warn(`Differs from the prediction: ${difference}`);
+    }
+    for (const kept of result.steps.sellerChannels?.keptStores ?? []) {
+        log.warn(
+            `The Store of the Seller Channel "${kept.code}" was kept, because it still has rows in: ` +
+                `${kept.tables.join(', ')}. Move them to another Store, then delete the Store.`,
+        );
     }
     log.info(
         `Migrated ${result.after.stores} Channel(s) to Stores, with ${result.after.markets} Market(s) ` +
@@ -573,7 +602,10 @@ export async function removeLegacyChannelTables(
  */
 export async function previewChannelsMigration(
     queryRunner: QueryRunner,
-    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'poolForChannel'> = {},
+    options: Pick<
+        ChannelsMigrationOptions,
+        'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels'
+    > = {},
 ): Promise<ChannelsMigrationPreview> {
     const sql = new MigrationSql(queryRunner);
     const { esc, tbl } = sql;
@@ -610,6 +642,11 @@ export async function previewChannelsMigration(
             : null;
     const hasRoleTables =
         (await sql.hasTable('user_roles_role')) && (await sql.hasTable('role_channels_channel'));
+    const sellerChannels = await detectSellerChannels(queryRunner, {
+        sellerChannels: options.sellerChannels,
+    });
+    const pureSellers = new Set(sellerChannels.filter(c => c.kind === 'seller').map(c => c.code));
+    const stores = channels.filter(c => !pureSellers.has(c.code));
     return {
         before: {
             channels: channels.length,
@@ -621,12 +658,15 @@ export async function previewChannelsMigration(
             prices: await count('product_variant_price'),
         },
         after: {
-            stores: channels.length,
-            markets: channels.reduce((sum, c) => sum + c.currencies.length, 0),
+            stores: stores.length,
+            markets: stores.reduce((sum, c) => sum + c.currencies.length, 0),
+            // The SalesChannel of a pure Seller moves to the Store where it sells
             salesChannels: channels.length,
             ordersByStore: await predictOrdersByStore(sql, channels),
+            sellerListings: await predictSellerListings(sql, sellerChannels),
         },
         channels: channels.map(({ code, currencies, pool }) => ({ code, currencies, pool })),
+        sellerChannels,
         pools: [...new Set([DEFAULT_CUSTOMER_POOL_CODE, ...channels.map(c => c.pool)])].sort(),
         roleAssignments: hasRoleTables
             ? (
@@ -645,12 +685,9 @@ function channelCurrencies(defaultCurrencyCode: string, available: string | stri
     return [...new Set([defaultCurrencyCode, ...list.filter(code => code)])];
 }
 
-const ORDER_BATCH_SIZE = 500;
-
 /**
- * The Orders which `migrateOrdersToStores` gives to each Store, from the v3 Channels of each
- * Order. A seller Order goes to the Store of its aggregate Order. It counts as it reads the
- * Orders, in batches, so it holds one batch at a time.
+ * The Orders which `migrateOrdersToStores` gives to each Store, by Channel code. A seller Order
+ * is counted in the Store of its aggregate Order.
  *
  * It calls the same `chooseOrderChannel()` as the migration, so the check after the migration
  * shows that every Order got a Store, not that the choice is right: the e2e specs check the
@@ -660,60 +697,65 @@ async function predictOrdersByStore(
     sql: MigrationSql,
     channels: Array<{ id: ID; code: string }>,
 ): Promise<Record<string, number>> {
-    const { esc, tbl } = sql;
     const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
-    if (!defaultChannel || !(await sql.hasTable('order_channels_channel'))) {
+    if (!defaultChannel) {
         return {};
     }
-    const lineSellerChannelsSql = await getLineSellerChannelsSql(sql);
     const codeOf = new Map(channels.map(c => [String(c.id), c.code]));
     const result: Record<string, number> = {};
-    let lastId: ID | undefined;
-    for (;;) {
-        const after = lastId == null ? '' : `WHERE ${esc('id')} > :lastId`;
-        const orders = await sql.rows<{ id: ID; type: string; aggregateOrderId: ID | null }>(
-            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('type')} AS ${esc('type')},
-                ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}
-             FROM ${tbl('order')} ${after} ORDER BY ${esc('id')} LIMIT ${ORDER_BATCH_SIZE}`,
-            { lastId },
-        );
-        if (!orders.length) {
-            break;
-        }
-        lastId = orders[orders.length - 1].id;
-        // A seller Order is counted with its aggregate Order, below
-        const storeOrders = orders.filter(o => !(o.type === SELLER_ORDER_TYPE && o.aggregateOrderId != null));
-        if (!storeOrders.length) {
-            continue;
-        }
-        const orderIds = storeOrders.map(o => o.id);
-        const assignments = await sql.rows<{ orderId: ID; channelId: ID }>(
-            `SELECT ${esc('orderId')} AS ${esc('orderId')}, ${esc('channelId')} AS ${esc('channelId')}
-             FROM ${tbl('order_channels_channel')} WHERE ${esc('orderId')} IN (:...orderIds)`,
-            { orderIds },
-        );
-        const sellerChannels = await sql.rows<{ orderId: ID; sellerChannelId: ID }>(lineSellerChannelsSql, {
-            orderIds,
-        });
-        const sellerOrders = await sql.rows<{ aggregateOrderId: ID; n: unknown }>(
-            `SELECT ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}, COUNT(*) AS ${esc('n')}
-             FROM ${tbl('order')}
-             WHERE ${esc('type')} = :sellerType AND ${esc('aggregateOrderId')} IN (:...orderIds)
-             GROUP BY ${esc('aggregateOrderId')}`,
-            { sellerType: SELLER_ORDER_TYPE, orderIds },
-        );
-        for (const order of storeOrders) {
-            const channelId = chooseOrderChannel(
-                assignments.filter(a => idsAreEqual(a.orderId, order.id)).map(a => a.channelId),
-                defaultChannel.id,
-                sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
-            );
-            const code = codeOf.get(String(channelId)) ?? String(channelId);
-            const ownSellerOrders = sellerOrders.find(s => idsAreEqual(s.aggregateOrderId, order.id));
-            result[code] = (result[code] ?? 0) + 1 + Number(ownSellerOrders?.n ?? 0);
-        }
+    for (const [channelId, counts] of await countOrdersByChannel(sql, defaultChannel.id)) {
+        const code = codeOf.get(channelId) ?? channelId;
+        result[code] = (result[code] ?? 0) + counts.orders + counts.sellerOrders;
     }
     return sortKeys(result);
+}
+
+/**
+ * The Listings which `convertSellerChannels()` gives the Sellers: one per v3 assignment of a
+ * Seller's ProductVariant to another Channel, and for a "Seller + Store", one per ProductVariant
+ * in its own Store. A Seller converted by an earlier run already has them.
+ */
+async function predictSellerListings(
+    sql: MigrationSql,
+    sellerChannels: SellerChannelClassification[],
+): Promise<number | null> {
+    const { esc, tbl } = sql;
+    if (!(await sql.hasTable('product_variant_channels_channel'))) {
+        return null;
+    }
+    const pvcc = tbl('product_variant_channels_channel');
+    // On a v3 schema, the v4 migration has not created the table yet
+    let total = (await sql.hasTable('listing'))
+        ? Number(
+              (
+                  await sql.rows<{ n: unknown }>(
+                      `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl('listing')} WHERE ${esc('sellerId')} IS NOT NULL`,
+                  )
+              )[0].n,
+          )
+        : 0;
+    const recorded = await sql.hasTable(SELLER_CHANNEL_TABLE);
+    for (const channel of sellerChannels.filter(c => c.kind !== 'store')) {
+        if (
+            recorded &&
+            (await sql.exists(`SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} WHERE ${esc('channelId')} = :id`, {
+                id: channel.channelId,
+            }))
+        ) {
+            continue;
+        }
+        const own = channel.kind === 'seller-and-store' ? '' : ` AND b.${esc('channelId')} <> :id`;
+        const [row] = await sql.rows<{ n: unknown }>(
+            `SELECT COUNT(*) AS ${esc('n')} FROM ${pvcc} b
+             INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = b.${esc('productVariantId')}
+             WHERE pv.${esc('deletedAt')} IS NULL${own}
+             AND EXISTS (SELECT 1 FROM ${pvcc} a WHERE a.${esc('productVariantId')} = b.${esc('productVariantId')}
+                 AND a.${esc('channelId')} = :id)`,
+            { id: channel.channelId },
+        );
+        total += Number(row.n);
+    }
+    return total;
 }
 
 /** The counts of {@link ChannelsMigrationCounts} in the migrated database. */
@@ -728,10 +770,24 @@ async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrat
          FROM ${tbl('order')} o INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = o.${esc('storeId')}
          GROUP BY c.${esc('code')}`,
     );
+    // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets
+    const notAPureSeller = async (column: string) =>
+        (await sql.hasTable(SELLER_CHANNEL_TABLE))
+            ? `${esc(column)} NOT IN (SELECT ${esc('channelId')} FROM ${tbl(SELLER_CHANNEL_TABLE)} WHERE ${esc('kind')} = '${PURE_SELLER_KIND}')`
+            : '1 = 1';
+    const countWhere = async (table: string, condition: string) =>
+        Number(
+            (
+                await sql.rows<{ n: unknown }>(
+                    `SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)} WHERE ${condition}`,
+                )
+            )[0].n,
+        );
     return {
-        stores: await count('store'),
-        markets: await count('market'),
+        stores: await countWhere('store', await notAPureSeller('id')),
+        markets: await countWhere('market', await notAPureSeller('storeId')),
         salesChannels: await count('sales_channel'),
+        sellerListings: await countWhere('listing', `${esc('sellerId')} IS NOT NULL`),
         ordersByStore: sortKeys(Object.fromEntries(orders.map(row => [row.code, Number(row.n)]))),
     };
 }
@@ -742,6 +798,11 @@ function compareCounts(expected: ChannelsMigrationCounts, actual: ChannelsMigrat
         if (expected[key] !== actual[key]) {
             differences.push(`${key}: expected ${expected[key]}, found ${actual[key]}`);
         }
+    }
+    if (expected.sellerListings !== null && expected.sellerListings !== actual.sellerListings) {
+        differences.push(
+            `sellerListings: expected ${expected.sellerListings}, found ${actual.sellerListings}`,
+        );
     }
     const codes = new Set([...Object.keys(expected.ordersByStore), ...Object.keys(actual.ordersByStore)]);
     for (const code of [...codes].sort()) {

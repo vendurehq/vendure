@@ -18,6 +18,7 @@ export const migrateChannelsDefinition = defineCommand({
     examples: [
         'vendure migrate channels',
         'vendure migrate channels --default-channel-assignments store',
+        'vendure migrate channels --seller bobs-parts --seller carols-crafts --seller-and-store alices-wares --store wholesale',
         'vendure migrate channels --json',
     ],
     run: () => import('./migrate-channels.run.js'),

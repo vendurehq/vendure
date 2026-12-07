@@ -1,0 +1,57 @@
+import { ID } from '@vendure/common/lib/shared-types';
+import { EntityManager } from 'typeorm';
+
+/**
+ * The table in which the v3 data migration records the Channels it migrated to Sellers. It goes
+ * with Channel.
+ *
+ * @internal
+ */
+// TODO(v4-channels P11-2): drop the table together with Channel and the mirror.
+export const SELLER_CHANNEL_TABLE = 'v4_seller_channel';
+
+/**
+ * How the v3 data migration migrated a Channel which sold as a Seller:
+ *
+ * - `seller`: a pure Seller. Its Store is gone, and its SalesChannel sells the Seller's products in
+ *   the Store of the marketplace.
+ * - `seller-and-store`: a Seller which also had a storefront. It keeps its Store.
+ *
+ * @internal
+ */
+export type RecordedSellerChannelKind = 'seller' | 'seller-and-store';
+
+/** The kind recorded for a pure Seller, which has no Store. @internal */
+export const PURE_SELLER_KIND: RecordedSellerChannelKind = 'seller';
+
+/**
+ * The ids of the Channels which the v3 data migration migrated to pure Sellers. The Store mirror
+ * leaves them out: such a Channel has no Store of its own, and its SalesChannel belongs to another
+ * Store. Empty on a database which the migration has not converted.
+ *
+ * @internal
+ */
+export async function findPureSellerChannelIds(manager: EntityManager): Promise<Set<string>> {
+    const ownRunner = manager.queryRunner ? undefined : manager.connection.createQueryRunner();
+    const queryRunner = manager.queryRunner ?? ownRunner;
+    try {
+        const table = manager.connection.driver.buildTableName(
+            SELLER_CHANNEL_TABLE,
+            (manager.connection.driver.options as { schema?: string }).schema,
+            manager.connection.driver.database,
+        );
+        if (!queryRunner || !(await queryRunner.hasTable(table))) {
+            return new Set();
+        }
+        const esc = (name: string) => manager.connection.driver.escape(name);
+        const rows: Array<{ channelId: ID }> = await manager.query(
+            `SELECT ${esc('channelId')} AS ${esc('channelId')} FROM ${table
+                .split('.')
+                .map(esc)
+                .join('.')} WHERE ${esc('kind')} = '${PURE_SELLER_KIND}'`,
+        );
+        return new Set(rows.map(row => String(row.channelId)));
+    } finally {
+        await ownRunner?.release();
+    }
+}

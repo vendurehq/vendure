@@ -42,7 +42,9 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
       "POSTER USD 2400",
     ],
     "pricesIncludeTax": false,
-    "products": [],
+    "products": [
+      "poster",
+    ],
     "promotions": [],
     "seller": "Alice's Wares",
     "settings": [
@@ -60,9 +62,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "variants": [],
   },
   "bobs-parts": {
-    "admins": [
-      "bob",
-    ],
+    "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
     "assets": [
@@ -88,11 +88,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
       "Seller PaymentSettled USD",
     ],
     "paymentMethods": [],
-    "prices": [
-      "MUG USD 500",
-      "TSHIRT USD 1000",
-      "TSHIRT-L USD 1200",
-    ],
+    "prices": [],
     "pricesIncludeTax": false,
     "products": [],
     "promotions": [],
@@ -179,12 +175,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
       "Default Stock Location",
     ],
     "taxZone": "Europe",
-    "variants": [
-      "MUG",
-      "POSTER",
-      "TSHIRT",
-      "TSHIRT-L",
-    ],
+    "variants": [],
   },
 }
 `;
@@ -193,13 +184,14 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
 {
   "preview": {
     "after": {
-      "markets": 3,
+      "markets": 2,
       "ordersByStore": {
         "__default_channel__": 3,
         "alices-wares": 2,
       },
       "salesChannels": 3,
-      "stores": 3,
+      "sellerListings": 5,
+      "stores": 2,
     },
     "before": {
       "channels": 3,
@@ -237,6 +229,38 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
       "default",
     ],
     "roleAssignments": 6,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "bobs-parts",
+        "detectedKind": "seller",
+        "kind": "seller",
+        "sellerId": 2,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": true,
+          "sellerOrders": 1,
+          "storefrontOrders": 0,
+          "twoChannelShape": true,
+          "variants": 3,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "alices-wares",
+        "detectedKind": "seller-and-store",
+        "kind": "seller-and-store",
+        "sellerId": 3,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": true,
+          "sellerOrders": 2,
+          "storefrontOrders": 1,
+          "twoChannelShape": true,
+          "variants": 1,
+        },
+      },
+    ],
   },
   "stepsRun": [
     "trackInventory",
@@ -254,6 +278,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }

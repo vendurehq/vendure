@@ -263,6 +263,7 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
         "wholesale": 1,
       },
       "salesChannels": 4,
+      "sellerListings": 0,
       "stores": 4,
     },
     "before": {
@@ -308,6 +309,53 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
       "default",
     ],
     "roleAssignments": 5,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "wholesale",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 5,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "education",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 5,
+        },
+      },
+      {
+        "channelId": 4,
+        "code": "trade",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 2,
+        },
+      },
+    ],
   },
   "stepsRun": [
     "trackInventory",
@@ -325,6 +373,7 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }
@@ -602,6 +651,7 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
         "de": 1,
       },
       "salesChannels": 4,
+      "sellerListings": 0,
       "stores": 4,
     },
     "before": {
@@ -648,6 +698,53 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
       "default",
     ],
     "roleAssignments": 6,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "de",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 4,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "at",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 0,
+          "twoChannelShape": false,
+          "variants": 4,
+        },
+      },
+      {
+        "channelId": 4,
+        "code": "ch",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 4,
+        },
+      },
+    ],
   },
   "stepsRun": [
     "trackInventory",
@@ -665,6 +762,7 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }
@@ -744,6 +842,7 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
         "__default_channel__": 1,
       },
       "salesChannels": 1,
+      "sellerListings": 0,
       "stores": 1,
     },
     "before": {
@@ -768,6 +867,7 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
       "default",
     ],
     "roleAssignments": 3,
+    "sellerChannels": [],
   },
   "stepsRun": [
     "trackInventory",
@@ -785,6 +885,7 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }
@@ -987,6 +1088,7 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
         "globex": 1,
       },
       "salesChannels": 3,
+      "sellerListings": 0,
       "stores": 3,
     },
     "before": {
@@ -1027,6 +1129,38 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
       "globex",
     ],
     "roleAssignments": 5,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "acme",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": true,
+          "variants": 3,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "globex",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": true,
+          "variants": 2,
+        },
+      },
+    ],
   },
   "stepsRun": [
     "trackInventory",
@@ -1044,6 +1178,7 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }
@@ -1275,6 +1410,7 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
         "web": 1,
       },
       "salesChannels": 3,
+      "sellerListings": 0,
       "stores": 3,
     },
     "before": {
@@ -1313,6 +1449,38 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
       "default",
     ],
     "roleAssignments": 5,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "web",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 4,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "app",
+        "detectedKind": "store",
+        "kind": "store",
+        "sellerId": 1,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": false,
+          "sellerOrders": 0,
+          "storefrontOrders": 1,
+          "twoChannelShape": false,
+          "variants": 4,
+        },
+      },
+    ],
   },
   "stepsRun": [
     "trackInventory",
@@ -1330,6 +1498,7 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "sellerChannels",
     "pluginEntities",
   ],
 }

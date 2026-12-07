@@ -79,7 +79,11 @@ In v3 a User received each of their Roles' permissions on every Channel the Role
 
 It gives every Role its owner. A Role assigned to exactly one Channel other than the default Channel is owned by that Channel's Store. Every other Role, assigned to several Channels, to none or only to the default Channel, is global. All existing grants stay valid under these owners.
 
-Seller channels are migrated like any other Channel for now: their grants become assignments in their Store. Seller detection, which turns them into Sellers, moves those assignments to the Seller later.
+`migrateChannelsFromV3()` detects the Channels of a marketplace's Sellers (see [Seller channels](/developer-guide/migrating-from-v3/database-migration#seller-channels)), and converts their grants after the other steps:
+
+- A pure Seller has no Store in v4. Each grant on its Channel becomes an assignment for the Seller, and its Roles become the Seller's.
+- A "Seller + Store", a Seller with a storefront of its own, keeps its Store. Each administrator's grant on its Channel becomes two assignments, one in the Store and one for the Seller. A Role the Store owned which is now assigned for the Seller too becomes global, so that both assignments may hold it.
+- API keys keep only their Store assignments, because a v3 key worked only in its Channels.
 
 ### Grants on the default Channel
 
