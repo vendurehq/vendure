@@ -298,6 +298,91 @@ describe('Buyer visibility', () => {
         });
     });
 
+    describe('the visibility hash', () => {
+        const activeBuyerVisibilityDocument = graphql(`
+            query ActiveBuyerVisibility {
+                activeBuyerVisibility {
+                    hash
+                    restricted
+                }
+            }
+        `);
+        async function visibility() {
+            return (await shopClient.query(activeBuyerVisibilityDocument)).activeBuyerVisibility;
+        }
+        let unrestrictedHash: string;
+        let companyAHash: string;
+
+        it('is the same for a guest and for a buyer with no catalog', async () => {
+            await shopClient.asAnonymousUser();
+            const guest = await visibility();
+            await asCustomer(other);
+            expect(await visibility()).toEqual(guest);
+            expect(guest.restricted).toBe(false);
+            expect(guest.hash).toMatch(/^[0-9a-f]{32}$/);
+            unrestrictedHash = guest.hash;
+        });
+
+        it('is the same for every Company A buyer', async () => {
+            await asCustomer(companyA);
+            const first = await visibility();
+            expect(first.restricted).toBe(true);
+            expect(first.hash).not.toBe(unrestrictedHash);
+            companyAHash = first.hash;
+            // Another session of the same buyer
+            await shopClient.asAnonymousUser();
+            await asCustomer(companyA);
+            expect(await visibility()).toEqual(first);
+
+            // Another buyer in the same groups
+            for (const groupId of [companyAGroupId, wholesaleGroupId]) {
+                await adminClient.query(addCustomersToGroupDocument, { groupId, customerIds: [other.id] });
+            }
+            await asCustomer(other);
+            await pollUntil(async () => (await visibility()).hash === companyAHash);
+            for (const groupId of [companyAGroupId, wholesaleGroupId]) {
+                await adminClient.query(removeCustomersFromGroupDocument, {
+                    groupId,
+                    customerIds: [other.id],
+                });
+            }
+            await pollUntil(async () => (await visibility()).hash === unrestrictedHash);
+        });
+
+        it('changes for Company A, and no one else, when the contents of its catalog change', async () => {
+            const { setTestBuyerCatalog: publicCatalog } = await adminClient.query(setCatalogDocument, {
+                input: { name: 'Public', targets: [publicTarget], productVariantIds: ['T_4'] },
+            });
+            await shopClient.asAnonymousUser();
+            const guest = await visibility();
+            expect(guest.restricted).toBe(true);
+            await asCustomer(other);
+            expect(await visibility()).toEqual(guest);
+            await asCustomer(companyA);
+            expect((await visibility()).hash).toBe(companyAHash);
+
+            // Saving CA bumps its version
+            await adminClient.query(setCatalogDocument, {
+                input: {
+                    id: companyACatalogId,
+                    name: 'CA',
+                    targets: [groupTarget(companyAGroupId)],
+                    productVariantIds: ['T_1', 'T_2'],
+                },
+            });
+            const changed = await visibility();
+            expect(changed.restricted).toBe(true);
+            expect(changed.hash).not.toBe(companyAHash);
+            await asCustomer(other);
+            expect(await visibility()).toEqual(guest);
+            await shopClient.asAnonymousUser();
+            expect(await visibility()).toEqual(guest);
+
+            await adminClient.query(deleteCatalogDocument, { id: publicCatalog.id });
+            await pollUntil(async () => (await visibility()).hash === unrestrictedHash);
+        });
+    });
+
     // The SQL conditions of BuyerVisibilityService, on the real database
     describe('the SQL conditions', () => {
         let service: BuyerVisibilityService;

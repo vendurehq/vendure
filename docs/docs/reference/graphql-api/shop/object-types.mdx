@@ -368,6 +368,31 @@ type BuyerPrice {
 }`}
 </GraphQLDoc>
 
+<a name="buyervisibility"></a>
+
+## BuyerVisibility
+
+<GraphQLDoc
+  type="type"
+  typeName="BuyerVisibility"
+  typeLinks={{
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+  }}
+>
+{`"""What the active buyer may see of the catalog."""
+type BuyerVisibility {
+  """
+  A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+  and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+  changes when what the buyer may see changes.
+  """
+  hash: String!
+  """Whether the buyer sees only part of the catalog"""
+  restricted: Boolean!
+}`}
+</GraphQLDoc>
+
 <a name="channel"></a>
 
 ## Channel
@@ -1980,8 +2005,8 @@ type NotVerifiedError {
     Seller: '/reference/graphql-api/shop/object-types#seller',
     Money: '/reference/graphql-api/shop/object-types#money',
     String: '/reference/graphql-api/shop/object-types#string',
-    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     BuyerPrice: '/reference/graphql-api/shop/object-types#buyerprice',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
   }}
 >
 {`"""
@@ -2000,9 +2025,9 @@ type Offer {
   priceWithTax: Money
   """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
   stockLevel: String!
-  purchasable: PurchasableStatus!
   """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
   buyerPrice: BuyerPrice
+  purchasable: PurchasableStatus!
 }`}
 </GraphQLDoc>
 
@@ -2962,13 +2987,13 @@ type PriceRange {
     Asset: '/reference/graphql-api/shop/object-types#asset',
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     Offer: '/reference/graphql-api/shop/object-types#offer',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
     FacetValue: '/reference/graphql-api/shop/object-types#facetvalue',
     ProductVariantTranslation: '/reference/graphql-api/shop/object-types#productvarianttranslation',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2998,11 +3023,6 @@ type PriceRange {
   """
   priceWithTax: Money
   """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-  status of the shop's own offer, as for \`price\`. Since 4.0.0
-  """
-  purchasable: PurchasableStatus!
-  """
   The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
   sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
   """
@@ -3021,6 +3041,11 @@ type PriceRange {
   options: [ProductOption!]!
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Since 4.0.0
+  """
+  purchasable: PurchasableStatus!
   customFields: JSON
 }`}
 </GraphQLDoc>
