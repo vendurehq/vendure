@@ -44,7 +44,7 @@ function build(overrides: Record<string, unknown> = {}) {
         connection: {
             getRepository: () => ({
                 createQueryBuilder: () => queryBuilder,
-                find: () => Promise.resolve([{ id: 1, code: 'main' }]),
+                find: () => Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
             }),
             rawConnection: { hasMetadata: () => false },
         },
@@ -60,11 +60,14 @@ function build(overrides: Record<string, unknown> = {}) {
         zoneService: { getAllWithMembers: () => Promise.resolve([]) },
         taxRateService: { findOverlappingZoneRates: () => Promise.resolve([]) },
         shippingMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
-        paymentMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
+        paymentMethodService: {
+            findAll: () => Promise.resolve({ items: [], totalItems: 1 }),
+            getEnabledStorePaymentMethods: () => Promise.resolve([{}]),
+        },
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
-        roleService: { userHasPermissionOnChannel: vi.fn(() => Promise.resolve(true)) },
+        roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},
         ...overrides,
@@ -103,7 +106,9 @@ describe('StoreReadinessService', () => {
         const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
         try {
             const { service } = build({
-                paymentMethodService: { findAll: () => Promise.reject(new Error('database is down')) },
+                paymentMethodService: {
+                    getEnabledStorePaymentMethods: () => Promise.reject(new Error('database is down')),
+                },
                 stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) },
             });
             const report = await service.check(superadminCtx);
@@ -120,7 +125,7 @@ describe('StoreReadinessService', () => {
     });
 
     it('skips channels the caller may not read, and refuses them when asked for by ID', async () => {
-        const denied = build({ roleService: { userHasPermissionOnChannel: () => Promise.resolve(false) } });
+        const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 

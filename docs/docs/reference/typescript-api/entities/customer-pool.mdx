@@ -2,14 +2,15 @@
 title: "CustomerPool"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/customer-pool/customer-pool.entity.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/customer-pool/customer-pool.entity.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
 
 A CustomerPool holds the customer accounts which one or more [Store](/reference/typescript-api/entities/store#store)s share. Every Store
 references exactly one pool. By default an installation has a single pool, which all its Stores
 share.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, every Store is on the one
-default pool, and nothing reads the pool yet.
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the pool of a Channel's
+Store is chosen when the Channel is created (the default pool if none is given), and can be
+changed only while the Store has no Customers or Orders.
 
 ```ts title="Signature"
 class CustomerPool extends VendureEntity {

@@ -39,7 +39,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { StoredMediaUpload } from '../helpers/stored-media/stored-media.service';
 import { checkSuperadminCredentials } from '../helpers/utils/check-superadmin-credentials';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { getRequestedRoleAssignments } from '../helpers/utils/requested-role-assignments';
+import { GLOBAL_SCOPE } from '../helpers/utils/role-assignment-scope';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -286,9 +286,8 @@ export class AdministratorService {
         if (ctx.session?.authenticationStrategy !== API_KEY_AUTH_STRATEGY_NAME) {
             return undefined;
         }
-        // The ApiKey lookup is intentionally not Channel-scoped: the AuthGuard resolves the key
-        // via the Channel-aware ApiKeyService.findOneByLookupId() on every request, so a key which
-        // gets this far is by definition valid for the current Channel.
+        // The AuthGuard has already resolved the key with ApiKeyService.findOneByLookupId() on
+        // every request. A key belongs to no Channel: its role assignments decide what it may do.
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             select: { id: true, ownerId: true },
             where: {
@@ -314,13 +313,13 @@ export class AdministratorService {
      * Create a new Administrator.
      */
     async create(ctx: RequestContext, input: CreateAdministratorInput): Promise<Administrator> {
-        const roleAssignments = getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
         // Checked before anything is written, so a denied grant leaves no Administrator behind
         // even for callers outside a transaction. RoleAssignmentService.assign checks again.
-        this.roleAssignmentService.assertActiveUserHasPermissionOnChannels(
+        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
             ctx,
             Permission.CreateAdministrator,
-            roleAssignments.map(pair => pair.channelId),
+            roleAssignments.map(pair => pair.scope),
         );
         await this.roleService.assertActiveUserCanGrantRoles(ctx, roleAssignments);
         const normalizedEmail = normalizeEmailAddress(input.emailAddress);
@@ -374,16 +373,14 @@ export class AdministratorService {
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
             }
         }
-        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles on the active
-        // Channel, as deltas through assign / remove. Role changes otherwise go through the
+        // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
+        // the global ones in the default Channel (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
         // assignRolesToUser / removeRolesFromUser mutations. Remove this branch in v5.0.0.
         if (input.roleIds) {
-            await this.roleAssignmentService.replaceRolesOnChannel(
+            await this.roleAssignmentService.replaceRolesFromRoleIds(
                 ctx,
                 administrator.user.id,
                 input.roleIds,
-                // TODO(v4-channels P4-1): the role assignment scope is the request Channel; it becomes global, a Store or a Seller.
-                ctx.channelId,
             );
             updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
         }
@@ -469,19 +466,23 @@ export class AdministratorService {
 
     /**
      * @description
-     * Assigns a Role to the Administrator's User on the active Channel. The write goes
-     * through {@link RoleAssignmentService.assign}, so the active user must be permitted to
-     * grant the Role on the active Channel and a {@link RoleAssignmentEvent} is published.
+     * Assigns a Role to the Administrator's User in the request's Store, as in v3, or globally in a
+     * request to the default Channel (see {@link RoleAssignmentService.getDeprecatedInputPairs}).
+     * Any other scope needs {@link RoleAssignmentService.assign} with an explicit scope. The write
+     * goes through
+     * {@link RoleAssignmentService.assign}, so the active user must be permitted to grant the
+     * Role at that scope and a {@link RoleAssignmentEvent} is published.
      */
     async assignRole(ctx: RequestContext, administratorId: ID, roleId: ID): Promise<Administrator> {
         const administrator = await this.findManageable(ctx, administratorId, Permission.UpdateAdministrator);
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
-        await this.roleAssignmentService.assign(ctx, administrator.user.id, [
-            // TODO(v4-channels P4-1): the role assignment scope is the request Channel; it becomes global, a Store or a Seller.
-            { roleId, channelId: ctx.channelId },
-        ]);
+        await this.roleAssignmentService.assign(
+            ctx,
+            administrator.user.id,
+            await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]),
+        );
         return assertFound(this.findOne(ctx, administratorId));
     }
 
@@ -567,11 +568,9 @@ export class AdministratorService {
 
         const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         const superAdminRole = await this.roleService.getSuperAdminRole();
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        // The SuperAdmin Role is stored as one row on the default Channel (see
-        // RoleAssignment); effective permissions on every Channel are derived from it at
-        // check time by the RolePermissionResolver.
-        const superAdminPair = { roleId: superAdminRole.id, channelId: defaultChannel.id };
+        // The SuperAdmin Role is held globally: one row, from which the RolePermissionResolver
+        // derives every permission in every Store at check time.
+        const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
 
         if (!superAdminUser) {
             const administrator = new Administrator({

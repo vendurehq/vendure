@@ -144,6 +144,19 @@ export class CreateFulfillmentError extends ErrorResult {
   }
 }
 
+export class DuplicateCouponCodeError extends ErrorResult {
+  readonly __typename = 'DuplicateCouponCodeError';
+  readonly errorCode = 'DUPLICATE_COUPON_CODE_ERROR' as any;
+  readonly message = 'DUPLICATE_COUPON_CODE_ERROR';
+  readonly couponCode: Scalars['String'];
+  constructor(
+    input: { couponCode: Scalars['String'] }
+  ) {
+    super();
+    this.couponCode = input.couponCode
+  }
+}
+
 export class DuplicateEntityError extends ErrorResult {
   readonly __typename = 'DuplicateEntityError';
   readonly errorCode = 'DUPLICATE_ENTITY_ERROR' as any;
@@ -457,6 +470,32 @@ export class OrderLimitError extends ErrorResult {
   }
 }
 
+export class OrderLineChangeNotAllowedError extends ErrorResult {
+  readonly __typename = 'OrderLineChangeNotAllowedError';
+  readonly errorCode = 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR' as any;
+  readonly message = 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR';
+  readonly orderLineId: Scalars['ID'];
+  constructor(
+    input: { orderLineId: Scalars['ID'] }
+  ) {
+    super();
+    this.orderLineId = input.orderLineId
+  }
+}
+
+export class OrderLinesNotPurchasableError extends ErrorResult {
+  readonly __typename = 'OrderLinesNotPurchasableError';
+  readonly errorCode = 'ORDER_LINES_NOT_PURCHASABLE_ERROR' as any;
+  readonly message = 'ORDER_LINES_NOT_PURCHASABLE_ERROR';
+  readonly lines: any[];
+  constructor(
+    input: { lines: any[] }
+  ) {
+    super();
+    this.lines = input.lines
+  }
+}
+
 export class OrderModificationError extends ErrorResult {
   readonly __typename = 'OrderModificationError';
   readonly errorCode = 'ORDER_MODIFICATION_ERROR' as any;
@@ -747,6 +786,21 @@ export class SettlePaymentError extends ErrorResult {
   }
 }
 
+export class ShippingCountryNotInMarketError extends ErrorResult {
+  readonly __typename = 'ShippingCountryNotInMarketError';
+  readonly errorCode = 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR' as any;
+  readonly message = 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR';
+  readonly countryCode: Scalars['String'];
+  readonly marketCode: Scalars['String'];
+  constructor(
+    input: { countryCode: Scalars['String'], marketCode: Scalars['String'] }
+  ) {
+    super();
+    this.countryCode = input.countryCode
+    this.marketCode = input.marketCode
+  }
+}
+
 export class VariantNotPurchasableError extends ErrorResult {
   readonly __typename = 'VariantNotPurchasableError';
   readonly errorCode = 'VARIANT_NOT_PURCHASABLE_ERROR' as any;
@@ -763,7 +817,7 @@ export class VariantNotPurchasableError extends ErrorResult {
 }
 
 
-const errorTypeNames = new Set<string>(['AlreadyRefundedError', 'CancelActiveOrderError', 'CancelPaymentError', 'CancellationWouldIncreaseTotalError', 'ChannelDefaultLanguageError', 'CouponCodeExpiredError', 'CouponCodeInvalidError', 'CouponCodeLimitError', 'CreateFulfillmentError', 'DuplicateEntityError', 'EmailAddressConflictError', 'EmptyOrderLineSelectionError', 'FacetInUseError', 'FulfillmentStateTransitionError', 'GuestCheckoutError', 'IneligibleShippingMethodError', 'InsufficientStockError', 'InsufficientStockOnHandError', 'InvalidCredentialsError', 'InvalidFulfillmentHandlerError', 'ItemsAlreadyFulfilledError', 'LanguageNotAvailableError', 'ManualPaymentStateError', 'MimeTypeError', 'MissingConditionsError', 'MissingPasswordError', 'MultipleOrderError', 'NativeAuthStrategyError', 'NegativeQuantityError', 'NoActiveOrderError', 'NoChangesSpecifiedError', 'NothingToRefundError', 'OrderInterceptorError', 'OrderLimitError', 'OrderModificationError', 'OrderModificationStateError', 'OrderPricingEstimateError', 'OrderStateTransitionError', 'OrderTotalWouldBeNegativeError', 'PasswordAlreadySetError', 'PasswordResetTokenExpiredError', 'PasswordResetTokenInvalidError', 'PasswordValidationError', 'PaymentMethodMissingError', 'PaymentOrderMismatchError', 'PaymentStateTransitionError', 'ProductOptionGroupInUseError', 'ProductOptionInUseError', 'QuantityTooGreatError', 'RefundAmountError', 'RefundDestinationError', 'RefundIncompleteError', 'RefundOrderStateError', 'RefundPaymentIdMissingError', 'RefundStateTransitionError', 'SettlePaymentError', 'VariantNotPurchasableError']);
+const errorTypeNames = new Set<string>(['AlreadyRefundedError', 'CancelActiveOrderError', 'CancelPaymentError', 'CancellationWouldIncreaseTotalError', 'ChannelDefaultLanguageError', 'CouponCodeExpiredError', 'CouponCodeInvalidError', 'CouponCodeLimitError', 'CreateFulfillmentError', 'DuplicateCouponCodeError', 'DuplicateEntityError', 'EmailAddressConflictError', 'EmptyOrderLineSelectionError', 'FacetInUseError', 'FulfillmentStateTransitionError', 'GuestCheckoutError', 'IneligibleShippingMethodError', 'InsufficientStockError', 'InsufficientStockOnHandError', 'InvalidCredentialsError', 'InvalidFulfillmentHandlerError', 'ItemsAlreadyFulfilledError', 'LanguageNotAvailableError', 'ManualPaymentStateError', 'MimeTypeError', 'MissingConditionsError', 'MissingPasswordError', 'MultipleOrderError', 'NativeAuthStrategyError', 'NegativeQuantityError', 'NoActiveOrderError', 'NoChangesSpecifiedError', 'NothingToRefundError', 'OrderInterceptorError', 'OrderLimitError', 'OrderLineChangeNotAllowedError', 'OrderLinesNotPurchasableError', 'OrderModificationError', 'OrderModificationStateError', 'OrderPricingEstimateError', 'OrderStateTransitionError', 'OrderTotalWouldBeNegativeError', 'PasswordAlreadySetError', 'PasswordResetTokenExpiredError', 'PasswordResetTokenInvalidError', 'PasswordValidationError', 'PaymentMethodMissingError', 'PaymentOrderMismatchError', 'PaymentStateTransitionError', 'ProductOptionGroupInUseError', 'ProductOptionInUseError', 'QuantityTooGreatError', 'RefundAmountError', 'RefundDestinationError', 'RefundIncompleteError', 'RefundOrderStateError', 'RefundPaymentIdMissingError', 'RefundStateTransitionError', 'SettlePaymentError', 'ShippingCountryNotInMarketError', 'VariantNotPurchasableError']);
 function isGraphQLError(input: any): input is import('@vendure/common/lib/generated-types').ErrorResult {
   return input instanceof ErrorResult || errorTypeNames.has(input.__typename);
 }
@@ -875,6 +929,11 @@ export const adminErrorOperationTypeResolvers = {
     },
   },
   SetCustomerForDraftOrderResult: {
+    __resolveType(value: any) {
+      return isGraphQLError(value) ? (value as any).__typename : 'Order';
+    },
+  },
+  SetOrderMarketResult: {
     __resolveType(value: any) {
       return isGraphQLError(value) ? (value as any).__typename : 'Order';
     },

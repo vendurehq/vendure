@@ -24,6 +24,11 @@ export interface FixtureChannel {
      * price in the default Channel, if the Channel has `pricesIncludeTax: true`.
      */
     priceFactor?: number;
+    /**
+     * The code of a CustomerPool for the Channel's Store, created if it does not exist. Defaults
+     * to the default pool. Stands for a v3 install whose Channels had separate customers.
+     */
+    customerPool?: string;
 }
 
 export interface FixtureDefinition {
@@ -61,6 +66,12 @@ export interface FixtureDefinition {
         channel: string;
         emailAddress: string;
         products: ProductSlug[];
+        /**
+         * The seller Channel of a product, by slug: the product is bought from the Seller of that
+         * Channel, which gets an approved Listing of it in the Store of the order and stock in its
+         * own StockLocation. A product with no seller is the Store's own offer.
+         */
+        sellers?: Partial<Record<ProductSlug, string>>;
         /**
          * The codes of existing shipping methods. Defaults to a method which is created in the
          * Channel.

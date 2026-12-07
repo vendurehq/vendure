@@ -8,10 +8,8 @@ import { AuthenticationMethod } from './authentication-method/authentication-met
 import { ExternalAuthenticationMethod } from './authentication-method/external-authentication-method.entity';
 import { NativeAuthenticationMethod } from './authentication-method/native-authentication-method.entity';
 import {
-    ApiKeyChannel,
     AssetChannel,
     CollectionStore,
-    CustomerChannel,
     FacetChannel,
     FacetValueChannel,
     OrderChannel,
@@ -29,6 +27,7 @@ import { CollectionTranslation } from './collection/collection-translation.entit
 import { Collection } from './collection/collection.entity';
 import { CustomerGroup } from './customer-group/customer-group.entity';
 import { CustomerPool } from './customer-pool/customer-pool.entity';
+import { CustomerStore } from './customer-store/customer-store.entity';
 import { Customer } from './customer/customer.entity';
 import { FacetValueTranslation } from './facet-value/facet-value-translation.entity';
 import { FacetValue } from './facet-value/facet-value.entity';
@@ -75,6 +74,7 @@ import { Region } from './region/region.entity';
 import { RoleAssignment } from './role-assignment/role-assignment.entity';
 import { Role } from './role/role.entity';
 import { SalesChannel } from './sales-channel/sales-channel.entity';
+import { SellerTaxOrigin } from './seller/seller-tax-origin.entity';
 import { SellerTranslation } from './seller/seller-translation.entity';
 import { Seller } from './seller/seller.entity';
 import { AnonymousSession } from './session/anonymous-session.entity';
@@ -92,6 +92,7 @@ import { Release } from './stock-movement/release.entity';
 import { Sale } from './stock-movement/sale.entity';
 import { StockAdjustment } from './stock-movement/stock-adjustment.entity';
 import { StockMovement } from './stock-movement/stock-movement.entity';
+import { StockReservation } from './stock-reservation/stock-reservation.entity';
 import { Store } from './store/store.entity';
 import { Surcharge } from './surcharge/surcharge.entity';
 import { Tag } from './tag/tag.entity';
@@ -124,6 +125,7 @@ export const coreEntitiesMap = {
     Customer,
     CustomerGroup,
     CustomerPool,
+    CustomerStore,
     CustomerHistoryEntry,
     ExternalAuthenticationMethod,
     Facet,
@@ -159,9 +161,7 @@ export const coreEntitiesMap = {
     ProductVariant,
     ProductVariantAsset,
     AssetChannel,
-    ApiKeyChannel,
     CollectionStore,
-    CustomerChannel,
     FacetChannel,
     FacetValueChannel,
     OrderChannel,
@@ -194,6 +194,7 @@ export const coreEntitiesMap = {
     StockLevel,
     StockLocation,
     StockMovement,
+    StockReservation,
     Store,
     Surcharge,
     Tag,
@@ -201,6 +202,7 @@ export const coreEntitiesMap = {
     TaxRate,
     User,
     Seller,
+    SellerTaxOrigin,
     SellerTranslation,
     Zone,
 };

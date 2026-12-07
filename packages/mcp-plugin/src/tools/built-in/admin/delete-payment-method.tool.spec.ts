@@ -13,15 +13,19 @@ function tool(channelCodes: string[]) {
         name: 'Card',
         channels: channelCodes.map(code => ({ id: channelIds[code], code })),
     };
+    // The rule itself is core's: here an unmigrated method, only deleted from the default Channel
     const paymentMethodService = {
+        getDeleteEffect: vi.fn((ctx: any) =>
+            Promise.resolve({
+                deletes: ctx.channelId === 1,
+                otherChannels: method.channels.filter(channel => channel.id !== 1),
+            }),
+        ),
         findOne: vi.fn(() => Promise.resolve(method)),
         delete: vi.fn(() => Promise.resolve({ result: 'DELETED' })),
     };
-    const channelService = {
-        getDefaultChannel: vi.fn(() => Promise.resolve({ id: 1, code: DEFAULT_CHANNEL_CODE })),
-    };
     return {
-        tool: new DeletePaymentMethodTool(paymentMethodService as any, channelService as any),
+        tool: new DeletePaymentMethodTool(paymentMethodService as any),
         paymentMethodService,
     };
 }

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
     OrderLineInput,
+    Permission,
     StockLevelInput,
     StockMovementListOptions,
 } from '@vendure/common/lib/generated-types';
@@ -20,6 +21,7 @@ import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
+import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Allocation } from '../../entity/stock-movement/allocation.entity';
 import { Cancellation } from '../../entity/stock-movement/cancellation.entity';
 import { Release } from '../../entity/stock-movement/release.entity';
@@ -30,12 +32,14 @@ import { EventBus } from '../../event-bus/event-bus';
 import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
 import { StockShortfall, StockShortfallEvent } from '../../event-bus/events/stock-shortfall-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
 import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
+import { StockReservationService } from './stock-reservation.service';
 
 const loggerCtx = 'StockMovementService';
 
@@ -60,6 +64,8 @@ export class StockMovementService {
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
         private requestContextService: RequestContextService,
+        private ownerAccessChecker: OwnerAccessChecker,
+        private stockReservationService: StockReservationService,
     ) {}
 
     /**
@@ -149,6 +155,17 @@ export class StockMovementService {
                     );
                     stockOnHandByLocation.set(locationKey, created.stockOnHand);
                 }
+                const level = lockedStockLevels.find(l =>
+                    idsAreEqual(l.stockLocationId, input.stockLocationId),
+                );
+                const changesStock =
+                    input.stockOnHand != null && input.stockOnHand !== stockOnHandByLocation.get(locationKey);
+                const changesTracking =
+                    input.trackInventory != null && input.trackInventory !== level?.trackInventory;
+                // Clients such as the Dashboard send every StockLevel, so only changes need the owner.
+                if (changesStock || changesTracking) {
+                    await this.assertCanEditStockAt(txCtx, input.stockLocationId);
+                }
                 if (input.trackInventory != null) {
                     await this.connection.bulkUpdate(
                         txCtx,
@@ -190,6 +207,20 @@ export class StockMovementService {
 
             return adjustments;
         });
+    }
+
+    /**
+     * The stock of a StockLocation which has an owner is edited only by the owner.
+     */
+    private async assertCanEditStockAt(ctx: RequestContext, stockLocationId: ID) {
+        if (ctx.apiType !== 'admin') {
+            return;
+        }
+        const location = await this.connection.getEntityOrThrow(ctx, StockLocation, stockLocationId, {
+            loadEagerRelations: false,
+        });
+        const permissions = [Permission.UpdateStockLocation];
+        await this.ownerAccessChecker.assertCanEditOrUnmigrated(ctx, location, permissions);
     }
 
     /**
@@ -325,6 +356,11 @@ export class StockMovementService {
                 }
             }
             const savedAllocations = await this.connection.getRepository(txCtx, Allocation).save(allocations);
+            // The allocation replaces the stock reservation of each line
+            await this.stockReservationService.releaseOrderLineReservations(
+                txCtx,
+                orderLinesToAllocate.map(({ orderLine }) => orderLine.id),
+            );
             if (savedAllocations.length) {
                 await this.eventBus.publish(new StockMovementEvent(txCtx, savedAllocations));
             }

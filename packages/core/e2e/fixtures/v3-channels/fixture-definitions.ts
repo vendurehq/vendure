@@ -76,3 +76,19 @@ export const getFixtureFacetsDocument = graphql(`
         }
     }
 `);
+
+export const createFixtureCustomerPoolDocument = graphql(`
+    mutation CreateFixtureCustomerPool($code: String!) {
+        createCustomerPool(input: { code: $code }) {
+            id
+        }
+    }
+`);
+
+export const assignFixtureShippingMethodsDocument = graphql(`
+    mutation AssignFixtureShippingMethods($input: AssignShippingMethodsToChannelInput!) {
+        assignShippingMethodsToChannel(input: $input) {
+            id
+        }
+    }
+`);

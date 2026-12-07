@@ -309,11 +309,27 @@ union UpdateOrderItemsResult =
     | InsufficientStockError
     | OrderInterceptorError
     | VariantNotPurchasableError
+    | OrderLineChangeNotAllowedError
 
-union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
+union SetOrderMarketResult =
+    | Order
+    | OrderModificationError
+    | OrderLinesNotPurchasableError
+    | ShippingCountryNotInMarketError
+    | OrderInterceptorError
+union RemoveOrderItemsResult =
+    | Order
+    | OrderModificationError
+    | OrderInterceptorError
+    | OrderLineChangeNotAllowedError
 union SetOrderShippingMethodResult =
     | Order
     | OrderModificationError
     | IneligibleShippingMethodError
     | NoActiveOrderError
-union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError
+union ApplyCouponCodeResult =
+    | Order
+    | CouponCodeExpiredError
+    | CouponCodeInvalidError
+    | CouponCodeLimitError
+    | OrderModificationError

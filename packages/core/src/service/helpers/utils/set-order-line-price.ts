@@ -3,6 +3,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
 import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
+import { recordQuotedParts } from '../../../common/order-pricing/strategy-parts';
 import { roundMoney } from '../../../common/round-money';
 import { AppliedPriceList, PriceCalculationResult } from '../../../common/types/common-types';
 import { ChangedPriceHandlingStrategy } from '../../../config/order/changed-price-handling-strategy';
@@ -165,6 +166,7 @@ function appliedPriceListOf(result: PriceCalculationResult): AppliedPriceList | 
  * basis of the line's price; the step that prices the line works out the other basis and the tax.
  */
 function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
+    recordQuotedParts(line, quote ?? {});
     line.adjustments = [
         ...(line.adjustments ?? []).filter(isPromotionAdjustment),
         ...(quote?.adjustments ?? []).map(a => ({
@@ -180,7 +182,8 @@ function setLineParts(line: OrderLine, quote: LinePriceResult | undefined) {
         description: c.description,
         amount: c.amount,
         amountWithTax: c.amount,
-        ...(c.taxLines?.length
+        // Without tax lines, the charge is taxed like its line; an empty array is no tax.
+        ...(c.taxLines
             ? {
                   taxLines: c.taxLines.map(t => ({
                       description: t.description,

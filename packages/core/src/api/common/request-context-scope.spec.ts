@@ -94,11 +94,12 @@ describe('RequestContext scope', () => {
             }
         });
 
-        it('return the Channel id for a context built from a Channel alone', () => {
+        it('return the Channel id as the Store id for a context built from a Channel alone', () => {
             const ctx = createCtx();
             expect(ctx.storeId).toBe('1');
-            expect(ctx.marketId).toBe('1');
-            expect(ctx.salesChannelId).toBe('1');
+            // The ids of the Channel's Market and SalesChannel can't be known without a query
+            expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
+            expect(() => ctx.salesChannelId).toThrow('error.request-context-scope-not-set');
         });
 
         it('throw for the missing field only', () => {
@@ -110,18 +111,30 @@ describe('RequestContext scope', () => {
         });
     });
 
+    describe('default language', () => {
+        it("is the Market's default language, then the Store's", () => {
+            const scope = mirror('1', LanguageCode.en);
+            scope.market.defaultLanguageCode = LanguageCode.de;
+            expect(createCtx({ ...scope }).languageCode).toBe(LanguageCode.de);
+            expect(createCtx(mirror('1', LanguageCode.fr)).languageCode).toBe(LanguageCode.fr);
+            const other = mirror('2', LanguageCode.en);
+            other.market.defaultLanguageCode = LanguageCode.de;
+            const copy = createCtx(mirror('1')).copy(channel('2'), other);
+            expect(copy.languageCode).toBe(LanguageCode.de);
+        });
+    });
+
     describe('scope built from the Channel', () => {
         it('is built when the constructor gets a Channel and no scope', () => {
             const ctx = createCtx({ channel: channel('7', LanguageCode.de) });
             expect(ctx.store).toBeInstanceOf(Store);
-            expect(ctx.market).toBeInstanceOf(Market);
-            expect(ctx.salesChannel).toBeInstanceOf(SalesChannel);
             expect(ctx.store?.code).toBe('channel-7');
             expect(ctx.store?.defaultLanguageCode).toBe(LanguageCode.de);
-            expect(ctx.market?.currencyCode).toBe(CurrencyCode.EUR);
-            expect(ctx.market?.pricesIncludeTax).toBe(true);
-            expect(ctx.market?.defaultTaxZone?.id).toBe('Z1');
-            expect(ctx.salesChannel?.token).toBe('token-7');
+            // Their ids may differ from the Channel's, so they are left out rather than guessed
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
+            expect(ctx.store?.defaultMarketId).toBeUndefined();
+            expect(ctx.store?.defaultSalesChannelId).toBeUndefined();
             // The pool is not on the Channel
             expect(ctx.pool).toBeUndefined();
         });
@@ -208,16 +221,22 @@ describe('RequestContext scope', () => {
         });
 
         it('gives a global context without a Store an error which names the Store header', () => {
-            const ctx = globalCtx();
-            for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
-                let error: any;
-                try {
-                    void ctx[accessor];
-                } catch (e) {
-                    error = e;
+            // The Admin API names its Store in the Store header, other APIs in the SalesChannel token
+            for (const [apiType, header] of [
+                ['admin', 'vendure-store'],
+                ['shop', 'vendure-sales-channel-token'],
+            ] as const) {
+                const ctx = globalCtx({ apiType });
+                for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
+                    let error: any;
+                    try {
+                        void ctx[accessor];
+                    } catch (e) {
+                        error = e;
+                    }
+                    expect(error?.message).toBe('error.request-context-global-without-store');
+                    expect(error?.variables).toEqual({ accessor, header });
                 }
-                expect(error?.message).toBe('error.request-context-global-without-store');
-                expect(error?.variables).toEqual({ accessor, header: 'vendure-token' });
             }
         });
     });
@@ -393,14 +412,11 @@ describe('RequestContext scope', () => {
                     const result = deserialize(serialized);
                     expect(result.isGlobal).toBe(false);
                     expect(result.storeId).toBe('1');
-                    expect(result.marketId).toBe('1');
-                    expect(result.salesChannelId).toBe('1');
                     expect(result.store?.code).toBe('channel-1');
                     expect(result.store?.defaultLanguageCode).toBe(LanguageCode.en);
-                    expect(result.market?.currencyCode).toBe(CurrencyCode.EUR);
-                    expect(result.market?.pricesIncludeTax).toBe(true);
-                    expect(result.market?.defaultTaxZone?.id).toBe('Z1');
-                    expect(result.salesChannel?.token).toBe('token-1');
+                    // RequestContextService.deserialize() loads the Market and SalesChannel
+                    expect(result.market).toBeUndefined();
+                    expect(result.salesChannel).toBeUndefined();
                     // The pool is not on the Channel
                     expect(result.pool).toBeUndefined();
                 });
@@ -461,22 +477,24 @@ describe('RequestContext scope', () => {
             const copy = ctx.copy(channel('2', LanguageCode.de));
             expect(copy.channelId).toBe('2');
             expect(copy.storeId).toBe('2');
-            expect(copy.marketId).toBe('2');
-            expect(copy.salesChannelId).toBe('2');
+            expect(copy.market).toBeUndefined();
+            expect(copy.salesChannel).toBeUndefined();
             expect(copy.languageCode).toBe(LanguageCode.de);
         });
 
         describe('keepCurrencyAndLanguage', () => {
             function buyerCtx() {
+                const scope = mirror('1', LanguageCode.en);
                 return createCtx({
                     channel: channel('1', LanguageCode.en),
-                    ...mirror('1', LanguageCode.en),
+                    ...scope,
+                    market: new Market({ ...scope.market, currencyCode: CurrencyCode.JPY }),
                     languageCode: LanguageCode.ja,
-                    currencyCode: CurrencyCode.JPY,
                 });
             }
 
-            it('re-scopes to the Channel and its scope but keeps the currency and language', () => {
+            // RequestContextService.forChannel() gives the copy a Market in the kept currency
+            it('re-scopes to the Channel and its scope, keeps the language, and has the currency of its Market', () => {
                 const sellerChannel = channel('2', LanguageCode.de);
                 const copy = buyerCtx().copy(sellerChannel, mirror('2', LanguageCode.de), {
                     keepCurrencyAndLanguage: true,
@@ -485,14 +503,14 @@ describe('RequestContext scope', () => {
                 expect(copy.storeId).toBe('2');
                 expect(copy.marketId).toBe('2');
                 expect(copy.salesChannelId).toBe('2');
-                expect(copy.currencyCode).toBe(CurrencyCode.JPY);
+                expect(copy.currencyCode).toBe(CurrencyCode.EUR);
                 expect(copy.languageCode).toBe(LanguageCode.ja);
             });
 
             it('builds the scope from the Channel when the scope is empty', () => {
                 const copy = buyerCtx().copy(channel('2'), {}, { keepCurrencyAndLanguage: true });
                 expect(copy.storeId).toBe('2');
-                expect(copy.marketId).toBe('2');
+                expect(copy.market).toBeUndefined();
                 expect(copy.currencyCode).toBe(CurrencyCode.JPY);
             });
 
@@ -578,8 +596,8 @@ describe('RequestContext scope', () => {
             const ctx = createMutable();
             ctx.setChannel(channel('2'));
             expect(ctx.storeId).toBe('2');
-            expect(ctx.marketId).toBe('2');
-            expect(ctx.salesChannelId).toBe('2');
+            expect(ctx.market).toBeUndefined();
+            expect(ctx.salesChannel).toBeUndefined();
         });
 
         it('keeps a global context without a Store without one for an all-undefined scope', () => {

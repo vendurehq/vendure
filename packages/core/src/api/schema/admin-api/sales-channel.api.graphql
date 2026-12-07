@@ -1,0 +1,123 @@
+type Query {
+    """
+    Lists the SalesChannels of a Store: the given Store in a global context, and otherwise the
+    context's Store. Since 4.0.0
+    """
+    salesChannels(storeId: ID, options: SalesChannelListOptions): SalesChannelList!
+    "Since 4.0.0"
+    salesChannel(id: ID!): SalesChannel
+}
+
+type Mutation {
+    """
+    Create a SalesChannel in a Store: the given Store in a global context, and otherwise the
+    context's Store. Since 4.0.0
+    """
+    createSalesChannel(input: CreateSalesChannelInput!): SalesChannel!
+    """
+    Update a SalesChannel. The default SalesChannel of a Store is the SalesChannel of the Store's
+    Channel, so its code and token are changed on the Channel. Since 4.0.0
+    """
+    updateSalesChannel(input: UpdateSalesChannelInput!): SalesChannel!
+    "Delete a SalesChannel. A Store's default SalesChannel can't be deleted. Since 4.0.0"
+    deleteSalesChannel(id: ID!): DeletionResponse!
+    """
+    Add Products and ProductVariants of the Store's catalog to the assortment list of a SalesChannel:
+    under ALL_EXCEPT it stops offering them, under ONLY it starts. Since 4.0.0
+    """
+    addToSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
+    "Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0"
+    removeFromSalesChannelAssortment(input: SalesChannelAssortmentInput!): SalesChannel!
+}
+
+"""
+Which of its Store's products a SalesChannel offers. Since 4.0.0
+"""
+enum SalesChannelAssortment {
+    "Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once"
+    ALL_EXCEPT
+    "Only the Products and ProductVariants of its assortment list. A new product waits until it is added"
+    ONLY
+}
+
+"""
+Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+
+@since 4.0.0
+"""
+type SalesChannel implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    storeId: ID!
+    "Identifies the SalesChannel within its Store"
+    code: String!
+    "The token which Shop API requests send to name the SalesChannel"
+    token: String!
+    "True for the Store's default SalesChannel, the SalesChannel of its Channel"
+    isDefault: Boolean!
+    "The Market of requests which name none. One of the allowed Markets"
+    defaultMarket: Market
+    "The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"
+    allowedMarkets: [Market!]!
+    "Which of the Store's products the SalesChannel offers"
+    assortment: SalesChannelAssortment!
+    """
+    The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
+    only ones offered under ONLY
+    """
+    assortmentProductIds: [ID!]!
+    "The ProductVariants of the assortment list"
+    assortmentVariantIds: [ID!]!
+    """
+    The stock locations which serve the SalesChannel, together with the Market's list. Empty means
+    all of the Store's
+    """
+    stockLocations: [StockLocation!]!
+}
+
+type SalesChannelList implements PaginatedList {
+    items: [SalesChannel!]!
+    totalItems: Int!
+}
+
+input SalesChannelListOptions
+
+input CreateSalesChannelInput {
+    "The Store of the SalesChannel, in a global context. Defaults to the context's Store"
+    storeId: ID
+    code: String!
+    "A random token is generated when none is given"
+    token: String
+    """
+    One of the allowed Markets. Defaults to the Store's default Market if it is allowed, and
+    otherwise to the first allowed Market
+    """
+    defaultMarketId: ID
+    "Markets of the Store. Empty or not given means every Market of the Store"
+    allowedMarketIds: [ID!]
+    "Defaults to ALL_EXCEPT"
+    assortment: SalesChannelAssortment
+    "Stock locations of the Store. Empty or not given means all of the Store's"
+    stockLocationIds: [ID!]
+}
+
+input UpdateSalesChannelInput {
+    id: ID!
+    code: String
+    token: String
+    defaultMarketId: ID
+    "Markets of the Store. Empty means every Market of the Store"
+    allowedMarketIds: [ID!]
+    "Changing it empties the assortment list, whose meaning it reverses"
+    assortment: SalesChannelAssortment
+    "Stock locations of the Store. Empty means all of the Store's"
+    stockLocationIds: [ID!]
+}
+
+input SalesChannelAssortmentInput {
+    salesChannelId: ID!
+    "Products of the Store's catalog, with all their variants"
+    productIds: [ID!]
+    productVariantIds: [ID!]
+}

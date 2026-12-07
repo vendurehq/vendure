@@ -47,16 +47,16 @@ export const apiKeyDetailDocument = graphql(`
                 roleAssignments {
                     id
                     roleId
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     role {
                         id
                         code
                         description
                         permissions
-                    }
-                    channel {
-                        id
-                        code
                     }
                 }
             }

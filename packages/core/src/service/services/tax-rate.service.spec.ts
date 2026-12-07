@@ -40,7 +40,18 @@ async function makeService(
         getEntityOrThrow: (_ctx: any, _type: any, id: any) => Promise.resolve({ id }),
     };
     const configService: any = { entityOptions: { taxRateCacheTtl: 30_000 } };
-    const service = new TaxRateService(connection, {} as any, {} as any, configService, {} as any);
+    const ownerAccessChecker: any = {
+        resolveCreateOwner: () => Promise.resolve({ ownerStoreId: null, ownerSellerId: null }),
+        assertCanEdit: () => Promise.resolve(),
+    };
+    const service = new TaxRateService(
+        connection,
+        {} as any,
+        {} as any,
+        configService,
+        {} as any,
+        ownerAccessChecker,
+    );
     await service.initTaxRates();
     return service;
 }
@@ -68,6 +79,55 @@ const frRate = new TaxRate({
     zoneId: null,
     region: fr,
     regionId: 'FR1',
+});
+
+describe('TaxRateService.getApplicableTaxRate() with owned rates', () => {
+    const owned = (rate: TaxRate, id: number, value: number, ownerStoreId: number) =>
+        new TaxRate({ ...rate, id, value, ownerStoreId });
+    const storeCtx = (storeId: number) => ({ store: { id: storeId } }) as unknown as RequestContext;
+
+    it('applies the Store rate over a global rate for the same target, in that Store only', async () => {
+        const service = await makeService([zoneRate, owned(zoneRate, 10, 5, 7)]);
+        expect((await service.getApplicableTaxRate(storeCtx(7), { zone: 5 }, 1)).value).toBe(5);
+        expect((await service.getApplicableTaxRate(storeCtx(8), { zone: 5 }, 1)).value).toBe(22);
+        expect((await service.getApplicableTaxRate(ctx, { zone: 5 }, 1)).value).toBe(22);
+    });
+
+    it('a global country rate beats a Store zone rate', async () => {
+        const service = await makeService([deRate, owned(zoneRate, 10, 5, 7)]);
+        const rate = await service.getApplicableTaxRate(storeCtx(7), { countryCode: 'DE', zone: 5 }, 1);
+        expect(rate.value).toBe(19);
+    });
+});
+
+describe('TaxRateService owned rates: country, Seller and overlaps', () => {
+    const storeCtx = { store: { id: 7 } } as unknown as RequestContext;
+
+    it('applies a Store country rate over a global country rate', async () => {
+        const storeDe = new TaxRate({ ...deRate, id: 11, value: 7, ownerStoreId: 7 });
+        const service = await makeService([deRate, storeDe]);
+        const rate = await service.getApplicableTaxRate(storeCtx, { countryCode: 'DE', zone: 5 }, 1);
+        expect(rate.value).toBe(7);
+    });
+
+    it('never applies a Seller-owned rate', async () => {
+        const sellerRate = new TaxRate({ ...zoneRate, id: 12, ownerSellerId: 3 });
+        const service = await makeService([sellerRate]);
+        expect(await service.findApplicableTaxRate(storeCtx, { zone: 5 }, 1)).toBeUndefined();
+    });
+
+    it('drops a global rate which the Store rate on the same Zone replaces from the overlaps', async () => {
+        const eu = new Zone({ id: 5, name: 'eu', members: [de] });
+        const dach = new Zone({ id: 6, name: 'dach', members: [de] });
+        const storeEu = new TaxRate({ ...zoneRate, id: 13, name: 'own eu', ownerStoreId: 7 });
+        const dachRate = new TaxRate({ ...zoneRate, id: 14, name: 'dach', zoneId: 6 });
+        const service = await makeService([zoneRate, storeEu, dachRate], { zones: [eu, dach] });
+
+        const [overlap] = await service.findOverlappingZoneRates(storeCtx);
+        expect(overlap.taxRates.map(r => r.name)).toEqual(['own eu', 'dach']);
+        const [globalOverlap] = await service.findOverlappingZoneRates(storeCtx, null);
+        expect(globalOverlap.taxRates.map(r => r.name)).toEqual(['eu', 'dach']);
+    });
 });
 
 describe('TaxRateService.getApplicableTaxRate()', () => {

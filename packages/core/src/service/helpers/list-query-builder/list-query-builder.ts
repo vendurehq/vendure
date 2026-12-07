@@ -23,12 +23,18 @@ import {
     UserInputError,
 } from '../../../common';
 import { Instrument } from '../../../common/instrument-decorator';
+import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService, CustomFields, Logger } from '../../../config';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { getDataSource } from '../../../connection/get-data-source';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
+import {
+    getSellerReadShape,
+    readsSellerRowsOnly,
+    restrictToSellerRows,
+} from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 import { VendureEntity } from '../../../entity';
 import { getAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
@@ -39,6 +45,7 @@ import {
     StoreCatalogCondition,
 } from '../channel-assignment/channel-assignment.service';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { isPoolScoped, restrictToPool, restrictToReadPool } from '../utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../utils/store-scope';
 import { joinTreeRelationsDynamically } from '../utils/tree-relations-qb-joiner';
 
@@ -131,6 +138,17 @@ export type ExtendedListQueryOptions<T extends VendureEntity> = {
      * @since 4.0.0
      */
     owners?: readonly EntityOwner[];
+    /**
+     * @description
+     * Which {@link CustomerPool} a list of {@link PoolScoped} entities is limited to. By default,
+     * with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
+     * the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
+     * to list another pool, or `null` to list every pool, for example in a job that works on
+     * global data. Only use it with entities declared with {@link PoolScopedColumn}.
+     *
+     * @since 4.0.0
+     */
+    poolId?: ID | null;
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     /**
@@ -368,6 +386,8 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: ListQueryOptions<T> = {},
         extendedOptions: ExtendedListQueryOptions<T> = {},
     ): SelectQueryBuilder<T> {
+        const sellerScope = this.resolveSellerScope(entity, extendedOptions);
+        extendedOptions = sellerScope.extendedOptions;
         const storeOption = this.resolveStoreOption(entity, extendedOptions);
         extendedOptions = storeOption.extendedOptions;
         const apiType = extendedOptions.ctx?.apiType ?? 'shop';
@@ -408,7 +428,6 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
         // the rows of the active Store (or Channel) without restricting the list to it. A global
         // context without a Store joins no row, as its reads of Store-scoped fields give null.
-        // TODO(v4-channels P5-1): Customer is listed by ctx.pool, not by its channels.
         const contextScopeId =
             extendedOptions.channelId == null
                 ? this.getContextScopeId(entity, extendedOptions.ctx)
@@ -488,6 +507,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             applyOwnerFilter(qb, extendedOptions.owners);
         }
         storeOption.restrict?.(qb);
+        if (sellerScope.ctx) {
+            restrictToSellerRows(qb, sellerScope.ctx);
+        } else {
+            this.restrictPool(qb, entity, extendedOptions);
+        }
 
         if (extendedOptions.channelId) {
             this.joinChannel(qb, entity, extendedOptions.channelId, channelAssignmentJoin, sortParams, {
@@ -868,6 +892,44 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
+     * In a Seller context, a list reads only the Seller's rows (see {@link restrictToSellerRows}),
+     * which replaces the Store, Channel, owner and pool scoping the caller asks for: a Seller's own
+     * rows are in no Store, and a Store it names narrows only its records. An entity type with no
+     * rows of a Seller lists nothing when the caller scopes it, and is left to the caller's own
+     * rules otherwise, as the Administrators of the Seller are.
+     */
+    private resolveSellerScope<T extends VendureEntity>(
+        entity: Type<T>,
+        extendedOptions: ExtendedListQueryOptions<T>,
+    ): { extendedOptions: ExtendedListQueryOptions<T>; ctx?: RequestContext } {
+        const { ctx } = extendedOptions;
+        if (!ctx || !readsSellerRowsOnly(ctx)) {
+            return { extendedOptions };
+        }
+        const metadata = this.connection.rawConnection.getMetadata(entity);
+        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        const scoped =
+            'channelId' in extendedOptions ||
+            'storeId' in extendedOptions ||
+            extendedOptions.owners != null ||
+            extendedOptions.poolId != null ||
+            isPoolScoped(metadata);
+        if (getSellerReadShape(metadata).kind === 'none' && !scoped) {
+            return { extendedOptions };
+        }
+        return {
+            extendedOptions: {
+                ...extendedOptions,
+                channelId: undefined,
+                storeId: undefined,
+                owners: undefined,
+                poolId: undefined,
+            },
+            ctx,
+        };
+    }
+
+    /**
      * Resolves the `storeId` option. Product and Collection, whose `channels` rows are keyed by
      * Store, are listed by `channelId`, since each Store has its Channel's id. Other entities are
      * limited by `restrict()`. Throws for an entity which is not scoped to Stores, or when
@@ -1092,6 +1154,33 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             sortSelects,
             rowFilter: rowFilterSql(assignment, CHANNEL_ASSIGNMENT_ALIAS),
         };
+    }
+
+    /**
+     * Limits a list of a {@link PoolScoped} entity to the pool of the `poolId` option, or by
+     * default to the pool which the context reads. Lists without a `ctx` are not limited.
+     */
+    private restrictPool<T extends VendureEntity>(
+        qb: SelectQueryBuilder<T>,
+        entity: Type<T>,
+        { poolId, ctx }: ExtendedListQueryOptions<T>,
+    ) {
+        const poolScoped = isPoolScoped(this.connection.rawConnection.getMetadata(entity));
+        if (!poolScoped) {
+            if (poolId != null) {
+                throw new InternalServerError(
+                    `${entity.name} is not PoolScoped, so it cannot be listed with poolId`,
+                );
+            }
+            return;
+        }
+        if (poolId !== undefined) {
+            if (poolId !== null) {
+                restrictToPool(qb, qb.alias, poolId);
+            }
+        } else if (ctx) {
+            restrictToReadPool(qb, qb.alias, ctx);
+        }
     }
 
     /**
@@ -1325,9 +1414,9 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             qb.andWhere(
                 new Brackets(qb1 => {
                     qb1.where(`${translationsAlias}.languageCode = :languageCode`, { languageCode });
-                    const defaultLanguageCode =
-                        // TODO(v4-channels P5-6): translation fallback that also runs globally; global: config default, else ctx.store.defaultLanguageCode.
-                        ctx?.channel.defaultLanguageCode ?? this.configService.defaultLanguageCode;
+                    const defaultLanguageCode = ctx
+                        ? getContextDefaultLanguageCode(ctx, this.configService.defaultLanguageCode)
+                        : this.configService.defaultLanguageCode;
                     const translationEntity = translationColumns[0].entityMetadata.target;
                     if (languageCode !== defaultLanguageCode) {
                         // If the current languageCode is not the default, then we create a more

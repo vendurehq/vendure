@@ -7,15 +7,16 @@ import ms, { type StringValue } from 'ms';
 import { IsNull } from 'typeorm';
 
 import { ForbiddenError } from '../../common/error/errors';
+import { idsAreEqual } from '../../common/utils';
 import { API_KEY_AUTH_STRATEGY_NAME } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import { Logger, LogLevel } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Customer } from '../../entity/customer/customer.entity';
-import { CustomerChannelAssignmentService } from '../../service/helpers/customer-channel-assignment/customer-channel-assignment.service';
-import { IdentityScopeService } from '../../service/helpers/identity-scope/identity-scope.service';
+import { CustomerStoreLinkService } from '../../service/helpers/customer-store-link/customer-store-link.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
+import { getActivePoolId } from '../../service/helpers/utils/pool-scope';
 import { ApiKeyService } from '../../service/services/api-key.service';
 import { SessionService } from '../../service/services/session.service';
 import { extractSessionToken, ExtractTokenResult } from '../common/extract-session-token';
@@ -46,9 +47,8 @@ export class AuthGuard implements CanActivate {
         private configService: ConfigService,
         private requestContextService: RequestContextService,
         private sessionService: SessionService,
-        private customerChannelAssignmentService: CustomerChannelAssignmentService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private apiKeyService: ApiKeyService,
-        private identityScopeService: IdentityScopeService,
         private connection: TransactionalConnection,
     ) {}
 
@@ -87,16 +87,16 @@ export class AuthGuard implements CanActivate {
                     updatedSession,
                 );
             }
-            const sessionOutOfScope = await this.withoutOutOfScopeCustomer(
+            const sessionOfOtherPool = await this.withoutCustomerOfOtherPool(
                 requestContext,
                 updatedSession ?? session,
             );
-            if (sessionOutOfScope) {
+            if (sessionOfOtherPool) {
                 requestContext = await this.requestContextService.fromRequest(
                     req,
                     info,
                     permissions,
-                    sessionOutOfScope,
+                    sessionOfOtherPool,
                 );
             }
             internal_setRequestContext(req, requestContext, context);
@@ -152,7 +152,7 @@ export class AuthGuard implements CanActivate {
 
     /**
      * Sets the session's active Channel to the current request's Channel where they differ,
-     * assigning the active customer to that Channel first where appropriate. Returns the
+     * linking the active customer to the Channel's Store first where appropriate. Returns the
      * updated serialized session (whose user permissions reflect a fresh assignment), or
      * undefined if no update was needed.
      */
@@ -166,44 +166,44 @@ export class AuthGuard implements CanActivate {
         // In case the session does not have an activeChannelId or the activeChannelId
         // does not correspond to the current channel, the activeChannelId on the session is set
         const activeChannelShouldBeSet =
-            // TODO(v4-channels P4-2): the session's active channel is compared with the request's; the session will track the active Store and Market.
+            // TODO(v4-channels P3-4): the Shop API session's active Channel becomes its SalesChannel; Admin API Store and Seller headers name the scope per request.
             !session.activeChannelId || session.activeChannelId !== requestContext.channelId;
         if (!activeChannelShouldBeSet) {
             return;
         }
         if (requestContext.activeUserId) {
-            await this.customerChannelAssignmentService.tryAssignToActiveChannel(requestContext);
+            await this.customerStoreLinkService.tryLinkToActiveStore(requestContext);
         }
-        // TODO(v4-channels P4-2): the session stores the whole active Channel; it will store the active Store and Market ids.
+        // TODO(v4-channels P5-2): a visit assigns the Customer to the Channel and stores it on the session; the Customer-Store link replaces both.
         return this.sessionService.setActiveChannel(session, requestContext.channel);
     }
 
     /**
-     * A customer User's session is only logged in on Channels in its Customer's identity scope. On
-     * any other Channel the same email address may be a different Customer, so the session is
-     * treated as anonymous: it keeps its token and active order, but has no active User. Returns
+     * A customer User's session is only logged in in Stores of its Customer's pool. In a Store of
+     * another pool the same email address may be a different Customer, so the session is treated
+     * as anonymous: it keeps its token and active order, but has no active User. Returns
      * the anonymous view of the session, or undefined if the session may be used as it is.
      */
-    private async withoutOutOfScopeCustomer(
+    private async withoutCustomerOfOtherPool(
         requestContext: RequestContext,
         session?: CachedSession,
     ): Promise<CachedSession | undefined> {
         if (!session?.user || requestContext.apiType === 'admin') {
             return;
         }
-        let customerScope = session.user.customerIdentityScope;
-        if (customerScope === undefined) {
+        let customerPoolId = session.user.customerPoolId;
+        if (customerPoolId === undefined) {
             // Cached before the field existed: look it up rather than let the session through.
             const customer = await this.connection.rawConnection.getRepository(Customer).findOne({
                 where: { user: { id: session.user.id }, deletedAt: IsNull() },
-                select: { id: true, identityScope: true },
+                select: { id: true, poolId: true },
             });
-            customerScope = customer?.identityScope ?? null;
+            customerPoolId = customer?.poolId ?? null;
         }
-        if (customerScope === null) {
+        if (customerPoolId === null) {
             return;
         }
-        if (customerScope === (await this.identityScopeService.getActiveScope(requestContext))) {
+        if (idsAreEqual(customerPoolId, await getActivePoolId(requestContext, this.connection))) {
             return;
         }
         return { ...session, user: undefined };

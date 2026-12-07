@@ -1,14 +1,11 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { Column } from 'typeorm';
 
-import { ApiKey } from '../api-key/api-key.entity';
 import { Asset } from '../asset/asset.entity';
 import { Collection } from '../collection/collection.entity';
 import {
-    CustomApiKeyFields,
     CustomAssetFields,
     CustomCollectionFields,
-    CustomCustomerFields,
     CustomFacetFields,
     CustomFacetValueFields,
     CustomOrderFields,
@@ -20,7 +17,6 @@ import {
     CustomShippingMethodFields,
     CustomStockLocationFields,
 } from '../custom-entity-fields';
-import { Customer } from '../customer/customer.entity';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { Facet } from '../facet/facet.entity';
 import { Order } from '../order/order.entity';
@@ -71,33 +67,6 @@ export class AssetChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link ApiKey} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => ApiKey,
-    entityProperty: 'apiKey',
-    tableName: 'api_key_channels_channel',
-    channelOnUpdate: 'CASCADE',
-})
-export class ApiKeyChannel extends ChannelAssignment {
-    apiKeyId: ID;
-    apiKey: ApiKey;
-
-    /**
-     * @description
-     * The values of the ApiKey's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomApiKeyFields>;
-}
-
-/**
- * @description
  * The assignment of a {@link Collection} to a {@link Store}. See {@link StoreAssignment}.
  *
  * @docsCategory entities
@@ -131,32 +100,6 @@ export class CollectionStore extends StoreAssignment {
      * @since 4.0.0
      */
     customFields: Partial<CustomCollectionFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link Customer} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => Customer,
-    entityProperty: 'customer',
-    tableName: 'customer_channels_channel',
-})
-export class CustomerChannel extends ChannelAssignment {
-    customerId: ID;
-    customer: Customer;
-
-    /**
-     * @description
-     * The values of the Customer's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomCustomerFields>;
 }
 
 /**

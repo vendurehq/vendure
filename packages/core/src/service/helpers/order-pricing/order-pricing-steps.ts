@@ -20,23 +20,27 @@ import { Order } from '../../../entity/order/order.entity';
 import { Promotion, PromotionState } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethodService } from '../../services/shipping-method.service';
-import { prorate } from '../order-calculator/prorate';
 import {
     findShippingOption,
     setShippingLineOption,
     ShippingCalculator,
 } from '../shipping-calculator/shipping-calculator';
+import { prorate } from './prorate';
 
 /**
  * The services that the promotion and shipping steps of order pricing use. `recalculateTotals`
  * recalculates the order totals; the steps call it between adjustments, so each promotion sees
- * the totals that the earlier adjustments left.
+ * the totals that the earlier adjustments left. With `changedLine`, nothing but that line changed
+ * since the last call, and only that line's tax lines and share of the totals are updated. The item
+ * promotion loop passes it, so the promotion conditions and actions it runs between two calls must
+ * not change the Order: a change to another part is seen only at the next full recalculation, at
+ * the start of the order promotions.
  */
 export interface OrderPricingStepDeps {
     configService: ConfigService;
     shippingMethodService: ShippingMethodService;
     shippingCalculator: ShippingCalculator;
-    recalculateTotals: (order: Order) => void;
+    recalculateTotals: (order: Order, changedLine?: OrderLine) => void;
     /**
      * Called with each order-level discount once it is shared over the lines: the sum of the
      * shares placed, each in the price basis of its line. It is less than the amount the promotion
@@ -77,6 +81,10 @@ function adjustmentAmount(
         : line.getAdjustmentAmount(amount, includesTax);
 }
 
+/**
+ * Applies the item and order promotions. It leaves the order totals current: the order promotions
+ * recalculate them after their last change.
+ */
 export async function applyPromotions(
     deps: OrderPricingStepDeps,
     ctx: RequestContext,
@@ -123,15 +131,18 @@ export async function applyOrderItemPromotions(
                 if (adjustment) {
                     line.addAdjustment({
                         ...adjustment,
-                        // TODO(v4-channels P3-2): adjustmentAmount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
-                        amount: adjustmentAmount(deps, line, adjustment.amount, ctx.channel.pricesIncludeTax),
+                        amount: adjustmentAmount(
+                            deps,
+                            line,
+                            adjustment.amount,
+                            ctx.requireMarket().pricesIncludeTax,
+                        ),
                     });
-                    deps.recalculateTotals(order);
+                    deps.recalculateTotals(order, line);
                 }
                 addPromotion(order, promotion);
             }
         }
-        deps.recalculateTotals(order);
     }
     return;
 }
@@ -163,18 +174,20 @@ export async function applyOrderPromotions(
             const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
             const adjustment = await promotion.apply(ctx, { order }, state);
             if (adjustment && adjustment.amount !== 0) {
-                await distributeOrderDiscount(deps, ctx, order, adjustment);
+                // A Seller's Promotion shares its discount over the Seller's lines only
+                await distributeOrderDiscount(deps, ctx, promotion.viewOfOrder(order), adjustment);
                 deps.recalculateTotals(order);
             }
             addPromotion(order, promotion);
         }
     }
-    deps.recalculateTotals(order);
 }
 
 /**
  * Splits an order-level discount over the order lines by the weights of the
- * OrderLineDiscountDistributionStrategy, and adds each share to its line.
+ * OrderLineDiscountDistributionStrategy, and adds each share to its line. For a Seller's Promotion,
+ * `order` is the view of the Seller's lines (see `Promotion.viewOfOrder()`), whose lines are the
+ * Order's own.
  *
  * A line takes no more discount than its prorated price. What a line can't take goes to the
  * other lines by their weights, until the whole discount is placed or no line with a weight can
@@ -219,14 +232,13 @@ export async function distributeOrderDiscount(
             line.orderPlacedQuantity = orderPlacedQuantity;
         }
     }
-    // TODO(v4-channels P3-2): shareOrderDiscount(..., pricesIncludeTax) takes the Channel value; the order's Market replaces it.
     const shares = shareOrderDiscount(
         deps,
         order.lines,
         weights,
         cancelledWeights,
         adjustment.amount,
-        ctx.channel.pricesIncludeTax,
+        ctx.requireMarket().pricesIncludeTax,
     );
     const storedShares = storableShares(order.lines, shares);
     let sharedAmount = 0;
@@ -237,6 +249,7 @@ export async function distributeOrderDiscount(
             adjustmentSource: adjustment.adjustmentSource,
             description: adjustment.description,
             type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
         });
     });
     deps.onOrderLevelDiscount?.(adjustment.adjustmentSource, sharedAmount);
@@ -451,9 +464,17 @@ export async function applyShippingPromotions(
         const applicableOrState = await promotion.test(ctx, order);
         if (applicableOrState) {
             const state = typeof applicableOrState === 'object' ? applicableOrState : undefined;
-            await applyPromotionToShippingLines(ctx, order, promotion, pricedShippingLines, state);
+            const discounted = await applyPromotionToShippingLines(
+                ctx,
+                order,
+                promotion,
+                pricedShippingLines,
+                state,
+            );
             addPromotion(order, promotion);
-            deps.recalculateTotals(order);
+            if (discounted) {
+                deps.recalculateTotals(order);
+            }
         }
     }
 }
@@ -464,13 +485,16 @@ async function applyPromotionToShippingLines(
     promotion: Promotion,
     shippingLines: ShippingLine[],
     state: PromotionState | undefined,
-): Promise<void> {
+): Promise<boolean> {
+    let discounted = false;
     for (const shippingLine of shippingLines) {
         const adjustment = await promotion.apply(ctx, { shippingLine, order }, state);
         if (adjustment && adjustment.amount !== 0) {
             shippingLine.addAdjustment(adjustment);
+            discounted = true;
         }
     }
+    return discounted;
 }
 
 export async function applyShipping(deps: OrderPricingStepDeps, ctx: RequestContext, order: Order) {
@@ -506,7 +530,13 @@ async function priceShippingLine(
     shippingLine: ShippingLine,
     shippingMethodId: ID,
 ): Promise<boolean> {
-    const currentShippingMethod = await deps.shippingMethodService.findOne(ctx, shippingMethodId);
+    const currentShippingMethod = await deps.shippingMethodService.findOne(
+        ctx,
+        shippingMethodId,
+        false,
+        [],
+        true,
+    );
     if (!currentShippingMethod) {
         return false;
     }

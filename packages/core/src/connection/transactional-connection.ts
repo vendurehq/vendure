@@ -10,6 +10,7 @@ import {
     FindOneOptions,
     FindOptionsRelations,
     FindOptionsWhere,
+    IsNull,
     ObjectLiteral,
     ObjectType,
     QueryRunner,
@@ -27,7 +28,7 @@ import {
     TRANSACTION_MANAGER_KEY,
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
-import { EntityNotFoundError, InternalServerError } from '../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
 import { ChannelAware, Owned, SoftDeletable, StoreListed } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
@@ -46,6 +47,7 @@ import {
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
 import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
+import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
@@ -54,6 +56,7 @@ import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { applyOwnerFilter } from './owner-filter';
+import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
 import { TransactionWrapper } from './transaction-wrapper';
@@ -615,12 +618,19 @@ export class TransactionalConnection {
         options: GetEntityOrThrowOptions = {},
     ): Promise<T> {
         let entity: T | undefined;
+        // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
+        const sellerScoped = readsSellerRowsOnly(ctx) && ('channelId' in options || 'storeId' in options);
+        const scoped =
+            sellerScoped || [options.owners, options.channelId, options.storeId].some(o => o != null);
         if ([options.owners, options.channelId, options.storeId].filter(o => o != null).length > 1) {
             throw new InternalServerError(
                 'getEntityOrThrow() takes only one of owners, channelId and storeId',
             );
         }
-        if (options.owners) {
+        if (sellerScoped && !options.owners) {
+            const { channelId, storeId, ...optionsWithoutScope } = options;
+            entity = await this.findOneOfSeller(ctx, entityType, id, optionsWithoutScope);
+        } else if (options.owners) {
             const { owners, ...optionsWithoutOwners } = options;
             entity = await this.findOneOwnedBy(
                 ctx,
@@ -653,13 +663,26 @@ export class TransactionalConnection {
                 .findOne(optionsWithId)
                 .then(result => result ?? undefined);
         }
+        if (!entity && readsSellerRowsOnly(ctx) && scoped) {
+            // A Seller context reads only its own rows. Another owner's row which exists is
+            // refused rather than reported missing, so that a change to it fails as forbidden.
+            // A soft-deleted row is reported missing, as it is to any other context
+            const softDeletable =
+                this.rawConnection.getMetadata(entityType).findColumnsWithPropertyPath('deletedAt').length >
+                0;
+            const where = softDeletable && !options.includeSoftDeleted ? { id, deletedAt: IsNull() } : { id };
+            const exists = await this.getRepository(ctx, entityType).exists({ where: where as any });
+            if (exists) {
+                throw new ForbiddenError();
+            }
+        }
         if (
             !entity ||
             (entity.hasOwnProperty('deletedAt') &&
                 (entity as T & SoftDeletable).deletedAt !== null &&
                 options.includeSoftDeleted !== true)
         ) {
-            throw new EntityNotFoundError(entityType.name as any, id);
+            throw new EntityNotFoundError(entityType.name, id);
         }
         return entity;
     }
@@ -681,23 +704,27 @@ export class TransactionalConnection {
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
-        storeId: ID,
+        storeId: ID | undefined,
         options: VendureFindOneOptions<T> = {},
     ): Promise<T | undefined> {
         const scope = this.getStoreScopeOrThrow(entity);
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOneOfSeller(ctx, entity, id, options);
+        }
+        const inStoreId = scopeIdOf(storeId);
         if (scope === 'storeAssignment') {
             return await this.findOneInChannel<T & ChannelAware>(
                 ctx,
                 entity as Type<T & ChannelAware>,
                 id,
-                storeId,
+                inStoreId,
                 options as VendureFindOneOptions<T & ChannelAware>,
             );
         }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
         qb.andWhere('entity.id = :id', { id });
-        restrictToStore(qb, scope, 'entity', storeId);
+        restrictToStore(qb, scope, 'entity', inStoreId);
         return (await qb.getOne()) ?? undefined;
     }
 
@@ -711,22 +738,92 @@ export class TransactionalConnection {
     async findInStore<T extends VendureEntity>(
         ctx: RequestContext,
         entity: Type<T>,
-        storeId: ID,
+        storeId: ID | undefined,
         options: VendureFindManyOptions<T> = {},
     ): Promise<T[]> {
         const scope = this.getStoreScopeOrThrow(entity);
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOfSeller(ctx, entity, options);
+        }
+        const inStoreId = scopeIdOf(storeId);
         if (scope === 'storeAssignment') {
             return await this.findInChannel<T & ChannelAware>(
                 ctx,
                 entity as Type<T & ChannelAware>,
-                storeId,
+                inStoreId,
                 options as VendureFindManyOptions<T & ChannelAware>,
             );
         }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        restrictToStore(qb, scope, 'entity', storeId);
+        restrictToStore(qb, scope, 'entity', inStoreId);
         return await qb.getMany();
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.findOne()` method, but limits the result to a {@link PoolScoped}
+     * entity, such as a Customer or a CustomerGroup, in the pool the context reads: the pool of
+     * its Store, or every pool in a global context outside the Shop API. Throws an error for an
+     * entity which is not pool-scoped.
+     *
+     * It limits by pool only. For an entity with Store links, a Store's administrators should also
+     * see only the linked rows: use {@link restrictToVisibleInStore}.
+     *
+     * @example
+     * ```ts
+     * const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
+     * ```
+     *
+     * @since 4.0.0
+     */
+    async findOneInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        options: VendureFindOneOptions<T> = {},
+    ): Promise<T | undefined> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        qb.andWhere(`${qb.alias}.id = :id`, { id });
+        return (await qb.getOne()) ?? undefined;
+    }
+
+    /**
+     * @description
+     * Like the TypeOrm `Repository.find()` method, but limits the results to {@link PoolScoped}
+     * entities in the pool the context reads, as {@link TransactionalConnection}`.findOneInPool()`
+     * does.
+     *
+     * @since 4.0.0
+     */
+    async findInPool<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const qb = await this.poolScopedQuery(ctx, entity, options);
+        return await qb.getMany();
+    }
+
+    private async poolScopedQuery<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T>,
+    ) {
+        if (!isPoolScoped(this.rawConnection.getMetadata(entity))) {
+            throw new InternalServerError(`${entity.name} is not PoolScoped`);
+        }
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+            return qb;
+        }
+        const poolId = await getReadPoolId(ctx, this);
+        if (poolId != null) {
+            restrictToPool(qb, 'entity', poolId);
+        }
+        return qb;
     }
 
     private getStoreScopeOrThrow(entity: Type<any>) {
@@ -752,14 +849,17 @@ export class TransactionalConnection {
         ctx: RequestContext,
         entity: Type<T>,
         id: ID,
-        channelId: ID,
+        channelId: ID | undefined,
         options: VendureFindOneOptions<T> = {},
     ) {
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOneOfSeller(ctx, entity, id, options);
+        }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.andWhere('entity.id = :id', { id });
-        restrictToChannel(qb, entity, 'entity', channelId);
+        restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
 
         return qb.getOne().then(result => {
             return result ?? undefined;
@@ -781,12 +881,15 @@ export class TransactionalConnection {
     findInChannel<T extends StoreListed>(
         ctx: RequestContext,
         entity: Type<T>,
-        channelId: ID,
+        channelId: ID | undefined,
         options: VendureFindManyOptions<T> = {},
     ): Promise<T[]> {
+        if (readsSellerRowsOnly(ctx)) {
+            return this.findOfSeller(ctx, entity, options);
+        }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        restrictToChannel(qb, entity, 'entity', channelId);
+        restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
         return qb.getMany();
     }
 
@@ -802,7 +905,7 @@ export class TransactionalConnection {
         ctx: RequestContext,
         entity: Type<T>,
         ids: ID[],
-        channelId: ID,
+        channelId: ID | undefined,
         options: VendureFindManyOptions<T>,
     ) {
         // the syntax described in https://github.com/typeorm/typeorm/issues/1239#issuecomment-366955628
@@ -815,7 +918,11 @@ export class TransactionalConnection {
         this.setScopedQueryFindOptions(qb, entity, options);
 
         qb.andWhere('entity.id IN (:...ids)', { ids });
-        restrictToChannel(qb, entity, 'entity', channelId);
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        } else {
+            restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
+        }
 
         return qb.getMany();
     }
@@ -839,6 +946,9 @@ export class TransactionalConnection {
         this.setScopedQueryFindOptions(qb, entity, options);
         qb.andWhere('entity.id = :id', { id });
         applyOwnerFilter(qb, owners, 'entity');
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        }
         return qb.getOne().then(result => result ?? undefined);
     }
 
@@ -858,7 +968,38 @@ export class TransactionalConnection {
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
         applyOwnerFilter(qb, owners, 'entity');
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        }
         return qb.getMany();
+    }
+
+    /**
+     * The Store-scoped reads of a Seller context: the Seller's own rows, whatever Store or Channel
+     * the caller names (see {@link restrictToSellerRows}).
+     */
+    private findOneOfSeller<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        id: ID,
+        options: VendureFindOneOptions<T>,
+    ): Promise<T | undefined> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        qb.andWhere('entity.id = :id', { id });
+        return restrictToSellerRows(qb, ctx)
+            ? qb.getOne().then(result => result ?? undefined)
+            : Promise.resolve(undefined);
+    }
+
+    private findOfSeller<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        options: VendureFindManyOptions<T>,
+    ): Promise<T[]> {
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        return restrictToSellerRows(qb, ctx) ? qb.getMany() : Promise.resolve([]);
     }
 
     /**
@@ -908,7 +1049,7 @@ export class TransactionalConnection {
                     return (options: FindOneOptions<Entity> | FindManyOptions<Entity> = {}) => {
                         const alias = obj.metadata.name;
                         const qb = obj.createQueryBuilder(alias);
-                        qb.setFindOptions(options as FindManyOptions<Entity>);
+                        qb.setFindOptions(options);
                         strategy.applyAccessControl?.(qb as SelectQueryBuilder<any>, target as any, ctx);
                         switch (prop) {
                             case 'find':
@@ -1184,4 +1325,13 @@ function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
     const scopeColumn = getAssignmentScopeIdProperty(options);
     const scopeId = getAssignmentScopeId(ctx, scopeColumn);
     return scopeId == null ? undefined : { assignmentTarget, options, scopeColumn, scopeId };
+}
+
+/**
+ * A Store or Channel id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
+ * context without a Channel id, such as one made by `RequestContext.empty()`, has none either.
+ */
+function scopeIdOf(id: ID | undefined): ID {
+    return id as ID;
 }

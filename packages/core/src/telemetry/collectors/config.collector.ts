@@ -19,8 +19,7 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'adminApiKeyStrategy',
         'shopApiKeyStrategy',
         'entityAccessControlStrategy',
-        'customerChannelAssignmentStrategy',
-        'identityScopeStrategy',
+        'customerStoreLinkStrategy',
     ],
     assetOptions: ['assetNamingStrategy', 'assetStorageStrategy', 'assetPreviewStrategy'],
     catalogOptions: [
@@ -43,7 +42,7 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'orderSellerStrategy',
         'guestCheckoutStrategy',
     ],
-    taxOptions: ['taxZoneStrategy', 'taxLineCalculationStrategy', 'orderTaxCalculationStrategy'],
+    taxOptions: ['taxZoneStrategy', 'taxLineCalculationStrategy'],
     entityOptions: ['entityIdStrategy', 'moneyStrategy', 'slugStrategy'],
     importExportOptions: ['assetImportStrategy'],
     jobQueueOptions: ['jobQueueStrategy', 'jobBufferStorageStrategy'],

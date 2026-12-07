@@ -2,7 +2,7 @@
 title: "ApiOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="90" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="92" packageName="@vendure/core" />
 
 The ApiOptions define how the Vendure GraphQL APIs are exposed, as well as allowing the API layer
 to be extended with middleware.
@@ -17,7 +17,12 @@ interface ApiOptions {
     adminListQueryLimit?: number;
     adminApiValidationRules?: Array<(context: ValidationContext) => any>;
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
+    salesChannelTokenKey?: string;
     channelTokenKey?: string;
+    marketCodeKey?: string;
+    storeHeaderKey?: string;
+    sellerHeaderKey?: string;
+    marketResolutionStrategy?: MarketResolutionStrategy;
     cors?: boolean | CorsOptions;
     csrfPrevention?: boolean | CSRFPreventionOptions;
     middleware?: Middleware[];
@@ -74,6 +79,21 @@ Custom functions to use as additional validation rules when validating the schem
 
 Custom functions to use as additional validation rules when validating the schema for the shop GraphQL API
 [ApolloServer validation rules](https://www.apollographql.com/docs/apollo-server/api/apollo-server/#validationrules).
+### salesChannelTokenKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-sales-channel-token'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which contains the token of the
+request's [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel), and so names its Store.
+
+A request which sends no token in it may send it in `channelTokenKey` instead, which is
+deprecated.
+
+A Shop API request which sends no token gets its Store's only SalesChannel. When the Store
+has several SalesChannels, such a request fails: it must name one. Admin API requests and
+custom routes without a token get the Store's default SalesChannel. A token in this key which
+names no SalesChannel and no Channel fails, also when there is a single Channel; one in the
+deprecated `channelTokenKey` then gives that Channel, as before v4.0.
 ### channelTokenKey
 
 <MemberInfo kind="property" type={`string`} default={`'vendure-token'`}   />
@@ -81,6 +101,41 @@ Custom functions to use as additional validation rules when validating the schem
 The name of the property which contains the token of the
 active channel. This property can be included either in
 the request header or as a query string.
+
+Since v4.0, a token names a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel), and is sent in `salesChannelTokenKey`.
+A token in this one is still read when there is none in `salesChannelTokenKey`.
+### marketCodeKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-market'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which names the request's
+[Market](/reference/typescript-api/entities/market#market) by its code. The [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy) reads it.
+### storeHeaderKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-store'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which names the [Store](/reference/typescript-api/entities/store#store) of an
+Admin API request by its id. The administrator must hold a role assignment which covers the
+Store: a global one, or one in that Store. A request which names a Store it does not cover
+fails with a `ForbiddenError`.
+
+A request without it is global for a global administrator. The deprecated `channelTokenKey`
+is still read when it is not sent, and gives the Store of that Channel.
+### sellerHeaderKey
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-seller'`}  since="4.0.0"  />
+
+The name of the request header, or query parameter, which names the [Seller](/reference/typescript-api/entities/seller#seller) of an
+Admin API request by its id, and so makes it a Seller context. The administrator must hold a
+role assignment which covers the Seller: a global one, or one for that Seller. A request
+which names a Seller it does not cover fails with a `ForbiddenError`.
+
+An administrator whose only role assignments are for one Seller does not need to send it.
+### marketResolutionStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy'>MarketResolutionStrategy</a>`} default={`<a href='/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy'>DefaultMarketResolutionStrategy</a>`}  since="4.0.0"  />
+
+Picks the [Market](/reference/typescript-api/entities/market#market) of each request which has a Store.
 ### cors
 
 <MemberInfo kind="property" type={`boolean | CorsOptions`} default={`{ origin: false, credentials: true }`}   />

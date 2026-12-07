@@ -60,8 +60,11 @@ type Query {
     This is the base unit price of the buyer, not a guarantee of the final cart price. For
     example, the tax rate comes from the tax zone of the session, and the cart uses the tax zone
     of the Order.
+
+    The price is that of the shop's own offer, or with `sellerId` that of the Seller's offer (see
+    `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store.
     """
-    buyerPrice(productVariantId: ID!, quantity: Int = 1): BuyerPrice
+    buyerPrice(productVariantId: ID!, quantity: Int = 1, sellerId: ID): BuyerPrice
     """
     The buyer prices of several ProductVariants in one request, for example for a product list
     page. Gives one result for each input, in the order of the input. A result is `null` for the
@@ -94,20 +97,23 @@ type PublicShippingMethod {
 }
 
 type Mutation {
-    "Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available."
-    addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+    """
+    Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+    `sellerId` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+    """
+    addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
     "Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items."
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
     "Remove an OrderLine from the Order"
     removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
-    "Remove all OrderLine from the Order"
+    "Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`)"
     removeAllOrderLines: RemoveOrderItemsResult!
     "Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
     "Applies the given coupon code to the active Order"
     applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the active Order"
-    removeCouponCode(couponCode: String!): Order
+    removeCouponCode(couponCode: String!): RemoveCouponCodeResult!
     "Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates`"
     transitionOrderToState(state: String!): TransitionOrderToStateResult
     "Sets the shipping address for the active Order"
@@ -133,8 +139,14 @@ type Mutation {
         shippingMethodId: [ID!]
         shippingMethods: [ShippingMethodSelectionInput!]
     ): SetOrderShippingMethodResult!
-    "Sets the currency code for the active Order"
-    setCurrencyCodeForOrder(currencyCode: CurrencyCode!): UpdateOrderItemsResult!
+    """
+    Moves the active Order to another Market of the Store, given by its code, and prices every line
+    there, in the Market's currency. An Order stays in its Market once it has lines, whichever Market
+    later requests name, so this is the way to move it. If some lines can't be bought in the new
+    Market, it returns an `OrderLinesNotPurchasableError` listing them and changes nothing, unless
+    `removeUnpurchasable` is true, which removes them. Since 4.0.0
+    """
+    setOrderMarket(marketCode: String!, removeUnpurchasable: Boolean): SetOrderMarketResult!
     "Add a Payment to the Order"
     addPaymentToOrder(input: PaymentInput!): AddPaymentToOrderResult!
     "Set the Customer for the Order. Required only if the Customer is not currently logged in"
@@ -285,14 +297,14 @@ union AddPaymentToOrderResult =
     | PaymentDeclinedError
     | OrderStateTransitionError
     | NoActiveOrderError
-    | CouponRemovedDuringCheckoutError
-union TransitionOrderToStateResult = Order | OrderStateTransitionError
+union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError
 union SetCustomerForOrderResult =
     | Order
     | AlreadyLoggedInError
     | EmailAddressConflictError
     | NoActiveOrderError
     | GuestCheckoutError
+    | OrderModificationError
 union RegisterCustomerAccountResult =
     | Success
     | MissingPasswordError
@@ -336,7 +348,8 @@ union NativeAuthenticationResult =
     | NotVerifiedError
     | NativeAuthStrategyError
 union AuthenticationResult = CurrentUser | InvalidCredentialsError | NotVerifiedError
-union ActiveOrderResult = Order | NoActiveOrderError
+union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError
+union RemoveCouponCodeResult = Order | OrderModificationError
 
 """
 Returned when multiple items are added to an Order.
@@ -354,21 +367,15 @@ The input of the `buyerPrices` query. When OrderLine custom fields are defined, 
 input BuyerPriceInput {
     productVariantId: ID!
     quantity: Int = 1
-}
-
-"The unit price of a ProductVariant for the active Customer"
-type BuyerPrice {
-    "The id of the ProductVariant that the price is for"
-    productVariantId: ID!
-    "The price of a single unit, excluding tax"
-    price: Money!
-    "The price of a single unit, including tax"
-    priceWithTax: Money!
+    "The Seller whose offer the price is for. Omit it for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 input AddItemInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 """

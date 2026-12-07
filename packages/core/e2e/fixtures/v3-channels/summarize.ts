@@ -6,6 +6,7 @@ import {
     Channel,
     Collection,
     Customer,
+    CustomerStore,
     Facet,
     FacetValue,
     Listing,
@@ -44,15 +45,15 @@ export interface ChannelSummary {
     stockLocations: string[];
     collections: string[];
     promotions: string[];
-    /** Administrators with a role assignment on the Channel */
+    /** Administrators with a role assignment in the Store of the Channel */
     admins: string[];
     /** The API keys which are members of the Channel */
     apiKeys: string[];
-    /** API keys with a role assignment on the Channel */
+    /** API keys with a role assignment in the Store of the Channel */
     apiKeyAssignments: string[];
     /** `key value` of the settings entries whose scope names the Channel */
     settings: string[];
-    /** `email identityScope groups` */
+    /** `email pool groups` */
     customers: string[];
     /** `type state currency` */
     orders: string[];
@@ -88,12 +89,14 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     const stockLocations = await find(StockLocation, 'channels');
     const collections = await find(Collection, 'channels', 'translations');
     const promotions = await find(Promotion, 'channels', 'translations');
-    const assignments = await find(RoleAssignment, 'user', 'channel');
+    const assignments = await find(RoleAssignment, 'user');
     const administrators = await find(Administrator, 'user');
-    const customers = await find(Customer, 'channels', 'groups');
+    const customers = await find(Customer, 'groups', 'pool');
+    // A Customer is in a Channel through its link to the Channel's Store, which has the Channel's id
+    const customerLinks = await connection.getRepository(CustomerStore).find();
     const orders = await find(Order, 'channels');
 
-    const apiKeys = await find(ApiKey, 'channels', 'translations', 'user');
+    const apiKeys = await find(ApiKey, 'translations', 'user');
     const settings = await find(SettingsStoreEntry);
 
     // A variant is in a Store through its shop Listing
@@ -111,7 +114,10 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
     for (const channel of channels) {
         const inChannel = (entity: { channels: Channel[] }) => entity.channels.some(c => c.id === channel.id);
         const code = channel.code === DEFAULT_CHANNEL_CODE ? DEFAULT : channel.code;
-        const assignedUserIds = assignments.filter(a => a.channel.id === channel.id).map(a => a.user.id);
+        // A grant on a v3 Channel is an assignment in the Store with the Channel's id
+        const assignedUserIds = assignments
+            .filter(a => a.storeId != null && String(a.storeId) === String(channel.id))
+            .map(a => a.user.id);
         const namesInChannel = <T extends { channels: Channel[] }>(
             entities: T[],
             name: (entity: T) => string,
@@ -155,8 +161,9 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .filter(a => assignedUserIds.includes(a.user.id))
                 .map(a => a.firstName)
                 .sort(),
+            // A key belongs to no Channel: it is in the Channels where its User holds a Role
             apiKeys: apiKeys
-                .filter(inChannel)
+                .filter(k => assignedUserIds.includes(k.user.id))
                 .map(k => k.translations[0].name)
                 .sort(),
             apiKeyAssignments: apiKeys
@@ -168,8 +175,13 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(e => `${e.key} ${JSON.stringify(e.value)}`)
                 .sort(),
             customers: customers
-                .filter(inChannel)
-                .map(c => [c.emailAddress, c.identityScope, ...c.groups.map(g => g.name).sort()].join(' '))
+                .filter(c =>
+                    customerLinks.some(
+                        l =>
+                            String(l.customerId) === String(c.id) && String(l.storeId) === String(channel.id),
+                    ),
+                )
+                .map(c => [c.emailAddress, c.pool?.code, ...c.groups.map(g => g.name).sort()].join(' '))
                 .sort(),
             orders: orders
                 .filter(inChannel)

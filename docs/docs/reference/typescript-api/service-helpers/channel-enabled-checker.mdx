@@ -4,7 +4,7 @@ generated: true
 ---
 ## ChannelEnabledEntityType
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
 
 The entity types which can be enabled or disabled per Channel.
 
@@ -13,7 +13,7 @@ type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>
 ```
 ## isEnabledInChannel
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
 
 Decides whether a [Product](/reference/typescript-api/entities/product#product) or [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) is available in a Channel, from its
 global `enabled` value and whether the Store of that Channel lists it (`ProductStore.enabled`, or
@@ -41,7 +41,7 @@ Parameters
 
 ## EnabledInChannelFilter
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
 
 The [ListQueryBuilder](/reference/typescript-api/data-access/list-query-builder#listquerybuilder) filter which restricts a Product list to Products available in the
 Channel the list is scoped to (see [isEnabledInChannel](/reference/typescript-api/service-helpers/channel-enabled-checker#isenabledinchannel)). The list must be scoped to a
@@ -74,7 +74,7 @@ interface EnabledInChannelFilter {
 </div>
 ## enabledInChannelFilter
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
 
 Returns the [EnabledInChannelFilter](/reference/typescript-api/service-helpers/channel-enabled-checker#enabledinchannelfilter), to be combined with any other filter of the list
 with `_and`.
@@ -84,7 +84,7 @@ function enabledInChannelFilter(): EnabledInChannelFilter
 ```
 ## ChannelEnabledChecker
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="113" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-enabled-checker/channel-enabled-checker.ts" sourceLine="123" packageName="@vendure/core" since="4.0.0" />
 
 Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
 ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
@@ -117,8 +117,12 @@ export class MyCustomService {
 class ChannelEnabledChecker {
     constructor(channelAssignmentService: ChannelAssignmentService, connection: TransactionalConnection, requestContextCache: RequestContextCacheService)
     isEnabled(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
-    applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => void;
-    updateEnabledInChannel(ctx: RequestContext, entityType: ChannelEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, channelId: ID = ctx.storeId) => Promise<void>;
+    applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
+    applyCatalogGatesToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
+    getCatalogGateReason(ctx: RequestContext, variant: { id: ID }) => Promise<CatalogGateReason | undefined>;
+    passesCatalogGates(ctx: RequestContext, entityType: ChannelEnabledEntityType, id: ID) => Promise<boolean>;
+    updateEnabledInChannel(ctx: RequestContext, entityType: ChannelEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, channelId?: ID) => Promise<void>;
+    assertNotSellerOwned(ctx: RequestContext, entityType: ChannelEnabledEntityType, ids: ID[]) => Promise<void>;
 }
 ```
 
@@ -139,22 +143,62 @@ same tick are batched into one query per entity type, and so are the price looku
 lookups of the entities without a row.
 ### applyToQuery
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => void`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}   />
 
 Restricts the query to entities which are available in the active Channel: enabled globally,
 and listed in the Store of the Channel, with or without a row there (see
 `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
 in the Channel. No separate join on `channels` is needed. `alias` is the alias of the Product
 or ProductVariant in the query, and defaults to the query's main alias.
+
+It also applies the gates of the request's Market and SalesChannel (see
+`applyCatalogGatesToQuery()`), so the query returns what the Shop API shows.
+### applyCatalogGatesToQuery
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}  since="4.0.0"  />
+
+Restricts the query to entities which pass the gates of the request's Market and
+SalesChannel: a ProductVariant which the Market does not exclude and the SalesChannel's
+assortment offers, or a Product with at least one such variant which is also enabled,
+listed and priced in the Store, as `applyToQuery()` requires of a variant. Adds nothing when neither
+can hide anything, as with a Market with no exclusions and an `ALL_EXCEPT` SalesChannel with
+an empty list. The Shop API catalog reads, their counts and `getCatalogGateReason()` use the
+same SQL, so they agree.
+### getCatalogGateReason
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }) => Promise<CatalogGateReason | undefined>`}  since="4.0.0"  />
+
+Returns why the request's Market or SalesChannel hides the ProductVariant, or undefined if
+neither does: `MARKET_EXCLUDED` when the Market excludes the variant or its Product, and
+`NOT_IN_SALES_CHANNEL` when the SalesChannel's assortment does not offer it. The Market is
+checked first. The checks of one tick are batched into one query for each gate.
+### passesCatalogGates
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns whether the Product or ProductVariant passes the gates of the request's Market and
+SalesChannel, as `applyCatalogGatesToQuery()` decides. A Product passes when one of its
+variants does.
 ### updateEnabledInChannel
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.storeId) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, channelId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
 
 Sets whether the entities are enabled in the Store of the given Channel (defaults to the active
 Store) from the `enabledInChannel` field of a create, update or assign-to-channel input: a
 Product's `ProductStore.enabled`, or a ProductVariant's [Listing](/reference/typescript-api/entities/listing#listing) status (`APPROVED` or
 `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
 member without a row gets one.
+
+The shop never sells a Product a Seller owns: only its Seller's offers do (RFC 6.4). So such a
+Product, or a variant of it, can't be enabled in a Store.
+### assertNotSellerOwned
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+
+Throws unless the shop may assign the Products, or the variants, to a Channel. The shop never
+sells a Product a Seller owns, so it is not assigned to any Channel: that would write a price to
+the Store's base list and a shop Listing. A Seller sells in a Store through its Listings, not
+through a Channel, so this refuses every Channel, also one which the Seller is linked to.
 
 
 </div>

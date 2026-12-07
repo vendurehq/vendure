@@ -2,7 +2,7 @@
 title: "StockLevelReadOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="38" packageName="@vendure/core" since="3.7.4" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="39" packageName="@vendure/core" since="3.7.4" />
 
 Options which control how the stock levels of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) are read.
 
@@ -10,6 +10,8 @@ Options which control how the stock levels of a [ProductVariant](/reference/type
 interface StockLevelReadOptions {
     lockStockLevels?: boolean;
     productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
+    sellerId?: ID | null;
+    orderId?: ID;
 }
 ```
 
@@ -35,6 +37,19 @@ treats as independent.
 
 The ProductVariant, when the caller already has it, so its `trackInventory` need not be
 loaded. Otherwise it is loaded with a request-scoped batching loader.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The Seller whose offer the stock is for. Its stock is that of the Seller's own locations (see
+`StockLocationService.getOfferStockLocationIds()`). `null` or omitted is the shop's own offer.
+### orderId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The Order whose stock reservations do not count against the saleable stock, so that an Order
+does not compete with its own reservations. Only read by
+`ProductVariantService.getSaleableStockLevel()`.
 
 
 </div>

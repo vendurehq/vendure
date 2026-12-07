@@ -246,8 +246,8 @@ export const updatedOrderWithCustomFieldsFragment = graphql(`
 
 export const addItemToOrderDocument = graphql(
     `
-        mutation AddItemToOrder($productVariantId: ID!, $quantity: Int!) {
-            addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
+        mutation AddItemToOrder($productVariantId: ID!, $quantity: Int!, $sellerId: ID) {
+            addItemToOrder(productVariantId: $productVariantId, quantity: $quantity, sellerId: $sellerId) {
                 ...UpdatedOrder
                 ... on ErrorResult {
                     errorCode
@@ -291,23 +291,21 @@ export const addMultipleItemsToOrderDocument = graphql(
     [updatedOrderFragment],
 );
 
-export const setCurrencyCodeForOrderDocument = graphql(
+export const setOrderMarketDocument = graphql(
     `
-        mutation SetCurrencyCodeForOrder($currencyCode: CurrencyCode!) {
-            setCurrencyCodeForOrder(currencyCode: $currencyCode) {
+        mutation SetOrderMarket($marketCode: String!, $removeUnpurchasable: Boolean) {
+            setOrderMarket(marketCode: $marketCode, removeUnpurchasable: $removeUnpurchasable) {
                 ...UpdatedOrder
                 ... on ErrorResult {
                     errorCode
                     message
                 }
-                ... on InsufficientStockError {
-                    quantityAvailable
-                    order {
-                        ...UpdatedOrder
+                ... on OrderLinesNotPurchasableError {
+                    lines {
+                        orderLineId
+                        productVariantId
+                        reason
                     }
-                }
-                ... on OrderInterceptorError {
-                    interceptorError
                 }
             }
         }
@@ -736,6 +734,15 @@ export const transitionToStateDocument = graphql(
                     fromState
                     toState
                 }
+                ... on OrderLinesNotPurchasableError {
+                    errorCode
+                    message
+                    lines {
+                        orderLineId
+                        productVariantId
+                        reason
+                    }
+                }
             }
         }
     `,
@@ -880,12 +887,6 @@ export const addPaymentDocument = graphql(
                 }
                 ... on IneligiblePaymentMethodError {
                     eligibilityCheckerMessage
-                }
-                ... on CouponRemovedDuringCheckoutError {
-                    removedCouponCodes
-                    previousTotalWithTax
-                    newTotalWithTax
-                    currencyCode
                 }
             }
         }
@@ -1039,6 +1040,10 @@ export const removeCouponCodeDocument = graphql(
         mutation RemoveCouponCode($couponCode: String!) {
             removeCouponCode(couponCode: $couponCode) {
                 ...TestOrderFragment
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
             }
         }
     `,
@@ -1588,8 +1593,7 @@ export const registerSellerDocument = graphql(`
     mutation RegisterSeller($input: RegisterSellerInput!) {
         registerNewSeller(input: $input) {
             id
-            code
-            token
+            name
         }
     }
 `);

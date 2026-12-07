@@ -51,17 +51,8 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
-const getPaymentMethodIdsDocument = graphql(`
-    query GetPaymentMethodIds {
-        paymentMethods {
-            items {
-                id
-            }
-        }
-    }
-`);
 
 const getShippingMethodIdsDocument = graphql(`
     query GetShippingMethodIds {
@@ -73,9 +64,9 @@ const getShippingMethodIdsDocument = graphql(`
     }
 `);
 
-const assignPaymentMethodsToChannelDocument = graphql(`
-    mutation AssignPaymentMethodsToChannel($input: AssignPaymentMethodsToChannelInput!) {
-        assignPaymentMethodsToChannel(input: $input) {
+const createPaymentMethodDocument = graphql(`
+    mutation CreateChannelPaymentMethod($input: CreatePaymentMethodInput!) {
+        createPaymentMethod(input: $input) {
             id
         }
     }
@@ -211,10 +202,17 @@ describe('Order child entity channel scoping', () => {
         await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: channelBId, productIds: ['T_1'], priceFactor: 1 },
         });
-        const { paymentMethods } = await adminClient.query(getPaymentMethodIdsDocument);
-        await adminClient.query(assignPaymentMethodsToChannelDocument, {
-            input: { channelId: channelBId, paymentMethodIds: paymentMethods.items.map(m => m.id) },
+        // A PaymentMethod is owned by one Store, so Channel B has its own with the same code
+        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        await adminClient.query(createPaymentMethodDocument, {
+            input: {
+                code: spiedPaymentMethod.code,
+                enabled: true,
+                handler: { code: spiedPaymentMethod.code, arguments: [] },
+                translations: [{ languageCode: LanguageCode.en, name: spiedPaymentMethod.code }],
+            },
         });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { shippingMethods } = await adminClient.query(getShippingMethodIdsDocument);
         await adminClient.query(assignShippingMethodsToChannelDocument, {
             input: { channelId: channelBId, shippingMethodIds: shippingMethods.items.map(m => m.id) },
@@ -240,7 +238,10 @@ describe('Order child entity channel scoping', () => {
                 firstName: 'Bob',
                 lastName: 'ChannelB',
                 password: channelBAdmin.password,
-                roleAssignments: [channelBId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [channelBId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
 

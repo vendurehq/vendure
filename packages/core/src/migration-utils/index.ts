@@ -10,12 +10,24 @@ export {
     rescaleOrderLinePromotionAdjustments,
 } from './v3_8_orderline_promotion_rescale';
 export {
-    CustomerIdentityScopeMigrationOptions,
-    CustomerIdentityScopeMigrationResult,
+    CustomerPoolsMigrationOptions,
+    CustomerPoolsMigrationResult,
     CustomerSplit,
-    migrateCustomerIdentityScopes,
-} from './v4_0_customer_identity_scopes';
+    migrateCustomersToPools,
+} from './v4_0_customer_pools';
+export {
+    CustomerStoreLinksMigrationOptions,
+    CustomerStoreLinksMigrationResult,
+    LegacyCustomerChannelTableRemovalResult,
+    migrateCustomerStoreLinks,
+    removeLegacyCustomerChannelTable,
+} from './v4_0_customer_store_links';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
+export {
+    OrderLineSellersMigrationResult,
+    migrateOrderLineSellers,
+    prepareOrderLineSellers,
+} from './v4_0_order_line_sellers';
 export {
     OrderPricingBackfillOptions,
     OrderPricingBackfillPreview,
@@ -32,21 +44,54 @@ export {
     V4_ORDER_PRICING_SNAPSHOT_INDICES,
 } from './v4_0_order_pricing_snapshot_columns';
 export {
+    RevertOrderPricingSnapshotColumnsOptions,
     finishOrderPricingSnapshotColumns,
     revertOrderPricingSnapshotColumns,
 } from './v4_0_order_pricing_upgrade';
+export { OrderStoresMigrationResult, OrdersWithoutMarket, migrateOrdersToStores } from './v4_0_order_stores';
 export {
     OutOfStockThresholdMigrationResult,
     migrateOutOfStockThresholdToChannels,
 } from './v4_0_out_of_stock_threshold';
-export { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
+export {
+    PaymentMethodCopy,
+    PaymentMethodOwnersMigrationResult,
+    migratePaymentMethodOwners,
+} from './v4_0_payment_method_owners';
+export {
+    PoolScopedEntityMigrationOptions,
+    PoolScopedEntityMigrationResult,
+    migratePoolScopedEntity,
+} from './v4_0_pool_scoped_entity';
+export {
+    PromotionAndShippingOwnersMigrationResult,
+    PromotionOrShippingMethodCopy,
+    migratePromotionAndShippingOwners,
+} from './v4_0_promotion_shipping_owners';
+export {
+    NarrowApiKeyRoleAssignmentsResult,
+    NarrowedApiKey,
+    narrowApiKeyRoleAssignments,
+} from './v4_0_api_key_scope';
+export {
+    DefaultChannelAssignments,
+    RoleAssignmentMigrationOptions,
+    migrateRoleAssignmentData,
+    removeLegacyRoleData,
+} from './v4_0_role_assignments';
 export {
     RoleAssignmentMigrationPreview,
+    RoleAssignmentMigrationPreviewOptions,
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
+export {
+    SharedStockLocation,
+    StockLocationOwnersMigrationResult,
+    migrateStockLocationOwners,
+} from './v4_0_stock_location_owners';
 export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
@@ -82,3 +127,4 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';

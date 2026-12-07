@@ -4,7 +4,8 @@ import { pick } from '@vendure/common/lib/pick';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { InternalServerError } from '../../../common/error/errors';
+import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -15,7 +16,6 @@ import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity
 import { ChannelService } from '../../services/channel.service';
 import { OrderService } from '../../services/order.service';
 import { readStoredLinePriceResult } from '../order-pricing/order-cancellation';
-import { RequestContextService } from '../request-context/request-context.service';
 
 @Injectable()
 export class OrderSplitter {
@@ -24,9 +24,12 @@ export class OrderSplitter {
         private configService: ConfigService,
         private channelService: ChannelService,
         private orderService: OrderService,
-        private requestContextService: RequestContextService,
     ) {}
 
+    /**
+     * Splits the Order into seller Orders with its `OrderSellerStrategy`, and returns the seller
+     * Orders it created.
+     */
     async createSellerOrders(ctx: RequestContext, order: Order): Promise<Order[]> {
         const { orderSellerStrategy } = this.configService.orderOptions;
         const partialOrders = await orderSellerStrategy.splitOrder?.(ctx, order);
@@ -34,7 +37,8 @@ export class OrderSplitter {
             // No split is needed
             return [];
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        // The seller Orders are in the Channels of the aggregate Order, which include its Store's
+        const aggregateChannels = await this.getChannelsOfOrder(ctx, order);
 
         order.type = OrderType.Aggregate;
         const sellerOrders: Order[] = [];
@@ -58,23 +62,32 @@ export class OrderSplitter {
                 }
                 shippingLines.push(newShippingLine);
             }
+            // The seller Order belongs to the Store, Market and SalesChannel of the aggregate Order,
+            // where the customer bought, and records its Seller
             const sellerOrder = await this.connection.getRepository(ctx, Order).save(
                 new Order({
                     type: OrderType.Seller,
+                    storeId: order.storeId ?? null,
+                    marketId: order.marketId ?? null,
+                    salesChannelId: order.salesChannelId ?? null,
+                    sellerId: partialOrder.sellerId,
                     aggregateOrderId: order.id,
                     code: await this.configService.orderOptions.orderCodeStrategy.generate(ctx),
                     active: false,
                     orderPlacedAt: new Date(),
                     customer: order.customer,
-                    channels:
-                        partialOrder.channelId === defaultChannel.id
-                            ? [defaultChannel]
-                            : [new Channel({ id: partialOrder.channelId }), defaultChannel],
+                    channels: await this.getSellerOrderChannels(
+                        ctx,
+                        aggregateChannels,
+                        partialOrder.sellerId,
+                    ),
                     state: partialOrder.state,
                     lines,
                     surcharges: [],
                     shippingLines,
-                    couponCodes: order.couponCodes,
+                    // The aggregate Order holds the coupon codes and their Promotions; the seller
+                    // Order keeps only their discounts on its lines
+                    couponCodes: [],
                     modifications: [],
                     shippingAddress: order.shippingAddress,
                     billingAddress: order.billingAddress,
@@ -84,37 +97,51 @@ export class OrderSplitter {
                 }),
             );
 
-            const sellerCtx = await this.createSellerChannelContext(ctx, partialOrder.channelId);
-            // OrderService prices a seller Order as a split run: see its `priceAndSave()`.
-            await this.orderService.repriceOrder(sellerCtx, sellerOrder, {
+            // OrderService prices a seller Order as a split run, in the Store and Market of the
+            // Order, with the discounts copied from the aggregate Order: see its `priceAndSave()`.
+            await this.orderService.repriceOrder(ctx, sellerOrder, {
                 reason: 'split',
                 previous: { lines: previousLines },
             });
             sellerOrders.push(sellerOrder);
         }
         await orderSellerStrategy.afterSellerOrdersCreated?.(ctx, order, sellerOrders);
-        return order.sellerOrders;
+        return sellerOrders;
+    }
+
+    private async getChannelsOfOrder(ctx: RequestContext, order: Order): Promise<Channel[]> {
+        const loaded = await this.connection.getRepository(ctx, Order).findOne({
+            where: { id: order.id },
+            relations: { channels: true },
+            loadEagerRelations: false,
+        });
+        return loaded?.channels ?? [await this.channelService.getDefaultChannel(ctx)];
     }
 
     /**
-     * A seller Order belongs to the seller's Channel, so price adjustments must be applied in a
-     * RequestContext scoped to that Channel. Otherwise Promotions are resolved from the aggregate
-     * Order's Channel and leak into seller Orders belonging to other Channels.
-     *
-     * The context is copied rather than constructed from scratch so that everything else is
-     * carried over: the session (which the built-in Promotion conditions do not read, but
-     * plugin-supplied conditions and strategies may), the currencyCode (so that a seller Channel
-     * with a different default currency does not cause the seller Order to be re-priced into that
-     * currency), the languageCode (the seller Order is a copy of the customer's Order, so it keeps
-     * the language the customer ordered in rather than the seller Channel's default), and the
-     * transaction manager (so that the price adjustments are saved inside the same transaction).
+     * The Channels of a seller Order: those of its aggregate Order, and the Channels of its Seller.
      */
-    private async createSellerChannelContext(ctx: RequestContext, channelId: ID): Promise<RequestContext> {
-        const sellerChannel = await this.channelService.findOne(ctx, channelId);
-        if (!sellerChannel) {
-            throw new InternalServerError(`Could not load Channel ${channelId as string}`);
+    private async getSellerOrderChannels(
+        ctx: RequestContext,
+        aggregateChannels: Channel[],
+        sellerId: ID,
+    ): Promise<Channel[]> {
+        // A Seller context reads the seller Order by its sellerId. Joining it to the Seller's Channels
+        // is for the Store admins of those Channels, as the multivendor example plugin makes its
+        // seller admins.
+        // TODO(v4-channels P6-7): drop the Seller's Channels once multivendor seller admins are Seller-scoped
+        const sellerChannels = await this.connection.getRepository(ctx, Channel).find({
+            where: { sellerId },
+            select: { id: true },
+            loadEagerRelations: false,
+        });
+        const channels = [...aggregateChannels];
+        for (const channel of sellerChannels) {
+            if (!channels.some(c => idsAreEqual(c.id, channel.id))) {
+                channels.push(channel);
+            }
         }
-        return this.requestContextService.forChannel(ctx, sellerChannel, { keepCurrencyAndLanguage: true });
+        return channels;
     }
 
     private async duplicateOrderLine(ctx: RequestContext, line: OrderLine): Promise<OrderLine> {
@@ -130,11 +157,8 @@ export class OrderSplitter {
                     'shippingLine',
                     'shippingLineId',
                     'customFields',
-                    'sellerChannel',
-                    'sellerChannelId',
+                    'sellerId',
                     'initialListPrice',
-                    'quotedLinePrice',
-                    'quotedQuantity',
                     'appliedPriceList',
                     'listPrice',
                     'listPriceIncludesTax',
@@ -144,7 +168,8 @@ export class OrderSplitter {
                 ]),
             }),
         );
-        return newLine;
+        // The seller line is priced like the line it copies, which may have a quote.
+        return Object.assign(newLine, lineQuoteOf(line));
     }
 
     private async duplicateShippingLine(

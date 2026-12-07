@@ -25,6 +25,7 @@ import {
 import type { ShippingMethodSelection } from '../utils/order-utils.js';
 
 import { MoneyGrossNet } from './money-gross-net.js';
+import { OrderCharges } from './order-charges.js';
 import { OrderLineCustomFieldsForm } from './order-line-custom-fields-form.js';
 import { OrderTableTotals } from './order-table-totals.js';
 import { ShippingMethodSelector } from './shipping-method-selector.js';
@@ -199,7 +200,14 @@ export function EditOrderTable({
                     const value = row.original.linePriceWithTax;
                     const netValue = row.original.linePrice;
                     return (
-                        <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                        <>
+                            <MoneyGrossNet
+                                priceWithTax={value}
+                                price={netValue}
+                                currencyCode={currencyCode}
+                            />
+                            <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
+                        </>
                     );
                 },
             },

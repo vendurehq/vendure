@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListQueryBuilder
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="311" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="329" packageName="@vendure/core" />
 
 This helper class is used when fetching entities the database from queries which return a [PaginatedList](/reference/typescript-api/common/paginated-list#paginatedlist) type.
 These queries all follow the same format:
@@ -107,7 +107,7 @@ to join that relation.
 </div>
 ## ExtendedListQueryOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="106" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/list-query-builder/list-query-builder.ts" sourceLine="113" packageName="@vendure/core" />
 
 Options which can be passed to the ListQueryBuilder's `build()` method.
 
@@ -117,6 +117,7 @@ type ExtendedListQueryOptions<T extends VendureEntity> = {
     channelId?: ID;
     storeId?: ID;
     owners?: readonly EntityOwner[];
+    poolId?: ID | null;
     where?: FindOptionsWhere<T>;
     orderBy?: FindOneOptions<T>['order'];
     entityAlias?: string;
@@ -155,6 +156,15 @@ which are scoped to Stores, and not together with `channelId`.
 Limits the list to [Owned](/reference/typescript-api/entities/interfaces#owned) entities with any of the given owners, e.g.
 `[{ kind: 'global' }, { kind: 'store', storeId }]`. An empty array matches nothing. Only use
 it with entities declared with [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns).
+### poolId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+Which [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) a list of [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) entities is limited to. By default,
+with a `ctx`, it is the pool which the context reads (see `getReadPoolId()`): the pool of
+the context's Store, or every pool in a global context outside the Shop API. Pass a pool id
+to list another pool, or `null` to list every pool, for example in a job that works on
+global data. Only use it with entities declared with [PoolScopedColumn](/reference/typescript-api/entities/pool-scoped-column#poolscopedcolumn).
 ### where
 
 <MemberInfo kind="property" type={`FindOptionsWhere<T>`}   />

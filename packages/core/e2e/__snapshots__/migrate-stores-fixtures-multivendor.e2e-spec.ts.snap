@@ -19,7 +19,7 @@ exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each 
       "USD",
     ],
     "customers": [
-      "ann@example.com global",
+      "ann@example.com default",
     ],
     "facetValues": [
       "apparel",
@@ -123,13 +123,10 @@ exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each 
   },
   "default": {
     "admins": [
-      "Super",
       "operator",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -141,7 +138,7 @@ exports[`v3 multivendor fixture > 'multivendor' > has the expected data in each 
       "USD",
     ],
     "customers": [
-      "ann@example.com global",
+      "ann@example.com default",
     ],
     "facetValues": [
       "apparel",

@@ -12,7 +12,7 @@ import {
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
+import { Brackets, EntityManager, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 
 import { RelationPaths } from '../../api';
 import { RequestContext, RequestContextScope } from '../../api/common/request-context';
@@ -34,30 +34,43 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
-import { Customer } from '../../entity/customer/customer.entity';
+import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
+import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
+import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
+import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
-import {
-    ChannelStockSetting,
-    ChannelStockSettingsEvent,
-} from '../../event-bus/events/channel-stock-settings-event';
-import { ChannelTaxCountryEvent } from '../../event-bus/events/channel-tax-country-event';
+import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
+import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { OrderEvent } from '../../event-bus/events/order-event';
+import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+import { SellerEvent } from '../../event-bus/events/seller-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
+import {
+    StoreStockSetting,
+    StoreStockSettingsEvent,
+} from '../../event-bus/events/store-stock-settings-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
-import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { relabelBasePriceLists } from '../helpers/store-mirror/base-price-lists';
+import {
+    relabelBasePriceLists,
+    removeMarketsFromPriceLists,
+    writeBaseLists,
+} from '../helpers/store-mirror/base-price-lists';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -65,8 +78,12 @@ import {
     storeMirrorInputFields,
     writeStoreMirror,
 } from '../helpers/store-mirror/store-mirror';
+import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
+import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
+import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { assertSalesChannelValuesFree } from '../helpers/utils/sales-channel-values';
 import { getStoreScope } from '../helpers/utils/store-scope';
 
 import { GlobalSettingsService } from './global-settings.service';
@@ -77,6 +94,16 @@ const TOKEN_CACHE_SIZE = 10_000;
 const MISS_CACHE_SIZE = 1_000;
 
 type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
+
+/**
+ * A SalesChannel found by its token, with the Channel of its Store.
+ *
+ * @internal
+ */
+export interface SalesChannelOfToken {
+    channel: Channel;
+    salesChannel: SalesChannel;
+}
 
 /**
  * @description
@@ -99,7 +126,15 @@ export class ChannelService {
     private tokenCache = new Map<string, CacheEntry<Channel | undefined>>();
     private missCache = new Map<string, CacheEntry<Channel | undefined>>();
     private storeMirrorCache = new Map<string, CacheEntry<RequestContextScope>>();
+    private storeMarketsCache = new Map<string, CacheEntry<Market[]>>();
+    private storeSalesChannelsCache = new Map<string, CacheEntry<SalesChannel[]>>();
+    private salesChannelTokenCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
+    private salesChannelMissCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
+    private storeChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private storeChannelMissCache = new Map<string, CacheEntry<Channel | undefined>>();
+    private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
+    private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -116,13 +151,21 @@ export class ChannelService {
         private roleAssignmentService: RoleAssignmentService,
         private roleService: RoleService,
         private channelAssignmentService: ChannelAssignmentService,
-        private identityScopeService: IdentityScopeService,
     ) {
         // The caches are also cleared synchronously in create, update and delete, but that happens
         // before the transaction commits. Events are published after the commit, so clearing again
         // here drops anything another request cached from the old data in the meantime.
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
+        this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
+        this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
+        // The cached Store mirrors include the Store's CustomerPool.
+        this.eventBus.ofType(CustomerPoolEvent).subscribe(() => this.clearCache());
+        // The Sellers of Admin API requests, which no other event changes
+        this.eventBus.ofType(SellerEvent).subscribe(() => {
+            this.sellerCache.clear();
+            this.sellerMissCache.clear();
+        });
     }
 
     /**
@@ -484,9 +527,11 @@ export class ChannelService {
     /**
      * @description
      * Returns the Store, Market and SalesChannel which mirror the given Channel, with the Store's
-     * pool and the Market's zones. They are cached per process like the Channels themselves, so
-     * a request for a cached Channel does not query the database for its mirror either. A
-     * missing mirror row is left out of the result, and a result with a missing row is not cached.
+     * pool, the Market's zones and the SalesChannel's allowed Markets. The Market and
+     * SalesChannel are the Store's default ones. They are cached per
+     * process like the Channels themselves, so a request for a cached Channel does not query the
+     * database for its mirror either. A missing mirror row is left out of the result, and a result
+     * with a missing row is not cached.
      *
      * Part of the v4 Channel redesign: while Channel still exists, this is how a
      * {@link RequestContext} gets its Store, Market and SalesChannel.
@@ -504,13 +549,22 @@ export class ChannelService {
                 const store = await manager
                     .getRepository(Store)
                     .findOne({ where: { id: channelId }, relations: { pool: true } });
-                const market = await manager.getRepository(Market).findOne({
-                    where: { id: channelId },
-                    relations: { defaultTaxZone: true, defaultShippingZone: true },
-                });
-                const salesChannel = await manager
-                    .getRepository(SalesChannel)
-                    .findOne({ where: { id: channelId } });
+                // The Channel's Market is its Store's default Market
+                const market =
+                    store?.defaultMarketId != null
+                        ? await manager.getRepository(Market).findOne({
+                              where: { id: store.defaultMarketId, storeId: store.id },
+                              relations: { defaultTaxZone: true, defaultShippingZone: true },
+                          })
+                        : null;
+                // The Channel's SalesChannel is its Store's default SalesChannel
+                const salesChannel =
+                    store?.defaultSalesChannelId != null
+                        ? await manager.getRepository(SalesChannel).findOne({
+                              where: { id: store.defaultSalesChannelId, storeId: store.id },
+                              relations: { allowedMarkets: true },
+                          })
+                        : null;
                 return {
                     store: store ?? undefined,
                     market: market ?? undefined,
@@ -524,6 +578,96 @@ export class ChannelService {
                 // runs out.
                 isCacheable: scope => !!(scope.store && scope.market && scope.salesChannel),
             },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Markets of the Store, with their zones and countries, ordered by id. They are
+     * read for every request which names a Market, so they are cached per process like the Store
+     * mirrors, and the cache is cleared whenever a Market or Channel is written through its
+     * service.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreMarkets(ctx: RequestContext | undefined, storeId: ID): Promise<Market[]> {
+        return this.cached(
+            ctx,
+            this.storeMarketsCache,
+            String(storeId),
+            repository =>
+                repository.manager.getRepository(Market).find({
+                    where: { storeId },
+                    // The countries let a MarketResolutionStrategy pick a Market by country
+                    relations: { defaultTaxZone: true, defaultShippingZone: true, countries: true },
+                    order: { id: 'ASC' },
+                }),
+            { maxSize: TOKEN_CACHE_SIZE, isCacheable: markets => 0 < markets.length },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannels of the Store, with their allowed Markets, ordered by id. They are
+     * read for Shop API requests which send no token, so they are cached per process like the
+     * Store's Markets.
+     *
+     * Part of the v4 Channel redesign.
+     *
+     * @internal
+     */
+    async getStoreSalesChannels(ctx: RequestContext | undefined, storeId: ID): Promise<SalesChannel[]> {
+        return this.cached(
+            ctx,
+            this.storeSalesChannelsCache,
+            String(storeId),
+            repository =>
+                repository.manager.getRepository(SalesChannel).find({
+                    where: { storeId },
+                    relations: { allowedMarkets: true },
+                    order: { id: 'ASC' },
+                }),
+            { maxSize: TOKEN_CACHE_SIZE, isCacheable: salesChannels => 0 < salesChannels.length },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannel which has the given token, with its allowed Markets, and the Channel
+     * whose Store it belongs to. Returns undefined if no SalesChannel has the token. Like Channels,
+     * the results and the misses are cached per process.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, this is how a request's token
+     * gives its SalesChannel, and through the SalesChannel's Store, its Channel.
+     *
+     * @internal
+     */
+    async getSalesChannelFromToken(
+        ctx: RequestContext | undefined,
+        token: string,
+    ): Promise<SalesChannelOfToken | undefined> {
+        if (!token) {
+            return undefined;
+        }
+        return this.cached(
+            ctx,
+            this.salesChannelTokenCache,
+            token,
+            async repository => {
+                const salesChannel = await repository.manager
+                    .getRepository(SalesChannel)
+                    .findOne({ where: { token }, relations: { allowedMarkets: true } });
+                // The database collation may be case-insensitive (e.g. MySQL), but tokens must match exactly
+                if (salesChannel?.token !== token) {
+                    return undefined;
+                }
+                // The Store has the id of its Channel
+                const channel = await this.findChannel(repository, { id: salesChannel.storeId });
+                return channel && { channel, salesChannel };
+            },
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.salesChannelMissCache },
         );
     }
 
@@ -548,15 +692,248 @@ export class ChannelService {
     }
 
     /**
-     * Clears the cached Channels, Store mirrors and Store count, after Stores were written outside
-     * this service, as the startup check does when it repairs the mirror.
+     * @description
+     * Returns the Channel which the Store with the given id mirrors, or undefined if there is
+     * none. It is read for every Admin API request which names its Store in the Store header, so
+     * it is cached per process like the Channels of tokens, misses included.
+     *
+     * Part of the v4 Channel redesign: while Channel still exists, a Store has the id of its
+     * Channel, and a context is in the Channel of its Store.
+     *
+     * @internal
+     */
+    async getChannelOfStore(ctx: RequestContext | undefined, storeId: ID): Promise<Channel | undefined> {
+        // TODO(v4-channels P11-2): a context names its Store without a Channel once Channel goes.
+        return this.cached(
+            ctx,
+            this.storeChannelCache,
+            String(storeId),
+            repository => this.findChannel(repository, { id: storeId }),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.storeChannelMissCache },
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Seller with the given id, or undefined if there is none. It is read for every
+     * Admin API request in a Seller context, so it is cached per process like the Store mirrors,
+     * misses included, and the cache is cleared whenever a Seller is written through its service.
+     * Each call returns a copy of the cached Seller.
+     *
+     * @internal
+     */
+    async getSellerOfContext(ctx: RequestContext | undefined, sellerId: ID): Promise<Seller | undefined> {
+        const seller = await this.cached(
+            ctx,
+            this.sellerCache,
+            String(sellerId),
+            repository =>
+                repository.manager
+                    .getRepository(Seller)
+                    .findOne({ where: { id: sellerId } })
+                    .then(result => result ?? undefined),
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerMissCache },
+        );
+        // A copy, so that a change to the Seller of one context does not reach the cache
+        return seller && new Seller({ ...seller, customFields: { ...seller.customFields } });
+    }
+
+    /**
+     * Clears the cached Channels, Store mirrors, Markets and Store count, after Stores or Markets
+     * were written outside this service, as the startup check does when it repairs the mirror. With
+     * the context of the write, its transaction skips the caches until it ends.
      *
      * Part of the v4 Channel redesign.
      *
      * @internal
      */
-    clearStoreCaches() {
-        this.clearCache();
+    clearStoreCaches(ctx?: RequestContext) {
+        this.clearCache(ctx);
+    }
+
+    /**
+     * @description
+     * Brings the Store's Channel and base PriceLists in line with its Markets, after a Market was
+     * created, changed or deleted: the Channel's `availableCurrencyCodes` become the currencies of
+     * the Store's Markets, and the Store has a base list for each, with the Markets'
+     * `pricesIncludeTax`.
+     *
+     * @internal
+     */
+    async syncStoreWithMarkets(ctx: RequestContext, storeId: ID): Promise<void> {
+        const manager = this.connection.getRepository(ctx, Channel).manager;
+        const channel = await manager.getRepository(Channel).findOne({
+            where: { id: storeId },
+            select: { id: true, defaultCurrencyCode: true, availableCurrencyCodes: true },
+        });
+        if (channel) {
+            const markets = await manager
+                .getRepository(Market)
+                .find({ where: { storeId }, select: { id: true, currencyCode: true }, order: { id: 'ASC' } });
+            const currencies = unique([channel.defaultCurrencyCode, ...markets.map(m => m.currencyCode)]);
+            if (currencies.join() !== (channel.availableCurrencyCodes ?? []).join()) {
+                await manager
+                    .getRepository(Channel)
+                    .update(channel.id, { availableCurrencyCodes: currencies });
+            }
+        }
+        await writeBaseLists(manager, [storeId]);
+        this.clearCache(ctx);
+    }
+
+    /**
+     * The Markets of the Store in currencies which the Channel no longer has are deleted, as the
+     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or which has
+     * Orders, is refused.
+     */
+    private async deleteMarketsOfRemovedCurrencies(
+        ctx: RequestContext,
+        channel: Channel,
+        removed: CurrencyCode[],
+    ): Promise<Market[]> {
+        if (!removed.length) {
+            return [];
+        }
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: channel.id }, select: { id: true, defaultMarketId: true } });
+        const markets = (
+            await this.connection
+                .getRepository(ctx, Market)
+                .find({ where: { storeId: channel.id, currencyCode: In(removed) } })
+        ).filter(m => !idsAreEqual(m.id, store?.defaultMarketId));
+        if (!markets.length) {
+            return [];
+        }
+        const withOrders = await this.marketsWithOrders(ctx, markets);
+        const usedBySalesChannel = await this.connection.getRepository(ctx, SalesChannel).find({
+            where: { defaultMarketId: In(markets.map(m => m.id)) },
+            select: { id: true, defaultMarketId: true },
+        });
+        for (const market of markets) {
+            if (
+                withOrders.includes(market) ||
+                usedBySalesChannel.some(sc => idsAreEqual(sc.defaultMarketId, market.id))
+            ) {
+                throw new UserInputError('error.market-currency-in-use', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                });
+            }
+        }
+        const manager = this.connection.getRepository(ctx, Market).manager;
+        await removeMarketsFromPriceLists(manager, { deleted: markets.map(m => m.id) });
+        await manager.getRepository(Market).delete({ id: In(markets.map(m => m.id)) });
+        return markets;
+    }
+
+    /**
+     * A query of the Orders of the Store, or of one of its Markets.
+     */
+    private ordersOfStore(ctx: RequestContext, storeId: ID) {
+        const marketsOfStore = this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .select('market.id')
+            .where('market.storeId = :storeId')
+            .getQuery();
+        return this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .where(
+                new Brackets(qb =>
+                    qb
+                        .where('order.storeId = :storeId', { storeId })
+                        .orWhere(`order.marketId IN (${marketsOfStore})`),
+                ),
+            )
+            .setParameter('storeId', storeId);
+    }
+
+    /**
+     * Deletes the Orders of the Store which were never placed, such as carts and draft Orders,
+     * after removing them from the Sessions whose active Order they are, as
+     * `OrderService.deleteOrder()` does. Their lines and other parts are deleted with them. They
+     * are deleted in batches, which stays within the bound parameter limit of the database.
+     */
+    private async deleteUnplacedOrders(ctx: RequestContext, storeId: ID): Promise<Order[]> {
+        const deleted: Order[] = [];
+        for (;;) {
+            const orders = await this.ordersOfStore(ctx, storeId)
+                .andWhere('order.orderPlacedAt IS NULL')
+                .orderBy('order.id', 'ASC')
+                .take(500)
+                .getMany();
+            if (!orders.length) {
+                return deleted;
+            }
+            const ids = orders.map(order => order.id);
+            await this.connection
+                .getRepository(ctx, Session)
+                .update({ activeOrderId: In(ids) }, { activeOrderId: null as any });
+            await this.connection.getRepository(ctx, Order).delete({ id: In(ids) });
+            deleted.push(...orders);
+        }
+    }
+
+    /**
+     * The default Market of the Store, if it has Orders. The default currency of a Channel is the
+     * currency of this Market, so when it changes, the Orders move to the Market of their currency.
+     */
+    private async findDefaultMarketWithOrders(ctx: RequestContext, storeId: ID): Promise<Market | undefined> {
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
+        const market =
+            store?.defaultMarketId != null
+                ? await this.connection
+                      .getRepository(ctx, Market)
+                      .findOne({ where: { id: store.defaultMarketId } })
+                : null;
+        return market ? (await this.marketsWithOrders(ctx, [market]))[0] : undefined;
+    }
+
+    /**
+     * Moves the Orders of the Store's default Market which are in the given currency, its currency
+     * before a change of the Channel's default currency, to the Store's Market in that currency,
+     * which the Store mirror created with the same settings. They keep their currency and prices.
+     */
+    private async moveOrdersToCurrencyMarket(
+        ctx: RequestContext,
+        defaultMarket: Market,
+        currencyCode: CurrencyCode,
+    ): Promise<void> {
+        const target = await this.connection.getRepository(ctx, Market).findOne({
+            where: { storeId: defaultMarket.storeId, currencyCode, id: Not(defaultMarket.id) },
+            order: { id: 'ASC' },
+        });
+        if (!target) {
+            throw new InternalServerError('error.currency-not-available', { currencyCode });
+        }
+        await this.connection
+            .getRepository(ctx, Order)
+            .update({ marketId: defaultMarket.id, currencyCode }, { marketId: target.id });
+    }
+
+    /**
+     * @description
+     * Of the given Markets, those which have Orders. Such a Market can't be deleted, and its
+     * currency can't change: its Orders are priced in it, in their own currency.
+     *
+     * @internal
+     */
+    async marketsWithOrders(ctx: RequestContext, markets: Market[]): Promise<Market[]> {
+        if (!markets.length) {
+            return [];
+        }
+        const rows = await this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .select('order.marketId', 'marketId')
+            .where('order.marketId IN (:...marketIds)', { marketIds: markets.map(m => m.id) })
+            .distinct(true)
+            .getRawMany<{ marketId: ID }>();
+        return markets.filter(m => rows.some(row => idsAreEqual(row.marketId, m.id)));
     }
 
     findAll(
@@ -574,6 +951,64 @@ export class ChannelService {
                 items,
                 totalItems,
             }));
+    }
+
+    /**
+     * @description
+     * Lists the Channels the active user may see, which is every Channel for a user who holds one
+     * of the `permissions` globally, and otherwise the Channels whose Store they hold one on, and
+     * those of the Sellers they hold one for. Without `permissions`, a user sees the Channels they
+     * hold any permission on, as a channel switcher lists them. The totals and the pagination count
+     * only the visible rows. A context with no active user is not restricted.
+     *
+     * @since 4.0.0
+     */
+    async findAllVisible(
+        ctx: RequestContext,
+        options?: ListQueryOptions<Channel>,
+        permissions?: Permission[],
+    ): Promise<PaginatedList<Channel>> {
+        const qb = this.listQueryBuilder.build(Channel, options, {
+            relations: ['defaultShippingZone', 'defaultTaxZone'],
+            ctx,
+        });
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (visible && !visible.all) {
+            // A Store has the id of its Channel
+            qb.andWhere(
+                new Brackets(visibleQb => {
+                    visibleQb.where('1 = 0');
+                    if (!permissions) {
+                        // Any permission: the scopes of the user's own assignments
+                        const assigned = (column: 'storeId' | 'sellerId') =>
+                            qb
+                                .subQuery()
+                                .select(`visibleAssignment.${column}`)
+                                .from(RoleAssignment, 'visibleAssignment')
+                                .where('visibleAssignment.userId = :visibleUserId')
+                                .andWhere(`visibleAssignment.${column} IS NOT NULL`)
+                                .getQuery();
+                        visibleQb
+                            .orWhere(`${qb.alias}.id IN ${assigned('storeId')}`)
+                            .orWhere(`${qb.alias}.sellerId IN ${assigned('sellerId')}`);
+                        qb.setParameter('visibleUserId', ctx.activeUserId);
+                        return;
+                    }
+                    if (visible.storeIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.id IN (:...visibleStoreIds)`, {
+                            visibleStoreIds: visible.storeIds,
+                        });
+                    }
+                    if (visible.sellerIds.length) {
+                        visibleQb.orWhere(`${qb.alias}.sellerId IN (:...visibleSellerIds)`, {
+                            visibleSellerIds: visible.sellerIds,
+                        });
+                    }
+                }),
+            );
+        }
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
     }
 
     findOne(ctx: RequestContext, id: ID): Promise<Channel | undefined> {
@@ -598,6 +1033,7 @@ export class ChannelService {
         input: CreateChannelInput,
     ): Promise<ErrorResultUnion<CreateChannelResult, Channel>> {
         this.assertStockSettingsNotNull(input);
+        const customerPool = await this.getInputCustomerPool(ctx, input.customerPoolId);
         const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
         const { defaultCurrencyCode } = input;
         const channel = new Channel({
@@ -611,19 +1047,12 @@ export class ChannelService {
         if (isGraphQlErrorResult(defaultLanguageValidationResult)) {
             return defaultLanguageValidationResult;
         }
+        await this.assertMirrorValuesFreeForSalesChannel(ctx, undefined, { token: input.token });
         if (input.defaultTaxZoneId) {
-            channel.defaultTaxZone = await this.connection.getEntityOrThrow(
-                ctx,
-                Zone,
-                input.defaultTaxZoneId,
-            );
+            channel.defaultTaxZone = await this.getDefaultZoneOrThrow(ctx, input.defaultTaxZoneId);
         }
         if (input.defaultShippingZoneId) {
-            channel.defaultShippingZone = await this.connection.getEntityOrThrow(
-                ctx,
-                Zone,
-                input.defaultShippingZoneId,
-            );
+            channel.defaultShippingZone = await this.getDefaultZoneOrThrow(ctx, input.defaultShippingZoneId);
         }
         const newChannel = await this.connection.getRepository(ctx, Channel).save(channel);
         if (input.sellerId) {
@@ -633,8 +1062,11 @@ export class ChannelService {
         }
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, newChannel);
         await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [newChannel.id]);
-        // No SuperAdmin assignment rows are written for the new Channel: SuperAdmin access is
-        // resolved at check time from the single default-channel row (see RoleAssignment).
+        if (customerPool) {
+            await this.setStorePool(ctx, newChannel.id, customerPool.id);
+        }
+        // No assignment rows are written for the new Channel's Store: global assignments, such as
+        // SuperAdmin, cover it at check time (see RoleAssignment).
         this.clearCache(ctx);
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, newChannel, 'created', input));
@@ -644,24 +1076,30 @@ export class ChannelService {
     /**
      * @description
      * Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `UpdateChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      */
     async update(
         ctx: RequestContext,
         input: UpdateChannelInput,
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
-        this.assertHasPermissionOnChannel(ctx, input.id, Permission.UpdateChannel);
+        this.assertHasPermissionOnChannel(ctx, input.id, [Permission.UpdateChannel, Permission.UpdateStore]);
         this.assertStockSettingsNotNull(input);
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
             throw new EntityNotFoundError('Channel', input.id);
         }
+        const customerPool = await this.getInputCustomerPool(ctx, input.customerPoolId);
+        if (customerPool) {
+            await this.assertCustomerPoolCanChange(ctx, channel.id, customerPool.id);
+        }
         const originalDefaultCurrencyCode = channel.defaultCurrencyCode;
-        const originalIdentityScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
+        const originalCurrencyCodes = [...(channel.availableCurrencyCodes ?? [])];
+        const originalCode = channel.code;
         const originalTrackInventory = channel.trackInventory;
         const originalOutOfStockThreshold = channel.outOfStockThreshold;
-        const originalTaxCountryCode = channel.taxCountryCode ?? null;
+        const originalMarket = (await this.getStoreMirror(ctx, channel.id)).market;
+        const originalTaxSettings = originalMarket && marketTaxSettingsOf(originalMarket);
         const taxCountryCode = await this.validTaxCountryCode(ctx, input.taxCountryCode);
         const defaultLanguageValidationResult = await this.validateDefaultLanguageCode(ctx, input);
         if (isGraphQlErrorResult(defaultLanguageValidationResult)) {
@@ -672,24 +1110,31 @@ export class ChannelService {
             updatedChannel.taxCountryCode = taxCountryCode;
         }
         if (input.defaultTaxZoneId) {
-            updatedChannel.defaultTaxZone = await this.connection.getEntityOrThrow(
+            updatedChannel.defaultTaxZone = await this.getDefaultZoneOrThrow(
                 ctx,
-                Zone,
                 input.defaultTaxZoneId,
+                updatedChannel.id,
             );
         }
         if (input.defaultShippingZoneId) {
-            updatedChannel.defaultShippingZone = await this.connection.getEntityOrThrow(
+            updatedChannel.defaultShippingZone = await this.getDefaultZoneOrThrow(
                 ctx,
-                Zone,
                 input.defaultShippingZoneId,
+                updatedChannel.id,
             );
         }
         if (input.sellerId) {
             const seller = await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
             updatedChannel.seller = seller;
         }
-        await this.assertIdentityScopeUnchanged(ctx, updatedChannel, originalIdentityScope);
+        if (input.code && input.code !== originalCode) {
+            await this.assertCodeFreeForMarket(ctx, channel.id, input.code);
+            await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { code: input.code });
+        }
+        if (input.token && input.token !== channel.token) {
+            await this.assertMirrorValuesFreeForSalesChannel(ctx, channel.id, { token: input.token });
+        }
+        let defaultMarketWithOrders: Market | undefined;
         if (input.defaultCurrencyCode) {
             const newCurrencyCode = input.defaultCurrencyCode;
             updatedChannel.availableCurrencyCodes = unique([
@@ -697,8 +1142,9 @@ export class ChannelService {
                 updatedChannel.defaultCurrencyCode,
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
-                // Before the Store mirror below adds a base list for the new currency
-                // TODO(v4-channels P3-1): a Channel's currency change relabels its Store's base list; a Market's currency will.
+                defaultMarketWithOrders = await this.findDefaultMarketWithOrders(ctx, channel.id);
+                // The default currency is the currency of the Store's default Market, whose prices
+                // move with it, before the Store mirror below adds a base list for the new currency
                 await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
                     storeId: channel.id,
                     oldCurrencyCode: originalDefaultCurrencyCode,
@@ -714,14 +1160,37 @@ export class ChannelService {
                 defaultCurrencyCode: updatedChannel.defaultCurrencyCode,
             });
         }
+        if (
+            defaultMarketWithOrders &&
+            !updatedChannel.availableCurrencyCodes.includes(originalDefaultCurrencyCode)
+        ) {
+            // Its Orders move to the Market of their currency, which the Channel must keep
+            throw new UserInputError('error.market-currency-in-use', {
+                currencyCode: originalDefaultCurrencyCode,
+                code: defaultMarketWithOrders.code,
+            });
+        }
+        const deletedMarkets = await this.deleteMarketsOfRemovedCurrencies(
+            ctx,
+            channel,
+            originalCurrencyCodes.filter(c => !updatedChannel.availableCurrencyCodes.includes(c)),
+        );
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
-        // The Channel's currencies also decide its Store's base PriceLists.
+        // The Channel's currencies also decide its Store's base PriceLists. A pool change also
+        // writes the mirror, so that a missing Store row exists before it is set.
         if (
+            customerPool ||
             storeMirrorInputFields.some(field => input[field] !== undefined) ||
             input.availableCurrencyCodes !== undefined
         ) {
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+        }
+        if (defaultMarketWithOrders) {
+            await this.moveOrdersToCurrencyMarket(ctx, defaultMarketWithOrders, originalDefaultCurrencyCode);
+        }
+        if (customerPool) {
+            await this.setStorePool(ctx, updatedChannel.id, customerPool.id);
         }
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
@@ -734,9 +1203,12 @@ export class ChannelService {
             );
         }
         this.clearCache(ctx);
+        for (const market of deletedMarkets) {
+            await this.eventBus.publish(new MarketEvent(ctx, market, 'deleted', market.id));
+        }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
-        const changedStockSettings: ChannelStockSetting[] = [];
+        const changedStockSettings: StoreStockSetting[] = [];
         if (updatedChannel.trackInventory !== originalTrackInventory) {
             changedStockSettings.push('trackInventory');
         }
@@ -744,25 +1216,73 @@ export class ChannelService {
             changedStockSettings.push('outOfStockThreshold');
         }
         if (changedStockSettings.length) {
-            await this.eventBus.publish(
-                // TODO(v4-channels P3-6): ChannelStockSettingsEvent is renamed StoreStockSettingsEvent.
-                new ChannelStockSettingsEvent(ctx, updatedChannel, changedStockSettings),
-            );
+            const store = await this.connection.getEntityOrThrow(ctx, Store, updatedChannel.id);
+            await this.eventBus.publish(new StoreStockSettingsEvent(ctx, store, changedStockSettings));
         }
-        if ((updatedChannel.taxCountryCode ?? null) !== originalTaxCountryCode) {
-            await this.eventBus.publish(
-                // TODO(v4-channels P3-1): ChannelTaxCountryEvent is replaced by MarketTaxSettingsEvent (tax country, pricesIncludeTax, default tax zone).
-                new ChannelTaxCountryEvent(ctx, updatedChannel, originalTaxCountryCode),
-            );
-        }
+        await this.publishDefaultMarketTaxSettings(ctx, channel.id, originalTaxSettings);
         return assertFound(this.findOne(ctx, channel.id));
+    }
+
+    /**
+     * Publishes a MarketTaxSettingsEvent for the Store's default Market, whose settings are the
+     * Channel's, if the update changed its tax settings.
+     */
+    private async publishDefaultMarketTaxSettings(
+        ctx: RequestContext,
+        storeId: ID,
+        before: MarketTaxSettings | undefined,
+    ) {
+        const market = before && (await this.getStoreMirror(ctx, storeId)).market;
+        if (!before || !market) {
+            return;
+        }
+        const changed = changedMarketTaxSettings(before, marketTaxSettingsOf(market));
+        if (changed.length) {
+            await this.eventBus.publish(new MarketTaxSettingsEvent(ctx, market, changed, before));
+        }
+    }
+
+    /**
+     * The Channel's code is the code of its Store's default Market, so it can't be the code of a
+     * further Market of the Store.
+     */
+    private async assertCodeFreeForMarket(ctx: RequestContext, storeId: ID, code: string) {
+        const store = await this.connection
+            .getRepository(ctx, Store)
+            .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
+        const holder = await this.connection
+            .getRepository(ctx, Market)
+            .findOne({ where: { storeId, code }, select: { id: true } });
+        if (holder && !idsAreEqual(holder.id, store?.defaultMarketId)) {
+            throw new UserInputError('error.market-code-taken', { code });
+        }
+    }
+
+    /**
+     * The Channel's code and token are those of its Store's default SalesChannel, so they can't be
+     * the code of a further SalesChannel of the Store, or the token of any further SalesChannel.
+     */
+    private async assertMirrorValuesFreeForSalesChannel(
+        ctx: RequestContext,
+        storeId: ID | undefined,
+        values: { code?: string; token?: string },
+    ) {
+        await assertSalesChannelValuesFree(
+            this.connection,
+            ctx,
+            { storeId, ...values },
+            { exceptStoreDefaults: true },
+        );
     }
 
     /**
      * The tax country is stored as a code, with no foreign key, so it is checked to be the code of
      * a country Region. `null` or an empty string clears it, and `undefined` leaves it unchanged.
+     * The MarketService checks a Market's tax country with it too.
+     *
+     * @internal
      */
-    private async validTaxCountryCode(
+    async validTaxCountryCode(
         ctx: RequestContext,
         taxCountryCode?: string | null,
     ): Promise<string | null | undefined> {
@@ -797,17 +1317,17 @@ export class ChannelService {
     /**
      * @description
      * Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+     * `DeleteChannel` or `DeleteStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
      * with no session skips the check.
      *
-     * The RoleAssignments on the Channel are removed through
-     * {@link RoleAssignmentService.removeAllAssignmentsOnChannel} before the Channel row goes,
+     * The RoleAssignments in the Channel's Store are removed through
+     * {@link RoleAssignmentService.removeAllAssignmentsOnScope} before the Store row goes,
      * so that a {@link RoleAssignmentEvent} is published and the affected Users' cached
-     * sessions are evicted. The Roles the Channel owns are deleted with it, each with a
+     * sessions are evicted. The Roles the Store owns are deleted with it, each with a
      * {@link RoleEvent}.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        this.assertHasPermissionOnChannel(ctx, id, Permission.DeleteChannel);
+        this.assertHasPermissionOnChannel(ctx, id, [Permission.DeleteChannel, Permission.DeleteStore]);
         const channel = await this.connection.getEntityOrThrow(ctx, Channel, id);
         if (channel.code === DEFAULT_CHANNEL_CODE)
             return {
@@ -817,12 +1337,20 @@ export class ChannelService {
 
         // The Channel's Store has the Channel's id. The owner foreign keys use NO ACTION, so a Store
         // which still owns entities cannot be deleted. Its PriceLists are deleted with it, as the
-        // Channel's prices were.
+        // Channel's prices were, and so are its Roles, below. The repository is only used for its
+        // manager, the transaction's EntityManager.
         const ownedTables = await findTablesOwnedBy(
             this.connection.getRepository(ctx, Channel).manager,
             { kind: 'store', storeId: id },
-            [PriceList],
+            [PriceList, Promotion, ShippingMethod, Role],
         );
+        // Soft-deleted Promotions and ShippingMethods do not block the deletion
+        for (const entity of [Promotion, ShippingMethod]) {
+            const repository = this.connection.getRepository(ctx, entity);
+            if (await repository.count({ where: { ownerStoreId: id, deletedAt: IsNull() } })) {
+                ownedTables.push(repository.metadata.tableName);
+            }
+        }
         if (ownedTables.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -847,13 +1375,41 @@ export class ChannelService {
             };
         }
 
+        // An Order belongs to its Store and Market. Placed Orders keep the Store, and carts and
+        // draft Orders, which can no longer be completed, are deleted with it.
+        const hasPlacedOrders = await this.ordersOfStore(ctx, id)
+            .andWhere('order.orderPlacedAt IS NOT NULL')
+            .getExists();
+        if (hasPlacedOrders) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.cannot-delete-store-with-records', {
+                    ownerType: 'Channel',
+                    tables: 'order',
+                }),
+            };
+        }
+
+        // Soft-deleted rows can't be edited or reassigned, and are never global, so the default
+        // Store takes them over. This is after every check which can refuse the deletion.
+        const defaultStoreId = getStoreIdOfChannel((await this.getDefaultChannel(ctx)).id);
+        for (const entity of [Promotion, ShippingMethod]) {
+            await this.connection
+                .getRepository(ctx, entity)
+                .update({ ownerStoreId: id, deletedAt: Not(IsNull()) }, { ownerStoreId: defaultStoreId });
+        }
+
         const deletedChannel = new Channel(channel);
+        const orders = await this.deleteUnplacedOrders(ctx, id);
         await this.connection.bulkDelete(ctx, Session, { activeChannelId: id });
-        await this.roleAssignmentService.removeAllAssignmentsOnChannel(ctx, id);
-        await this.roleService.deleteRolesOwnedByChannel(ctx, id);
+        await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
+        await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
         await this.connection.bulkDelete(ctx, Channel, { id });
         this.clearCache(ctx);
+        for (const order of orders) {
+            await this.eventBus.publish(new OrderEvent(ctx, order, 'deleted'));
+        }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, deletedChannel, 'deleted', id));
 
@@ -875,14 +1431,14 @@ export class ChannelService {
      * the skip fails open: a custom EntityAccessControlStrategy which admits sessionless requests
      * would bypass this check.
      */
-    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) {
+    private assertHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) {
         if (!ctx.session?.user) {
             return;
         }
         if (ctx.userHasPermissions([Permission.SuperAdmin])) {
             return;
         }
-        if (!ctx.userHasPermissions([permission], channelId)) {
+        if (!permissions.some(permission => ctx.userHasPermissions([permission], channelId))) {
             throw new ForbiddenError();
         }
     }
@@ -898,32 +1454,45 @@ export class ChannelService {
     }
 
     /**
-     * The identity scope is stored on each Customer, so a Channel whose scope changes (for example
-     * because the IdentityScopeStrategy reads a custom field that was just edited) would lock out
-     * every Customer who uses it. That is refused while such Customers exist.
+     * The CustomerPool named by a Channel input, if any. A pool is shared by Stores, so only a
+     * global context may choose one.
      */
-    private async assertIdentityScopeUnchanged(
+    private async getInputCustomerPool(
         ctx: RequestContext,
-        channel: Channel,
-        originalScope: string,
-    ): Promise<void> {
-        const newScope = await this.identityScopeService.getScopeForLoadedChannel(channel);
-        if (newScope === originalScope) {
+        customerPoolId: ID | null | undefined,
+    ): Promise<CustomerPool | undefined> {
+        if (customerPoolId == null) {
             return;
         }
-        const affected = await this.connection
-            .getRepository(ctx, Customer)
-            .createQueryBuilder('customer')
-            .innerJoin('customer.channels', 'channel', 'channel.id = :channelId', { channelId: channel.id })
-            .where('customer.deletedAt IS NULL')
-            .andWhere('customer.identityScope = :originalScope', { originalScope })
+        assertGlobalContext(ctx);
+        return this.connection.getEntityOrThrow(ctx, CustomerPool, customerPoolId);
+    }
+
+    /** The Store has the Channel's id. Its mirror row must already exist. */
+    private async setStorePool(ctx: RequestContext, storeId: ID, poolId: ID) {
+        await this.connection.getRepository(ctx, Store).update(storeId, { poolId });
+    }
+
+    /**
+     * The Customers and Orders of a Store belong to the accounts of its CustomerPool, so a Store
+     * which has either, soft-deleted Customers included, cannot be moved to another pool.
+     */
+    private async assertCustomerPoolCanChange(ctx: RequestContext, channelId: ID, newPoolId: ID) {
+        const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id: channelId } });
+        if (store && idsAreEqual(store.poolId, newPoolId)) {
+            return;
+        }
+        // The Store has the Channel's id
+        const customerCount = await this.connection
+            .getRepository(ctx, CustomerStore)
+            .count({ where: { storeId: channelId } });
+        const orderCount = await this.connection
+            .getRepository(ctx, Order)
+            .createQueryBuilder('order')
+            .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId })
             .getCount();
-        if (affected) {
-            throw new UserInputError('error.channel-identity-scope-change-with-customers', {
-                originalScope,
-                newScope,
-                count: affected,
-            });
+        if (customerCount || orderCount) {
+            throw new UserInputError('error.customer-pool-change-with-data', { customerCount, orderCount });
         }
     }
 
@@ -1055,7 +1624,15 @@ export class ChannelService {
         this.tokenCache.clear();
         this.missCache.clear();
         this.storeMirrorCache.clear();
+        this.storeMarketsCache.clear();
+        this.storeSalesChannelsCache.clear();
+        this.salesChannelTokenCache.clear();
+        this.salesChannelMissCache.clear();
         this.storeCountCache.clear();
+        this.storeChannelCache.clear();
+        this.storeChannelMissCache.clear();
+        this.sellerCache.clear();
+        this.sellerMissCache.clear();
     }
 
     /**
@@ -1162,6 +1739,19 @@ export class ChannelService {
         }
         const drift = await findStoreMirrorDrift(manager);
         return !drift.some(d => d.kind !== 'orphaned' && idsAreEqual(d.id, defaultChannel.id));
+    }
+
+    /**
+     * A Zone which the Channel may use as a default: a global one, or one of the Channel's Store.
+     * A new Channel has no Store yet, so it takes global Zones only.
+     */
+    private async getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
+        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
+        if (!isVisibleInStore(zone, storeId)) {
+            throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
+        }
+        return zone;
     }
 
     private async validateDefaultLanguageCode(

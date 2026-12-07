@@ -1,3 +1,5 @@
+import { ID } from '@vendure/common/lib/shared-types';
+
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common/injector';
 import { PriceCalculationResult } from '../../common/types/common-types';
@@ -37,12 +39,13 @@ export class DefaultOrderItemPriceCalculationStrategy implements OrderItemPriceC
         orderLineCustomFields: { [key: string]: any },
         order: Order,
         quantity: number,
-        options?: { buyer?: Buyer },
+        options?: { buyer?: Buyer; sellerId?: ID | null },
     ): Promise<PriceCalculationResult> {
         return this.productVariantService.calculateBuyerPriceForOrder(ctx, productVariant, order, {
             quantity,
             orderLineCustomFields,
             buyer: options?.buyer,
+            sellerId: options?.sellerId,
         });
     }
 }

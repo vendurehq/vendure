@@ -1,7 +1,7 @@
 ---
-title: "Storefront Migration"
-metaTitle: "Vendure v4 Storefront Migration - Shop API Breaking Changes"
-metaDescription: "Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields."
+title: 'Storefront Migration'
+metaTitle: 'Vendure v4 Storefront Migration - Shop API Breaking Changes'
+metaDescription: 'Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields.'
 order: 4
 ---
 
@@ -11,7 +11,7 @@ This page lists the v4 changes to the Shop API, and to the server defaults, that
 
 Single-channel storefronts are not affected. Where Customers use more than one Channel:
 
-- A Customer holds `Authenticated` only on the Channels they are a member of. With the default `CustomerChannelAssignmentStrategy` nothing changes for the shopper. With a strategy that declines the assignment, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
+- A Customer holds `Authenticated` only on the Channels of the Stores they are linked to. With the default `CustomerStoreLinkStrategy` nothing changes for the shopper. With a strategy that declines the link, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
 - `CurrentUser.channels`, returned by `login`, `authenticate` and `me`, lists only the Channels the Customer is a member of.
 
 For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-assignments#storefront-changes).
@@ -28,19 +28,42 @@ For details, see [Changed defaults](/developer-guide/migrating-from-v3/breaking-
 ## Variants that can't be bought
 
 - `ProductVariant.price` and `priceWithTax` are nullable. They are `null` when the variant has no price, never 0. Show the reason from the new `purchasable` field instead: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`.
-- `addItemToOrder`, `addItemsToOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` with the same reasons, where they used to throw. This covers a variant with no price, a variant with no price for the shopper, a disabled variant and a variant ID that does not exist in the Channel. Add `... on VariantNotPurchasableError { reason }` to these mutations.
+- `addItemToOrder` and `addItemsToOrder` return a `VariantNotPurchasableError` with the same reasons, where they used to throw. This covers a variant with no price, a variant with no price for the shopper, a disabled variant and a variant ID that does not exist in the Channel. Add `... on VariantNotPurchasableError { reason }` to these mutations.
 
 For details, see [Variants that can't be bought](/developer-guide/migrating-from-v3/breaking-api-changes#variants-that-cant-be-bought).
+
+## Changing the currency of an order
+
+`setCurrencyCodeForOrder` is replaced by `setOrderMarket(marketCode, removeUnpurchasable)`. A storefront which lets shoppers switch currency switches the Market: it sends the new Market's code in the `vendure-market` header, and moves an order which already has lines with `setOrderMarket`. When some lines have no price in the new Market, `setOrderMarket` returns an `OrderLinesNotPurchasableError` with the lines and the reason for each. Show them, and call it again with `removeUnpurchasable: true` to remove them. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError` with the `countryCode` and `marketCode`.
+
+A shipping address must be in a country of the order's Market. Otherwise `setOrderShippingAddress` fails with `error.shipping-country-not-in-market`.
+
+## Lines that can't be bought at checkout
+
+The active order follows the shopper across the SalesChannels of the Store, and its lines are checked when they log in, when it moves, and at checkout. A line that can't be bought stays in the order with its `notPurchasableReason` (`UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`). Show the reason on the line. While such a line is in the order, `transitionOrderToState(state: "ArrangingPayment")` returns an `OrderLinesNotPurchasableError` with the lines and their reasons: add `... on OrderLinesNotPurchasableError { lines { orderLineId reason } }` to the mutation, and let the shopper remove the lines.
+
+For details, see [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel).
+
+## The price is frozen in ArrangingPayment
+
+The customer pays exactly the price of the Order when it moves to `ArrangingPayment`. In that state, changing the coupon codes, the addresses or the customer returns an `OrderModificationError`. Collect them before the move, or move the Order back to `AddingItems` with `transitionOrderToState` first. `addPaymentToOrder` no longer returns `CouponRemovedDuringCheckoutError`. For details, see [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once).
+
+## Order totals and pricing status
+
+- `Order.subTotal` and `subTotalWithTax` no longer include the surcharges. Show them with the new `surchargeTotal` and `surchargeTotalWithTax`, or the `surcharges` list. `total` and `totalWithTax` are unchanged. See [`subTotal` no longer includes surcharges](/developer-guide/migrating-from-v3/order-pricing#subtotal-no-longer-includes-surcharges).
+- `Order.pricingStatus` is `ESTIMATE` while the prices may still change, for example while an external price service is unavailable, and the move to `ArrangingPayment` is refused until it is `FINAL`. `Order.pricingProblems` says why, in a message you can show to the customer.
+- `ShippingLine.shippingMethod` is nullable, for the shipping of an Order imported from another platform.
+- An OrderLine with a `pricingKey`, such as a free gift that the pricing strategy adds, may not allow the customer to remove it or change its quantity. Read `customerCanRemove` and `customerCanChangeQuantity` to hide the controls.
 
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:
 
-| Removed | Use instead |
-|---|---|
+| Removed                                                          | Use instead                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode` | `Channel.defaultCurrencyCode` |
-| `Fulfillment.summary` | `Fulfillment.lines` |
+| `Channel.currencyCode`                                           | `Channel.defaultCurrencyCode`                                                                                                                    |
+| `Fulfillment.summary`                                            | `Fulfillment.lines`                                                                                                                              |
 
 ## Next steps
 

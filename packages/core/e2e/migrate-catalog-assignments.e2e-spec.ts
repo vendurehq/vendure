@@ -4,8 +4,11 @@ import {
     migrateCatalogAssignmentsToStores,
     migrateChannelsToStores,
     PriceList,
+    Promotion,
     removeLegacyCatalogAssignmentTables,
     SalesChannel,
+    ShippingMethod,
+    StockLocation,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
@@ -193,7 +196,16 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         const collectionRows = await readCollectionRows();
         await rewindToV3Tables();
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
-        // A Store's PriceLists go with it; migrateChannelsToStores() writes them again.
+        // A Store's PriceLists go with it, and are written again with it.
+        // A v3 database has no owners, which would also keep the Stores from being deleted.
+        for (const entity of [StockLocation, Promotion, ShippingMethod]) {
+            await rawConnection
+                .getRepository(entity)
+                .createQueryBuilder()
+                .update()
+                .set({ ownerStoreId: null })
+                .execute();
+        }
         for (const entity of [PriceList, SalesChannel, Market, Store]) {
             await rawConnection.getRepository(entity).createQueryBuilder().delete().execute();
         }

@@ -4,7 +4,7 @@ metaTitle: "How Vendure Calculates Product Prices from Catalog to Checkout"
 metaDescription: "Understand Vendure's price pipeline: from price lists through strategies, promotions, and tax to the final price shown at checkout."
 ---
 
-Vendure uses a multi-stage pipeline to determine the price a customer actually pays. Rather than storing a single "final" price, the system starts with a base price and transforms it step-by-step through strategies, promotions, and tax calculations. This makes it possible to support complex scenarios like channel-specific pricing, dynamic discounts, and tax-inclusive or tax-exclusive display.
+Vendure uses a multi-stage pipeline to determine the price a customer actually pays. It starts with a base price and transforms it step-by-step through strategies, promotions, and tax calculations, then stores the price of every part of the order and every total. This makes it possible to support complex scenarios like channel-specific pricing, dynamic discounts, and tax-inclusive or tax-exclusive display.
 
 ## The price pipeline
 
@@ -12,11 +12,17 @@ When an item is added to an order, Vendure resolves its price through the follow
 
 1. **Price lists** — The prices stored in the database are the entries of [`PriceList`](/reference/typescript-api/entities/price-list/)s, each in one currency. The lists that apply in the active channel and currency resolve the catalog price of a [`ProductVariant`](/reference/typescript-api/entities/product-variant/): the channel's own base price comes before the global default price.
 2. **ProductVariantBuyerPriceStrategy** — Determines the base unit price for the buyer, the quantity and the pricing data, and whether it includes tax. This is the main extension point for custom pricing logic such as customer-specific pricing, tiered pricing, or time-based deals. See [The buyer price](#the-buyer-price).
-3. **OrderItemPriceCalculationStrategy** — Determines the unit price of the order line. The default uses the buyer price. Use it for logic that needs the order or the order line.
-4. **Promotions** — Any active [promotions](/core-concepts/promotions/) that apply order-level or item-level discounts are calculated and applied as adjustments.
-5. **Tax calculation** — The applicable tax rate is determined (based on [tax category, zone, and strategy](/core-concepts/taxes/)) and applied to produce the final tax-inclusive price.
+3. **OrderPricingStrategy** — Prices the order as a whole. The default runs these steps, each through the strategy configured for it:
+    1. **OrderItemPriceCalculationStrategy** — Determines the unit price of each order line, or the price of whole lines from an external system. The default uses the buyer price. Use it for logic that needs the order or the order line.
+    2. **Tax for promotions** — The applicable tax rate is determined (based on [tax category, zone, and strategy](/core-concepts/taxes/)), so that promotions see the prices with tax.
+    3. **Promotions** — Any active [promotions](/core-concepts/promotions/) that apply order-level or item-level discounts are calculated and applied as adjustments.
+    4. **Shipping** — The chosen shipping method is priced, then the shipping promotions are applied.
+    5. **Final tax** — The tax amount of every part of the order, from the rates or from an external system.
+    6. **Tax summary** — The tax lines are grouped by description, rate and code.
 
-The result of this pipeline is exposed in the GraphQL API as a pair of fields on every taxable price: a **base** field and a **WithTax** field. For example, an `OrderLine` exposes `linePrice` and `linePriceWithTax`, and the `Order` itself exposes `subTotal` / `subTotalWithTax`, `total` / `totalWithTax`, and so on.
+Vendure then adds up the totals, checks that every cent is on a part of the order, and stores the result. See [Order pricing](/core-concepts/pricing/order-pricing/) for when this runs and how to extend it.
+
+The result of this pipeline is exposed in the GraphQL API as a pair of fields on every taxable price: a **base** field and a **WithTax** field. For example, an `OrderLine` exposes `linePrice` and `linePriceWithTax`, and the `Order` itself exposes `subTotal` / `subTotalWithTax`, `surchargeTotal` / `surchargeTotalWithTax`, `total` / `totalWithTax`, and so on. `subTotal` is the total of the lines only.
 
 ## The buyer price
 
@@ -138,7 +144,7 @@ The strategy returns `undefined` when there is no price for the buyer, for examp
 - In the cart, `ProductVariantService.calculateBuyerPriceForOrder()` throws an `UnpurchasableVariantError` with the reason `NO_BUYER_PRICE`.
 - A new order line with no price is not added. `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder` return a `VariantNotPurchasableError` with the reason, not an error.
 - A line that is already in the order keeps its current price. Vendure calculates the lines again when the customer of the order changes, when an address is set, when the quantity of a line changes, when the `OrderRecalculationStrategy` asks for it, and when an administrator modifies a placed order with `modifyOrder`. A price that goes away does not make these operations fail.
-- A currency change of the order fails, because the current price of the line is in the old currency: `setCurrencyCodeForOrder` returns a `VariantNotPurchasableError`.
+- A Market change of the order fails, because the current price of the line is in the old Market: `setOrderMarket` returns an `OrderLinesNotPurchasableError` which lists the line. With `removeUnpurchasable: true` it removes the line and moves the order.
 - When the customer already has an active order, a login merges the guest order into it. Vendure merges the guest lines that have a price for the customer, and leaves out a line that has no price.
 
 A project that needs a stricter rule, for example to remove the line or to block the checkout, does it in its own `OrderItemPriceCalculationStrategy` or `OrderProcess`.
@@ -270,7 +276,9 @@ There are two levels of adjustment:
 - **Order-level adjustments** — Applied to the order as a whole, such as "10% off your entire order" or "$5 off when you spend over $50".
 - **Item-level adjustments** — Applied to individual order lines, such as "buy one get one free" on a specific product.
 
-Both types are stored alongside the order and are visible in the API, so your storefront can show the customer exactly which discounts were applied and how much they saved.
+Both types are stored alongside the order and are visible in the API, so your storefront can show the customer exactly which discounts were applied and how much they saved. Each adjustment stores its amount with and without tax.
+
+Amounts that a line adds to its price, such as a deposit or an eco fee, are **charges**. They are stored on the line's `charges`, apart from its discounts.
 
 ## Extending the pipeline
 
@@ -281,11 +289,13 @@ The pricing pipeline is designed to be customized at each stage. The two most co
 
 The strategy is configured at the server level and apply globally. For details on implementing custom strategies, see the [TypeScript API reference](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy/) and [The buyer price](#the-buyer-price).
 
+To change how a whole order is priced, for example to add a rounding difference or a fee, or to price it in an ERP, see [Order pricing](/core-concepts/pricing/order-pricing/).
+
 ### Prices from an external system
 
 An external system such as an ERP sometimes prices a line as a total that no unit price reproduces. For example, it can price 20 units at €1.235 each as €24.70. At two decimal places Vendure would store the unit price as €1.24, and 20 × €1.24 is €24.80.
 
-For these cases, implement the optional `calculateLinePrices()` method of your OrderItemPriceCalculationStrategy. Vendure calls it once each time it reprices lines, with every line it is repricing, so that the external system can price them in a single request. It returns the price of each whole line for its quantity, such as `2470` for 20 units, in the same order as the lines. Vendure then uses that total as the line price. The unit price that the line shows is the rounded €1.24, for display only. An entry of `undefined` prices that line with `calculateUnitPrice()` instead.
+For these cases, implement the optional `calculateLinePrices()` method of your OrderItemPriceCalculationStrategy. Vendure calls it once each time it prices an order that isn't placed, with every line of the order, so that the external system can price them in a single request, and a change to one line can change the price of another. It returns the price of each whole line for its quantity, such as `2470` for 20 units, in the same order as the lines. Vendure then uses that total as the line price. The unit price that the line shows is the rounded €1.24, for display only. An entry of `undefined` prices that line with `calculateUnitPrice()` instead.
 
 ```ts
 import { OrderItemPriceCalculationStrategy, PriceCalculationResult } from '@vendure/core';
@@ -306,15 +316,19 @@ export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStr
 
 Vendure behaves as follows with a line price:
 
-- It asks for new line prices whenever it reprices lines: after a line is added or its quantity changes, and for every line when the order moves to `ArrangingPayment`. That last step reprices the order twice, so cache the external system's answers for the duration of a request, for example with the `RequestContextCacheService`.
+- It asks for new line prices on every pricing run of an order that isn't placed, including the move to `ArrangingPayment`, which prices the order once. On a placed order it asks whenever a line is added or changed. Within a request an order is priced at most once for the same inputs. Across requests, cache the external system's answers in your strategy.
 - Promotions apply to the line price. Promotion actions should use `orderLine.getUnitPriceForPromotion()` as the unit price they discount, so that a percentage discount matches the line price exactly. The built-in actions do this.
-- A partial cancellation scales the line price to the remaining units without asking for a new one. Vendure records the value of the cancelled units, and refunds of those units use it.
+- A partial cancellation keeps the paid value of the remaining units without asking for a new line price. Vendure records the value of the cancelled units, and refunds of those units use it.
+- A line price holds for the quantity it was given for. If the quantity of a line changes and Vendure doesn't ask for a new line price, for example when a line of a placed order is repriced without `calculateLinePrices()`, the line is priced at its unit price times the new quantity.
 - Placed orders keep their line prices if you later remove `calculateLinePrices()`.
 
-If the external system also calculates the tax, return its tax amounts from your [TaxLineCalculationStrategy](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+- The result can also carry the line's own discounts and charges, as the external system returns them, so that they are stored as separate parts rather than folded into the price.
+
+If the external system also calculates the tax, return its tax amounts from your [TaxLineCalculationStrategy](/core-concepts/taxes/#tax-amounts-from-an-external-system). If it can be unavailable, see [When an external system is down](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down).
 
 ## Related topics
 
+- [Order pricing](/core-concepts/pricing/order-pricing/) — How an order is priced and stored, and where to extend it
 - [Money & Currency](/core-concepts/money/) — Integer-based monetary values and currency handling
 - [Taxes](/core-concepts/taxes/) — Tax categories, rates, zones, and calculation strategies
 - [Promotions](/core-concepts/promotions/) — Discount rules and coupon codes

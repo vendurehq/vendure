@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import DataLoader from 'dataloader';
 
@@ -8,14 +9,17 @@ import { CacheKey } from '../../../common/constants';
 import { InternalServerError } from '../../../common/error/errors';
 import { PriceCalculationResult } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
+import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
+import { SellerService } from '../../services/seller.service';
 import { TaxRateService } from '../../services/tax-rate.service';
 import { ZoneService } from '../../services/zone.service';
 import { carriedCatalogPrices, catalogPriceScopeKey } from '../price-list-resolver/carried-catalog-prices';
 import {
+    PriceListCatalogOffers,
     PriceListResolutionScope,
     PriceListResolvedPrice,
     PriceListResolver,
@@ -59,6 +63,7 @@ export class ProductPriceApplicator {
         private zoneService: ZoneService,
         private requestCache: RequestContextCacheService,
         private priceListResolver: PriceListResolver,
+        private sellerService: SellerService,
     ) {}
 
     /**
@@ -83,8 +88,54 @@ export class ProductPriceApplicator {
         ctx: RequestContext,
         order?: Order,
     ): Promise<ProductVariant> {
-        const catalogPrice = await this.getCatalogPrice(ctx, variant);
-        const { activeTaxZone, taxRate } = await this.getTaxContext(ctx, variant, order);
+        const offers = await this.getCatalogOffers(ctx, variant);
+        return this.applyResolvedPriceAndTax(variant, ctx, offers?.shop, order);
+    }
+
+    /**
+     * @description
+     * Returns a copy of the variant with the price and tax of an offer in the Store of the context
+     * applied, as `applyChannelPriceAndTax()` applies the shop's: for a Seller, the catalog price
+     * comes from the Seller's lists, and its base from the Seller's base list. A `sellerId` of `null`
+     * is the shop's own offer. A Seller without an `APPROVED` Listing of the variant in the Store has
+     * no price. The offers are read from those which the given variant carries, so the variants of a
+     * page need no other query. The variant must have its `taxCategory` joined.
+     *
+     * @since 4.0.0
+     */
+    async copyWithOfferPrice(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        sellerId: ID | null,
+        order?: Order,
+    ): Promise<ProductVariant> {
+        const offers = await this.getCatalogOffers(ctx, variant);
+        const catalogPrice = sellerId == null ? offers?.shop : offers?.sellers.get(String(sellerId))?.price;
+        return this.applyResolvedPriceAndTax(
+            new ProductVariant(variant),
+            ctx,
+            catalogPrice,
+            order,
+            await this.taxOriginOf(ctx, sellerId),
+        );
+    }
+
+    private async applyResolvedPriceAndTax(
+        variant: ProductVariant,
+        ctx: RequestContext,
+        catalogPrice: PriceListResolvedPrice | undefined,
+        order?: Order,
+        origin?: TaxOrigin,
+    ): Promise<ProductVariant> {
+        if (ctx.isSellerContext && !ctx.market) {
+            // A Seller context without a Store has no Market, so no tax zone and no catalog price.
+            // Its own Products are in no Store: their prices are those of the Seller's base lists.
+            variant.listPrice = null;
+            variant.listPriceIncludesTax = false;
+            variant.listPriceList = null;
+            return variant;
+        }
+        const { activeTaxZone, taxRate } = await this.getTaxContext(ctx, variant, order, origin);
         variant.taxRateApplied = taxRate;
         if (catalogPrice) {
             const { price, priceIncludesTax } = await this.calculate(ctx, variant, catalogPrice, {
@@ -99,7 +150,8 @@ export class ProductPriceApplicator {
             variant.listPriceIncludesTax = false;
             variant.listPriceList = null;
         }
-        variant.currencyCode = ctx.currencyCode;
+        // A context without a Market (a global context without a Store) has no prices and no currency
+        variant.currencyCode = ctx.currencyCode as CurrencyCode;
         return variant;
     }
 
@@ -107,7 +159,9 @@ export class ProductPriceApplicator {
      * @description
      * Applies the {@link ProductVariantPriceCalculationStrategy} to a price that the {@link PriceList}s
      * resolved, for example a buyer price, with the tax zone and rate that `applyChannelPriceAndTax()`
-     * uses for the variant. The variant must have its `taxCategory` joined.
+     * uses for the variant. The variant must have its `taxCategory` joined. For a price of a
+     * Seller's offer, pass the `sellerId`, so that the tax zone and rate are those of the Seller's
+     * tax origin, as `copyWithOfferPrice()` uses them.
      *
      * @since 4.0.0
      */
@@ -116,8 +170,22 @@ export class ProductPriceApplicator {
         variant: ProductVariant,
         resolvedPrice: PriceListResolvedPrice,
         order?: Order,
+        sellerId?: ID | null,
     ): Promise<PriceCalculationResult> {
-        return this.calculate(ctx, variant, resolvedPrice, await this.getTaxContext(ctx, variant, order));
+        const origin = await this.taxOriginOf(ctx, sellerId);
+        return this.calculate(
+            ctx,
+            variant,
+            resolvedPrice,
+            await this.getTaxContext(ctx, variant, order, origin),
+        );
+    }
+
+    private async taxOriginOf(ctx: RequestContext, sellerId?: ID | null): Promise<TaxOrigin | undefined> {
+        if (sellerId == null) {
+            return undefined;
+        }
+        return { sellerId, countryCode: await this.sellerService.getTaxOriginCountryCode(ctx, sellerId) };
     }
 
     /**
@@ -132,7 +200,32 @@ export class ProductPriceApplicator {
      * @since 4.0.0
      */
     async preloadChannelPrices(ctx: RequestContext, variants: ProductVariant[]): Promise<void> {
-        await Promise.all(variants.map(variant => this.getCatalogPrice(ctx, variant)));
+        await Promise.all(variants.map(variant => this.getCatalogOffers(ctx, variant)));
+    }
+
+    /**
+     * @description
+     * The catalog prices of the offers of the variant in the scope of `ctx`: the shop's, and those of
+     * the Sellers with an `APPROVED` Listing of it in the Store. `undefined` when `ctx` has no Store
+     * or no Market. They are loaded with the shop's prices, in the same query when no Seller has a
+     * Listing of the variants priced in the same tick.
+     *
+     * @since 4.0.0
+     */
+    async getCatalogOffers(
+        ctx: RequestContext,
+        variant: ProductVariant,
+    ): Promise<PriceListCatalogOffers | undefined> {
+        const scope = priceScopeOf(ctx);
+        if (!scope) {
+            return undefined;
+        }
+        const key = catalogPriceScopeKey(scope);
+        const carried = carriedCatalogPrices(variant);
+        if (!carried.has(key)) {
+            carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
+        }
+        return carried.get(key) ?? undefined;
     }
 
     private async calculate(
@@ -158,17 +251,24 @@ export class ProductPriceApplicator {
         ctx: RequestContext,
         variant: ProductVariant,
         order?: Order,
+        origin?: TaxOrigin,
     ): Promise<{ activeTaxZone: Zone; taxRate: TaxRate }> {
         const { taxZoneStrategy } = this.configService.taxOptions;
-        const zones = await this.requestCache.get(ctx, CacheKey.AllZones, () =>
+        // The search indexer switches the Store of a single context, and each Store has its own Zones and
+        // TaxRates, so the Store is part of the request cache keys
+        const storeId = ctx.store?.id ?? '';
+        const zones = await this.requestCache.get(ctx, `${CacheKey.AllZones}:${storeId}`, () =>
             this.zoneService.getAllWithMembers(ctx),
         );
-        // TODO(v4-channels P3-3): TaxZoneStrategy.determineTaxZone(ctx, zones, channel, order) takes a Channel; pass ctx.market once it takes a Market.
-        const activeTaxZone = await this.requestCache.get(
-            ctx,
-            CacheKey.ActiveTaxZone_PPA(ctx.marketId, order?.id),
-            () => taxZoneStrategy.determineTaxZone(ctx, zones, ctx.channel, order),
-        );
+        const market = ctx.requireMarket();
+        // The Zone of a Seller's origin is not cached: OrderService clears the cached Zone of an Order
+        // by its key when the Order's addresses or Customer change, and a key per Seller would be
+        // left with the Zone of the old address
+        const activeTaxZone = origin
+            ? await taxZoneStrategy.determineTaxZone(ctx, zones, market, order, origin)
+            : await this.requestCache.get(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order?.id), () =>
+                  taxZoneStrategy.determineTaxZone(ctx, zones, market, order),
+              );
         if (!activeTaxZone) {
             throw new InternalServerError('error.no-active-tax-zone');
         }
@@ -176,14 +276,14 @@ export class ProductPriceApplicator {
         const countryCode = await resolveTaxCountryCode(
             taxZoneStrategy,
             ctx,
-            // TODO(v4-channels P3-3): resolveTaxCountryCode(strategy, ctx, channel, zone, order) takes a Channel; pass ctx.market once it takes a Market.
-            ctx.channel,
+            market,
             activeTaxZone,
             order,
+            origin,
         );
         const taxRate = await this.requestCache.get(
             ctx,
-            `applicableTaxRate-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
+            `applicableTaxRate-${storeId}-${activeTaxZone.id}-${countryCode ?? ''}-${variant.taxCategory.id}`,
             () =>
                 this.taxRateService.getApplicableTaxRate(
                     ctx,
@@ -192,26 +292,6 @@ export class ProductPriceApplicator {
                 ),
         );
         return { activeTaxZone, taxRate };
-    }
-
-    /**
-     * The catalog price of the variant in the scope of `ctx`: the one the variant object carries,
-     * or else resolved through the loader of the scope, and then carried.
-     */
-    private async getCatalogPrice(
-        ctx: RequestContext,
-        variant: ProductVariant,
-    ): Promise<PriceListResolvedPrice | undefined> {
-        const scope = priceScopeOf(ctx);
-        if (!scope) {
-            return undefined;
-        }
-        const key = catalogPriceScopeKey(scope);
-        const carried = carriedCatalogPrices(variant);
-        if (!carried.has(key)) {
-            carried.set(key, (await this.getCatalogPriceLoader(ctx, scope, key).load(variant.id)) ?? null);
-        }
-        return carried.get(key) ?? undefined;
     }
 
     /**
@@ -225,19 +305,19 @@ export class ProductPriceApplicator {
         ctx: RequestContext,
         scope: PriceListResolutionScope,
         key: string,
-    ): DataLoader<ID, PriceListResolvedPrice | undefined> {
+    ): DataLoader<ID, PriceListCatalogOffers | undefined> {
         return this.requestCache.get(
             ctx,
             `ProductPriceApplicator.catalogPrices.${key}`,
             () =>
-                new DataLoader<ID, PriceListResolvedPrice | undefined>(
+                new DataLoader<ID, PriceListCatalogOffers | undefined>(
                     async variantIds => {
-                        const prices = await this.priceListResolver.resolveCatalogPrices(
+                        const offers = await this.priceListResolver.resolveCatalogOffers(
                             ctx,
                             variantIds as ID[],
                             scope,
                         );
-                        return variantIds.map(id => prices.get(String(id)));
+                        return variantIds.map(id => offers.get(String(id)));
                     },
                     { cache: false },
                 ),

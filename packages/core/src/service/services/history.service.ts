@@ -21,12 +21,14 @@ import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
 import { OrderHistoryEntry } from '../../entity/history-entry/order-history-entry.entity';
 import { EventBus } from '../../event-bus';
 import { HistoryEntryEvent } from '../../event-bus/events/history-entry-event';
+import { isCustomerVisible } from '../helpers/customer-store-link/customer-visibility';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { isInReadPool } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
 export interface CustomerHistoryEntryData {
@@ -136,6 +138,13 @@ export interface OrderHistoryEntryData {
     [HistoryEntryType.ORDER_CURRENCY_UPDATED]: {
         previousCurrency: CurrencyCode;
         newCurrency: CurrencyCode;
+    };
+    /**
+     * An active Order moved to another SalesChannel of its Store. Since 4.0.0
+     */
+    [HistoryEntryType.ORDER_SALES_CHANNEL_UPDATED]: {
+        previousSalesChannelId: ID | null;
+        newSalesChannelId: ID;
     };
 }
 
@@ -412,7 +421,7 @@ export class HistoryService {
             where: { type: args.type },
             relations: ['customer'],
         });
-        await this.assertCustomerIsInChannel(ctx, entry.customer.id, args.entryId);
+        await this.assertCustomerIsVisible(ctx, entry.customer.id, args.entryId);
 
         if (args.data) {
             entry.data = args.data;
@@ -440,7 +449,7 @@ export class HistoryService {
             where: options?.type ? { type: options.type } : {},
             relations: ['customer'],
         });
-        await this.assertCustomerIsInChannel(ctx, entry.customer.id, id);
+        await this.assertCustomerIsVisible(ctx, entry.customer.id, id);
         const deletedEntry = new CustomerHistoryEntry(entry);
         await this.connection.getRepository(ctx, CustomerHistoryEntry).remove(entry);
         await this.eventBus.publish(new HistoryEntryEvent(ctx, deletedEntry, 'deleted', 'customer', id));
@@ -451,14 +460,19 @@ export class HistoryService {
     }
 
     /**
-     * CustomerHistoryEntry is not ChannelAware, so the parent Customer is its only Channel boundary.
-     * The error names the entry rather than the Customer, so that it cannot be used to work out
-     * which Customer ids exist in other Channels.
+     * CustomerHistoryEntry has no scope of its own, so the parent Customer is its only boundary: the
+     * context must see the Customer. The error names the entry rather than the Customer, so that it
+     * cannot be used to work out which Customer ids exist in other Stores.
      */
-    private async assertCustomerIsInChannel(ctx: RequestContext, customerId: ID, entryId: ID): Promise<void> {
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-        const customer = await this.connection.findOneInChannel(ctx, Customer, customerId, ctx.channelId);
-        if (!customer) {
+    private async assertCustomerIsVisible(ctx: RequestContext, customerId: ID, entryId: ID): Promise<void> {
+        const customer = await this.connection
+            .getRepository(ctx, Customer)
+            .findOne({ where: { id: customerId } });
+        if (
+            !customer ||
+            !(await isInReadPool(ctx, this.connection, customer)) ||
+            !(await isCustomerVisible(ctx, this.connection, customer.id))
+        ) {
             throw new EntityNotFoundError('CustomerHistoryEntry', entryId);
         }
     }

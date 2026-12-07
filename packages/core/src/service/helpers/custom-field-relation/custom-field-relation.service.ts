@@ -15,10 +15,12 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
 import { getRelationTargetScope } from './relation-target-scope';
@@ -212,7 +214,8 @@ export class CustomFieldRelationService {
      * Loads the target entities with the given ids. A ChannelAware target is limited to the given
      * Channel, by default the active one. A StoreAware target or a Store record is limited to the
      * Store of the given Channel, or without one to the Store a read in the context sees (see
-     * `getReadStoreId()`). It throws an
+     * `getReadStoreId()`). A PoolScoped target is limited to the pool a read in the context sees
+     * (see `getReadPoolId()`). It throws an
      * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
      * checking the ids costs nothing extra where the entities are needed anyway.
      */
@@ -234,8 +237,10 @@ export class CustomFieldRelationService {
             qb.select('target.id');
         }
         const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
-        if (scope.channelAware) {
-            // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context links only its Seller's own rows
+            restrictToSellerRows(qb, ctx, 'target');
+        } else if (scope.channelAware) {
             this.channelAssignmentService.restrictToChannel(
                 qb,
                 field.entity,
@@ -247,6 +252,12 @@ export class CustomFieldRelationService {
             const storeId = channelId ?? getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);
+            }
+        }
+        if (scope.poolScoped && !readsSellerRowsOnly(ctx)) {
+            const poolId = await getReadPoolId(ctx, this.connection);
+            if (poolId != null) {
+                restrictToPool(qb, 'target', poolId);
             }
         }
         const found = await qb.getMany();

@@ -9,10 +9,10 @@ import {
     MutationAdjustOrderLineArgs,
     MutationApplyCouponCodeArgs,
     MutationRemoveOrderLineArgs,
-    MutationSetCurrencyCodeForOrderArgs,
     MutationSetCustomerForOrderArgs,
     MutationSetOrderBillingAddressArgs,
     MutationSetOrderCustomFieldsArgs,
+    MutationSetOrderMarketArgs,
     MutationSetOrderShippingAddressArgs,
     MutationSetOrderShippingMethodArgs,
     MutationTransitionOrderToStateArgs,
@@ -20,8 +20,10 @@ import {
     Permission,
     QueryOrderArgs,
     QueryOrderByCodeArgs,
+    RemoveCouponCodeResult,
     RemoveOrderItemsResult,
     SetCustomerForOrderResult,
+    SetOrderMarketResult,
     SetOrderShippingMethodResult,
     ShippingMethodQuote,
     TransitionOrderToStateResult,
@@ -33,9 +35,12 @@ import { unique } from '@vendure/common/lib/unique';
 
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../../common/error/error-result';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
-import { NoActiveOrderError } from '../../../common/error/generated-graphql-shop-errors';
+import {
+    NoActiveOrderError,
+    OrderModificationError,
+} from '../../../common/error/generated-graphql-shop-errors';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
+import { idsAreEqual, normalizeEmailAddress } from '../../../common/utils';
 import { ACTIVE_ORDER_INPUT_FIELD_NAME, ConfigService, LogLevel } from '../../../config';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Country } from '../../../entity';
@@ -43,6 +48,7 @@ import { Order } from '../../../entity/order/order.entity';
 import { Session } from '../../../entity/session/session.entity';
 import { ActiveOrderService, CountryService } from '../../../service';
 import { OrderState } from '../../../service/helpers/order-state-machine/order-state';
+import { ChannelService } from '../../../service/services/channel.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SessionService } from '../../../service/services/session.service';
@@ -64,6 +70,7 @@ export class ShopOrderResolver {
         private activeOrderService: ActiveOrderService,
         private configService: ConfigService,
         private connection: TransactionalConnection,
+        private channelService: ChannelService,
     ) {}
 
     @Query()
@@ -357,6 +364,7 @@ export class ShopOrderResolver {
             args.quantity,
             (args as any).customFields,
             relations,
+            { sellerId: args.sellerId },
         );
     }
 
@@ -385,18 +393,32 @@ export class ShopOrderResolver {
     @Transaction()
     @Mutation()
     @Allow(Permission.UpdateOrder, Permission.Owner)
-    async setCurrencyCodeForOrder(
+    async setOrderMarket(
         @Ctx() ctx: RequestContext,
-        @Args() args: MutationSetCurrencyCodeForOrderArgs & ActiveOrderArgs,
+        @Args() args: MutationSetOrderMarketArgs & ActiveOrderArgs,
         @Relations({ entity: Order, omit: ['aggregateOrder', 'sellerOrders'] })
         relations: RelationPaths<Order>,
-    ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
+    ): Promise<ErrorResultUnion<SetOrderMarketResult, Order>> {
         const order = await this.activeOrderService.getActiveOrder(
             ctx,
             args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             true,
         );
-        return this.orderService.updateOrderCurrency(ctx, order.id, args.currencyCode, relations);
+        const market = ctx.store
+            ? (await this.channelService.getStoreMarkets(ctx, ctx.store.id)).find(
+                  m => m.code === args.marketCode,
+              )
+            : undefined;
+        if (!market) {
+            throw new UserInputError('error.market-code-not-found', {
+                storeCode: ctx.store?.code ?? '',
+                marketCode: args.marketCode,
+            });
+        }
+        return this.orderService.setOrderMarket(ctx, order.id, market.id, {
+            removeUnpurchasable: args.removeUnpurchasable ?? false,
+            relations,
+        });
     }
 
     @Transaction()
@@ -477,7 +499,7 @@ export class ShopOrderResolver {
     async removeCouponCode(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationApplyCouponCodeArgs & ActiveOrderArgs,
-    ): Promise<Order> {
+    ): Promise<ErrorResultUnion<RemoveCouponCodeResult, Order>> {
         const order = await this.activeOrderService.getActiveOrder(
             ctx,
             args[ACTIVE_ORDER_INPUT_FIELD_NAME],
@@ -535,6 +557,19 @@ export class ShopOrderResolver {
                 args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             );
             if (sessionOrder) {
+                if (sessionOrder.state === 'ArrangingPayment' && !ctx.activeUserId) {
+                    // The price is frozen in ArrangingPayment. Refused before the
+                    // GuestCheckoutStrategy runs, which would create or update a Customer.
+                    const order = await this.orderService.findOne(ctx, sessionOrder.id);
+                    if (
+                        order?.customer &&
+                        normalizeEmailAddress(order.customer.emailAddress) ===
+                            normalizeEmailAddress(args.input.emailAddress)
+                    ) {
+                        return order;
+                    }
+                    return new OrderModificationError();
+                }
                 const { guestCheckoutStrategy } = this.configService.orderOptions;
                 const result = await guestCheckoutStrategy.setCustomerForOrder(ctx, sessionOrder, args.input);
                 if (isGraphQlErrorResult(result)) {

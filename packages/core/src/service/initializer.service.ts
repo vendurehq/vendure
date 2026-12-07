@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PaymentMethodService } from './services/payment-method.service';
 
 import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
@@ -6,6 +7,7 @@ import { TransactionalConnection } from '../connection/transactional-connection'
 import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
+import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
 import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
@@ -53,14 +55,15 @@ export class InitializerService {
         private sellerService: SellerService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private paymentMethodService: PaymentMethodService,
         private configService: ConfigService,
     ) {}
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await this.ensureRoleAssignmentDataMigrated();
         await this.assertStockSettingsMigrated();
         await this.assertOrderPricingSnapshotComplete();
+        await this.assertCustomerPoolsMigrated();
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -74,6 +77,7 @@ export class InitializerService {
         // its token: that would hide a database on which the helper has never run.
         await this.ensureStoreMirrorInSync();
         // After the Store mirror, since the copied rows refer to the Stores
+        await this.ensureRoleAssignmentDataMigrated();
         await this.ensureCatalogAssignmentsMigrated();
         // After the Store mirror, which writes the base lists that the prices go to
         await this.ensureProductVariantPricesMigrated();
@@ -84,6 +88,7 @@ export class InitializerService {
         await this.shippingMethodService.initShippingMethods();
         await this.taxRateService.initTaxRates();
         await this.stockLocationService.initStockLocations();
+        await this.paymentMethodService.warnAboutMethodsWithoutOwner();
         await this.eventBus.publish(new InitializerEvent());
     }
 
@@ -91,7 +96,8 @@ export class InitializerService {
      * Refuses to start on a database whose pre-v4 role grants have not been migrated: the
      * role_assignment table would be empty and every Administrator except the configured
      * superadmin would be locked out. With synchronize enabled there is no migration to run
-     * the data migration from, so it runs here instead.
+     * the data migration from, so it runs here instead. It runs after ensureStoreMirrorInSync(),
+     * because the migrated assignments refer to the Stores of the Channels.
      *
      * The pre-v4 tables which are left in place are reported by warnAboutLegacyTables().
      */
@@ -119,6 +125,19 @@ export class InitializerService {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertGlobalStockSettingsMigrated(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Refuses to start while a Customer or CustomerGroup has no CustomerPool, i.e. the v4
+     * migration's migrateCustomersToPools() hasn't run (see assertCustomerPoolsMigrated).
+     */
+    private async assertCustomerPoolsMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await assertCustomerPoolsMigrated(queryRunner);
         } finally {
             await queryRunner.release();
         }

@@ -5,6 +5,7 @@ import {
     Market,
     Order,
     OrderLine,
+    Seller,
     ShippingLine,
     TransactionalConnection,
 } from '@vendure/core';
@@ -17,6 +18,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { storeScope } from './utils/role-scope';
 
 interface Finding {
     code: string;
@@ -568,6 +570,121 @@ describe('storeReadiness', () => {
         }
     });
 
+    it("warns of a Seller's approved Listings without a price, until the Seller prices them", async () => {
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation ($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { name: 'Listing Seller' } },
+        );
+        const { createListing } = await adminClient.query(
+            gql`
+                mutation ($input: CreateListingInput!) {
+                    createListing(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
+        );
+        const sellerFindings = async () =>
+            (await check()).findings.filter(f => f.code === 'store.channel.seller-listings-missing-prices');
+        // A pending Listing is not an offer yet
+        expect(await sellerFindings()).toEqual([]);
+
+        await adminClient.query(
+            gql`
+                mutation ($id: ID!, $status: ListingStatus!) {
+                    setListingStatus(id: $id, status: $status) {
+                        id
+                    }
+                }
+            `,
+            { id: createListing.id, status: 'APPROVED' },
+        );
+        const [finding, ...others] = await sellerFindings();
+        expect(others).toEqual([]);
+        expect(finding).toMatchObject({ severity: 'WARNING', channelId: 'T_1' });
+        expect(finding.message).toContain('"Listing Seller"');
+        expect(finding.message).toContain('USD');
+        // The shop's own prices are complete, so the store is not held back by the Seller
+        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+
+        const { createPriceList } = await adminClient.query(
+            gql`
+                mutation ($input: CreatePriceListInput!) {
+                    createPriceList(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    owner: { kind: 'SELLER', sellerId: createSeller.id },
+                    name: 'Listing Seller prices',
+                    code: 'listing-seller-usd',
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                },
+            },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($priceListId: ID!, $entries: [CreatePriceListEntryInput!]!) {
+                    upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                        id
+                    }
+                }
+            `,
+            {
+                priceListId: createPriceList.id,
+                entries: [{ productVariantId: 'T_1', type: 'FIXED_PRICE', price: 1000 }],
+            },
+        );
+        try {
+            expect(await sellerFindings()).toEqual([]);
+
+            // A disabled list prices nothing
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdatePriceListInput!) {
+                        updatePriceList(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { id: createPriceList.id, enabled: false } },
+            );
+            expect((await sellerFindings()).map(f => f.severity)).toEqual(['WARNING']);
+        } finally {
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!, $status: ListingStatus!) {
+                        setListingStatus(id: $id, status: $status) {
+                            id
+                        }
+                    }
+                `,
+                { id: createListing.id, status: 'PAUSED' },
+            );
+            await adminClient.query(
+                gql`
+                    mutation ($id: ID!) {
+                        deletePriceList(id: $id) {
+                            result
+                        }
+                    }
+                `,
+                { id: createPriceList.id },
+            );
+        }
+        expect(await sellerFindings()).toEqual([]);
+    });
+
     it('warns about the variants whose price rises with quantity', async () => {
         const code = 'store.channel.price-rises-with-quantity';
         expect(codes(await check())).not.toContain(code);
@@ -650,6 +767,108 @@ describe('storeReadiness', () => {
         const finding = report.findings.find(f => f.code === code);
         expect(finding?.severity).toBe('WARNING');
         expect(finding?.message).toMatch(/^3 product variant\(s\)/);
+    });
+
+    it("warns of a Seller's coupon code which a promotion of the Store has too", async () => {
+        const createPromotion = (couponCode: string, owner?: { kind: string; sellerId: string }) =>
+            adminClient.query(
+                gql`
+                    mutation ($input: CreatePromotionInput!) {
+                        createPromotion(input: $input) {
+                            ... on Promotion {
+                                id
+                            }
+                            ... on ErrorResult {
+                                errorCode
+                            }
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        enabled: true,
+                        couponCode,
+                        owner,
+                        conditions: [],
+                        actions: [
+                            {
+                                code: 'order_fixed_discount',
+                                arguments: [{ name: 'discount', value: '100' }],
+                            },
+                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: `promotion ${couponCode}` }],
+                    },
+                },
+            );
+        const { createSeller } = await adminClient.query(
+            gql`
+                mutation ($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                        name
+                    }
+                }
+            `,
+            { input: { name: 'Coupon Seller' } },
+        );
+        await createPromotion('SHARED10');
+        // The Seller does not sell in the Store yet, so its promotion may take the code
+        const sellerPromotion = await createPromotion('shared10', {
+            kind: 'SELLER',
+            sellerId: createSeller.id,
+        });
+        expect(sellerPromotion.createPromotion.id).toBeDefined();
+        const clashes = async () =>
+            (await check()).findings.filter(f => f.code === 'store.channel.seller-coupon-code-clash');
+        expect(await clashes()).toEqual([]);
+
+        const { createListing } = await adminClient.query(
+            gql`
+                mutation ($input: CreateListingInput!) {
+                    createListing(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
+        );
+        const setStatus = (status: string) =>
+            adminClient.query(
+                gql`
+                    mutation ($id: ID!, $status: ListingStatus!) {
+                        setListingStatus(id: $id, status: $status) {
+                            id
+                        }
+                    }
+                `,
+                { id: createListing.id, status },
+            );
+        await setStatus('APPROVED');
+        try {
+            const [finding, ...others] = await clashes();
+            expect(others).toEqual([]);
+            expect(finding).toMatchObject({
+                severity: 'WARNING',
+                channelId: 'T_1',
+                dashboardUrl: '/promotions',
+            });
+            expect(finding.message).toContain('"shared10"');
+            expect(finding.message).toContain('"Coupon Seller"');
+
+            // A soft-deleted Seller's promotions are left out
+            const sellers = server.app.get(TransactionalConnection).rawConnection.getRepository(Seller);
+            const sellerId = Number(createSeller.id.replace('T_', ''));
+            await sellers.update(sellerId, { deletedAt: new Date() });
+            try {
+                expect(await clashes()).toEqual([]);
+            } finally {
+                await sellers.update(sellerId, { deletedAt: null });
+            }
+            expect(await clashes()).toHaveLength(1);
+        } finally {
+            await setStatus('PAUSED');
+        }
+        expect(await clashes()).toEqual([]);
     });
 
     it('reports each zone for which no shipping method is eligible', async () => {
@@ -806,7 +1025,7 @@ describe('storeReadiness', () => {
                     lastName: 'Admin',
                     emailAddress: 'second@example.test',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: second.id }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(second.id) }],
                 },
             },
         );
@@ -843,6 +1062,120 @@ describe('storeReadiness', () => {
         expect(payment?.fixes[0].input).toEqual({ channelToken: 'second-token' });
     });
 
+    it('reports the gaps of each further Market of a Store', async () => {
+        const { zones } = await adminClient.query(gql`
+            query {
+                zones(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const { createChannel } = await adminClient.query(
+            gql`
+                mutation ($input: CreateChannelInput!) {
+                    createChannel(input: $input) {
+                        ... on Channel {
+                            id
+                        }
+                    }
+                }
+            `,
+            {
+                input: {
+                    code: 'markets',
+                    token: 'markets-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultTaxZoneId: zones.items[0].id,
+                    defaultShippingZoneId: zones.items[0].id,
+                },
+            },
+        );
+        const { stockLocations } = await adminClient.query(gql`
+            query {
+                stockLocations(options: { take: 1 }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `);
+        const { createStockLocation } = await adminClient.query(gql`
+            mutation {
+                createStockLocation(input: { name: "Shared warehouse" }) {
+                    id
+                }
+            }
+        `);
+        const assignment = { stockLocationIds: [createStockLocation.id], channelId: createChannel.id };
+        // The channel keeps the first location, so it still has stock after the removal below.
+        await adminClient.query(
+            gql`
+                mutation ($input: AssignStockLocationsToChannelInput!) {
+                    assignStockLocationsToChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: { stockLocationIds: [stockLocations.items[0].id], channelId: createChannel.id } },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: AssignStockLocationsToChannelInput!) {
+                    assignStockLocationsToChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: assignment },
+        );
+        await adminClient.query(
+            gql`
+                mutation ($input: CreateMarketInput!) {
+                    createMarket(input: $input) {
+                        id
+                    }
+                }
+            `,
+            {
+                input: {
+                    // The Store of a Channel has the Channel's id
+                    storeId: createChannel.id,
+                    code: 'incomplete',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                    stockLocationIds: [createStockLocation.id],
+                },
+            },
+        );
+        const marketFindings = async () =>
+            (await check([createChannel.id])).findings.filter(f => f.code.startsWith('store.market.'));
+
+        expect((await marketFindings()).map(f => [f.code, f.severity])).toEqual([
+            ['store.market.no-default-tax-zone', 'ERROR'],
+            ['store.market.no-tax-country', 'WARNING'],
+        ]);
+
+        // Without the assignment, the Market's only location is no longer one of the Store's.
+        await adminClient.query(
+            gql`
+                mutation ($input: RemoveStockLocationsFromChannelInput!) {
+                    removeStockLocationsFromChannel(input: $input) {
+                        id
+                    }
+                }
+            `,
+            { input: assignment },
+        );
+        const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
+        expect(stock).toMatchObject({ severity: 'ERROR', channelId: createChannel.id });
+        expect(stock?.message).toContain('Market "incomplete"');
+    });
+
     it('refuses an administrator without ReadSettings', async () => {
         const { createRole } = await adminClient.query(
             gql`
@@ -875,7 +1208,7 @@ describe('storeReadiness', () => {
                     lastName: 'Admin',
                     emailAddress: 'catalog@example.test',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(activeChannel.id) }],
                 },
             },
         );

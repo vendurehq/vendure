@@ -74,10 +74,11 @@ const columnsOutsideTheList: Record<OrderPricingSnapshotColumn['entity'], string
     OrderLine: [
         'initialListPrice',
         'listPrice',
-        'quotedLinePrice',
         'appliedPriceList',
         'adjustments',
         'taxLines',
+        // Not a price: the reason of the last check of the line. Existing orders keep null.
+        'notPurchasableReason',
     ],
     ShippingLine: ['listPrice', 'adjustments', 'taxLines', 'shippingOptionCode', 'shippingOptionName'],
     Surcharge: ['listPrice', 'description', 'sku', 'taxLines'],

@@ -172,21 +172,32 @@ describe('Order pricing reasons', () => {
         expect(await reasonsOf(() => shopClient.query(getActiveOrderDocument))).toEqual([]);
     });
 
-    it('prices the move to ArrangingPayment with the cart reason until checkout is priced once', async () => {
+    it('prices the move to ArrangingPayment once, with the checkout reason', async () => {
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '1 Test Street', countryCode: 'GB' },
         });
         await shopClient.query(setCustomerDocument, {
             input: { firstName: 'Reason', lastName: 'Test', emailAddress: 'reasons@test.com' },
         });
-        // Until checkout is priced once with the `checkout` reason, it is priced as `cart`
         expect(
             await reasonsOf(() => shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' })),
+        ).toEqual(['checkout']);
+        // Back in the cart, the frozen price is priced again
+        expect(
+            await reasonsOf(() => shopClient.query(transitionToStateDocument, { state: 'AddingItems' })),
         ).toEqual(['cart']);
-        const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
-            input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
-        });
-        guard.assertSuccess(addPaymentToOrder);
+        expect(
+            await reasonsOf(() => shopClient.query(transitionToStateDocument, { state: 'ArrangingPayment' })),
+        ).toEqual(['checkout']);
+        // Adding the payment doesn't price the Order
+        expect(
+            await reasonsOf(async () => {
+                const { addPaymentToOrder } = await shopClient.query(addPaymentDocument, {
+                    input: { method: testSuccessfulPaymentMethod.code, metadata: {} },
+                });
+                guard.assertSuccess(addPaymentToOrder);
+            }),
+        ).toEqual([]);
     });
 
     it('prices an order modification with the modification reason', async () => {

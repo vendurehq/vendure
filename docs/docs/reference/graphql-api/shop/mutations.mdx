@@ -18,9 +18,12 @@ generated: true
     Int: '/reference/graphql-api/shop/object-types#int',
   }}
 >
-{`"""Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available."""
+{`"""
+Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+\`sellerId\` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+"""
 type Mutation {
-  addItemToOrder(productVariantId: ID!, quantity: Int!): UpdateOrderItemsResult!
+  addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
 }`}
 </GraphQLDoc>
 
@@ -268,7 +271,7 @@ type Mutation {
     RemoveOrderItemsResult: '/reference/graphql-api/shop/object-types#removeorderitemsresult',
   }}
 >
-{`"""Remove all OrderLine from the Order"""
+{`"""Remove all OrderLines from the Order, except the ones the customer may not remove (see \`OrderLine.customerCanRemove\`)"""
 type Mutation {
   removeAllOrderLines: RemoveOrderItemsResult!
 }`}
@@ -282,13 +285,13 @@ type Mutation {
   type="mutation"
   typeName="removeCouponCode"
   typeLinks={{
-    Order: '/reference/graphql-api/shop/object-types#order',
+    RemoveCouponCodeResult: '/reference/graphql-api/shop/object-types#removecouponcoderesult',
     String: '/reference/graphql-api/shop/object-types#string',
   }}
 >
 {`"""Removes the given coupon code from the active Order"""
 type Mutation {
-  removeCouponCode(couponCode: String!): Order
+  removeCouponCode(couponCode: String!): RemoveCouponCodeResult!
 }`}
 </GraphQLDoc>
 
@@ -369,24 +372,6 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
-<a name="setcurrencycodefororder"></a>
-
-## setCurrencyCodeForOrder
-
-<GraphQLDoc
-  type="mutation"
-  typeName="setCurrencyCodeForOrder"
-  typeLinks={{
-    UpdateOrderItemsResult: '/reference/graphql-api/shop/object-types#updateorderitemsresult',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-  }}
->
-{`"""Sets the currency code for the active Order"""
-type Mutation {
-  setCurrencyCodeForOrder(currencyCode: CurrencyCode!): UpdateOrderItemsResult!
-}`}
-</GraphQLDoc>
-
 <a name="setcustomerfororder"></a>
 
 ## setCustomerForOrder
@@ -438,6 +423,31 @@ type Mutation {
 {`"""Allows any custom fields to be set for the active Order"""
 type Mutation {
   setOrderCustomFields(input: UpdateOrderInput!): ActiveOrderResult!
+}`}
+</GraphQLDoc>
+
+<a name="setordermarket"></a>
+
+## setOrderMarket
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setOrderMarket"
+  typeLinks={{
+    SetOrderMarketResult: '/reference/graphql-api/shop/object-types#setordermarketresult',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+  }}
+>
+{`"""
+Moves the active Order to another Market of the Store, given by its code, and prices every line
+there, in the Market's currency. An Order stays in its Market once it has lines, whichever Market
+later requests name, so this is the way to move it. If some lines can't be bought in the new
+Market, it returns an \`OrderLinesNotPurchasableError\` listing them and changes nothing, unless
+\`removeUnpurchasable\` is true, which removes them. Since 4.0.0
+"""
+type Mutation {
+  setOrderMarket(marketCode: String!, removeUnpurchasable: Boolean): SetOrderMarketResult!
 }`}
 </GraphQLDoc>
 

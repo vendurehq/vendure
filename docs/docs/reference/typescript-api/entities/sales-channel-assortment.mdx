@@ -2,12 +2,16 @@
 title: "SalesChannelAssortment"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/sales-channel/sales-channel.entity.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
 
-Which products a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) offers out of its [Store](/reference/typescript-api/entities/store#store)'s catalog: `ALL_EXCEPT`
-or `ONLY`.
+Which products a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) offers out of its [Store](/reference/typescript-api/entities/store#store)'s catalog. The Products
+and ProductVariants of its assortment list (`assortmentProducts`, `assortmentVariants`) are:
 
-Reserved: not read yet. Phase 3 uses it.
+- `ALL_EXCEPT`: the ones it does not offer. It offers everything else the Store sells, including
+  new products.
+- `ONLY`: the only ones it offers, like a publication. A new product waits until it is added.
+
+A Product in the list stands for all of its variants, including new ones.
 
 ```ts title="Signature"
 enum SalesChannelAssortment {

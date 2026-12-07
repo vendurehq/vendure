@@ -96,6 +96,17 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
             if (arranging.kind === 'error') {
                 return arranging.result;
             }
+            if (arranging.kind === 'price-changed') {
+                // The move priced the Order higher than the cart the shopper agreed to, for example
+                // because a usage-limited coupon was claimed by another Order. Nothing is charged:
+                // the Order goes back to the cart, where the agent can show the new total.
+                const back = await this.orderService.transitionToState(txCtx, order.id, 'AddingItems');
+                if (isGraphQlErrorResult(back)) {
+                    // Rolls the transaction back, so the Order is not left in ArrangingPayment
+                    throw new Error(`The order could not be moved back to the cart: ${back.message}`);
+                }
+                return arranging.result;
+            }
 
             const result = await this.takePayment(txCtx, current, input);
             if (isGraphQlErrorResult(result)) {
@@ -115,6 +126,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         current: Order,
     ): Promise<
         | { kind: 'error'; result: ReturnType<McpToolSerializerService['orderOrError']> }
+        | { kind: 'price-changed'; result: Record<string, unknown> }
         | { kind: 'ok'; movedOutOfCart: boolean }
     > {
         if (current.state !== 'AddingItems') {
@@ -123,11 +135,12 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         const transition = await this.orderService.transitionToState(txCtx, current.id, 'ArrangingPayment');
         if (isGraphQlErrorResult(transition)) {
             if (
+                transition.__typename === 'OrderStateTransitionError' &&
                 transition.transitionError ===
-                txCtx.translate('message.cannot-transition-to-payment-without-customer', {
-                    fromState: current.state,
-                    toState: 'ArrangingPayment',
-                })
+                    txCtx.translate('message.cannot-transition-to-payment-without-customer', {
+                        fromState: current.state,
+                        toState: 'ArrangingPayment',
+                    })
             ) {
                 throw new UserInputError(
                     'This cart has no customer yet. For a guest checkout call ' +
@@ -136,6 +149,40 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
                 );
             }
             return { kind: 'error', result: this.serializer.orderOrError(transition) };
+        }
+        // The customer pays the price of the move. The coupons are checked on the move, so it can
+        // remove one and raise the total above the one the shopper confirmed.
+        const keptCouponCodes = transition.couponCodes ?? [];
+        const removedCouponCodes = (current.couponCodes ?? []).filter(
+            code => !keptCouponCodes.includes(code),
+        );
+        if (removedCouponCodes.length || transition.totalWithTax > current.totalWithTax) {
+            const previous = this.serializer.decimal(current.totalWithTax);
+            const next = `${this.serializer.decimal(transition.totalWithTax)} ${transition.currencyCode}`;
+            const removed = removedCouponCodes.length
+                ? `the coupon code(s) ${removedCouponCodes.join(', ')} can no longer be used`
+                : '';
+            const change =
+                transition.totalWithTax > current.totalWithTax
+                    ? `Checkout raised the total from ${previous} to ${next}` + (removed ? `, because ${removed}` : '')
+                    : `At checkout, ${removed}. The total is ${next}`;
+            const message =
+                change +
+                '. Nothing was charged. Show the user the new total and call place_order again if they agree.';
+            return {
+                kind: 'price-changed',
+                result: {
+                    __typename: 'PriceChangedAtCheckoutError',
+                    errorCode: 'PRICE_CHANGED_AT_CHECKOUT_ERROR',
+                    message,
+                    removedCouponCodes,
+                    previousTotalWithTax: current.totalWithTax,
+                    previousTotalWithTaxDecimal: this.serializer.decimal(current.totalWithTax),
+                    newTotalWithTax: transition.totalWithTax,
+                    newTotalWithTaxDecimal: this.serializer.decimal(transition.totalWithTax),
+                    currencyCode: transition.currencyCode,
+                },
+            };
         }
         return { kind: 'ok', movedOutOfCart: true };
     }

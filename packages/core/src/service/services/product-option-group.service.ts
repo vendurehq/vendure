@@ -20,6 +20,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -33,15 +34,15 @@ import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-g
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
-
 import { ChannelService } from './channel.service';
 import { ProductOptionService } from './product-option.service';
 import { RoleService } from './role.service';
@@ -78,7 +79,7 @@ export class ProductOptionGroupService {
         const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
             relations: relations ?? ['options'],
             ctx,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: {
                 deletedAt: IsNull(),
             },
@@ -99,7 +100,7 @@ export class ProductOptionGroupService {
     ): Promise<Translated<ProductOptionGroup> | undefined> {
         // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         return this.connection
-            .findOneInChannel(ctx, ProductOptionGroup, id, ctx.storeId, {
+            .findOneInChannel(ctx, ProductOptionGroup, id, getStoreIdOfRead(ctx), {
                 relations: relations ?? ['options'],
             })
             .then(async group => {
@@ -177,6 +178,9 @@ export class ProductOptionGroupService {
                 optionGroupId,
             })
             .where('product.deletedAt IS NULL');
+        if (readsSellerRowsOnly(ctx)) {
+            return restrictToSellerRows(qb, ctx) ? qb.getCount() : Promise.resolve(0);
+        }
         return qb
             .andWhere(
                 this.channelAssignmentService.storeCatalogConditionOrThrow(
@@ -195,10 +199,12 @@ export class ProductOptionGroupService {
         input: Omit<CreateProductOptionGroupInput, 'options'>,
     ): Promise<Translated<ProductOptionGroup>> {
         const { owner: ownerInput, ...groupInput } = input;
-        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
-            Permission.CreateCatalog,
-            Permission.CreateProduct,
-        ]);
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            ownerInput,
+            [Permission.CreateCatalog, Permission.CreateProduct],
+            SELLER_OWNABLE,
+        );
         const group = await this.translatableSaver.create({
             ctx,
             input: groupInput,
@@ -317,10 +323,11 @@ export class ProductOptionGroupService {
         ctx: RequestContext,
         input: AssignProductOptionGroupsToChannelInput,
     ): Promise<Array<Translated<ProductOptionGroup>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -356,10 +363,11 @@ export class ProductOptionGroupService {
     ): Promise<
         Array<ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>>
     > {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeleteCatalog,
-            Permission.DeleteProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeleteCatalog, Permission.DeleteProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -439,9 +447,15 @@ export class ProductOptionGroupService {
      */
     private async findReadableByIds(ctx: RequestContext, ids: ID[]): Promise<ProductOptionGroup[]> {
         // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
-        const groups = await this.connection.findByIdsInChannel(ctx, ProductOptionGroup, ids, ctx.storeId, {
-            relations: { options: true },
-        });
+        const groups = await this.connection.findByIdsInChannel(
+            ctx,
+            ProductOptionGroup,
+            ids,
+            getStoreIdOfRead(ctx),
+            {
+                relations: { options: true },
+            },
+        );
         if (!groups.length) {
             return groups;
         }
@@ -464,7 +478,7 @@ export class ProductOptionGroupService {
         // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         const group = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, id, {
             ...options,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         if (!(await isOptionGroupReadable(ctx, this.connection, group))) {
             throw new EntityNotFoundError('ProductOptionGroup', id);

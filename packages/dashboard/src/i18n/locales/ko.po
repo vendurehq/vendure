@@ -244,7 +244,8 @@ msgstr "이행 없음"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, other {{2}개 재고 위치 삭제 실패: {messages}}}"
 
-#: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr ""
 
@@ -258,8 +259,8 @@ msgstr "이 옵션을 활성화하면 상품 카탈로그에 입력된 가격에
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "스토어프런트"
+#~ msgid "Storefronts"
+#~ msgstr "스토어프런트"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -590,6 +591,13 @@ msgstr "원하는 표시 언어와 로케일 설정을 선택하세요"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "채널에서 {successCount}개 옵션 그룹이 제거되었습니다"
 
+#. placeholder {0}: entry.scope.storeId
+#. placeholder {0}: owner.storeId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Store {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "이 배송 방법은 이 주문에 적합하지 않습니다"
@@ -659,6 +667,12 @@ msgstr ""
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "도시"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "All Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1040,6 +1054,10 @@ msgstr ""
 msgid "Name"
 msgstr "이름"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1196,6 +1214,7 @@ msgid "Shipping address set for order"
 msgstr "주문의 배송 주소가 설정됨"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "초점"
@@ -1424,6 +1443,10 @@ msgstr "관리자"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Removed from group"
 msgstr "그룹에서 제거되었습니다"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -1766,6 +1789,10 @@ msgstr "주문 수정 #{0}"
 msgid "Add column before"
 msgstr "앞에 열 추가"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
 msgstr "채널 언어"
@@ -1800,9 +1827,17 @@ msgstr "이전"
 msgid "Tax country"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned on every channel."
+msgstr ""
+
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "This option combination is already used by \"{0}\""
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2054,7 +2089,7 @@ msgid "Loading addresses..."
 msgstr "주소 로딩 중..."
 
 #. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: channelLabel(channel.code)
+#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} on {1}"
 msgstr ""
@@ -2227,6 +2262,10 @@ msgstr "기본 배송 지역"
 msgid "Reason:"
 msgstr "사유:"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2251,6 +2290,10 @@ msgstr "세금 카테고리"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
 msgstr "비공개 컬렉션은 상점에 표시되지 않습니다"
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
@@ -2655,6 +2698,11 @@ msgstr "카테고리"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "채널"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "요금"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3283,6 +3331,13 @@ msgstr "속성 값 생성 실패"
 msgid "="
 msgstr "="
 
+#. placeholder {0}: entry.scope.sellerId
+#. placeholder {0}: owner.sellerId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Seller {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to update product option"
 msgstr "상품 옵션 업데이트 실패"
@@ -3589,6 +3644,10 @@ msgstr "고객 이력"
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "{entityIdsLength}개 {entityType}의 속성 값이 업데이트되었습니다"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "그룹에서 고객 제거 실패"
@@ -3692,6 +3751,10 @@ msgstr "{0}에서 {1}까지"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "고객 생성 실패"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
@@ -3967,6 +4030,10 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr ""
@@ -4166,6 +4233,10 @@ msgstr ""
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "할당"
+
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4571,6 +4642,10 @@ msgstr "에셋을 찾아 선택"
 msgid "Select a tax category"
 msgstr "세금 카테고리 선택"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Not Running"
 msgstr "실행 중 아님"
@@ -4617,6 +4692,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "상품 옵션이 생성되었습니다"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5800,6 +5879,14 @@ msgstr "태그 관리"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "주문에서 쿠폰 코드가 제거되었습니다"
@@ -5881,8 +5968,8 @@ msgstr "이동"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "All channels"
-msgstr ""
+#~ msgid "All channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
@@ -5984,6 +6071,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "환불({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6789,6 +6880,10 @@ msgstr "고객에게 표시"
 msgid "Successfully created option group"
 msgstr "옵션 그룹이 생성되었습니다"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Reserved"
+msgstr ""
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -6917,6 +7012,10 @@ msgstr "주문 항목이 업데이트되었습니다"
 msgid "New Payment Method"
 msgstr "새 결제 방법"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales channel changed"
+msgstr "판매 채널 변경됨"
+
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "중복 값 \"{trimmed}\"이(가) 이미 존재합니다"
@@ -7003,6 +7102,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "변형을 추가할 수 없습니다. 상위 상품이 활성화되어 있는지 확인하세요."
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
@@ -7279,6 +7382,11 @@ msgstr "주문 사용자 정의 필드가 업데이트되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -7651,8 +7759,8 @@ msgid "Payment settled"
 msgstr "결제가 완료되었습니다"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
@@ -7759,6 +7867,11 @@ msgstr "환불 정산"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "결제 방법은 필수입니다"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Hotspot: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

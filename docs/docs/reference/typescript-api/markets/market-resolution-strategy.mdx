@@ -1,0 +1,166 @@
+---
+title: "MarketResolutionStrategy"
+generated: true
+---
+## MarketResolutionStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="84" packageName="@vendure/core" since="4.0.0" />
+
+Picks the [Market](/reference/typescript-api/entities/market#market) of each Shop API and Admin API request which has a Store. A Market
+holds the currency, languages and tax settings of a region, so this decides, for example,
+which country's storefront a request is for.
+
+The default, [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy), reads the code in the Market header and
+falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
+the Market from the domain, the shipping country or the locale instead.
+
+It must return one of the given `markets`, or `undefined` for the Store's default Market. A
+Market of another Store is an error, and so is a Market which the request's SalesChannel
+doesn't allow. A strategy which can't accept the request, such as one
+which names a Market the Store doesn't have, throws an error, which the request then fails with.
+
+It runs for every request, so it should not query the database: the Store's Markets are given,
+and they are cached.
+
+:::info
+
+This is configured via the `apiOptions.marketResolutionStrategy` property of
+your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface MarketResolutionStrategy extends InjectableStrategy {
+    resolveMarket(input: MarketResolutionInput): Market | undefined | Promise<Market | undefined>;
+    acceptsShippingCountry?(
+        ctx: RequestContext,
+        market: Market,
+        countryCode: string,
+        order: Order,
+    ): boolean | Promise<boolean>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### resolveMarket
+
+<MemberInfo kind="method" type={`(input: <a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutioninput'>MarketResolutionInput</a>) => <a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined | Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}   />
+
+Returns the Market of the request: one of `input.markets`, or `undefined` for the Store's
+default Market. Throws an error to reject the request.
+### acceptsShippingCountry
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, countryCode: string, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean | Promise<boolean>`}  since="4.0.0"  />
+
+Whether an Order in the Market may be shipped to the country, which is checked when its
+shipping address is set. An address that is refused is not stored, and the request fails
+with an error.
+
+Without this method, the country must be one of the Market's `countries`, and a Market
+without countries accepts every country, as [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy) does.
+Implement it to relax the rule, for example for a Market which ships worldwide but is picked
+by country.
+
+
+</div>
+## DefaultMarketResolutionStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+
+The default [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy). It picks, in this order:
+
+1. the Market whose code the request names in the Market header (`apiOptions.marketCodeKey`).
+   A code which names no Market of the Store, or one the SalesChannel doesn't allow, is an
+   error, not a fallback, so that a storefront never shows another Market's prices without
+   knowing it;
+2. the SalesChannel's default Market;
+3. the Store's default Market, or the first Market if that one is not allowed.
+
+So a Store with a single Market always resolves to it.
+
+An Order may be shipped only to a country of its Market, or anywhere when the Market has no
+countries.
+
+```ts title="Signature"
+class DefaultMarketResolutionStrategy implements MarketResolutionStrategy {
+    resolveMarket({ marketCode, store, salesChannel, markets }: MarketResolutionInput) => Market | undefined;
+    acceptsShippingCountry(ctx: RequestContext, market: Market, countryCode: string, order: Order) => boolean;
+}
+```
+* Implements: [`MarketResolutionStrategy`](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy)
+
+
+
+<div className="members-wrapper">
+
+### resolveMarket
+
+<MemberInfo kind="method" type={`({ marketCode, store, salesChannel, markets }: <a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutioninput'>MarketResolutionInput</a>) => <a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined`}   />
+
+
+### acceptsShippingCountry
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, countryCode: string, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean`}   />
+
+
+
+
+</div>
+## MarketResolutionInput
+
+<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+What a [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks the Market of a request from.
+
+```ts title="Signature"
+interface MarketResolutionInput {
+    req: Request;
+    apiType: ApiType;
+    marketCode?: string;
+    store: Store;
+    salesChannel?: SalesChannel;
+    markets: Market[];
+}
+```
+
+<div className="members-wrapper">
+
+### req
+
+<MemberInfo kind="property" type={`Request`}   />
+
+The request, for a strategy which picks the Market from a domain, a path or another header.
+### apiType
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>`}   />
+
+Whether the request is to the Shop API or the Admin API.
+### marketCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+The code which the request names in the Market header (`apiOptions.marketCodeKey`) or
+in the query parameter of the same name, if any.
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+The Store of the request.
+### salesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>`}   />
+
+The SalesChannel of the request, if it has one.
+### markets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}   />
+
+The Markets the request may be in, with their zones and countries, ordered by id: every
+Market of the Store, or the SalesChannel's allowed Markets if it limits them.
+
+
+</div>

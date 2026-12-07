@@ -66,6 +66,13 @@ type Mutation {
         customerId: ID
         input: CreateCustomerInput
     ): SetCustomerForDraftOrderResult!
+    """
+    Moves a draft Order to another Market of its Store and prices every line there, in the Market's
+    currency. If some lines can't be bought in the new Market, it returns an
+    `OrderLinesNotPurchasableError` listing them and changes nothing, unless `removeUnpurchasable`
+    is true, which removes them. Since 4.0.0
+    """
+    setDraftOrderMarket(orderId: ID!, marketId: ID!, removeUnpurchasable: Boolean): SetOrderMarketResult!
     "Sets the shipping address for a draft Order"
     setDraftOrderShippingAddress(orderId: ID!, input: CreateAddressInput!): Order!
     "Sets the billing address for a draft Order"
@@ -287,6 +294,8 @@ input ModifyOrderInput {
 input AddItemInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 input OrderLineInput {
@@ -313,6 +322,8 @@ input ManualPaymentInput {
 input AddItemToDraftOrderInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 input AdjustDraftOrderLineInput {
@@ -566,7 +577,7 @@ type RefundDestination {
     availableForPaymentIds: [ID!]!
 }
 
-union TransitionOrderToStateResult = Order | OrderStateTransitionError
+union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError
 union SettlePaymentResult =
     | Payment
     | SettlePaymentError

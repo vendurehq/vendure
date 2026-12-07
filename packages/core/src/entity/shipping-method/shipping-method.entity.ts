@@ -1,12 +1,14 @@
 import { ConfigurableOperation } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
+import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -22,7 +24,11 @@ import {
 } from '../channel-assignment/channel-custom-fields';
 import { Channel } from '../channel/channel.entity';
 import { CustomShippingMethodFields } from '../custom-entity-fields';
+import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ShippingMethodTranslation } from './shipping-method-translation.entity';
 
@@ -34,12 +40,19 @@ import { ShippingMethodTranslation } from './shipping-method-translation.entity'
  * the ShippingMethod can be applied and the `calculator` is used to determine the price of
  * shipping.
  *
+ * A ShippingMethod is owned by a Store or a Seller, never globally. It ships the lines of its owner:
+ * a Store's method the shop's own lines, and also the Sellers' lines when it is
+ * `availableToSellers`; a Seller's method only that Seller's lines. Its checker and calculator see
+ * a view of the Order made of those lines (see {@link ShippingMethod.viewOfOrder}), and it is not
+ * eligible for an Order with none of them.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class ShippingMethod
     extends VendureEntity
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable
+    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
 {
     private readonly allCheckers: { [code: string]: ShippingEligibilityChecker } = {};
     private readonly allCalculators: { [code: string]: ShippingCalculator } = {};
@@ -51,6 +64,11 @@ export class ShippingMethod
         this.allCheckers = checkers.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
         this.allCalculators = calculators.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -67,6 +85,16 @@ export class ShippingMethod
 
     @Column()
     fulfillmentHandlerCode: string;
+
+    /**
+     * @description
+     * Whether a Store-owned method also ships the lines of Sellers, for goods that the marketplace
+     * fulfils. Otherwise it ships only the shop's own lines. A Seller-owned method cannot set it.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: false })
+    availableToSellers: boolean;
 
     @ManyToMany(type => Channel, channel => channel.shippingMethods)
     // The junction table is owned by the channel assignment entity, which manages its schema.
@@ -120,7 +148,7 @@ export class ShippingMethod
         if (!calculator) {
             return [];
         }
-        const response = await calculator.calculate(ctx, order, this.calculator.args, this);
+        const response = await calculator.calculate(ctx, this.viewOfOrder(order), this.calculator.args, this);
         if (!response) {
             return [];
         }
@@ -150,11 +178,44 @@ export class ShippingMethod
 
     async test(ctx: RequestContext, order: Order): Promise<boolean> {
         const checker = this.allCheckers[this.checker.code];
-        if (checker) {
-            return checker.check(ctx, order, this.checker.args, this);
-        } else {
+        if (!checker) {
             return false;
         }
+        const view = this.viewOfOrder(order);
+        // An Order with lines needs one this method ships; a Seller's method needs one of the Seller's
+        if (!view.lines?.length && (this.ownerSellerId != null || order.lines?.length)) {
+            return false;
+        }
+        return checker.check(ctx, view, this.checker.args, this);
+    }
+
+    /**
+     * @description
+     * Whether this method ships the line: a Seller's method ships only that Seller's lines, and a
+     * Store's method the shop's own lines, plus the Sellers' lines when it is `availableToSellers`.
+     *
+     * @since 4.0.0
+     */
+    shipsLine(line: OrderLine): boolean {
+        if (this.ownerSellerId != null) {
+            return idsAreEqual(line.sellerId, this.ownerSellerId);
+        }
+        return line.sellerId == null || this.availableToSellers;
+    }
+
+    /**
+     * @description
+     * The Order as this method sees it: a view of the lines it ships (see {@link orderViewOfLines}),
+     * which is the Order itself when it ships every line. The checker and the calculator get this
+     * view.
+     *
+     * @since 4.0.0
+     */
+    viewOfOrder(order: Order): Order {
+        return orderViewOfLines(
+            order,
+            (order.lines ?? []).filter(line => this.shipsLine(line)),
+        );
     }
 
     /**

@@ -450,6 +450,7 @@ enum CustomFieldScope {
   PRODUCT_OPTION_GROUP_IN_USE_ERROR
   PRODUCT_OPTION_IN_USE_ERROR
   MISSING_CONDITIONS_ERROR
+  DUPLICATE_COUPON_CODE_ERROR
   NATIVE_AUTH_STRATEGY_ERROR
   INVALID_CREDENTIALS_ERROR
   ORDER_STATE_TRANSITION_ERROR
@@ -466,6 +467,9 @@ enum CustomFieldScope {
   NO_ACTIVE_ORDER_ERROR
   ORDER_INTERCEPTOR_ERROR
   VARIANT_NOT_PURCHASABLE_ERROR
+  ORDER_LINES_NOT_PURCHASABLE_ERROR
+  SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR
+  ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR
 }`}
 </GraphQLDoc>
 
@@ -521,6 +525,7 @@ enum CustomFieldScope {
   ORDER_MODIFIED
   ORDER_CUSTOMER_UPDATED
   ORDER_CURRENCY_UPDATED
+  ORDER_SALES_CHANNEL_UPDATED
 }`}
 </GraphQLDoc>
 
@@ -877,6 +882,30 @@ enum LanguageCode {
 }`}
 </GraphQLDoc>
 
+<a name="listingstatus"></a>
+
+## ListingStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="ListingStatus"
+  typeLinks={{}}
+>
+{`"""
+The status of a Listing.
+
+@since 4.0.0
+"""
+enum ListingStatus {
+  """Waiting for the Store's approval. Not on sale"""
+  PENDING
+  """On sale in the Store, if the variant is enabled too"""
+  APPROVED
+  """Taken off sale in the Store"""
+  PAUSED
+}`}
+</GraphQLDoc>
+
 <a name="logicaloperator"></a>
 
 ## LogicalOperator
@@ -908,6 +937,10 @@ variant is unavailable, has its price on request, or is out of stock. Since 4.0.
 enum NotPurchasableReason {
   """The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"""
   NOT_LISTED
+  """The Market of the request excludes the ProductVariant or its Product"""
+  MARKET_EXCLUDED
+  """The assortment of the request's SalesChannel does not offer the ProductVariant"""
+  NOT_IN_SALES_CHANNEL
   """The ProductVariant has a price in the active Channel, but not in the active currency"""
   PRICE_MISSING
   """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
@@ -967,6 +1000,8 @@ enum OwnerKind {
   GLOBAL
   """Owned by a Store: an admin of that Store, or a global admin, may edit it"""
   STORE
+  """Owned by a Seller: an admin of that Seller, or a global admin, may edit it"""
+  SELLER
 }`}
 </GraphQLDoc>
 
@@ -1020,6 +1055,10 @@ enum Permission {
   UpdateGlobalSettings
   """Grants permission to read the decrypted value of custom fields and config args marked as \`secret\`"""
   ReadSecret
+  """Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store"""
+  ReadPoolCustomers
+  """Grants permission to change the email address of a Customer who is also linked to another Store of the pool"""
+  UpdatePoolCustomers
   """Grants permission to create Products, Facets, Assets, Collections"""
   CreateCatalog
   """Grants permission to read Products, Facets, Assets, Collections"""
@@ -1100,6 +1139,14 @@ enum Permission {
   UpdateCustomerGroup
   """Grants permission to delete CustomerGroup"""
   DeleteCustomerGroup
+  """Grants permission to create CustomerPool"""
+  CreateCustomerPool
+  """Grants permission to read CustomerPool"""
+  ReadCustomerPool
+  """Grants permission to update CustomerPool"""
+  UpdateCustomerPool
+  """Grants permission to delete CustomerPool"""
+  DeleteCustomerPool
   """Grants permission to create Facet"""
   CreateFacet
   """Grants permission to read Facet"""
@@ -1108,6 +1155,14 @@ enum Permission {
   UpdateFacet
   """Grants permission to delete Facet"""
   DeleteFacet
+  """Grants permission to create Market"""
+  CreateMarket
+  """Grants permission to read Market"""
+  ReadMarket
+  """Grants permission to update Market"""
+  UpdateMarket
+  """Grants permission to delete Market"""
+  DeleteMarket
   """Grants permission to create Order"""
   CreateOrder
   """Grants permission to read Order"""
@@ -1148,6 +1203,14 @@ enum Permission {
   UpdatePromotion
   """Grants permission to delete Promotion"""
   DeletePromotion
+  """Grants permission to create SalesChannel"""
+  CreateSalesChannel
+  """Grants permission to read SalesChannel"""
+  ReadSalesChannel
+  """Grants permission to update SalesChannel"""
+  UpdateSalesChannel
+  """Grants permission to delete SalesChannel"""
+  DeleteSalesChannel
   """Grants permission to create Role"""
   CreateRole
   """Grants permission to read Role"""
@@ -1275,6 +1338,24 @@ enum PriceListEntryType {
   FIXED_PRICE
   """The entry's \`percentage\` is taken off the variant's base price"""
   PERCENTAGE_DISCOUNT
+}`}
+</GraphQLDoc>
+
+<a name="saleschannelassortment"></a>
+
+## SalesChannelAssortment
+
+<GraphQLDoc
+  type="enum"
+  typeName="SalesChannelAssortment"
+  typeLinks={{}}
+>
+{`"""Which of its Store's products a SalesChannel offers. Since 4.0.0"""
+enum SalesChannelAssortment {
+  """Everything the Store sells except the Products and ProductVariants of its assortment list. New products appear at once"""
+  ALL_EXCEPT
+  """Only the Products and ProductVariants of its assortment list. A new product waits until it is added"""
+  ONLY
 }`}
 </GraphQLDoc>
 

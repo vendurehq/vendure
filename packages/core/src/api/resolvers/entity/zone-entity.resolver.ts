@@ -2,6 +2,7 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
 import { Country } from '../../../entity/region/country.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
+import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { ZoneService } from '../../../service/services/zone.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -17,5 +18,13 @@ export class ZoneEntityResolver {
         }
         const zoneWithMembers = await this.zoneService.findOne(ctx, zone.id);
         return zoneWithMembers?.members ?? [];
+    }
+}
+
+@Resolver('Zone')
+export class ZoneAdminEntityResolver {
+    @ResolveField()
+    owner(@Parent() zone: Zone) {
+        return toOwnerResult(zone);
     }
 }

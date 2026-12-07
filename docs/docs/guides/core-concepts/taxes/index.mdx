@@ -212,6 +212,57 @@ export class BillingAddressTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
 
 `AddressBasedTaxZoneStrategy` still picks the Zone from the shipping address, so a billing country with no country rate gets the zone rate of the shipping address's Zone. Override `determineTaxZone()` as well if the Zone should follow the billing address too.
 
+### A Seller's tax origin
+
+In a marketplace, a Seller's goods can be taxed from the Seller's own country. A [Seller](/reference/typescript-api/entities/seller/) has a `countryCode`, its default tax origin, and can have a different origin in each Market, set with `taxOrigins` in the Admin API `createSeller` and `updateSeller` mutations:
+
+```graphql
+mutation {
+    updateSeller(input: { id: "2", countryCode: "AT", taxOrigins: [{ marketId: "3", countryCode: "DE" }] }) {
+        id
+        taxOrigins {
+            market {
+                code
+            }
+            countryCode
+        }
+    }
+}
+```
+
+A `countryCode` of `null` in `taxOrigins` removes the origin of that Market, so that the Seller's own `countryCode` applies there again.
+
+For the order lines of a Seller, and for the prices of a Seller's offers, both methods of the TaxZoneStrategy receive a [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy/#taxorigin) as their last argument: the `sellerId` and the Seller's origin in the Market. The built-in strategies ignore it, so a Seller's lines are taxed like the shop's. A strategy that taxes them from the origin returns its country:
+
+```ts title="src/seller-origin-tax-zone-strategy.ts"
+import {
+    AddressBasedTaxZoneStrategy,
+    defaultTaxCountryCode,
+    Market,
+    Order,
+    RequestContext,
+    TaxOrigin,
+    Zone,
+} from '@vendure/core';
+
+export class SellerOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ) {
+        if (origin?.countryCode) {
+            return origin.countryCode;
+        }
+        return defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+```
+
+The tax country of a Seller's lines is not stored on the Order: `Order.taxCountryCode` is the country of the shop's lines. Whether a Seller's prices include tax comes from the Seller's own price list, as for any [PriceList](/reference/typescript-api/entities/price-list/).
+
 ### Tax amounts from an external system
 
 By default, Vendure derives the tax of an order from the rates of its TaxLines. An external system such as an ERP may calculate the tax with its own rounding, for example rounding a tax of 199.4875 to 199.50 rather than 199.49. If the tax in Vendure must match it exactly, implement `calculateOrderTaxLines()` on your TaxLineCalculationStrategy and return the external system's result for every part of the order:
@@ -262,7 +313,6 @@ With the default `OrderPricingStrategy`, an order line of a placed order keeps t
 
 - for a line that an order modification adds or changes, including one whose quantity it lowers;
 - for a line whose quantity, discounted value or charges changed since it was stored, for example by a promotion;
-- for a quoted line that was cancelled in more than one step, whose remaining value can round a cent away from its quote;
 - for every shipping line and surcharge, on every price calculation;
 - for every line when the tax zone or tax country of the order changes, for example after a change of shipping address;
 - for every line when `modifyOrder` sets the `recalculateTax` option. Use `dryRun` first to see the result.
@@ -275,7 +325,7 @@ Promotions and their conditions judge the order on the tax that the rates give, 
 
 `calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout and order modifications. If it throws, the operation fails, so while the external system is down an administrator can't modify an order either. Cancellations don't call it.
 
-A strategy can fall back to the rates instead: return each part's tax from its rate, for example `Math.round(line.proratedLinePrice * taxRate / 100)` for a net-priced line. On a placed order, the unchanged lines keep the tax that was paid whatever the strategy returns, so the fallback only affects the parts that take a new answer, listed above. To keep customers from paying an estimated tax, remember in your strategy that it fell back, and refuse the transition to `ArrangingPayment` in a custom [OrderProcess](/reference/typescript-api/orders/order-process/) until the external system answers again.
+To keep the cart working instead, add [`EstimateOnErrorLayer`](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down) to the `OrderPricingStrategy`. When the strategy throws an error that the layer accepts, it prices the order with Vendure's own steps, taking the tax from the rates, and marks the prices as an `estimate`. The default [OrderProcess](/reference/typescript-api/orders/order-process/#defaultorderprocessoptions) refuses the transition to `ArrangingPayment` while the prices are an estimate, so customers never pay an estimated tax. A placed order is never estimated: the modification fails, and the paid tax stays.
 
 ## Calculating tax on shipping
 

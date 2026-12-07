@@ -15,9 +15,10 @@ generated: true
   typeLinks={{
     Order: '/reference/graphql-api/shop/object-types#order',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union ActiveOrderResult = Order | NoActiveOrderError`}
+{`union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="addpaymenttoorderresult"></a>
@@ -35,10 +36,9 @@ generated: true
     PaymentDeclinedError: '/reference/graphql-api/shop/object-types#paymentdeclinederror',
     OrderStateTransitionError: '/reference/graphql-api/shop/object-types#orderstatetransitionerror',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
-    CouponRemovedDuringCheckoutError: '/reference/graphql-api/shop/object-types#couponremovedduringcheckouterror',
   }}
 >
-{`union AddPaymentToOrderResult = Order | OrderPaymentStateError | IneligiblePaymentMethodError | PaymentFailedError | PaymentDeclinedError | OrderStateTransitionError | NoActiveOrderError | CouponRemovedDuringCheckoutError`}
+{`union AddPaymentToOrderResult = Order | OrderPaymentStateError | IneligiblePaymentMethodError | PaymentFailedError | PaymentDeclinedError | OrderStateTransitionError | NoActiveOrderError`}
 </GraphQLDoc>
 
 <a name="address"></a>
@@ -130,9 +130,10 @@ type AlreadyLoggedInError {
     CouponCodeExpiredError: '/reference/graphql-api/shop/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/shop/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/shop/object-types#couponcodelimiterror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError`}
+{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="asset"></a>
@@ -405,7 +406,7 @@ type BuyerPrice {
   }}
 >
 {`"""
-A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+A positive amount on an OrderLine that is not part of its price, such as a
 deposit or an eco fee. It counts towards the prorated price of the line.
 """
 type Charge {
@@ -765,40 +766,6 @@ type CouponCodeLimitError {
 }`}
 </GraphQLDoc>
 
-<a name="couponremovedduringcheckouterror"></a>
-
-## CouponRemovedDuringCheckoutError
-
-<GraphQLDoc
-  type="type"
-  typeName="CouponRemovedDuringCheckoutError"
-  typeLinks={{
-    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Money: '/reference/graphql-api/shop/object-types#money',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-  }}
->
-{`"""
-Returned by \`addPaymentToOrder\` when one or more coupon codes were removed
-from the Order during payment-time revalidation and the removal would have
-increased the amount the customer is charged. Refusing the payment in this
-case prevents silently charging the customer more than they agreed to. The
-most common trigger is a usage-limited coupon's slot being claimed by a
-concurrent checkout, but the same protection applies when a coupon is
-stripped because the order no longer meets the promotion's eligibility
-conditions or because the promotion was disabled mid-checkout.
-"""
-type CouponRemovedDuringCheckoutError {
-  errorCode: ErrorCode!
-  message: String!
-  removedCouponCodes: [String!]!
-  previousTotalWithTax: Money!
-  newTotalWithTax: Money!
-  currencyCode: CurrencyCode!
-}`}
-</GraphQLDoc>
-
 <a name="currentuser"></a>
 
 ## CurrentUser
@@ -810,12 +777,16 @@ type CouponRemovedDuringCheckoutError {
     ID: '/reference/graphql-api/shop/object-types#id',
     String: '/reference/graphql-api/shop/object-types#string',
     CurrentUserChannel: '/reference/graphql-api/shop/object-types#currentuserchannel',
+    CurrentUserScopes: '/reference/graphql-api/shop/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
+  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
   channels: [CurrentUserChannel!]!
+  """The permissions the user holds globally, per Store and per Seller."""
+  scopes: CurrentUserScopes!
 }`}
 </GraphQLDoc>
 
@@ -836,6 +807,66 @@ type CouponRemovedDuringCheckoutError {
   id: ID!
   token: String!
   code: String!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserscopes"></a>
+
+## CurrentUserScopes
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserScopes"
+  typeLinks={{
+    Permission: '/reference/graphql-api/shop/enums#permission',
+    CurrentUserStorePermissions: '/reference/graphql-api/shop/object-types#currentuserstorepermissions',
+    CurrentUserSellerPermissions: '/reference/graphql-api/shop/object-types#currentusersellerpermissions',
+  }}
+>
+{`"""The permissions of a user, grouped by the scope of the role assignments which grant them."""
+type CurrentUserScopes {
+  """The permissions the user holds globally: in every Store and for every Seller, including those created later."""
+  global: [Permission!]!
+  """The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed."""
+  stores: [CurrentUserStorePermissions!]!
+  """The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed."""
+  sellers: [CurrentUserSellerPermissions!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentusersellerpermissions"></a>
+
+## CurrentUserSellerPermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserSellerPermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    Permission: '/reference/graphql-api/shop/enums#permission',
+  }}
+>
+{`type CurrentUserSellerPermissions {
+  sellerId: ID!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserstorepermissions"></a>
+
+## CurrentUserStorePermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserStorePermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    Permission: '/reference/graphql-api/shop/enums#permission',
+  }}
+>
+{`type CurrentUserStorePermissions {
+  storeId: ID!
   permissions: [Permission!]!
 }`}
 </GraphQLDoc>
@@ -1895,6 +1926,44 @@ type NotVerifiedError {
 }`}
 </GraphQLDoc>
 
+<a name="offer"></a>
+
+## Offer
+
+<GraphQLDoc
+  type="type"
+  typeName="Offer"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    Seller: '/reference/graphql-api/shop/object-types#seller',
+    Money: '/reference/graphql-api/shop/object-types#money',
+    String: '/reference/graphql-api/shop/object-types#string',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
+    BuyerPrice: '/reference/graphql-api/shop/object-types#buyerprice',
+  }}
+>
+{`"""
+An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+an approved Listing. Since 4.0.0
+"""
+type Offer {
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: ID
+  seller: Seller
+  """The Listing of the offer. Null for a shop offer which the Store lists without a Listing row"""
+  listingId: ID
+  """The catalog price without tax. Null when the offer has no price in the active Market"""
+  price: Money
+  """The catalog price with tax. Null when the offer has no price in the active Market"""
+  priceWithTax: Money
+  """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
+  stockLevel: String!
+  purchasable: PurchasableStatus!
+  """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
+  buyerPrice: BuyerPrice
+}`}
+</GraphQLDoc>
+
 <a name="order"></a>
 
 ## Order
@@ -1986,7 +2055,7 @@ type NotVerifiedError {
   total: Money!
   """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: Money!
-  """The charges on the OrderLines and ShippingLines, such as deposits or eco fees"""
+  """The charges on the OrderLines, such as deposits or eco fees"""
   charges: [Charge!]!
   """
   \`ESTIMATE\` while the prices may still change, for example while an external price service is
@@ -2093,6 +2162,9 @@ type OrderLimitError {
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     Order: '/reference/graphql-api/shop/object-types#order',
     FulfillmentLine: '/reference/graphql-api/shop/object-types#fulfillmentline',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2133,6 +2205,17 @@ type OrderLimitError {
   quantity: Int!
   """The quantity at the time the Order was placed"""
   orderPlacedQuantity: Int!
+  """
+  When the stock reservation of the line expires, or null when the line holds no active
+  reservation. Each change to the cart restarts the hold. Since 4.0.0
+  """
+  stockReservationExpiresAt: DateTime
+  """
+  The units of the line which an active stock reservation holds. It can be less than the quantity:
+  the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+  reservation. Since 4.0.0
+  """
+  stockReservedQuantity: Int
   taxRate: Float!
   """The total price of the line excluding tax and discounts."""
   linePrice: Money!
@@ -2157,7 +2240,80 @@ type OrderLimitError {
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
+  """
+  Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+  not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+  in the Order until it is removed, and blocks the checkout with an \`OrderLinesNotPurchasableError\`.
+  Since 4.0.0
+  """
+  notPurchasableReason: NotPurchasableReason
+  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
+  """
+  Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+  the customer added.
+  """
+  pricingKey: String
+  """Whether the customer may remove the line. Always true for a line that the customer added."""
+  customerCanRemove: Boolean!
+  """
+  Whether the customer may change the quantity of the line. Always true for a line that the
+  customer added.
+  """
+  customerCanChangeQuantity: Boolean!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="orderlinechangenotallowederror"></a>
+
+## OrderLineChangeNotAllowedError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLineChangeNotAllowedError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+    ID: '/reference/graphql-api/shop/object-types#id',
+  }}
+>
+{`"""
+Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+doesn't allow it. See \`OrderLine.customerCanRemove\` and \`OrderLine.customerCanChangeQuantity\`.
+\`removeAllOrderLines\` doesn't return it: it keeps the lines that the customer may not remove.
+"""
+type OrderLineChangeNotAllowedError {
+  errorCode: ErrorCode!
+  message: String!
+  orderLineId: ID!
+}`}
+</GraphQLDoc>
+
+<a name="orderlinesnotpurchasableerror"></a>
+
+## OrderLinesNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLinesNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+    UnpurchasableOrderLine: '/reference/graphql-api/shop/object-types#unpurchasableorderline',
+  }}
+>
+{`"""
+Returned when some lines of an Order can't be bought. \`setOrderMarket\` returns it for the lines that
+can't be bought in the new Market, for example because they have no price in its currency, and
+changes nothing; pass \`removeUnpurchasable: true\` to remove these lines and move the Order. The
+transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+(see \`OrderLine.notPurchasableReason\`); remove them to check out. Since 4.0.0
+"""
+type OrderLinesNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  lines: [UnpurchasableOrderLine!]!
 }`}
 </GraphQLDoc>
 
@@ -2765,6 +2921,7 @@ type PriceRange {
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
+    Offer: '/reference/graphql-api/shop/object-types#offer',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
@@ -2787,16 +2944,35 @@ type PriceRange {
   """
   The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
   currencyCode: CurrencyCode!
   """
   The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
-  price. Since 4.0.0 it is nullable.
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
-  """Whether the ProductVariant can be bought in the active Channel and, if not, why. Since 4.0.0"""
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Since 4.0.0
+  """
   purchasable: PurchasableStatus!
+  """
+  The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+  sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+  """
+  offers: [Offer!]!
+  """
+  The offer which the configured OfferSelectionStrategy selects among \`offers\` (the "buy box"): by
+  default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+  tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+  no offer. Since 4.0.0
+  """
+  defaultOffer: Offer
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: String!
   taxRateApplied: TaxRate!
   taxCategory: TaxCategory!
@@ -3204,6 +3380,21 @@ type PurchasableStatus {
 }`}
 </GraphQLDoc>
 
+<a name="removecouponcoderesult"></a>
+
+## RemoveCouponCodeResult
+
+<GraphQLDoc
+  type="union"
+  typeName="RemoveCouponCodeResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/shop/object-types#order',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
+  }}
+>
+{`union RemoveCouponCodeResult = Order | OrderModificationError`}
+</GraphQLDoc>
+
 <a name="removeorderitemsresult"></a>
 
 ## RemoveOrderItemsResult
@@ -3215,9 +3406,10 @@ type PurchasableStatus {
     Order: '/reference/graphql-api/shop/object-types#order',
     OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
     OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/shop/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError`}
+{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="requestpasswordresetresult"></a>
@@ -3490,9 +3682,28 @@ type SellerTranslation {
     EmailAddressConflictError: '/reference/graphql-api/shop/object-types#emailaddressconflicterror',
     NoActiveOrderError: '/reference/graphql-api/shop/object-types#noactiveordererror',
     GuestCheckoutError: '/reference/graphql-api/shop/object-types#guestcheckouterror',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
   }}
 >
-{`union SetCustomerForOrderResult = Order | AlreadyLoggedInError | EmailAddressConflictError | NoActiveOrderError | GuestCheckoutError`}
+{`union SetCustomerForOrderResult = Order | AlreadyLoggedInError | EmailAddressConflictError | NoActiveOrderError | GuestCheckoutError | OrderModificationError`}
+</GraphQLDoc>
+
+<a name="setordermarketresult"></a>
+
+## SetOrderMarketResult
+
+<GraphQLDoc
+  type="union"
+  typeName="SetOrderMarketResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/shop/object-types#order',
+    OrderModificationError: '/reference/graphql-api/shop/object-types#ordermodificationerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/shop/object-types#orderlinesnotpurchasableerror',
+    ShippingCountryNotInMarketError: '/reference/graphql-api/shop/object-types#shippingcountrynotinmarketerror',
+    OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
+  }}
+>
+{`union SetOrderMarketResult = Order | OrderModificationError | OrderLinesNotPurchasableError | ShippingCountryNotInMarketError | OrderInterceptorError`}
 </GraphQLDoc>
 
 <a name="setordershippingmethodresult"></a>
@@ -3512,6 +3723,30 @@ type SellerTranslation {
 {`union SetOrderShippingMethodResult = Order | OrderModificationError | IneligibleShippingMethodError | NoActiveOrderError`}
 </GraphQLDoc>
 
+<a name="shippingcountrynotinmarketerror"></a>
+
+## ShippingCountryNotInMarketError
+
+<GraphQLDoc
+  type="type"
+  typeName="ShippingCountryNotInMarketError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because its shipping address is in a country
+which that Market does not ship to. Nothing is changed. Since 4.0.0
+"""
+type ShippingCountryNotInMarketError {
+  errorCode: ErrorCode!
+  message: String!
+  countryCode: String!
+  marketCode: String!
+}`}
+</GraphQLDoc>
+
 <a name="shippingline"></a>
 
 ## ShippingLine
@@ -3524,7 +3759,6 @@ type SellerTranslation {
     ShippingMethod: '/reference/graphql-api/shop/object-types#shippingmethod',
     Money: '/reference/graphql-api/shop/object-types#money',
     Discount: '/reference/graphql-api/shop/object-types#discount',
-    Charge: '/reference/graphql-api/shop/object-types#charge',
     String: '/reference/graphql-api/shop/object-types#string',
     TaxLine: '/reference/graphql-api/shop/object-types#taxline',
     JSON: '/reference/graphql-api/shop/object-types#json',
@@ -3542,7 +3776,6 @@ type SellerTranslation {
   discountedPrice: Money!
   discountedPriceWithTax: Money!
   discounts: [Discount!]!
-  charges: [Charge!]!
   """The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."""
   shippingOptionCode: String
   """The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"""
@@ -4126,9 +4359,33 @@ type Success {
   typeLinks={{
     Order: '/reference/graphql-api/shop/object-types#order',
     OrderStateTransitionError: '/reference/graphql-api/shop/object-types#orderstatetransitionerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/shop/object-types#orderlinesnotpurchasableerror',
   }}
 >
-{`union TransitionOrderToStateResult = Order | OrderStateTransitionError`}
+{`union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError`}
+</GraphQLDoc>
+
+<a name="unpurchasableorderline"></a>
+
+## UnpurchasableOrderLine
+
+<GraphQLDoc
+  type="type"
+  typeName="UnpurchasableOrderLine"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
+  }}
+>
+{`"""
+A line of an Order which can't be bought, with the reason. See \`OrderLinesNotPurchasableError\`.
+Since 4.0.0
+"""
+type UnpurchasableOrderLine {
+  orderLineId: ID!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
+}`}
 </GraphQLDoc>
 
 <a name="updatecustomeremailaddressresult"></a>
@@ -4201,10 +4458,11 @@ type UpdateMultipleOrderItemsResult {
     InsufficientStockError: '/reference/graphql-api/shop/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
     VariantNotPurchasableError: '/reference/graphql-api/shop/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/shop/object-types#orderlinechangenotallowederror',
   }}
 >
 {`"""Union type of all possible errors that can occur when adding or removing items from an Order."""
-union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
+union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="updateorderitemsresult"></a>
@@ -4222,9 +4480,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
     InsufficientStockError: '/reference/graphql-api/shop/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/shop/object-types#orderinterceptorerror',
     VariantNotPurchasableError: '/reference/graphql-api/shop/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/shop/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
+{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="upload"></a>

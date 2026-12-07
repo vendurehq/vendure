@@ -11,8 +11,12 @@ import {
     SurchargeType,
 } from '../../common/order-pricing/order-price-snapshot-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 
 /**
  * @description
@@ -25,10 +29,18 @@ import { Promotion } from '../../entity/promotion/promotion.entity';
  * - `recalculation`: the read-time pass on an active Order, when the configured
  *   {@link OrderRecalculationStrategy} reports it as stale. The shipping method and rate stay as
  *   they were chosen.
- * - `checkout`: reserved for the move to the `ArrangingPayment` state. Vendure doesn't send it
- *   yet: that move is priced as `cart`.
+ * - `checkout`: the move to the `ArrangingPayment` state, priced once. The chosen shipping options
+ *   are priced again, without switching methods. The customer pays exactly this result: nothing
+ *   prices the Order while it is in `ArrangingPayment`. A strategy should report a chosen
+ *   ShippingMethod that is no longer eligible, or a chosen option that is no longer offered, as a
+ *   problem with the `shippingLineId` of its ShippingLine, such as `SHIPPING_METHOD_INELIGIBLE` or
+ *   `SHIPPING_OPTION_UNAVAILABLE`. The default {@link OrderProcess} refuses the move on such a
+ *   problem. {@link DefaultOrderPricingStrategy} reports both; for any other strategy the default
+ *   OrderProcess also checks the eligibility of the chosen methods itself. A refused move keeps
+ *   the `checkout` result, and any coupons removed on the move stay removed, until the next run.
  * - `modification`: a change to a placed Order by `OrderModifier`.
- * - `split`: a seller Order in a multi-vendor split, priced in the seller's Channel. It keeps the
+ * - `split`: a seller Order in a multi-vendor split, priced in the Store and Market of the
+ *   Aggregate Order, which the seller Order belongs to. It keeps the
  *   list prices of the aggregate Order and the prices of its shipping lines. Every later run on a
  *   seller Order through `OrderService`, such as one that adds a Surcharge, is a `split` run too.
  *   A modification of a seller Order is a `modification` run.
@@ -106,8 +118,10 @@ export interface OrderPricingOptions {
  * What the customer asked for. `order` is a working copy: a detached `Order` with its lines,
  * shipping lines, surcharges, promotions and customer. Saving it, or any of its parts, throws.
  * Its surcharges are the ones an admin or plugin added (`source` `INTENT`): the strategy's own
- * parts from the last run aren't in it. Each line has its `appliedPriceList`, the {@link PriceList}
- * that its `listPrice` comes from, or `null`. Pricing a line again sets it from the
+ * parts from the last run aren't in it. Nor are the charges and non-promotion adjustments that the
+ * strategy added to its lines and shipping lines (`source` `PRICING`, see {@link PricedPartSource}):
+ * they hold the stored values without them. Each line has its `appliedPriceList`, the
+ * {@link PriceList} that its `listPrice` comes from, or `null`. Pricing a line again sets it from the
  * `metadata.appliedPriceList` of the new price; Vendure stores the value the line has at the end.
  */
 export interface OrderPricingInput {
@@ -157,6 +171,33 @@ export interface OrderPricingInput {
      * A stable hash of the intent, used as the request cache key.
      */
     fingerprint: string;
+    /**
+     * The Store of the Order. Missing only for an Order of a context without a Store.
+     *
+     * @since 4.0.0
+     */
+    store?: Store;
+    /**
+     * The Market of the Order, in which it is priced: its currency, `pricesIncludeTax` and tax
+     * settings. Missing only for an Order which has no Market yet and a context without one.
+     *
+     * @since 4.0.0
+     */
+    market?: Market;
+    /**
+     * The SalesChannel of the Order. Missing only for an Order of a context without one.
+     *
+     * @since 4.0.0
+     */
+    salesChannel?: SalesChannel;
+    /**
+     * The {@link Seller} of a seller Order, which holds the lines of that Seller split from its
+     * aggregate Order. It is priced in the Store and Market of the aggregate Order. Missing for any
+     * other Order.
+     *
+     * @since 4.0.0
+     */
+    seller?: Seller;
 }
 
 /**
@@ -203,6 +244,13 @@ export interface OrderLinePriceResult {
      * adjustments and distributed shares.
      */
     adjustments: PricedAdjustment[];
+    /**
+     * Positive amounts on the line that aren't part of its price, such as a deposit. A charge that
+     * the line didn't have when the run started, nor got from a quote, is the strategy's own:
+     * Vendure marks it `PRICING` and leaves it out of the next run's input, so the strategy
+     * returns it on every run. The same applies to a non-promotion adjustment, and to a
+     * non-promotion discount of a shipping line. See {@link PricedPartSource}.
+     */
     charges: PricedCharge[];
     /**
      * The tax of the line's prorated value, without the tax of a charge that has its own tax
@@ -212,7 +260,9 @@ export interface OrderLinePriceResult {
     taxLines: SnapshotTaxLine[];
     /**
      * For display only. Never read back into a calculation. The prorated unit prices include the
-     * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't.
+     * line's charges, as `proratedLinePrice` does; the unit and discounted unit prices don't. A
+     * strategy that adds a charge or an adjustment to a line must return the prorated unit prices
+     * without those parts: Vendure adds their per-unit value. Including them counts them twice.
      */
     unitPrice: number;
     unitPriceWithTax: number;
@@ -283,8 +333,9 @@ export const OrderPricingProblemCode = {
     /** The chosen shipping option of a shipping line is no longer offered. */
     SHIPPING_OPTION_UNAVAILABLE: 'SHIPPING_OPTION_UNAVAILABLE',
     /**
-     * A line that `afterPricing` added has fewer units than the strategy asked for, because of the
-     * saleable stock or the order limits. The prices stay final, and the message is shown in the
+     * A line that `afterPricing` added has fewer units than the strategy asked for, or, on a line
+     * with `customerCanChangeQuantity`, than the customer's quantity, because of the saleable stock
+     * or the order limits. The prices stay final, and the message is shown in the
      * Shop API.
      */
     LINE_QUANTITY_LIMITED: 'LINE_QUANTITY_LIMITED',
@@ -360,17 +411,42 @@ export interface OrderPricingLineToAdd {
     pricingKey: string;
     productVariantId: ID;
     /**
-     * When the order already has a line with this `pricingKey`, Vendure sets its quantity to this.
-     * A quantity of 0 removes the line. Vendure limits the quantity to the saleable stock of the
+     * When the order already has a line with this `pricingKey`, Vendure sets its quantity to this,
+     * unless the line has `customerCanChangeQuantity: true`: then this is only the quantity of a
+     * new line, and the line keeps its quantity after that. A quantity of 0 removes the line.
+     * Vendure limits the quantity to the saleable stock of the
      * ProductVariant and to the `orderLineItemsLimit` and `orderItemsLimit`. When it adds fewer
      * units than asked for, it logs a warning and stores a `LINE_QUANTITY_LIMITED` pricing problem.
      */
     quantity: number;
     /**
      * When the order already has a line with this `pricingKey`, Vendure updates its custom fields
-     * with these.
+     * with these. The customer may change the custom fields of the line in the Shop API, so return
+     * the fields that the strategy needs to keep on every run.
      */
     customFields?: { [key: string]: any };
+    /**
+     * Whether the customer may remove the line in the Shop API. A removal is recorded in
+     * `refusedPricingKeys`, so the line isn't added again. When `false`, a Shop API removal returns
+     * an `OrderLineChangeNotAllowedError`, and `removeAllOrderLines` keeps the line and returns the
+     * Order. The Admin API isn't limited by this.
+     *
+     * @default true
+     */
+    customerCanRemove?: boolean;
+    /**
+     * Whether the customer may change the quantity of the line in the Shop API. When `false`, a Shop
+     * API quantity change returns an `OrderLineChangeNotAllowedError`. The Admin API isn't limited
+     * by this.
+     *
+     * When `true`, the `quantity` is only used when Vendure adds the line. After that, the line
+     * keeps the quantity it has, limited by the stock and the order limits, and Vendure ignores the
+     * `quantity` returned for it. To set the quantity of the line again, return
+     * `customerCanChangeQuantity: false`, or remove the line.
+     *
+     * @default false
+     */
+    customerCanChangeQuantity?: boolean;
 }
 
 /**
@@ -490,7 +566,11 @@ export interface OrderPricingStrategy extends InjectableStrategy {
      * Return every line the order qualifies for, including the ones the customer removed. When the
      * customer removes one of these lines, Vendure records its key in `input.refusedPricingKeys`
      * and drops it from `addLines`, so a removed gift stays removed. The refusal lasts while the
-     * method keeps returning the key.
+     * method keeps returning the key. Each line says what the customer may do with it in the Shop
+     * API: by default the customer may remove it but not change its quantity. A line the customer
+     * may change keeps its quantity once it is added, so the returned `quantity` only sets the
+     * quantity of a new line. The customer's `addItemToOrder` never adds units to one of these
+     * lines.
      *
      * `order` has its `lines` with their `productVariant`, its `shippingLines` and its
      * `surcharges`, and its stored prices, including `pricingMeta`.

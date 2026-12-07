@@ -21,11 +21,14 @@ import {
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
+import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
 } from './migration-utils/v4_0_timestamptz';
+import { detectV4UpgradeLayout, withV4UpgradeLayoutNames } from './migration-utils/v4_0_upgrade_layout';
 
 /**
  * @description
@@ -352,15 +355,29 @@ export async function writeMigrationFiles(
     // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
     // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
     // See https://github.com/typeorm/typeorm/issues/4494
+    // A database that @vendure/v4-upgrade-plugin prepared has the order pricing columns under
+    // staging names: the diff keeps them, and the layout migration renames them.
+    const logPricingChanges = () =>
+        pricingUpgrade?.layout
+            ? withV4UpgradeLayoutNames(connection, () => logSchemaChanges(connection))
+            : logSchemaChanges(connection);
     const logChanges = () =>
         pricingUpgrade
-            ? withSnapshotColumnsNullable(connection, () => logSchemaChanges(connection))
+            ? withSnapshotColumnsNullable(connection, logPricingChanges)
             : logSchemaChanges(connection);
     // The date columns which are still `timestamp` are left out of the diff, which would drop and
     // re-add them. The timestamptz migration converts them, keeping their values.
+    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
+    // migrateCustomersToPools fills them and then sets NOT NULL.
+    let poolUpgrade = false;
     const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
         ? { result: await logChanges(), columns: [] }
-        : await withUnconvertedTimestampColumns(connection, logChanges);
+        : await withUnconvertedTimestampColumns(connection, () =>
+              withMissingPoolColumnsNullable(connection, columnsAdded => {
+                  poolUpgrade = columnsAdded > 0;
+                  return logChanges();
+              }),
+          );
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
@@ -395,16 +412,28 @@ export async function writeMigrationFiles(
     if (upSqls.length) {
         const pricingFiles: Array<{ file: string; content: string }> = [];
         if (pricingUpgrade) {
+            let next = timestamp + 1;
+            if (pricingUpgrade.layout) {
+                const layoutName = `${options.name}-upgrade-plugin-layout`;
+                pricingFiles.push({
+                    file: `${next}-${layoutName}.ts`,
+                    content: getV4UpgradeLayoutTemplate(layoutName, next),
+                });
+                next++;
+            }
             const backfillName = `${options.name}-order-pricing-backfill`;
             const constraintsName = `${options.name}-order-pricing-constraints`;
             pricingFiles.push(
                 {
-                    file: `${timestamp + 1}-${backfillName}.ts`,
-                    content: getOrderPricingBackfillTemplate(backfillName, timestamp + 1, pricingUpgrade),
+                    file: `${next}-${backfillName}.ts`,
+                    content: getOrderPricingBackfillTemplate(backfillName, next, pricingUpgrade),
                 },
                 {
-                    file: `${timestamp + 2}-${constraintsName}.ts`,
-                    content: getOrderPricingConstraintsTemplate(constraintsName, timestamp + 2),
+                    file: `${next + 1}-${constraintsName}.ts`,
+                    content: getOrderPricingConstraintsTemplate(constraintsName, next + 1, {
+                        dropUpgradeTables: !!pricingUpgrade.layout,
+                        restoreQuoteColumns: pricingUpgrade.quoteColumns,
+                    }),
                 },
             );
         }
@@ -418,10 +447,14 @@ export async function writeMigrationFiles(
                     upSqls,
                     downSqls.reverse(),
                     translationTablesToDeduplicate,
-                    pricingFiles.length
+                    (pricingFiles.length
                         ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
-                              `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
-                        : '',
+                          `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
+                        : '') +
+                        (poolUpgrade
+                            ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
+                              `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`
+                            : ''),
                 ),
             },
             ...pricingFiles,
@@ -464,6 +497,10 @@ interface OrderPricingUpgrade {
     v37: boolean;
     /** The lines the 3.8 rescale changed, for which the backfill needs `v38RescaleRan`. */
     rescaledLines: number;
+    /** The layout of `@vendure/v4-upgrade-plugin` that prepared the database, if any. */
+    layout?: 1;
+    /** The database has the quote columns of 3.9, which the constraints migration drops. */
+    quoteColumns: boolean;
 }
 
 async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPricingUpgrade | undefined> {
@@ -472,8 +509,14 @@ async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPric
         if (!(await hasV3OrderTable(queryRunner))) {
             return;
         }
+        const layout = await detectV4UpgradeLayout(queryRunner);
         const { ran, lines } = await findV38RescaledLines(queryRunner);
-        return { v37: !ran, rescaledLines: lines };
+        return {
+            v37: !ran,
+            rescaledLines: lines,
+            layout,
+            quoteColumns: await hasV39QuoteColumns(queryRunner),
+        };
     } finally {
         await queryRunner.release();
     }
@@ -594,7 +637,7 @@ async function provisionShadowDatabase(
         entities: [],
         migrations: [],
         logging: false,
-    } as DataSourceOptions);
+    });
 
     // Match the configured charset for mysql so the shadow schema is built identically to the
     // real target. The charset comes from config (validated as an identifier), the name is
@@ -660,9 +703,9 @@ function emptySqliteOptions(baseOptions: DataSourceOptions): DataSourceOptions {
             database: undefined,
             autoSave: false,
             autoSaveCallback: undefined,
-        } as unknown as DataSourceOptions;
+        };
     }
-    return { ...baseOptions, database: ':memory:' } as DataSourceOptions;
+    return { ...baseOptions, database: ':memory:' };
 }
 
 /**
@@ -935,22 +978,72 @@ export class ${camelCase(name, true)}${timestamp} implements MigrationInterface 
 }
 
 /**
- * The migration that sets the constraints of the order pricing snapshot columns after the backfill.
+ * The migration that takes over the staging columns of `@vendure/v4-upgrade-plugin`, between the
+ * schema migration and the backfill.
  *
  * @internal
  */
-export function getOrderPricingConstraintsTemplate(name: string, timestamp: number): string {
-    return `import { finishOrderPricingSnapshotColumns, revertOrderPricingSnapshotColumns } from "@vendure/core";
+export function getV4UpgradeLayoutTemplate(name: string, timestamp: number): string {
+    return `import { applyV4UpgradeLayout } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// This database was prepared with @vendure/v4-upgrade-plugin. Its staging columns get their v4
+// names here, and the orders it filled keep their prices. The backfill after this converts the
+// orders it didn't fill, and those that changed after it filled them.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        const result = await applyV4UpgradeLayout(queryRunner);
+        console.log(
+            \`Took over \${result.columns} staging columns and \${result.surcharges} staged surcharges. \` +
+                \`\${result.ordersToConvertAgain} filled orders are converted again.\`,
+        );
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        // The staged prices overwrite v3 values, so this can't be undone.
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that sets the constraints of the order pricing snapshot columns after the backfill.
+ * With `dropUpgradeTables`, it then drops the tables of `@vendure/v4-upgrade-plugin`. With
+ * `restoreQuoteColumns`, its `down()` adds back the 3.9 quote columns that the constraints drop.
+ *
+ * @internal
+ */
+export function getOrderPricingConstraintsTemplate(
+    name: string,
+    timestamp: number,
+    {
+        dropUpgradeTables = false,
+        restoreQuoteColumns = false,
+    }: { dropUpgradeTables?: boolean; restoreQuoteColumns?: boolean } = {},
+): string {
+    const imports = [
+        ...(dropUpgradeTables ? ['dropV4UpgradeTables'] : []),
+        'finishOrderPricingSnapshotColumns',
+        'revertOrderPricingSnapshotColumns',
+    ];
+    const drop = dropUpgradeTables
+        ? `
+        // The backfill has read the tables of @vendure/v4-upgrade-plugin; they aren't needed any more.
+        await dropV4UpgradeTables(queryRunner);`
+        : '';
+    return `import { ${imports.join(', ')} } from "@vendure/core";
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-        await finishOrderPricingSnapshotColumns(queryRunner);
+        await finishOrderPricingSnapshotColumns(queryRunner);${drop}
    }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
-        await revertOrderPricingSnapshotColumns(queryRunner);
+        await revertOrderPricingSnapshotColumns(queryRunner${restoreQuoteColumns ? ', { restoreQuoteColumns: true }' : ''});
    }
 
 }

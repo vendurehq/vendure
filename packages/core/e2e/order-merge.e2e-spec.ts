@@ -33,6 +33,7 @@ import {
     addItemToOrderDocument,
     getNextStatesDocument,
 } from './graphql/shop-definitions';
+import { inCurrencyMarket } from './utils/currency-market';
 import { sortById } from './utils/test-order-utils';
 
 /**
@@ -439,7 +440,7 @@ describe('Order merging', () => {
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
 
             await shopClient.asAnonymousUser();
-            const gbp = { currencyCode: CurrencyCode.GBP };
+            const gbp = inCurrencyMarket(CurrencyCode.GBP);
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_6', quantity: 1 }, gbp);
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 }, gbp);
 
@@ -461,32 +462,53 @@ describe('Order merging', () => {
         }
     });
 
-    // An out-of-stock variant is still listed, so its guest line doesn't fail the merge.
-    // addItemsToOrder gives an InsufficientStockError for it, not a VariantNotPurchasableError.
-    it('MergeOrdersStrategy leaves out a guest line that is out of stock', async () => {
+    // A guest line that the Customer can't buy is kept with its reason, rather than dropped
+    it('MergeOrdersStrategy keeps a guest line that fails the check at login, with its reason', async () => {
         DelegateMergeStrategy.activeStrategy = new MergeOrdersStrategy();
+        const lineReasonsDocument = graphql(`
+            query MergedLineReasons {
+                activeOrder {
+                    lines {
+                        quantity
+                        productVariant {
+                            id
+                        }
+                        notPurchasableReason
+                    }
+                }
+            }
+        `);
+        await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+        await shopClient.asAnonymousUser();
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_10', quantity: 2 });
+        // The variant sells out before the guest logs in
+        await adminClient.query(updateProductVariantsDocument, {
+            input: [{ id: 'T_10', trackInventory: GlobalFlag.TRUE, stockOnHand: 0 }],
+        });
         try {
-            await shopClient.asUserWithCredentials(customers[14].emailAddress, 'test');
-            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-
-            await shopClient.asAnonymousUser();
-            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_7', quantity: 1 });
-            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_4', quantity: 1 });
-            await adminClient.query(updateProductVariantsDocument, {
-                input: [{ id: 'T_7', stockOnHand: 0, trackInventory: GlobalFlag.TRUE }],
-            });
-
             const { login } = await shopClient.query(attemptLoginDocument, {
                 username: customers[14].emailAddress,
                 password: 'test',
             });
             loginResultGuard.assertSuccess(login);
 
-            const { activeOrder } = await shopClient.query(getActiveOrderWithCustomFieldsDocument);
-            expect(activeOrder?.lines.map(line => line.productVariant.id).sort()).toEqual(['T_1', 'T_4']);
+            const { activeOrder } = await shopClient.query(lineReasonsDocument);
+            expect(
+                activeOrder?.lines
+                    .map(line => ({
+                        id: line.productVariant.id,
+                        quantity: line.quantity,
+                        reason: line.notPurchasableReason,
+                    }))
+                    .sort(sortById),
+            ).toEqual([
+                { id: 'T_1', quantity: 1, reason: null },
+                { id: 'T_10', quantity: 2, reason: 'OUT_OF_STOCK' },
+            ]);
         } finally {
             await adminClient.query(updateProductVariantsDocument, {
-                input: [{ id: 'T_7', stockOnHand: 100, trackInventory: GlobalFlag.INHERIT }],
+                input: [{ id: 'T_10', trackInventory: GlobalFlag.INHERIT }],
             });
         }
     });

@@ -3,7 +3,10 @@ import { EntitySubscriberInterface, EventSubscriber, InsertEvent, RemoveEvent, U
 
 import { InternalServerError } from '../../../common/error/errors';
 import { priceReadState } from '../../../common/order-pricing/frozen-price-reads';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
+import { cachedPriceValues } from '../../../common/order-pricing/part-price-cache';
 import {
+    lineQuoteOf,
     orderLineDiscounts,
     orderLinePriceValues,
     shippingLineDiscounts,
@@ -11,6 +14,7 @@ import {
     surchargePriceValues,
 } from '../../../common/order-pricing/price-arithmetic';
 import { recordStoredLineValues } from '../../../common/order-pricing/stored-line-values';
+import { removeStrategyDiscounts, removeStrategyParts } from '../../../common/order-pricing/strategy-parts';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -48,17 +52,28 @@ export const ORDER_RELATIONS_SKIPPED = new Set([
     'channels',
     'sellerOrders',
     'aggregateOrder',
+    'collectAtStockLocation',
     'modifications',
     'payments',
     'fulfillments',
     'taxZone',
+    'store',
+    'market',
+    'salesChannel',
+    'seller',
 ]);
-export const ORDER_RELATIONS_KEPT_BY_REFERENCE = new Set(['taxZone']);
+export const ORDER_RELATIONS_KEPT_BY_REFERENCE = new Set([
+    'taxZone',
+    'store',
+    'market',
+    'salesChannel',
+    'seller',
+]);
 export const LINE_RELATIONS_KEPT_BY_REFERENCE = new Set([
     'productVariant',
     'taxCategory',
     'featuredAsset',
-    'sellerChannel',
+    'seller',
 ]);
 export const LINE_RELATIONS_DROPPED = new Set([
     'order',
@@ -91,8 +106,8 @@ function cloneValue<T>(value: T): T {
         return value;
     }
     const result: any = {};
-    for (const [k, v] of Object.entries(value)) {
-        result[k] = cloneValue(v);
+    for (const k of Object.keys(value)) {
+        result[k] = cloneValue((value as any)[k]);
     }
     return result as T;
 }
@@ -107,8 +122,8 @@ function cloneCustomFields<T>(value: T): T {
         return cloneValue(value);
     }
     const result = Object.create(Object.getPrototypeOf(value));
-    for (const [k, v] of Object.entries(value)) {
-        result[k] = cloneValue(v);
+    for (const k of Object.keys(value)) {
+        result[k] = cloneValue((value as any)[k]);
     }
     return result as T;
 }
@@ -176,6 +191,7 @@ export function createPricingWorkingCopy(order: Order): Order {
     copy.shippingLines = (order.shippingLines ?? []).map(shippingLine => {
         const slCopy = new ShippingLine();
         copyData(shippingLine, slCopy, key => SHIPPING_LINE_RELATIONS_SKIPPED.has(key));
+        removeStrategyDiscounts(slCopy);
         slCopy.shippingMethod = shippingLine.shippingMethod;
         shippingLineCopies.set(shippingLine, mark(slCopy));
         return slCopy;
@@ -195,7 +211,9 @@ export function createPricingWorkingCopy(order: Order): Order {
         if (line.shippingLine) {
             lineCopy.shippingLine = shippingLineCopies.get(line.shippingLine) ?? line.shippingLine;
         }
-        recordStoredLineValues(lineCopy, line);
+        Object.assign(lineCopy, lineQuoteOf(line));
+        // The strategy's own parts from the last run are its output (see strategy-parts.ts)
+        recordStoredLineValues(lineCopy, line, removeStrategyParts(lineCopy));
         return mark(lineCopy);
     });
     // The strategy's own parts from the last run aren't part of what the customer asked for: the
@@ -236,11 +254,11 @@ export function toListPriceBasis(
  * copy's `surchargeTotal`, `total` and `totalWithTax` follow from them. `subTotal` and `shipping`
  * are set by the steps.
  *
- * The values of a part are computed once per state of its inputs. The key holds every input the
- * price functions read, so a changed price, quantity, adjustment amount or tax line (also one
- * changed in place) computes them again. Without the cache every read of one field would compute
- * all of them, and the steps read every line after each change. While
- * `readWithFrozenPriceInputs()` runs, each part checks its key once. `discounts` copies whole
+ * The values of a part are computed once per state of its inputs, by `cachedPriceValues()`, which
+ * the order totals and the tax from the rates read as well. A changed price, quantity, adjustment
+ * amount or tax rate (also one changed in place) computes them again. Without the cache every read
+ * of one field would compute all of them, and the steps read every line after each change. While
+ * `readWithFrozenPriceInputs()` runs, each part checks its inputs once. `discounts` copies whole
  * adjustments, so it is computed on each read.
  */
 export function defineLivePrices(copy: Order) {
@@ -250,23 +268,8 @@ export function defineLivePrices(copy: Order) {
         compute: (part: T) => object,
         discounts?: (part: T) => unknown,
     ) => {
-        let cachedKey: string | undefined;
-        let cached: any;
-        let checkedInEpoch: number | undefined;
-        const prices = () => {
-            const epoch = readState.epoch;
-            if (epoch !== undefined && epoch === checkedInEpoch) {
-                return cached;
-            }
-            const key = pricingInputsKey(part);
-            if (key !== cachedKey) {
-                cached = compute(part);
-                cachedKey = key;
-            }
-            checkedInEpoch = epoch;
-            return cached;
-        };
-        for (const key of Object.keys(compute(part))) {
+        const prices = () => cachedPriceValues(part, compute, readState.epoch) as any;
+        for (const key of Object.keys(prices())) {
             Object.defineProperty(part, key, {
                 get: () => prices()[key],
                 enumerable: false,
@@ -306,24 +309,6 @@ export function defineLivePrices(copy: Order) {
     }
 }
 
-/**
- * Every input that `orderLinePriceValues`, `shippingLinePriceValues` and `surchargePriceValues`
- * read, as one string.
- */
-function pricingInputsKey(part: any): string {
-    let key =
-        `${String(part.listPrice)}|${String(part.listPriceIncludesTax)}|${String(part.quantity)}|` +
-        `${String(part.orderPlacedQuantity)}|${String(part.quotedLinePrice)}|${String(part.quotedQuantity)}`;
-    for (const a of part.adjustments ?? []) {
-        key += `|a${String(a.type)}:${String(a.amount)}`;
-    }
-    for (const t of part.taxLines ?? []) {
-        // An amount is a price input only together with its taxBase (see getTaxShare).
-        key += `|t${String(t.taxRate)}:${t.taxBase != null ? `${String(t.amount)}:${String(t.taxBase)}` : ''}`;
-    }
-    return key;
-}
-
 function reject(entity: unknown, operation: string) {
     if (isPricingWorkingCopy(entity)) {
         const name = (entity as any)?.constructor?.name ?? 'entity';
@@ -341,9 +326,19 @@ function reject(entity: unknown, operation: string) {
  *
  * TypeORM calls `beforeUpdate` only for an entity with changed columns, so saving a working copy
  * that is unchanged from the persisted rows writes nothing and doesn't throw.
+ *
+ * It also records the price and quantity of each OrderLine as it is loaded, which is the quote
+ * that the working copy prices the line from, see `lineQuoteOf()`. Not as it is saved: a save can
+ * write a new quantity before the line is priced for it.
  */
 @EventSubscriber()
 export class PricingWorkingCopySubscriber implements EntitySubscriberInterface {
+    afterLoad(entity: unknown) {
+        if (entity instanceof OrderLine && !isPricingWorkingCopy(entity)) {
+            recordLoadedLinePrice(entity);
+        }
+    }
+
     beforeInsert(event: InsertEvent<any>) {
         reject(event.entity, 'insert');
     }

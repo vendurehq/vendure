@@ -13,8 +13,8 @@ export interface TrackInventoryInputs {
     stockLevel?: GlobalFlag | null;
     /** `ProductVariant.trackInventory`. */
     variant: GlobalFlag;
-    /** `Channel.trackInventory` of the Channel the request (or Order) belongs to. */
-    channel: boolean;
+    /** `Store.trackInventory` of the Store the request (or Order) belongs to. */
+    store: boolean;
 }
 
 /**
@@ -23,10 +23,10 @@ export interface TrackInventoryInputs {
  *
  * 1. `StockLevel.trackInventory` (per ProductVariant per StockLocation), unless `INHERIT`
  * 2. `ProductVariant.trackInventory`, unless `INHERIT`
- * 3. `Channel.trackInventory`
+ * 3. `Store.trackInventory`
  *
  * `GlobalSettings.trackInventory` is no longer consulted from v4.0. Its value is copied to
- * every Channel by the v4 migration.
+ * every Channel, and so to its Store, by the v4 migration.
  *
  * @docsCategory products & stock
  * @since 4.0.0
@@ -44,5 +44,5 @@ export function resolveTrackInventory(inputs: TrackInventoryInputs): boolean {
     if (inputs.variant === GlobalFlag.FALSE) {
         return false;
     }
-    return inputs.channel;
+    return inputs.store;
 }

@@ -2,7 +2,7 @@
 title: "BuyerPriceForOrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="120" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="137" packageName="@vendure/core" since="4.0.0" />
 
 The options of `ProductVariantService.calculateBuyerPriceForOrder()`.
 
@@ -11,6 +11,7 @@ interface BuyerPriceForOrderOptions {
     quantity: number;
     orderLineCustomFields: { [key: string]: any };
     buyer?: Buyer;
+    sellerId?: ID | null;
 }
 ```
 
@@ -33,6 +34,12 @@ The custom fields of the OrderLine. The strategy receives a shallow copy as the 
 Who the price is for. Defaults to the Buyer of the Customer of the Order, see
 `BuyerIdentityService.forCustomer()`. An [OrderItemPriceCalculationStrategy](/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy) can pass its
 own Buyer, for example the Customer of a company for a shared cart.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The [Seller](/reference/typescript-api/entities/seller#seller) of the OrderLine's offer, whose own lists price it. `null` or omitted is the
+shop's own offer.
 
 
 </div>

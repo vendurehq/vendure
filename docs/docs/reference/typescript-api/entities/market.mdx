@@ -2,14 +2,17 @@
 title: "Market"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
 
 A Market is a region which a [Store](/reference/typescript-api/entities/store#store) sells into, with exactly one currency. It holds the
 languages, the tax settings and the default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s of that region.
 Selling into one region in two currencies takes two Markets.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)keeps one Market per Channel, with the Channel's primary key and its default currency. Nothing
-reads the Market yet.
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)
+keeps one Market per Channel with the Channel's default currency: the default Market of the
+Channel's Store (see `Store.defaultMarket`). Further Markets of a Store are created with the
+[MarketService](/reference/typescript-api/services/market-service#marketservice). Each request is in one Market of its Store, which the
+[MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks. Prices and taxes don't read the Market yet.
 
 ```ts title="Signature"
 class Market extends VendureEntity implements HasCustomFields {
@@ -30,6 +33,9 @@ class Market extends VendureEntity implements HasCustomFields {
     pricesIncludeTax: boolean;
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode: string | null;
+    @ManyToMany(type => Country)
+    @JoinTable()
+    countries: Country[];
     @Index()
     @ManyToOne(type => Zone)
     defaultTaxZone?: Zone | null;
@@ -40,6 +46,15 @@ class Market extends VendureEntity implements HasCustomFields {
     defaultShippingZone?: Zone | null;
     @EntityId({ nullable: true })
     defaultShippingZoneId?: ID | null;
+    @ManyToMany(type => StockLocation)
+    @JoinTable()
+    stockLocations: StockLocation[];
+    @ManyToMany(type => Product)
+    @JoinTable()
+    excludedProducts: Product[];
+    @ManyToMany(type => ProductVariant)
+    @JoinTable()
+    excludedVariants: ProductVariant[];
     @Column(type => CustomMarketFields)
     customFields: CustomMarketFields;
 }
@@ -93,6 +108,11 @@ The currency of the Market's orders and of every price list which applies in it.
 <MemberInfo kind="property" type={`string | null`}   />
 
 The code of the country whose tax rate the Market's tax-inclusive prices include.
+### countries
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/country#country'>Country</a>[]`}   />
+
+The countries the Market sells into. Empty means no restriction: every country.
 ### defaultTaxZone
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | null`}   />
@@ -113,6 +133,23 @@ The code of the country whose tax rate the Market's tax-inclusive prices include
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
+### stockLocations
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]`}  since="4.0.0"  />
+
+Narrows the stock locations which serve the Market. Empty means all of the Store's.
+### excludedProducts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}  since="4.0.0"  />
+
+The Products which are not sold in the Market, with all their variants. Not loaded with the
+Market: use `MarketService.getExclusions()`.
+### excludedVariants
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]`}  since="4.0.0"  />
+
+The ProductVariants which are not sold in the Market. Not loaded with the Market: use
+`MarketService.getExclusions()`.
 ### customFields
 
 <MemberInfo kind="property" type={`CustomMarketFields`}   />

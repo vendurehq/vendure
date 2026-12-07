@@ -1,8 +1,8 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-    ActiveOrderResult,
     ApplyCouponCodeResult,
     RemoveOrderItemsResult,
+    SetOrderMarketResult,
     SetOrderShippingMethodResult,
     UpdateOrderItemsResult,
 } from '@vendure/common/lib/generated-shop-types';
@@ -18,6 +18,7 @@ import {
     MutationSetCustomerForDraftOrderArgs,
     MutationSetDraftOrderBillingAddressArgs,
     MutationSetDraftOrderCustomFieldsArgs,
+    MutationSetDraftOrderMarketArgs,
     MutationSetDraftOrderShippingAddressArgs,
     MutationSetDraftOrderShippingMethodArgs,
     MutationUnsetDraftOrderBillingAddressArgs,
@@ -28,7 +29,8 @@ import {
 } from '@vendure/common/lib/generated-types';
 
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../../common/error/error-result';
-import { UserInputError } from '../../../common/error/errors';
+import { IllegalOperationError, UserInputError } from '../../../common/error/errors';
+import { OrderModificationError } from '../../../common/error/generated-graphql-shop-errors';
 import { TransactionalConnection } from '../../../connection/index';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -36,6 +38,7 @@ import { CustomerService } from '../../../service/services/customer.service';
 import { OrderService } from '../../../service/services/order.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
+import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
 
@@ -94,6 +97,8 @@ export class DraftOrderResolver {
             input.productVariantId,
             input.quantity,
             (input as any).customFields,
+            undefined,
+            { sellerId: input.sellerId },
         );
     }
 
@@ -164,7 +169,22 @@ export class DraftOrderResolver {
             );
         }
 
-        return this.orderService.addCustomerToOrder(ctx, args.orderId, customer);
+        return orderOrThrow(await this.orderService.addCustomerToOrder(ctx, args.orderId, customer));
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.CreateOrder)
+    async setDraftOrderMarket(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationSetDraftOrderMarketArgs,
+        @Relations({ entity: Order, omit: ['aggregateOrder', 'sellerOrders'] })
+        relations: RelationPaths<Order>,
+    ): Promise<ErrorResultUnion<SetOrderMarketResult, Order>> {
+        return this.orderService.setOrderMarket(ctx, args.orderId, args.marketId, {
+            removeUnpurchasable: args.removeUnpurchasable ?? false,
+            relations,
+        });
     }
 
     @Transaction()
@@ -174,7 +194,7 @@ export class DraftOrderResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationSetDraftOrderShippingAddressArgs,
     ): Promise<Order> {
-        return this.orderService.setShippingAddress(ctx, args.orderId, args.input);
+        return orderOrThrow(await this.orderService.setShippingAddress(ctx, args.orderId, args.input));
     }
 
     @Transaction()
@@ -183,8 +203,8 @@ export class DraftOrderResolver {
     async setDraftOrderBillingAddress(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationSetDraftOrderBillingAddressArgs,
-    ): Promise<ErrorResultUnion<ActiveOrderResult, Order>> {
-        return this.orderService.setBillingAddress(ctx, args.orderId, args.input);
+    ): Promise<Order> {
+        return orderOrThrow(await this.orderService.setBillingAddress(ctx, args.orderId, args.input));
     }
 
     @Transaction()
@@ -193,8 +213,8 @@ export class DraftOrderResolver {
     async unsetDraftOrderShippingAddress(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUnsetDraftOrderShippingAddressArgs,
-    ): Promise<ErrorResultUnion<ActiveOrderResult, Order>> {
-        return this.orderService.unsetShippingAddress(ctx, args.orderId);
+    ): Promise<Order> {
+        return orderOrThrow(await this.orderService.unsetShippingAddress(ctx, args.orderId));
     }
 
     @Transaction()
@@ -203,8 +223,8 @@ export class DraftOrderResolver {
     async unsetDraftOrderBillingAddress(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUnsetDraftOrderBillingAddressArgs,
-    ): Promise<ErrorResultUnion<ActiveOrderResult, Order>> {
-        return this.orderService.unsetBillingAddress(ctx, args.orderId);
+    ): Promise<Order> {
+        return orderOrThrow(await this.orderService.unsetBillingAddress(ctx, args.orderId));
     }
 
     @Transaction()
@@ -224,7 +244,7 @@ export class DraftOrderResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationRemoveCouponCodeFromDraftOrderArgs,
     ): Promise<Order> {
-        return this.orderService.removeCouponCode(ctx, args.orderId, args.couponCode);
+        return orderOrThrow(await this.orderService.removeCouponCode(ctx, args.orderId, args.couponCode));
     }
 
     @Query()
@@ -247,4 +267,15 @@ export class DraftOrderResolver {
             { shippingMethodId: args.shippingMethodId, shippingOptionCode: args.shippingOptionCode },
         ]);
     }
+}
+
+/**
+ * The draft Order mutations return an Order. A draft Order which was moved to `ArrangingPayment`
+ * can't be changed until it is moved back.
+ */
+function orderOrThrow(result: Order | OrderModificationError): Order {
+    if (isGraphQlErrorResult(result)) {
+        throw new IllegalOperationError('error.order-price-is-frozen');
+    }
+    return result;
 }

@@ -1,0 +1,48 @@
+---
+title: "MigrateCustomerStoreLinks"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_store_links.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the Channel memberships of Customers.
+
+In v4 a Customer is linked to the Stores of its pool which it deals with (see
+[CustomerStore](/reference/typescript-api/entities/customer-store#customerstore)), in place of the v3 `customer_channels_channel` memberships. This helper
+copies each membership of a Channel to a link to the Channel's Store, which has the Channel's id,
+with the values of the Store-scoped custom fields. The memberships of the default Channel are not
+copied, unless `defaultChannelIsStorefront` is set (see
+[CustomerStoreLinksMigrationOptions](/reference/typescript-api/migration/customer-store-links-migration-options#customerstorelinksmigrationoptions)). A membership of a Channel whose Store is in another
+pool than the Customer is not copied either.
+
+Call it after `migrateChannelsToStores()` and `migrateCustomersToPools()`. It leaves the v3 table
+in place for v3 servers, and can be run again: it copies only the links which are missing. Once
+the last v3 server has stopped, drop the table with [removeLegacyCustomerChannelTable](/reference/typescript-api/migration/remove-legacy-customer-channel-table#removelegacycustomerchanneltable).
+
+*Example*
+
+```ts
+import { migrateChannelsToStores, migrateCustomersToPools, migrateCustomerStoreLinks } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+        await migrateCustomersToPools(queryRunner);
+        await migrateCustomerStoreLinks(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateCustomerStoreLinks(queryRunner: QueryRunner, options: CustomerStoreLinksMigrationOptions = {}): Promise<CustomerStoreLinksMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/customer-store-links-migration-options#customerstorelinksmigrationoptions'>CustomerStoreLinksMigrationOptions</a>`} />
+

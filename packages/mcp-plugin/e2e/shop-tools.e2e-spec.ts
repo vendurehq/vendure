@@ -3,6 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ActiveOrderService,
+    CachedSession,
     ChannelService,
     ConfigService,
     Customer,
@@ -112,6 +113,8 @@ const PENDING_PAYMENT_CUSTOMER_EMAIL = 'mcp-pending-payment@e2e.example.com';
 const PENDING_PAYMENT_CUSTOMER_PASSWORD = 'test';
 const NO_SHIPPING_CUSTOMER_EMAIL = 'mcp-no-shipping@e2e.example.com';
 const NO_SHIPPING_CUSTOMER_PASSWORD = 'test';
+const COUPON_RACE_CUSTOMER_EMAIL = 'mcp-coupon-race@e2e.example.com';
+const COUPON_RACE_CUSTOMER_PASSWORD = 'test';
 // The buyer of the guest checkout below. No customer with this address exists until that test
 // names it, which is what makes the order a guest order.
 const GUEST_CHECKOUT_EMAIL = 'mcp-guest-checkout@e2e.example.com';
@@ -679,23 +682,38 @@ describe('MCP built-in shop tools', () => {
     }
 
     /**
+     * A Shop API context of the session, in the default Channel's Market of `currencyCode`, or in
+     * its default Market.
+     */
+    async function shopContext(session: CachedSession | undefined, currencyCode?: CurrencyCode) {
+        const channel = await server.app.get(ChannelService).getDefaultChannel();
+        const requestContextService = server.app.get(RequestContextService);
+        const defaultScope = await requestContextService.create({ apiType: 'shop', channelOrToken: channel });
+        const { store, market, salesChannel } = currencyCode
+            ? await requestContextService.forCurrency(defaultScope, currencyCode)
+            : defaultScope;
+        return new RequestContext({
+            apiType: 'shop',
+            channel,
+            store,
+            market,
+            salesChannel,
+            session,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: true,
+        });
+    }
+
+    /**
      * Builds the cart a storefront request would build for a shopper browsing in `currencyCode`:
-     * the request carries that currency, so the order is stored in it. It holds one of the fixture
-     * variant.
+     * the request names the Market of that currency, so the order is stored in it. It holds one of
+     * the fixture variant.
      */
     async function storefrontCartIn(
         currencyCode: CurrencyCode,
     ): Promise<{ sessionToken: string; orderId: ID }> {
         const session = await server.app.get(SessionService).createAnonymousSession();
-        const channel = await server.app.get(ChannelService).getDefaultChannel();
-        const storefrontCtx = new RequestContext({
-            apiType: 'shop',
-            channel,
-            session,
-            currencyCode,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const storefrontCtx = await shopContext(session, currencyCode);
         const created = await server.app
             .get(ActiveOrderService)
             .getActiveOrder(storefrontCtx, undefined, true);
@@ -907,13 +925,7 @@ describe('MCP built-in shop tools', () => {
         const second = await allowSecondCurrency();
         const { sessionToken, orderId } = await storefrontCartIn(second);
         const session = await server.app.get(SessionService).getSessionFromToken(sessionToken);
-        const ctx = new RequestContext({
-            apiType: 'shop',
-            channel: await server.app.get(ChannelService).getDefaultChannel(),
-            session,
-            isAuthorized: false,
-            authorizedAsOwnerOnly: true,
-        });
+        const ctx = await shopContext(session);
         expect(ctx.currencyCode).toBe(defaultCurrencyCode);
 
         const cart = await findOrCreateActiveOrder(ctx, new Injector(server.app.get(ModuleRef)));
@@ -1291,9 +1303,7 @@ describe('MCP built-in shop tools', () => {
     // The suite's only test of the answer to an unknown channel token: a looser duplicate in
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
     it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
-        // With a single Channel every token resolves to the default Channel, so this needs a
-        // second one. Created here rather than shared: the second channel is deleted by an
-        // earlier test.
+        // Created here rather than shared: the second channel is deleted by an earlier test.
         const created = await adminClient.query(
             gql`
                 mutation CreateInvalidTokenChannel($input: CreateChannelInput!) {
@@ -1325,7 +1335,8 @@ describe('MCP built-in shop tools', () => {
             expect(response.status).toBe(400);
             expect(response.body).toMatchObject({
                 statusCode: 400,
-                message: expect.stringContaining(CHANNEL_TOKEN_HEADER),
+                // The message names the SalesChannel token header, which the deprecated one aliases
+                message: expect.stringContaining('vendure-sales-channel-token'),
                 path: '/mcp/shop',
             });
             // An unusable channel token is a bad request, not a failed authentication, so the caller
@@ -2009,6 +2020,7 @@ describe('MCP built-in shop tools', () => {
                 PENDING_PAYMENT_CUSTOMER_PASSWORD,
             );
             await createCustomer(NO_SHIPPING_CUSTOMER_EMAIL, 'NoShipping', NO_SHIPPING_CUSTOMER_PASSWORD);
+            await createCustomer(COUPON_RACE_CUSTOMER_EMAIL, 'CouponRace', COUPON_RACE_CUSTOMER_PASSWORD);
         }, TEST_SETUP_TIMEOUT_MS);
 
         it('walks a cart through checkout and places the order', async () => {
@@ -2311,6 +2323,147 @@ describe('MCP built-in shop tools', () => {
             expect(failure.transitionError).toBe(
                 'Cannot transition Order to the "ArrangingPayment" state without a ShippingMethod',
             );
+        });
+
+        // OSS-1828: the coupons are checked when the Order moves to ArrangingPayment, and the
+        // customer pays the price of that move. place_order takes the payment in the same call, so it
+        // must not charge a total the shopper never saw.
+        it('place_order charges nothing when the move removes a coupon claimed by another order', async () => {
+            const RACE_COUPON = 'MCP-E2E-LIMIT-1';
+            const promotion = await adminClient.query(
+                gql`
+                    mutation CreateLimitedCouponPromotion($input: CreatePromotionInput!) {
+                        createPromotion(input: $input) {
+                            ... on Promotion {
+                                couponCode
+                            }
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        enabled: true,
+                        couponCode: RACE_COUPON,
+                        usageLimit: 1,
+                        conditions: [],
+                        actions: [
+                            {
+                                code: 'order_percentage_discount',
+                                arguments: [{ name: 'discount', value: '50' }],
+                            },
+                        ],
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'MCP e2e limited coupon',
+                                description: '',
+                            },
+                        ],
+                    },
+                },
+            );
+            expect(promotion.createPromotion.couponCode).toBe(RACE_COUPON);
+
+            const accessToken = await shopAccessTokenFor(
+                COUPON_RACE_CUSTOMER_EMAIL,
+                COUPON_RACE_CUSTOMER_PASSWORD,
+            );
+            const call = (name: string, args: Record<string, unknown>, id: number) =>
+                postMcpConfirmed(baseUrl(), 'shop', callTool(name, args, id), { token: accessToken });
+            expect(
+                (await call('add_to_cart', { variantId, quantity: 1 }, 1)).body.result.isError,
+            ).toBeUndefined();
+            const applied = await call('apply_coupon_code', { code: RACE_COUPON }, 2);
+            expect(applied.body.result.isError).toBeUndefined();
+            expect(
+                (await call('set_checkout_details', { shippingAddress: UK_ADDRESS }, 3)).body.result.isError,
+            ).toBeUndefined();
+            const quotes = await call('get_eligible_shipping_methods', {}, 4);
+            const methodId = quotes.body.result.structuredContent.methods[0]?.id;
+            expect((await call('set_shipping_method', { methodId }, 5)).body.result.isError).toBeUndefined();
+            const confirmed = (await call('get_cart', {}, 6)).body.result.structuredContent.order;
+            expect(confirmed.couponCodes).toEqual([RACE_COUPON]);
+
+            // Another shopper reaches ArrangingPayment with the coupon first, and so claims it
+            const rival = new SimpleGraphQLClient(
+                config,
+                `http://localhost:${config.apiOptions.port}/${config.apiOptions.shopApiPath as string}`,
+            );
+            await rival.asAnonymousUser();
+            await rival.query(
+                gql`
+                    mutation RivalAdd($id: ID!) {
+                        addItemToOrder(productVariantId: $id, quantity: 1) {
+                            __typename
+                        }
+                    }
+                `,
+                { id: variantId },
+            );
+            await rival.query(
+                gql`
+                    mutation RivalCheckout($code: String!, $address: CreateAddressInput!) {
+                        applyCouponCode(couponCode: $code) {
+                            __typename
+                        }
+                        setOrderShippingAddress(input: $address) {
+                            __typename
+                        }
+                        setCustomerForOrder(
+                            input: {
+                                emailAddress: "mcp-rival@e2e.example.com"
+                                firstName: "R"
+                                lastName: "R"
+                            }
+                        ) {
+                            __typename
+                        }
+                    }
+                `,
+                { code: RACE_COUPON, address: UK_ADDRESS },
+            );
+            const { eligibleShippingMethods } = await rival.query(gql`
+                query RivalShipping {
+                    eligibleShippingMethods {
+                        id
+                    }
+                }
+            `);
+            await rival.query(
+                gql`
+                    mutation RivalShippingMethod($id: [ID!]!) {
+                        setOrderShippingMethod(shippingMethodId: $id) {
+                            __typename
+                        }
+                    }
+                `,
+                { id: [eligibleShippingMethods[0].id] },
+            );
+            const rivalMove = await rival.query(gql`
+                mutation RivalMove {
+                    transitionOrderToState(state: "ArrangingPayment") {
+                        ... on Order {
+                            couponCodes
+                        }
+                    }
+                }
+            `);
+            expect(rivalMove.transitionOrderToState.couponCodes).toEqual([RACE_COUPON]);
+
+            const placed = await call('place_order', { paymentMethodCode: PAYMENT_METHOD_CODE }, 7);
+
+            expect(placed.body.result.isError).toBe(true);
+            const failure = placed.body.result.structuredContent;
+            expect(failure.errorCode).toBe('PRICE_CHANGED_AT_CHECKOUT_ERROR');
+            expect(failure.removedCouponCodes).toEqual([RACE_COUPON]);
+            expect(failure.previousTotalWithTax).toBe(confirmed.totalWithTax);
+            expect(failure.newTotalWithTax).toBeGreaterThan(confirmed.totalWithTax);
+            // Nothing was paid, and the cart is open again at the new total
+            const after = (await call('get_cart', {}, 8)).body.result.structuredContent.order;
+            expect(after.state).toBe('AddingItems');
+            expect(after.couponCodes).toEqual([]);
+            expect(after.totalWithTax).toBe(failure.newTotalWithTax);
+            expect(after.payments ?? []).toEqual([]);
         });
     });
 

@@ -1,0 +1,83 @@
+---
+title: "ListingService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [Listing](/reference/typescript-api/entities/listing#listing) entities: the offers of Sellers on ProductVariants,
+per Store.
+
+A Seller sells a variant in a Store when it has a Listing there. Its Listing is created as
+`PENDING`, and the Store approves it (`ApproveListing`). Once approved, it can be paused and put
+back on sale (`UpdateListing`). A Seller in two Stores has a Listing in each, approved in each
+on its own. A marketplace plugin applies its own approval policy by setting the status.
+
+The shop's own Listing of a variant is written through the variant's `enabledInChannel`, as
+before, and not through this service.
+
+Part of the v4 Channel redesign: Store, Market and SalesChannel.
+
+```ts title="Signature"
+class ListingService {
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService)
+    findAll(ctx: RequestContext, options?: ListQueryOptions<Listing>, relations?: RelationPaths<Listing>) => Promise<PaginatedList<Listing>>;
+    findOne(ctx: RequestContext, id: ID) => Promise<Listing | undefined>;
+    create(ctx: RequestContext, input: CreateListingInput) => Promise<Listing>;
+    setStatus(ctx: RequestContext, id: ID, status: ListingStatus) => Promise<Listing>;
+    getStoreIdsOfSeller(ctx: RequestContext, sellerId: ID) => Promise<ID[]>;
+    isSellerOfferListed(ctx: RequestContext, offer: { productVariantId: ID; storeId: ID; sellerId: ID }) => Promise<boolean>;
+}
+```
+
+<div className="members-wrapper">
+
+### findAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>>`}   />
+
+Returns the Listing rows which the context reads: those of its Store, or of every Store in a
+global context. A Store lists some variants without a row (see [Listing](/reference/typescript-api/entities/listing#listing)), so this is
+not a list of everything a Store sells.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a> | undefined>`}   />
+
+Returns the Listing, if the context reads it.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateListingInput) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>`}   />
+
+Creates the Listing of a Seller for a ProductVariant in a Store, as `PENDING`. The Store
+defaults to the context's Store. A Store context creates Listings in its own Store only, and
+a Listing of a Seller is unique per variant and Store.
+
+The variant's Product must be global, owned by the Store, or owned by the Seller: a Seller
+never sells another Seller's Product.
+### setStatus
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, status: <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>`}   />
+
+Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any other change to
+or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
+it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
+`enabledInChannel` instead.
+
+Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
+Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the
+Store's enabled Promotion wins the code.
+### getStoreIdsOfSeller
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
+
+Returns the ids of the Stores in which the Seller has at least one `APPROVED` Listing: the
+Stores the Seller sells in. Cached for the request.
+### isSellerOfferListed
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, offer: { productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>; storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>; sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> }) => Promise<boolean>`}   />
+
+Whether the Seller's offer of the ProductVariant is on sale in the Store: the Seller's Listing
+of the variant there is `APPROVED`. A customer buys that offer by passing the Seller's id when
+adding the variant to an Order. Cached for the request.
+
+
+</div>

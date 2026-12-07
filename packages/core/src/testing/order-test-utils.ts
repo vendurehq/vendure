@@ -1,21 +1,24 @@
-import { LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, TaxLine } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { RequestContext } from '../api/common/request-context';
+import { RequestContext, RequestContextScope } from '../api/common/request-context';
 import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
-import { TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
-import { hasTaxAmounts } from '../common/tax-utils';
-import type { OrderTaxRounding } from '../config/tax/order-tax-calculation-strategy';
+import { SnapshotTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
+import { StoredTaxLine } from '../common/tax-utils';
+import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
+import { Market } from '../entity/market/market.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
 import { Order } from '../entity/order/order.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Country } from '../entity/region/country.entity';
+import { storeMirrorFromChannel } from '../entity/store/store-mirror-columns';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
+import { groupTaxSummary, TaxSummaryParts } from '../service/helpers/order-pricing/order-price-snapshot';
 import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
 import type { TaxRateTarget } from '../service/services/tax-rate.service';
 
@@ -37,6 +40,30 @@ export function createOrderFromLines(simpleLines: SimpleLine[]): Order {
     });
 }
 
+/**
+ * The Store, Market and SalesChannel which mirror the Channel, built from its columns: the Market
+ * has the Channel's id, currency and tax settings, with its Zones.
+ */
+export function mirrorScopeOf(channel: Channel): RequestContextScope {
+    return {
+        ...storeMirrorFromChannel(channel),
+        market: new Market({
+            id: channel.id,
+            storeId: channel.id,
+            code: channel.code,
+            currencyCode: channel.defaultCurrencyCode ?? CurrencyCode.USD,
+            defaultLanguageCode: channel.defaultLanguageCode,
+            availableLanguageCodes: channel.availableLanguageCodes,
+            pricesIncludeTax: channel.pricesIncludeTax,
+            taxCountryCode: channel.taxCountryCode ?? null,
+            defaultTaxZone: channel.defaultTaxZone,
+            defaultTaxZoneId: channel.defaultTaxZone?.id,
+            defaultShippingZone: channel.defaultShippingZone,
+            defaultShippingZoneId: channel.defaultShippingZone?.id,
+        }),
+    };
+}
+
 export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
     const channel = new Channel({
         id: 1,
@@ -46,6 +73,7 @@ export function createRequestContext(options: { pricesIncludeTax: boolean }): Re
     const ctx = new RequestContext({
         apiType: 'admin',
         channel,
+        ...mirrorScopeOf(channel),
         authorizedAsOwnerOnly: false,
         languageCode: LanguageCode.en,
         isAuthorized: true,
@@ -170,14 +198,15 @@ export class MockTaxRateService {
 
     async findIncludedTaxRate(
         ctx: RequestContext,
-        channel: Channel,
+        market: Pick<Market, 'taxCountryCode' | 'defaultTaxZone'>,
         taxCategory: TaxCategory | ID,
     ): Promise<TaxRate | undefined> {
-        const countryCode = channel.taxCountryCode;
+        const countryCode = market.taxCountryCode;
         if (countryCode && taxRateCountryStandard.testRegion(countryCode, taxCategory)) {
             return taxRateCountryStandard;
         }
-        return this.activeTaxRates.find(r => r.test(channel.defaultTaxZone, taxCategory));
+        const zone = market.defaultTaxZone;
+        return zone ? this.activeTaxRates.find(r => r.test(zone, taxCategory)) : undefined;
     }
 }
 
@@ -200,14 +229,15 @@ export function createOrder(
                 quantity,
                 orderPlacedQuantity: 0,
                 listPrice,
-                // TODO(v4-channels P3-2): pricesIncludeTax moves to the order's Market with every other order-path read.
-                listPriceIncludesTax: orderConfig.ctx.channel.pricesIncludeTax,
+                listPriceIncludesTax: orderConfig.ctx.requireMarket().pricesIncludeTax,
                 taxLines: [],
                 adjustments: [],
             }),
     );
 
     return new Order({
+        // The currency of the Market of createRequestContext()
+        currencyCode: orderConfig.currencyCode ?? CurrencyCode.USD,
         couponCodes: [],
         lines,
         shippingLines: [],
@@ -227,13 +257,48 @@ export function rates(taxLines: TaxRateLine[]): TaxLine[] {
 /**
  * Prepares an Order for reading its prices, as the pricing working copy does, and sets the amount
  * of every tax line from the rates, as the pricing pipeline does after each step. A part whose tax
- * lines have absolute amounts keeps them.
+ * lines the test gave amounts, each with its `taxBase`, keeps them.
  */
 export function withRateAmounts(order: Order, taxRounding: OrderTaxRounding = 'line') {
     defineLivePrices(order);
     for (const [part, taxLines] of rateTaxAmounts(order, taxRounding)) {
-        if (!hasTaxAmounts(part.taxLines)) {
+        if (!part.taxLines?.length || part.taxLines.some(t => (t as StoredTaxLine).taxBase == null)) {
             part.taxLines = taxLines;
         }
     }
+}
+
+/**
+ * The tax summary that a pricing run stores for the Order: its parts' tax lines grouped as
+ * {@link groupTaxSummary} groups them, with the amounts set from the rates (see
+ * {@link withRateAmounts}).
+ */
+export function rateTaxSummary(order: Order, taxRounding: OrderTaxRounding = 'line') {
+    withRateAmounts(order, taxRounding);
+    const amounts = (taxLines: readonly TaxLine[] | undefined): SnapshotTaxLine[] =>
+        (taxLines ?? []).map(t => ({
+            description: t.description,
+            taxRate: t.taxRate,
+            amount: t.amount ?? 0,
+            ...((t as TaxRateLine).code != null ? { code: (t as TaxRateLine).code } : {}),
+        }));
+    const parts: TaxSummaryParts = {
+        lines: (order.lines ?? []).map(line => ({
+            taxLines: amounts(line.taxLines),
+            proratedLinePrice: line.proratedLinePrice,
+            charges: (line.charges ?? []).map(charge => ({
+                amount: charge.amount,
+                taxLines: charge.taxLines && amounts(charge.taxLines),
+            })),
+        })),
+        shippingLines: (order.shippingLines ?? []).map(shippingLine => ({
+            taxLines: amounts(shippingLine.taxLines),
+            discountedPrice: shippingLine.discountedPrice,
+        })),
+        surcharges: (order.surcharges ?? []).map(surcharge => ({
+            taxLines: amounts(surcharge.taxLines),
+            price: surcharge.price,
+        })),
+    };
+    return groupTaxSummary(parts);
 }

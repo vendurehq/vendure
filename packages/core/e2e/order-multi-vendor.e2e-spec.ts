@@ -1,8 +1,16 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { mergeConfig } from '@vendure/core';
+import { ListingStatus } from '@vendure/common/lib/generated-types';
+import {
+    mergeConfig,
+    PriceList,
+    ShippingMethod,
+    StockLocation,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,8 +18,8 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
-import { assignProductToChannelDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -25,6 +33,8 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { setListingStatusDocument } from './utils/marketplace-fixture';
+import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
     interface CustomShippingMethodFields {
@@ -32,6 +42,34 @@ declare module '@vendure/core/dist/entity/custom-entity-fields' {
         maxPrice: number;
     }
 }
+
+const GET_VARIANT_OFFERS = gql`
+    query ($id: ID!) {
+        productVariant(id: $id) {
+            id
+            price
+            offers {
+                sellerId
+                price
+            }
+        }
+    }
+`;
+
+const listingsDocument = graphql(`
+    query MultivendorListings($options: ListingListOptions) {
+        listings(options: $options) {
+            items {
+                id
+                storeId
+                status
+                productVariant {
+                    id
+                }
+            }
+        }
+    }
+`);
 
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
@@ -48,8 +86,8 @@ describe('Multi-vendor orders', () => {
         }),
     );
 
-    let bobsPartsChannel: { id: string; token: string; variantIds: string[] };
-    let alicesWaresChannel: { id: string; token: string; variantIds: string[] };
+    let bobsParts: { sellerId: string; variantIds: string[] };
+    let alicesWares: { sellerId: string; variantIds: string[] };
     let orderId: string;
 
     type OrderSuccessResult =
@@ -74,75 +112,60 @@ describe('Multi-vendor orders', () => {
         await server.destroy();
     });
 
-    it('setup sellers', async () => {
-        const result1 = await shopClient.query(registerSellerDocument, {
+    async function registerSeller(shopName: string, firstName: string, productVariantIds?: string[]) {
+        const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
             input: sellerInput({
-                shopName: "Bob's Parts",
+                shopName,
                 seller: {
-                    firstName: 'Bob',
-                    lastName: 'Dobalina',
-                    emailAddress: 'bob@bobs-parts.com',
+                    firstName,
+                    lastName: 'Seller',
+                    emailAddress: `${firstName.toLowerCase()}@example.com`,
                     password: 'test',
                 },
+                productVariantIds,
             }),
         });
-        bobsPartsChannel = result1.registerNewSeller as typeof bobsPartsChannel;
-        expect(bobsPartsChannel.token).toBe('bobs-parts-token');
+        return registerNewSeller as { id: string; name: string };
+    }
 
-        const result2 = await shopClient.query(registerSellerDocument, {
-            input: sellerInput({
-                shopName: "Alice's Wares",
-                seller: {
-                    firstName: 'Alice',
-                    lastName: 'Smith',
-                    emailAddress: 'alice@alices-wares.com',
-                    password: 'test',
-                },
-            }),
-        });
-        alicesWaresChannel = result2.registerNewSeller as typeof alicesWaresChannel;
-        expect(alicesWaresChannel.token).toBe('alices-wares-token');
-    });
+    it('registers each Seller with its own warehouse, base price list and shipping method', async () => {
+        const bob = await registerSeller("Bob's Parts", 'Bob');
+        const alice = await registerSeller("Alice's Wares", 'Alice');
+        expect([bob.name, alice.name]).toEqual(["Bob's Parts", "Alice's Wares"]);
 
-    it('assign products to sellers', async () => {
-        const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: bobsPartsChannel.id,
-                productIds: ['T_1'],
-                priceFactor: 1,
-            },
-        });
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const sellerId = Number(bob.id.replace('T_', ''));
+        const owned = async (entity: typeof StockLocation | typeof PriceList | typeof ShippingMethod) =>
+            (await connection.getRepository(entity).find({ where: { ownerSellerId: sellerId } })).length;
+        expect(await owned(StockLocation)).toBe(1);
+        expect(await owned(PriceList)).toBe(1);
+        expect(await owned(ShippingMethod)).toBe(1);
+        // A Seller's shipping method is in no Channel
+        const method = await connection
+            .getRepository(ShippingMethod)
+            .findOneOrFail({ where: { ownerSellerId: sellerId }, relations: { channels: true } });
+        expect(method.code).toBe('bobs-parts-shipping');
+        expect(method.channels).toEqual([]);
 
-        expect(assignProductsToChannel[0].channels.map(c => c.code).sort()).toEqual([
-            '__default_channel__',
-            'bobs-parts',
-        ]);
-        bobsPartsChannel.variantIds = assignProductsToChannel[0].variants.map(v => v.id);
-
-        expect(bobsPartsChannel.variantIds).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
-
-        const { assignProductsToChannel: result2 } = await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: alicesWaresChannel.id,
-                productIds: ['T_11'],
-                priceFactor: 1,
-            },
-        });
-        expect(result2[0].channels.map(c => c.code).sort()).toEqual(['__default_channel__', 'alices-wares']);
-        alicesWaresChannel.variantIds = result2[0].variants.map(v => v.id);
-
-        expect(alicesWaresChannel.variantIds).toEqual(['T_22']);
+        // The Sellers sell existing variants of the shop's catalog in the default Store
+        bobsParts = { sellerId: bob.id, variantIds: ['T_1', 'T_2', 'T_3', 'T_4'] };
+        alicesWares = { sellerId: alice.id, variantIds: ['T_22'] };
+        for (const { sellerId: id, variantIds } of [bobsParts, alicesWares]) {
+            await listSellerOffers(server, adminClient, { seller: { sellerId: id }, variantIds });
+        }
     });
 
     it('adds items and sets shipping methods', async () => {
         await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
         await shopClient.query(addItemToOrderDocument, {
-            productVariantId: bobsPartsChannel.variantIds[0],
+            productVariantId: bobsParts.variantIds[0],
             quantity: 1,
+            sellerId: bobsParts.sellerId,
         });
         await shopClient.query(addItemToOrderDocument, {
-            productVariantId: alicesWaresChannel.variantIds[0],
+            productVariantId: alicesWares.variantIds[0],
             quantity: 1,
+            sellerId: alicesWares.sellerId,
         });
 
         await shopClient.query(setShippingAddressDocument, {
@@ -155,12 +178,11 @@ describe('Multi-vendor orders', () => {
 
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
 
+        // The Store's own methods ship only the shop's lines, and the Order has none. Each Seller's
+        // own method ships the Seller's lines.
         expect(eligibleShippingMethods.map(m => m.code).sort()).toEqual([
             'alices-wares-shipping',
             'bobs-parts-shipping',
-            'express-shipping',
-            'express-shipping-taxed',
-            'standard-shipping',
         ]);
 
         const { setOrderShippingMethod } = await shopClient.query(setShippingMethodDocument, {
@@ -202,6 +224,18 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.length).toBe(2);
     });
 
+    it('each seller Order is in the Store and Market of the aggregate, with its Seller', async () => {
+        const { order } = await adminClient.query(getOrderWithSellerOrdersDocument, {
+            id: orderId,
+        });
+
+        expect(order?.sellerOrders?.map(o => [o.storeId, o.marketId, o.sellerId])).toEqual([
+            [order?.storeId, order?.marketId, bobsParts.sellerId],
+            [order?.storeId, order?.marketId, alicesWares.sellerId],
+        ]);
+        expect(order?.lines.map(l => l.sellerId)).toEqual([bobsParts.sellerId, alicesWares.sellerId]);
+    });
+
     it('order lines get split', async () => {
         const { order } = await adminClient.query(getOrderWithSellerOrdersDocument, {
             id: orderId,
@@ -222,5 +256,49 @@ describe('Multi-vendor orders', () => {
         expect(order?.sellerOrders?.[1]?.shippingLines.length).toBe(1);
         expect(order?.sellerOrders?.[0]?.shippingLines[0].shippingMethod?.code).toBe('bobs-parts-shipping');
         expect(order?.sellerOrders?.[1]?.shippingLines[0].shippingMethod?.code).toBe('alices-wares-shipping');
+    });
+
+    // A Seller registers its offers as PENDING Listings, which an admin of the Store approves. The
+    // plugin prices a Seller's offer when the Store approves its Listing, so that the dev server
+    // needs no manual price list setup
+    it("lists a new Seller's offers PENDING, and prices them at the shop's price once approved", async () => {
+        const variantId = 'T_3';
+        const carol = await registerSeller("Carol's Crafts", 'Carol', [variantId]);
+        const sellerId = carol.id;
+        const { listings } = await adminClient.query(listingsDocument, {
+            options: { filter: { sellerId: { eq: sellerId } } },
+        });
+        expect(listings.items).toEqual([
+            {
+                id: expect.any(String),
+                storeId: 'T_1',
+                status: ListingStatus.PENDING,
+                productVariant: { id: variantId },
+            },
+        ]);
+        await adminClient.query(setListingStatusDocument, {
+            id: listings.items[0].id,
+            status: ListingStatus.APPROVED,
+        });
+
+        // The price is copied once the approval's event is handled
+        type Offers = {
+            productVariant: {
+                price: number;
+                offers: Array<{ sellerId: string | null; price: number | null }>;
+            };
+        };
+        let variant: Offers['productVariant'] | undefined;
+        const deadline = Date.now() + 5000;
+        do {
+            ({ productVariant: variant } = await adminClient.query<Offers>(GET_VARIANT_OFFERS, {
+                id: variantId,
+            }));
+            if (variant.offers.find(o => o.sellerId === sellerId)?.price != null) {
+                break;
+            }
+            await new Promise(resolve => setTimeout(resolve, 50));
+        } while (Date.now() < deadline);
+        expect(variant?.offers.find(o => o.sellerId === sellerId)?.price).toBe(variant?.price);
     });
 });

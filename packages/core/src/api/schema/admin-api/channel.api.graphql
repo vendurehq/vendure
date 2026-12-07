@@ -1,5 +1,12 @@
 type Query {
+    "Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for."
     channels(options: ChannelListOptions): ChannelList!
+    """
+    The Channels where the active Administrator holds any permission, for a channel switcher. It
+    needs no `ReadChannel` or `ReadSettings` permission. Paged, so it stays cheap with thousands
+    of Stores.
+    """
+    myChannels(options: ChannelListOptions): ChannelList!
     channel(id: ID!): Channel
     activeChannel: Channel!
 }
@@ -45,6 +52,11 @@ input CreateChannelInput {
     "The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"
     taxCountryCode: String
     sellerId: ID
+        @deprecated(
+            reason: "A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0"
+        )
+    "The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0"
+    customerPoolId: ID
 }
 
 input UpdateChannelInput {
@@ -63,8 +75,13 @@ input UpdateChannelInput {
     "The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0"
     taxCountryCode: String
     sellerId: ID
+        @deprecated(
+            reason: "A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0"
+        )
     "Which global Products and Collections the Channel's Store sells. Since 4.0.0"
     globalCatalog: StoreGlobalCatalog
+    "The CustomerPool of the Channel's Store. It cannot be changed once the Store has Customers or Orders. Only available in a global context. Since 4.0.0"
+    customerPoolId: ID
 }
 
 "Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"

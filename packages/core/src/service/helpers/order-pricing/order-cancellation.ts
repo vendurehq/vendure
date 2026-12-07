@@ -7,6 +7,7 @@ import {
     PricedCharge,
     SnapshotTaxLine,
 } from '../../../common/order-pricing/order-price-snapshot-types';
+import { lineTaxShares, rescaledStrategyPartUnitPrices } from '../../../common/order-pricing/strategy-parts';
 import { roundMoney } from '../../../common/round-money';
 import { idsAreEqual } from '../../../common/utils';
 import {
@@ -280,8 +281,16 @@ function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: numb
         ...line.charges.map(c => c.amountWithTax),
     ]);
     const adjustmentCount = line.adjustments.length;
+    // A strategy's part keeps its share of the line's tax lines, scaled as its amounts are
+    const lineTax = (part: { lineTaxLines?: SnapshotTaxLine[] }, step: number) =>
+        part.lineTaxLines
+            ? {
+                  lineTaxLines: scaleTaxLines(part.lineTaxLines, scale, gross.steps[step] - net.steps[step]),
+              }
+            : {};
     const charges: PricedCharge[] = line.charges.map((c, i) => ({
         ...c,
+        ...lineTax(c, adjustmentCount + i),
         amount: net.steps[adjustmentCount + i],
         amountWithTax: gross.steps[adjustmentCount + i],
         // A charge's tax lines add up to its own gross minus net
@@ -295,30 +304,57 @@ function scaleLine(line: OrderLinePriceResult, quantity: number, remaining: numb
               }
             : {}),
     }));
+    const adjustments = line.adjustments.map((a, i) => ({
+        ...a,
+        ...lineTax(a, i),
+        amount: net.steps[i],
+        amountWithTax: gross.steps[i],
+    }));
     const chargeTax = sumBy(charges, c => sumBy(c.taxLines ?? [], t => t.amount));
-    const taxLines = scaleTaxLines(line.taxLines, scale, gross.total - net.total - chargeTax);
+    const lineTaxTotal = gross.total - net.total - chargeTax;
+    // A tax line that holds a strategy part's share is its scaled share plus its scaled remainder,
+    // so a scaled share never exceeds its tax line
+    const sharesBefore = lineTaxShares(line.taxLines, [...line.adjustments, ...line.charges]);
+    const unitPrices = rescaledStrategyPartUnitPrices(line, quantity, { adjustments, charges }, remaining);
+    if (sharesBefore.every(share => share === 0)) {
+        return {
+            ...line,
+            ...unitPrices,
+            linePrice: net.first,
+            linePriceWithTax: gross.first,
+            adjustments,
+            charges,
+            taxLines: scaleTaxLines(line.taxLines, scale, lineTaxTotal),
+        };
+    }
+    const sharesAfter = lineTaxShares(line.taxLines, [...adjustments, ...charges]);
+    const remainder = scaleTaxLines(
+        line.taxLines.map((t, i) => ({ ...t, amount: t.amount - sharesBefore[i] })),
+        scale,
+        lineTaxTotal - sumBy(sharesAfter, share => share),
+        (amounts, difference) => spreadRemainderDifference(amounts, sharesAfter, difference),
+    );
     return {
         ...line,
+        ...unitPrices,
         linePrice: net.first,
         linePriceWithTax: gross.first,
-        adjustments: line.adjustments.map((a, i) => ({
-            ...a,
-            amount: net.steps[i],
-            amountWithTax: gross.steps[i],
-        })),
+        adjustments,
         charges,
-        taxLines,
+        taxLines: remainder.map((t, i) => ({ ...t, amount: t.amount + sharesAfter[i] })),
     };
 }
 
 /**
- * Scales tax lines with cumulative rounding. When `total` is given, the last tax line takes the
- * difference, so that gross - net = tax.
+ * Scales tax lines with cumulative rounding. When `total` is given, the tax lines take the
+ * difference, so that gross - net = tax: the last one, unless `spreadDifference` spreads it.
  */
 function scaleTaxLines(
     taxLines: SnapshotTaxLine[],
     scale: (base: number) => number,
     total?: number,
+    spreadDifference: (amounts: number[], difference: number) => number[] = (values, difference) =>
+        values.map((amount, i) => (i === values.length - 1 ? amount + difference : amount)),
 ): SnapshotTaxLine[] {
     let running = 0;
     let previousScaled = 0;
@@ -329,11 +365,46 @@ function scaleTaxLines(
         previousScaled = value;
         return t.taxBase != null ? { ...t, amount, taxBase: scale(t.taxBase) } : { ...t, amount };
     });
-    if (total != null && scaled.length) {
-        const last = scaled[scaled.length - 1];
-        last.amount += total - previousScaled;
+    if (total == null || !scaled.length || total === previousScaled) {
+        return scaled;
     }
-    return scaled;
+    const amounts = spreadDifference(
+        scaled.map(t => t.amount),
+        total - previousScaled,
+    );
+    return scaled.map((t, i) => ({ ...t, amount: amounts[i] }));
+}
+
+/**
+ * Spreads the rounding difference of the scaled tax that a line's tax lines hold apart from its
+ * strategy parts' shares. A tax line must stay at least the sum of its shares, so each remainder
+ * stays at 0 or more: the largest remainder takes the difference, and the largest share breaks a
+ * tie. A negative difference that the largest remainder can't take is spread over the others.
+ *
+ * @internal
+ */
+export function spreadRemainderDifference(
+    remainders: number[],
+    shares: number[],
+    difference: number,
+): number[] {
+    const result = [...remainders];
+    const order = remainders
+        .map((_, i) => i)
+        .sort((a, b) => remainders[b] - remainders[a] || shares[b] - shares[a] || a - b);
+    if (difference >= 0) {
+        result[order[0]] += difference;
+        return result;
+    }
+    let left = difference;
+    for (const i of order) {
+        const taken = Math.max(left, -Math.max(result[i], 0));
+        result[i] += taken;
+        left -= taken;
+    }
+    // Only when the remainders can't hold it: the scaled tax is then below the scaled shares
+    result[order[0]] += left;
+    return result;
 }
 
 function zeroTaxLine(taxLine: SnapshotTaxLine): SnapshotTaxLine {
@@ -403,6 +474,11 @@ function toPricedAdjustment(adjustment: StoredAdjustment | PricedAdjustment): Pr
         amount: adjustment.amount,
         amountWithTax: adjustment.amountWithTax ?? adjustment.amount,
         ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
+        ...('source' in adjustment && adjustment.source ? { source: adjustment.source } : {}),
+        ...('lineTaxLines' in adjustment && adjustment.lineTaxLines
+            ? { lineTaxLines: adjustment.lineTaxLines }
+            : {}),
     };
 }
 

@@ -41,8 +41,9 @@ import {
     getCustomerListDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
-import { setCurrencyCodeForOrderDocument } from './graphql/shop-definitions';
+import { setOrderMarketDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
@@ -172,6 +173,19 @@ const getActiveOrderLinesDocument = graphql(
     `,
     [orderLinesFragment],
 );
+
+const lineReasonsDocument = graphql(`
+    query ActiveOrderLineReasonsForBuyerPrice {
+        activeOrder {
+            lines {
+                productVariant {
+                    id
+                }
+                notPurchasableReason
+            }
+        }
+    }
+`);
 
 const setCustomerForOrderDocument = graphql(`
     mutation SetGuestCustomerForBuyerPrice($input: CreateCustomerInput!) {
@@ -760,18 +774,18 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             expect(await getLinePrices()).toEqual(before);
         });
 
-        it('is not kept after a currency change, so the currency change fails', async () => {
+        it('is not kept after a currency change, so the Market change fails', async () => {
             const before = await getLinePrices();
             await adminClient.query(updateChannelDocument, {
                 input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
             });
             try {
                 // The current price is in the old currency
-                const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                    currencyCode: CurrencyCode.GBP,
+                const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: currencyMarketCode(CurrencyCode.GBP),
                 });
-                expect(setCurrencyCodeForOrder).toEqual(
-                    expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
+                expect(setOrderMarket).toEqual(
+                    expect.objectContaining({ errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
                 await adminClient.query(updateChannelDocument, {
@@ -830,9 +844,10 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
         });
 
-        it('is not merged when a login merges the guest order into the order of the customer', async () => {
+        it('is kept with its reason when a login merges the guest order into the order of the customer', async () => {
             // The login customer has an active order from an earlier test. The guest line without
-            // a price is a new line in that order, so it is not added. The other guest line is merged.
+            // a price for the customer is kept at the guest's price, with its reason, and blocks the
+            // checkout until it is removed. The other guest line is merged at the customer's price.
             const { product } = await shopClient.query(getVariantsDocument, { id: 'T_2' });
             const [withPrice, withoutPrice] = product!.variants;
             noPriceSkusForFixedPriceCustomers.add(withoutPrice.sku);
@@ -850,6 +865,13 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             expect(activeOrder!.lines.map(l => [l.productVariant.id, l.unitPrice])).toEqual([
                 [channelPrices[0].id, FIXED_UNIT_PRICE],
                 [withPrice.id, FIXED_UNIT_PRICE],
+                [withoutPrice.id, withoutPrice.price],
+            ]);
+            const { activeOrder: reasons } = await shopClient.query(lineReasonsDocument);
+            expect(reasons!.lines.map(l => [l.productVariant.id, l.notPurchasableReason])).toEqual([
+                [channelPrices[0].id, null],
+                [withPrice.id, null],
+                [withoutPrice.id, 'PRICE_ON_REQUEST'],
             ]);
         });
     });
@@ -968,7 +990,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                             adjustOrderLines: [{ orderLineId: lineWithoutPriceId, quantity: 2 }],
                         },
                     },
-                    { currencyCode: CurrencyCode.GBP },
+                    inCurrencyMarket(CurrencyCode.GBP),
                 );
                 // There is no GBP price, so the reason is the missing price
                 expect(modifyOrder).toEqual(

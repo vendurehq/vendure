@@ -59,6 +59,7 @@ function buildRequestHeaders(existing?: HeadersInit): Headers {
         headers.set('Authorization', `Bearer ${sessionToken}`);
     }
     if (channelToken) {
+        // TODO(v4-channels P10-1): send the Admin API Store header instead of the deprecated Channel token once the Store switcher holds Store ids.
         headers.set(uiConfig.api.channelTokenKey, channelToken);
     }
     try {

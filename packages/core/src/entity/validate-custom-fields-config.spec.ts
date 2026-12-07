@@ -326,6 +326,20 @@ describe('validateCustomFieldsConfig()', () => {
             ]);
         });
 
+        it("rejects a Listing field with the name of a ProductVariant's Store-scoped field", () => {
+            const config: CustomFields = {
+                ProductVariant: [{ name: 'note', type: 'string', scope: 'store', nullable: true }],
+                Listing: [
+                    { name: 'note', type: 'string', nullable: true },
+                    { name: 'sellerSku', type: 'string', nullable: true },
+                ],
+            };
+            expect(validateCustomFieldsConfig(config, allEntities).errors).toEqual([
+                'The Listing custom field "note" has the name of a Store-scoped custom field of ' +
+                    'ProductVariant, whose values the Listing table holds too. Rename one of them',
+            ]);
+        });
+
         it('rejects Store-scoped fields on an entity without a channel assignment entity', () => {
             const config: CustomFields = {
                 User: [{ name: 'note', type: 'string', scope: 'store' }],

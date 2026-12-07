@@ -21,7 +21,11 @@ import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Instrument } from '../../common/instrument-decorator';
 import { API_KEY_AUTH_STRATEGY_DEFAULT_DURATION_MS, API_KEY_AUTH_STRATEGY_NAME, Logger } from '../../config';
 import { ConfigService } from '../../config/config.service';
-import { CachedSession, SessionCacheStrategy } from '../../config/session-cache/session-cache-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    SessionCacheStrategy,
+} from '../../config/session-cache/session-cache-strategy';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
@@ -35,7 +39,7 @@ import { AuthenticatedSession } from '../../entity/session/authenticated-session
 import { Session } from '../../entity/session/session.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
+import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { RoleEvent } from '../../event-bus/events/role-event';
 import { JobQueue } from '../../job-queue/job-queue';
@@ -88,16 +92,12 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .subscribe(() => {
                 void this.withTimeout(this.sessionCacheStrategy.clear());
             });
-        // A Customer holds Authenticated on the Channels it is a member of, so leaving a Channel
-        // removes a permission. Channel membership is a join table, which the entity subscriber
-        // below does not observe, so the Customer's cached sessions are evicted here.
-        // TODO(v4-channels P5-2): Customer is pool-scoped, not StoreAware; the Customer-Store link's event replaces this.
-        this.eventBus
-            .ofType(ChangeChannelEvent)
-            .pipe(filter(event => event.type === 'removed' && event.entityType === Customer))
-            .subscribe(event => {
-                void this.clearSessionCacheForCustomer(event.entity.id);
-            });
+        // A Customer holds Authenticated in the Stores it is linked to, so a link adds or removes a
+        // permission. The entity subscriber below does not observe links, so the Customer's cached
+        // sessions are evicted here.
+        this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
+            void this.clearSessionCacheForCustomer(event.customerId);
+        });
 
         const { sessionDuration } = this.configService.authOptions;
         this.sessionDurationInMs =
@@ -127,17 +127,17 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /** @internal */
     async afterInsert(event: InsertEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'insert');
     }
 
     /** @internal */
     async afterRemove(event: RemoveEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'remove');
     }
 
     /** @internal */
     async afterUpdate(event: UpdateEvent<any>): Promise<any> {
-        await this.clearSessionCacheOnDataChange(event);
+        await this.clearSessionCacheOnDataChange(event, 'update');
     }
 
     /** @internal */
@@ -200,12 +200,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     private async clearSessionCacheOnDataChange(
         event: InsertEvent<any> | RemoveEvent<any> | UpdateEvent<any>,
+        change: 'insert' | 'update' | 'remove',
     ) {
         if (event.entity) {
-            // If a Channel or Role changes, potentially all the cached permissions in the
-            // session cache will be wrong, so we just clear the entire cache. It should however
-            // be a very rare occurrence in normal operation, once initial setup is complete.
-            if (event.entity instanceof Channel || event.entity instanceof Role) {
+            // A Channel or Role change can leave the permissions of any cached session wrong, so the
+            // whole cache is cleared. Creating a Channel is no such change: a global assignment
+            // already covers a Store created later, and an assignment can only name an existing one.
+            if ((event.entity instanceof Channel && change !== 'insert') || event.entity instanceof Role) {
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
             // A RoleAssignment write only affects one user's permissions, so their cached
@@ -312,7 +313,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      */
     async getSessionFromToken(sessionToken: string): Promise<CachedSession | undefined> {
         let serializedSession = await this.withTimeout(this.sessionCacheStrategy.get(sessionToken));
-        const stale = !!(serializedSession && serializedSession.cacheExpiry < new Date().getTime() / 1000);
+        const stale =
+            !!serializedSession &&
+            (serializedSession.cacheExpiry < new Date().getTime() / 1000 ||
+                this.hasOutdatedShape(serializedSession));
         const expired = !!(serializedSession && serializedSession.expires < new Date());
         if (!serializedSession || stale || expired) {
             const session = await this.findSessionByToken(sessionToken);
@@ -328,10 +332,19 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     }
 
     /**
+     * A session cached by an earlier version of Vendure stores its user's permissions in another
+     * shape, such as the per-Channel `channelPermissions` before v4.0. Such an entry is read from
+     * the database again, rather than read with the wrong shape.
+     */
+    private hasOutdatedShape(session: CachedSession): boolean {
+        return !!session.user && session.user.shapeVersion !== CACHED_SESSION_USER_SHAPE_VERSION;
+    }
+
+    /**
      * @description
      * Serializes a {@link Session} instance into a simplified plain object suitable for caching.
-     * The per-channel permissions of an authenticated session's user are resolved from the
-     * user's {@link RoleAssignment}s via the {@link RolePermissionResolver}.
+     * The permissions of an authenticated session's user are resolved per scope from the user's
+     * {@link RoleAssignment}s via the {@link RolePermissionResolver}.
      */
     async serializeSession(session: AuthenticatedSession | AnonymousSession): Promise<CachedSession> {
         const { sessionCacheTTL } = this.configService.authOptions;
@@ -351,20 +364,21 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             serializedSession.authenticationStrategy = session.authenticationStrategy;
             serializedSession.apiType = session.apiType ?? undefined;
             const { user } = session;
-            const { channels, globalPermissions } = await this.rolePermissionResolver.resolvePermissions(
-                user.id,
-            );
+            const { globalPermissions, storePermissions, sellerPermissions } =
+                await this.rolePermissionResolver.resolvePermissions(user.id);
             const customer = await this.connection.rawConnection.getRepository(Customer).findOne({
                 where: { user: { id: user.id }, deletedAt: IsNull() },
-                select: { id: true, identityScope: true },
+                select: { id: true, poolId: true },
             });
             serializedSession.user = {
                 id: user.id,
                 identifier: user.identifier,
                 verified: user.verified,
-                channelPermissions: channels,
-                ...(globalPermissions.length ? { globalPermissions } : {}),
-                customerIdentityScope: customer?.identityScope ?? null,
+                shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                globalPermissions,
+                storePermissions,
+                sellerPermissions,
+                customerPoolId: customer?.poolId ?? null,
             };
         }
         return serializedSession;
@@ -514,7 +528,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * @description
      * Evicts all cached sessions of the given user from the session cache without deleting
      * the sessions themselves, so the user stays logged in. The next request on each session
-     * re-serializes it via {@link SessionService.serializeSession}, resolving fresh per-channel
+     * re-serializes it via {@link SessionService.serializeSession}, resolving fresh
      * permissions. Use after changing data which affects a user's permissions.
      *
      * @since 4.0.0

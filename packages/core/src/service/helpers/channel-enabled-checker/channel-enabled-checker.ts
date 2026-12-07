@@ -6,6 +6,7 @@ import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
+import { UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductStore } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Listing } from '../../../entity/listing/listing.entity';
@@ -14,6 +15,15 @@ import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
 
+import {
+    CatalogGateReason,
+    CatalogGates,
+    catalogGateFailsCondition,
+    catalogGatesAreOpen,
+    findCatalogGates,
+    productPassesCatalogGatesCondition,
+    variantPassesCatalogGatesCondition,
+} from './catalog-gates';
 import { getIdsPricedInStore, pricedInStoreCondition } from './variant-price-rule';
 
 /**
@@ -195,12 +205,26 @@ export class ChannelEnabledChecker {
      * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
      * in the Channel. No separate join on `channels` is needed. `alias` is the alias of the Product
      * or ProductVariant in the query, and defaults to the query's main alias.
+     *
+     * It also applies the gates of the request's Market and SalesChannel (see
+     * `applyCatalogGatesToQuery()`), so the query returns what the Shop API shows.
      */
-    applyToQuery<T extends ObjectLiteral>(
+    async applyToQuery<T extends ObjectLiteral>(
         ctx: RequestContext,
         qb: SelectQueryBuilder<T>,
         entityType: ChannelEnabledEntityType,
         alias: string = qb.alias,
+    ): Promise<void> {
+        this.applyListedInStore(ctx, qb, entityType, alias);
+        await this.applyCatalogGatesToQuery(ctx, qb, entityType, alias);
+    }
+
+    // Enabled, and listed in the Store; a ProductVariant must also have a price there
+    private applyListedInStore(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<any>,
+        entityType: ChannelEnabledEntityType,
+        alias: string,
     ): void {
         const listedInStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
             qb,
@@ -214,6 +238,131 @@ export class ChannelEnabledChecker {
         if (entityType === ProductVariant) {
             qb.andWhere(pricedInStoreCondition(qb, alias, ctx.storeId));
         }
+    }
+
+    /**
+     * @description
+     * Restricts the query to entities which pass the gates of the request's Market and
+     * SalesChannel: a ProductVariant which the Market does not exclude and the SalesChannel's
+     * assortment offers, or a Product with at least one such variant which is also enabled,
+     * listed and priced in the Store, as `applyToQuery()` requires of a variant. Adds nothing when neither
+     * can hide anything, as with a Market with no exclusions and an `ALL_EXCEPT` SalesChannel with
+     * an empty list. The Shop API catalog reads, their counts and `getCatalogGateReason()` use the
+     * same SQL, so they agree.
+     *
+     * @since 4.0.0
+     */
+    async applyCatalogGatesToQuery<T extends ObjectLiteral>(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<T>,
+        entityType: ChannelEnabledEntityType,
+        alias: string = qb.alias,
+    ): Promise<void> {
+        const gates = await this.getCatalogGates(ctx);
+        const condition =
+            entityType === ProductVariant
+                ? variantPassesCatalogGatesCondition(qb, gates, alias)
+                : productPassesCatalogGatesCondition(qb, gates, alias, (sub, variantAlias) =>
+                      this.applyListedInStore(ctx, sub, ProductVariant, variantAlias),
+                  );
+        if (condition) {
+            qb.andWhere(condition);
+        }
+    }
+
+    /**
+     * @description
+     * Returns why the request's Market or SalesChannel hides the ProductVariant, or undefined if
+     * neither does: `MARKET_EXCLUDED` when the Market excludes the variant or its Product, and
+     * `NOT_IN_SALES_CHANNEL` when the SalesChannel's assortment does not offer it. The Market is
+     * checked first. The checks of one tick are batched into one query for each gate.
+     *
+     * @since 4.0.0
+     */
+    async getCatalogGateReason(
+        ctx: RequestContext,
+        variant: { id: ID },
+    ): Promise<CatalogGateReason | undefined> {
+        const gates = await this.getCatalogGates(ctx);
+        if (catalogGatesAreOpen(gates)) {
+            return;
+        }
+        return this.requestContextCache
+            .get(
+                ctx,
+                CacheKey.CatalogGateReasonLoader,
+                () =>
+                    new DataLoader<ID, CatalogGateReason | undefined, string>(
+                        async ids => {
+                            const [excluded, notOffered] = await Promise.all([
+                                this.getIdsFailingGate(ctx, gates, ids, 'MARKET_EXCLUDED'),
+                                this.getIdsFailingGate(ctx, gates, ids, 'NOT_IN_SALES_CHANNEL'),
+                            ]);
+                            return ids.map(id =>
+                                excluded.has(String(id))
+                                    ? 'MARKET_EXCLUDED'
+                                    : notOffered.has(String(id))
+                                      ? 'NOT_IN_SALES_CHANNEL'
+                                      : undefined,
+                            );
+                        },
+                        { cache: false },
+                    ),
+            )
+            .load(variant.id);
+    }
+
+    /**
+     * @description
+     * Returns whether the Product or ProductVariant passes the gates of the request's Market and
+     * SalesChannel, as `applyCatalogGatesToQuery()` decides. A Product passes when one of its
+     * variants does.
+     *
+     * @since 4.0.0
+     */
+    async passesCatalogGates(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        id: ID,
+    ): Promise<boolean> {
+        const gates = await this.getCatalogGates(ctx);
+        if (catalogGatesAreOpen(gates)) {
+            return true;
+        }
+        const qb = this.connection
+            .getRepository(ctx, entityType)
+            .createQueryBuilder('entity')
+            .select('entity.id')
+            .where('entity.id = :id', { id });
+        await this.applyCatalogGatesToQuery(ctx, qb, entityType, 'entity');
+        return (await qb.getCount()) > 0;
+    }
+
+    private async getIdsFailingGate(
+        ctx: RequestContext,
+        gates: CatalogGates,
+        ids: readonly ID[],
+        reason: CatalogGateReason,
+    ): Promise<Set<string>> {
+        const qb = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .select('variant.id', 'id')
+            .where('variant.id IN (:...ids)', { ids });
+        const fails = catalogGateFailsCondition(qb, gates, 'variant', reason);
+        if (!fails) {
+            return new Set();
+        }
+        const rows: Array<{ id: ID }> = await qb.andWhere(fails).getRawMany();
+        return new Set(rows.map(row => String(row.id)));
+    }
+
+    // Once for each request: whether the Market has exclusions, and whether the SalesChannel's
+    // assortment can hide anything.
+    private getCatalogGates(ctx: RequestContext): Promise<CatalogGates> {
+        return this.requestContextCache.get(ctx, CacheKey.CatalogGates, () =>
+            findCatalogGates(this.connection.getRepository(ctx, ProductVariant).manager, ctx),
+        );
     }
 
     // A variant object priced in the Store already shows that it has a price there. Otherwise the
@@ -246,6 +395,9 @@ export class ChannelEnabledChecker {
      * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
      * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
      * member without a row gets one.
+     *
+     * The shop never sells a Product a Seller owns: only its Seller's offers do (RFC 6.4). So such a
+     * Product, or a variant of it, can't be enabled in a Store.
      */
     async updateEnabledInChannel(
         ctx: RequestContext,
@@ -253,19 +405,58 @@ export class ChannelEnabledChecker {
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
         // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        channelId: ID = ctx.storeId,
+        channelId?: ID,
     ): Promise<void> {
         if (input.enabledInChannel == null) {
             return;
         }
+        // Read after the check, so an update which sets no flag needs no Store, as in a Seller context
+        const targetId = channelId ?? ctx.storeId;
+        const ids = Array.isArray(entityIds) ? entityIds : [entityIds];
+        if (input.enabledInChannel && (await this.hasSellerOwned(ctx, entityType, ids))) {
+            throw new UserInputError('error.seller-product-not-sold-by-shop');
+        }
         const { property, listed, offSale } =
             this.channelAssignmentService.getMetadataOrThrow(entityType).listedWhen;
-        await this.channelAssignmentService.update<ProductStore | Listing>(
-            ctx,
-            entityType,
-            Array.isArray(entityIds) ? entityIds : [entityIds],
-            [channelId],
-            { [property]: input.enabledInChannel ? listed : offSale },
-        );
+        await this.channelAssignmentService.update<ProductStore | Listing>(ctx, entityType, ids, [targetId], {
+            [property]: input.enabledInChannel ? listed : offSale,
+        });
+    }
+
+    /**
+     * @description
+     * Throws unless the shop may assign the Products, or the variants, to a Channel. The shop never
+     * sells a Product a Seller owns, so it is not assigned to any Channel: that would write a price to
+     * the Store's base list and a shop Listing. A Seller sells in a Store through its Listings, not
+     * through a Channel, so this refuses every Channel, also one which the Seller is linked to.
+     */
+    async assertNotSellerOwned(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        ids: ID[],
+    ): Promise<void> {
+        if (await this.hasSellerOwned(ctx, entityType, ids)) {
+            throw new UserInputError('error.seller-owned-cannot-be-assigned-to-channel');
+        }
+    }
+
+    private async hasSellerOwned(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        ids: ID[],
+    ): Promise<boolean> {
+        if (!ids.length) {
+            return false;
+        }
+        const qb = this.connection.getRepository(ctx, Product).createQueryBuilder('product');
+        if (entityType === ProductVariant) {
+            qb.innerJoin(ProductVariant, 'variant', 'variant.productId = product.id').where(
+                'variant.id IN (:...ids)',
+                { ids },
+            );
+        } else {
+            qb.where('product.id IN (:...ids)', { ids });
+        }
+        return qb.andWhere('product.ownerSellerId IS NOT NULL').getExists();
     }
 }

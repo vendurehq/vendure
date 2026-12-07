@@ -5,6 +5,8 @@ import { Brackets, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common';
 import { UserInputError } from '../../../common/error/errors';
+import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
+import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchIndexItem } from '../entities/search-index-item.entity';
@@ -29,10 +31,12 @@ import {
 export class MysqlSearchStrategy implements SearchStrategy {
     private readonly minTermLength = 2;
     private connection: TransactionalConnection;
+    private configService: ConfigService;
     private options: DefaultSearchPluginInitOptions;
 
     async init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.configService = injector.get(ConfigService);
         this.options = injector.get(PLUGIN_INIT_OPTIONS);
     }
 
@@ -128,7 +132,7 @@ export class MysqlSearchStrategy implements SearchStrategy {
                 res.map(r =>
                     mapToSearchResult(
                         r,
-                        // TODO(v4-channels P3-1): the result currency falls back to the Channel's default currency, which moves to the Market.
+                        // TODO(v4-channels P11-2): without per-currency rows the index holds the default Market's prices, in the Channel's default currency.
                         this.options.indexCurrencyCode ? r.si_currencyCode : ctx.channel.defaultCurrencyCode,
                     ),
                 ),
@@ -276,8 +280,11 @@ export class MysqlSearchStrategy implements SearchStrategy {
 
         // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
         qb.andWhere('si.channelId = :channelId', { channelId: ctx.channelId });
-        // TODO(v4-channels P5-6): search results fall back to the Channel's default language; the Store and global-context default is not decided yet.
-        applyLanguageConstraints(qb, ctx.languageCode, ctx.channel.defaultLanguageCode);
+        applyLanguageConstraints(
+            qb,
+            ctx.languageCode,
+            getContextDefaultLanguageCode(ctx, this.configService.defaultLanguageCode),
+        );
 
         if (this.options.indexCurrencyCode) {
             qb.andWhere('si.currencyCode = :currencyCode', { currencyCode: ctx.currencyCode });

@@ -2,8 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, ManyToMany, ManyToOne } from 'typeorm';
 
-import { Customer, PaymentMethod, Promotion, ShippingMethod, StockLocation } from '..';
-import { ApiKey } from '../api-key/api-key.entity';
+import { PaymentMethod, Promotion, ShippingMethod, StockLocation } from '..';
 import { VendureEntity } from '../base/base.entity';
 import { Collection } from '../collection/collection.entity';
 import { CustomChannelFields } from '../custom-entity-fields';
@@ -63,10 +62,22 @@ export class Channel extends VendureEntity {
     @Column({ default: '', nullable: true })
     description: string;
 
+    /**
+     * @description
+     * The Seller of a v3 multivendor Channel.
+     *
+     * @deprecated A {@link Seller} sells in a {@link Store} through its {@link Listing}s, not through
+     * a Channel of its own. Core no longer reads it for selling. It stays while seller orders and
+     * seller admins still use a Seller's Channel.
+     */
+    // TODO(v4-channels P6-1): provisional (Q3), deprecated now and removed with the Seller context work, not now.
     @Index()
     @ManyToOne(type => Seller, seller => seller.channels)
     seller?: Seller;
 
+    /**
+     * @deprecated See `seller`.
+     */
     @EntityId({ nullable: true })
     sellerId?: ID;
 
@@ -189,20 +200,11 @@ export class Channel extends VendureEntity {
     })
     shippingMethods: ShippingMethod[];
 
-    @ManyToMany(type => Customer, customer => customer.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    customers: Customer[];
-
     @ManyToMany(type => StockLocation, stockLocation => stockLocation.channels, {
         onDelete: 'CASCADE',
         onUpdate: 'NO ACTION',
     })
     stockLocations: StockLocation[];
-
-    @ManyToMany(type => ApiKey, apiKey => apiKey.channels, { onDelete: 'CASCADE' })
-    apiKeys: ApiKey[];
 
     private generateToken(): string {
         const randomString = () => Math.random().toString(36).substr(3, 10);

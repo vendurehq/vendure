@@ -4,13 +4,10 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
 {
   "default": {
     "admins": [
-      "Super",
       "sales",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -22,10 +19,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "USD",
     ],
     "customers": [
-      "builder@example.com global Tradespeople",
-      "retail@example.com global",
-      "school@example.com global Schools",
-      "wholesale@example.com global Wholesalers",
+      "retail@example.com default",
     ],
     "facetValues": [
       "apparel",
@@ -106,7 +100,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "USD",
     ],
     "customers": [
-      "school@example.com global Schools",
+      "school@example.com default Schools",
     ],
     "facetValues": [
       "apparel",
@@ -170,7 +164,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "USD",
     ],
     "customers": [
-      "builder@example.com global Tradespeople",
+      "builder@example.com default Tradespeople",
     ],
     "facetValues": [
       "apparel",
@@ -235,7 +229,7 @@ exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in e
       "USD",
     ],
     "customers": [
-      "wholesale@example.com global Wholesalers",
+      "wholesale@example.com default Wholesalers",
     ],
     "facetValues": [
       "apparel",
@@ -380,7 +374,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
       "EUR",
     ],
     "customers": [
-      "ben@example.com global",
+      "ben@example.com default",
     ],
     "facetValues": [
       "apparel",
@@ -454,7 +448,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
       "EUR",
     ],
     "customers": [
-      "ann@example.com global",
+      "ann@example.com default",
     ],
     "facetValues": [
       "apparel",
@@ -510,13 +504,10 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
   },
   "default": {
     "admins": [
-      "Super",
       "head-office",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -527,10 +518,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com global",
-      "ben@example.com global",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",
@@ -601,7 +589,6 @@ exports[`v3 multi-channel fixtures > 'single_shop' > has the expected data in ea
 {
   "default": {
     "admins": [
-      "Super",
       "orders",
     ],
     "apiKeyAssignments": [
@@ -621,7 +608,7 @@ exports[`v3 multi-channel fixtures > 'single_shop' > has the expected data in ea
       "USD",
     ],
     "customers": [
-      "ann@example.com global VIP",
+      "ann@example.com default VIP",
     ],
     "facetValues": [
       "apparel",
@@ -707,7 +694,7 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
       "USD",
     ],
     "customers": [
-      "ann@example.com channel:2",
+      "ann@example.com acme",
     ],
     "facetValues": [
       "apparel",
@@ -760,13 +747,10 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
   },
   "default": {
     "admins": [
-      "Super",
       "platform",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -778,10 +762,7 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com channel:2",
-      "ann@example.com channel:3",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",
@@ -860,7 +841,7 @@ exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each c
       "USD",
     ],
     "customers": [
-      "ann@example.com channel:3",
+      "ann@example.com globex",
     ],
     "facetValues": [
       "apparel",
@@ -932,7 +913,7 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
       "USD",
     ],
     "customers": [
-      "ann@example.com global",
+      "ann@example.com default",
     ],
     "facetValues": [
       "apparel",
@@ -989,13 +970,10 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
   },
   "default": {
     "admins": [
-      "Super",
       "manager",
     ],
     "apiKeyAssignments": [],
-    "apiKeys": [
-      "integration",
-    ],
+    "apiKeys": [],
     "assets": [
       "derick-david-409858-unsplash.jpg",
     ],
@@ -1006,9 +984,7 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
     "currencies": [
       "USD",
     ],
-    "customers": [
-      "ann@example.com global",
-    ],
+    "customers": [],
     "facetValues": [
       "apparel",
       "decor",
@@ -1088,7 +1064,7 @@ exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in ea
       "USD",
     ],
     "customers": [
-      "ann@example.com global",
+      "ann@example.com default",
     ],
     "facetValues": [
       "apparel",

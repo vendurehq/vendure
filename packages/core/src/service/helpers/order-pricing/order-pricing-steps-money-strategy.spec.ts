@@ -60,7 +60,7 @@ describe('distributeOrderDiscount() with a MoneyStrategy that rounds each unit',
         };
         await distributeOrderDiscount(
             deps,
-            { channel: { pricesIncludeTax: false } } as RequestContext,
+            { requireMarket: () => ({ pricesIncludeTax: false }) } as unknown as RequestContext,
             new Order({ lines }),
             discount,
         );

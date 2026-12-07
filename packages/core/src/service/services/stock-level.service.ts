@@ -15,6 +15,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
+import { getStockSettings } from '../../config/catalog/stock-settings';
 import { resolveTrackInventory } from '../../config/catalog/track-inventory';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
@@ -60,6 +61,23 @@ export interface StockLevelReadOptions {
      * @since 4.0.0
      */
     productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
+    /**
+     * @description
+     * The Seller whose offer the stock is for. Its stock is that of the Seller's own locations (see
+     * `StockLocationService.getOfferStockLocationIds()`). `null` or omitted is the shop's own offer.
+     *
+     * @since 4.0.0
+     */
+    sellerId?: ID | null;
+    /**
+     * @description
+     * The Order whose stock reservations do not count against the saleable stock, so that an Order
+     * does not compete with its own reservations. Only read by
+     * `ProductVariantService.getSaleableStockLevel()`.
+     *
+     * @since 4.0.0
+     */
+    orderId?: ID;
 }
 
 /**
@@ -169,7 +187,16 @@ export class StockLevelService {
             options?.productVariant?.trackInventory != null
                 ? options.productVariant
                 : await this.getVariantTrackingLoader(ctx).load(productVariantId);
-        return stockLocationStrategy.getAvailableStock(ctx, productVariantId, stockLevels, productVariant);
+        const usableIds = await this.stockLocationService.getUsableStockLocationIds(
+            ctx,
+            options?.sellerId ?? null,
+        );
+        return stockLocationStrategy.getAvailableStock(
+            ctx,
+            productVariantId,
+            stockLevels.filter(level => usableIds.some(id => idsAreEqual(id, level.stockLocationId))),
+            productVariant,
+        );
     }
 
     /**
@@ -214,8 +241,7 @@ export class StockLevelService {
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
-            // TODO(v4-channels P3-6): resolveTrackInventory({ channel }) needs a boolean; pass ctx.store.trackInventory once it allows no Store.
-            channel: ctx.channel.trackInventory,
+            store: getStockSettings(ctx).trackInventory,
         });
     }
 

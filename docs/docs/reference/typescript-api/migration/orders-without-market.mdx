@@ -1,0 +1,39 @@
+---
+title: "OrdersWithoutMarket"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+
+The Orders which [migrateOrdersToStores](/reference/typescript-api/migration/migrate-orders-to-stores#migrateorderstostores) could give no Market, because their Store has
+no Market in their currency, such as a currency removed from the Channel since. They keep a
+`null` Market and are priced in the Market of the request. Create a Market of the Store in the
+currency, and run the helper again, to give them one.
+
+```ts title="Signature"
+interface OrdersWithoutMarket {
+    storeId: ID;
+    currencyCode: string;
+    orderCount: number;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### orderCount
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>

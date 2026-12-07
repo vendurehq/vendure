@@ -25,8 +25,9 @@ import {
     getActiveOrderDocument,
     removeAllOrderLinesDocument,
     removeItemFromOrderDocument,
-    setCurrencyCodeForOrderDocument,
+    setOrderMarketDocument,
 } from './graphql/shop-definitions';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 class Interceptor1 implements OrderInterceptor {
     willAddItemToOrderSpy = vi.fn();
@@ -355,7 +356,7 @@ describe('Order interceptor', () => {
                         { productVariantId: 'T_3', quantity: 1 },
                     ],
                 },
-                { currencyCode: CurrencyCode.GBP },
+                inCurrencyMarket(CurrencyCode.GBP),
             );
 
             expect(addItemsToOrder.order.lines.map(l => [l.productVariant.id, l.quantity])).toEqual([
@@ -382,13 +383,11 @@ describe('Order interceptor', () => {
             ).toEqual([3]);
         } finally {
             subscription.unsubscribe();
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            // GBP stays: its Market has Orders now, so the Channel can't drop it
         }
     });
 
-    it('a currency change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
+    it('a Market change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
         await adminClient.query(updateChannelDocument, {
             input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
         });
@@ -406,14 +405,16 @@ describe('Order interceptor', () => {
             events.length = 0;
             interceptor1.willAdjustOrderLineSpy.mockClear();
 
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: CurrencyCode.GBP,
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: currencyMarketCode(CurrencyCode.GBP),
             });
 
-            expect(setCurrencyCodeForOrder).toEqual({
-                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
-                message: 'The ProductVariant cannot be bought: it is not available',
-            });
+            expect(setOrderMarket).toEqual(
+                expect.objectContaining({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    lines: [expect.objectContaining({ productVariantId: 'T_1', reason: 'UNAVAILABLE' })],
+                }),
+            );
             await new Promise(resolve => setTimeout(resolve, 200));
             expect(events).toEqual([]);
             expect(interceptor1.willAdjustOrderLineSpy).not.toHaveBeenCalled();
@@ -422,9 +423,29 @@ describe('Order interceptor', () => {
             expect(activeOrder?.history.items.filter(i => i.type === 'ORDER_CURRENCY_UPDATED')).toEqual([]);
         } finally {
             subscription.unsubscribe();
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            // GBP stays: its Market has Orders now, so the Channel can't drop it
         }
+    });
+    // The lines which removeUnpurchasable removes go through willRemoveItemFromOrder too
+    it('a Market change which would remove a line runs willRemoveItemFromOrder, which can refuse it', async () => {
+        await shopClient.asAnonymousUser();
+        // Interceptor2 refuses to remove T_2, which has no GBP price
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 2 });
+
+        const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+            marketCode: currencyMarketCode(CurrencyCode.GBP),
+            removeUnpurchasable: true,
+        });
+        expect(setOrderMarket).toEqual(expect.objectContaining({ errorCode: 'ORDER_INTERCEPTOR_ERROR' }));
+        const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+        expect(activeOrder?.currencyCode).toBe('USD');
+        expect(activeOrder?.lines.map(l => l.productVariant.id)).toEqual(['T_2']);
+
+        const { setOrderMarket: moved } = await shopClient.query(
+            setOrderMarketDocument,
+            { marketCode: currencyMarketCode(CurrencyCode.GBP), removeUnpurchasable: true },
+            { overridden: 1 },
+        );
+        expect(moved).toEqual(expect.objectContaining({ currencyCode: 'GBP', lines: [] }));
     });
 });

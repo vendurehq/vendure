@@ -32,8 +32,8 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
-
 import { ChannelService } from './channel.service';
 
 /**
@@ -66,7 +66,7 @@ export class ProductOptionService {
         const qb = this.listQueryBuilder.build(ProductOption, options, {
             entityAlias: 'option',
             ctx,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: {
                 deletedAt: IsNull(),
             },
@@ -116,7 +116,7 @@ export class ProductOptionService {
             group instanceof ProductOptionGroup
                 ? group
                 : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group, {
-                      channelId: ctx.storeId,
+                      channelId: getStoreIdOfRead(ctx),
                   });
         // A group passed in was just created, or already loaded by the caller.
         if (
@@ -221,7 +221,7 @@ export class ProductOptionService {
         relations: RelationPaths<ProductOption>,
     ): Promise<ProductOption | undefined> {
         // TODO(v4-channels P11-2): the option channel table stays as a filter next to the group's owner until Channel goes.
-        return this.connection.findOneInChannel(ctx, ProductOption, id, ctx.storeId, { relations });
+        return this.connection.findOneInChannel(ctx, ProductOption, id, getStoreIdOfRead(ctx), { relations });
     }
 
     /**

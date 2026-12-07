@@ -37,6 +37,7 @@ import {
     updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 /**
  * PriceLists hold the prices of ProductVariants, one currency per list. Each Store has a base list
@@ -167,6 +168,17 @@ const upsertPriceListEntriesDocument = graphql(`
     }
 `);
 
+const storeMarketsDocument = graphql(`
+    query PriceListStoreMarkets($storeId: ID) {
+        markets(storeId: $storeId) {
+            items {
+                id
+                isDefault
+            }
+        }
+    }
+`);
+
 const deletePriceListEntriesDocument = graphql(`
     mutation DeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
         deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
@@ -215,6 +227,12 @@ describe('PriceList', () => {
             throw new Error('Could not create the Channel');
         }
         return channel.id;
+    }
+
+    /** The id of the Channel's own Market: another Market of a Store may have taken the Channel's id. */
+    async function defaultMarketIdOf(channelId: string) {
+        const { markets } = await adminClient.query(storeMarketsDocument, { storeId: channelId });
+        return markets.items.find(m => m.isDefault)!.id;
     }
 
     async function asSuperAdminIn(token: string) {
@@ -266,7 +284,7 @@ describe('PriceList', () => {
                 lastName: 'Admin',
                 emailAddress: 'price-admin-a@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: storeAId }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeAId) }],
             },
         });
         // A Product created in Store A's context is owned by Store A.
@@ -369,7 +387,10 @@ describe('PriceList', () => {
                     { targets: [{ type: 'customer', targetId: 'T_1' }] },
                     'A base price list must target the public',
                 ],
-                [{ pricesIncludeTax: true }, 'A base price list takes pricesIncludeTax from its Channel'],
+                [
+                    { pricesIncludeTax: true },
+                    'A base price list takes pricesIncludeTax from the Markets of its Store',
+                ],
             ] as const) {
                 await assertThrowsWithMessage(
                     () => adminClient.query(updatePriceListDocument, { input: { id: base.id, ...input } }),
@@ -432,6 +453,7 @@ describe('PriceList', () => {
         it('removes the Markets of a deleted Channel from other lists, and disables a list left with none', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
             const goneId = await createChannel('market-gone', 'market-gone');
+            const goneMarketId = await defaultMarketIdOf(goneId);
             const createGlobal = async (code: string, marketIds: string[]) =>
                 (
                     await adminClient.query(createPriceListDocument, {
@@ -444,8 +466,8 @@ describe('PriceList', () => {
                         },
                     })
                 ).createPriceList.id;
-            const onlyGone = await createGlobal('only-gone', [goneId]);
-            const goneAndA = await createGlobal('gone-and-a', [goneId, storeAId]);
+            const onlyGone = await createGlobal('only-gone', [goneMarketId]);
+            const goneAndA = await createGlobal('gone-and-a', [goneMarketId, storeAId]);
 
             const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: goneId });
             expect(deleteChannel.result).toBe(DeletionResult.DELETED);
@@ -468,7 +490,7 @@ describe('PriceList', () => {
                     code: 'usd-only',
                     currencyCode: CurrencyCode.USD,
                     pricesIncludeTax: false,
-                    marketIds: [channelId],
+                    marketIds: [await defaultMarketIdOf(channelId)],
                 },
             });
             await adminClient.query(updateChannelDocument, {

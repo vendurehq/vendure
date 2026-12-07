@@ -14,19 +14,21 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { assertFound, idsAreEqual } from '../../common/utils';
-import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerGroupEvent } from '../../event-bus/events/customer-group-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { restrictToVisibleCustomers } from '../helpers/customer-store-link/customer-visibility';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { getActivePoolId, getReadPoolId } from '../helpers/utils/pool-scope';
 
 import { HistoryService } from './history.service';
 
@@ -47,58 +49,70 @@ export class CustomerGroupService {
         private customFieldRelationService: CustomFieldRelationService,
     ) {}
 
-    findAll(
+    async findAll(
         ctx: RequestContext,
         options?: CustomerGroupListOptions,
         relations: RelationPaths<CustomerGroup> = [],
     ): Promise<PaginatedList<CustomerGroup>> {
         return this.listQueryBuilder
-            .build(CustomerGroup, options, { ctx, relations })
+            .build(CustomerGroup, options, {
+                ctx,
+                relations,
+            })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
     }
 
+    /**
+     * @description
+     * Returns the CustomerGroup with the given id, if it is in the pool the context reads: the
+     * pool of the active Store, or any pool in a global context.
+     */
     findOne(
         ctx: RequestContext,
         customerGroupId: ID,
         relations: RelationPaths<CustomerGroup> = [],
     ): Promise<CustomerGroup | undefined> {
-        return this.connection
-            .getRepository(ctx, CustomerGroup)
-            .findOne({
-                where: { id: customerGroupId },
-                relations: findOptionsArrayToObject<CustomerGroup>(relations ?? []),
-            })
-            .then(result => result ?? undefined);
+        return this.connection.findOneInPool(ctx, CustomerGroup, customerGroupId, {
+            relations: relations ?? [],
+        });
     }
 
     /**
      * @description
      * Returns a {@link PaginatedList} of all the Customers in the group.
      */
-    getGroupCustomers(
+    async getGroupCustomers(
         ctx: RequestContext,
         customerGroupId: ID,
         options?: CustomerListOptions,
     ): Promise<PaginatedList<Customer>> {
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter group members by ctx.pool, not the Channel.
-        return this.listQueryBuilder
+        // A group's members are in the group's pool, so the pool filter also hides the members of
+        // a group in another pool. The members follow the visibility rule of the customer list.
+        const qb = this.listQueryBuilder
             .build(Customer, options, { ctx })
             .leftJoin('customer.groups', 'group')
-            .leftJoin('customer.channels', 'channel')
             .andWhere('group.id = :groupId', { groupId: customerGroupId })
-            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId })
-            .andWhere('channel.id =:channelId', { channelId: ctx.channelId })
+            .andWhere('customer.deletedAt IS NULL', { groupId: customerGroupId });
+        return restrictToVisibleCustomers(ctx, qb, 'customer')
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
     }
 
+    /**
+     * @description
+     * Creates a CustomerGroup in the pool of the active Store, or in `input.poolId`, which only a
+     * global context may set to another pool.
+     */
     async create(ctx: RequestContext, input: CreateCustomerGroupInput): Promise<CustomerGroup> {
-        const customerGroup = new CustomerGroup(input);
+        const { poolId: inputPoolId, ...groupInput } = input;
+        const poolId = await this.getPoolIdForNewGroup(ctx, inputPoolId ?? undefined);
+        const customerGroup = new CustomerGroup({ ...groupInput, poolId });
+        // Checked before the group is saved, so that a refused Customer leaves no group behind.
+        const customers = await this.getCustomersFromIds(ctx, input.customerIds ?? [], poolId);
 
         const newCustomerGroup = await this.connection.getRepository(ctx, CustomerGroup).save(customerGroup);
-        if (input.customerIds) {
-            const customers = await this.getCustomersFromIds(ctx, input.customerIds);
+        if (customers.length) {
             for (const customer of customers) {
                 customer.groups = [...(customer.groups || []), newCustomerGroup];
                 await this.historyService.createHistoryEntryForCustomer({
@@ -119,7 +133,7 @@ export class CustomerGroupService {
     }
 
     async update(ctx: RequestContext, input: UpdateCustomerGroupInput): Promise<CustomerGroup> {
-        const customerGroup = await this.connection.getEntityOrThrow(ctx, CustomerGroup, input.id);
+        const customerGroup = await this.getGroupInPoolOrThrow(ctx, input.id);
         const updatedCustomerGroup = patchEntity(customerGroup, input);
         await this.connection.getRepository(ctx, CustomerGroup).save(updatedCustomerGroup, { reload: false });
         await this.customFieldRelationService.updateRelations(
@@ -133,7 +147,7 @@ export class CustomerGroupService {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const group = await this.connection.getEntityOrThrow(ctx, CustomerGroup, id);
+        const group = await this.getGroupInPoolOrThrow(ctx, id);
         try {
             const deletedGroup = new CustomerGroup(group);
             await this.connection.getRepository(ctx, CustomerGroup).remove(group);
@@ -153,8 +167,8 @@ export class CustomerGroupService {
         ctx: RequestContext,
         input: MutationAddCustomersToGroupArgs,
     ): Promise<CustomerGroup> {
-        const customers = await this.getCustomersFromIds(ctx, input.customerIds);
-        const group = await this.connection.getEntityOrThrow(ctx, CustomerGroup, input.customerGroupId);
+        const group = await this.getGroupInPoolOrThrow(ctx, input.customerGroupId);
+        const customers = await this.getCustomersFromIds(ctx, input.customerIds, group.poolId);
         for (const customer of customers) {
             if (!customer.groups.map(g => g.id).includes(input.customerGroupId)) {
                 customer.groups.push(group);
@@ -179,8 +193,8 @@ export class CustomerGroupService {
         ctx: RequestContext,
         input: MutationRemoveCustomersFromGroupArgs,
     ): Promise<CustomerGroup> {
-        const customers = await this.getCustomersFromIds(ctx, input.customerIds);
-        const group = await this.connection.getEntityOrThrow(ctx, CustomerGroup, input.customerGroupId);
+        const group = await this.getGroupInPoolOrThrow(ctx, input.customerGroupId);
+        const customers = await this.getCustomersFromIds(ctx, input.customerIds, group.poolId);
         for (const customer of customers) {
             if (!customer.groups.map(g => g.id).includes(input.customerGroupId)) {
                 throw new UserInputError('error.customer-does-not-belong-to-customer-group');
@@ -200,19 +214,51 @@ export class CustomerGroupService {
         return assertFound(this.findOne(ctx, group.id));
     }
 
-    private getCustomersFromIds(ctx: RequestContext, ids: ID[]): Promise<Customer[]> | Customer[] {
+    private async getGroupInPoolOrThrow(ctx: RequestContext, id: ID): Promise<CustomerGroup> {
+        const group = await this.connection.findOneInPool(ctx, CustomerGroup, id);
+        if (!group) {
+            throw new EntityNotFoundError('CustomerGroup', id);
+        }
+        return group;
+    }
+
+    /**
+     * The pool of a new group: the active pool, or the given one. A context which is not global
+     * may only name its own pool, since it cannot read another.
+     */
+    private async getPoolIdForNewGroup(ctx: RequestContext, poolId: ID | undefined): Promise<ID> {
+        if (poolId == null) {
+            return getActivePoolId(ctx, this.connection);
+        }
+        const readPoolId = await getReadPoolId(ctx, this.connection);
+        const pool =
+            readPoolId == null || idsAreEqual(readPoolId, poolId)
+                ? await this.connection.getRepository(ctx, CustomerPool).findOne({ where: { id: poolId } })
+                : undefined;
+        if (!pool) {
+            throw new EntityNotFoundError('CustomerPool', poolId);
+        }
+        return pool.id;
+    }
+
+    /**
+     * The Customers with the given ids which are visible in the context. A group holds only
+     * Customers of its own pool, so a Customer of another pool is refused.
+     */
+    private async getCustomersFromIds(ctx: RequestContext, ids: ID[], poolId: ID): Promise<Customer[]> {
         if (ids.length === 0) {
             return new Array<Customer>();
         } // TypeORM throws error when list is empty
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter customers by ctx.pool, not the Channel.
-        return this.connection
+        const qb = this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
-            .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('customer.groups', 'group')
             .where('customer.id IN (:...customerIds)', { customerIds: ids })
-            .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('customer.deletedAt is null')
-            .getMany();
+            .andWhere('customer.deletedAt is null');
+        const customers = await restrictToVisibleCustomers(ctx, qb, 'customer').getMany();
+        if (customers.some(customer => !idsAreEqual(customer.poolId, poolId))) {
+            throw new UserInputError('error.customer-not-in-customer-group-pool');
+        }
+        return customers;
     }
 }

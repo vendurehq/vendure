@@ -46,7 +46,7 @@ import { CustomerHistoryContainer } from './components/customer-history/customer
 import { customerHistoryQueryKey } from './components/customer-history/use-customer-history.js';
 import { CustomerOrderTable } from './components/customer-order-table.js';
 import { CustomerStatusBadge } from './components/customer-status-badge.js';
-import { CustomerStorefronts } from './components/customer-storefronts.js';
+import { CustomerPoolBadge } from './components/customer-pool-badge.js';
 import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,
@@ -88,12 +88,12 @@ function CustomerDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
-    const customerIdentityIsGlobal = useServerConfig()?.customerIdentityIsGlobal ?? true;
+    const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
     const { activeChannel } = useChannel();
-    // With separate customer bases, a Customer belongs to the customer base of the Channel it is
-    // created on. Creating one on the default Channel is rarely what is meant.
+    // With several customer pools, a Customer belongs to the pool of the Channel it is created on.
+    // Creating one on the default Channel is rarely what is meant.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && !customerIdentityIsGlobal && activeChannel?.code === DEFAULT_CHANNEL_CODE;
+        creatingNewEntity && hasSeveralCustomerPools && activeChannel?.code === DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -337,9 +337,9 @@ function CustomerDetailPage() {
                         <PageBlock column="side" blockId="status" title={<Trans>Status</Trans>}>
                             <CustomerStatusBadge user={entity.user} />
                         </PageBlock>
-                        {!customerIdentityIsGlobal && (
-                            <PageBlock column="side" blockId="storefronts" title={<Trans>Storefronts</Trans>}>
-                                <CustomerStorefronts channels={entity.identityScopeChannels} />
+                        {hasSeveralCustomerPools && (
+                            <PageBlock column="side" blockId="pool" title={<Trans>Customer pool</Trans>}>
+                                <CustomerPoolBadge pool={entity.pool} />
                             </PageBlock>
                         )}
                         <PageBlock column="side" blockId="groups" title={<Trans>Customer groups</Trans>}>

@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="41" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -11,10 +11,10 @@ quantity ordered, as well as the price and tax information.
 class OrderLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<OrderLine>)
     @Index()
-    @ManyToOne(type => Channel, { nullable: true, onDelete: 'SET NULL' })
-    sellerChannel?: Channel;
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
     @EntityId({ nullable: true })
-    sellerChannelId?: ID;
+    sellerId?: ID | null;
     @Index()
     @ManyToOne(type => ShippingLine, shippingLine => shippingLine.orderLines, {
         nullable: true,
@@ -69,6 +69,12 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     charges: PricedCharge[];
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
+    @Column({ default: true })
+    customerCanRemove: boolean;
+    @Column({ default: true })
+    customerCanChangeQuantity: boolean;
     @Money({ default: 0 })
     unitPrice: number;
     @Money({ default: 0 })
@@ -119,14 +125,17 @@ class OrderLine extends VendureEntity implements HasCustomFields {
 
 <div className="members-wrapper">
 
-### sellerChannel
+### seller
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}  since="4.0.0"  />
 
-The [Channel](/reference/typescript-api/entities/channel#channel) of the [Seller](/reference/typescript-api/entities/seller#seller) for a multivendor setup.
-### sellerChannelId
+The [Seller](/reference/typescript-api/entities/seller#seller) whose offer the line is, or `null` for the shop's own offer. It is set when
+the line is added, from the `sellerId` of the input, which needs the Seller's approved
+[Listing](/reference/typescript-api/entities/listing#listing) of the variant in the Store. It is part of what makes a line: the same variant
+from two Sellers is two lines. The [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy) splits the Order by it.
+### sellerId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### shippingLine
@@ -255,6 +264,24 @@ included in `proratedLinePrice`.
 
 Identifies a line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns, such as a free gift. It is
 unique within the Order. `null` for a line that the customer added.
+### notPurchasableReason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}  since="4.0.0"  />
+
+Why the line can't be bought, as found by the last check of the line, or `null` when it can.
+It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
+### customerCanRemove
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may remove the line in the Shop API. Always `true` for a line that the
+customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) sets it.
+### customerCanChangeQuantity
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may change the quantity of the line in the Shop API. Always `true` for a
+line that the customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)sets it.
 ### unitPrice
 
 <MemberInfo kind="property" type={`number`}   />
@@ -407,7 +434,7 @@ total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithT
 *Example*
 
 ```ts
-const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
 return -unitPrice * (args.discount / 100);
 ```
 

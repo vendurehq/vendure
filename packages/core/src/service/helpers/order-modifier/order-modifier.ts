@@ -98,7 +98,8 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
-import { getOrdersFromLines, orderLinesAreAllCancelled } from '../utils/order-utils';
+import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
+import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
 import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
@@ -223,18 +224,24 @@ export class OrderModifier {
      * @description
      * Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
      * matches, or `undefined` if no match is found. A line that the {@link OrderPricingStrategy} owns,
-     * one with a `pricingKey`, never matches, so the customer's units don't go into it.
+     * one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of
+     * another offer doesn't match either: the `sellerId` of the line must be the given one, which is
+     * `null` for the shop's own offer.
+     *
+     * @since 4.0.0 - Added the `sellerId` parameter
      */
     async getExistingOrderLine(
         ctx: RequestContext,
         order: Order,
         productVariantId: ID,
         customFields?: { [key: string]: any },
+        sellerId: ID | null = null,
     ): Promise<OrderLine | undefined> {
         for (const line of order.lines) {
             const match =
                 line.pricingKey == null &&
                 idsAreEqual(line.productVariantId, productVariantId) &&
+                isSameSeller(line.sellerId, sellerId) &&
                 (await this.customFieldsAreEqual(ctx, line, customFields, line.customFields));
             if (match) {
                 return line;
@@ -245,22 +252,33 @@ export class OrderModifier {
     /**
      * @description
      * Returns the OrderLine containing the given {@link ProductVariant}, taking into account any custom field values. If no existing
-     * OrderLine is found, a new OrderLine will be created.
+     * OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
+     * Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
+     * Seller has an approved Listing of the variant in the Store.
      *
      * A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
      * relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still
      * applied, without a query when the object already carries its catalog price. The caller is
      * then responsible for the checks that loading does: that the variant is not deleted and is in
      * the Store of the context.
+     *
+     * @since 4.0.0 - Added the `sellerId` and `productVariant` parameters
      */
     async getOrCreateOrderLine(
         ctx: RequestContext,
         order: Order,
         productVariantId: ID,
         customFields?: { [key: string]: any },
+        sellerId: ID | null = null,
         productVariant?: ProductVariant,
     ) {
-        const existingOrderLine = await this.getExistingOrderLine(ctx, order, productVariantId, customFields);
+        const existingOrderLine = await this.getExistingOrderLine(
+            ctx,
+            order,
+            productVariantId,
+            customFields,
+            sellerId,
+        );
         if (existingOrderLine) {
             return existingOrderLine;
         }
@@ -271,8 +289,8 @@ export class OrderModifier {
             );
         }
         const variant = productVariant
-            ? await this.productVariantService.applyChannelPriceAndTax(productVariant, ctx, order)
-            : await this.getProductVariantOrThrow(ctx, productVariantId, order);
+            ? await this.productVariantService.applyOfferPriceAndTax(productVariant, ctx, sellerId, order)
+            : await this.getProductVariantOrThrow(ctx, productVariantId, order, sellerId);
         const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
@@ -289,6 +307,9 @@ export class OrderModifier {
                 taxLines: [],
                 customFields,
                 quantity: 0,
+                sellerId,
+                customerCanRemove: true,
+                customerCanChangeQuantity: true,
             }),
         );
         order.lines.push(orderLine);
@@ -300,9 +321,11 @@ export class OrderModifier {
      * @description
      * The part of the line changes that {@link OrderPricingStrategy}.afterPricing returned that would
      * change the Order (`changes` is `undefined` when nothing would change). A refused `pricingKey`
-     * is never added. Each quantity is limited to the saleable stock of its ProductVariant and to the
-     * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when the strategy asked for more.
-     * The lines that get fewer units than asked for are the `shortfalls`.
+     * is never added. A line with `customerCanChangeQuantity` keeps its quantity once it is there.
+     * Each quantity is limited to the saleable stock of its ProductVariant and to the
+     * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when a line gets fewer units.
+     * The lines that get fewer units than asked for (or, on a line the customer may change, than
+     * the customer's quantity) are the `shortfalls`.
      * A line with no units left is a removal. `stockCtx` is the context in which the saleable stock
      * is read: the Order's own Channel when the Order is edited from a global context.
      *
@@ -324,9 +347,18 @@ export class OrderModifier {
                 continue;
             }
             const existing = lineFor(add.pricingKey);
-            const quantity = await this.constrainStrategyLineQuantity(ctx, stockCtx, order, add, existing);
-            if (add.quantity > 0 && quantity < add.quantity) {
-                shortfalls.push({ pricingKey: add.pricingKey, requested: add.quantity, quantity });
+            // A line the customer may change keeps its quantity once it is there. The strategy's
+            // quantity is only the initial one, and 0 still removes the line.
+            const wanted =
+                existing &&
+                add.quantity > 0 &&
+                idsAreEqual(existing.productVariantId, add.productVariantId) &&
+                customerPermissionsOf(add).customerCanChangeQuantity
+                    ? { ...add, quantity: existing.quantity }
+                    : add;
+            const quantity = await this.constrainStrategyLineQuantity(ctx, stockCtx, order, wanted, existing);
+            if (wanted.quantity > 0 && quantity < wanted.quantity) {
+                shortfalls.push({ pricingKey: add.pricingKey, requested: wanted.quantity, quantity });
             }
             if (quantity <= 0) {
                 removeLines.add(add.pricingKey);
@@ -336,6 +368,7 @@ export class OrderModifier {
                 !existing ||
                 !idsAreEqual(existing.productVariantId, add.productVariantId) ||
                 existing.quantity !== quantity ||
+                !customerPermissionsAreEqual(existing, add) ||
                 (add.customFields != null &&
                     !(await this.customFieldsAreEqual(
                         ctx,
@@ -380,19 +413,25 @@ export class OrderModifier {
                 existing = undefined;
             }
             const line = existing ?? (await this.insertStrategyLine(ctx, order, add));
-            if (
-                existing &&
+            const customFieldsChanged =
+                existing != null &&
                 add.customFields != null &&
-                !(await this.customFieldsAreEqual(ctx, existing, add.customFields, existing.customFields))
-            ) {
-                existing.customFields = { ...existing.customFields, ...add.customFields };
+                !(await this.customFieldsAreEqual(ctx, existing, add.customFields, existing.customFields));
+            const permissionsChanged = existing != null && !customerPermissionsAreEqual(existing, add);
+            if (existing && (customFieldsChanged || permissionsChanged)) {
+                Object.assign(existing, customerPermissionsOf(add));
+                if (customFieldsChanged) {
+                    existing.customFields = { ...existing.customFields, ...add.customFields };
+                }
                 await this.connection.getRepository(ctx, OrderLine).save(existing, { reload: false });
-                await this.customFieldRelationService.updateRelations(
-                    ctx,
-                    OrderLine,
-                    { customFields: add.customFields },
-                    existing,
-                );
+                if (customFieldsChanged) {
+                    await this.customFieldRelationService.updateRelations(
+                        ctx,
+                        OrderLine,
+                        { customFields: add.customFields },
+                        existing,
+                    );
+                }
             }
             if (line.quantity !== add.quantity) {
                 await this.updateOrderLineQuantity(ctx, line, add.quantity, order);
@@ -434,6 +473,7 @@ export class OrderModifier {
             add.quantity,
             0,
             inOtherLines,
+            { orderId: order.id },
         );
         const quantity = Math.max(
             0,
@@ -444,8 +484,8 @@ export class OrderModifier {
         const lineChanges = existing ? quantity !== existing.quantity : quantity > 0;
         if (quantity < add.quantity && lineChanges) {
             Logger.warn(
-                `Order ${order.code}: the line "${add.pricingKey}" gets ${quantity} of the ${add.quantity} units ` +
-                    'that afterPricing asked for, because of the saleable stock or the order limits',
+                `Order ${order.code}: the line "${add.pricingKey}" is limited to ${quantity} of ${add.quantity} units, ` +
+                    'because of the saleable stock or the order limits',
                 'OrderPricing',
             );
         }
@@ -485,6 +525,7 @@ export class OrderModifier {
             quantity: 0,
             orderPlacedQuantity: 0,
             pricingKey: add.pricingKey,
+            ...customerPermissionsOf(add),
         });
         const inserted = await repo
             .createQueryBuilder()
@@ -514,8 +555,7 @@ export class OrderModifier {
     }
 
     /**
-     * Sets the seller channel and the custom field relations of a new OrderLine, and publishes its
-     * `created` event.
+     * Sets the custom field relations of a new OrderLine, and publishes its `created` event.
      */
     private async completeNewOrderLine(
         ctx: RequestContext,
@@ -523,16 +563,6 @@ export class OrderModifier {
         orderLine: OrderLine,
         customFields: { [key: string]: any } | undefined,
     ) {
-        const { orderSellerStrategy } = this.configService.orderOptions;
-        if (typeof orderSellerStrategy.setOrderLineSellerChannel === 'function') {
-            orderLine.sellerChannel = await orderSellerStrategy.setOrderLineSellerChannel(ctx, orderLine);
-            await this.connection.bulkUpdate(
-                ctx,
-                OrderLine,
-                { id: orderLine.id },
-                { sellerChannelId: orderLine.sellerChannel?.id ?? null },
-            );
-        }
         await this.customFieldRelationService.updateRelations(ctx, OrderLine, { customFields }, orderLine);
         await this.eventBus.publish(new OrderLineEvent(ctx, order, orderLine, 'created'));
     }
@@ -669,12 +699,16 @@ export class OrderModifier {
         // its stock movements
         const pricing =
             pricedCancellation ??
-            (await this.orderPricingRunner.priceCancellation(ctx, fullOrder, {
-                cancelled: lineInputs
-                    .filter(line => 0 < line.quantity)
-                    .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
-                cancelShipping: input.cancelShipping === true,
-            }));
+            (await this.orderPricingRunner.priceCancellation(
+                await this.requestContextService.forOrderMarket(ctx, fullOrder),
+                fullOrder,
+                {
+                    cancelled: lineInputs
+                        .filter(line => 0 < line.quantity)
+                        .map(({ orderLineId, quantity }) => ({ orderLineId, quantity })),
+                    cancelShipping: input.cancelShipping === true,
+                },
+            ));
         if ('increase' in pricing) {
             return new CancellationWouldIncreaseTotalError(pricing.increase);
         }
@@ -749,13 +783,15 @@ export class OrderModifier {
     }
 
     async modifyOrder(
-        ctx: RequestContext,
+        requestCtx: RequestContext,
         input: ModifyOrderInput,
         order: Order,
     ): Promise<
         | JustErrorResults<ModifyOrderResult>
         | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
     > {
+        // The Order is priced in its own Market, whichever Market the request is in
+        const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
         if (input.shippingMethods && input.shippingMethodIds) {
             throw new UserInputError('error.modify-order-shipping-method-arguments-conflict');
         }
@@ -841,7 +877,14 @@ export class OrderModifier {
             }
 
             const customFields = (row as any).customFields || {};
-            const orderLine = await this.getOrCreateOrderLine(ctx, order, productVariantId, customFields);
+            const sellerId = row.sellerId ?? null;
+            const orderLine = await this.getOrCreateOrderLine(
+                ctx,
+                order,
+                productVariantId,
+                customFields,
+                sellerId,
+            );
             // The allocation in updateOrderLineQuantity runs in this transaction, so the check
             // re-reads the rows locked by lockStockLevelsForModification() above.
             const correctedQuantity = await this.constrainQuantityToSaleable(
@@ -850,7 +893,7 @@ export class OrderModifier {
                 quantity,
                 0,
                 0,
-                { lockStockLevels: true },
+                { lockStockLevels: true, sellerId },
             );
             if (orderItemsLimit < currentItemsCount + correctedQuantity) {
                 return new OrderLimitError({ maxItems: orderItemsLimit });
@@ -914,7 +957,7 @@ export class OrderModifier {
                     quantity - initialLineQuantity,
                     0,
                     0,
-                    { lockStockLevels: true },
+                    { lockStockLevels: true, sellerId: orderLine.sellerId ?? null },
                 );
                 correctedQuantity = initialLineQuantity + additionalQuantity;
             }
@@ -1037,9 +1080,8 @@ export class OrderModifier {
 
         if (input.updateShippingAddress || input.updateBillingAddress) {
             // The lines added above were priced with the tax Zone of the old addresses
-            // TODO(v4-channels P3-2): the tax Zone cache keys keep the Channel id; key them by the order's Market, as the ProductPriceApplicator key is.
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx.channelId, order.id), undefined);
-            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx.channelId, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone(ctx, order.id), undefined);
+            this.requestCache.set(ctx, CacheKey.ActiveTaxZone_PPA(ctx, order.id), undefined);
         }
 
         if (input.couponCodes) {
@@ -1094,7 +1136,7 @@ export class OrderModifier {
 
         const updatedOrderLines = order.lines.filter(l => updatedOrderLineIds.includes(l.id));
         const activePromotionsPre = await this.promotionService.getActivePromotionsOnOrder(ctx, order.id);
-        const promotions = await this.getPromotionCandidates(ctx, activePromotionsPre);
+        const promotions = await this.getPromotionCandidates(ctx, order, activePromotionsPre);
         const shippingMethodSelections = input.shippingMethods ?? input.shippingMethodIds;
         // An empty list is no shipping change, as noChangesSpecified() treats it
         let shippingMethodsSet: SetShippingMethodsResult | undefined;
@@ -1112,9 +1154,10 @@ export class OrderModifier {
         const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
         const entries: OrderLinePriceEntry[] = [];
         for (const orderLine of updatedOrderLines) {
-            const variant = await this.productVariantService.applyChannelPriceAndTax(
+            const variant = await this.productVariantService.applyOfferPriceAndTax(
                 orderLine.productVariant,
                 ctx,
+                orderLine.sellerId ?? null,
                 order,
             );
             entries.push({
@@ -1256,10 +1299,11 @@ export class OrderModifier {
      * @since 4.0.0 returns a {@link SetShippingMethodsResult} rather than the Order
      */
     async setShippingMethods(
-        ctx: RequestContext,
+        requestCtx: RequestContext,
         order: Order,
         shippingMethods: Array<ID | ShippingMethodSelectionInput>,
     ): Promise<SetShippingMethodsResult | IneligibleShippingMethodError> {
+        const ctx = await this.requestContextService.forOrderMarket(requestCtx, order);
         const selections = toShippingMethodSelections(shippingMethods);
         for (const [i, { shippingMethodId, shippingOptionCode }] of selections.entries()) {
             const shippingMethod = await this.shippingCalculator.getMethodIfEligible(
@@ -1276,8 +1320,7 @@ export class OrderModifier {
                     order,
                     adjustments: [],
                     listPrice: 0,
-                    // TODO(v4-channels P3-2): the ShippingLine keeps the Channel's pricesIncludeTax so the order never mixes Market and Channel.
-                    listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                    listPriceIncludesTax: ctx.requireMarket().pricesIncludeTax,
                     taxLines: [],
                 });
                 if (order.shippingLines) {
@@ -1319,9 +1362,18 @@ export class OrderModifier {
         }
         const { shippingLineAssignmentStrategy } = this.configService.shippingOptions;
         const selectedLines: SelectedShippingLine[] = [];
+        // A line goes to the first selected ShippingLine that the strategy assigns it to, so that
+        // two selected methods which both ship it (such as a Store method marked
+        // `availableToSellers` and a Seller's own method) do not both charge for it. A ShippingLine
+        // left with no lines is not priced, and is removed when the Order is next recalculated.
+        const assignedLineIds = new Set<string>();
         for (const shippingLine of order.shippingLines) {
-            const orderLinesForShippingLine =
-                await shippingLineAssignmentStrategy.assignShippingLineToOrderLines(ctx, shippingLine, order);
+            const orderLinesForShippingLine = (
+                await shippingLineAssignmentStrategy.assignShippingLineToOrderLines(ctx, shippingLine, order)
+            ).filter(line => !assignedLineIds.has(String(line.id)));
+            for (const line of orderLinesForShippingLine) {
+                assignedLineIds.add(String(line.id));
+            }
             await this.connection.bulkUpdate(
                 ctx,
                 OrderLine,
@@ -1345,23 +1397,28 @@ export class OrderModifier {
     }
 
     /**
-     * The Promotions to re-test a modified Order against: those active in the Channel, plus those
-     * already on the Order. The customer paid with the latter, so one which has been disabled since
-     * still applies as long as its conditions pass. Soft-deleted Promotions are left out.
+     * The Promotions to re-test a modified Order against: those active in the Store and those of the
+     * Sellers of its lines, plus those already on the Order. The customer paid with the latter, so
+     * one which has been disabled since still applies as long as its conditions pass. Soft-deleted
+     * Promotions are left out.
      */
-    private async getPromotionCandidates(ctx: RequestContext, onOrder: Promotion[]): Promise<Promotion[]> {
-        const activeInChannel = await this.promotionService.getActivePromotionsInChannel(ctx);
+    private async getPromotionCandidates(
+        ctx: RequestContext,
+        order: Order,
+        onOrder: Promotion[],
+    ): Promise<Promotion[]> {
+        const activeForOrder = await this.promotionService.getActivePromotionsForOrder(ctx, order);
         const missingIds = onOrder
-            .filter(p => !activeInChannel.some(active => idsAreEqual(active.id, p.id)))
+            .filter(p => !activeForOrder.some(active => idsAreEqual(active.id, p.id)))
             .map(p => p.id);
         if (!missingIds.length) {
-            return activeInChannel;
+            return activeForOrder;
         }
         const missing = await this.connection.getRepository(ctx, Promotion).find({
             where: { id: In(missingIds), deletedAt: IsNull() },
             relations: { translations: true },
         });
-        return [...activeInChannel, ...missing.map(p => this.translator.translate(p, ctx))].sort(
+        return [...activeForOrder, ...missing.map(p => this.translator.translate(p, ctx))].sort(
             (a, b) => a.priorityScore - b.priorityScore,
         );
     }
@@ -1492,25 +1549,39 @@ export class OrderModifier {
             : existingCustomFields?.[key];
     }
 
+    /**
+     * The variant of a new line, with the price of its offer. The shop's offer needs the variant in
+     * the Store. A Seller's offer is listed by the Seller's own Listing, which OrderService checks,
+     * so its variant need not be in the Store.
+     */
     private async getProductVariantOrThrow(
         ctx: RequestContext,
         productVariantId: ID,
         order: Order,
+        sellerId: ID | null = null,
     ): Promise<ProductVariant> {
-        const variant = await this.connection.findOneInChannel(
-            ctx,
-            ProductVariant,
-            productVariantId,
-            ctx.storeId,
-            {
-                relations: ['product', 'taxCategory'],
-                loadEagerRelations: false,
-                where: { deletedAt: IsNull() },
-            },
-        );
+        const options = {
+            relations: ['product', 'taxCategory'],
+            loadEagerRelations: false,
+            where: { deletedAt: IsNull() },
+        };
+        const variant =
+            sellerId == null
+                ? await this.connection.findOneInChannel(
+                      ctx,
+                      ProductVariant,
+                      productVariantId,
+                      getStoreIdOfRead(ctx),
+                      options,
+                  )
+                : await this.connection.getRepository(ctx, ProductVariant).findOne({
+                      relations: { product: true, taxCategory: true },
+                      loadEagerRelations: false,
+                      where: { id: productVariantId, deletedAt: IsNull() },
+                  });
 
         if (variant) {
-            return await this.productVariantService.applyChannelPriceAndTax(variant, ctx, order);
+            return await this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order);
         } else {
             throw new EntityNotFoundError('ProductVariant', productVariantId);
         }
@@ -1530,4 +1601,24 @@ export class OrderModifier {
         ].filter((id): id is ID => id != null);
         await this.stockLevelService.lockStockLevelsForVariants(ctx, variantIds);
     }
+}
+
+/**
+ * What the customer may do with a strategy's line, with the defaults filled in.
+ */
+function customerPermissionsOf(
+    add: OrderPricingLineToAdd,
+): Pick<OrderLine, 'customerCanRemove' | 'customerCanChangeQuantity'> {
+    return {
+        customerCanRemove: add.customerCanRemove ?? true,
+        customerCanChangeQuantity: add.customerCanChangeQuantity ?? false,
+    };
+}
+
+function customerPermissionsAreEqual(line: OrderLine, add: OrderPricingLineToAdd): boolean {
+    const permissions = customerPermissionsOf(add);
+    return (
+        line.customerCanRemove === permissions.customerCanRemove &&
+        line.customerCanChangeQuantity === permissions.customerCanChangeQuantity
+    );
 }

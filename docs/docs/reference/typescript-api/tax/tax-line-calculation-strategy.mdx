@@ -114,35 +114,6 @@ per Order and its contents, so that it asks only when the Order changed.
 
 
 </div>
-## ChargeTaxLines
-
-<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
-
-The tax lines of a charge that is taxed on its own rather than like its line, matched to the
-charge by `adjustmentSource`.
-
-```ts title="Signature"
-interface ChargeTaxLines {
-    adjustmentSource: string;
-    taxLines: SnapshotTaxLine[];
-}
-```
-
-<div className="members-wrapper">
-
-### adjustmentSource
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### taxLines
-
-<MemberInfo kind="property" type={`SnapshotTaxLine[]`}   />
-
-
-
-
-</div>
 ## CalculateTaxLinesArgs
 
 <GenerationInfo sourceFile="packages/core/src/config/tax/tax-line-calculation-strategy.ts" sourceLine="150" packageName="@vendure/core" />

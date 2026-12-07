@@ -72,7 +72,7 @@ The full API key will be displayed **once**. Copy it immediately or download the
 ```graphql
 mutation {
     createApiKey(input: {
-        roleAssignments: [{ roleId: "3", channelId: "1" }]
+        roleAssignments: [{ roleId: "3", scope: { kind: STORE, storeId: "1" } }]
         translations: [{
             languageCode: en
             name: "ERP Sync Key"
@@ -154,7 +154,7 @@ When a request arrives with an API key:
 5. The session associated with the key's user is loaded (or created if missing)
 6. The request proceeds with that user's roles and permissions
 
-### Permissions and channels
+### Permissions and scope
 
 Each API key is associated with a **dedicated user** that holds the key's roles. This user:
 
@@ -165,7 +165,15 @@ Each API key is associated with a **dedicated user** that holds the key's roles.
 
 The key also tracks an **owner** — the administrator who created it. This is useful for auditing.
 
-API keys are **channel-aware**. When you create an API key in a specific channel context, it is scoped to that channel. The key's permissions only apply within its assigned channels, just like any other user in a multi-channel setup.
+An API key belongs to no Store or Channel. Its scope comes only from the role assignments of its user, which can be **global**, in one **Store**, or for one **Seller**, as for any other user:
+
+- A key with a global role holds that role's permissions in every Store, including Stores created later. This suits an import which runs in a global context.
+- A key with a role in a Store holds its permissions in that Store only. Presented with the token of another Store, it can do nothing there.
+- A key can never hold the SuperAdmin role.
+
+A key created with the deprecated `roleIds` input gets its roles at the scope of the request: global in a request to the default channel, and the request's Store otherwise.
+
+You see and manage the keys whose roles you could grant yourself. A key which holds no role is visible to the administrator who created it, and to those who hold `ReadApiKey` globally.
 
 ## Real-world examples
 

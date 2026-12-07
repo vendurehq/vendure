@@ -24,6 +24,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
@@ -42,12 +43,16 @@ import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-
 import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
 import { SlugValidator, ValidateSlugsOptions } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { isOptionGroupReadable } from '../helpers/utils/option-group-readability';
-import { getFacetValuesHiddenFromContext, isOwnedBySameOwnerOrGlobal } from '../helpers/utils/owner-scope';
+import {
+    getFacetValuesHiddenFromContext,
+    getStoreIdOfRead,
+    isOwnedBySameOwnerOrGlobal,
+} from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
@@ -121,7 +126,7 @@ export class ProductService {
 
         const qb = this.listQueryBuilder.build(Product, options, {
             relations: effectiveRelations,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: { deletedAt: IsNull() },
             ctx,
             customPropertyMap,
@@ -131,6 +136,10 @@ export class ProductService {
             // `enabled: false`.
             storeCatalogCondition: ctx.apiType === 'shop' ? 'listed' : 'member',
         });
+        if (ctx.apiType === 'shop') {
+            // Nor a Product which the Market and SalesChannel hide: one with no variant they offer
+            await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+        }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
                 this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
@@ -153,7 +162,7 @@ export class ProductService {
             // when serving via the Shop API.
             effectiveRelations.push('facetValues.facet');
         }
-        const product = await this.connection.findOneInStore(ctx, Product, productId, ctx.storeId, {
+        const product = await this.connection.findOneInStore(ctx, Product, productId, getStoreIdOfRead(ctx), {
             relations: unique(effectiveRelations),
             where: {
                 deletedAt: IsNull(),
@@ -177,21 +186,24 @@ export class ProductService {
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         FindOptionsUtils.joinEagerRelations(qb, qb.alias, qb.expressionMap.mainAlias!.metadata);
         qb.andWhere('product.deletedAt IS NULL').andWhere('product.id IN (:...ids)', { ids: productIds });
-        const inStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
-            qb,
-            Product,
-            'product',
-            ctx.storeId,
-            'member',
-        );
-        return qb
-            .andWhere(inStore)
-            .getMany()
-            .then(products => {
-                return products.map(product =>
-                    this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
-                );
-            });
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        } else {
+            qb.andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    qb,
+                    Product,
+                    'product',
+                    ctx.storeId,
+                    'member',
+                ),
+            );
+        }
+        return qb.getMany().then(products => {
+            return products.map(product =>
+                this.translator.translate(product, ctx, ['facetValues', ['facetValues', 'facet']]),
+            );
+        });
     }
 
     /**
@@ -200,7 +212,7 @@ export class ProductService {
      * A global Product is a member of every Store whose `globalCatalog` is `ALL`, also without a row.
      */
     async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        await this.connection.getEntityOrThrow(ctx, Product, productId, { channelId: ctx.storeId });
+        await this.connection.getEntityOrThrow(ctx, Product, productId, { channelId: getStoreIdOfRead(ctx) });
         return (await this.getChannelsOfProducts(ctx, [productId])).get(String(productId)) ?? [];
     }
 
@@ -245,11 +257,17 @@ export class ProductService {
         slugOptions?: ValidateSlugsOptions,
     ): Promise<Translated<Product>> {
         const { owner: ownerInput, ...productInput } = input;
-        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
-            Permission.CreateCatalog,
-            Permission.CreateProduct,
-        ]);
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(
+            ctx,
+            ownerInput,
+            [Permission.CreateCatalog, Permission.CreateProduct],
+            SELLER_OWNABLE,
+        );
         await this.slugValidator.validateSlugs(ctx, input, ProductTranslation, owner, slugOptions);
+        // A Seller context reads its own Products by their owner, so the Seller's Product it creates
+        // is in no Store. Elsewhere a Seller's Product is held in the Store of the context off sale,
+        // so that that Store's global admins can read it there: the shop never sells it (RFC 6.4).
+        const heldInNoStore = owner.ownerSellerId != null && ctx.isSellerContext;
         const product = await this.translatableSaver.create({
             ctx,
             input: productInput,
@@ -257,8 +275,12 @@ export class ProductService {
             translationType: ProductTranslation,
             beforeSave: async p => {
                 Object.assign(p, owner);
-                await this.channelService.assignToCurrentChannel(p, ctx);
-                assignToOwnerStoreChannel(p, owner.ownerStoreId);
+                if (heldInNoStore) {
+                    p.channels = [];
+                } else {
+                    await this.channelService.assignToCurrentChannel(p, ctx);
+                    assignToOwnerStoreChannel(p, owner.ownerStoreId);
+                }
                 if (input.facetValueIds) {
                     p.facetValues = await this.facetValueService.findByIds(ctx, input.facetValueIds);
                 }
@@ -267,7 +289,14 @@ export class ProductService {
         });
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
-        await this.channelEnabledChecker.updateEnabledInChannel(ctx, Product, product.id, input);
+        if (!heldInNoStore) {
+            await this.channelEnabledChecker.updateEnabledInChannel(
+                ctx,
+                Product,
+                product.id,
+                owner.ownerSellerId != null ? { enabledInChannel: input.enabledInChannel ?? false } : input,
+            );
+        }
         await this.eventBus.publish(new ProductEvent(ctx, product, 'created', input));
 
         return assertFound(this.findOne(ctx, product.id));
@@ -275,7 +304,7 @@ export class ProductService {
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             relations: ['facetValues', 'facetValues.channels', 'assets'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
@@ -324,7 +353,7 @@ export class ProductService {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             relations: ['variants', 'optionGroups'],
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, product, [
@@ -366,10 +395,11 @@ export class ProductService {
         ctx: RequestContext,
         input: AssignProductsToChannelInput,
     ): Promise<Array<Translated<Product>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -378,7 +408,7 @@ export class ProductService {
             ctx,
             Product,
             input.productIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {
                 relations: { variants: true, assets: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -389,6 +419,7 @@ export class ProductService {
             return [];
         }
         const productIds = unique(productsWithVariants.map(p => p.id));
+        await this.channelEnabledChecker.assertNotSellerOwned(ctx, Product, productIds);
         await this.slugValidator.assertNoConflictsInChannel(
             ctx,
             ProductTranslation,
@@ -458,10 +489,11 @@ export class ProductService {
         ctx: RequestContext,
         input: RemoveProductsFromChannelInput,
     ): Promise<Array<Translated<Product>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdateCatalog,
-            Permission.UpdateProduct,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -470,7 +502,7 @@ export class ProductService {
             ctx,
             Product,
             input.productIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {
                 relations: { variants: true, optionGroups: { options: true } },
                 relationLoadStrategy: 'query',
@@ -571,7 +603,7 @@ export class ProductService {
             ctx,
             ProductOptionGroup,
             optionGroupId,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
         if (!optionGroup || !(await isOptionGroupReadable(ctx, this.connection, optionGroup))) {
@@ -646,7 +678,7 @@ export class ProductService {
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

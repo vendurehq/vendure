@@ -1,19 +1,29 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    Channel,
     Collection,
     CollectionStore,
+    ID,
     Listing,
     mergeConfig,
+    PaymentMethod,
+    PriceList,
+    PriceListEntry,
     Product,
     ProductStore,
     ProductVariant,
+    Promotion,
     SettingsStoreScopes,
+    ShippingMethod,
+    StockLocation,
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
+import { In, IsNull, Not } from 'typeorm';
 
 import { initialData } from '../../../../../e2e-common/e2e-initial-data';
 import {
@@ -44,10 +54,14 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
+import { listSellerOffers } from '../../utils/seller-offers';
+import { storeScope } from '../../utils/role-scope';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
+    assignFixtureShippingMethodsDocument,
     createFixtureApiKeyDocument,
+    createFixtureCustomerPoolDocument,
     createPaymentMethodDocument,
     getFixtureFacetsDocument,
     getFixtureProductsDocument,
@@ -148,7 +162,7 @@ const zoneCountry: Record<string, string> = { Europe: 'AT', Germany: 'DE', Switz
 
 async function buildFixture(
     fixture: FixtureDefinition,
-    { adminClient, shopClient }: Pick<LoadedFixture, 'adminClient' | 'shopClient'>,
+    { server, adminClient, shopClient }: Pick<LoadedFixture, 'server' | 'adminClient' | 'shopClient'>,
 ): Promise<LoadedFixture['channels']> {
     const channels: LoadedFixture['channels'] = {
         [DEFAULT]: { id: 'T_1', token: E2E_DEFAULT_CHANNEL_TOKEN },
@@ -182,7 +196,14 @@ async function buildFixture(
     // setup() may change the session of the client
     await adminClient.asSuperAdmin();
 
+    const poolIds: Record<string, string> = {};
     for (const c of fixture.channels ?? []) {
+        if (c.customerPool && !poolIds[c.customerPool]) {
+            const { createCustomerPool } = await adminClient.query(createFixtureCustomerPoolDocument, {
+                code: c.customerPool,
+            });
+            poolIds[c.customerPool] = createCustomerPool.id;
+        }
         const currencyCode = c.currencyCode ?? CurrencyCode.USD;
         const extraCurrencies = Object.entries(c.extraCurrencies ?? {}) as Array<[CurrencyCode, number]>;
         const token = `${c.code}-token`;
@@ -200,6 +221,7 @@ async function buildFixture(
                 pricesIncludeTax: true,
                 defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
                 defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
+                customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
             },
         });
         if (!('token' in createChannel)) {
@@ -277,7 +299,10 @@ async function buildFixture(
                 lastName: 'Admin',
                 emailAddress: `${name}@example.com`,
                 password: 'test',
-                roleAssignments: codes.map(code => ({ roleId: createRole.id, channelId: channel(code).id })),
+                roleAssignments: codes.map(code => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channel(code).id),
+                })),
             },
         });
     }
@@ -304,7 +329,7 @@ async function buildFixture(
                 input: {
                     roleAssignments: codes.map(code => ({
                         roleId: createRole.id,
-                        channelId: channel(code).id,
+                        scope: storeScope(channel(code).id),
                     })),
                     translations: [{ languageCode: LanguageCode.en, name }],
                 },
@@ -401,7 +426,7 @@ async function buildFixture(
     for (const code of new Set(orders.map(o => o.channel))) {
         const channelOrders = orders.filter(o => o.channel === code);
         if (channelOrders.some(o => !o.shippingMethods)) {
-            await onChannel(code, () =>
+            const { createShippingMethod } = await onChannel(code, () =>
                 adminClient.query(createShippingMethodDocument, {
                     input: {
                         code: `${code}-shipping`,
@@ -422,6 +447,12 @@ async function buildFixture(
                     },
                 }),
             );
+            // v3 also assigned every ShippingMethod to the default Channel
+            if (code !== DEFAULT) {
+                await adminClient.query(assignFixtureShippingMethodsDocument, {
+                    input: { channelId: channel(DEFAULT).id, shippingMethodIds: [createShippingMethod.id] },
+                });
+            }
         }
         if (channelOrders.some(o => !o.paymentMethod)) {
             await onChannel(code, () =>
@@ -437,10 +468,37 @@ async function buildFixture(
         }
     }
 
+    // v3 rows have no owner, and each is offered in every Channel it is assigned to
+    for (const entity of [PaymentMethod, Promotion, ShippingMethod]) {
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .update(entity)
+            .set({ ownerStoreId: null })
+            .execute();
+    }
+
+    // The Listings of the Sellers whose products the orders buy, in the Store of each order
+    const sellerIds = new Map<string, string>();
+    for (const order of orders) {
+        for (const [slug, sellerCode] of Object.entries(order.sellers ?? {})) {
+            const key = `${order.channel}:${sellerCode}:${slug}`;
+            if (sellerCode && !sellerIds.has(key)) {
+                const sellerId = await listSellerOffers(server, adminClient, {
+                    seller: { sellerChannelId: channel(sellerCode).id },
+                    variantIds: [product(slug as ProductSlug).variants[0].id],
+                    storeId: channel(order.channel).id,
+                });
+                sellerIds.set(key, sellerId);
+            }
+        }
+    }
+
     for (const {
         channel: code,
         emailAddress,
         products: slugs,
+        sellers = {},
         shippingMethods = [`${code}-shipping`],
         paymentMethod,
     } of orders) {
@@ -449,9 +507,11 @@ async function buildFixture(
         // Logging in switches the client to the first Channel of the user
         shopClient.setChannelToken(channel(code).token);
         for (const slug of slugs) {
+            const sellerCode = sellers[slug];
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: product(slug).variants[0].id,
                 quantity: 1,
+                sellerId: sellerCode ? sellerIds.get(`${code}:${sellerCode}:${slug}`) : undefined,
             });
         }
         await shopClient.query(setShippingAddressDocument, {
@@ -483,6 +543,59 @@ async function buildFixture(
         await shopClient.asAnonymousUser();
     }
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    await rewindSellersToV3(server.app.get(TransactionalConnection));
 
     return channels;
+}
+
+/**
+ * Gives the data of the Sellers its v3 shape, once the orders are placed: v3 had no Listings or
+ * price lists of Sellers, and the multivendor plugin created a Seller's warehouse and shipping
+ * method in the default Channel and assigned them to the Seller's Channel as well.
+ */
+async function rewindSellersToV3(connection: TransactionalConnection) {
+    const manager = connection.rawConnection.manager;
+    await manager.createQueryBuilder().delete().from(Listing).where('sellerId IS NOT NULL').execute();
+    const sellerLists = await manager.find(PriceList, { where: { ownerSellerId: Not(IsNull()) } });
+    if (sellerLists.length) {
+        const listIds = sellerLists.map(list => list.id);
+        await manager.delete(PriceListEntry, { priceListId: In(listIds) });
+        await manager.delete(PriceList, { id: In(listIds) });
+    }
+    // v3 assigned them to the default Channel as well
+    const channelsOfSeller = (sellerId: ID | null) =>
+        manager.find(Channel, {
+            where: [{ sellerId: sellerId ?? undefined }, { code: DEFAULT_CHANNEL_CODE }],
+        });
+    const sellerLocations = await manager.find(StockLocation, { where: { ownerSellerId: Not(IsNull()) } });
+    for (const location of sellerLocations) {
+        const sellerChannels = await channelsOfSeller(location.ownerSellerId);
+        await manager
+            .createQueryBuilder()
+            .update(StockLocation)
+            .set({ ownerSellerId: null, ownerStoreId: 1 })
+            .where({ id: location.id })
+            .execute();
+        await manager
+            .createQueryBuilder()
+            .relation(StockLocation, 'channels')
+            .of(location.id)
+            .add(sellerChannels.map(c => c.id));
+    }
+    // v3 had no owners of shipping methods (see above), and no availableToSellers
+    const sellerMethods = await manager.find(ShippingMethod, { where: { ownerSellerId: Not(IsNull()) } });
+    for (const method of sellerMethods) {
+        const sellerChannels = await channelsOfSeller(method.ownerSellerId);
+        await manager
+            .createQueryBuilder()
+            .update(ShippingMethod)
+            .set({ ownerSellerId: null, ownerStoreId: null, availableToSellers: false })
+            .where({ id: method.id })
+            .execute();
+        await manager
+            .createQueryBuilder()
+            .relation(ShippingMethod, 'channels')
+            .of(method.id)
+            .add(sellerChannels.map(c => c.id));
+    }
 }

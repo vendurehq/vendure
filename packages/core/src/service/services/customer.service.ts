@@ -16,6 +16,7 @@ import {
     DeletionResult,
     HistoryEntryType,
     OrderAddress,
+    Permission,
     UpdateAddressInput,
     UpdateCustomerInput,
     UpdateCustomerNoteInput,
@@ -45,10 +46,13 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual, normalizeEmailAddress } from '../../common/utils';
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../config/config.service';
+import { getStoreScopedCustomFields } from '../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { VendureFindOneOptions } from '../../connection/types';
 import { Address } from '../../entity/address/address.entity';
 import { NativeAuthenticationMethod } from '../../entity/authentication-method/native-authentication-method.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -63,13 +67,18 @@ import { IdentifierChangeRequestEvent } from '../../event-bus/events/identifier-
 import { PasswordResetEvent } from '../../event-bus/events/password-reset-event';
 import { PasswordResetVerifiedEvent } from '../../event-bus/events/password-reset-verified-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
-import { IdentityScopeService } from '../helpers/identity-scope/identity-scope.service';
+import { CustomerStoreLinkService } from '../helpers/customer-store-link/customer-store-link.service';
+import {
+    isCustomerVisible,
+    joinLinkedToStore,
+    restrictToVisibleCustomers,
+} from '../helpers/customer-store-link/customer-visibility';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import { addressToLine } from '../helpers/utils/address-to-line';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { getActivePoolId } from '../helpers/utils/pool-scope';
 
-import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { HistoryService } from './history.service';
 import { UserService } from './user.service';
@@ -91,13 +100,12 @@ export class CustomerService {
         private listQueryBuilder: ListQueryBuilder,
         private eventBus: EventBus,
         private historyService: HistoryService,
-        private channelService: ChannelService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private customFieldRelationService: CustomFieldRelationService,
         private translator: TranslatorService,
-        private identityScopeService: IdentityScopeService,
     ) {}
 
-    findAll(
+    async findAll(
         ctx: RequestContext,
         options: ListQueryOptions<Customer> | undefined,
         relations: RelationPaths<Customer> = [],
@@ -111,15 +119,13 @@ export class CustomerService {
             relations.push('addresses');
             customPropertyMap.postalCode = 'addresses.postalCode';
         }
-        return this.listQueryBuilder
-            .build(Customer, options, {
-                relations,
-                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; list customers in ctx.pool, not the Channel.
-                channelId: ctx.channelId,
-                where: { deletedAt: IsNull() },
-                ctx,
-                customPropertyMap,
-            })
+        const qb = this.listQueryBuilder.build(Customer, options, {
+            relations,
+            where: { deletedAt: IsNull() },
+            ctx,
+            customPropertyMap,
+        });
+        return restrictToVisibleCustomers(ctx, qb, qb.alias)
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
     }
@@ -129,21 +135,48 @@ export class CustomerService {
         id: ID,
         relations: RelationPaths<Customer> = [],
     ): Promise<Customer | undefined> {
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-        return this.connection
-            .findOneInChannel(ctx, Customer, id, ctx.channelId, {
-                relations,
-                where: { deletedAt: IsNull() },
-            })
-            .then(result => result ?? undefined);
+        return this.findOneInScope(ctx, id, { relations, where: { deletedAt: IsNull() } });
+    }
+
+    /**
+     * A Customer which the context may see: in the pool the context reads (every pool in a global
+     * context), and visible by the rule of `getCustomerVisibility()`.
+     */
+    private async findOneInScope(
+        ctx: RequestContext,
+        id: ID,
+        options: VendureFindOneOptions<Customer> = {},
+    ): Promise<Customer | undefined> {
+        const customer = await this.connection.findOneInPool(ctx, Customer, id, options);
+        if (!customer) {
+            return undefined;
+        }
+        return (await isCustomerVisible(ctx, this.connection, customer.id)) ? customer : undefined;
+    }
+
+    /**
+     * Like `findOneInScope()`, but throws an EntityNotFoundError for a missing or soft-deleted
+     * Customer, as `getEntityOrThrow()` does.
+     */
+    private async getCustomerInScopeOrThrow(
+        ctx: RequestContext,
+        id: ID,
+        options: VendureFindOneOptions<Customer> = {},
+    ): Promise<Customer> {
+        const customer = await this.findOneInScope(ctx, id, options);
+        if (!customer || customer.deletedAt !== null) {
+            throw new EntityNotFoundError('Customer', id);
+        }
+        return customer;
     }
 
     /**
      * @description
      * Returns the Customer entity associated with the given userId, if one exists.
-     * Setting `filterOnChannel` to `true` (the default) limits the result to a Customer which is
-     * assigned to the active Channel and belongs to its identity scope (see
-     * {@link IdentityScopeStrategy}), that is, a Customer who may act on the active Channel.
+     * Setting `filterOnChannel` to `true` (the default) limits the result to a Customer who may act
+     * in the active Store: one of the Store's pool (see {@link CustomerPool}) which is linked to the
+     * Store (see {@link CustomerStore}). A global context serves the whole pool, so there any
+     * Customer of the pool is found.
      */
     async findOneByUserId(
         ctx: RequestContext,
@@ -153,22 +186,20 @@ export class CustomerService {
         let query = this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
-            .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('customer.user', 'user')
             .where('user.id = :userId', { userId })
             .andWhere('customer.deletedAt is null');
         if (filterOnChannel) {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; a context without a Channel becomes a context without a pool (ctx.pool).
             if (ctx.channelId == null) {
                 // e.g. `RequestContext.empty()`: no Customer is a member of a Channel with no id.
                 return undefined;
             }
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; filter by ctx.pool, not the Channel.
-            query = query.andWhere('channel.id = :channelId', { channelId: ctx.channelId });
-            // Membership alone is not enough: every Customer is also joined to the default Channel
-            // for Admin API visibility. A Customer only acts on a Channel in its own identity scope.
-            query = query.andWhere('customer.identityScope = :identityScope', {
-                identityScope: await this.identityScopeService.getActiveScope(ctx),
+            if (!ctx.isGlobal) {
+                query = joinLinkedToStore(query, 'customer', ctx.storeId);
+            }
+            // A Customer only acts on a Store of its own pool.
+            query = query.andWhere('customer.poolId = :poolId', {
+                poolId: await getActivePoolId(ctx, this.connection),
             });
         }
         return query.getOne().then(result => result ?? undefined);
@@ -199,19 +230,13 @@ export class CustomerService {
      * Returns a list of all {@link CustomerGroup} entities.
      */
     async getCustomerGroups(ctx: RequestContext, customerId: ID): Promise<CustomerGroup[]> {
-        const customerWithGroups = await this.connection.findOneInChannel(
-            ctx,
-            Customer,
-            customerId,
-            // TODO(v4-channels P5-1): customer groups are scoped by CustomerPool; filter by ctx.pool, not the Channel.
-            ctx?.channelId,
-            {
-                relations: ['groups'],
-                where: {
-                    deletedAt: IsNull(),
-                },
+        // A Customer's groups are in its own pool.
+        const customerWithGroups = await this.findOneInScope(ctx, customerId, {
+            relations: ['groups'],
+            where: {
+                deletedAt: IsNull(),
             },
-        );
+        });
         if (customerWithGroups) {
             return customerWithGroups.groups;
         } else {
@@ -238,31 +263,13 @@ export class CustomerService {
         password?: string,
     ): Promise<ErrorResultUnion<CreateCustomerResult, Customer>> {
         input.emailAddress = normalizeEmailAddress(input.emailAddress);
-        const identityScope = await this.identityScopeService.getActiveScope(ctx);
-        const customer = new Customer({ ...input, identityScope });
-
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
-        const existingCustomerInChannel = await this.connection
-            .getRepository(ctx, Customer)
-            .createQueryBuilder('customer')
-            .leftJoin('customer.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('customer.emailAddress = :emailAddress', { emailAddress: input.emailAddress })
-            // Every Customer is joined to the default Channel, so membership alone would match
-            // Customers of other identity scopes there.
-            .andWhere('customer.identityScope = :identityScope', { identityScope })
-            .andWhere('customer.deletedAt is null')
-            .getOne();
-
-        if (existingCustomerInChannel) {
-            return new EmailAddressConflictAdminError();
-        }
+        const poolId = await getActivePoolId(ctx, this.connection);
+        const customer = new Customer({ ...input, poolId });
 
         const existingCustomer = await this.connection.getRepository(ctx, Customer).findOne({
-            relations: { channels: true },
             where: {
                 emailAddress: input.emailAddress,
-                identityScope,
+                poolId,
                 deletedAt: IsNull(),
             },
         });
@@ -272,13 +279,31 @@ export class CustomerService {
             'customer',
         );
 
+        if (
+            existingCustomer &&
+            (await this.customerStoreLinkService.isServedByActiveStore(ctx, existingCustomer.id))
+        ) {
+            return new EmailAddressConflictAdminError();
+        }
+        // TODO(v4-channels P5-2): provisional: creating a pool Customer who is not linked here links it, without changing its profile.
         if (existingCustomer && existingUser) {
-            // Customer already exists, bring to this Channel
-            await this.assignExistingCustomerToChannel(ctx, existingCustomer);
-            const updatedCustomer = patchEntity(existingCustomer, input);
-            const saved = await this.connection.getRepository(ctx, Customer).save(updatedCustomer);
-            await this.customFieldRelationService.updateRelations(ctx, Customer, input, saved);
-            return saved;
+            // Linking reveals a Customer of another Store of the pool, which only an administrator
+            // who may read the whole pool may see.
+            if (ctx.apiType === 'admin' && !ctx.userHasPermissions([Permission.ReadPoolCustomers])) {
+                return new EmailAddressConflictAdminError();
+            }
+            // The Customer exists in the pool but is not linked to this Store yet. Link it, which
+            // is how an administrator adds an existing Customer to a Store. Its profile belongs to
+            // the whole pool, so the input does not overwrite it, but the Store-scoped custom
+            // fields belong to the new link.
+            await this.customerStoreLinkService.linkToStore(ctx, existingCustomer.id);
+            await this.customFieldRelationService.updateStoreScopedFields(
+                ctx,
+                Customer,
+                input.customFields,
+                existingCustomer,
+            );
+            return existingCustomer;
         } else if (existingCustomer || existingUser) {
             // Not sure when this situation would occur
             return new EmailAddressConflictAdminError();
@@ -303,8 +328,8 @@ export class CustomerService {
             }
         }
         await this.eventBus.publish(new AccountRegistrationEvent(ctx, customer.user));
-        await this.channelService.assignToCurrentChannel(customer, ctx);
         const createdCustomer = await this.connection.getRepository(ctx, Customer).save(customer);
+        await this.customerStoreLinkService.linkToStore(ctx, createdCustomer.id);
         await this.customFieldRelationService.updateRelations(ctx, Customer, input, createdCustomer);
         await this.historyService.createHistoryEntryForCustomer({
             ctx,
@@ -334,44 +359,42 @@ export class CustomerService {
         const hasEmailAddress = (i: any): i is UpdateCustomerInput & { emailAddress: string } =>
             Object.hasOwnProperty.call(i, 'emailAddress');
 
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
-        });
+        const customer = await this.getCustomerInScopeOrThrow(ctx, input.id);
+        // The Store-scoped custom fields belong to the link to the active Store, so UpdateCustomer
+        // in the Store is enough for them. The other fields are shared by every Store of the pool.
+        if (this.changesPoolFields(input)) {
+            await this.customerStoreLinkService.assertMayChangePoolCustomer(ctx, customer.id);
+        }
 
         if (hasEmailAddress(input)) {
             input.emailAddress = normalizeEmailAddress(input.emailAddress);
             // A Customer may have been saved with capital letters, so the stored email address is
             // normalized too. A difference only in case is not a new email address. See #5559
             if (input.emailAddress !== normalizeEmailAddress(customer.emailAddress)) {
-                // TODO(v4-channels P5-1): Customer membership is by CustomerPool; the email uniqueness check runs in ctx.pool.
-                const existingCustomerInChannel = await this.connection
+                // Every Store of the pool shares the email addresses of its Customers
+                const existingCustomerInPool = await this.connection
                     .getRepository(ctx, Customer)
                     .createQueryBuilder('customer')
-                    .leftJoin('customer.channels', 'channel')
-                    .where('channel.id = :channelId', { channelId: ctx.channelId })
-                    .andWhere('customer.emailAddress = :emailAddress', {
+                    .where('customer.emailAddress = :emailAddress', {
                         emailAddress: input.emailAddress,
                     })
-                    .andWhere('customer.identityScope = :identityScope', {
-                        identityScope: customer.identityScope,
-                    })
+                    .andWhere('customer.poolId = :poolId', { poolId: customer.poolId })
                     .andWhere('customer.id != :customerId', { customerId: input.id })
                     .andWhere('customer.deletedAt is null')
                     .getOne();
 
-                if (existingCustomerInChannel) {
+                if (existingCustomerInPool) {
                     return new EmailAddressConflictAdminError();
                 }
 
                 if (customer.user) {
-                    // The conflict is checked in the Customer's own scope, which can differ from the
-                    // scope of the Channel the administrator is working on.
+                    // The conflict is checked in the Customer's own pool, which can differ from the
+                    // pool of the Store the administrator is working in.
                     const existingUserWithEmailAddress = await this.userService.getUserByEmailAddress(
                         ctx,
                         input.emailAddress,
                         'customer',
-                        customer.identityScope,
+                        customer.poolId,
                     );
 
                     if (
@@ -396,9 +419,7 @@ export class CustomerService {
                     .getRepository(ctx, Customer)
                     .createQueryBuilder('customer')
                     .where('customer.emailAddress = :emailAddress', { emailAddress: input.emailAddress })
-                    .andWhere('customer.identityScope = :identityScope', {
-                        identityScope: customer.identityScope,
-                    })
+                    .andWhere('customer.poolId = :poolId', { poolId: customer.poolId })
                     .andWhere('customer.id != :customerId', { customerId: input.id })
                     .andWhere('customer.deletedAt is null')
                     .getOne();
@@ -428,6 +449,26 @@ export class CustomerService {
         });
         await this.eventBus.publish(new CustomerEvent(ctx, customer, 'updated', input));
         return assertFound(this.findOne(ctx, customer.id));
+    }
+
+    /** Whether the update input changes a field other than the Store-scoped custom fields. */
+    private changesPoolFields(input: object): boolean {
+        const storeScoped = new Set(
+            getStoreScopedCustomFields(this.configService.customFields, 'Customer').flatMap(field => [
+                field.name,
+                `${field.name}Id`,
+                `${field.name}Ids`,
+            ]),
+        );
+        return Object.entries(input).some(([key, value]) => {
+            if (key === 'id' || value === undefined) {
+                return false;
+            }
+            if (key !== 'customFields' || value === null || typeof value !== 'object') {
+                return true;
+            }
+            return Object.keys(value).some(name => !storeScoped.has(name));
+        });
     }
 
     /**
@@ -493,6 +534,8 @@ export class CustomerService {
         // written. createOrUpdate would patchEntity them onto the real owner's Customer, which lets an
         // attacker blank or overwrite their name, phone number and custom fields (GHSA-wr5h-x3x6-4h23).
         // A Customer with no User (a guest checkout) is not an account, so that one is still filled in.
+        // The Customer is linked to the Store once the account is verified, so that the
+        // CustomerStoreLinkStrategy can decline the link.
         const customer = await this.createOrUpdate(
             ctx,
             isExistingUser
@@ -505,6 +548,8 @@ export class CustomerService {
                       phoneNumber: input.phoneNumber || '',
                       ...(customFields ? { customFields } : {}),
                   },
+            false,
+            { linkToStore: false },
         );
         if (isGraphQlErrorResult(customer)) {
             return customer;
@@ -575,6 +620,7 @@ export class CustomerService {
             await this.eventBus.publish(new AccountRegistrationEvent(ctx, user));
         } else {
             await this.createVerifiedHistoryEntry(ctx, customer.id);
+            await this.customerStoreLinkService.tryLinkCustomer(ctx, customer);
         }
         return { success: true };
     }
@@ -602,7 +648,7 @@ export class CustomerService {
         verificationToken: string,
         password?: string,
     ): Promise<ErrorResultUnion<VerifyCustomerAccountShopResult, Customer>> {
-        if (!(await this.tokenBelongsToActiveScope(ctx, 'verificationToken', verificationToken))) {
+        if (!(await this.tokenBelongsToActivePool(ctx, 'verificationToken', verificationToken))) {
             return new VerificationTokenInvalidError();
         }
         const result = await this.userService.verifyUserByToken(ctx, verificationToken, password);
@@ -613,12 +659,10 @@ export class CustomerService {
         if (!customer) {
             throw new InternalServerError('error.cannot-locate-customer-for-user');
         }
-        // TODO(v4-channels P5-2): assigning a verified Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
-        if (ctx.channelId) {
-            await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
-        }
+        await this.customerStoreLinkService.tryLinkCustomer(ctx, customer);
         await this.createVerifiedHistoryEntry(ctx, customer.id);
-        const user = assertFound(this.findOneByUserId(ctx, result.id));
+        // Not limited to the active Store: the CustomerStoreLinkStrategy may have declined the link
+        const user = assertFound(this.findOneByUserId(ctx, result.id, false));
         await this.eventBus.publish(new AccountVerifiedEvent(ctx, customer));
         return user;
     }
@@ -638,9 +682,7 @@ export class CustomerService {
         customerId: ID,
         password?: string,
     ): Promise<ErrorResultUnion<VerifyCustomerAccountAdminResult, Customer>> {
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
+        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
             relations: ['user'],
         });
         if (!customer.user) {
@@ -666,11 +708,11 @@ export class CustomerService {
     /**
      * Whether a verification, password reset or identifier change token may be redeemed on the
      * active Channel. A token belongs to the Customer of the User it was issued to, and may only be
-     * redeemed in that Customer's identity scope. Checked before the token is redeemed, so that a
-     * token from another scope changes nothing. An unknown token returns `true`, so that the normal
+     * redeemed in a Store of that Customer's pool. Checked before the token is redeemed, so that a
+     * token from another pool changes nothing. An unknown token returns `true`, so that the normal
      * flow reports it as invalid.
      */
-    private async tokenBelongsToActiveScope(
+    private async tokenBelongsToActivePool(
         ctx: RequestContext,
         tokenColumn: 'verificationToken' | 'passwordResetToken' | 'identifierChangeToken',
         token: string,
@@ -682,13 +724,12 @@ export class CustomerService {
             .innerJoin('user.authenticationMethods', 'authenticationMethod')
             .where(`authenticationMethod.${tokenColumn} = :token`, { token })
             .andWhere('customer.deletedAt IS NULL')
-            .select(['customer.id', 'customer.identityScope'])
+            .select(['customer.id', 'customer.poolId'])
             .getOne();
         if (!customer) {
             return true;
         }
-        // TODO(v4-channels P5-1): isCustomerInChannelScope(customer, channel) becomes a CustomerPool check against ctx.pool.
-        return this.identityScopeService.isCustomerInChannelScope(customer, ctx.channel);
+        return idsAreEqual(customer.poolId, await getActivePoolId(ctx, this.connection));
     }
 
     private async createVerifiedHistoryEntry(ctx: RequestContext, customerId: ID): Promise<void> {
@@ -710,7 +751,7 @@ export class CustomerService {
     async requestPasswordReset(ctx: RequestContext, emailAddress: string): Promise<void> {
         const user = await this.userService.setPasswordResetToken(ctx, emailAddress);
         if (user) {
-            // The User was found in the active identity scope, so its Customer may act on this
+            // The User was found in the active CustomerPool, so its Customer may act on this
             // Channel even if it has not joined it yet (it joins on its first authenticated request).
             const customer = await this.findOneByUserId(ctx, user.id, false);
             if (!customer) {
@@ -742,7 +783,7 @@ export class CustomerService {
     ): Promise<
         User | PasswordResetTokenExpiredError | PasswordResetTokenInvalidError | PasswordValidationError
     > {
-        if (!(await this.tokenBelongsToActiveScope(ctx, 'passwordResetToken', passwordResetToken))) {
+        if (!(await this.tokenBelongsToActivePool(ctx, 'passwordResetToken', passwordResetToken))) {
             return new PasswordResetTokenInvalidError();
         }
         const result = await this.userService.resetPasswordByToken(ctx, passwordResetToken, password);
@@ -779,9 +820,7 @@ export class CustomerService {
      * @since 3.9.0
      */
     async requestCustomerPasswordReset(ctx: RequestContext, customerId: ID): Promise<void> {
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
+        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
             relations: ['user'],
         });
         if (!customer.user) {
@@ -833,7 +872,7 @@ export class CustomerService {
             select: { id: true },
             where: {
                 emailAddress: normalizedEmailAddress,
-                identityScope: customer.identityScope,
+                poolId: customer.poolId,
                 id: Not(customer.id),
                 deletedAt: IsNull(),
             },
@@ -885,7 +924,7 @@ export class CustomerService {
         ctx: RequestContext,
         token: string,
     ): Promise<boolean | IdentifierChangeTokenInvalidError | IdentifierChangeTokenExpiredError> {
-        if (!(await this.tokenBelongsToActiveScope(ctx, 'identifierChangeToken', token))) {
+        if (!(await this.tokenBelongsToActivePool(ctx, 'identifierChangeToken', token))) {
             return new IdentifierChangeTokenInvalidError();
         }
         const result = await this.userService.changeIdentifierByToken(ctx, token);
@@ -920,20 +959,24 @@ export class CustomerService {
     /**
      * @description
      * For guest checkouts, we assume that a matching email address is the same customer.
+     *
+     * The Customer is linked to the active Store, unless `options.linkToStore` is `false`. Without
+     * the link, the Store-scoped custom fields of the input are not written.
      */
     async createOrUpdate(
         ctx: RequestContext,
         input: Partial<CreateCustomerInput> & { emailAddress: string },
         errorOnExistingUser: boolean = false,
+        options: { linkToStore?: boolean } = {},
     ): Promise<Customer | EmailAddressConflictError> {
+        const linkToStore = options.linkToStore ?? true;
         input.emailAddress = normalizeEmailAddress(input.emailAddress);
         let customer: Customer;
-        const identityScope = await this.identityScopeService.getActiveScope(ctx);
+        const poolId = await getActivePoolId(ctx, this.connection);
         const existing = await this.connection.getRepository(ctx, Customer).findOne({
-            relations: { channels: true },
             where: {
                 emailAddress: input.emailAddress,
-                identityScope,
+                poolId,
                 deletedAt: IsNull(),
             },
         });
@@ -942,41 +985,31 @@ export class CustomerService {
                 // It is not permitted to modify an existing *registered* Customer
                 return new EmailAddressConflictError();
             }
-            await this.assignExistingCustomerToChannel(ctx, existing);
+            if (linkToStore) {
+                await this.customerStoreLinkService.linkToStore(ctx, existing.id);
+            }
             customer = patchEntity(existing, input);
         } else {
             customer = await this.connection
                 .getRepository(ctx, Customer)
-                .save(new Customer({ ...input, identityScope }));
-            await this.channelService.assignToCurrentChannel(customer, ctx);
+                .save(new Customer({ ...input, poolId }));
+            if (linkToStore) {
+                await this.customerStoreLinkService.linkToStore(ctx, customer.id);
+            }
             await this.eventBus.publish(new CustomerEvent(ctx, customer, 'created', input));
         }
         const saved = await this.connection.getRepository(ctx, Customer).save(customer);
-        // Once assigned to the Channel, so that its channel assignment row exists
-        await this.customFieldRelationService.updateStoreScopedFields(
-            ctx,
-            Customer,
-            input.customFields,
-            saved,
-        );
-        return saved;
-    }
-
-    /**
-     * Assigns an existing Customer to the active Channel, unless it is already, with
-     * `ChannelService.assignToChannels()`, so that its new assignment starts with the per-channel data
-     * (such as Store-scoped custom fields) of an existing one. Its loaded `channels` are updated
-     * too, so that saving it keeps the assignment.
-     */
-    private async assignExistingCustomerToChannel(ctx: RequestContext, customer: Customer) {
-        // TODO(v4-channels P5-1): Customer membership is by CustomerPool; check ctx.pool, then the CustomerStore link (P5-2).
-        if (customer.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
-            return;
+        // Once linked to the Store, so that the link row which holds the values exists. Without a
+        // link, there is nowhere to write them.
+        if (linkToStore) {
+            await this.customFieldRelationService.updateStoreScopedFields(
+                ctx,
+                Customer,
+                input.customFields,
+                saved,
+            );
         }
-        // TODO(v4-channels P5-2): assigning an existing Customer to the Channel becomes a CustomerStore link to ctx.storeId inside ctx.pool.
-        await this.channelService.assignToChannels(ctx, Customer, customer.id, [ctx.channelId]);
-        // TODO(v4-channels P5-2): pushes the whole Channel onto customer.channels; this becomes a CustomerStore link to ctx.store.
-        customer.channels.push(ctx.channel);
+        return saved;
     }
 
     /**
@@ -984,12 +1017,11 @@ export class CustomerService {
      * Creates a new {@link Address} for the given Customer.
      */
     async createAddress(ctx: RequestContext, customerId: ID, input: CreateAddressInput): Promise<Address> {
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
+        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId, {
             where: { deletedAt: IsNull() },
             relations: ['addresses'],
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
         });
+        await this.customerStoreLinkService.assertMayChangePoolCustomer(ctx, customer.id);
 
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const address = new Address({
@@ -1016,16 +1048,11 @@ export class CustomerService {
         const address = await this.connection.getEntityOrThrow(ctx, Address, input.id, {
             relations: ['customer', 'country'],
         });
-        const customer = await this.connection.findOneInChannel<Customer>(
-            ctx,
-            Customer,
-            address.customer.id,
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            ctx.channelId,
-        );
+        const customer = await this.findOneInScope(ctx, address.customer.id);
         if (!customer) {
             throw new EntityNotFoundError('Address', input.id);
         }
+        await this.customerStoreLinkService.assertMayChangePoolCustomer(ctx, customer.id);
         if (input.countryCode && input.countryCode !== address.country.code) {
             address.country = await this.countryService.findOneByCode(ctx, input.countryCode);
         } else {
@@ -1054,16 +1081,11 @@ export class CustomerService {
         const address = await this.connection.getEntityOrThrow(ctx, Address, id, {
             relations: ['customer', 'country'],
         });
-        const customer = await this.connection.findOneInChannel(
-            ctx,
-            Customer,
-            address.customer.id,
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            ctx.channelId,
-        );
+        const customer = await this.findOneInScope(ctx, address.customer.id);
         if (!customer) {
             throw new EntityNotFoundError('Address', id);
         }
+        await this.customerStoreLinkService.assertMayChangePoolCustomer(ctx, customer.id);
         address.country = this.translator.translate(address.country, ctx);
         await this.reassignDefaultsForDeletedAddress(ctx, address);
         await this.historyService.createHistoryEntryForCustomer({
@@ -1081,11 +1103,23 @@ export class CustomerService {
         return true;
     }
 
+    /**
+     * @description
+     * Deletes the Customer and its User. In a Store context, without the `UpdatePoolCustomers`
+     * permission, a Customer who is also linked to other Stores of the pool is only unlinked from
+     * the active Store. The result is then `DELETED` with a message which says so.
+     */
     async softDelete(ctx: RequestContext, customerId: ID): Promise<DeletionResponse> {
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, customerId, {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
-        });
+        const customer = await this.getCustomerInScopeOrThrow(ctx, customerId);
+        if (!(await this.customerStoreLinkService.mayChangePoolCustomer(ctx, customer.id))) {
+            // The Customer is shared with other Stores of the pool, which keep it. Deleting it in this
+            // Store removes it from this Store only.
+            await this.customerStoreLinkService.unlinkFromStore(ctx, customer.id, ctx.storeId);
+            return {
+                result: DeletionResult.DELETED,
+                message: ctx.translate('message.customer-unlinked-from-store'),
+            };
+        }
         customer.deletedAt = new Date();
         await this.connection.getRepository(ctx, Customer).save(customer, { reload: false });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
@@ -1150,10 +1184,7 @@ export class CustomerService {
     }
 
     async addNoteToCustomer(ctx: RequestContext, input: AddNoteToCustomerInput): Promise<Customer> {
-        const customer = await this.connection.getEntityOrThrow(ctx, Customer, input.id, {
-            // TODO(v4-channels P5-1): Customer membership is by CustomerPool; find the customer in ctx.pool, not the Channel.
-            channelId: ctx.channelId,
-        });
+        const customer = await this.getCustomerInScopeOrThrow(ctx, input.id);
         await this.historyService.createHistoryEntryForCustomer(
             {
                 ctx,

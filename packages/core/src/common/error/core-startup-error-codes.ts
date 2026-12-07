@@ -11,5 +11,5 @@ export const CORE_STARTUP_ERROR_CODES = {
     reservedRefundDestinationCode: 'core.config.reserved-refund-destination-code',
     duplicateRefundDestinationCode: 'core.config.duplicate-refund-destination-code',
     invalidBuyerTargetType: 'core.config.invalid-buyer-target-type',
-    removedCalculateOrderTotals: 'core.config.removed-calculate-order-totals',
+    removedOrderTaxCalculationStrategy: 'core.config.removed-order-tax-calculation-strategy',
 } as const;

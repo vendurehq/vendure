@@ -1,6 +1,7 @@
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 
+import { getChannelsDocument } from '../../graphql/shared-definitions';
 import { registerSellerDocument } from '../../graphql/shop-definitions';
 
 import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
@@ -9,19 +10,20 @@ import { DEFAULT, FixtureDefinition } from './types';
 
 /**
  * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
- * "alices-wares" also has a storefront order of its own.
+ * "alices-wares" also has a storefront order of its own. The order of the default Channel buys
+ * from both sellers, and each order is split into the seller orders of its lines.
  */
 export const multivendor: FixtureDefinition = {
     name: 'multivendor',
     description: 'A marketplace with two seller Channels and Aggregate and Seller orders',
     config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })] },
     async setup({ adminClient, shopClient }) {
-        const sellers: Array<{ id: string; code: string; token: string }> = [];
-        for (const [shopName, firstName] of [
-            ["Bob's Parts", 'bob'],
-            ["Alice's Wares", 'alice'],
-        ]) {
-            const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
+        const shops: Array<[string, string, string]> = [
+            ["Bob's Parts", 'bob', 'bobs-parts'],
+            ["Alice's Wares", 'alice', 'alices-wares'],
+        ];
+        for (const [shopName, firstName] of shops) {
+            await shopClient.query(registerSellerDocument, {
                 input: {
                     shopName,
                     seller: {
@@ -32,8 +34,18 @@ export const multivendor: FixtureDefinition = {
                     },
                 },
             } as never);
-            sellers.push(registerNewSeller as (typeof sellers)[number]);
         }
+        // v3 sold through the Channel of each Seller, which the plugin still creates for the
+        // Seller's admin
+        await adminClient.asSuperAdmin();
+        const { channels } = await adminClient.query(getChannelsDocument);
+        const sellers = shops.map(([, , code]) => {
+            const channel = channels.items.find(c => c.code === code);
+            if (!channel) {
+                throw new Error(`The plugin created no Channel ${code}`);
+            }
+            return channel;
+        });
         // A seller needs the connected payment method to take orders on its own storefront
         const { paymentMethods } = await adminClient.query(getPaymentMethodsDocument);
         await adminClient.query(assignPaymentMethodsDocument, {
@@ -64,6 +76,7 @@ export const multivendor: FixtureDefinition = {
             channel: DEFAULT,
             emailAddress: 'ann@example.com',
             products: ['mug', 'poster'],
+            sellers: { mug: 'bobs-parts', poster: 'alices-wares' },
             // The methods which the plugin created for the sellers of the lines
             shippingMethods: ['bobs-parts-shipping', 'alices-wares-shipping'],
             paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
@@ -72,6 +85,8 @@ export const multivendor: FixtureDefinition = {
             channel: 'alices-wares',
             emailAddress: 'ann@example.com',
             products: ['poster'],
+            // As v3 recorded it: the plugin gave the line the seller Channel of the variant
+            sellers: { poster: 'alices-wares' },
             shippingMethods: ['alices-wares-shipping'],
             paymentMethod: CONNECTED_PAYMENT_METHOD_CODE,
         },

@@ -244,7 +244,8 @@ msgstr "No fulfillments"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 
-#: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr "Shared"
 
@@ -258,8 +259,8 @@ msgstr "When this is enabled, the prices entered in the product catalog will be 
 
 #: src/app/routes/_authenticated/_customers/components/customer-storefronts.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "Storefronts"
-msgstr "Storefronts"
+#~ msgid "Storefronts"
+#~ msgstr "Storefronts"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order completed"
@@ -598,6 +599,13 @@ msgstr "Choose your preferred display language and locale settings"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Successfully removed {successCount} option groups from channel"
 
+#. placeholder {0}: entry.scope.storeId
+#. placeholder {0}: owner.storeId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Store {0}"
+msgstr "Store {0}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Shipping method is not eligible for this order"
@@ -671,6 +679,12 @@ msgstr "We couldn't load the stock levels"
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "City"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "All Stores"
+msgstr "All Stores"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1052,6 +1066,10 @@ msgstr "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedT
 msgid "Name"
 msgstr "Name"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr "The prices of this order may still change."
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1204,6 +1222,7 @@ msgid "Shipping address set for order"
 msgstr "Shipping address set for order"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
+#: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal Point"
 msgstr "Focal Point"
@@ -1432,6 +1451,10 @@ msgstr "Administrators"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Removed from group"
 msgstr "Removed from group"
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Not placed"
+msgstr "Not placed"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
@@ -1774,6 +1797,10 @@ msgstr "Order modification #{0}"
 msgid "Add column before"
 msgstr "Add column before"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Items"
+msgstr "Items"
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Channel Languages"
 msgstr "Channel Languages"
@@ -1808,10 +1835,18 @@ msgstr "is before"
 msgid "Tax country"
 msgstr "Tax country"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned on every channel."
+msgstr "This is a shared role. It can be assigned on every channel."
+
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "This option combination is already used by \"{0}\""
 msgstr "This option combination is already used by \"{0}\""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr "The prices are an estimate"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
@@ -2062,7 +2097,7 @@ msgid "Loading addresses..."
 msgstr "Loading addresses..."
 
 #. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: channelLabel(channel.code)
+#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} on {1}"
 msgstr "Remove {0} on {1}"
@@ -2235,6 +2270,10 @@ msgstr "Default shipping zone"
 msgid "Reason:"
 msgstr "Reason:"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
+msgstr "Units which carts and other holds reserve until they expire, at no particular stock location."
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2259,6 +2298,10 @@ msgstr "Tax Categories"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
 msgstr "Private collections are not visible in the shop"
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr "Pricing problems"
 
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
@@ -2669,6 +2712,11 @@ msgstr "Category"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "Channels"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "Charges"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3297,6 +3345,13 @@ msgstr "Failed to create facet value"
 msgid "="
 msgstr "="
 
+#. placeholder {0}: entry.scope.sellerId
+#. placeholder {0}: owner.sellerId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Seller {0}"
+msgstr "Seller {0}"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to update product option"
 msgstr "Failed to update product option"
@@ -3607,6 +3662,10 @@ msgstr "Customer history"
 msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
 msgstr "Successfully updated facet values for {entityIdsLength} {entityType}"
 
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Select an item, then click the drawing to place its hotspot."
+msgstr "Select an item, then click the drawing to place its hotspot."
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to remove customer from group"
 msgstr "Failed to remove customer from group"
@@ -3710,6 +3769,10 @@ msgstr "From {0} to {1}"
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Failed to create customer"
 msgstr "Failed to create customer"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr "Surcharges total"
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
@@ -3985,6 +4048,10 @@ msgstr "Request a new link"
 msgid "Columns"
 msgstr "Columns"
 
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Place hotspot"
+msgstr "Place hotspot"
+
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
 msgstr "Failed to upload image"
@@ -4188,6 +4255,10 @@ msgstr "Needed only for a customer who has no password yet, since that account c
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Assign"
 msgstr "Assign"
+
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr "Charges"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
@@ -4593,6 +4664,10 @@ msgstr "Browse and select an asset"
 msgid "Select a tax category"
 msgstr "Select a tax category"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr "The order can't be completed while its prices are an estimate"
+
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Created"
 
@@ -4642,6 +4717,10 @@ msgstr "Search variants..."
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "Successfully created product options"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr "Charge: {description} (<0/>)"
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5845,6 +5924,14 @@ msgstr "Manage tags"
 msgid "Inherit from variant (Do not track)"
 msgstr "Inherit from variant (Do not track)"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr "Total changed from <0/> to <1/>"
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr "{target}: {message}"
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "Coupon code removed from order"
@@ -5926,8 +6013,8 @@ msgstr "Move"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "All channels"
-msgstr "All channels"
+#~ msgid "All channels"
+#~ msgstr "All channels"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
@@ -6029,6 +6116,10 @@ msgstr "Select"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Refunds ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr "No shipping method"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -6853,6 +6944,10 @@ msgstr "Visible to customer"
 msgid "Successfully created option group"
 msgstr "Successfully created option group"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Reserved"
+msgstr "Reserved"
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -6981,6 +7076,10 @@ msgstr "Order line updated"
 msgid "New Payment Method"
 msgstr "New Payment Method"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Sales channel changed"
+msgstr "Sales channel changed"
+
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Duplicate value \"{trimmed}\" already exists"
@@ -7071,6 +7170,10 @@ msgstr "Role Editor"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
 msgstr "The variant could not be added. Ensure the parent product is enabled."
+
+#: src/lib/components/shared/asset/hotspot-editor.tsx
+msgid "Remove hotspot"
+msgstr "Remove hotspot"
 
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
@@ -7356,6 +7459,11 @@ msgstr "Order custom fields updated"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role assigned"
 msgstr "Role assigned"
+
+#: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Customer pool"
+msgstr "Customer pool"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Search entries..."
@@ -7727,8 +7835,8 @@ msgid "Payment settled"
 msgstr "Payment settled"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
-msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
@@ -7839,6 +7947,11 @@ msgstr "Settle refund"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Payment method is required"
 msgstr "Payment method is required"
+
+#. placeholder {0}: item.label
+#: src/lib/components/shared/asset/hotspot-canvas.tsx
+msgid "Hotspot: {0}"
+msgstr "Hotspot: {0}"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

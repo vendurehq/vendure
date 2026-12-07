@@ -2,7 +2,7 @@
 title: "PriceList"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/price-list/price-list.entity.ts" sourceLine="43" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/price-list/price-list.entity.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
 
 A list of prices for [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in one currency. A PriceList is owned globally, by a
 [Store](/reference/typescript-api/entities/store#store) or by a [Seller](/reference/typescript-api/entities/seller#seller) (see [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns)). It applies in the Markets of its
@@ -11,6 +11,8 @@ currency within its owner's reach, or only in the Markets it names.
 Each Store has a base list for each currency it sells in (`isBase`). It holds the Store's own
 prices, and is created with the Store. Other lists, such as a sale or a contract price for a
 customer group, apply on top of the base price, by their `priority`, validity, status and targets.
+A Seller marks one public list per currency as its base list when it creates it. It prices the
+Seller's offers in every Store where the Seller sells.
 
 The prices themselves are the list's [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) rows. A list may also set a
 `percentageAdjustment`, which applies to every variant without an entry.
@@ -161,8 +163,8 @@ A disabled list does not apply. A base list is always enabled.
 
 <MemberInfo kind="property" type={`boolean`}   />
 
-True for the base list of its owner and currency. It is set by Vendure when it creates the
-list, and can't be changed.
+True for the base list of its owner and currency. It is set by Vendure when it creates a
+Store's base list, or by a Seller when it creates its own, and can't be changed.
 ### baseCurrencyCode
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> | null`}   />

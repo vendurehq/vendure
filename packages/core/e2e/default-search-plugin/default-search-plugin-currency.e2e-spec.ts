@@ -14,6 +14,7 @@ import {
     updateProductVariantsDocument,
 } from '../graphql/shared-definitions';
 import { awaitRunningJobs } from '../utils/await-running-jobs';
+import { inCurrencyMarket } from '../utils/currency-market';
 
 const searchProductsByCurrencyDocument = graphql(`
     query SearchProductsByCurrency($input: SearchInput!) {
@@ -87,7 +88,8 @@ describe.skipIf(isNonSqliteDatabase)('Default search plugin currency indexing', 
         return shopClient.query(
             searchProductsByCurrencyDocument,
             { input: { term: 'Boot A', groupByProduct } },
-            { currencyCode },
+            // USD is the currency of the default Market
+            currencyCode === CurrencyCode.USD ? undefined : inCurrencyMarket(currencyCode),
         );
     }
 

@@ -191,7 +191,7 @@ test.describe('Administrator role assignments at scale', () => {
                     password: 'test-password',
                     roleAssignments: created.channelIds.map(channelId => ({
                         roleId: createRole.id,
-                        channelId,
+                        scope: { kind: 'STORE', storeId: channelId },
                     })),
                 },
             },

@@ -36,6 +36,7 @@ import {
     ShippingMethod,
     StockLevel,
     StockLocation,
+    StockReservation,
     TaxCategory,
     TaxRate,
     Zone,
@@ -154,6 +155,18 @@ export class McpToolSerializerService {
             stockLocationName: level.stockLocation?.name ?? null,
             stockOnHand: level.stockOnHand,
             stockAllocated: level.stockAllocated,
+        };
+    }
+
+    stockReservation(reservation: StockReservation) {
+        return {
+            id: reservation.id,
+            quantity: reservation.quantity,
+            expiresAt: reservation.expiresAt.toISOString(),
+            sellerId: reservation.sellerId ?? null,
+            orderId: reservation.orderId ?? null,
+            orderLineId: reservation.orderLineId ?? null,
+            holder: reservation.holder ?? null,
         };
     }
 
@@ -398,14 +411,6 @@ export class McpToolSerializerService {
         if (errorResult.order instanceof Order) {
             errorResult.order = this.order(errorResult.order);
         }
-        if (
-            errorResult.errorCode === 'COUPON_REMOVED_DURING_CHECKOUT_ERROR' &&
-            typeof errorResult.newTotalWithTax === 'number' &&
-            typeof errorResult.previousTotalWithTax === 'number'
-        ) {
-            errorResult.newTotalWithTaxDecimal = this.decimal(errorResult.newTotalWithTax);
-            errorResult.previousTotalWithTaxDecimal = this.decimal(errorResult.previousTotalWithTax);
-        }
         return errorResult;
     }
 
@@ -561,7 +566,8 @@ export class McpToolSerializerService {
             code: role.code,
             description: role.description,
             permissions: role.permissions,
-            channelId: role.channelId,
+            ownerStoreId: role.ownerStoreId,
+            ownerSellerId: role.ownerSellerId,
         };
     }
 

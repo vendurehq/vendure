@@ -1,17 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
 import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { UserInputError } from '../../../common/error/errors';
+import { ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
+import { canActForSeller } from '../seller-access/seller-access';
 import { newGlobalDefaultPriceList } from '../store-mirror/base-price-lists';
 import { isWriteConflict } from '../store-mirror/store-mirror';
 
@@ -38,12 +42,12 @@ export interface BasePrice {
 
 /**
  * @description
- * Where the base prices of a variant are written: the base lists of a Store, or the global default
- * lists (`null`).
+ * Where the base prices of a variant are written: the base lists of a Store, the global default
+ * lists (`storeId: null`), or the base lists of a Seller (`sellerId`).
  *
  * @internal
  */
-export type PriceOwner = { storeId: ID | null };
+export type PriceOwner = { storeId: ID | null; sellerId?: ID | null };
 
 /**
  * @description
@@ -53,7 +57,7 @@ export type PriceOwner = { storeId: ID | null };
  * * In a Store, those are the Store's base lists, one per currency.
  * * In a global context, a global Product's prices are the global default lists, one per currency
  *   with the code `default-<currency>`. Each is created on its first write: public, priority 0, with
- *   no Markets, and with the `pricesIncludeTax` of the context's Channel. A Store's Product is priced
+ *   no Markets, and with the `pricesIncludeTax` of the default Store's default Market. A Store's Product is priced
  *   in its owner Store's base lists, since global lists don't apply to it.
  *
  * Each write publishes a {@link PriceListEntryEvent}.
@@ -79,7 +83,7 @@ export class BasePriceService {
         input: { price: number; currencyCode?: CurrencyCode; customFields?: CustomFieldsObject },
         storeId?: ID,
     ): Promise<PriceListEntry> {
-        const currencyCode = input.currencyCode ?? ctx.currencyCode;
+        const currencyCode = input.currencyCode ?? ctx.requireCurrencyCode();
         const owner = storeId != null ? { storeId } : await this.getPriceOwner(ctx, productVariantId);
         const list = await this.getWritableList(ctx, owner, currencyCode);
         const saved = await this.upsertBaseEntry(ctx, list, productVariantId, input);
@@ -163,39 +167,63 @@ export class BasePriceService {
             .innerJoinAndSelect('entry.priceList', 'list')
             .where('entry.productVariantId IN (:...productVariantIds)', { productVariantIds })
             .andWhere('entry.minQuantity = 1')
-            .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE })
-            .andWhere('list.ownerSellerId IS NULL');
+            .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
         if (ctx.isGlobal) {
             // The candidate lists first, so that the entries are read from these lists only, rather
-            // than from the base list of every Store which prices the variants
-            const owners = qb
-                .subQuery()
-                .select('ownerProduct.ownerStoreId')
-                .from(ProductVariant, 'ownerVariant')
-                .innerJoin('ownerVariant.product', 'ownerProduct')
-                .where('ownerVariant.id IN (:...productVariantIds)')
-                .getQuery();
+            // than from the base list of every Store and Seller which prices the variants
+            const owners = (column: string) =>
+                qb
+                    .subQuery()
+                    .select(`ownerProduct.${column}`)
+                    .from(ProductVariant, 'ownerVariant')
+                    .innerJoin('ownerVariant.product', 'ownerProduct')
+                    .where('ownerVariant.id IN (:...productVariantIds)')
+                    .getQuery();
             const candidateLists = qb
                 .subQuery()
                 .select('candidate.id')
                 .from(PriceList, 'candidate')
-                .where('candidate.ownerSellerId IS NULL')
-                .andWhere(baseListCondition(qb, 'candidate', `IN ${owners}`))
+                .where(
+                    baseListCondition(qb, 'candidate', {
+                        ownerStore: `IN ${owners('ownerStoreId')}`,
+                        ownerSeller: `IN ${owners('ownerSellerId')}`,
+                    }),
+                )
                 .getQuery();
+            // A global Product's prices are the global default lists', a Store Product's its owner's,
+            // and a Seller's Product's its Seller's base lists
             qb.andWhere(`entry.priceListId IN ${candidateLists}`)
                 .innerJoin('entry.productVariant', 'variant')
                 .innerJoin('variant.product', 'product')
-                .andWhere(baseListCondition(qb, 'list', '= product.ownerStoreId'));
+                .andWhere(
+                    baseListCondition(qb, 'list', {
+                        ownerStore: '= product.ownerStoreId',
+                        ownerSeller: '= product.ownerSellerId',
+                    }),
+                );
+        } else if (ctx.isSellerContext) {
+            // A Seller context reads only the Seller's own Products, priced by the Seller's base lists
+            qb.andWhere(
+                'list.ownerStoreId IS NULL AND list.isBase = :yes AND list.ownerSellerId = :sellerId',
+                { yes: true, sellerId: ctx.sellerId },
+            );
         } else {
-            qb.andWhere('list.isBase = :yes AND list.ownerStoreId = :storeId', {
-                yes: true,
-                storeId: ctx.storeId,
-            });
+            qb.andWhere(
+                'list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId',
+                {
+                    yes: true,
+                    storeId: ctx.storeId,
+                },
+            );
         }
         const entries = await qb.orderBy('entry.id', 'ASC').getMany();
         for (const entry of entries) {
             // The query matches the global default lists by their code prefix, this by the whole code
-            if (entry.priceList.ownerStoreId == null && !isGlobalDefaultPriceList(entry.priceList)) {
+            if (
+                entry.priceList.ownerStoreId == null &&
+                entry.priceList.ownerSellerId == null &&
+                !isGlobalDefaultPriceList(entry.priceList)
+            ) {
                 continue;
             }
             result.get(String(entry.productVariantId))?.push({
@@ -223,20 +251,30 @@ export class BasePriceService {
     }
 
     /**
-     * The lists of the context, unless its Product is owned by a Store: then the owner's, also in a
-     * global context.
+     * The lists that the context writes the variant's base prices to: the context's, unless its
+     * Product is owned by a Store: then the owner's, also in a global context. A Seller's Product is
+     * priced in its Seller's base lists only: the shop never sells it, so no Store or global list may
+     * price it (RFC 6.4). Only a context which acts for the Seller writes them, so a Store context
+     * can't change the price which the Seller sells at in every Store.
      */
     private async getPriceOwner(ctx: RequestContext, productVariantId: ID): Promise<PriceOwner> {
-        if (!ctx.isGlobal) {
-            return { storeId: ctx.storeId };
-        }
         const variant = await this.connection.getRepository(ctx, ProductVariant).findOne({
             where: { id: productVariantId },
             relations: { product: true },
-            select: { id: true, product: { id: true, ownerStoreId: true } },
+            select: { id: true, product: { id: true, ownerStoreId: true, ownerSellerId: true } },
             loadEagerRelations: false,
             withDeleted: true,
         });
+        const ownerSellerId = variant?.product?.ownerSellerId;
+        if (ownerSellerId != null) {
+            if (!canActForSeller(ctx, ownerSellerId)) {
+                throw new ForbiddenError();
+            }
+            return { storeId: null, sellerId: ownerSellerId };
+        }
+        if (!ctx.isGlobal) {
+            return { storeId: ctx.storeId };
+        }
         return { storeId: variant?.product?.ownerStoreId ?? null };
     }
 
@@ -246,6 +284,12 @@ export class BasePriceService {
         currencyCode: CurrencyCode,
     ): Promise<PriceList | undefined> {
         const repository = this.connection.getRepository(ctx, PriceList);
+        if (owner.sellerId != null) {
+            const sellerList = await repository.findOne({
+                where: { ownerSellerId: owner.sellerId, isBase: true, currencyCode },
+            });
+            return sellerList ?? undefined;
+        }
         const list =
             owner.storeId == null
                 ? await repository.findOne({
@@ -256,9 +300,38 @@ export class BasePriceService {
                       },
                   })
                 : await repository.findOne({
-                      where: { ownerStoreId: owner.storeId, isBase: true, currencyCode },
+                      where: {
+                          ownerStoreId: owner.storeId,
+                          ownerSellerId: IsNull(),
+                          isBase: true,
+                          currencyCode,
+                      },
                   });
         return list ?? undefined;
+    }
+
+    /**
+     * The tax basis of a new global default list: the `pricesIncludeTax` of the default Market of
+     * the default Store, as for the other global default lists. `undefined` if no Market sells in
+     * the currency.
+     */
+    private async globalListPricesIncludeTax(
+        ctx: RequestContext,
+        currencyCode: CurrencyCode,
+    ): Promise<boolean | undefined> {
+        const inCurrency = await this.connection.getRepository(ctx, Market).findOne({
+            where: { currencyCode },
+            order: { id: 'ASC' },
+            select: { id: true, pricesIncludeTax: true },
+        });
+        if (!inCurrency) {
+            return undefined;
+        }
+        const defaultStore = await this.connection.getRepository(ctx, Store).findOne({
+            where: { code: DEFAULT_CHANNEL_CODE },
+            relations: { defaultMarket: true },
+        });
+        return defaultStore?.defaultMarket?.pricesIncludeTax ?? inCurrency.pricesIncludeTax;
     }
 
     /**
@@ -266,8 +339,8 @@ export class BasePriceService {
      * The list that base prices in the currency are written to: the Store's base list, or with a
      * `storeId` of `null` the global default list. A Store's base lists exist for each of its
      * currencies, so a missing one means that the Store doesn't sell in the currency, and this
-     * throws. A global default list is created on its first write, for a currency of the context's
-     * Channel.
+     * throws. A global default list is created on its first write, for a currency which a Market
+     * sells in.
      */
     async getWritableList(
         ctx: RequestContext,
@@ -278,12 +351,17 @@ export class BasePriceService {
         if (existing) {
             return existing;
         }
-        // TODO(v4-channels P3-1): a global context's currencies are its Channel's until currencies come from the Markets.
-        if (owner.storeId != null || !ctx.channel.availableCurrencyCodes.includes(currencyCode)) {
-            throw new UserInputError('error.currency-not-available-in-channel', { currencyCode });
+        if (owner.sellerId != null) {
+            // A Seller marks its own base list for each currency; none is created for it
+            throw new UserInputError('error.seller-base-price-list-missing', { currencyCode });
         }
-        // TODO(v4-channels P3-1): pricesIncludeTax comes from the default Channel until it moves to the Market.
-        const list = newGlobalDefaultPriceList(currencyCode, ctx.channel.pricesIncludeTax);
+        // A global list is for a currency which some Market sells in
+        const pricesIncludeTax =
+            owner.storeId == null ? await this.globalListPricesIncludeTax(ctx, currencyCode) : undefined;
+        if (pricesIncludeTax === undefined) {
+            throw new UserInputError('error.currency-not-available', { currencyCode });
+        }
+        const list = newGlobalDefaultPriceList(currencyCode, pricesIncludeTax);
         // Two first writes can race: the loser's insert breaks the unique code, so it reads the
         // winner's list. Inside a transaction the insert runs in a savepoint, and outside one in a
         // transaction of its own, so a failed insert leaves the caller's transaction usable.
@@ -304,17 +382,22 @@ export class BasePriceService {
 /**
  * Adds the parameters of an SQL condition to the query, and returns the condition: that the
  * {@link PriceList} at `alias` is one that holds base prices in a global context, by the owner rule
- * of {@link BasePriceService}. That is a global default list, or the base list of the Store which
- * owns the variant's Product, where `ownerStore` completes the comparison with that Store, such as
- * `= product.ownerStoreId`.
+ * of {@link BasePriceService}. That is a global default list, or the base list of the Store or the
+ * Seller which owns the variant's Product. `ownerStore` and `ownerSeller` complete the comparisons
+ * with that owner, such as `= product.ownerStoreId`.
  */
-function baseListCondition(qb: SelectQueryBuilder<ObjectLiteral>, alias: string, ownerStore: string): string {
+function baseListCondition(
+    qb: SelectQueryBuilder<ObjectLiteral>,
+    alias: string,
+    { ownerStore, ownerSeller }: { ownerStore: string; ownerSeller: string },
+): string {
     qb.setParameter('baseListIsBase', true);
     qb.setParameter('baseListIsNotBase', false);
     qb.setParameter('baseListDefaultCode', `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`);
     return (
-        `((${alias}.ownerStoreId IS NULL AND ${alias}.isBase = :baseListIsNotBase AND ` +
-        `${alias}.code LIKE :baseListDefaultCode) OR ` +
-        `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerStoreId ${ownerStore}))`
+        `((${alias}.ownerStoreId IS NULL AND ${alias}.ownerSellerId IS NULL AND ` +
+        `${alias}.isBase = :baseListIsNotBase AND ${alias}.code LIKE :baseListDefaultCode) OR ` +
+        `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerStoreId ${ownerStore}) OR ` +
+        `(${alias}.isBase = :baseListIsBase AND ${alias}.ownerSellerId ${ownerSeller}))`
     );
 }

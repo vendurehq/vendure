@@ -1,35 +1,58 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Market } from '../../../entity/market/market.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
-import { Store } from '../../../entity/store/store.entity';
 import { createRequestContext } from '../../../testing/order-test-utils';
 import { RepriceOrderInput } from '../../services/order.service';
-
-import { RequestContextService } from '../request-context/request-context.service';
 
 import { OrderSplitter } from './order-splitter';
 
 describe('OrderSplitter', () => {
+    const channelService = { getDefaultChannel: async () => new Channel({ id: 1 }) } as any;
+
+    /**
+     * A repository for every entity: `save` returns the entity with an id, the aggregate Order is in
+     * the Channels 1 (default) and 2 (its Store), and Seller 5 has the legacy Channel 3.
+     */
+    function createConnection(save: (entity: any) => any = entity => ({ ...entity, id: 'new' })) {
+        return {
+            getRepository: () => ({
+                save: async (entity: any) => save(entity),
+                findOne: async () => ({ channels: [new Channel({ id: 1 }), new Channel({ id: 2 })] }),
+                find: async (options: any) => (options.where.sellerId === 5 ? [new Channel({ id: 3 })] : []),
+                createQueryBuilder: () => ({
+                    relation: () => ({ of: () => ({ add: async () => undefined }) }),
+                }),
+            }),
+        } as any;
+    }
+
+    function createConfig(partialOrder: Record<string, unknown>) {
+        return {
+            orderOptions: {
+                orderSellerStrategy: { splitOrder: () => [{ sellerId: 5, ...partialOrder }] },
+                orderCodeStrategy: { generate: () => 'CODE' },
+            },
+        } as any;
+    }
+
+    const aggregateOrder = () =>
+        ({
+            id: 'O1',
+            storeId: 2,
+            marketId: 7,
+            salesChannelId: 8,
+            currencyCode: CurrencyCode.USD,
+            sellerOrders: [],
+        }) as any;
+
     // #2649 — the chosen ShippingOption must be kept on the seller Orders
     it('copies the chosen ShippingOption onto the ShippingLines of seller Orders', async () => {
         const savedShippingLines: ShippingLine[] = [];
-        const repository = {
-            save: async (entity: any) => {
-                if (entity instanceof ShippingLine) {
-                    savedShippingLines.push(entity);
-                }
-                return { ...entity, id: `new-${savedShippingLines.length}` };
-            },
-            createQueryBuilder: () => ({
-                relation: () => ({ of: () => ({ add: async () => undefined }) }),
-            }),
-        };
         const shippingLine = new ShippingLine({
             id: 'SL1',
             shippingMethodId: 'SM1',
@@ -40,41 +63,22 @@ describe('OrderSplitter', () => {
             shippingOptionCode: 'next-day',
             shippingOptionName: 'Next day',
         });
-        const channelService = {
-            getDefaultChannel: async () => ({ id: 1 }),
-            findOne: async () => new Channel({ id: 2, code: 'seller' }),
-            getStoreMirror: async () => ({
-                store: new Store({ id: 2 }),
-                market: new Market({ id: 2 }),
-                salesChannel: new SalesChannel({ id: 2 }),
-            }),
-        } as any;
         const splitter = new OrderSplitter(
-            { getRepository: () => repository } as any,
-            {
-                orderOptions: {
-                    orderSellerStrategy: {
-                        splitOrder: () => [
-                            {
-                                channelId: 2,
-                                state: 'ArrangingPayment',
-                                lines: [],
-                                shippingLines: [shippingLine],
-                            },
-                        ],
-                    },
-                    orderCodeStrategy: { generate: () => 'CODE' },
-                },
-            } as any,
+            createConnection(entity => {
+                if (entity instanceof ShippingLine) {
+                    savedShippingLines.push(entity);
+                }
+                return { ...entity, id: `new-${savedShippingLines.length}` };
+            }),
+            createConfig({ state: 'ArrangingPayment', lines: [], shippingLines: [shippingLine] }),
             channelService,
             { repriceOrder: async () => undefined } as any,
-            new RequestContextService(channelService, {} as any, {} as any, {} as any),
         );
 
-        await splitter.createSellerOrders(createRequestContext({ pricesIncludeTax: false }), {
-            id: 'O1',
-            sellerOrders: [],
-        } as any);
+        await splitter.createSellerOrders(
+            createRequestContext({ pricesIncludeTax: false }),
+            aggregateOrder(),
+        );
 
         expect(savedShippingLines).toHaveLength(1);
         expect(savedShippingLines[0]).toMatchObject({
@@ -85,67 +89,34 @@ describe('OrderSplitter', () => {
         });
     });
 
-    it('prices each seller Order in the Store and Market of its seller Channel, keeping the language and currency', async () => {
-        const sellerChannel = new Channel({
-            id: 2,
-            code: 'seller',
-            defaultLanguageCode: LanguageCode.de,
-            defaultCurrencyCode: CurrencyCode.EUR,
-        });
-        const sellerStore = new Store({ id: 2, code: 'seller-store' });
-        const sellerMarket = new Market({ id: 2, code: 'seller-market' });
-        const sellerSalesChannel = new SalesChannel({ id: 2, code: 'seller-sales-channel' });
+    it('puts each seller Order in the Store, Market and SalesChannel of the aggregate, with its Seller', async () => {
+        const savedOrders: Order[] = [];
         const pricedIn: RequestContext[] = [];
-        const channelService = {
-            getDefaultChannel: async () => ({ id: 1 }),
-            findOne: async () => sellerChannel,
-            getStoreMirror: async (_ctx: unknown, id: unknown) =>
-                id === 2
-                    ? { store: sellerStore, market: sellerMarket, salesChannel: sellerSalesChannel }
-                    : {},
-        } as any;
         const splitter = new OrderSplitter(
-            {
-                getRepository: () => ({
-                    save: async (entity: any) => ({ ...entity, id: 'new' }),
-                    createQueryBuilder: () => ({
-                        relation: () => ({ of: () => ({ add: async () => undefined }) }),
-                    }),
-                }),
-            } as any,
-            {
-                orderOptions: {
-                    orderSellerStrategy: {
-                        splitOrder: () => [
-                            { channelId: 2, state: 'ArrangingPayment', lines: [], shippingLines: [] },
-                        ],
-                    },
-                    orderCodeStrategy: { generate: () => 'CODE' },
-                },
-            } as any,
+            createConnection(entity => {
+                if (entity instanceof Order) {
+                    savedOrders.push(entity);
+                }
+                return { ...entity, id: 'new' };
+            }),
+            createConfig({ state: 'ArrangingPayment', lines: [], shippingLines: [] }),
             channelService,
             {
                 repriceOrder: async (ctx: RequestContext) => {
                     pricedIn.push(ctx);
                 },
             } as any,
-            new RequestContextService(channelService, {} as any, {} as any, {} as any),
         );
         const aggregateCtx = createRequestContext({ pricesIncludeTax: false });
 
-        await splitter.createSellerOrders(aggregateCtx, { id: 'O1', sellerOrders: [] } as any);
+        await splitter.createSellerOrders(aggregateCtx, aggregateOrder());
 
-        expect(pricedIn).toHaveLength(1);
-        const [sellerCtx] = pricedIn;
-        expect(sellerCtx.channelId).toBe(2);
-        expect(sellerCtx.store).toBe(sellerStore);
-        expect(sellerCtx.storeId).toBe(2);
-        expect(sellerCtx.market).toBe(sellerMarket);
-        expect(sellerCtx.marketId).toBe(2);
-        expect(sellerCtx.salesChannelId).toBe(2);
-        expect(sellerCtx.languageCode).toBe(aggregateCtx.languageCode);
-        expect(sellerCtx.currencyCode).toBe(aggregateCtx.currencyCode);
-        expect(aggregateCtx.storeId).toBe(1);
+        expect(savedOrders).toHaveLength(1);
+        expect(savedOrders[0]).toMatchObject({ storeId: 2, marketId: 7, salesChannelId: 8, sellerId: 5 });
+        // The aggregate's Channels, and the Seller's own
+        expect(savedOrders[0].channels.map(c => c.id)).toEqual([1, 2, 3]);
+        // OrderService scopes the context to the seller Order's Store and Market
+        expect(pricedIn).toEqual([aggregateCtx]);
     });
 
     it("prices each seller Order as a split run, with the aggregate's paid lines as previous", async () => {
@@ -170,42 +141,12 @@ describe('OrderSplitter', () => {
             proratedUnitPriceWithTax: 1000,
         });
         const runs: Array<{ order: any; input: RepriceOrderInput }> = [];
-        const channelService = {
-            getDefaultChannel: async () => ({ id: 1 }),
-            findOne: async () => new Channel({ id: 2, code: 'seller' }),
-            getStoreMirror: async () => ({
-                store: new Store({ id: 2 }),
-                market: new Market({ id: 2 }),
-                salesChannel: new SalesChannel({ id: 2 }),
-            }),
-        } as any;
         const splitter = new OrderSplitter(
-            {
-                getRepository: () => ({
-                    save: async (entity: any) => ({
-                        ...entity,
-                        id: entity instanceof OrderLine ? 'L1-copy' : 'S1',
-                    }),
-                    createQueryBuilder: () => ({
-                        relation: () => ({ of: () => ({ add: async () => undefined }) }),
-                    }),
-                }),
-            } as any,
-            {
-                orderOptions: {
-                    orderSellerStrategy: {
-                        splitOrder: () => [
-                            {
-                                channelId: 2,
-                                state: 'PaymentSettled',
-                                lines: [aggregateLine],
-                                shippingLines: [],
-                            },
-                        ],
-                    },
-                    orderCodeStrategy: { generate: () => 'CODE' },
-                },
-            } as any,
+            createConnection(entity => ({
+                ...entity,
+                id: entity instanceof OrderLine ? 'L1-copy' : 'S1',
+            })),
+            createConfig({ state: 'PaymentSettled', lines: [aggregateLine], shippingLines: [] }),
             channelService,
             {
                 repriceOrder: async (
@@ -216,13 +157,12 @@ describe('OrderSplitter', () => {
                     runs.push({ order: sellerOrder, input: repriceInput });
                 },
             } as any,
-            new RequestContextService(channelService, {} as any, {} as any, {} as any),
         );
 
-        await splitter.createSellerOrders(createRequestContext({ pricesIncludeTax: false }), {
-            id: 'O1',
-            sellerOrders: [],
-        } as any);
+        await splitter.createSellerOrders(
+            createRequestContext({ pricesIncludeTax: false }),
+            aggregateOrder(),
+        );
 
         expect(runs).toHaveLength(1);
         const [{ order, input }] = runs;

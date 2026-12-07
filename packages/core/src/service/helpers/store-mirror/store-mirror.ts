@@ -175,21 +175,33 @@ export async function writeStoreMirror(
     }
     const ids = channels.map(c => c.id);
     let poolId: ID | undefined;
+    /** The id of each Channel's Market and SalesChannel, by Channel id, once they are written. */
+    const idByChannel: Record<StoreChildName, Map<string, ID>> = {
+        Market: new Map(),
+        SalesChannel: new Map(),
+    };
+    const createdStoreIds = new Set<string>();
     // Store first, then Market, then SalesChannel, for the foreign keys between them.
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
         const entity = mirrorEntities[entityName];
         const repository = manager.getRepository(entity);
-        const rowsById = await loadMirrorRows(manager, entityName, ids);
+        const rowsById =
+            entityName === 'Store'
+                ? await loadMirrorRows(manager, entityName, ids)
+                : (await loadChannelRows(manager, entityName, ids)).byChannel;
         const updates: Array<{ id: ID; values: Record<string, unknown> }> = [];
         const toInsert: Array<Record<string, unknown>> = [];
         for (const channel of channels) {
             const values = mirrorValues(entityName, channel);
             const row = rowsById.get(String(channel.id));
             if (row) {
+                if (entityName !== 'Store') {
+                    idByChannel[entityName].set(String(channel.id), row.id);
+                }
                 const changed = differingFields(values, row);
                 if (changed.length) {
                     updates.push({
-                        id: channel.id,
+                        id: row.id,
                         values: Object.fromEntries(changed.map(field => [field, values[field]])),
                     });
                 }
@@ -197,6 +209,10 @@ export async function writeStoreMirror(
                 if (entityName === 'Store') {
                     poolId ??= (await getOrCreateDefaultPool(manager)).id;
                     values.poolId = poolId;
+                }
+                if (entityName === 'SalesChannel') {
+                    // The SalesChannel's own setting from then on, which the mirror doesn't compare
+                    values.defaultMarketId = idByChannel.Market.get(String(channel.id)) ?? null;
                 }
                 toInsert.push({ id: channel.id, ...values });
             }
@@ -234,18 +250,34 @@ export async function writeStoreMirror(
         }
         // After the updates, which may free a value that a new row takes.
         if (toInsert.length) {
-            await insertWithIds(manager, entity, toInsert);
+            if (entityName === 'Store') {
+                await insertWithIds(manager, entity, toInsert);
+            } else {
+                await insertChannelRows(manager, entityName, toInsert, idByChannel[entityName]);
+            }
             result.created += toInsert.length;
             if (entityName === 'Store') {
+                toInsert.forEach(row => createdStoreIds.add(String(row.id)));
                 result.catalogAssignmentsCopied = await copyLegacyCatalogAssignments(
                     manager,
                     toInsert.map(row => String(row.id)),
                 );
             }
         }
+        if (entityName !== 'Store') {
+            result.updated += await setStoreDefaults(
+                manager,
+                entityName,
+                ids,
+                idByChannel[entityName],
+                createdStoreIds,
+            );
+        }
     }
-    // After the Stores, which own them.
-    result.basePriceLists = await writeBaseLists(manager, channels);
+    // After the Channel's own Market, whose settings the others copy
+    result.created += await insertCurrencyMarkets(manager, channels);
+    // After the Stores and Markets, which decide them.
+    result.basePriceLists = await writeBaseLists(manager, ids);
     const { products, collections } = result.catalogAssignmentsCopied;
     if (products || collections) {
         info(
@@ -287,9 +319,11 @@ async function addChannelsHoldingTheirValues(
             ...(await manager
                 .getRepository(Store)
                 .find({ where: { code: In(batch.map(c => c.code)) }, select: { id: true } })),
-            ...(await manager
-                .getRepository(SalesChannel)
-                .find({ where: { token: In(batch.map(c => c.token)) }, select: { id: true } })),
+            ...(
+                await manager
+                    .getRepository(SalesChannel)
+                    .find({ where: { token: In(batch.map(c => c.token)) }, select: { storeId: true } })
+            ).map(row => ({ id: row.storeId })),
         ]
             .map(row => row.id)
             .filter(id => !batchIds.has(String(id)));
@@ -384,7 +418,10 @@ async function deleteCollidingOrphans(
     return deleted;
 }
 
-/** The rows which hold one of the values and have no Channel with their id. */
+/**
+ * The rows which hold one of the values and have no Channel: a Store without a Channel of its id,
+ * or a SalesChannel whose Store has none.
+ */
 async function findOrphans(
     manager: EntityManager,
     entity: typeof Store | typeof SalesChannel,
@@ -397,7 +434,12 @@ async function findOrphans(
         .addSelect(`row.${field}`, 'value')
         .where(`row.${field} IN (:...values)`, { values })
         .andWhere(qb => {
-            const channels = qb.subQuery().select('1').from(Channel, 'channel').where('channel.id = row.id');
+            const ownerColumn = entity === Store ? 'row.id' : 'row.storeId';
+            const channels = qb
+                .subQuery()
+                .select('1')
+                .from(Channel, 'channel')
+                .where(`channel.id = ${ownerColumn}`);
             return `NOT EXISTS ${channels.getQuery()}`;
         })
         .getRawMany();
@@ -458,8 +500,15 @@ export async function findStoreMirrorDrift(manager: EntityManager): Promise<Stor
     const channels = await loadChannels(manager);
     const channelIds = new Set(channels.map(c => String(c.id)));
     const drift: StoreMirrorDrift[] = [];
+    const channelRows = {
+        Market: await loadChannelRows(manager, 'Market'),
+        SalesChannel: await loadChannelRows(manager, 'SalesChannel'),
+    };
     for (const entityName of ['Store', 'Market', 'SalesChannel'] as const) {
-        const rowsById = await loadMirrorRows(manager, entityName);
+        const rowsById =
+            entityName === 'Store'
+                ? await loadMirrorRows(manager, entityName)
+                : channelRows[entityName].byChannel;
         for (const channel of channels) {
             const row = rowsById.get(String(channel.id));
             if (!row) {
@@ -479,22 +528,63 @@ export async function findStoreMirrorDrift(manager: EntityManager): Promise<Stor
                 });
             }
         }
-        for (const row of rowsById.values()) {
-            if (!channelIds.has(String(row.id))) {
+        // A Market or SalesChannel belongs to the Store of a Channel, and needn't have its id
+        const rows = entityName === 'Store' ? [...rowsById.values()] : channelRows[entityName].all;
+        const ownerOf = (row: MirrorRow) => String(entityName === 'Store' ? row.id : row.storeId);
+        for (const row of rows) {
+            if (!channelIds.has(ownerOf(row))) {
                 drift.push({ entity: entityName, id: row.id, code: row.code, kind: 'orphaned' });
             }
         }
     }
-    // Only for the Channels whose Store exists: a missing Store is drift already, and its base
-    // lists are written with it.
+    for (const entityName of ['Market', 'SalesChannel'] as const) {
+        const { byChannel, defaultIdByStore } = channelRows[entityName];
+        for (const channel of channels) {
+            const row = byChannel.get(String(channel.id));
+            const found = defaultIdByStore.get(String(channel.id));
+            // A Store which is missing, or a missing Market or SalesChannel, is reported above
+            if (row && found !== undefined && normalize(found) !== normalize(row.id)) {
+                drift.push({
+                    entity: 'Store',
+                    id: channel.id,
+                    code: channel.code,
+                    kind: 'different',
+                    field: storeDefaultColumns[entityName],
+                    expected: row.id,
+                    found,
+                });
+            }
+        }
+    }
+    for (const channel of channels) {
+        // A Store without the Channel's own Market is reported above
+        const ownMarket = channelRows.Market.byChannel.get(String(channel.id));
+        if (!ownMarket) {
+            continue;
+        }
+        for (const currencyCode of missingCurrencies(channel, channelRows.Market.all, ownMarket)) {
+            drift.push({
+                entity: 'Market',
+                id: channel.id,
+                code: channel.code,
+                kind: 'missing',
+                currencyCode,
+            });
+        }
+    }
+    // Only for the Stores which exist: a missing Store is drift already, and its base lists are
+    // written with it.
     const withStore = channels.filter(
         c => !drift.some(d => d.entity === 'Store' && d.kind === 'missing' && idsAreEqual(d.id, c.id)),
     );
-    for (const d of await findBaseListDrift(manager, withStore)) {
+    for (const d of await findBaseListDrift(
+        manager,
+        withStore.map(c => c.id),
+    )) {
         drift.push({
             entity: 'PriceList',
             id: d.storeId,
-            code: d.channelCode,
+            code: d.storeCode,
             kind: d.kind,
             currencyCode: d.currencyCode,
             ...(d.kind === 'different' ? { field: 'pricesIncludeTax' } : {}),
@@ -524,7 +614,9 @@ export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
             const label =
                 d.entity === 'PriceList'
                     ? `The ${d.currencyCode ?? ''} base PriceList of Store ${String(d.id)} (Channel "${d.code}")`
-                    : `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
+                    : d.entity === 'Market' && d.currencyCode
+                      ? `The ${d.currencyCode} Market of Store ${String(d.id)} (Channel "${d.code}")`
+                      : `${d.entity} ${String(d.id)} (Channel "${d.code}")`;
             switch (d.kind) {
                 case 'missing':
                     return `- ${label} is missing`;
@@ -570,14 +662,196 @@ async function loadMirrorRows(
     entityName: MirrorEntityName,
     ids?: ID[],
 ): Promise<Map<string, MirrorRow>> {
+    const rows = await findMirrorRows(manager, entityName, ids ? { id: In(ids) } : {});
+    return new Map(rows.map(row => [String(row.id), row]));
+}
+
+async function findMirrorRows(
+    manager: EntityManager,
+    entityName: MirrorEntityName,
+    where: Record<string, unknown>,
+): Promise<MirrorRow[]> {
     const select = Object.fromEntries(
         ['id', ...Object.keys(mirroredColumns[entityName])].map(field => [field, true]),
     );
-    const rows = (await manager.getRepository(mirrorEntities[entityName]).find({
-        where: ids ? { id: In(ids) } : {},
+    return (await manager.getRepository(mirrorEntities[entityName]).find({
+        where,
         select,
     })) as unknown as MirrorRow[];
-    return new Map(rows.map(row => [String(row.id), row]));
+}
+
+/** The Store entities of which a Store has several, one of them its Channel's. */
+type StoreChildName = Exclude<MirrorEntityName, 'Store'>;
+
+/** The Store column which names the Store's default Market or SalesChannel: its Channel's. */
+const storeDefaultColumns = {
+    Market: 'defaultMarketId',
+    SalesChannel: 'defaultSalesChannelId',
+} as const satisfies Record<StoreChildName, keyof Store>;
+
+/**
+ * Loads the Market or SalesChannel of each Channel, which is its Store's default one. A Store
+ * whose default is not set yet, as on a database written before the Store had the column, has the
+ * row with the Channel's id instead, if it is one of the Store's. Further Markets and
+ * SalesChannels of the Stores are in `all` only: they have ids of their own, and the mirror
+ * doesn't write them.
+ */
+async function loadChannelRows(
+    manager: EntityManager,
+    entityName: StoreChildName,
+    ids?: ID[],
+): Promise<{
+    byChannel: Map<string, MirrorRow>;
+    all: MirrorRow[];
+    defaultIdByStore: Map<string, ID | null>;
+}> {
+    const column = storeDefaultColumns[entityName];
+    const stores = await manager.getRepository(Store).find({
+        where: ids ? { id: In(ids) } : {},
+        select: { id: true, [column]: true },
+    });
+    const all = await findMirrorRows(manager, entityName, ids ? { storeId: In(ids) } : {});
+    const byChannel = new Map<string, MirrorRow>();
+    const defaultIdByStore = new Map<string, ID | null>();
+    for (const store of stores) {
+        const storeId = String(store.id);
+        const defaultId = store[column] ?? null;
+        defaultIdByStore.set(storeId, defaultId);
+        const own = all.filter(r => String(r.storeId) === storeId);
+        const row =
+            (defaultId != null && own.find(r => String(r.id) === String(defaultId))) ||
+            own.find(r => String(r.id) === storeId);
+        if (row) {
+            byChannel.set(storeId, row);
+        }
+    }
+    return { byChannel, all, defaultIdByStore };
+}
+
+/**
+ * Inserts the Markets or SalesChannels of Channels which have none. A row gets the Channel's id
+ * when no row has it yet, as on every install whose Stores have one Market and one SalesChannel
+ * each, and otherwise a new id: a Market or SalesChannel created through its service takes the
+ * next value of the table's counter, which is often the id of the next Channel. Records each new
+ * row's id by its Channel.
+ */
+async function insertChannelRows(
+    manager: EntityManager,
+    entityName: StoreChildName,
+    rows: Array<Record<string, unknown>>,
+    idByChannel: Map<string, ID>,
+): Promise<void> {
+    const entity = mirrorEntities[entityName];
+    const taken = new Set(
+        (
+            await manager.getRepository(entity).find({
+                where: { id: In(rows.map(row => row.id as ID)) },
+                select: { id: true },
+            })
+        ).map(row => String(row.id)),
+    );
+    const withChannelId = rows.filter(row => !taken.has(String(row.id)));
+    if (withChannelId.length) {
+        await insertWithIds(manager, entity, withChannelId);
+    }
+    for (const row of withChannelId) {
+        idByChannel.set(String(row.id), row.id as ID);
+    }
+    for (const row of rows.filter(r => taken.has(String(r.id)))) {
+        const { id: channelId, ...values } = row;
+        const [id] = await insertWithNewIds(manager, entity, [values]);
+        idByChannel.set(String(channelId), id);
+    }
+}
+
+/**
+ * Inserts Markets or SalesChannels with ids which the database or TypeORM generates. There is no
+ * column list, so that a uuid primary key gets a value too.
+ */
+async function insertWithNewIds(
+    manager: EntityManager,
+    entity: (typeof mirrorEntities)[StoreChildName],
+    rows: Array<Record<string, unknown>>,
+): Promise<ID[]> {
+    const inserted = await manager.createQueryBuilder().insert().into(entity).values(rows).execute();
+    return inserted.identifiers.map(identifier => identifier.id as ID);
+}
+
+/**
+ * The currencies of the Channel which no Market of its Store has. A Market has one currency, so a
+ * Channel with several currencies has a Market for each. The Channel's own Market has its default
+ * currency, also before the mirror writes a change of it.
+ */
+function missingCurrencies(channel: Channel, markets: MirrorRow[], ownMarket?: MirrorRow): CurrencyCode[] {
+    const covered = new Set([
+        String(channel.defaultCurrencyCode),
+        ...markets
+            .filter(m => idsAreEqual(m.storeId as ID, channel.id) && !idsAreEqual(m.id, ownMarket?.id))
+            .map(m => String(m.currencyCode)),
+    ]);
+    const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
+    return [...currencies].filter(currencyCode => !covered.has(currencyCode));
+}
+
+/**
+ * Inserts a Market for each currency of a Channel which no Market of its Store has, after the
+ * Channel's own Market. Each takes the settings of the Channel's own Market, and the code
+ * `<channel code>-<currency>`, or with a number if that is taken. From then on it is a Market of
+ * the Store like any other: the mirror doesn't update it or delete it. Removing the currency
+ * with {@link ChannelService}`.update()` deletes it. Returns the number inserted.
+ */
+async function insertCurrencyMarkets(manager: EntityManager, channels: Channel[]): Promise<number> {
+    const markets = await findMirrorRows(manager, 'Market', { storeId: In(channels.map(c => c.id)) });
+    const rows: Array<Record<string, unknown>> = [];
+    for (const channel of channels) {
+        const taken = new Set(markets.filter(m => idsAreEqual(m.storeId as ID, channel.id)).map(m => m.code));
+        for (const currencyCode of missingCurrencies(channel, markets)) {
+            const code = freeMarketCode(taken, `${channel.code}-${currencyCode.toLowerCase()}`);
+            taken.add(code);
+            rows.push({ ...mirrorValues('Market', channel), code, currencyCode });
+        }
+    }
+    if (rows.length) {
+        await insertWithNewIds(manager, Market, rows);
+    }
+    return rows.length;
+}
+
+function freeMarketCode(taken: Set<string>, code: string): string {
+    let candidate = code;
+    for (let i = 2; taken.has(candidate); i++) {
+        candidate = `${code}-${i}`;
+    }
+    return candidate;
+}
+
+/**
+ * Sets each Store's default Market or SalesChannel to its Channel's where it differs, and returns
+ * the number of existing Stores written: a Store created in this write is counted as created.
+ */
+async function setStoreDefaults(
+    manager: EntityManager,
+    entityName: StoreChildName,
+    channelIds: ID[],
+    idByChannel: Map<string, ID>,
+    createdStoreIds: Set<string>,
+): Promise<number> {
+    const column = storeDefaultColumns[entityName];
+    const stores = await manager.getRepository(Store).find({
+        where: { id: In(channelIds) },
+        select: { id: true, [column]: true },
+    });
+    let updated = 0;
+    for (const store of stores) {
+        const id = idByChannel.get(String(store.id));
+        if (id != null && normalize(store[column]) !== normalize(id)) {
+            await manager.getRepository(Store).update(store.id, { [column]: id });
+            if (!createdStoreIds.has(String(store.id))) {
+                updated++;
+            }
+        }
+    }
+    return updated;
 }
 
 function differingFields(values: Record<string, unknown>, row: Record<string, unknown>): string[] {

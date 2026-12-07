@@ -29,6 +29,16 @@ class Store extends VendureEntity implements HasCustomFields {
     trackInventory: boolean;
     @Column({ default: 0 })
     outOfStockThreshold: number;
+    @Index()
+    @ManyToOne(type => Market, { onDelete: 'SET NULL' })
+    defaultMarket?: Market | null;
+    @EntityId({ nullable: true })
+    defaultMarketId?: ID | null;
+    @Index()
+    @ManyToOne(type => SalesChannel, { onDelete: 'SET NULL' })
+    defaultSalesChannel?: SalesChannel | null;
+    @EntityId({ nullable: true })
+    defaultSalesChannelId?: ID | null;
     @Column(type => CustomStoreFields)
     customFields: CustomStoreFields;
     @OneToMany(type => Market, market => market.store)
@@ -85,6 +95,33 @@ Whether inventory is tracked for the Store's ProductVariants and StockLevels who
 
 The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be
 sold in the Store. A negative value allows backorders.
+### defaultMarket
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a> | null`}  since="4.0.0"  />
+
+The Market of requests which name none, when their SalesChannel has no default Market
+either. Every Store has one: while [Channel](/reference/typescript-api/entities/channel#channel) still exists, it is the Market which
+mirrors the Store's Channel. It can't be deleted. The column is nullable only because a
+Store is inserted before its first Market.
+### defaultMarketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### defaultSalesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | null`}  since="4.0.0"  />
+
+The SalesChannel of admin requests in the Store, and of Shop API requests which send no
+token when the Store has only this one. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, it is the
+SalesChannel which mirrors the Store's Channel and carries the Channel's token. It can't be
+deleted. The column is nullable only because a Store is inserted before its first
+SalesChannel.
+### defaultSalesChannelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
 ### customFields
 
 <MemberInfo kind="property" type={`CustomStoreFields`}   />

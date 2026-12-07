@@ -76,7 +76,10 @@ export class ShopProductsResolver {
         if (!result) {
             return;
         }
-        if (!(await this.channelEnabledChecker.isEnabled(ctx, Product, result))) {
+        if (
+            !(await this.channelEnabledChecker.isEnabled(ctx, Product, result)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id))
+        ) {
             return;
         }
         result.facetValues = result.facetValues?.filter(fv => !fv.facet.isPrivate) as any;
@@ -94,6 +97,7 @@ export class ShopProductsResolver {
                 productVariantId: args.productVariantId,
                 quantity: args.quantity ?? 1,
                 data: args.customFields ?? undefined,
+                sellerId: args.sellerId ?? null,
             },
         ]);
         return result;
@@ -120,6 +124,7 @@ export class ShopProductsResolver {
                 productVariantId: input.productVariantId,
                 quantity: input.quantity ?? 1,
                 data: input.customFields ?? undefined,
+                sellerId: input.sellerId ?? null,
             })),
         );
     }

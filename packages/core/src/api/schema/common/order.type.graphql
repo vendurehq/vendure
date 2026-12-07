@@ -65,7 +65,7 @@ type Order implements Node {
     The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax
     """
     totalWithTax: Money!
-    "The charges on the OrderLines and ShippingLines, such as deposits or eco fees"
+    "The charges on the OrderLines, such as deposits or eco fees"
     charges: [Charge!]!
     """
     `ESTIMATE` while the prices may still change, for example while an external price service is
@@ -129,7 +129,7 @@ interface PriceAdjustment {
 }
 
 """
-A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+A positive amount on an OrderLine that is not part of its price, such as a
 deposit or an eco fee. It counts towards the prorated price of the line.
 """
 type Charge implements PriceAdjustment {
@@ -171,7 +171,6 @@ type ShippingLine {
     discountedPrice: Money!
     discountedPriceWithTax: Money!
     discounts: [Discount!]!
-    charges: [Charge!]!
     "The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."
     shippingOptionCode: String
     "The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"
@@ -228,6 +227,17 @@ type OrderLine implements Node {
     quantity: Int!
     "The quantity at the time the Order was placed"
     orderPlacedQuantity: Int!
+    """
+    When the stock reservation of the line expires, or null when the line holds no active
+    reservation. Each change to the cart restarts the hold. Since 4.0.0
+    """
+    stockReservationExpiresAt: DateTime
+    """
+    The units of the line which an active stock reservation holds. It can be less than the quantity:
+    the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+    reservation. Since 4.0.0
+    """
+    stockReservedQuantity: Int
     taxRate: Float!
     """
     The total price of the line excluding tax and discounts.
@@ -256,6 +266,27 @@ type OrderLine implements Node {
     taxLines: [TaxLine!]!
     order: Order!
     fulfillmentLines: [FulfillmentLine!]
+    """
+    Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+    not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+    in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
+    Since 4.0.0
+    """
+    notPurchasableReason: NotPurchasableReason
+    "The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"
+    sellerId: ID
+    """
+    Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+    the customer added.
+    """
+    pricingKey: String
+    "Whether the customer may remove the line. Always true for a line that the customer added."
+    customerCanRemove: Boolean!
+    """
+    Whether the customer may change the quantity of the line. Always true for a line that the
+    customer added.
+    """
+    customerCanChangeQuantity: Boolean!
 }
 
 type Payment implements Node {

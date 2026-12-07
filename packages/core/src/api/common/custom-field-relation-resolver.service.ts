@@ -10,6 +10,7 @@ import {
     isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
@@ -23,6 +24,7 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
 
 import { RequestContext } from './request-context';
@@ -73,7 +75,7 @@ export class CustomFieldRelationResolverService {
                         .createQueryBuilder('relation')
                         .select('relation.id')
                         .where('relation.id IN (:...ids)', { ids });
-                    this.applyTargetScope(ctx, qb, fieldDef);
+                    await this.applyTargetScope(ctx, qb, fieldDef);
                     const visible = new Set((await qb.getMany()).map(e => String(e.id)));
                     return ids.map(id => visible.has(id));
                 }),
@@ -202,7 +204,7 @@ export class CustomFieldRelationResolverService {
                 .getRepository(ctx, fieldDef.entity)
                 .createQueryBuilder('relation')
                 .where('relation.id IN (:...allRelationIds)', { allRelationIds });
-            this.applyTargetScope(ctx, relationQb, fieldDef);
+            await this.applyTargetScope(ctx, relationQb, fieldDef);
 
             FindOptionsUtils.joinEagerRelations(
                 relationQb,
@@ -230,26 +232,37 @@ export class CustomFieldRelationResolverService {
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
      * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
-     * Store record (except in a global admin context), and in the Shop API, entities which are not
+     * Store record (except in a global admin context), entities in the pool the context reads if it
+     * is PoolScoped, and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
-    private applyTargetScope(
+    private async applyTargetScope(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         fieldDef: RelationCustomFieldConfig,
-    ) {
+    ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context reads only its Seller's own rows
+            restrictToSellerRows(qb, ctx);
+            return;
+        }
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
-            this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
         } else if (scope.channelAware) {
-            // TODO(v4-channels P5-1): a pool-scoped target such as Customer is limited by its channels, not yet by ctx.pool.
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
+            }
+        }
+        if (scope.poolScoped) {
+            const poolId = await getReadPoolId(ctx, this.connection);
+            if (poolId != null) {
+                restrictToPool(qb, qb.alias, poolId);
             }
         }
         if (isShop && scope.softDeletable) {

@@ -32,7 +32,7 @@ input CreateAdministratorInput {
     lastName: String!
     emailAddress: String!
     password: String!
-    "Grants the Roles on the active Channel. Cannot be combined with roleAssignments."
+    "Grants the Roles on the active Channel, and globally on the default Channel. Cannot be combined with roleAssignments."
     roleIds: [ID!]
         @deprecated(
             reason: "Use roleAssignments instead. roleIds grants the Roles on the active Channel only."
@@ -48,9 +48,10 @@ input UpdateAdministratorInput {
     emailAddress: String
     password: String
     """
-    Replaces the User's Roles on the active Channel: Roles held there but absent from the list
-    are removed, Roles in the list not yet held are assigned. The active user must be permitted
-    to make each of those changes, including the removals.
+    Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
+    Roles held there but absent from the list are removed, Roles in the list not yet held are
+    assigned. The active user must be permitted to make each of those changes, including the
+    removals.
     """
     roleIds: [ID!]
         @deprecated(

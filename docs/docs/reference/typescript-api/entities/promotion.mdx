@@ -2,7 +2,7 @@
 title: "Promotion"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="66" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/promotion/promotion.entity.ts" sourceLine="83" packageName="@vendure/core" />
 
 A Promotion is used to define a set of conditions under which promotions actions (typically discounts)
 will be applied to an Order.
@@ -10,13 +10,24 @@ will be applied to an Order.
 Each assigned [PromotionCondition](/reference/typescript-api/promotions/promotion-condition#promotioncondition) is checked against the Order, and if they all return `true`,
 then each assign [PromotionItemAction](/reference/typescript-api/promotions/promotion-action#promotionitemaction) / [PromotionLineAction](/reference/typescript-api/promotions/promotion-action#promotionlineaction) / [PromotionOrderAction](/reference/typescript-api/promotions/promotion-action#promotionorderaction) / [PromotionShippingAction](/reference/typescript-api/promotions/promotion-action#promotionshippingaction) is applied to the Order.
 
+A Promotion is owned by a Store or a Seller, never globally. A Store's Promotion sees every line
+of the Order. A Seller's Promotion sees only that Seller's lines: its conditions test, and its
+actions discount, a view of the Order made of those lines (see `Promotion.viewOfOrder`).
+It applies only to an Order with lines of its Seller.
+
+Each discount records the owner of its Promotion as its `funder`.
+
 ```ts title="Signature"
-class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable, HasCustomFields, Translatable {
+class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned {
     type = AdjustmentType.PROMOTION;
     constructor(input?: DeepPartial<Promotion> & {
             promotionConditions?: Array<PromotionCondition<any>>;
             promotionActions?: Array<PromotionAction<any>>;
         })
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
     @Column({ type: Date, nullable: true })
@@ -47,6 +58,8 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
     @Column('simple-json') actions: ConfigurableOperation[];
     @Column() priorityScore: number;
     apply(ctx: RequestContext, args: ApplyOrderActionArgs | ApplyOrderItemActionArgs | ApplyShippingActionArgs, state?: PromotionState) => Promise<Adjustment | undefined>;
+    appliesToLine(line: OrderLine) => boolean;
+    viewOfOrder(order: Order) => Order;
     test(ctx: RequestContext, order: Order) => Promise<PromotionTestResult>;
     activate(ctx: RequestContext, order: Order) => ;
     deactivate(ctx: RequestContext, order: Order) => ;
@@ -55,7 +68,7 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 * Extends: AdjustmentSource
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -64,6 +77,26 @@ class Promotion extends AdjustmentSource implements ChannelAware, SoftDeletable,
 ### type
 
 <MemberInfo kind="property" type={``}   />
+
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
 
 
 ### deletedAt
@@ -169,6 +202,19 @@ if the subsequent application of Promotion 1 brings the order total down to way 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, args: ApplyOrderActionArgs | ApplyOrderItemActionArgs | ApplyShippingActionArgs, state?: PromotionState) => Promise<Adjustment | undefined>`}   />
 
 
+### appliesToLine
+
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => boolean`}  since="4.0.0"  />
+
+Whether the Promotion may test and discount the line: every line for a Store's Promotion,
+and only the Seller's own lines for a Seller's Promotion.
+### viewOfOrder
+
+<MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/order#order'>Order</a>`}  since="4.0.0"  />
+
+The Order as this Promotion sees it: the Order itself for a Store's Promotion, and a view of
+the Seller's own lines for a Seller's Promotion (see [orderViewOfLines](/reference/typescript-api/orders/order-view-of-lines#orderviewoflines)). Conditions
+and actions get this view, and an order discount is shared over its lines only.
 ### test
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<PromotionTestResult>`}   />

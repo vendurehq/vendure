@@ -1,4 +1,5 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
@@ -100,6 +101,11 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * shared cart. The {@link DefaultOrderItemPriceCalculationStrategy} passes it to
      * `ProductVariantService.calculateBuyerPriceForOrder()`. If it is not given, the price is for the
      * Customer of the Order.
+     *
+     * The optional `options.sellerId` argument (since v4.0.0) is the {@link Seller} of the
+     * OrderLine's offer, and `null` for the shop's own offer. Vendure passes it, and the
+     * `productVariant` then has the price of the Seller's offer, from the Seller's own lists. The
+     * {@link DefaultOrderItemPriceCalculationStrategy} passes it on to the buyer price strategy.
      */
     calculateUnitPrice(
         ctx: RequestContext,
@@ -107,7 +113,7 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         orderLineCustomFields: { [key: string]: any },
         order: Order,
         quantity: number,
-        options?: { buyer?: Buyer },
+        options?: { buyer?: Buyer; sellerId?: ID | null },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
 
     /**
@@ -128,8 +134,8 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * array with one entry per line, in the same order. An entry of `undefined` prices that line
      * with `calculateUnitPrice` instead.
      *
-     * Vendure applies tax and promotions to the line total. A partial cancellation scales the
-     * existing quote to the remaining units without calling this method. The quote is stored on the
+     * Vendure applies tax and promotions to the line total. A partial cancellation keeps the paid
+     * value of the remaining units without calling this method. The line total is stored on the
      * OrderLine, so placed Orders keep their prices if this method is later removed.
      *
      * A result can also carry the line's own discounts and charges, as an ERP returns them, so
@@ -232,7 +238,8 @@ export interface LinePriceCharge {
     amount: number;
     /**
      * @description
-     * The charge's own tax rates. Each rate must be a finite number, zero or more.
+     * The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
+     * the charge is taxed like its line; an empty array means the charge has no tax.
      */
     taxLines?: Array<{ description: string; taxRate: number }>;
 }

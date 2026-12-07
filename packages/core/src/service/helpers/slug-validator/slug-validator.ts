@@ -7,9 +7,11 @@ import { EntityMetadata, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
+import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { SlugUniquenessScope } from '../../../config/entity/slug-strategy';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
@@ -253,8 +255,11 @@ export class SlugValidator {
         const baseType = this.getBaseType(translationEntity);
         // A global context need not have a Store, and `ctx.storeId` throws without one.
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const storeId = ctx.isGlobal ? ctx.store?.id : ctx.storeId;
-        if (storeId != null) {
+        const storeId = ctx.isGlobal || readsSellerRowsOnly(ctx) ? ctx.store?.id : ctx.storeId;
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context finds only the Seller's entities, in whichever Store
+            restrictToSellerRows(qb, ctx, 'base');
+        } else if (storeId != null) {
             // In the Shop API, a Product or Collection which is off sale in the Store must not hide
             // a listed one with the same slug.
             const listed =
@@ -292,12 +297,15 @@ export class SlugValidator {
         if (!rows.length) {
             return undefined;
         }
+        const defaultLanguageCode = getContextDefaultLanguageCode(
+            ctx,
+            this.configService.defaultLanguageCode,
+        );
         const languageRank = (code: LanguageCode) => {
             if (code === ctx.languageCode) {
                 return 2;
             }
-            // TODO(v4-channels P5-6): slug lookups also run in a global context (no Store); global: config default, else ctx.store.defaultLanguageCode.
-            return code === ctx.channel.defaultLanguageCode ? 1 : 0;
+            return code === defaultLanguageCode ? 1 : 0;
         };
         const best = new Map<string, { id: ID; rank: number; createdAt: number; global: boolean }>();
         for (const row of rows) {
@@ -341,6 +349,11 @@ export class SlugValidator {
         if (baseId != null) {
             const rows = await this.getAssignedStoreIds(ctx, translationEntity, [baseId]);
             storeIds.push(...rows.map(r => r.channelId));
+        } else if (readsSellerRowsOnly(ctx)) {
+            // A Seller context without a Store creates entities which are in no Store
+            if (ctx.store) {
+                storeIds.push(ctx.store.id);
+            }
         } else if (!ctx.isGlobal) {
             storeIds.push(ctx.storeId);
         }

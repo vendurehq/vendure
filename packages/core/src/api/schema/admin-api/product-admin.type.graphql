@@ -6,8 +6,7 @@ type Product implements Node {
     """
     enabledInChannel: Boolean!
     """
-    The owner of the Product, who may edit its base data and its variants. It is null for a Product
-    owned by a Seller, which this version of the Admin API cannot describe yet. Since 4.0.0
+    The owner of the Product, who may edit its base data and its variants. Since 4.0.0
     """
     owner: Owner
 }
@@ -41,6 +40,13 @@ type ProductVariant implements Node {
     The total allocated stock, counted in the same way as `stockOnHand`.
     """
     stockAllocated: Int!
+    """
+    The units which active stock reservations hold, of every offer of the ProductVariant: those of
+    the lines of active Orders, and the holds made by plugins. Since 4.0.0
+    """
+    stockReserved: Int!
+    "The active stock reservations, soonest to expire first. Since 4.0.0"
+    stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"
     useGlobalOutOfStockThreshold: Boolean!
@@ -57,6 +63,10 @@ variant is unavailable, has its price on request, or is out of stock. Since 4.0.
 enum NotPurchasableReason {
     "The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"
     NOT_LISTED
+    "The Market of the request excludes the ProductVariant or its Product"
+    MARKET_EXCLUDED
+    "The assortment of the request's SalesChannel does not offer the ProductVariant"
+    NOT_IN_SALES_CHANNEL
     "The ProductVariant has a price in the active Channel, but not in the active currency"
     PRICE_MISSING
     "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"

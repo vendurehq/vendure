@@ -3,23 +3,34 @@ import { OwnerInput, OwnerKind, Permission } from '@vendure/common/lib/generated
 import { Type } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../../common/error/errors';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { CustomFields, getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
-import { canEditOwned, getDefaultCreateOwner, OwnerColumnValues } from '../utils/owner-scope';
+import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
+import {
+    getDefaultCreateOwner,
+    getStoreIdOfContext,
+    isReadableOwned,
+    OwnerColumnValues,
+} from '../utils/owner-scope';
 
 /**
  * @description
  * Checks who may edit the base data of an {@link Owned} entity, and which owner a new entity gets.
  *
- * The owner of an entity may edit it, and so may a global admin: a user who holds one of the given
- * permissions in the global scope. A global context may edit any entity.
+ * A user may edit an entity owned by the Store of the context, and a global admin, a user who
+ * holds one of the given permissions through a global role assignment, may edit any entity. This
+ * holds in a global context too: a global entity, or one owned by another Store, needs a global
+ * admin there as well. A role assignment in the default Channel's Store, which a request to the
+ * default Channel checks its permissions in, does not make a global admin. A Seller context, also
+ * of a global admin, may edit and create only the entities of its Seller.
  *
  * A context with no active user is trusted server code, such as a job or a plugin, and is not
  * checked: the API's permission guards check the users.
@@ -40,10 +51,32 @@ export class OwnerAccessChecker {
      * True if the base data of the entity may be edited in the context.
      */
     async canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]): Promise<boolean> {
-        if (canEditOwned(ctx, entity) || ctx.activeUserId == null) {
+        if (ctx.activeUserId == null) {
+            return true;
+        }
+        // A Seller context edits only its Seller's own entities, also for a global admin and in a
+        // Store it names
+        if (ctx.isSellerContext) {
+            return isOwnedByContextSeller(ctx, entity);
+        }
+        if (isOwnedByContextStore(ctx, entity)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
+    }
+
+    /**
+     * @description
+     * As {@link OwnerAccessChecker.canEdit}, but true for an entity without an owner, for entity
+     * types which are never global: no owner means a v3 row which has not been migrated yet.
+     */
+    async canEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<boolean> {
+        const unmigrated = entity.ownerStoreId == null && entity.ownerSellerId == null;
+        return unmigrated || this.canEdit(ctx, entity, permissions);
     }
 
     /**
@@ -54,6 +87,38 @@ export class OwnerAccessChecker {
         if (!(await this.canEdit(ctx, entity, permissions))) {
             throw new ForbiddenError();
         }
+    }
+
+    /**
+     * @description
+     * As {@link OwnerAccessChecker.assertCanEdit}, but allows an entity without an owner, as
+     * {@link OwnerAccessChecker.canEditOrUnmigrated} does.
+     */
+    async assertCanEditOrUnmigrated(
+        ctx: RequestContext,
+        entity: Owned,
+        permissions: Permission[],
+    ): Promise<void> {
+        if (!(await this.canEditOrUnmigrated(ctx, entity, permissions))) {
+            throw new ForbiddenError();
+        }
+    }
+
+    /**
+     * @description
+     * Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
+     * if the context can't read it, and a `ForbiddenError` if it may not edit it.
+     */
+    async getEditableOrThrow<T extends Owned & VendureEntity>(
+        ctx: RequestContext,
+        entity: T,
+        permissions: Permission[],
+    ): Promise<T> {
+        if (!isReadableOwned(ctx, entity)) {
+            throw new EntityNotFoundError(entity.constructor.name, entity.id);
+        }
+        await this.assertCanEdit(ctx, entity, permissions);
+        return entity;
     }
 
     /**
@@ -76,20 +141,70 @@ export class OwnerAccessChecker {
     /**
      * @description
      * The owner columns of an entity created in the context. With no input, the owner comes from
-     * the context: global in a global context, and the context's Store otherwise. An owner other
-     * than the context's own needs a global admin.
+     * the context: the Seller in a Seller context, which needs an entity type a Seller may own,
+     * global in a global context, and the context's Store otherwise. Throws a
+     * `ForbiddenError` unless the entity may be created for that owner, see
+     * {@link OwnerAccessChecker.canCreateFor}: a global owner, the default in a global context,
+     * or another Store needs a global admin, and a Seller owner a context which acts for the Seller.
+     *
+     * `options.allowedKinds` names the owner kinds of the entity type. An entity type which is never
+     * global (see {@link STORE_OR_SELLER_OWNED}) defaults to the context's Store, also in a global
+     * context.
      */
     async resolveCreateOwner(
         ctx: RequestContext,
         input: OwnerInput | null | undefined,
         permissions: Permission[],
+        options: ResolveCreateOwnerOptions = {},
     ): Promise<OwnerColumnValues> {
-        const defaultOwner = getDefaultCreateOwner(ctx);
+        const allowedKinds = options.allowedKinds ?? [OwnerKind.GLOBAL, OwnerKind.STORE];
         if (!input) {
-            return defaultOwner;
+            const defaultOwner: OwnerColumnValues =
+                allowedKinds.includes(OwnerKind.GLOBAL) || ctx.isSellerContext
+                    ? getDefaultCreateOwner(ctx)
+                    : { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null };
+            assertSellerOwnerAllowed(defaultOwner, { allowedKinds });
+            return this.assertCanCreateFor(ctx, defaultOwner, permissions);
         }
+        if (!allowedKinds.includes(input.kind)) {
+            throw new UserInputError(
+                input.kind === OwnerKind.GLOBAL
+                    ? 'error.owner-input-global-not-allowed'
+                    : input.kind === OwnerKind.SELLER
+                      ? 'error.owner-input-seller-not-supported'
+                      : 'error.owner-input-kind-not-allowed',
+                { kind: input.kind },
+            );
+        }
+        if (input.kind !== OwnerKind.SELLER && input.sellerId != null) {
+            throw new UserInputError('error.owner-input-seller-id-not-allowed');
+        }
+        return this.assertCanCreateFor(ctx, await this.getOwnerOfInput(ctx, input), permissions);
+    }
+
+    private async assertCanCreateFor(
+        ctx: RequestContext,
+        owner: OwnerColumnValues,
+        permissions: Permission[],
+    ): Promise<OwnerColumnValues> {
+        if (!(await this.canCreateFor(ctx, owner, permissions))) {
+            throw new ForbiddenError();
+        }
+        return owner;
+    }
+
+    private async getOwnerOfInput(ctx: RequestContext, input: OwnerInput): Promise<OwnerColumnValues> {
         let owner: OwnerColumnValues;
-        if (input.kind === OwnerKind.GLOBAL) {
+        if (input.kind === OwnerKind.SELLER) {
+            if (input.sellerId == null) {
+                throw new UserInputError('error.owner-input-seller-id-required');
+            }
+            if (input.storeId != null) {
+                throw new UserInputError('error.owner-input-store-id-not-allowed');
+            }
+            await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
+            owner = { ownerStoreId: null, ownerSellerId: input.sellerId };
+        } else if (input.kind === OwnerKind.GLOBAL) {
             if (input.storeId != null) {
                 throw new UserInputError('error.owner-input-store-id-not-allowed');
             }
@@ -101,30 +216,38 @@ export class OwnerAccessChecker {
             await this.connection.getEntityOrThrow(ctx, Store, input.storeId);
             owner = { ownerStoreId: input.storeId, ownerSellerId: null };
         }
-        if (!(await this.canCreateFor(ctx, owner, permissions))) {
-            throw new ForbiddenError();
-        }
         return owner;
     }
 
     /**
      * @description
-     * True if an entity with the given owner may be created in the context: the context's own
-     * owner (see `resolveCreateOwner()`), or any owner for a global admin.
+     * True if an entity with the given owner may be created in the context: the Store of the
+     * context, or any owner for a global admin. So in a global context, whose own owner is global
+     * (see `resolveCreateOwner()`), a user needs to be a global admin. A Seller owner also needs a
+     * context which acts for the Seller, and in a global context a global admin.
      */
     async canCreateFor(
         ctx: RequestContext,
         owner: OwnerColumnValues,
         permissions: Permission[],
     ): Promise<boolean> {
-        const defaultOwner = getDefaultCreateOwner(ctx);
-        const isDefault =
-            owner.ownerSellerId == null &&
-            (owner.ownerStoreId == null
-                ? defaultOwner.ownerStoreId == null
-                : defaultOwner.ownerStoreId != null &&
-                  idsAreEqual(owner.ownerStoreId, defaultOwner.ownerStoreId));
-        if (isDefault || ctx.isGlobal || ctx.activeUserId == null) {
+        if (owner.ownerSellerId != null) {
+            if (!canActForSeller(ctx, owner.ownerSellerId)) {
+                return false;
+            }
+            if (ctx.activeUserId == null || getSellerActingScope(ctx).kind === 'seller') {
+                return true;
+            }
+            return this.isGlobalAdmin(ctx, permissions);
+        }
+        if (ctx.activeUserId == null) {
+            return true;
+        }
+        // A Seller context creates only for its Seller
+        if (ctx.isSellerContext) {
+            return false;
+        }
+        if (isOwnedByContextStore(ctx, owner)) {
             return true;
         }
         return this.isGlobalAdmin(ctx, permissions);
@@ -213,11 +336,91 @@ export class OwnerAccessChecker {
         });
     }
 
-    // TODO(v4-channels P4-2): the global scope is the default Channel while Channel exists; read the user's global role assignments instead.
-    private async isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
-        const defaultChannelId = await this.roleService.getDefaultChannelId(ctx);
-        return this.roleService.userHasAnyPermissionsOnChannel(ctx, defaultChannelId, permissions);
+    /**
+     * A global administrator for these permissions holds one of them through a global role
+     * assignment. An assignment in a Store, the default Channel's Store included, does not count.
+     */
+    private isGlobalAdmin(ctx: RequestContext, permissions: Permission[]): Promise<boolean> {
+        return this.roleService.userHasAnyPermissionsOn(ctx, 'global', permissions);
     }
+}
+
+/**
+ * True if the owner is the Seller of a Seller context.
+ */
+function isOwnedByContextSeller(ctx: RequestContext, owner: OwnerColumnValues): boolean {
+    return owner.ownerSellerId != null && idsAreEqual(owner.ownerSellerId, ctx.sellerId);
+}
+
+/**
+ * True if the owner is the Store of the context. A context checks its permissions in its Store,
+ * so a user who passed the API's permission guard may edit what that Store owns. In a global
+ * context this is the default Channel's Store, while Channel exists, and not the global owner.
+ */
+function isOwnedByContextStore(ctx: RequestContext, owner: OwnerColumnValues): boolean {
+    const storeId = ctx.store?.id;
+    return (
+        owner.ownerSellerId == null &&
+        owner.ownerStoreId != null &&
+        storeId != null &&
+        idsAreEqual(owner.ownerStoreId, storeId)
+    );
+}
+
+/**
+ * @description
+ * Throws unless the entity type allows the owner's kind, for a Seller owner: a Seller context
+ * creates for its Seller, which needs an entity type a Seller may own. A caller which takes the
+ * owner from {@link getDefaultCreateOwner} rather than from
+ * {@link OwnerAccessChecker}`.resolveCreateOwner()` runs this check itself.
+ *
+ * @internal
+ */
+export function assertSellerOwnerAllowed(
+    owner: OwnerColumnValues,
+    options: ResolveCreateOwnerOptions = {},
+): void {
+    const allowedKinds = options.allowedKinds ?? [OwnerKind.GLOBAL, OwnerKind.STORE];
+    if (owner.ownerSellerId != null && !allowedKinds.includes(OwnerKind.SELLER)) {
+        throw new UserInputError('error.owner-input-seller-not-supported', { kind: OwnerKind.SELLER });
+    }
+}
+
+/**
+ * @description
+ * The options of {@link OwnerAccessChecker}`.resolveCreateOwner()` for an entity type which a
+ * Seller may own as well: Product, ProductOptionGroup, PriceList and Asset.
+ *
+ * @internal
+ */
+export const SELLER_OWNABLE: ResolveCreateOwnerOptions = {
+    allowedKinds: [OwnerKind.GLOBAL, OwnerKind.STORE, OwnerKind.SELLER],
+};
+
+/**
+ * @description
+ * The owner kinds of an entity type which a Store or a Seller always owns, and which is never
+ * global, for {@link OwnerAccessChecker}`.resolveCreateOwner()`: Promotion, ShippingMethod and
+ * StockLocation.
+ *
+ * @internal
+ */
+export const STORE_OR_SELLER_OWNED: ResolveCreateOwnerOptions = {
+    allowedKinds: [OwnerKind.STORE, OwnerKind.SELLER],
+};
+
+/**
+ * @description
+ * The options of {@link OwnerAccessChecker}`.resolveCreateOwner()`.
+ *
+ * @docsCategory service-helpers
+ * @since 4.0.0
+ */
+export interface ResolveCreateOwnerOptions {
+    /**
+     * The owner kinds which the entity type allows. Defaults to `GLOBAL` and `STORE`.
+     */
+    allowedKinds?: OwnerKind[];
 }
 
 /**

@@ -7,6 +7,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -15,7 +16,9 @@ import {
     OrderPricingInput,
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
@@ -30,9 +33,11 @@ describe('OrderPricingRunner', () => {
     let calls = 0;
     let fingerprints: string[] = [];
     let nextResult: Partial<OrderPriceResult> = {};
+    let lastInput: OrderPricingInput | undefined;
     const strategy: OrderPricingStrategy = {
         priceOrder: (ctx, input) => {
             calls++;
+            lastInput = input;
             fingerprints.push(input.fingerprint);
             return Promise.resolve({
                 lines: [],
@@ -44,13 +49,16 @@ describe('OrderPricingRunner', () => {
             });
         },
     };
-    const runner = new OrderPricingRunner({
-        orderOptions: {
-            orderPricingStrategy: strategy,
-            roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
-        },
-        entityOptions: { moneyStrategy: {} },
-    } as unknown as ConfigService);
+    const runner = new OrderPricingRunner(
+        {
+            orderOptions: {
+                orderPricingStrategy: strategy,
+                roundingPartLimit: (ctx: RequestContext, order: Order, defaultLimit: number) => defaultLimit,
+            },
+            entityOptions: { moneyStrategy: {} },
+        } as unknown as ConfigService,
+        {} as TransactionalConnection,
+    );
     const run = {
         changedLineIds: [],
         reason: 'cart' as const,
@@ -491,7 +499,18 @@ describe('OrderPricingRunner', () => {
             ['line list price', o => (o.lines[0].listPrice = 1100)],
             ['line price basis', o => (o.lines[0].listPriceIncludesTax = true)],
             ['line initial list price', o => (o.lines[0].initialListPrice = 900)],
-            ['line quote', o => (o.lines[0].quotedLinePrice = 1900)],
+            [
+                'line quote',
+                o =>
+                    Object.assign(o.lines[0], { quotedLinePrice: 1900, quotedQuantity: o.lines[0].quantity }),
+            ],
+            [
+                'stored line price',
+                o => {
+                    Object.assign(o.lines[0], { linePrice: 1900, linePriceWithTax: 2280 });
+                    recordLoadedLinePrice(o.lines[0]);
+                },
+            ],
             ['line placed quantity', o => (o.lines[0].orderPlacedQuantity = 2)],
             ['line tax category', o => (o.lines[0].taxCategoryId = 2)],
             ['line tax rate', o => (o.lines[0].taxLines = [{ ...o.lines[0].taxLines[0], taxRate: 19 }])],
@@ -589,7 +608,7 @@ describe('OrderPricingRunner', () => {
             expect(calls).toBe(2);
         });
 
-        it('misses for a channel with another price basis or currency', async () => {
+        it('misses for a Market with another price basis, or another currency', async () => {
             reset();
             const req = {};
             await runner.priceOrder(createContext(req), fullOrder(), baseRun());
@@ -597,6 +616,7 @@ describe('OrderPricingRunner', () => {
                 req: req as any,
                 apiType: 'shop',
                 channel: new Channel({ id: 1, pricesIncludeTax: true }),
+                market: new Market({ id: 1, pricesIncludeTax: true, currencyCode: 'USD' as any }),
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,
                 isAuthorized: true,
@@ -613,6 +633,43 @@ describe('OrderPricingRunner', () => {
             });
             await runner.priceOrder(otherCurrency, fullOrder(), baseRun());
             expect(calls).toBe(3);
+        });
+    });
+
+    describe("the Order's Store, Market and SalesChannel", () => {
+        const market = new Market({ id: 2, storeId: 1, pricesIncludeTax: true, currencyCode: 'CHF' as any });
+        const marketContext = () =>
+            new RequestContext({
+                apiType: 'shop',
+                channel: new Channel({ id: 1, pricesIncludeTax: false }),
+                market,
+                authorizedAsOwnerOnly: false,
+                languageCode: LanguageCode.en,
+                isAuthorized: true,
+            });
+
+        it('gives the strategy the Market of the context, which the Order records', async () => {
+            reset();
+            const order = createOrder();
+            order.marketId = 2;
+            await runner.priceOrder(marketContext(), order, run);
+            expect(lastInput?.market).toBe(market);
+        });
+
+        it('gives the strategy the Market of the context for an Order which has none yet', async () => {
+            reset();
+            await runner.priceOrder(marketContext(), createOrder(), run);
+            expect(lastInput?.market).toBe(market);
+        });
+
+        it('refuses a context in another Market than the Order', async () => {
+            reset();
+            const order = createOrder();
+            order.marketId = 3;
+            await expect(runner.priceOrder(marketContext(), order, run)).rejects.toThrow(
+                'Order 1 is priced in a context of another Market',
+            );
+            expect(calls).toBe(0);
         });
     });
 
@@ -699,9 +756,12 @@ describe('OrderPricingRunner', () => {
                     });
                 },
             };
-            const cancellingRunner = new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: cancellingStrategy },
-            } as unknown as ConfigService);
+            const cancellingRunner = new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: cancellingStrategy },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             reset();
             const pricing = await cancellingRunner.priceCancellation(
                 createContext({}),
@@ -741,9 +801,12 @@ describe('OrderPricingRunner', () => {
                     });
                 },
             };
-            const raisingRunner = new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: raisingStrategy },
-            } as unknown as ConfigService);
+            const raisingRunner = new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: raisingStrategy },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             const ctx = createContext({});
             await expect(raisingRunner.priceCancellation(ctx, placedOrder(), cancelOne)).rejects.toThrow(
                 'ERP down',
@@ -753,27 +816,38 @@ describe('OrderPricingRunner', () => {
         });
 
         it('throws an OrderPricingValidationError when the result breaks an invariant', async () => {
-            const brokenRunner = new OrderPricingRunner({
-                orderOptions: {
-                    orderPricingStrategy: {
-                        ...strategy,
-                        priceCancellation: (_ctx: any, _order: any, _cancelledLines: any, previous: any) =>
-                            Promise.resolve({
-                                ...previous,
-                                lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
-                            }),
+            const brokenRunner = new OrderPricingRunner(
+                {
+                    orderOptions: {
+                        orderPricingStrategy: {
+                            ...strategy,
+                            priceCancellation: (
+                                _ctx: any,
+                                _order: any,
+                                _cancelledLines: any,
+                                previous: any,
+                            ) =>
+                                Promise.resolve({
+                                    ...previous,
+                                    lines: previous.lines.map((l: any) => ({ ...l, linePrice: 100.5 })),
+                                }),
+                        },
                     },
-                },
-            } as unknown as ConfigService);
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
             await expect(
                 brokenRunner.priceCancellation(createContext({}), placedOrder(), cancelOne),
             ).rejects.toBeInstanceOf(OrderPricingValidationError);
         });
 
         function runnerWith(priceCancellation: OrderPricingStrategy['priceCancellation']) {
-            return new OrderPricingRunner({
-                orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
-            } as unknown as ConfigService);
+            return new OrderPricingRunner(
+                {
+                    orderOptions: { orderPricingStrategy: { ...strategy, priceCancellation } },
+                } as unknown as ConfigService,
+                {} as TransactionalConnection,
+            );
         }
 
         function withShipping(order: Order) {

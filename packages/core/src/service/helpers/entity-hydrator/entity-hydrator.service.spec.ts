@@ -378,16 +378,19 @@ describe('EntityHydrator', () => {
                 { getAllWithMembers: () => Promise.resolve([]) } as any,
                 { get: (_ctx: any, _key: any, getValue: () => any) => getValue() } as any,
                 {
-                    resolveCatalogPrices: (_ctx: any, ids: any[]) =>
+                    resolveCatalogOffers: (_ctx: any, ids: any[]) =>
                         Promise.resolve(
                             new Map(
                                 ids.map(id => [
                                     String(id),
                                     {
-                                        price: 4200,
-                                        pricesIncludeTax: null,
-                                        priceListId: 1,
-                                        priceListCode: 'base',
+                                        sellers: new Map(),
+                                        shop: {
+                                            price: 4200,
+                                            pricesIncludeTax: null,
+                                            priceListId: 1,
+                                            priceListCode: 'base',
+                                        },
                                     },
                                 ]),
                             ),
@@ -405,8 +408,9 @@ describe('EntityHydrator', () => {
                 channelId: 1,
                 channel: { id: 1 },
                 store: { id: 1 },
-                market: { id: 1 },
+                market: { id: 1, currencyCode: 'USD' },
                 currencyCode: 'USD',
+                requireMarket: () => ({ id: 1, currencyCode: 'USD' }),
             } as any;
             return { hydrator, ctx, target: new TestOrder() };
         }

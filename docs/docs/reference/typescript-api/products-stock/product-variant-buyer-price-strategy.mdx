@@ -4,7 +4,7 @@ generated: true
 ---
 ## DefaultProductVariantBuyerPriceStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
 
 The default [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy). It resolves the buyer's price from the
 [PriceList](/reference/typescript-api/entities/price-list#pricelist)s of the Store, as the catalog price is resolved, but at the line's quantity and
@@ -14,13 +14,16 @@ of plugins. So quantity tiers and buyer-specific lists apply. Without any, the p
 catalog price (`listPrice`). The result's `metadata` names the list that the price comes from, as
 `appliedPriceList: { id, code }`.
 
-It needs no query for a quantity of 1 when no list of the Store targets a buyer. Otherwise the
-buyer prices of one tick are resolved in one query.
+For a Seller's offer (`sellerId`), the lists are the Seller's own, and the base is the Seller's
+base list.
+
+It needs no query for a quantity of 1 when no list of the Store, or of the Seller, targets a
+buyer. Otherwise the buyer prices of one tick are resolved in one query.
 
 ```ts title="Signature"
 class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
     init(injector: Injector) => ;
-    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant, { quantity: requestedQuantity, buyer, order }: ProductVariantBuyerPriceArgs) => Promise<PriceCalculationResult | undefined>;
+    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant, { quantity: requestedQuantity, buyer, order, sellerId }: ProductVariantBuyerPriceArgs) => Promise<PriceCalculationResult | undefined>;
 }
 ```
 * Implements: [`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
@@ -36,7 +39,7 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 
 ### calculateUnitPrice
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, { quantity: requestedQuantity, buyer, order }: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpriceargs'>ProductVariantBuyerPriceArgs</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, { quantity: requestedQuantity, buyer, order, sellerId }: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpriceargs'>ProductVariantBuyerPriceArgs</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined>`}   />
 
 
 
@@ -192,6 +195,7 @@ interface ProductVariantBuyerPriceArgs {
     data?: Record<string, unknown>;
     buyer: Buyer;
     order?: Order;
+    sellerId?: ID | null;
 }
 ```
 
@@ -222,12 +226,19 @@ The buyer that the price is for.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`}   />
 
 The Order, when the price is for one of its OrderLines. The [DefaultProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy)uses its tax zone, as the catalog price of the variant does.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The Seller whose offer the price is for, or `null`/omitted for the shop's own offer. For a
+Seller's offer, the `productVariant` has the catalog price of that offer applied (`listPrice`
+is the price of the Seller's lists), and the [DefaultProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy)resolves the price from the Seller's lists only.
 
 
 </div>
 ## Buyer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="186" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="196" packageName="@vendure/core" since="4.0.0" />
 
 The buyer that a [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) calculates the price for. It loads nothing
 until a method is called, and each Customer is loaded once for each request. The
@@ -266,7 +277,7 @@ Buyers of the [BuyerIdentityService](/reference/typescript-api/services/buyer-id
 </div>
 ## BuyerCompany
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="215" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="225" packageName="@vendure/core" since="4.0.0" />
 
 The Company of a [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer).
 

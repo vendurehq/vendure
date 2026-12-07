@@ -1325,11 +1325,6 @@ describe('Order pricing snapshot', () => {
                             amountWithTax
                         }
                     }
-                    shippingLines {
-                        charges {
-                            amount
-                        }
-                    }
                 }
             }
         `);
@@ -1342,7 +1337,6 @@ describe('Order pricing snapshot', () => {
             expect(order.surchargeTotalWithTax).toBe(0);
             expect(order.charges).toEqual([]);
             expect(order.lines.every(line => line.charges.length === 0)).toBe(true);
-            expect(order.shippingLines[0].charges).toEqual([]);
             expect(order.taxSummary.every(row => row.code === null)).toBe(true);
             const discount = order.lines.flatMap(line => line.discounts).reduce((t, d) => t + d.amount, 0);
             expect(discount).toBe(-100);

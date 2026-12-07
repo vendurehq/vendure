@@ -1,0 +1,51 @@
+---
+title: "StoreLinkService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-link/store-link.service.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
+
+Links [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) roots to the Stores of their pool, through a [StoreLink](/reference/typescript-api/entities/store-link#storelink)
+subclass. For Customers use the [CustomerStoreLinkService](/reference/typescript-api/services/customer-store-link-service#customerstorelinkservice), which also applies the
+[CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy) and publishes the [CustomerStoreEvent](/reference/typescript-api/events/event-types#customerstoreevent).
+
+Like `StoreAssignmentService`, these methods do not check permissions.
+
+Subscribers of the [StoreLinkEvent](/reference/typescript-api/events/event-types#storelinkevent) must tolerate a repeated event: two concurrent
+requests which link, or unlink, the same root and Store both publish it.
+
+```ts title="Signature"
+class StoreLinkService {
+    constructor(connection: TransactionalConnection, channelAssignmentService: ChannelAssignmentService, eventBus: EventBus)
+    isLinked(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<boolean>;
+    linkToStore(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<void>;
+    unlinkFromStore(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID | undefined = ctx.store?.id) => Promise<void>;
+}
+```
+
+<div className="members-wrapper">
+
+### isLinked
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, linkEntity: Type<<a href='/reference/typescript-api/entities/store-link#storelink'>StoreLink</a>>, rootId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = ctx.store?.id) => Promise<boolean>`}   />
+
+Whether the root is linked to the Store, by default the Store of the context.
+### linkToStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, linkEntity: Type<<a href='/reference/typescript-api/entities/store-link#storelink'>StoreLink</a>>, rootId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = ctx.store?.id) => Promise<void>`}   />
+
+Links the root to the Store, by default the Store of the context, and publishes a
+[StoreLinkEvent](/reference/typescript-api/events/event-types#storelinkevent). It does nothing when the root is linked already, or when no Store is
+given and the context has none. Throws a `UserInputError` when the Store is in another pool
+than the root.
+
+Of two concurrent requests which link the same root and Store, one row is written and both
+publish the event.
+### unlinkFromStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, linkEntity: Type<<a href='/reference/typescript-api/entities/store-link#storelink'>StoreLink</a>>, rootId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = ctx.store?.id) => Promise<void>`}   />
+
+Removes the link of the root to the Store, by default the Store of the context, and publishes
+a [StoreLinkEvent](/reference/typescript-api/events/event-types#storelinkevent). It does nothing when there is no such link.
+
+
+</div>

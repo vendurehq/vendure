@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="309" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="348" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -44,15 +44,17 @@ class RequestContext {
     isDefaultChannel(channel: Channel | undefined) => boolean;
     empty() => RequestContext;
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
-    userHasPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
-    userHasAllPermissions(permissions: Permission[], channelId: ID = this.channelId) => boolean;
+    userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    userHasAllPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
+    permissionTarget: PermissionTarget
     serialize() => SerializedRequestContext;
     toJSON() => SerializedRequestContext;
     copy(channel?: Channel, scope?: RequestContextScope, options?: {
             /**
              * @description
-             * Keeps the currency and language of this context, rather than switching them to the
-             * defaults of the channel. Since 4.0.0.
+             * Keeps the language of this context, rather than switching it to the default of the
+             * channel, and its currency when the copy has no Market. A copy with a Market is in
+             * the Market's currency. Since 4.0.0.
              */
             keepCurrencyAndLanguage?: boolean;
         }) => RequestContext;
@@ -65,13 +67,18 @@ class RequestContext {
     storeId: ID
     market: Market | undefined
     marketId: ID
+    requireMarket() => Market;
     salesChannel: SalesChannel | undefined
     salesChannelId: ID
     pool: CustomerPool | undefined
     isGlobal: boolean
+    seller: Seller | undefined
+    sellerId: ID
+    isSellerContext: boolean
     languageCode: LanguageCode
     acceptedLanguageCodes: LanguageCode[]
-    currencyCode: CurrencyCode
+    currencyCode: CurrencyCode | undefined
+    requireCurrencyCode() => CurrencyCode;
     session: CachedSession | DeserializedCachedSession | undefined
     activeUserId: ID | undefined
     authorizedAsOwnerOnly: boolean
@@ -117,11 +124,27 @@ only, without custom fields, relations or the SalesChannel token, and the pool h
 id. Use `RequestContextService.deserialize()` to get the full rows.
 ### userHasPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = this.channelId) => boolean`}   />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}   />
 
 Returns `true` if there is an active Session & User associated with this request,
-and that User has **at least one** of the specified permissions on the given Channel.
-The Channel defaults to the active Channel of this request.
+and that User has **at least one** of the specified permissions for the given target.
+
+The target defaults to the scope of this context: its Seller in a Seller context, else its
+Store, or the global scope for a global context without a Store. A global context in an installation with a single Store has
+that Store, and a global role assignment covers it, as it covers every Store. See
+[PermissionTarget](/reference/typescript-api/auth/permission-target#permissiontarget) for the targets and which role assignments cover them:
+
+- `'global'`: only the User's global role assignments count. Use it for operations on
+  global data.
+- `{ storeId }`: the User's global assignments and those in that Store.
+- `{ sellerId }`: the User's global assignments and those for that Seller.
+
+A Store or Seller assignment only counts with the permissions which apply at its scope (see
+the `scopes` of a `PermissionDefinition`). An aggregate permission such as `UpdateSettings`,
+listed together with specific permissions, counts there only if all of those apply: so
+`[UpdateSettings, UpdateGlobalSettings]` is never satisfied by a Store assignment. In a Seller
+context every assignment, a global one too, counts only with the permissions which apply to a
+Seller: the kind of context decides.
 
 This method uses OR logic - it checks if the user has ANY of the given permissions,
 not ALL of them. For AND logic, use `userHasAllPermissions`.
@@ -129,19 +152,23 @@ not ALL of them. For AND logic, use `userHasAllPermissions`.
 *Example*
 
 ```ts
-// Returns true if user has ReadProduct OR ReadCatalog on the active Channel
+// Returns true if user has ReadProduct OR ReadCatalog in the Store of this context
 ctx.userHasPermissions([Permission.ReadProduct, Permission.ReadCatalog]);
 
-// Returns true if user has UpdateChannel on the Channel with the given id
-ctx.userHasPermissions([Permission.UpdateChannel], channelId);
+// Returns true if user has UpdateStore in the Store with the given id
+ctx.userHasPermissions([Permission.UpdateStore], { storeId });
+
+// Returns true only if a global role assignment grants UpdateGlobalSettings
+ctx.userHasPermissions([Permission.UpdateGlobalSettings], 'global');
 ```
 ### userHasAllPermissions
 
-<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = this.channelId) => boolean`}  since="3.6.0"  />
+<MemberInfo kind="method" type={`(permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], target?: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>) => boolean`}  since="3.6.0"  />
 
 Returns `true` if there is an active Session & User associated with this request,
-and that User has **all** of the specified permissions on the given Channel.
-The Channel defaults to the active Channel of this request.
+and that User has **all** of the specified permissions for the given target. The target and
+the rules are those of `userHasPermissions`. Each permission may be held through a
+different role assignment which covers the target.
 
 This method uses AND logic - it checks if the user has EVERY one of the given permissions.
 For OR logic (any permission), use `userHasPermissions`.
@@ -149,12 +176,22 @@ For OR logic (any permission), use `userHasPermissions`.
 *Example*
 
 ```ts
-// Returns true only if user has BOTH ReadProduct AND UpdateProduct on the active Channel
+// Returns true only if user has BOTH ReadProduct AND UpdateProduct in the Store of this context
 ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct]);
 
-// Returns true only if user has BOTH permissions on the Channel with the given id
-ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], channelId);
+// Returns true only if user has BOTH permissions in the Store with the given id
+ctx.userHasAllPermissions([Permission.ReadProduct, Permission.UpdateProduct], { storeId });
 ```
+### permissionTarget
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`}  since="4.0.0"  />
+
+The target a permission check of this context is about when it names none: its Seller in a
+Seller context, else the context's
+Store, or the global scope for a context without one. A request to the default Channel is
+global and has the default Channel's Store, so its checks are about that Store, which a
+global role assignment covers too. The operations that apply only globally, and edits of
+entities which the Store does not own, still need a global role assignment there.
 ### serialize
 
 <MemberInfo kind="method" type={`() => SerializedRequestContext`}   />
@@ -176,7 +213,7 @@ job data serializable. A RequestContext instance passed straight into job data t
 takes the same path as `serialize()`.
 ### copy
 
-<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the currency and language of this context, rather than switching them to the              * defaults of the channel. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
+<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the language of this context, rather than switching it to the default of the              * channel, and its currency when the copy has no <a href='/reference/typescript-api/entities/market#market'>Market</a>. A copy with a <a href='/reference/typescript-api/entities/market#market'>Market</a> is in              * the <a href='/reference/typescript-api/entities/market#market'>Market</a>'s currency. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
 
 Creates a shallow copy of the RequestContext instance. This means that
 mutations to the copy itself will not affect the original, but deep mutations
@@ -189,7 +226,8 @@ SalesChannel (with their custom fields and the Store's pool) through the context
 transaction.
 
 A copy for another Channel is global only if that Channel is the default Channel, which
-stands for the global scope while Channel still exists.
+stands for the global scope while Channel still exists. A copy of a Seller context keeps its
+Seller, and is never global.
 
 The `scope` gives the copy's Store, Market and SalesChannel. Without one, the copy keeps the
 current scope if the channel is the current one, and otherwise builds the scope from the
@@ -199,9 +237,11 @@ An empty `scope` gets the same fallback.
 A copy which is global and has no Store keeps its language, which for a context from
 `RequestContextService.create()` is the `defaultLanguageCode` of the config.
 
-With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's currency and
-language. The copy's `market.currencyCode` is then the Market's, and may differ from the
-copy's `currencyCode`.
+With `{ keepCurrencyAndLanguage: true }`, the copy keeps this context's language. Its
+currency is always the currency of its Market: so the currency is kept only when the copy has
+no Market, or a Market in this context's currency. To keep the currency in another Store,
+pass a Market of that Store in the currency as part of the `scope`, which is what
+`RequestContextService.forChannel()` does.
 
 *Example*
 
@@ -276,6 +316,12 @@ The id of `RequestContext.market`. Throws an error if the context has no Market.
 
 Like `channelId`, it is `undefined` when the context's Channel has no id, as in
 `RequestContext.empty`, even though the type is `ID`.
+### requireMarket
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/entities/market#market'>Market</a>`}  since="4.0.0"  />
+
+The `RequestContext.market`, for work which needs one, such as calculating a price or
+a tax. Throws an error if the context has no Market.
 ### salesChannel
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | undefined`}  since="4.0.0"  />
@@ -312,6 +358,30 @@ Store. So test this rather than `!ctx.store`.
 While Channel still exists, the default Channel stands for the global scope: a context in
 the default Channel is global. Test this rather than comparing the Channel code with
 `DEFAULT_CHANNEL_CODE`.
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | undefined`}  since="4.0.0"  />
+
+The [Seller](/reference/typescript-api/entities/seller#seller) of a Seller context, such as an Admin API request of a Seller's
+administrator. It is not set in any other context.
+
+On the Admin API, a request is in a Seller context when it names a Seller in the Seller
+header (`apiOptions.sellerHeaderKey`), or when its administrator's only role assignments are
+for one Seller. A Seller context may also have a Store, named in the Store header. It is
+never global, and it checks permissions for its Seller.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of `RequestContext.seller`. Throws an error if the context is not a Seller
+context.
+### isSellerContext
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+True if this context is a Seller context: it has a `RequestContext.seller`. In a Seller
+context, the Seller's role assignments decide the permissions, and the Seller owns what is
+created. Test this rather than `ctx.seller`.
 ### languageCode
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
@@ -335,9 +405,20 @@ reason `languageCode` is not: custom codes are permitted. A code with no transla
 it matches nothing and is skipped.
 ### currencyCode
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> | undefined`}   />
 
+The currency of the context: the currency of its `RequestContext.market`. Since v4.0 a
+Market has one currency, so a storefront switches currency by switching Market, with the
+Market header (`apiOptions.marketCodeKey`).
 
+A context without a Market, such as a global context without a Store, has no currency,
+unless it was built by hand with one.
+### requireCurrencyCode
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}  since="4.0.0"  />
+
+The `RequestContext.currencyCode`, for work which needs one, such as pricing an Order.
+Throws an error if the context has no Market and no currency.
 ### session
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a> | <a href='/reference/typescript-api/request/deserialized-cached-session#deserializedcachedsession'>DeserializedCachedSession</a> | undefined`}   />
