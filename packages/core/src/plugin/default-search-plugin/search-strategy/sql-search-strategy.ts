@@ -88,6 +88,8 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     async search(
         ctx: RequestContext,
         input: SearchInput,
+        // TODO(v4-channels P8-2): options.visibility is not applied yet. Join the membership table
+        // of each of its sets in the `hit`, so the page, the total and the counts respect it.
         { enabledOnly, include }: SearchStrategyOptions,
     ): Promise<SearchStrategyResult> {
         const empty: SearchStrategyResult = {

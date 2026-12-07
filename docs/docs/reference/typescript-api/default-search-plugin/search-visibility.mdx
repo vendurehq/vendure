@@ -1,0 +1,16 @@
+---
+title: "SearchVisibility"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+The buyer visibility of a search: which variants the buyer of the request may see. A search is
+`unrestricted`, or limited by `sets`. Each set holds the visibility keys of the buyer under one
+buyer visibility strategy, named by its `strategyCode`. A variant is visible when it passes
+every set, so several strategies intersect. An SQL strategy finds each strategy by its code, to
+join its membership table. An external engine requires each set over its key field.
+
+```ts title="Signature"
+type SearchVisibility = | { unrestricted: true }
+    | { unrestricted: false; sets: Array<{ strategyCode: string; keys: string[] }> }
+```

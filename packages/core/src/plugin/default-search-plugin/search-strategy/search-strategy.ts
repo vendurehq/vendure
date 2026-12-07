@@ -36,6 +36,21 @@ export interface SearchStrategyPrices {
 
 /**
  * @description
+ * The buyer visibility of a search: which variants the buyer of the request may see. A search is
+ * `unrestricted`, or limited by `sets`. Each set holds the visibility keys of the buyer under one
+ * buyer visibility strategy, named by its `strategyCode`. A variant is visible when it passes
+ * every set, so several strategies intersect. An SQL strategy finds each strategy by its code, to
+ * join its membership table. An external engine requires each set over its key field.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export type SearchVisibility =
+    | { unrestricted: true }
+    | { unrestricted: false; sets: Array<{ strategyCode: string; keys: string[] }> };
+
+/**
+ * @description
  * The options of a call to `SearchStrategy.search()`.
  *
  * @docsCategory DefaultSearchPlugin
@@ -48,6 +63,12 @@ export interface SearchStrategyOptions {
      */
     enabledOnly: boolean;
     include: SearchStrategyInclude;
+    /**
+     * @description
+     * The buyer visibility of the search. Undefined is unrestricted. The built-in strategies
+     * accept it, and do not apply it yet.
+     */
+    visibility?: SearchVisibility;
 }
 
 /**
@@ -87,6 +108,15 @@ export interface SearchStrategyResult {
  * price filters and the price range of the response leave out variants without a price, and
  * without a Market they find nothing. `purchasable` is true when the variant is on sale in the
  * Market, has a price and has stock; a grouped result is purchasable when one of its variants is.
+ *
+ * Buyer visibility, when `visibility` restricts the search, is a filter like the others, so the
+ * page, the total and the counts cover only what the buyer can see.
+ *
+ * The `@vendure/testing` package has a contract suite for search plugins: see
+ * {@link searchContractCases}. A plugin runs it against its own engine. Each plugin also names its
+ * engine check, the test that proves its grouped counts are exact and that a price range filter is
+ * still correct after grouped searches with facets, since an engine may count groups
+ * approximately or cache such a filter.
  *
  * :::info
  *

@@ -2,7 +2,7 @@
 title: "SearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="100" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="130" packageName="@vendure/core" />
 
 This interface defines the contract that any database-specific search implementations
 should follow.
@@ -23,6 +23,15 @@ A Shop search returns only the variants in the assortment of the request's Sales
 price filters and the price range of the response leave out variants without a price, and
 without a Market they find nothing. `purchasable` is true when the variant is on sale in the
 Market, has a price and has stock; a grouped result is purchasable when one of its variants is.
+
+Buyer visibility, when `visibility` restricts the search, is a filter like the others, so the
+page, the total and the counts cover only what the buyer can see.
+
+The `@vendure/testing` package has a contract suite for search plugins: see
+[searchContractCases](/reference/typescript-api/testing/search-plugin-contract#searchcontractcases). A plugin runs it against its own engine. Each plugin also names its
+engine check, the test that proves its grouped counts are exact and that a price range filter is
+still correct after grouped searches with facets, since an engine may count groups
+approximately or cache such a filter.
 
 :::info
 
