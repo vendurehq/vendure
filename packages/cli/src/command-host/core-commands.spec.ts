@@ -44,6 +44,7 @@ describe('core command definitions', () => {
             'explain',
             'guide',
             'mcp install',
+            'migrate channels',
             'migrate generate',
             'migrate revert',
             'migrate run',

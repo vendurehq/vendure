@@ -137,3 +137,18 @@ export {
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
+export {
+    ChannelsMigrationCounts,
+    ChannelsMigrationOptions,
+    ChannelsMigrationPreparationResult,
+    ChannelsMigrationPreview,
+    ChannelsMigrationResult,
+    ChannelsMigrationStepResults,
+    LegacyChannelTablesRemovalResult,
+    PluginEntityMapping,
+    PluginEntityShape,
+    migrateChannelsFromV3,
+    prepareChannelsMigration,
+    previewChannelsMigration,
+    removeLegacyChannelTables,
+} from './v4_0_channels';
