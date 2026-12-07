@@ -75,7 +75,9 @@ export class MysqlSearchStrategy implements SearchStrategy {
 
         this.applyTermAndFilters(ctx, collectionsQb, input);
         if (!input.groupByProduct) {
-            collectionsQb.groupBy('si.productVariantId');
+            // A variant has one score, and grouping by it too keeps the selected score valid
+            // under ONLY_FULL_GROUP_BY
+            collectionsQb.groupBy('si.productVariantId').addGroupBy('score');
         }
         if (enabledOnly) {
             collectionsQb.andWhere('si.enabled = :enabled', { enabled: true });
@@ -180,6 +182,7 @@ export class MysqlSearchStrategy implements SearchStrategy {
                 .createQueryBuilder('si_inner')
                 .select('si_inner.productId', 'inner_productId')
                 .addSelect('si_inner.productVariantId', 'inner_productVariantId')
+                .addSelect('si_inner.languageCode', 'inner_languageCode')
                 .addSelect('IF (si_inner.sku LIKE :like_term, 10, 0)', 'sku_score')
                 .addSelect(
                     `(SELECT sku_score) +
@@ -207,6 +210,9 @@ export class MysqlSearchStrategy implements SearchStrategy {
             qb.innerJoin(`(${termScoreQuery.getQuery()})`, 'term_result', 'inner_productId = si.productId')
                 .addSelect(input.groupByProduct ? 'MAX(term_result.score)' : 'term_result.score', 'score')
                 .andWhere('term_result.inner_productVariantId = si.productVariantId')
+                // Match the term in the row's own language only, so that a variant indexed in
+                // several languages is returned once, and only for its text in that language
+                .andWhere('term_result.inner_languageCode = si.languageCode')
                 .setParameters(termScoreQuery.getParameters());
         } else {
             qb.addSelect('1 as score');
