@@ -95,12 +95,19 @@ export class ListingService {
      * never sells another Seller's Product.
      */
     async create(ctx: RequestContext, input: CreateListingInput): Promise<Listing> {
-        const storeId = await resolveStoreOfInput(
-            this.connection,
-            ctx,
-            input.storeId,
-            'error.listing-store-required',
-        );
+        if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, input.sellerId)) {
+            throw new ForbiddenError();
+        }
+        const sellerWithoutStore = ctx.isSellerContext && !ctx.store;
+        const storeId =
+            sellerWithoutStore && input.storeId != null
+                ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
+                : await resolveStoreOfInput(
+                      this.connection,
+                      ctx,
+                      input.storeId,
+                      'error.listing-store-required',
+                  );
         const seller = await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
         if (!canCreateSellerListing(ctx, { storeId, sellerId: seller.id })) {
             throw new ForbiddenError();
@@ -117,7 +124,7 @@ export class ListingService {
         const ownerAllowed =
             ownerSellerId != null
                 ? idsAreEqual(ownerSellerId, seller.id)
-                : ownerStoreId == null || idsAreEqual(ownerStoreId, storeId);
+                : ownerStoreId == null || (!sellerWithoutStore && idsAreEqual(ownerStoreId, storeId));
         if (!ownerAllowed) {
             throw new UserInputError('error.listing-variant-not-allowed', {
                 productVariantId: variant.id,
