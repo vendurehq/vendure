@@ -367,7 +367,7 @@ async function load() {
 
     it('notes the owner filters on rewrites of entities that can be global or Seller-owned', () => {
         const note =
-            '// TODO(v4-channels P1-1): a Store filter misses global and Seller-owned rows; use the owner filters';
+            '// TODO(vendure-v4): a Store filter misses global and Seller-owned rows; use the owner filters';
         const first = transform(`
 async function load() {
     await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
@@ -510,13 +510,13 @@ async function load() {
         expect(flagged).toBe(0);
         expect(text.match(/ctx\.storeId/g)).toHaveLength(5);
         // Only the query builder rewrites get the join note
-        expect(text.match(/TODO\(v4-channels P1-6\)/g)).toHaveLength(2);
+        expect(text.match(/TODO\(vendure-v4\): the join/g)).toHaveLength(2);
         expect(text).toContain(
-            "// TODO(v4-channels P1-6): the join on product.channels changes with the entity's Store relation; " +
+            "// TODO(vendure-v4): the join on product.channels changes with the entity's Store relation; " +
                 'use findInStore() or the ListQueryBuilder storeId option',
         );
         expect(text).toContain(
-            "// TODO(v4-channels P1-6): the join on order.channels changes with the entity's Store relation; " +
+            "// TODO(vendure-v4): the join on order.channels changes with the entity's Store relation; " +
                 "update the join with it\n        .innerJoin('order.channels'",
         );
     });
@@ -615,7 +615,9 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
 `);
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
-        expect(text).toContain("roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');");
+        expect(text).toContain(
+            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+        );
         expect(text).toContain(
             "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
         );

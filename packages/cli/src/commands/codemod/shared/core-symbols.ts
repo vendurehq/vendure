@@ -1,6 +1,7 @@
 import { Symbol as MorphSymbol, Node, Type } from 'ts-morph';
 
 const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
+const VENDURE_COMMON_PATH = /[\\/](@vendure[\\/]common|packages[\\/]common[\\/]src)[\\/]/;
 
 /**
  * True if the symbol is declared in `@vendure/core`, either the published package or the core
@@ -10,6 +11,19 @@ export function isDeclaredInCore(symbol: MorphSymbol | undefined): boolean {
     return !!symbol
         ?.getDeclarations()
         .some(declaration => VENDURE_CORE_PATH.test(declaration.getSourceFile().getFilePath()));
+}
+
+/**
+ * True if the symbol is declared in `@vendure/core` or `@vendure/common`, which holds the
+ * generated GraphQL types such as `CurrentUser`.
+ */
+export function isDeclaredInVendure(symbol: MorphSymbol | undefined): boolean {
+    return (
+        isDeclaredInCore(symbol) ||
+        !!symbol
+            ?.getDeclarations()
+            .some(declaration => VENDURE_COMMON_PATH.test(declaration.getSourceFile().getFilePath()))
+    );
 }
 
 /**
