@@ -71,6 +71,7 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/store-mirror/base-price-lists';
+import { excludePureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -941,12 +942,13 @@ export class ChannelService {
         options?: ListQueryOptions<Channel>,
         relations?: RelationPaths<Channel>,
     ): Promise<PaginatedList<Channel>> {
-        return this.listQueryBuilder
-            .build(Channel, options, {
-                relations: relations ?? ['defaultShippingZone', 'defaultTaxZone'],
-                ctx,
-            })
-            .getManyAndCount()
+        const qb = this.listQueryBuilder.build(Channel, options, {
+            relations: relations ?? ['defaultShippingZone', 'defaultTaxZone'],
+            ctx,
+        });
+        // A pure Seller's Channel has no Store
+        return excludePureSellerChannels(qb, this.connection.getRepository(ctx, Channel).manager)
+            .then(q => q.getManyAndCount())
             .then(([items, totalItems]) => ({
                 items,
                 totalItems,
@@ -1007,7 +1009,9 @@ export class ChannelService {
                 }),
             );
         }
-        const [items, totalItems] = await qb.getManyAndCount();
+        const [items, totalItems] = await (
+            await excludePureSellerChannels(qb, this.connection.getRepository(ctx, Channel).manager)
+        ).getManyAndCount();
         return { items, totalItems };
     }
 
