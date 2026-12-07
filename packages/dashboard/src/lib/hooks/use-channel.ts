@@ -13,6 +13,10 @@ import * as React from 'react';
  * const { activeChannel } = useChannel();
  * ```
  *
+ * @deprecated Use {@link useScope}. Since 4.0.0, the active channel is the Channel of the active
+ * Store, with the currency, tax and language fields of the active Market. A Seller scope has no
+ * active channel.
+ *
  * @docsCategory hooks
  * @docsPage useChannel
  * @docsWeight 0
