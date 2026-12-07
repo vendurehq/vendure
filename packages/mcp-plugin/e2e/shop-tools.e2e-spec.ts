@@ -32,7 +32,12 @@ import {
     VendurePlugin,
 } from '@vendure/core';
 import { findOrCreateActiveOrder, McpTool, McpToolHandler, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    CreateStoreHelperInput,
+    createTestEnvironment,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -320,7 +325,7 @@ describe('MCP built-in shop tools', () => {
     let secondChannelDbId: ID;
     let secondChannelToken: string;
     // Language, currency and zones every channel this suite creates shares with the default one.
-    let channelInputDefaults: Record<string, unknown>;
+    let storeInputDefaults: Omit<CreateStoreHelperInput, 'code'>;
 
     beforeAll(async () => {
         await server.init(testServerInit);
@@ -468,44 +473,21 @@ describe('MCP built-in shop tools', () => {
         secondVariantId = idStrategy.decodeId(shirt.variants[0].id);
         secondVariantAdminId = shirt.variants[0].id;
 
-        channelInputDefaults = {
+        storeInputDefaults = {
             defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
-            defaultCurrencyCode: fixture.activeChannel.defaultCurrencyCode,
+            currencyCode: fixture.activeChannel.defaultCurrencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zoneId,
             defaultTaxZoneId: zoneId,
         };
-        const channelResult = await adminClient.query(
-            gql`
-                mutation CreateShopToolChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-second-channel',
-                    token: 'shop-tools-second-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        if (!channelResult.createChannel.id) {
-            throw new Error(
-                `Could not create second channel: ${JSON.stringify(channelResult.createChannel)}`,
-            );
-        }
-        secondChannelId = channelResult.createChannel.id;
+        const secondStore = await createStore(adminClient, {
+            code: 'shop-tools-second-channel',
+            token: 'shop-tools-second-channel-token',
+            ...storeInputDefaults,
+        });
+        secondChannelId = secondStore.storeId;
         secondChannelDbId = idStrategy.decodeId(secondChannelId);
-        secondChannelToken = channelResult.createChannel.token;
+        secondChannelToken = secondStore.token;
 
         await adminClient.query(
             gql`
@@ -1304,29 +1286,12 @@ describe('MCP built-in shop tools', () => {
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
     it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
         // Created here rather than shared: the second channel is deleted by an earlier test.
-        const created = await adminClient.query(
-            gql`
-                mutation CreateInvalidTokenChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-invalid-token-channel',
-                    token: 'shop-tools-invalid-token-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        expect(created.createChannel.id).toBeDefined();
+        const created = await createStore(adminClient, {
+            code: 'shop-tools-invalid-token-channel',
+            token: 'shop-tools-invalid-token-channel-token',
+            ...storeInputDefaults,
+        });
+        expect(created.storeId).toBeDefined();
         try {
             const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }), {
                 headers: { [CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
@@ -1351,7 +1316,7 @@ describe('MCP built-in shop tools', () => {
                         }
                     }
                 `,
-                { id: created.createChannel.id },
+                { id: created.storeId },
             );
         }
     });
@@ -1686,30 +1651,12 @@ describe('MCP built-in shop tools', () => {
         // A channel holding the Small and Medium shirt only; the Large one stays in the default
         // channel alone. Created here rather than shared: the second channel is deleted by an
         // earlier test.
-        const created = await adminClient.query(
-            gql`
-                mutation CreateRangeChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-range-channel',
-                    token: 'shop-tools-range-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        expect(created.createChannel.id).toBeDefined();
+        const created = await createStore(adminClient, {
+            code: 'shop-tools-range-channel',
+            token: 'shop-tools-range-channel-token',
+            ...storeInputDefaults,
+        });
+        expect(created.storeId).toBeDefined();
         try {
             await adminClient.query(
                 gql`
@@ -1721,7 +1668,7 @@ describe('MCP built-in shop tools', () => {
                 `,
                 {
                     input: {
-                        channelId: created.createChannel.id,
+                        channelId: created.storeId,
                         productVariantIds: shirtVariants
                             .filter(variant => variant.sku !== 'SHIRT-L')
                             .map(variant => variant.id),
@@ -1729,7 +1676,7 @@ describe('MCP built-in shop tools', () => {
                     },
                 },
             );
-            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.createChannel.token })).toEqual({
+            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
                 ...SHIRT_SMALL_TO_MEDIUM,
                 currencyCode: defaultCurrencyCode,
             });
@@ -1742,7 +1689,7 @@ describe('MCP built-in shop tools', () => {
                         }
                     }
                 `,
-                { id: created.createChannel.id },
+                { id: created.storeId },
             );
         }
     });
