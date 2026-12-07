@@ -7,7 +7,9 @@ import {
     getListedWhen,
     rowFilterSql,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { getOwnedEntities } from '../../../entity/owner/owner-registry';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 /**
@@ -172,6 +174,38 @@ export function restrictToChannel(
     qb.innerJoin(`${alias}.channels`, channelAlias, `${channelAlias}.id = :${channelAlias}Id`, {
         [`${channelAlias}Id`]: channelId,
     });
+}
+
+/**
+ * @description
+ * Adds the parameters of an SQL condition to the query, and returns the condition: that the
+ * {@link ProductVariant} at `alias` is offered in the Store, so the search index has a row for it
+ * in each of the Store's Markets. That is a member of the Store's catalog, with or without a
+ * Listing, or a variant with an `APPROVED` Seller Listing in the Store. Deletion is not checked.
+ *
+ * @internal
+ */
+export function variantOfferedInStoreCondition(
+    qb: SelectQueryBuilder<any>,
+    alias: string,
+    storeId: ID,
+): string {
+    const n = nextSuffix(qb);
+    const listingAlias = `${alias}__sellerListing${n}`;
+    const storeParam = `offeredInStore${n}Store`;
+    const statusParam = `offeredInStore${n}Status`;
+    qb.setParameters({ [storeParam]: storeId, [statusParam]: ListingStatus.APPROVED });
+    const member = storeCatalogConditionOrThrow(qb, ProductVariant, alias, storeId, 'member');
+    const sellerListing = qb
+        .subQuery()
+        .select('1')
+        .from(Listing, listingAlias)
+        .where(`${listingAlias}.productVariantId = ${alias}.id`)
+        .andWhere(`${listingAlias}.storeId = :${storeParam}`)
+        .andWhere(`${listingAlias}.sellerId IS NOT NULL`)
+        .andWhere(`${listingAlias}.status = :${statusParam}`)
+        .getQuery();
+    return `(${member} OR EXISTS ${sellerListing})`;
 }
 
 /**

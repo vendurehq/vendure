@@ -184,7 +184,12 @@ export class StoreReadinessService {
                     // One query for all Markets of the Store, which the Market checks share
                     markets = await this.connection.getRepository(channelCtx, Market).find({
                         where: { storeId: getStoreIdOfChannel(channel.id) },
-                        relations: { stockLocations: true },
+                        // The tax zone strategy reads the Zones and countries, as for the indexer
+                        relations: {
+                            stockLocations: true,
+                            defaultTaxZone: true,
+                            countries: true,
+                        },
                         order: { code: 'ASC' },
                     });
                     return [];
@@ -261,7 +266,11 @@ export class StoreReadinessService {
                     }),
                 channel,
             );
-            await run('search-index', () => checkSearchIndex(input, this.connection), channel);
+            await run(
+                'search-index',
+                () => checkSearchIndex(input, this.connection, this.configService.taxOptions.taxZoneStrategy),
+                channel,
+            );
         }
 
         return {
