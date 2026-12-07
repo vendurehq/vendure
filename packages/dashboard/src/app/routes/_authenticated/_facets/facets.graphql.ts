@@ -27,6 +27,11 @@ export const facetWithValuesFragment = graphql(
     `
         fragment FacetWithValueList on Facet {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             name
@@ -61,6 +66,11 @@ export const facetDetailDocument = graphql(`
     query FacetDetail($id: ID!) {
         facet(id: $id) {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             name

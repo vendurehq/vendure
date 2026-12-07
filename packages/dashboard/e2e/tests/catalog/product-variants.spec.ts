@@ -7,6 +7,8 @@ import {
     selectAssignChannel,
     typePriceFactor,
 } from '../../utils/price-factor-fixture.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 const productDetailConfig = {
@@ -1566,6 +1568,183 @@ test.describe('product variants list assign to channel', () => {
             await expect.poll(fixture.priceInChannel).toBe(2000);
         } finally {
             await fixture.cleanup();
+        }
+    });
+});
+
+// v4 Channel redesign: purchasable status per Store, and prices only in a Store
+test.describe('purchasable status of variants', () => {
+    test('shows why a variant cannot be bought, and asks for a Store in the global scope', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const name = `E2E Out Of Stock ${stamp}`;
+        try {
+            const { variantId } = await fixtures.createProduct(name, {
+                stockOnHand: 0,
+                trackInventory: true,
+            });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-purchasable-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                // The default scope is the first Store, the default Channel's
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(name);
+                const row = lp.getRows().filter({ hasText: name });
+                await expect(row.getByTestId('purchasable-status')).toHaveAttribute(
+                    'data-reason',
+                    'OUT_OF_STOCK',
+                );
+                await expect(row).toContainText('Out of stock');
+                await saveScreenshot(page, 'b2a-variant-list-purchasable-column');
+
+                await page.goto(`/product-variants/${variantId}`);
+                const status = page.getByTestId('purchasable-status');
+                await expect(status).toHaveAttribute('data-reason', 'OUT_OF_STOCK');
+                await expect(status).toContainText('no saleable stock');
+                await saveScreenshot(page, 'b2a-variant-purchasable');
+
+                await lp.goto();
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await lp.expectLoaded();
+                await lp.search(name);
+                const prompt = lp
+                    .getRows()
+                    .filter({ hasText: name })
+                    .getByTestId('pick-a-store-prompt')
+                    .first();
+                await expect(prompt).toHaveText('Pick a Store to see prices');
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toHaveCount(0);
+                await prompt.click();
+                const defaultStore = page.getByRole('menuitem', { name: 'Default channel' });
+                await expect(defaultStore).toBeVisible();
+                await saveScreenshot(page, 'b2a-pick-a-store-prompt');
+                await defaultStore.click();
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toBeVisible();
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('shows PRICE_MISSING in a second Market with no price in that currency', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-price-missing-${stamp}`;
+        const marketCode = `eur-${stamp}`;
+        const name = `E2E Missing Price ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            await fixtures.createMarket(storeCode, marketCode, 'EUR');
+            const { variantId } = await fixtures.createProduct(name, {
+                channelToken: storeCode,
+                stockOnHand: 10,
+                trackInventory: true,
+            });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-price-missing-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'STORE', storeId, marketCode });
+                const status = page.getByTestId('purchasable-status');
+                await expect(status).toHaveAttribute('data-reason', 'PRICE_MISSING');
+                await expect(status).toContainText('Price missing');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('loads product variants in a Seller scope without a Store and shows PickAStorePrompt', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const sellerName = `E2E Seller ${stamp}`;
+        try {
+            const sellerId = await fixtures.createSeller(sellerName);
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-seller-variants-${stamp}`,
+                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog'],
+                { kind: 'SELLER', sellerId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                // Create a Seller-owned product+variant directly through the API
+                const { createProduct } = await fixtures.gql(
+                    `mutation ($input: CreateProductInput!) {
+                        createProduct(input: $input) { id }
+                    }`,
+                    {
+                        input: {
+                            translations: [
+                                {
+                                    languageCode: 'en',
+                                    name: `Seller Variant Product ${stamp}`,
+                                    slug: `seller-variant-product-${stamp}`,
+                                    description: '',
+                                },
+                            ],
+                        },
+                    },
+                    undefined,
+                    { 'vendure-seller': sellerId },
+                );
+                await fixtures.gql(
+                    `mutation ($input: [CreateProductVariantInput!]!) {
+                        createProductVariants(input: $input) { id }
+                    }`,
+                    {
+                        input: [
+                            {
+                                productId: createProduct.id,
+                                sku: `seller-var-${stamp}`,
+                                translations: [{ languageCode: 'en', name: `Seller Variant ${stamp}` }],
+                            },
+                        ],
+                    },
+                    undefined,
+                    { 'vendure-seller': sellerId },
+                );
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                const row = lp.getRows().filter({ hasText: `Seller Variant ${stamp}` });
+                await expect(row).toHaveCount(1);
+                await expect(row.getByTestId('pick-a-store-prompt').first()).toBeVisible();
+                await expect(row.getByTestId('purchasable-status')).toHaveCount(0);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
         }
     });
 });
