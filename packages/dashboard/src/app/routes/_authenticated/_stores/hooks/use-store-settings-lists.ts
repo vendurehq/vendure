@@ -14,7 +14,8 @@ const STORE_SETTINGS_LIST_SIZE = 100;
  */
 export function useStoreMarkets(storeId: string) {
     return useQuery({
-        queryKey: ['storeMarkets', storeId],
+        // Not 'storeMarkets': the Market picker caches another shape under that key
+        queryKey: ['storePageMarkets', storeId],
         queryFn: () =>
             api.query(marketListQuery, {
                 storeId,
@@ -31,7 +32,7 @@ export function useStoreMarkets(storeId: string) {
  */
 export function useStoreSalesChannels(storeId: string) {
     return useQuery({
-        queryKey: ['storeSalesChannels', storeId],
+        queryKey: ['storePageSalesChannels', storeId],
         queryFn: () =>
             api.query(salesChannelListQuery, {
                 storeId,
