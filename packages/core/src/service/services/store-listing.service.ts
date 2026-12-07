@@ -1,0 +1,584 @@
+import { Injectable } from '@nestjs/common';
+import {
+    Permission,
+    SetCollectionsStoreListingInput,
+    SetProductsStoreListingInput,
+    SetProductVariantsStoreListingInput,
+    StockLocationsToStoresInput,
+    StoreListingListOptions,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
+import { In, IsNull } from 'typeorm';
+
+import { RequestContext } from '../../api/common/request-context';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
+import { Translated } from '../../common/types/locale-types';
+import { idsAreEqual } from '../../common/utils';
+import { ConfigService } from '../../config/config.service';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { ProductStore } from '../../entity/channel-assignment/channel-assignment.entities';
+import { Collection } from '../../entity/collection/collection.entity';
+import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
+import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
+
+import { CollectionService } from './collection.service';
+import { ProductVariantService } from './product-variant.service';
+import { ProductService } from './product.service';
+import { RoleService } from './role.service';
+import { StockLocationService } from './stock-location.service';
+
+/**
+ * @description
+ * The listing of a Product in one Store: see the Admin API `productStoreListings` query.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export interface ProductStoreListing {
+    productId: ID;
+    storeId: ID;
+    storeCode: string;
+    status: StoreListingStatus;
+    implicit: boolean;
+    variants: { listed: number; paused: number; notListed: number };
+    pendingSellerListings: number;
+}
+
+/**
+ * @description
+ * The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there: see the
+ * Admin API `productVariantStoreListings` query.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+export interface ProductVariantStoreListing {
+    productVariantId: ID;
+    storeId: ID;
+    storeCode: string;
+    status: StoreListingStatus;
+    implicit: boolean;
+    sellerListings: Listing[];
+}
+
+interface OwnerColumns {
+    id: ID;
+    ownerStoreId: ID | null;
+    ownerSellerId: ID | null;
+}
+
+/**
+ * @description
+ * Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
+ * Store id. It lists the Stores the active administrator reads the catalog of, and works over the
+ * same writes as the Channel assignment mutations, such as
+ * `ProductService.assignProductsToChannel()`, so the permission checks, events and side effects
+ * are the same.
+ *
+ * The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+@Injectable()
+export class StoreListingService {
+    constructor(
+        private connection: TransactionalConnection,
+        private configService: ConfigService,
+        private roleService: RoleService,
+        private channelAssignmentService: ChannelAssignmentService,
+        private productService: ProductService,
+        private productVariantService: ProductVariantService,
+        private collectionService: CollectionService,
+        private stockLocationService: StockLocationService,
+    ) {}
+
+    /**
+     * @description
+     * A page of the Stores which the active administrator reads the catalog of, sorted by code: every
+     * Store in a global context for a global role assignment, the Stores of their Store role
+     * assignments otherwise. A context which is not global reads only its own Store.
+     */
+    async findStoresInScope(
+        ctx: RequestContext,
+        options: StoreListingListOptions = {},
+    ): Promise<PaginatedList<Store>> {
+        const { take, skip } = this.getTakeSkip(options);
+        if (!ctx.isGlobal) {
+            // A Store context, or a Seller context with or without a Store
+            // TODO(v4-channels P10-6): a Seller context lists the Stores of its Seller's Listings once the Dashboard shows them.
+            const store = ctx.store;
+            const matches = store && (!options.storeCode || store.code.includes(options.storeCode));
+            const page = matches && skip === 0 && take > 0 ? [store] : [];
+            return { items: page, totalItems: matches ? 1 : 0 };
+        }
+        const scopes = await this.roleService.getActiveUserVisibleScopes(ctx, [
+            Permission.ReadCatalog,
+            Permission.ReadProduct,
+        ]);
+        if (scopes && !scopes.all && !scopes.storeIds.length) {
+            return { items: [], totalItems: 0 };
+        }
+        const qb = this.connection
+            .getRepository(ctx, Store)
+            .createQueryBuilder('store')
+            .orderBy('store.code', 'ASC')
+            .addOrderBy('store.id', 'ASC')
+            .skip(skip)
+            .take(take);
+        if (scopes && !scopes.all) {
+            qb.andWhere('store.id IN (:...storeIds)', { storeIds: scopes.storeIds });
+        }
+        if (options.storeCode) {
+            qb.andWhere('store.code LIKE :storeCode', { storeCode: `%${options.storeCode}%` });
+        }
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
+    }
+
+    /**
+     * @description
+     * The listing of the Product in each Store of a page of {@link StoreListingService.findStoresInScope}.
+     */
+    async getProductStoreListings(
+        ctx: RequestContext,
+        productId: ID,
+        options?: StoreListingListOptions,
+    ): Promise<PaginatedList<ProductStoreListing>> {
+        await this.assertVisible(ctx, Product, [productId]);
+        const stores = await this.findStoresInScope(ctx, options);
+        return {
+            items: await this.getProductListingsIn(ctx, [productId], stores.items),
+            totalItems: stores.totalItems,
+        };
+    }
+
+    /**
+     * @description
+     * The shop's listing of the ProductVariant in each Store of a page of
+     * {@link StoreListingService.findStoresInScope}, with the Sellers' Listings there.
+     */
+    async getProductVariantStoreListings(
+        ctx: RequestContext,
+        productVariantId: ID,
+        options?: StoreListingListOptions,
+    ): Promise<PaginatedList<ProductVariantStoreListing>> {
+        await this.assertVisible(ctx, ProductVariant, [productVariantId]);
+        const stores = await this.findStoresInScope(ctx, options);
+        return {
+            items: await this.getVariantListingsIn(ctx, [productVariantId], stores.items),
+            totalItems: stores.totalItems,
+        };
+    }
+
+    /**
+     * @description
+     * Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
+     * is assigned to it, with its variants, by `ProductService.assignProductsToChannel()`. One which
+     * is in it is put on or off sale by its row there, which the Store gets if it lists it without
+     * one. Unlisting removes it with `ProductService.removeProductsFromChannel()`. Returns the
+     * listings of the Products in the Stores afterwards.
+     */
+    async setProductsStoreListing(
+        ctx: RequestContext,
+        input: SetProductsStoreListingInput,
+    ): Promise<ProductStoreListing[]> {
+        const stores = await this.getStores(ctx, input.storeIds);
+        for (const store of stores) {
+            const { members, others } = await this.splitByMembership(ctx, Product, input.productIds, store);
+            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
+            const channelId = store.id;
+            if (input.status === StoreListingStatus.NOT_LISTED) {
+                if (members.length) {
+                    await this.productService.removeProductsFromChannel(ctx, {
+                        productIds: members,
+                        channelId,
+                    });
+                }
+                continue;
+            }
+            const enabled = input.status === StoreListingStatus.LISTED;
+            if (others.length) {
+                await this.productService.assignProductsToChannel(ctx, {
+                    productIds: others,
+                    channelId,
+                    enabledInChannel: enabled,
+                });
+            }
+            if (members.length) {
+                await this.productService.setEnabledInStore(ctx, members, store.id, enabled);
+            }
+        }
+        const visibleIds = await this.getVisibleIds(ctx, Product, input.productIds);
+        return this.getProductListingsIn(ctx, visibleIds, stores);
+    }
+
+    /**
+     * @description
+     * Lists, pauses or unlists the shop's Listing of the ProductVariants in each of the Stores, as
+     * {@link StoreListingService.setProductsStoreListing} does for Products. Returns the listings of
+     * the variants in the Stores afterwards.
+     */
+    async setProductVariantsStoreListing(
+        ctx: RequestContext,
+        input: SetProductVariantsStoreListingInput,
+    ): Promise<ProductVariantStoreListing[]> {
+        const stores = await this.getStores(ctx, input.storeIds);
+        for (const store of stores) {
+            const { members, others } = await this.splitByMembership(
+                ctx,
+                ProductVariant,
+                input.productVariantIds,
+                store,
+            );
+            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
+            const channelId = store.id;
+            if (input.status === StoreListingStatus.NOT_LISTED) {
+                if (members.length) {
+                    await this.productVariantService.removeProductVariantsFromChannel(ctx, {
+                        productVariantIds: members,
+                        channelId,
+                    });
+                }
+                continue;
+            }
+            const enabled = input.status === StoreListingStatus.LISTED;
+            if (others.length) {
+                await this.productVariantService.assignProductVariantsToChannel(ctx, {
+                    productVariantIds: others,
+                    channelId,
+                    enabledInChannel: enabled,
+                });
+            }
+            if (members.length) {
+                await this.productVariantService.setEnabledInStore(ctx, members, store.id, enabled);
+            }
+        }
+        const visibleIds = await this.getVisibleIds(ctx, ProductVariant, input.productVariantIds);
+        return this.getVariantListingsIn(ctx, visibleIds, stores);
+    }
+
+    /**
+     * @description
+     * Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToChannel()`,
+     * or unlists them with `CollectionService.removeCollectionsFromChannel()`.
+     */
+    async setCollectionsStoreListing(
+        ctx: RequestContext,
+        input: SetCollectionsStoreListingInput,
+    ): Promise<Array<Translated<Collection>>> {
+        const stores = await this.getStores(ctx, input.storeIds);
+        for (const store of stores) {
+            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
+            const channelInput = { collectionIds: input.collectionIds, channelId: store.id };
+            if (input.listed) {
+                await this.collectionService.assignCollectionsToChannel(ctx, channelInput);
+            } else {
+                await this.collectionService.removeCollectionsFromChannel(ctx, channelInput);
+            }
+        }
+        return this.collectionService.findByIds(ctx, input.collectionIds);
+    }
+
+    /**
+     * @description
+     * Assigns the StockLocations to each of the Stores, with
+     * `StockLocationService.assignStockLocationsToChannel()`.
+     */
+    async assignStockLocationsToStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        const stores = await this.getStores(ctx, input.storeIds);
+        let result: StockLocation[] = [];
+        for (const store of stores) {
+            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
+            result = await this.stockLocationService.assignStockLocationsToChannel(ctx, {
+                stockLocationIds: input.stockLocationIds,
+                channelId: store.id,
+            });
+        }
+        return result;
+    }
+
+    /**
+     * @description
+     * Removes the StockLocations from each of the Stores, with
+     * `StockLocationService.removeStockLocationsFromChannel()`.
+     */
+    async removeStockLocationsFromStores(
+        ctx: RequestContext,
+        input: StockLocationsToStoresInput,
+    ): Promise<StockLocation[]> {
+        const stores = await this.getStores(ctx, input.storeIds);
+        let result: StockLocation[] = [];
+        for (const store of stores) {
+            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
+            result = await this.stockLocationService.removeStockLocationsFromChannel(ctx, {
+                stockLocationIds: input.stockLocationIds,
+                channelId: store.id,
+            });
+        }
+        return result;
+    }
+
+    private async getProductListingsIn(
+        ctx: RequestContext,
+        productIds: ID[],
+        stores: Store[],
+    ): Promise<ProductStoreListing[]> {
+        if (!productIds.length || !stores.length) {
+            return [];
+        }
+        const storeIds = stores.map(s => s.id);
+        const [owners, rows, variantCounts, shopCounts, pendingCounts] = await Promise.all([
+            this.connection.getRepository(ctx, Product).find({
+                where: { id: In(productIds) },
+                select: { id: true, ownerStoreId: true, ownerSellerId: true },
+                loadEagerRelations: false,
+            }),
+            this.connection.getRepository(ctx, ProductStore).find({
+                where: { productId: In(productIds), storeId: In(storeIds) },
+                select: { productId: true, storeId: true, enabled: true },
+                loadEagerRelations: false,
+            }),
+            this.connection
+                .getRepository(ctx, ProductVariant)
+                .createQueryBuilder('variant')
+                .select('variant.productId', 'productId')
+                .addSelect('COUNT(variant.id)', 'count')
+                .where('variant.productId IN (:...productIds)', { productIds })
+                .andWhere('variant.deletedAt IS NULL')
+                .groupBy('variant.productId')
+                .getRawMany<{ productId: ID; count: string | number }>(),
+            this.countListings(ctx, productIds, storeIds, 'shop'),
+            this.countListings(ctx, productIds, storeIds, 'pendingSeller'),
+        ]);
+        const key = (...parts: ID[]) => parts.map(String).join(':');
+        const rowOf = new Map(rows.map(row => [key(row.productId, row.storeId), row]));
+        const variantsOf = new Map(variantCounts.map(r => [String(r.productId), Number(r.count)]));
+        const shopCountOf = new Map(shopCounts.map(r => [key(r.productId, r.storeId, r.status), r.count]));
+        const pendingOf = new Map(pendingCounts.map(r => [key(r.productId, r.storeId), r.count]));
+        const items: ProductStoreListing[] = [];
+        for (const owner of owners) {
+            const variantCount = variantsOf.get(String(owner.id)) ?? 0;
+            for (const store of stores) {
+                const implicit = isImplicitMember(owner, store);
+                const row = rowOf.get(key(owner.id, store.id));
+                const countOf = (status: ListingStatus) =>
+                    shopCountOf.get(key(owner.id, store.id, status)) ?? 0;
+                const approved = countOf(ListingStatus.APPROVED);
+                // The shop's own Listing is not normally PENDING; one which is, is off sale
+                const paused = countOf(ListingStatus.PAUSED) + countOf(ListingStatus.PENDING);
+                const withoutRow = variantCount - approved - paused;
+                items.push({
+                    productId: owner.id,
+                    storeId: store.id,
+                    storeCode: store.code,
+                    status: listingStatus(row ? row.enabled : undefined, implicit),
+                    implicit,
+                    variants: {
+                        listed: approved + (implicit ? withoutRow : 0),
+                        paused,
+                        notListed: implicit ? 0 : withoutRow,
+                    },
+                    pendingSellerListings: pendingOf.get(key(owner.id, store.id)) ?? 0,
+                });
+            }
+        }
+        return items;
+    }
+
+    private async getVariantListingsIn(
+        ctx: RequestContext,
+        productVariantIds: ID[],
+        stores: Store[],
+    ): Promise<ProductVariantStoreListing[]> {
+        if (!productVariantIds.length || !stores.length) {
+            return [];
+        }
+        const storeIds = stores.map(s => s.id);
+        const [owners, listings] = await Promise.all([
+            // A variant follows the owner of its Product
+            this.connection
+                .getRepository(ctx, ProductVariant)
+                .createQueryBuilder('variant')
+                .innerJoin('variant.product', 'product')
+                .select('variant.id', 'id')
+                .addSelect('product.ownerStoreId', 'ownerStoreId')
+                .addSelect('product.ownerSellerId', 'ownerSellerId')
+                .where('variant.id IN (:...productVariantIds)', { productVariantIds })
+                .getRawMany<OwnerColumns>(),
+            this.connection.getRepository(ctx, Listing).find({
+                where: { productVariantId: In(productVariantIds), storeId: In(storeIds) },
+                order: { id: 'ASC' },
+            }),
+        ]);
+        const items: ProductVariantStoreListing[] = [];
+        for (const owner of owners) {
+            for (const store of stores) {
+                const implicit = isImplicitMember(owner, store);
+                const here = listings.filter(
+                    l => idsAreEqual(l.productVariantId, owner.id) && idsAreEqual(l.storeId, store.id),
+                );
+                const shop = here.find(l => l.sellerId == null);
+                items.push({
+                    productVariantId: owner.id,
+                    storeId: store.id,
+                    storeCode: store.code,
+                    status: listingStatus(
+                        shop ? shop.status === ListingStatus.APPROVED : undefined,
+                        implicit,
+                    ),
+                    implicit,
+                    sellerListings: here.filter(l => l.sellerId != null),
+                });
+            }
+        }
+        return items;
+    }
+
+    /**
+     * The number of Listings of the Products' variants in the Stores: the shop's own by status, or the
+     * Sellers' which wait for approval. One grouped query.
+     */
+    private async countListings(
+        ctx: RequestContext,
+        productIds: ID[],
+        storeIds: ID[],
+        kind: 'shop' | 'pendingSeller',
+    ): Promise<Array<{ productId: ID; storeId: ID; status: ListingStatus; count: number }>> {
+        const qb = this.connection
+            .getRepository(ctx, Listing)
+            .createQueryBuilder('listing')
+            .innerJoin('listing.productVariant', 'variant')
+            .select('variant.productId', 'productId')
+            .addSelect('listing.storeId', 'storeId')
+            .addSelect('COUNT(listing.id)', 'count')
+            .where('variant.productId IN (:...productIds)', { productIds })
+            .andWhere('listing.storeId IN (:...storeIds)', { storeIds })
+            .andWhere('variant.deletedAt IS NULL')
+            .groupBy('variant.productId')
+            .addGroupBy('listing.storeId');
+        if (kind === 'shop') {
+            qb.addSelect('listing.status', 'status')
+                .andWhere('listing.sellerId IS NULL')
+                .addGroupBy('listing.status');
+        } else {
+            qb.andWhere('listing.sellerId IS NOT NULL').andWhere('listing.status = :pending', {
+                pending: ListingStatus.PENDING,
+            });
+        }
+        const rows = await qb.getRawMany<{
+            productId: ID;
+            storeId: ID;
+            status: ListingStatus;
+            count: string | number;
+        }>();
+        return rows.map(row => ({ ...row, count: Number(row.count) }));
+    }
+
+    private async splitByMembership(
+        ctx: RequestContext,
+        entityType: typeof Product | typeof ProductVariant,
+        ids: ID[],
+        store: Store,
+    ): Promise<{ members: ID[]; others: ID[] }> {
+        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
+            ctx,
+            entityType,
+            unique(ids),
+            [store.id],
+        );
+        const isMember = (id: ID) => !!storeIdsOf.get(String(id))?.length;
+        return {
+            members: unique(ids).filter(isMember),
+            others: unique(ids).filter(id => !isMember(id)),
+        };
+    }
+
+    /**
+     * The Stores with the given ids. Throws an {@link EntityNotFoundError} for an id with no Store.
+     * The mutations which write to them check the permissions in each.
+     */
+    private async getStores(ctx: RequestContext, storeIds: ID[]): Promise<Store[]> {
+        const ids = unique(storeIds);
+        if (!ids.length) {
+            return [];
+        }
+        const stores = await this.connection.getRepository(ctx, Store).find({ where: { id: In(ids) } });
+        const missing = ids.find(id => !stores.some(s => idsAreEqual(s.id, id)));
+        if (missing != null) {
+            throw new EntityNotFoundError('Store', missing);
+        }
+        return ids.map(id => stores.find(s => idsAreEqual(s.id, id)) as Store);
+    }
+
+    private async getVisibleIds(
+        ctx: RequestContext,
+        entityType: typeof Product | typeof ProductVariant,
+        ids: ID[],
+    ): Promise<ID[]> {
+        // Visible in the context, as the reads and the Channel mutations require
+        const found = await this.connection.findByIdsInChannel(
+            ctx,
+            entityType as typeof Product,
+            unique(ids),
+            getStoreIdOfRead(ctx),
+            { where: { deletedAt: IsNull() }, loadEagerRelations: false },
+        );
+        return found.map(entity => entity.id);
+    }
+
+    private async assertVisible(
+        ctx: RequestContext,
+        entityType: typeof Product | typeof ProductVariant,
+        ids: ID[],
+    ) {
+        const visible = await this.getVisibleIds(ctx, entityType, ids);
+        const missing = ids.find(id => !visible.some(v => idsAreEqual(v, id)));
+        if (missing != null) {
+            throw new EntityNotFoundError(entityType.name, missing);
+        }
+    }
+
+    private getTakeSkip(options: StoreListingListOptions): { take: number; skip: number } {
+        const limit = this.configService.apiOptions.adminListQueryLimit;
+        if (options.take && options.take > limit) {
+            throw new UserInputError('error.list-query-limit-exceeded', { limit });
+        }
+        return {
+            take: options.take == null ? limit : Math.max(options.take, 0),
+            skip: Math.max(options.skip ?? 0, 0),
+        };
+    }
+}
+
+/**
+ * Whether the Store has the entity without a row there: it owns it, or the entity is global and the
+ * Store's `globalCatalog` is `ALL`. As `getStoreIdsOf(..., 'implicit')` decides it.
+ */
+function isImplicitMember(owner: OwnerColumns, store: Store): boolean {
+    if (owner.ownerStoreId != null) {
+        return idsAreEqual(owner.ownerStoreId, store.id);
+    }
+    return owner.ownerSellerId == null && store.globalCatalog === StoreGlobalCatalog.ALL;
+}
+
+/**
+ * The status from the row in the Store, if there is one (whether it lists the entity), or else
+ * from whether the Store has the entity without a row.
+ */
+function listingStatus(rowListed: boolean | undefined, implicit: boolean): StoreListingStatus {
+    if (rowListed !== undefined) {
+        return rowListed ? StoreListingStatus.LISTED : StoreListingStatus.PAUSED;
+    }
+    return implicit ? StoreListingStatus.LISTED : StoreListingStatus.NOT_LISTED;
+}
