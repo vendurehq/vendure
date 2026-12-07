@@ -38,6 +38,11 @@ export interface RelationSelectorConfig<T = any> {
     buildIdsFilter?: (ids: string[]) => any;
     /** Custom label renderer function for rich display */
     label?: (item: T) => React.ReactNode;
+    /**
+     * Request headers sent with every query of the selector, for example a Store header which
+     * lists the items of that Store instead of the active scope's.
+     */
+    headers?: Record<string, string>;
 }
 
 export interface RelationSelectorProps<T = any> {
@@ -120,7 +125,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
     );
 
     const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage, error } = useInfiniteQuery({
-        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch],
+        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch, config.headers],
         queryFn: async ({ pageParam = 0 }) => {
             const variables: any = {
                 options: {
@@ -135,7 +140,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 variables.options.filter = buildFilter(debouncedSearch.trim());
             }
 
-            const response = (await api.query(config.listQuery, variables)) as any;
+            const response = (await api.query(config.listQuery, variables, config.headers)) as any;
             return response[getQueryName(config.listQuery)];
         },
         getNextPageParam: (lastPage, allPages) => {
@@ -161,7 +166,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
             };
 
             try {
-                const response = (await api.query(config.listQuery, variables)) as any;
+                const response = (await api.query(config.listQuery, variables, config.headers)) as any;
                 const result = response[getQueryName(config.listQuery)];
                 return result?.items ?? [];
             } catch (error) {
@@ -169,7 +174,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 return [];
             }
         },
-        [buildIdsFilter, config.listQuery],
+        [buildIdsFilter, config.listQuery, config.headers],
     );
 
     return {

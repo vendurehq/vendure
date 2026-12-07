@@ -40,7 +40,8 @@ export const BUILT_IN_NAV_SECTION_IDS = {
  * `CustomerImpersonationSessions` (`customer-impersonation-sessions`). Under `marketing`:
  * `Promotions` (`promotions`). Under `system`: `JobQueue` (`job-queue`),
  * `ScheduledTasks` (`scheduled-tasks`), `SettingsStore` (`settings-store`),
- * `ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Channels` (`channels`),
+ * `ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Stores` (`stores`),
+ * `Markets` (`markets`), `SalesChannels` (`sales-channels`), `CustomerPools` (`customer-pools`),
  * `StockLocations` (`stock-locations`), `Administrators` (`administrators`),
  * `Roles` (`roles`), `ShippingMethods` (`shipping-methods`),
  * `PaymentMethods` (`payment-methods`), `TaxCategories` (`tax-categories`),
@@ -75,7 +76,10 @@ export const BUILT_IN_NAV_ITEM_IDS = {
     ApiKeys: 'api-keys',
     // settings
     Sellers: 'sellers',
-    Channels: 'channels',
+    Stores: 'stores',
+    Markets: 'markets',
+    SalesChannels: 'sales-channels',
+    CustomerPools: 'customer-pools',
     StockLocations: 'stock-locations',
     Administrators: 'administrators',
     Roles: 'roles',
