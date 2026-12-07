@@ -5019,12 +5019,18 @@ type PriceRange {
   type="type"
   typeName="PurchasableStatus"
   typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
   }}
 >
 {`"""Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0"""
 type PurchasableStatus {
+  """
+  More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
+  and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
+  """
+  detail: String
   isPurchasable: Boolean!
   """The reason the ProductVariant cannot be bought, or null when it can"""
   reason: NotPurchasableReason

@@ -1,0 +1,158 @@
+---
+title: "BuyerVisibilityStrategy"
+generated: true
+---
+## BuyerVisibilityStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-visibility-strategy.ts" sourceLine="97" packageName="@vendure/core" since="4.0.0" />
+
+Decides which ProductVariants of a Store a buyer may see, for example by the buyer catalogs of
+a B2B catalogs plugin. Vendure checks it after the gates that are the same for every buyer (the
+Listing, the Market and the SalesChannel) and before the price reasons. A variant that it hides
+is `NOT_VISIBLE_TO_BUYER` in the Admin API, and not there at all in the Shop API. A Product is
+visible when at least one of its variants is.
+
+Configure strategies in `catalogOptions.buyerVisibilityStrategies`. With none, every buyer sees
+every variant. With several, a variant is visible only when every strategy lets the buyer see it.
+
+The strategy receives an explicit buyer rather than the session, because draft orders, quotes and
+jobs act for a buyer who is not the active user. Vendure caches its result for each buyer, Store
+and session for up to `authOptions.sessionCacheTTL`. A plugin whose data changes calls
+`BuyerVisibilityService.invalidate()`.
+
+Buyer visibility never applies to OrderLines, order history or Admin lists: a placed Order keeps
+showing its variants.
+
+:::info
+
+This is configured via the `catalogOptions.buyerVisibilityStrategies` property of
+your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface BuyerVisibilityStrategy extends InjectableStrategy {
+    readonly code: string;
+    getVisibility(
+        ctx: RequestContext,
+        input: { buyer: Buyer; sellerId?: ID },
+    ): BuyerVisibilityResult | Promise<BuyerVisibilityResult>;
+    getMembership(): BuyerVisibilityMembership;
+    explain?(
+        ctx: RequestContext,
+        input: { buyer: Buyer; variantId: ID; keys: string[] },
+    ): string | undefined | Promise<string | undefined>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+A unique code for the strategy, at most 64 letters, digits, "-" or "_". It identifies the
+strategy's keys, for example in the search index.
+### getVisibility
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> }) => <a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilityresult'>BuyerVisibilityResult</a> | Promise<<a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilityresult'>BuyerVisibilityResult</a>>`}   />
+
+Returns what the buyer may see in the Store of the context. The `sellerId` is the Seller whose
+offer is checked, or `undefined` for every offer of the variant. Core does not pass it yet: it
+is there so that a Seller-owned gate can be added later.
+### getMembership
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitymembership'>BuyerVisibilityMembership</a>`}   />
+
+The table that lists the ProductVariants behind each key.
+### explain
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>; keys: string[] }) => string | undefined | Promise<string | undefined>`}   />
+
+Says why the strategy hides the variant from the buyer, for example which buyer catalogs were
+checked. The Admin API shows it as `PurchasableStatus.detail` when a buyer is given. The
+`keys` are the buyer's keys from `getVisibility()`.
+
+
+</div>
+## BuyerVisibilityKey
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-visibility-strategy.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+One visibility key of a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy), for example the ID of a buyer catalog, with
+a version that changes whenever the variants behind the key change. Response caches key on a hash
+of the keys and versions, so a new version gives buyers with the key a new hash.
+
+```ts title="Signature"
+interface BuyerVisibilityKey {
+    key: string;
+    version: string;
+}
+```
+
+<div className="members-wrapper">
+
+### key
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### version
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## BuyerVisibilityResult
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-visibility-strategy.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+
+What a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) lets a buyer see: everything (`unrestricted: true`), or only
+the ProductVariants that its membership table lists under one of the `keys`. An empty list of keys
+hides every ProductVariant.
+
+```ts title="Signature"
+type BuyerVisibilityResult = | { unrestricted: true }
+    | { unrestricted: false; keys: BuyerVisibilityKey[] }
+```
+## BuyerVisibilityMembership
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-visibility-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+The table in which a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) lists the ProductVariants behind each of its
+keys: one row for each key and variant. Vendure builds the SQL of every catalog read from it, so
+the strategy's output stays a list of keys, which an external search engine can index too.
+
+```ts title="Signature"
+interface BuyerVisibilityMembership {
+    entity: Type<VendureEntity>;
+    keyColumn: string;
+    variantIdColumn: string;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/vendure-entity#vendureentity'>VendureEntity</a>>`}   />
+
+The entity of the table, which the strategy's plugin registers.
+### keyColumn
+
+<MemberInfo kind="property" type={`string`}   />
+
+The property of the entity that holds the visibility key.
+### variantIdColumn
+
+<MemberInfo kind="property" type={`string`}   />
+
+The property of the entity that holds the ID of the ProductVariant.
+
+
+</div>
