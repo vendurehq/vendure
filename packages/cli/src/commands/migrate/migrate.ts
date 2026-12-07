@@ -9,11 +9,14 @@ const migrateExamples = [
     'vendure migrate generate my-migration',
     'vendure migrate run',
     'vendure migrate revert',
+    'vendure migrate channels',
 ];
 
 export interface MigrateOptions {
     generate?: string;
     run?: boolean;
+    /** Preview the data migration of v3 Channels */
+    channels?: boolean;
     outputDir?: string;
     /** Generate a baseline migration by diffing against an empty shadow database */
     fromEmpty?: boolean;
@@ -27,8 +30,15 @@ export interface MigrateOptions {
  * them runs `vendure migrate generate`, `run` or `revert` through the command host.
  */
 export async function migrateCommand(options: MigrateOptions = {}): Promise<number> {
-    if (options.generate && options.run) {
-        log.error('The migrate command accepts only one operation at a time. Received: --generate, --run.');
+    const operations = [
+        options.generate && '--generate',
+        options.run && '--run',
+        options.channels && '--channels',
+    ].filter(Boolean);
+    if (operations.length > 1) {
+        log.error(
+            `The migrate command accepts only one operation at a time. Received: ${operations.join(', ')}.`,
+        );
         log.info(
             'Run one of: vendure migrate generate <name>, vendure migrate run, or vendure migrate revert.',
         );
@@ -51,6 +61,9 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
     if (options.run) {
         return (await runCoreCommand(['migrate', 'run'], { config: options.config })).exitCode;
     }
+    if (options.channels) {
+        return (await runCoreCommand(['migrate', 'channels'], { config: options.config })).exitCode;
+    }
 
     if (abortIfNonInteractive('vendure migrate', migrateExamples)) {
         return 1;
@@ -66,6 +79,7 @@ export async function migrateCommand(options: MigrateOptions = {}): Promise<numb
                     { value: 'generate', label: 'Generate a new migration' },
                     { value: 'run', label: 'Run pending migrations' },
                     { value: 'revert', label: 'Revert the last migration' },
+                    { value: 'channels', label: 'Preview the data migration of v3 Channels' },
                 ],
             }),
         { examples: migrateExamples, helpCommands: ['vendure migrate --help'] },

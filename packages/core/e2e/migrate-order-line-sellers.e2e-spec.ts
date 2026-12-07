@@ -11,7 +11,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { LoadedFixture, loadFixture } from './fixtures/v3-channels';
 import { multivendor } from './fixtures/v3-channels/multivendor';
-import { clearOrderScopes } from './utils/order-stores-migration-suite';
+import { addLegacySellerChannelColumn, rewindOrderLineSellersToV3 } from './utils/order-line-sellers-v3';
 
 /**
  * Where an export sends each Order: its type, Store and Seller, and the Seller of each line with
@@ -46,46 +46,6 @@ async function readOrderDestinations(queryRunner: QueryRunner) {
     }));
 }
 
-/** Adds the v3 `order_line.sellerChannelId` column, of the type of `order_line.sellerId` */
-async function addLegacySellerChannelColumn(queryRunner: QueryRunner) {
-    const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    const sellerIdColumn = (await queryRunner.getTable('order_line'))?.findColumnByName('sellerId');
-    if (!sellerIdColumn) {
-        throw new Error('order_line.sellerId not found');
-    }
-    const columnType = sellerIdColumn.length
-        ? `${sellerIdColumn.type}(${sellerIdColumn.length})`
-        : sellerIdColumn.type;
-    await queryRunner.query(
-        `ALTER TABLE ${esc('order_line')} ADD ${esc('sellerChannelId')} ${columnType} NULL`,
-    );
-}
-
-/**
- * Puts the Orders back in the shape v3 left them in: each line records its seller's Channel in
- * `order_line.sellerChannelId`, nothing records a Seller, and no Order has a Store.
- */
-async function rewindToV3(queryRunner: QueryRunner) {
-    const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    await addLegacySellerChannelColumn(queryRunner);
-    const sellerChannels: Array<{ id: unknown; sellerId: unknown }> = await queryRunner.query(
-        `SELECT ${esc('id')}, ${esc('sellerId')} FROM ${esc('channel')} WHERE ${esc('code')} <> '__default_channel__'`,
-    );
-    const lines: Array<{ id: unknown; sellerId: unknown }> = await queryRunner.query(
-        `SELECT ${esc('id')}, ${esc('sellerId')} FROM ${esc('order_line')} WHERE ${esc('sellerId')} IS NOT NULL`,
-    );
-    for (const line of lines) {
-        const channel = sellerChannels.find(c => String(c.sellerId) === String(line.sellerId));
-        await queryRunner.query(
-            `UPDATE ${esc('order_line')} SET ${esc('sellerChannelId')} = ${String(channel?.id)}
-             WHERE ${esc('id')} = ${String(line.id)}`,
-        );
-    }
-    await queryRunner.query(`UPDATE ${esc('order_line')} SET ${esc('sellerId')} = NULL`);
-    await queryRunner.query(`UPDATE ${esc('order')} SET ${esc('sellerId')} = NULL`);
-    await clearOrderScopes(queryRunner);
-}
-
 // The phase-6 rehearsal "where an export sends each order", on the multivendor fixture
 describe('migrateOrderLineSellers() with the multivendor fixture', () => {
     let loaded: LoadedFixture;
@@ -108,7 +68,7 @@ describe('migrateOrderLineSellers() with the multivendor fixture', () => {
     });
 
     it('sends each Order of a v3 database where it was placed, after migrating', async () => {
-        await rewindToV3(queryRunner);
+        await rewindOrderLineSellersToV3(queryRunner);
 
         // The lines of the aggregate Orders and their copies on the seller Orders
         expect(await prepareOrderLineSellers(queryRunner)).toBe(6);
