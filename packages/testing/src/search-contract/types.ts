@@ -80,6 +80,8 @@ export interface SearchContractFixture {
     marketB: SearchContractMarket;
     /** A SalesChannel of Store A with an ONLY assortment: the Kettle and the Mug */
     onlyChannelA: { id: string; token: string };
+    /** A SalesChannel of Store A with an ALL_EXCEPT assortment: all but the Toaster */
+    exceptChannelA: { id: string; token: string };
     products: {
         kettle: SearchContractProduct;
         toaster: SearchContractProduct;

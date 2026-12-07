@@ -469,6 +469,17 @@ const salesChannelAssortment: SearchContractCase = {
         checks.equal('assortment collection count', collectionCount(f, grouped), 1);
         const variants = await search(env, where, { groupByProduct: false });
         checks.equal('assortment ungrouped totalItems', variants.totalItems, 4);
+
+        // An ALL_EXCEPT SalesChannel leaves out what it names
+        const except = { token: f.exceptChannelA.token };
+        const allBut = await search(env, except, { groupByProduct: true });
+        checks.sameMembers(
+            'ALL_EXCEPT assortment products',
+            allBut.items.map(i => i.productId),
+            productIds(f, 'kettle', 'mug', 'lamp'),
+        );
+        checks.equal('ALL_EXCEPT assortment totalItems', allBut.totalItems, 3);
+        checks.equal('ALL_EXCEPT assortment colour counts', colourCounts(f, allBut), { red: 1, blue: 2 });
         return checks.failures;
     },
 };
@@ -481,9 +492,29 @@ const purchasable: SearchContractCase = {
         const extra = { item: 'purchasable { isPurchasable }' };
         const usd = await search(env, storeAUsd(f), { groupByProduct: false, purchasable: true }, extra);
         checks.sameMembers(
-            'USD purchasable skus leave out the out-of-stock Toaster',
+            'USD purchasable skus leave out the out-of-stock Toaster and large Mug',
             usd.items.map(i => i.sku),
-            PRICED_USD_SKUS.filter(sku => sku !== 'TOASTER'),
+            PRICED_USD_SKUS.filter(sku => sku !== 'TOASTER' && sku !== 'MUG-LARGE'),
+        );
+        // A product can be bought when one of its variants can, also as a filter
+        const groupedFlags = async (value: boolean) => {
+            const result = await search(
+                env,
+                storeAUsd(f),
+                { groupByProduct: true, purchasable: value },
+                extra,
+            );
+            return result.items.map(i => [i.productId, i.purchasable?.isPurchasable]);
+        };
+        checks.sameMembers(
+            'USD grouped purchasable products include the Mug, which has one variant in stock',
+            (await groupedFlags(true)).map(([id, flag]) => `${String(id)}:${String(flag)}`),
+            productIds(f, 'kettle', 'mug', 'lamp').map(id => `${id}:true`),
+        );
+        checks.sameMembers(
+            'USD grouped non-purchasable products are those with no variant to buy',
+            (await groupedFlags(false)).map(([id, flag]) => `${String(id)}:${String(flag)}`),
+            productIds(f, 'toaster').map(id => `${id}:false`),
         );
         const gbp = await search(env, storeAGbp(f), { groupByProduct: false, purchasable: true }, extra);
         checks.sameMembers(
