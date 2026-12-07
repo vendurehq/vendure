@@ -74,6 +74,13 @@ export class AuthGuard implements CanActivate {
                 session = undefined;
             }
             requestContext = await this.requestContextService.fromRequest(req, info, permissions, session);
+            if (session && !this.impersonationIsValidInStore(session, requestContext)) {
+                // As for a session of another API: the request continues without the session, and
+                // the token is left alone. This happens before the visit could link the Customer
+                // to the Store.
+                session = undefined;
+                requestContext = await this.requestContextService.fromRequest(req, info, permissions);
+            }
 
             const updatedSession = await this.setActiveChannel(requestContext, session);
             if (updatedSession) {
@@ -148,6 +155,18 @@ export class AuthGuard implements CanActivate {
         // otherwise a session created on the Shop API before the upgrade would stay replayable for the
         // rest of its sessionDuration. Administrators log in again once.
         return session.apiType === 'admin';
+    }
+
+    /**
+     * An impersonation session which is bound to a Store is accepted only in that Store. The
+     * administrator's permission may cover that Store only, while the Customer's own sessions are
+     * valid in every Store of the Customer's pool.
+     */
+    private impersonationIsValidInStore(session: CachedSession, requestContext: RequestContext): boolean {
+        if (session.impersonatingAdministratorId == null || session.impersonationStoreId == null) {
+            return true;
+        }
+        return idsAreEqual(session.impersonationStoreId, requestContext.store?.id);
     }
 
     /**

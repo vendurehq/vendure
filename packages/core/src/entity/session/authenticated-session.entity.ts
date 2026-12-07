@@ -4,6 +4,7 @@ import { ChildEntity, Column, Index, ManyToOne } from 'typeorm';
 import { ApiType } from '../../api/common/get-api-type';
 import { Administrator } from '../administrator/administrator.entity';
 import { EntityId } from '../entity-id.decorator';
+import { Store } from '../store/store.entity';
 import { User } from '../user/user.entity';
 
 import { Session } from './session.entity';
@@ -63,4 +64,18 @@ export class AuthenticatedSession extends Session {
     @Index()
     @ManyToOne(type => Administrator, { onDelete: 'CASCADE' })
     impersonatingAdministrator: Administrator | null;
+
+    /**
+     * @description
+     * The {@link Store} to which an impersonation session is bound. The session is not accepted
+     * in another Store. Null for every other session, and for an impersonation session which is
+     * valid in every Store of the Customer's pool.
+     *
+     * @since 4.0.0
+     */
+    @EntityId({ nullable: true })
+    impersonationStoreId: ID | null;
+
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
+    impersonationStore: Store | null;
 }

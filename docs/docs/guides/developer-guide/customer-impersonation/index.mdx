@@ -25,7 +25,7 @@ The flow is:
 
 The administrator needs the `ImpersonateCustomer` permission. It also lets the administrator list and end impersonation sessions.
 
-The permission applies only globally, so the administrator must hold it in a global role assignment. The reason: the session of a Customer is valid in every Store of the Customer's pool, not only in the Store where the administrator works. In a Store assignment or in a Seller context, the permission does not count.
+The administrator can hold the permission globally or in a Store. The code, and the session which it starts, are bound to the Store of the administrator's request: the Store which the Dashboard has selected. The session is not accepted in another Store, also when the Customer's pool contains that Store. Only an administrator who holds the permission globally, and who works in a global context (the default Channel, without a Store header), creates a code which is valid in every Store of the Customer's pool. In a Seller context, the permission does not apply.
 
 ## Configuration
 
@@ -83,7 +83,7 @@ if (data.startImpersonationSession.__typename === 'CurrentUser') {
 
 The mutation sets the session token in the same way as the `login` mutation: in the session cookie, or in the `vendure-auth-token` response header with the bearer token method. The new session replaces any session that the browser has in this storefront. The Customer's own sessions on other devices are not changed.
 
-The mutation returns an `InvalidImpersonationCodeError` if the code is unknown, already used, or expired. It returns the same error if the code is for another Channel or for a Customer of another customer pool, so that the response tells nothing about the code. A code created in the default Channel is valid in every Channel whose customer pool contains the Customer.
+The mutation returns an `InvalidImpersonationCodeError` if the code is unknown, already used, or expired. It returns the same error if the code is for another Store or for a Customer of another customer pool, so that the response tells nothing about the code.
 
 ### Showing a banner
 
@@ -106,7 +106,7 @@ The session acts as the Customer: it sees their account, addresses, orders and a
 - `requestUpdateCustomerEmailAddress`
 - `updateCustomerEmailAddress`
 
-The session is valid only in the Shop API.
+The session is valid only in the Shop API, and only in the Store to which it is bound. In another Store, the request continues as if it had no session: `activeCustomer` and `activeImpersonation` return `null`, and operations which need a logged-in Customer are refused.
 
 If a plugin adds Shop API operations that change credentials or delete the account, refuse them in an impersonation session too. `RequestContext.impersonatingAdministratorId` holds the id of the administrator in an impersonation session, and is `undefined` in other sessions:
 
@@ -132,7 +132,7 @@ A session ends when:
 - the storefront calls the `logout` mutation in the session (only the impersonation session ends, not the Customer's own sessions),
 - an administrator ends it with the `endCustomerImpersonationSession` mutation of the Admin API, or with **End session** on the **Customers > Impersonation sessions** page of the Dashboard.
 
-The `customerImpersonationSessions` query of the Admin API lists the active sessions of the Customers that the administrator can see.
+The `customerImpersonationSessions` query of the Admin API lists the active sessions of the Customers that the administrator can see, in the Store of the request. Sessions which are valid in every Store are listed only in a global context, to an administrator who holds the permission globally.
 
 The session also ends when the Customer logs out in their own session, because that deletes all sessions of the Customer, and when the Customer is deleted. An administrator who loses the `ImpersonateCustomer` permission keeps the sessions which they already started until they end.
 

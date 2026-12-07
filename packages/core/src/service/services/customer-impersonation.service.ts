@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
     CustomerImpersonationCode as CustomerImpersonationCodeResult,
     CustomerImpersonationSessionListOptions,
+    Permission,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import crypto from 'crypto';
@@ -27,7 +28,6 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { getActivePoolId } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
-import { ChannelService } from './channel.service';
 import { CustomerService } from './customer.service';
 import { SessionService } from './session.service';
 
@@ -69,7 +69,6 @@ export class CustomerImpersonationService {
         private configService: ConfigService,
         private customerService: CustomerService,
         private administratorService: AdministratorService,
-        private channelService: ChannelService,
         private sessionService: SessionService,
         private listQueryBuilder: ListQueryBuilder,
         private eventBus: EventBus,
@@ -79,6 +78,10 @@ export class CustomerImpersonationService {
      * @description
      * Creates a one-time code with which the storefront logs in as the Customer. The code is valid
      * for 60 seconds. Only its hash is stored.
+     *
+     * The code, and the session which it starts, are bound to the Store of the context. Only an
+     * administrator with the global `ImpersonateCustomer` permission, in a global context, creates
+     * a code which is valid in every Store of the Customer's pool.
      *
      * Throws a `ForbiddenError` if the context has no Administrator, if the Customer's User is
      * also an Administrator, or if the {@link CustomerImpersonationStrategy} refuses.
@@ -119,7 +122,7 @@ export class CustomerImpersonationService {
                 expiresAt,
                 administratorId: administrator.id,
                 customerId: customer.id,
-                channelId: ctx.channelId,
+                storeId: this.isGlobalImpersonator(ctx) ? null : ctx.storeId,
             }),
         );
         const storefrontUrl = await getStorefrontUrl?.(ctx, { code, customer, expiresAt });
@@ -128,9 +131,9 @@ export class CustomerImpersonationService {
 
     /**
      * @description
-     * Exchanges a one-time code for an impersonation session in the Channel of the context. The
+     * Exchanges a one-time code for an impersonation session in the Store of the context. The
      * code is deleted, so it can be used once only. The same error is returned whether the code is
-     * unknown, used, expired, from another Channel, or for a Customer of another
+     * unknown, used, expired, for another Store, or for a Customer of another
      * {@link CustomerPool}, so that the caller learns nothing about the code.
      */
     async startSession(
@@ -150,11 +153,9 @@ export class CustomerImpersonationService {
         if (affected !== 1 || row.expiresAt < new Date()) {
             return new InvalidImpersonationCodeError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const channelMatches =
-            idsAreEqual(row.channelId, ctx.channelId) || idsAreEqual(row.channelId, defaultChannel.id);
+        const storeMatches = row.storeId == null || idsAreEqual(row.storeId, ctx.store?.id);
         const { customer } = row;
-        if (!channelMatches || !customer.user || customer.deletedAt) {
+        if (!storeMatches || !customer.user || customer.deletedAt) {
             return new InvalidImpersonationCodeError();
         }
         if (!idsAreEqual(customer.poolId, await getActivePoolId(ctx, this.connection))) {
@@ -168,6 +169,7 @@ export class CustomerImpersonationService {
             customer.user,
             row.administratorId,
             new Date(Date.now() + durationMs),
+            row.storeId,
         );
         await this.eventBus.publish(
             new CustomerImpersonationEvent(ctx, 'started', {
@@ -203,7 +205,8 @@ export class CustomerImpersonationService {
     /**
      * @description
      * Lists the impersonation sessions which have not expired, of the Customers which the context
-     * can see.
+     * can see. Outside a global context of an administrator with the global permission, only the
+     * sessions bound to the Store of the context are listed.
      */
     async findAll(
         ctx: RequestContext,
@@ -220,6 +223,11 @@ export class CustomerImpersonationService {
             'customer',
             `customer.user = ${qb.alias}.user AND customer.deletedAt IS NULL`,
         ).andWhere(`${qb.alias}.expires > :now`, { now: new Date() });
+        if (!this.isGlobalImpersonator(ctx)) {
+            qb.andWhere(`${qb.alias}.impersonationStoreId = :impersonationStoreId`, {
+                impersonationStoreId: ctx.storeId,
+            });
+        }
         const [sessions, totalItems] = await restrictToVisibleCustomers(
             ctx,
             qb,
@@ -289,6 +297,14 @@ export class CustomerImpersonationService {
                 ),
             );
         }
+    }
+
+    /**
+     * Whether the context may impersonate in every Store: a global context of an administrator who
+     * holds the permission through a global role assignment.
+     */
+    private isGlobalImpersonator(ctx: RequestContext): boolean {
+        return ctx.isGlobal && ctx.userHasPermissions([Permission.ImpersonateCustomer], 'global');
     }
 
     private hashCode(code: string): string {

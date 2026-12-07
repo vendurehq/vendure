@@ -116,9 +116,7 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
             'Grants permission to log in to the storefront as a Customer, and to list and end those sessions',
         assignable: true,
         internal: false,
-        // A Customer's session is valid in every Store of the Customer's pool, so only a global
-        // assignment may grant it
-        scopes: GLOBAL_ONLY,
+        scopes: GLOBAL_STORE,
     }),
     new CrudPermissionDefinition('Catalog', {
         description: operation => `Grants permission to ${operation} Products, Facets, Assets, Collections`,

@@ -298,7 +298,8 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Creates an impersonation session: an {@link AuthenticatedSession} of the Customer's User
      * which records the Administrator who logged in as that User. The session belongs to the Shop
      * API and ends at `expires`, which is never extended. It takes the User's existing active
-     * Order and does not merge the Order of the current anonymous session into it.
+     * Order and does not merge the Order of the current anonymous session into it. With an
+     * `impersonationStoreId`, the AuthGuard accepts the session only in that Store.
      *
      * @since 4.0.0
      */
@@ -307,6 +308,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         user: User,
         impersonatingAdministratorId: ID,
         expires: Date,
+        impersonationStoreId: ID | null,
     ): Promise<AuthenticatedSession> {
         const activeOrder = await this.orderService.getActiveOrderForUser(ctx, user.id);
         const session = await this.connection.getRepository(ctx, AuthenticatedSession).save(
@@ -316,6 +318,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 activeOrder: activeOrder ?? null,
                 authenticationStrategy: IMPERSONATION_AUTH_STRATEGY_NAME,
                 impersonatingAdministratorId,
+                impersonationStoreId,
                 expires,
                 invalidated: false,
                 apiType: 'shop',
@@ -414,6 +417,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             serializedSession.apiType = session.apiType ?? undefined;
             if (session.impersonatingAdministratorId != null) {
                 serializedSession.impersonatingAdministratorId = session.impersonatingAdministratorId;
+            }
+            if (session.impersonationStoreId != null) {
+                serializedSession.impersonationStoreId = session.impersonationStoreId;
             }
             const { user } = session;
             const { globalPermissions, storePermissions, sellerPermissions } =

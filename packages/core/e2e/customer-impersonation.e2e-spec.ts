@@ -69,6 +69,12 @@ const STORE_ADMIN = {
     firstName: 'Stella',
     lastName: 'Store',
 };
+const DEFAULT_STORE_ADMIN = {
+    emailAddress: 'dora@test.com',
+    password: 'dora-pass',
+    firstName: 'Dora',
+    lastName: 'Default',
+};
 const SAME_POOL_CHANNEL = { code: 'same-pool', token: 'same-pool-token' };
 const OTHER_POOL_CHANNEL = { code: 'other-pool', token: 'other-pool-token' };
 
@@ -274,14 +280,22 @@ describe('Customer impersonation', () => {
                 roleAssignments: [{ roleId: impersonator.id, scope: { kind: OwnerKind.GLOBAL } }],
             },
         });
-        // The Role in every Store, but not globally
+        // A Store has the id of the Channel it mirrors
         await adminClient.query(createAdministratorDocument, {
             input: {
                 ...STORE_ADMIN,
-                roleAssignments: ['T_1', ...channelIds].map(storeId => ({
-                    roleId: impersonator.id,
-                    scope: { kind: OwnerKind.STORE, storeId },
-                })),
+                roleAssignments: [
+                    { roleId: impersonator.id, scope: { kind: OwnerKind.STORE, storeId: channelIds[0] } },
+                    { roleId: reader.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                ],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                ...DEFAULT_STORE_ADMIN,
+                roleAssignments: [
+                    { roleId: impersonator.id, scope: { kind: OwnerKind.STORE, storeId: 'T_1' } },
+                ],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -300,8 +314,12 @@ describe('Customer impersonation', () => {
         await server.destroy();
     });
 
-    async function createCode(customerId: string, channelToken = E2E_DEFAULT_CHANNEL_TOKEN) {
-        await adminClient.asUserWithCredentials(SUPPORT_ADMIN.emailAddress, SUPPORT_ADMIN.password);
+    async function createCode(
+        customerId: string,
+        channelToken = E2E_DEFAULT_CHANNEL_TOKEN,
+        admin: { emailAddress: string; password: string } = SUPPORT_ADMIN,
+    ) {
+        await adminClient.asUserWithCredentials(admin.emailAddress, admin.password);
         adminClient.setChannelToken(channelToken);
         const { createCustomerImpersonationCode } = await adminClient.query(createCodeDocument, {
             customerId,
@@ -310,8 +328,12 @@ describe('Customer impersonation', () => {
         return createCustomerImpersonationCode;
     }
 
-    async function codeFor(customerId: string, channelToken?: string): Promise<string> {
-        const result = await createCode(customerId, channelToken);
+    async function codeFor(
+        customerId: string,
+        channelToken?: string,
+        admin?: { emailAddress: string; password: string },
+    ): Promise<string> {
+        const result = await createCode(customerId, channelToken, admin);
         if (!('code' in result)) {
             throw new Error(`No code: ${JSON.stringify(result)}`);
         }
@@ -333,11 +355,24 @@ describe('Customer impersonation', () => {
         return shopClient.getAuthToken();
     }
 
-    async function activeCustomerId(token: string): Promise<string | undefined> {
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    async function activeCustomerId(
+        token: string,
+        channelToken = E2E_DEFAULT_CHANNEL_TOKEN,
+    ): Promise<string | undefined> {
+        shopClient.setChannelToken(channelToken);
         shopClient.setAuthToken(token);
         const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
         return activeCustomer?.id;
+    }
+
+    /** Starts an impersonation session of the buyer and returns its token. */
+    async function impersonateBuyerIn(
+        channelToken: string,
+        admin?: { emailAddress: string; password: string },
+    ): Promise<string> {
+        const result = await exchange(await codeFor(buyer.id, channelToken, admin), channelToken);
+        expect(result).toEqual(expect.objectContaining({ identifier: buyer.emailAddress }));
+        return shopClient.getAuthToken();
     }
 
     function expiresOf(token: string) {
@@ -391,16 +426,16 @@ describe('Customer impersonation', () => {
             await expectForbidden(() => adminClient.query(createCodeDocument, { customerId: buyer.id }));
         });
 
-        // A Customer's session is valid in every Store of the pool, so a Store assignment is not enough
-        it('is refused with the ImpersonateCustomer permission of a Store assignment', async () => {
+        it('is refused without the ImpersonateCustomer permission in the Store of the request', async () => {
+            // STORE_ADMIN holds it in the Store of the same-pool Channel, and only reads in this one
             await adminClient.asUserWithCredentials(STORE_ADMIN.emailAddress, STORE_ADMIN.password);
-
-            for (const token of [E2E_DEFAULT_CHANNEL_TOKEN, SAME_POOL_CHANNEL.token]) {
-                adminClient.setChannelToken(token);
+            adminClient.setStoreHeader('T_1');
+            try {
                 await expectForbidden(() => adminClient.query(createCodeDocument, { customerId: buyer.id }));
                 await expectForbidden(() => adminClient.query(sessionsDocument));
+            } finally {
+                adminClient.setStoreHeader(undefined);
             }
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it('is refused in a Seller context', async () => {
@@ -476,7 +511,7 @@ describe('Customer impersonation', () => {
             );
         });
 
-        it('accepts a code of the default Channel in another Channel of the same pool', async () => {
+        it('accepts a code of a global administrator in a global context in another Store of the pool', async () => {
             const result = await exchange(await codeFor(buyer.id), SAME_POOL_CHANNEL.token);
 
             expect(result).toEqual(expect.objectContaining({ identifier: buyer.emailAddress }));
@@ -485,11 +520,45 @@ describe('Customer impersonation', () => {
             expect(activeCustomer?.id).toBe(buyer.id);
         });
 
-        it('refuses a code of another Channel', async () => {
+        it('refuses a code of another Store', async () => {
             // The previous exchange linked the buyer to the Store of that Channel
             const code = await codeFor(buyer.id, SAME_POOL_CHANNEL.token);
 
             const result = await exchange(code, E2E_DEFAULT_CHANNEL_TOKEN);
+            expect(result).toEqual(
+                expect.objectContaining({ errorCode: 'INVALID_IMPERSONATION_CODE_ERROR' }),
+            );
+        });
+
+        it('binds the session of a Store administrator to their Store', async () => {
+            // The exchanges above linked the buyer to the Store of the same-pool Channel
+            const token = await impersonateBuyerIn(SAME_POOL_CHANNEL.token, STORE_ADMIN);
+            expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
+
+            // The default Channel is another Store of the same pool
+            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBeUndefined();
+            const { activeImpersonation } = await shopClient.query(activeImpersonationDocument);
+            expect(activeImpersonation).toBeNull();
+        });
+
+        it('binds the session of a global administrator in a Store context to that Store', async () => {
+            const token = await impersonateBuyerIn(SAME_POOL_CHANNEL.token);
+
+            expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
+            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBeUndefined();
+        });
+
+        it('accepts the session of a global administrator in a global context in every Store of the pool', async () => {
+            const token = await impersonateBuyerIn(E2E_DEFAULT_CHANNEL_TOKEN);
+
+            expect(await activeCustomerId(token, E2E_DEFAULT_CHANNEL_TOKEN)).toBe(buyer.id);
+            expect(await activeCustomerId(token, SAME_POOL_CHANNEL.token)).toBe(buyer.id);
+        });
+
+        it('refuses the code of a default Store administrator in another Store', async () => {
+            const code = await codeFor(buyer.id, E2E_DEFAULT_CHANNEL_TOKEN, DEFAULT_STORE_ADMIN);
+
+            const result = await exchange(code, SAME_POOL_CHANNEL.token);
             expect(result).toEqual(
                 expect.objectContaining({ errorCode: 'INVALID_IMPERSONATION_CODE_ERROR' }),
             );
@@ -572,6 +641,22 @@ describe('Customer impersonation', () => {
             const listed = customerImpersonationSessions.items.find(item => item.id === `T_${session.id}`);
             expect(listed?.customer.id).toBe(buyer.id);
             expect(listed?.administrator.emailAddress).toBe(SUPPORT_ADMIN.emailAddress);
+        });
+
+        it('lists only the sessions of the Store to a Store administrator', async () => {
+            const storeSession = await sessionOf(
+                await impersonateBuyerIn(SAME_POOL_CHANNEL.token, STORE_ADMIN),
+            );
+            const globalSession = await sessionOf(await impersonateBuyer());
+
+            await adminClient.asUserWithCredentials(STORE_ADMIN.emailAddress, STORE_ADMIN.password);
+            adminClient.setChannelToken(SAME_POOL_CHANNEL.token);
+            const { customerImpersonationSessions } = await adminClient.query(sessionsDocument);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+            const ids = customerImpersonationSessions.items.map(item => item.id);
+            expect(ids).toContain(`T_${storeSession.id}`);
+            expect(ids).not.toContain(`T_${globalSession.id}`);
         });
 
         it('ends a session from the Admin API', async () => {

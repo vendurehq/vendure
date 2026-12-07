@@ -3,9 +3,9 @@ import { Column, Entity, Index, ManyToOne } from 'typeorm';
 
 import { Administrator } from '../administrator/administrator.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
+import { Store } from '../store/store.entity';
 
 /**
  * @description
@@ -46,12 +46,14 @@ export class CustomerImpersonationCode extends VendureEntity {
 
     /**
      * @description
-     * The Channel of the context in which the code was created. A code created in the default
-     * Channel can be exchanged in every Channel.
+     * The {@link Store} in which the code can be exchanged, and to which the session is bound.
+     * Null if the code can be exchanged in every Store of the Customer's pool: this is the case
+     * only for a code which an administrator with the global permission created in a global
+     * context.
      */
-    @EntityId()
-    channelId: ID;
+    @EntityId({ nullable: true })
+    storeId: ID | null;
 
-    @ManyToOne(type => Channel, { onDelete: 'CASCADE' })
-    channel: Channel;
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
+    store: Store | null;
 }

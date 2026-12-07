@@ -8,8 +8,8 @@ import { CustomerImpersonationStrategy } from './customer-impersonation-strategy
 /**
  * @description
  * The default {@link CustomerImpersonationStrategy}. It allows an administrator who has the
- * `ImpersonateCustomer` permission to log in as any Customer which the administrator can see. Only
- * a global role assignment grants this permission.
+ * `ImpersonateCustomer` permission in the Store of the context to log in as any Customer which the
+ * administrator can see.
  *
  * @docsCategory auth
  * @docsPage CustomerImpersonationStrategy
