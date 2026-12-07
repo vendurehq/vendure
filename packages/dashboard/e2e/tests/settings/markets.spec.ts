@@ -59,6 +59,20 @@ test.describe('Market settings', () => {
             newTitle: 'New market',
         });
 
+    // The Store page's Markets table and the sidebar Market picker once shared a query key, so in
+    // the Store's own scope the table read the picker's data and showed no rows
+    test("should list a store's markets on its page in the store's own scope", async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await startInStore(page, storeId);
+            await page.goto(`/stores/${storeId}`);
+            const markets = page.getByTestId('store-markets');
+            await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.getByTestId('store-sales-channels').getByRole('link', { name: storeCode }),
+            ).toBeVisible();
+        });
+    });
+
     test('should add a second market to a store from the store page', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             // "Add market" shows where it creates in this Store: in All Stores or the Store's own scope
