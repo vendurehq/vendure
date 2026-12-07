@@ -290,12 +290,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         quantity: number,
         mode: 'allocated' | 'sold',
     ): Promise<LocationWithQuantity[]> {
-        const ledger = await OrderLineStockLedger.load(
-            ctx,
-            this.connection,
-            orderLine.id,
-            orderLine.productVariantId,
-        );
+        const ledger = await OrderLineStockLedger.load(ctx, this.connection, orderLine.id);
         const result: LocationWithQuantity[] = [];
         let remaining = quantity;
         let variant: ProductVariant | undefined;

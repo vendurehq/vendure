@@ -33,9 +33,9 @@ import { CollectionFilter } from './catalog/collection-filter';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
-import { StockComponentStrategy } from './catalog/stock-component-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
@@ -1141,13 +1141,13 @@ export interface CatalogOptions {
     stockDisplayStrategy?: StockDisplayStrategy;
     /**
      * @description
-     * Defines whose stock a ProductVariant uses: its own, or the stock of other ProductVariants,
-     * for example for a bundle. See {@link StockComponentStrategy}.
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
      *
-     * @default DefaultStockComponentStrategy
+     * @default DefaultVariantComponentStrategy
      * @since 4.0.0
      */
-    stockComponentStrategy?: StockComponentStrategy;
+    variantComponentStrategy?: VariantComponentStrategy;
     /**
      * @description
      * Defines the strategy used to determine which StockLocation should be used when performing

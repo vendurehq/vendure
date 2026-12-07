@@ -70,7 +70,6 @@ describe('StockMovementService.adjustProductVariantStock', () => {
             {} as any,
             { assertCanEditOrUnmigrated: () => Promise.resolve() } as any,
             {} as any,
-            {} as any,
         );
     }
 

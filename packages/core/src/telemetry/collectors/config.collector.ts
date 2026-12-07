@@ -26,7 +26,7 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'productVariantPriceCalculationStrategy',
         'productVariantBuyerPriceStrategy',
         'stockDisplayStrategy',
-        'stockComponentStrategy',
+        'variantComponentStrategy',
         'stockLocationStrategy',
     ],
     orderOptions: [

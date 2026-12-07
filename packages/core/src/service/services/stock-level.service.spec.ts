@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { DefaultStockComponentStrategy } from '../../config/catalog/default-stock-component-strategy';
 import { DefaultStockLocationStrategy } from '../../config/catalog/default-stock-location-strategy';
-import { StockComponent } from '../../config/catalog/stock-component-strategy';
+import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
+import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
 import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -88,7 +88,7 @@ describe('StockLevelService locking and atomic updates', () => {
         const configService: any = {
             catalogOptions: {
                 stockLocationStrategy: new DefaultStockLocationStrategy(),
-                stockComponentStrategy: new DefaultStockComponentStrategy(),
+                variantComponentStrategy: new DefaultVariantComponentStrategy(),
             },
         };
         return new StockLevelService(
@@ -398,7 +398,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 {
                     catalogOptions: {
                         stockLocationStrategy: new DefaultStockLocationStrategy(),
-                        stockComponentStrategy: new DefaultStockComponentStrategy(),
+                        variantComponentStrategy: new DefaultVariantComponentStrategy(),
                     },
                 } as any,
                 new RequestContextCacheService(),
@@ -754,20 +754,32 @@ describe('StockLevelService', () => {
     });
 });
 
-/**
- * The movements of an OrderLine record its components, so that they can be read back after the
- * allocation. That only works for the component lists which these checks let through.
- */
-describe('StockLevelService.getStockComponents', () => {
+describe('StockLevelService.getVariantComponents', () => {
     const ctx = {} as RequestContext;
     const variant = new ProductVariant({ id: 1 });
 
-    function serviceWith(components: StockComponent[]) {
+    /**
+     * The strategy gives variant 1 the given components, and every other variant itself, unless
+     * `nested` gives it components.
+     */
+    function serviceWith(components: VariantComponent[], nested: Record<number, VariantComponent[]> = {}) {
         const configService: any = {
-            catalogOptions: { stockComponentStrategy: { getStockComponents: () => components } },
+            catalogOptions: {
+                variantComponentStrategy: {
+                    getComponents: (_ctx: RequestContext, v: ProductVariant) =>
+                        v.id === 1
+                            ? components
+                            : (nested[v.id as number] ?? [{ productVariantId: v.id, quantity: 1 }]),
+                },
+            },
+        };
+        const connection: any = {
+            getRepository: () => ({
+                findOne: ({ where }: any) => Promise.resolve(new ProductVariant({ id: where.id })),
+            }),
         };
         return new StockLevelService(
-            {} as any,
+            connection,
             stockLocationServiceMock,
             configService,
             new RequestContextCacheService(),
@@ -782,34 +794,49 @@ describe('StockLevelService.getStockComponents', () => {
             { productVariantId: 5, quantity: 1 },
         ]);
 
-        expect(await service.getStockComponents(ctx, variant)).toEqual([
+        expect(await service.getVariantComponents(ctx, variant)).toEqual([
             { productVariantId: 5, quantity: 2 },
             { productVariantId: 6, quantity: 2 },
         ]);
+        expect(await service.isKit(ctx, variant)).toBe(true);
+    });
+
+    it('accepts the variant itself with quantity 1, which is not a kit', async () => {
+        const service = serviceWith([{ productVariantId: 1, quantity: 1 }]);
+
+        expect(await service.isKit(ctx, variant)).toBe(false);
     });
 
     it.each([0, -1, 1.5])('refuses the quantity %s', async quantity => {
         const service = serviceWith([{ productVariantId: 5, quantity }]);
 
-        await expect(service.getStockComponents(ctx, variant)).rejects.toThrow('not a positive integer');
+        await expect(service.getVariantComponents(ctx, variant)).rejects.toThrow('not a positive integer');
     });
 
     it('refuses no components', async () => {
-        await expect(serviceWith([]).getStockComponents(ctx, variant)).rejects.toThrow('no components');
+        await expect(serviceWith([]).getVariantComponents(ctx, variant)).rejects.toThrow('no components');
     });
 
-    it('refuses the variant as its only component with a quantity other than 1', async () => {
-        const service = serviceWith([{ productVariantId: 1, quantity: 2 }]);
-
-        await expect(service.getStockComponents(ctx, variant)).rejects.toThrow('only component');
+    it.each([
+        ['with a quantity other than 1', [{ productVariantId: 1, quantity: 2 }]],
+        [
+            'next to other components',
+            [
+                { productVariantId: 1, quantity: 1 },
+                { productVariantId: 5, quantity: 1 },
+            ],
+        ],
+    ])('refuses the variant as its own component %s', async (_, components) => {
+        await expect(serviceWith(components).getVariantComponents(ctx, variant)).rejects.toThrow(
+            'itself as a component',
+        );
     });
 
-    it('accepts the variant with a quantity other than 1 next to other components', async () => {
-        const components = [
-            { productVariantId: 1, quantity: 2 },
-            { productVariantId: 5, quantity: 1 },
-        ];
+    it('refuses a component which has components itself', async () => {
+        const service = serviceWith([{ productVariantId: 5, quantity: 1 }], {
+            5: [{ productVariantId: 6, quantity: 2 }],
+        });
 
-        expect(await serviceWith(components).getStockComponents(ctx, variant)).toEqual(components);
+        await expect(service.getVariantComponents(ctx, variant)).rejects.toThrow('has components itself');
     });
 });

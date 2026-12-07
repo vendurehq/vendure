@@ -9,10 +9,8 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
-import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
-import { StockComponent } from '../../config/catalog/stock-component-strategy';
 import { LocationWithQuantity } from '../../config/catalog/stock-location-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
 import { ShippingCalculator } from '../../config/shipping-method/shipping-calculator';
@@ -46,18 +44,6 @@ import { StockReservationService } from './stock-reservation.service';
 const loggerCtx = 'StockMovementService';
 
 /**
- * The stock of one component of an OrderLine: its ProductVariant, the units of it which one unit
- * of the line uses, and the OrderLine as the StockLocationStrategy sees it for this component.
- */
-interface StockPart {
-    variant: ProductVariant;
-    perUnit: number;
-    orderLine: OrderLine;
-    /** The line uses the stock of its own ProductVariant. */
-    ownStock: boolean;
-}
-
-/**
  * @description
  * Contains methods relating to {@link StockMovement} entities.
  *
@@ -80,7 +66,6 @@ export class StockMovementService {
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
         private stockReservationService: StockReservationService,
-        private requestCache: RequestContextCacheService,
     ) {}
 
     /**
@@ -290,99 +275,82 @@ export class StockMovementService {
             const trackedVariantIds: ID[] = [];
             for (const { orderLine } of orderLinesToAllocate) {
                 const orderCtx = await this.getOrderContext(txCtx, orderLine.order.id, orderContexts);
-                const components = await this.getLineComponents(ctx, orderCtx, orderLine);
                 trackedVariantIds.push(
-                    ...(await this.stockLevelService.getTrackedVariantIds(
-                        orderCtx,
-                        components.map(c => c.productVariantId),
-                    )),
+                    ...(await this.stockLevelService.getTrackedVariantIds(orderCtx, [
+                        orderLine.productVariantId,
+                    ])),
                 );
             }
             await this.stockLevelService.lockStockLevelsForVariants(txCtx, trackedVariantIds, {
                 includeUntrackedVariants: true,
             });
 
-            for (const { orderLine, quantity: lineQuantity } of orderLinesToAllocate) {
+            for (const { orderLine, quantity } of orderLinesToAllocate) {
                 // Stock decisions follow the Order's Channel, not the Channel of whoever triggered
                 // the allocation (e.g. an Administrator adding a payment from the default Channel).
                 const orderCtx = await this.getOrderContext(txCtx, orderLine.order.id, orderContexts);
-                const parts = await this.getStockParts(ctx, orderCtx, orderLine);
-                for (const part of parts) {
-                    const productVariant = part.variant;
-                    const quantity = lineQuantity * part.perUnit;
-                    const allocationLocations = await this.stockLocationService.getAllocationLocations(
-                        orderCtx,
-                        part.orderLine,
-                        quantity,
-                    );
-                    const allocatedForLine = allocationLocations.reduce((sum, l) => sum + l.quantity, 0);
-                    // Stock can only fall short if none of the StockLevels the Order's Channel can
-                    // allocate from is untracked. Resolved per StockLevel, so a StockLevel set to
-                    // TRUE on an otherwise untracked variant still reports its shortfall.
-                    if (
-                        allocatedForLine < quantity &&
-                        !(await this.stockLevelService.hasUntrackedStock(orderCtx, productVariant))
-                    ) {
-                        const shortfall: StockShortfall = {
-                            productVariantId: productVariant.id,
-                            orderLineId: orderLine.id,
-                            requested: quantity,
-                            allocated: allocatedForLine,
-                        };
-                        const group = shortfallsByOrder.get(orderLine.order.id);
-                        if (group) {
-                            group.shortfalls.push(shortfall);
-                        } else {
-                            shortfallsByOrder.set(orderLine.order.id, {
-                                order: orderLine.order,
-                                shortfalls: [shortfall],
-                            });
-                        }
-                    }
-                    for (const allocationLocation of allocationLocations) {
-                        // Recorded on the Allocation, so that the Release or Sale which later
-                        // consumes it does the opposite of what was done here, even if
-                        // `trackInventory` has changed in the meantime. The strategy's own decision
-                        // is used when it gives one, so the record matches the cap it applied.
-                        const tracked =
-                            allocationLocation.tracked ??
-                            (await this.stockLevelService.isInventoryTrackedAtLocation(
-                                orderCtx,
-                                productVariant,
-                                allocationLocation.location.id,
-                            ));
-                        const allocation = new Allocation({
-                            productVariant: new ProductVariant({ id: productVariant.id }),
-                            stockLocation: allocationLocation.location,
-                            quantity: allocationLocation.quantity,
-                            orderLine,
-                            tracked,
+                const productVariant = await this.connection.getEntityOrThrow(
+                    orderCtx,
+                    ProductVariant,
+                    orderLine.productVariantId,
+                    { includeSoftDeleted: true },
+                );
+                const allocationLocations = await this.stockLocationService.getAllocationLocations(
+                    orderCtx,
+                    orderLine,
+                    quantity,
+                );
+                const allocatedForLine = allocationLocations.reduce((sum, l) => sum + l.quantity, 0);
+                // Stock can only fall short if none of the StockLevels the Order's Channel can
+                // allocate from is untracked. Resolved per StockLevel, so a StockLevel set to TRUE
+                // on an otherwise untracked variant still reports its shortfall.
+                if (
+                    allocatedForLine < quantity &&
+                    !(await this.stockLevelService.hasUntrackedStock(orderCtx, productVariant))
+                ) {
+                    const shortfall: StockShortfall = {
+                        productVariantId: orderLine.productVariantId,
+                        orderLineId: orderLine.id,
+                        requested: quantity,
+                        allocated: allocatedForLine,
+                    };
+                    const group = shortfallsByOrder.get(orderLine.order.id);
+                    if (group) {
+                        group.shortfalls.push(shortfall);
+                    } else {
+                        shortfallsByOrder.set(orderLine.order.id, {
+                            order: orderLine.order,
+                            shortfalls: [shortfall],
                         });
-                        allocations.push(allocation);
-
-                        if (tracked) {
-                            await this.stockLevelService.updateStockAllocatedForLocation(
-                                orderCtx,
-                                productVariant.id,
-                                allocationLocation.location.id,
-                                allocationLocation.quantity,
-                            );
-                        }
                     }
-                    if (!part.ownStock && allocatedForLine < quantity) {
-                        // The units which fall short are recorded as untracked, so that the
-                        // stock movements of the line keep the component quantities from which
-                        // its later movements read its components. They change no figures.
-                        allocations.push(
-                            new Allocation({
-                                productVariant: new ProductVariant({ id: productVariant.id }),
-                                stockLocation:
-                                    allocationLocations[0]?.location ??
-                                    (await this.stockLocationService.defaultStockLocation(orderCtx)),
-                                quantity: quantity - allocatedForLine,
-                                orderLine,
-                                tracked: false,
-                            }),
+                }
+                for (const allocationLocation of allocationLocations) {
+                    // Recorded on the Allocation, so that the Release or Sale which later consumes
+                    // it does the opposite of what was done here, even if `trackInventory` has
+                    // changed in the meantime. The strategy's own decision is used when it gives
+                    // one, so the record matches the cap it applied.
+                    const tracked =
+                        allocationLocation.tracked ??
+                        (await this.stockLevelService.isInventoryTrackedAtLocation(
+                            orderCtx,
+                            productVariant,
+                            allocationLocation.location.id,
+                        ));
+                    const allocation = new Allocation({
+                        productVariant: new ProductVariant({ id: orderLine.productVariantId }),
+                        stockLocation: allocationLocation.location,
+                        quantity: allocationLocation.quantity,
+                        orderLine,
+                        tracked,
+                    });
+                    allocations.push(allocation);
+
+                    if (tracked) {
+                        await this.stockLevelService.updateStockAllocatedForLocation(
+                            orderCtx,
+                            orderLine.productVariantId,
+                            allocationLocation.location.id,
+                            allocationLocation.quantity,
                         );
                     }
                 }
@@ -430,57 +398,64 @@ export class StockMovementService {
         const ledgerCache = new Map<string, OrderLineStockLedger>();
         // Untracked variants are locked too: what these movements change follows the tracked
         // state recorded on earlier movements, which can differ from the current setting.
-        await this.lockStockOfOrderLines(ctx, orderLines, orderContexts);
+        await this.stockLevelService.lockStockLevelsForVariants(
+            ctx,
+            orderLines.map(line => line.productVariantId),
+            { includeUntrackedVariants: true },
+        );
         for (const lineRow of lines) {
             const orderLine = orderLines.find(line => idsAreEqual(line.id, lineRow.orderLineId));
             if (!orderLine) {
                 continue;
             }
             const orderCtx = await this.getOrderContext(ctx, orderLine.order.id, orderContexts);
-            for (const part of await this.getStockParts(ctx, orderCtx, orderLine)) {
-                const productVariant = part.variant;
-                const saleLocations = await this.stockLocationService.getSaleLocations(
+            const productVariant = await this.connection.getEntityOrThrow(
+                orderCtx,
+                ProductVariant,
+                orderLine.productVariantId,
+                { includeSoftDeleted: true },
+            );
+            const saleLocations = await this.stockLocationService.getSaleLocations(
+                orderCtx,
+                orderLine,
+                lineRow.quantity,
+            );
+            for (const saleLocation of saleLocations) {
+                const trackedQuantity = await this.getTrackedQuantity(
                     orderCtx,
-                    part.orderLine,
-                    lineRow.quantity * part.perUnit,
+                    orderLine.id,
+                    productVariant,
+                    saleLocation,
+                    'allocated',
+                    ledgerCache,
                 );
-                for (const saleLocation of saleLocations) {
-                    const trackedQuantity = await this.getTrackedQuantity(
-                        orderCtx,
-                        orderLine.id,
-                        productVariant,
-                        saleLocation,
-                        'allocated',
-                        ledgerCache,
+                for (const [quantity, tracked] of this.splitByTracked(
+                    saleLocation.quantity,
+                    trackedQuantity,
+                )) {
+                    sales.push(
+                        new Sale({
+                            productVariant,
+                            quantity: -quantity,
+                            orderLine,
+                            stockLocation: saleLocation.location,
+                            tracked,
+                        }),
                     );
-                    for (const [quantity, tracked] of this.splitByTracked(
-                        saleLocation.quantity,
-                        trackedQuantity,
-                    )) {
-                        sales.push(
-                            new Sale({
-                                productVariant,
-                                quantity: -quantity,
-                                orderLine,
-                                stockLocation: saleLocation.location,
-                                tracked,
-                            }),
-                        );
-                    }
-                    if (trackedQuantity > 0) {
-                        await this.stockLevelService.updateStockAllocatedForLocation(
-                            orderCtx,
-                            productVariant.id,
-                            saleLocation.location.id,
-                            -trackedQuantity,
-                        );
-                        await this.stockLevelService.updateStockOnHandForLocation(
-                            orderCtx,
-                            productVariant.id,
-                            saleLocation.location.id,
-                            -trackedQuantity,
-                        );
-                    }
+                }
+                if (trackedQuantity > 0) {
+                    await this.stockLevelService.updateStockAllocatedForLocation(
+                        orderCtx,
+                        orderLine.productVariantId,
+                        saleLocation.location.id,
+                        -trackedQuantity,
+                    );
+                    await this.stockLevelService.updateStockOnHandForLocation(
+                        orderCtx,
+                        orderLine.productVariantId,
+                        saleLocation.location.id,
+                        -trackedQuantity,
+                    );
                 }
             }
         }
@@ -512,7 +487,11 @@ export class StockMovementService {
 
         // Untracked variants are locked too: what these movements change follows the tracked
         // state recorded on earlier movements, which can differ from the current setting.
-        await this.lockStockOfOrderLines(ctx, orderLines, orderContexts);
+        await this.stockLevelService.lockStockLevelsForVariants(
+            ctx,
+            orderLines.map(line => line.productVariantId),
+            { includeUntrackedVariants: true },
+        );
 
         const cancellations: Cancellation[] = [];
         for (const orderLine of orderLines) {
@@ -521,43 +500,41 @@ export class StockMovementService {
                 continue;
             }
             const orderCtx = await this.getOrderContext(ctx, orderLine.order.id, orderContexts);
-            for (const part of await this.getStockParts(ctx, orderCtx, orderLine)) {
-                const cancellationLocations = await this.stockLocationService.getCancellationLocations(
+            const cancellationLocations = await this.stockLocationService.getCancellationLocations(
+                orderCtx,
+                orderLine,
+                lineInput.quantity,
+            );
+            for (const cancellationLocation of cancellationLocations) {
+                const trackedQuantity = await this.getTrackedQuantity(
                     orderCtx,
-                    part.orderLine,
-                    lineInput.quantity * part.perUnit,
+                    orderLine.id,
+                    orderLine.productVariant,
+                    cancellationLocation,
+                    'sold',
+                    ledgerCache,
                 );
-                for (const cancellationLocation of cancellationLocations) {
-                    const trackedQuantity = await this.getTrackedQuantity(
-                        orderCtx,
-                        orderLine.id,
-                        part.variant,
-                        cancellationLocation,
-                        'sold',
-                        ledgerCache,
+                for (const [quantity, tracked] of this.splitByTracked(
+                    cancellationLocation.quantity,
+                    trackedQuantity,
+                )) {
+                    cancellations.push(
+                        new Cancellation({
+                            productVariant: orderLine.productVariant,
+                            quantity,
+                            orderLine,
+                            stockLocation: cancellationLocation.location,
+                            tracked,
+                        }),
                     );
-                    for (const [quantity, tracked] of this.splitByTracked(
-                        cancellationLocation.quantity,
+                }
+                if (trackedQuantity > 0) {
+                    await this.stockLevelService.updateStockOnHandForLocation(
+                        orderCtx,
+                        orderLine.productVariantId,
+                        cancellationLocation.location.id,
                         trackedQuantity,
-                    )) {
-                        cancellations.push(
-                            new Cancellation({
-                                productVariant: part.variant,
-                                quantity,
-                                orderLine,
-                                stockLocation: cancellationLocation.location,
-                                tracked,
-                            }),
-                        );
-                    }
-                    if (trackedQuantity > 0) {
-                        await this.stockLevelService.updateStockOnHandForLocation(
-                            orderCtx,
-                            part.variant.id,
-                            cancellationLocation.location.id,
-                            trackedQuantity,
-                        );
-                    }
+                    );
                 }
             }
         }
@@ -584,50 +561,52 @@ export class StockMovementService {
         const ledgerCache = new Map<string, OrderLineStockLedger>();
         // Untracked variants are locked too: what these movements change follows the tracked
         // state recorded on earlier movements, which can differ from the current setting.
-        await this.lockStockOfOrderLines(ctx, orderLines, orderContexts);
+        await this.stockLevelService.lockStockLevelsForVariants(
+            ctx,
+            orderLines.map(line => line.productVariantId),
+            { includeUntrackedVariants: true },
+        );
         for (const orderLine of orderLines) {
             const lineInput = lineInputs.find(l => idsAreEqual(l.orderLineId, orderLine.id));
             if (!lineInput) {
                 continue;
             }
             const orderCtx = await this.getOrderContext(ctx, orderLine.order.id, orderContexts);
-            for (const part of await this.getStockParts(ctx, orderCtx, orderLine)) {
-                const releaseLocations = await this.stockLocationService.getReleaseLocations(
+            const releaseLocations = await this.stockLocationService.getReleaseLocations(
+                orderCtx,
+                orderLine,
+                lineInput.quantity,
+            );
+            for (const releaseLocation of releaseLocations) {
+                const trackedQuantity = await this.getTrackedQuantity(
                     orderCtx,
-                    part.orderLine,
-                    lineInput.quantity * part.perUnit,
+                    orderLine.id,
+                    orderLine.productVariant,
+                    releaseLocation,
+                    'allocated',
+                    ledgerCache,
                 );
-                for (const releaseLocation of releaseLocations) {
-                    const trackedQuantity = await this.getTrackedQuantity(
-                        orderCtx,
-                        orderLine.id,
-                        part.variant,
-                        releaseLocation,
-                        'allocated',
-                        ledgerCache,
+                for (const [quantity, tracked] of this.splitByTracked(
+                    releaseLocation.quantity,
+                    trackedQuantity,
+                )) {
+                    releases.push(
+                        new Release({
+                            productVariant: orderLine.productVariant,
+                            quantity,
+                            orderLine,
+                            stockLocation: releaseLocation.location,
+                            tracked,
+                        }),
                     );
-                    for (const [quantity, tracked] of this.splitByTracked(
-                        releaseLocation.quantity,
-                        trackedQuantity,
-                    )) {
-                        releases.push(
-                            new Release({
-                                productVariant: part.variant,
-                                quantity,
-                                orderLine,
-                                stockLocation: releaseLocation.location,
-                                tracked,
-                            }),
-                        );
-                    }
-                    if (trackedQuantity > 0) {
-                        await this.stockLevelService.updateStockAllocatedForLocation(
-                            orderCtx,
-                            part.variant.id,
-                            releaseLocation.location.id,
-                            -trackedQuantity,
-                        );
-                    }
+                }
+                if (trackedQuantity > 0) {
+                    await this.stockLevelService.updateStockAllocatedForLocation(
+                        orderCtx,
+                        orderLine.productVariantId,
+                        releaseLocation.location.id,
+                        -trackedQuantity,
+                    );
                 }
             }
         }
@@ -662,8 +641,12 @@ export class StockMovementService {
                 where: { id: In(lineInputs.map(l => l.orderLineId)) },
                 relations: { productVariant: true, order: true },
             });
+            await this.stockLevelService.lockStockLevelsForVariants(
+                txCtx,
+                orderLines.map(line => line.productVariantId),
+                { includeUntrackedVariants: true },
+            );
             const orderContexts = new Map<string, RequestContext>();
-            await this.lockStockOfOrderLines(ctx, orderLines, orderContexts, txCtx);
             const ledgerCache = new Map<string, OrderLineStockLedger>();
             const cancellations: Cancellation[] = [];
             const allocations: Allocation[] = [];
@@ -673,59 +656,57 @@ export class StockMovementService {
                     continue;
                 }
                 const orderCtx = await this.getOrderContext(txCtx, orderLine.order.id, orderContexts);
-                for (const part of await this.getStockParts(ctx, orderCtx, orderLine)) {
-                    const locations = await this.stockLocationService.getCancellationLocations(
+                const locations = await this.stockLocationService.getCancellationLocations(
+                    orderCtx,
+                    orderLine,
+                    lineInput.quantity,
+                );
+                for (const entry of locations) {
+                    const { location, quantity: locationQuantity } = entry;
+                    const trackedQuantity = await this.getTrackedQuantity(
                         orderCtx,
-                        part.orderLine,
-                        lineInput.quantity * part.perUnit,
+                        orderLine.id,
+                        orderLine.productVariant,
+                        entry,
+                        'sold',
+                        ledgerCache,
                     );
-                    for (const entry of locations) {
-                        const { location, quantity: locationQuantity } = entry;
-                        const trackedQuantity = await this.getTrackedQuantity(
-                            orderCtx,
-                            orderLine.id,
-                            part.variant,
-                            entry,
-                            'sold',
-                            ledgerCache,
+                    for (const [quantity, tracked] of this.splitByTracked(
+                        locationQuantity,
+                        trackedQuantity,
+                    )) {
+                        cancellations.push(
+                            new Cancellation({
+                                productVariant: orderLine.productVariant,
+                                quantity,
+                                orderLine,
+                                stockLocation: location,
+                                tracked,
+                            }),
                         );
-                        for (const [quantity, tracked] of this.splitByTracked(
-                            locationQuantity,
+                        allocations.push(
+                            new Allocation({
+                                productVariant: new ProductVariant({ id: orderLine.productVariantId }),
+                                quantity,
+                                orderLine,
+                                stockLocation: location,
+                                tracked,
+                            }),
+                        );
+                    }
+                    if (trackedQuantity > 0) {
+                        await this.stockLevelService.updateStockOnHandForLocation(
+                            orderCtx,
+                            orderLine.productVariantId,
+                            location.id,
                             trackedQuantity,
-                        )) {
-                            cancellations.push(
-                                new Cancellation({
-                                    productVariant: part.variant,
-                                    quantity,
-                                    orderLine,
-                                    stockLocation: location,
-                                    tracked,
-                                }),
-                            );
-                            allocations.push(
-                                new Allocation({
-                                    productVariant: new ProductVariant({ id: part.variant.id }),
-                                    quantity,
-                                    orderLine,
-                                    stockLocation: location,
-                                    tracked,
-                                }),
-                            );
-                        }
-                        if (trackedQuantity > 0) {
-                            await this.stockLevelService.updateStockOnHandForLocation(
-                                orderCtx,
-                                part.variant.id,
-                                location.id,
-                                trackedQuantity,
-                            );
-                            await this.stockLevelService.updateStockAllocatedForLocation(
-                                orderCtx,
-                                part.variant.id,
-                                location.id,
-                                trackedQuantity,
-                            );
-                        }
+                        );
+                        await this.stockLevelService.updateStockAllocatedForLocation(
+                            orderCtx,
+                            orderLine.productVariantId,
+                            location.id,
+                            trackedQuantity,
+                        );
                     }
                 }
             }
@@ -740,81 +721,6 @@ export class StockMovementService {
                 await this.eventBus.publish(new StockMovementEvent(txCtx, savedAllocations));
             }
             return { cancellations: savedCancellations, allocations: savedAllocations };
-        });
-    }
-
-    /**
-     * The components whose stock the OrderLine uses. They are read once per request, before the
-     * first stock movement of the request is written: the cancel flows write their movements
-     * before they lower the line quantity, and the components are read from both.
-     *
-     * @param ctx The RequestContext of the request, which keys the cache
-     * @param orderCtx The RequestContext of the Order, which reads them
-     */
-    private getLineComponents(
-        ctx: RequestContext,
-        orderCtx: RequestContext,
-        orderLine: OrderLine,
-    ): Promise<StockComponent[]> {
-        return this.requestCache.get(ctx, `StockMovementService.lineComponents:${String(orderLine.id)}`, () =>
-            this.stockLevelService.getStockComponentsOfOrderLine(orderCtx, orderLine),
-        );
-    }
-
-    /**
-     * The stock of each component of the OrderLine. A line which uses the stock of its own
-     * ProductVariant has one part, with the line itself.
-     */
-    private async getStockParts(
-        ctx: RequestContext,
-        orderCtx: RequestContext,
-        orderLine: OrderLine,
-    ): Promise<StockPart[]> {
-        const components = await this.getLineComponents(ctx, orderCtx, orderLine);
-        const parts: StockPart[] = [];
-        for (const component of components) {
-            const ownStock =
-                components.length === 1 &&
-                idsAreEqual(component.productVariantId, orderLine.productVariantId) &&
-                component.quantity === 1;
-            const variant =
-                (ownStock ? orderLine.productVariant : undefined) ??
-                (await this.connection.getEntityOrThrow(
-                    orderCtx,
-                    ProductVariant,
-                    component.productVariantId,
-                    { includeSoftDeleted: true },
-                ));
-            let componentLine = orderLine;
-            if (!ownStock) {
-                // The StockLocationStrategy sees the line as a line of the component
-                componentLine = new OrderLine(orderLine);
-                componentLine.productVariant = variant;
-                componentLine.productVariantId = variant.id;
-                componentLine.quantity = orderLine.quantity * component.quantity;
-            }
-            parts.push({ variant, perUnit: component.quantity, ownStock, orderLine: componentLine });
-        }
-        return parts;
-    }
-
-    /**
-     * Locks the StockLevels of the components of the OrderLines, tracked or not, in one call.
-     */
-    private async lockStockOfOrderLines(
-        ctx: RequestContext,
-        orderLines: OrderLine[],
-        orderContexts: Map<string, RequestContext>,
-        txCtx = ctx,
-    ): Promise<void> {
-        const ids: ID[] = [];
-        for (const orderLine of orderLines) {
-            const orderCtx = await this.getOrderContext(txCtx, orderLine.order.id, orderContexts);
-            const components = await this.getLineComponents(ctx, orderCtx, orderLine);
-            ids.push(...components.map(c => c.productVariantId));
-        }
-        await this.stockLevelService.lockStockLevelsForVariants(txCtx, ids, {
-            includeUntrackedVariants: true,
         });
     }
 
@@ -850,10 +756,10 @@ export class StockMovementService {
         if (part.tracked !== undefined) {
             return part.tracked ? part.quantity : 0;
         }
-        const key = `${String(orderLineId)}:${String(productVariant.id)}`;
+        const key = String(orderLineId);
         let ledger = cache.get(key);
         if (!ledger) {
-            ledger = await OrderLineStockLedger.load(ctx, this.connection, orderLineId, productVariant.id);
+            ledger = await OrderLineStockLedger.load(ctx, this.connection, orderLineId);
             cache.set(key, ledger);
         }
         const legacyTracked = ledger.hasLegacyRows(part.location.id)
