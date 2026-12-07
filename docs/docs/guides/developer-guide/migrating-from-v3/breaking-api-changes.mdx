@@ -409,10 +409,13 @@ A PaymentMethod belongs to one Store, and only that Store offers it.
 
 For a v3 `ChannelAware` entity, the data migration is:
 
-| Shape     | What happens to the v3 Channel assignments                                                                                                                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shape | What happens to the v3 Channel assignments |
+| --- | --- |
+| `StoreAware` | [`migrateStoreAwareEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity) copies each Channel assignment to the Channel's Store, the default Channel's included. An assignment to a Channel without a Store is reported. |
+| Store record | [`migrateStoreRecordEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) gives each row the Store of its one Channel other than the default Channel, or the default Store when that is its only Channel. A row in several other Channels, in none, or in a Channel without a Store is reported, not guessed. Add the `storeId` column nullable in the generated migration, and make it NOT NULL once nothing is reported. |
+| `Owned` | [`migrateOwnedEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity) applies the catalog's rule: a row in exactly one Channel other than the default Channel is owned by that Channel's Store, and every other row stays global. |
 | Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
-| Child     | Nothing to move: drop the `channels` relation. The row follows its parent.                                                                                                                                                                                        |
+| Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
 
 ```ts
 @Entity()
