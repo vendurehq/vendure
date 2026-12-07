@@ -178,8 +178,12 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
                 .where('id = :id', { id: job.id })
                 .andWhere('settledAt IS NULL')
                 .execute();
+        // Take the snapshot before the first write. The fallback below runs after an await, by
+        // which time the job may have moved on (for example a progress write failing while
+        // `complete()` has already run), and it must not settle the row with that later state.
+        const record = this.toRecord(job);
         try {
-            await save(this.toRecord(job));
+            await save(record);
         } catch (e: any) {
             // If the full update is refused (for example a result which does not fit its
             // column), the job would stay RUNNING forever and its worker slot would never be
@@ -191,13 +195,13 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
                 )}`,
             );
             await save({
-                state: job.state,
-                progress: job.progress,
-                error: this.truncateError(job.error),
-                settledAt: job.settledAt,
-                isSettled: job.isSettled,
-                retries: job.retries,
-                attempts: job.attempts,
+                state: record.state,
+                progress: record.progress,
+                error: record.error,
+                settledAt: record.settledAt,
+                isSettled: record.isSettled,
+                retries: record.retries,
+                attempts: record.attempts,
             });
         }
     }
@@ -214,9 +218,9 @@ export class SqlJobQueueStrategy extends PollingJobQueueStrategy implements Insp
         if (!this.rawConnection || !this.usesFixedLengthError(this.rawConnection)) {
             return message;
         }
-        return message.length <= JOB_ERROR_MAX_LENGTH
-            ? message
-            : message.slice(0, JOB_ERROR_MAX_LENGTH - 3) + '...';
+        // A job can throw an object whose `message` is not a string, and `Job.fail()` stores it as is.
+        const text = String(message);
+        return text.length <= JOB_ERROR_MAX_LENGTH ? text : text.slice(0, JOB_ERROR_MAX_LENGTH - 3) + '...';
     }
 
     private usesFixedLengthError(connection: DataSource): boolean {

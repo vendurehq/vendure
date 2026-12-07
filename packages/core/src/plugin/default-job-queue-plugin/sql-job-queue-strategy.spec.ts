@@ -69,4 +69,28 @@ describe('SqlJobQueueStrategy.update()', () => {
         expect(saved[1]).not.toHaveProperty('result');
         expect(saved[1]).not.toHaveProperty('data');
     });
+
+    it('falls back to the state the job had when the update was requested', async () => {
+        const { strategy, saved } = createStrategy('postgres', true);
+        const job = new Job({ id: 1, queueName: 'q', data: {}, retries: 0 });
+        job.start();
+        job.setProgress(50);
+        const pending = strategy.update(job);
+        // The job settles while the progress write is still failing.
+        job.complete('done');
+        await pending;
+        expect(saved).toHaveLength(2);
+        expect(saved[1].state).toBe(JobState.RUNNING);
+        expect(saved[1].isSettled).toBe(false);
+        expect(saved[1].settledAt).toBeUndefined();
+    });
+
+    it('does not throw on a non-string error message when the column is limited', async () => {
+        const { strategy, saved } = createStrategy('mysql');
+        const job = new Job({ id: 1, queueName: 'q', data: {}, retries: 0 });
+        job.start();
+        job.fail({ message: 42 });
+        await strategy.update(job);
+        expect(saved[0].error).toBe('42');
+    });
 });
