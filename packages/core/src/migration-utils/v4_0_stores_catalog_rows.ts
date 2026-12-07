@@ -1,7 +1,7 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
 import {
-    PURE_SELLER_KIND,
+    isPureSellerChannelSql,
     SELLER_CHANNEL_TABLE,
 } from '../service/helpers/store-mirror/seller-channel-record';
 
@@ -240,6 +240,5 @@ async function notAPureSellerChannel(queryRunner: QueryRunner, alias: string): P
     if (!(await queryRunner.hasTable(qualifiedTableName(queryRunner, SELLER_CHANNEL_TABLE)))) {
         return '1 = 1';
     }
-    return `NOT EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} sc
-        WHERE sc.${esc('channelId')} = ${alias}.${esc('channelId')} AND sc.${esc('kind')} = '${PURE_SELLER_KIND}')`;
+    return `NOT ${isPureSellerChannelSql(esc, tbl(SELLER_CHANNEL_TABLE), `${alias}.${esc('channelId')}`)}`;
 }
