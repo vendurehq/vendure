@@ -8,9 +8,9 @@ import {
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, probeVisibleOrders } from '@vendure/testing';
 import path from 'path';
-import { QueryRunner, Table } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -24,7 +24,13 @@ import {
 } from '../src/migration-utils/v4_0_role_assignments';
 import { previewRoleAssignmentMigration } from '../src/migration-utils/v4_0_role_assignments_preview';
 
-import { DEFAULT, LoadedFixture, loadFixture, v3ChannelFixtures } from './fixtures/v3-channels';
+import {
+    DEFAULT,
+    FixtureDefinition,
+    LoadedFixture,
+    loadFixture,
+    v3ChannelFixtures,
+} from './fixtures/v3-channels';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
@@ -33,6 +39,7 @@ import {
     createRoleDocument,
     MeDocument,
 } from './graphql/shared-definitions';
+import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
     countTableRows,
@@ -554,11 +561,8 @@ describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role
         beforeAll(async () => {
             loaded = await loadFixture(fixture, config);
             queryRunner = loaded.server.app.get(TransactionalConnection).rawConnection.createQueryRunner();
-            before = await snapshotVisibleOrders(
-                loaded,
-                admins.map(a => a.name),
-            );
-            superAdminView = (await snapshotVisibleOrders(loaded, ['superadmin'])).superadmin;
+            before = await snapshotVisibleOrders(loaded, fixture);
+            superAdminView = before.superadmin;
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -587,30 +591,23 @@ describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role
             await migrate('store');
 
             expect(await getAssignmentTriples(queryRunner)).toEqual(triples);
-            expect(
-                await snapshotVisibleOrders(
-                    loaded,
-                    admins.map(a => a.name),
-                ),
-            ).toEqual(before);
+            expect(await snapshotVisibleOrders(loaded, fixture)).toEqual(before);
         });
 
         it("by default (defaultChannelAssignments: 'global'), the administrators of the default channel are widened to every Store", async () => {
             // The previous test left the Store assignments of the fixture in place
             await migrate();
 
-            const expected: OrderVisibility = Object.fromEntries(
-                admins.map(admin => [
+            const expected: OrderVisibility = Object.fromEntries([
+                ['superadmin', superAdminView],
+                ...admins.map(admin => [
                     admin.name,
                     admin.channels.includes(DEFAULT) && admin.permissions.includes(Permission.ReadOrder)
                         ? superAdminView
                         : before[admin.name],
                 ]),
-            );
-            const after = await snapshotVisibleOrders(
-                loaded,
-                admins.map(a => a.name),
-            );
+            ]);
+            const after = await snapshotVisibleOrders(loaded, fixture);
             expect(after).toEqual(expected);
             for (const admin of admins) {
                 const scopes = (await getAssignmentTriples(queryRunner))
@@ -623,58 +620,25 @@ describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role
 });
 
 /**
- * Signs in as each Administrator of the fixture (or the SuperAdmin) and reads the orders it can
- * see with the token of every Channel of the fixture. The session cache is cleared first, so that
- * the permissions are resolved from the database.
+ * The orders which the SuperAdmin (as `superadmin`) and each Administrator of the fixture can see
+ * with the token of every Channel of the fixture: the `visibleOrders` probe of the migration
+ * rehearsal, keyed by Administrator name. The session cache is cleared first, so that the
+ * permissions are resolved from the database.
  */
-async function snapshotVisibleOrders(loaded: LoadedFixture, names: string[]): Promise<OrderVisibility> {
-    const { adminClient, server } = loaded;
-    await server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
-    const result: OrderVisibility = {};
-    for (const name of names) {
-        if (name === 'superadmin') {
-            await adminClient.asSuperAdmin();
-        } else {
-            await adminClient.asUserWithCredentials(`${name}@example.com`, 'test');
-        }
-        result[name] = {};
-        for (const [code, { token }] of Object.entries(loaded.channels)) {
-            result[name][code] = await readVisibleOrders(adminClient, token);
-        }
-    }
-    await adminClient.asSuperAdmin();
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    return result;
+async function snapshotVisibleOrders(
+    loaded: LoadedFixture,
+    fixture: FixtureDefinition,
+): Promise<OrderVisibility> {
+    await loaded.server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
+    const seen = await probeVisibleOrders(loaded.adminClient, {
+        ...fixturePlan(fixture, loaded),
+        apiKeys: {},
+    });
+    loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    return Object.fromEntries(
+        Object.entries(seen).map(([actor, view]) => [actor.replace(/^admin:/, ''), view]),
+    );
 }
-
-async function readVisibleOrders(
-    adminClient: SimpleGraphQLClient,
-    token: string,
-): Promise<string[] | typeof FORBIDDEN> {
-    adminClient.setChannelToken(token);
-    try {
-        const { orders } = await adminClient.query(getVisibleOrdersDocument);
-        return orders.items.map(o => o.code).sort();
-    } catch (e: unknown) {
-        if (e instanceof Error && e.message.includes('You are not currently authorized')) {
-            return FORBIDDEN;
-        }
-        throw e;
-    } finally {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    }
-}
-
-const getVisibleOrdersDocument = graphql(`
-    query GetVisibleOrdersForMigration {
-        orders(options: { take: 100 }) {
-            items {
-                code
-            }
-        }
-    }
-`);
-
 
 /** The owner of every Role, by code: the code of the owning Store, or {@link GLOBAL}. */
 async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<string, string>> {
@@ -690,7 +654,6 @@ async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<stri
         rows.map(row => [row.code, row.ownerSellerId != null ? 'seller' : (row.storeCode ?? GLOBAL)]),
     );
 }
-
 
 const createApiKeyDocument = graphql(`
     mutation CreateApiKeyForMigration($input: CreateApiKeyInput!) {
