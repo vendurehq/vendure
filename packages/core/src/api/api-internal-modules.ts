@@ -50,6 +50,7 @@ import { ShippingMethodResolver } from './resolvers/admin/shipping-method.resolv
 import { SlugResolver } from './resolvers/admin/slug.resolver';
 import { StockLocationResolver } from './resolvers/admin/stock-location.resolver';
 import { StockReservationResolver } from './resolvers/admin/stock-reservation.resolver';
+import { StoreListingResolver } from './resolvers/admin/store-listing.resolver';
 import { StoreReadinessResolver } from './resolvers/admin/store-readiness.resolver';
 import { StoreResolver } from './resolvers/admin/store.resolver';
 import { TagResolver } from './resolvers/admin/tag.resolver';
@@ -178,6 +179,7 @@ const adminResolvers = [
     StoreResolver,
     SalesChannelResolver,
     ListingResolver,
+    StoreListingResolver,
     SellerResolver,
     CustomerPoolResolver,
     ZoneResolver,
