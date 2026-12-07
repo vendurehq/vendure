@@ -9,6 +9,7 @@
         "core.api-key-role-channel-not-assigned",
         "core.available-currency-codes-must-include-default",
         "core.buyer-price-quantity-must-be-positive",
+        "core.buyer-visibility-nested-sku-filter",
         "core.cancel-active-order-error",
         "core.cancel-payment-error",
         "core.cancellation-would-increase-total-error",
