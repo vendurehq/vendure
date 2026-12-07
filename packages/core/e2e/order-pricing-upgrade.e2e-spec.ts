@@ -3,262 +3,44 @@ import {
     backfillOrderPricingSnapshot,
     findTimestampColumnsToMigrate,
     finishOrderPricingSnapshotColumns,
-    mergeConfig,
     Order,
     revertOrderPricingSnapshotColumns,
-    revertTimestamptzMigration,
-    TransactionalConnection,
-    V4_ORDER_PRICING_SNAPSHOT_COLUMNS,
 } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
 import { assertNoV3OrdersToSynchronize } from '@vendure/core/dist/migration-utils/v4_0_order_pricing_upgrade';
-import { createTestEnvironment } from '@vendure/testing';
 import fs from 'fs-extra';
 import path from 'path';
-import { DataSource, EntityMetadata, MigrationInterface, QueryRunner } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { MigrationInterface } from 'typeorm';
+import { describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '../../../e2e-common/test-config';
 
-import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { cancelOrderDocument } from './graphql/shared-definitions';
-import { addItemToOrderDocument } from './graphql/shop-definitions';
-import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
+import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
+import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
 
 const isSqlite = !process.env.DB || ['sqljs', 'sqlite'].includes(process.env.DB);
 const isPostgres = process.env.DB === 'postgres';
-
-/** The columns that v3.9 added, which a 3.8 database doesn't have. */
-const V39_COLUMNS = [
-    { entity: 'CancellationLine', name: 'price' },
-    { entity: 'CancellationLine', name: 'priceWithTax' },
-    { entity: 'OrderLine', name: 'quotedLinePrice' },
-    { entity: 'OrderLine', name: 'quotedQuantity' },
-];
 
 // OSS-1835: the v4 upgrade of a v3 database's order pricing. A v4 database is made to look like
 // 3.8 or 3.9 (the snapshot columns dropped, no CancellationLine rows, a ShippingMethod on every
 // shipping line), and the generated migration converts it.
 describe('Order pricing upgrade from v3', () => {
-    const { server, shopClient, adminClient } = createTestEnvironment(
-        mergeConfig(testConfig(), {
-            paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
-        }),
-    );
-    let ds: DataSource;
-    const migrationsDir = path.join(
-        __dirname,
-        '__data__',
-        `order-pricing-upgrade-${process.env.DB ?? 'sqljs'}`,
-    );
+    const {
+        ds,
+        migrationsDir,
+        initializer,
+        metadataOf,
+        placeOrders,
+        toV3Shape,
+        runMigrations,
+        generate,
+        pricesOf,
+        withQueryRunner,
+        adminClient,
+    } = setUpOrderPricingUpgradeTests('order-pricing-upgrade', testConfig());
 
-    beforeAll(async () => {
-        await server.init({
-            initialData: {
-                ...initialData,
-                paymentMethods: [
-                    {
-                        name: testSuccessfulPaymentMethod.code,
-                        handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
-                    },
-                ],
-            },
-            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
-            customerCount: 1,
-        });
-        ds = server.app.get(TransactionalConnection).rawConnection;
-        await adminClient.asSuperAdmin();
-        await fs.remove(migrationsDir);
-    }, TEST_SETUP_TIMEOUT_MS);
-
-    afterAll(async () => {
-        await fs.remove(migrationsDir);
-        await server.destroy();
-    });
-
-    /**
-     * As a migration runs: on SQLite with the foreign keys off, since changing a column rebuilds
-     * its table, and dropping the old `order` table would delete its lines.
-     */
-    async function withQueryRunner<T>(fn: (qr: QueryRunner) => Promise<T>): Promise<T> {
-        const qr = ds.createQueryRunner();
-        await qr.beforeMigration();
-        try {
-            return await fn(qr);
-        } finally {
-            await qr.afterMigration();
-            await qr.release();
-        }
-    }
-
-    const metadataOf = (entity: string): EntityMetadata => ds.getMetadata(entity);
-
-    /**
-     * The app's InitializerService, which runs the startup checks. It isn't exported from
-     * @vendure/core, and its class from a dist path is another copy, so it is found by name.
-     */
-    function initializer(): { onModuleInit(): Promise<void> } {
-        for (const module of (server.app as any).container.getModules().values()) {
-            for (const [token, wrapper] of module.providers) {
-                if (typeof token === 'function' && token.name === 'InitializerService') {
-                    return wrapper.instance;
-                }
-            }
-        }
-        throw new Error('InitializerService not found');
-    }
-
-    async function placeOrder(quantity: number) {
-        await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity });
-        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 1 });
-        await proceedToArrangingPayment(shopClient);
-        const order: any = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
-        expect(order.state).toBe('PaymentSettled');
-        return order.id.replace('T_', '') as string;
-    }
-
-    /** A plain order, and one with 1 of its 3 units cancelled. */
-    async function placeOrders(): Promise<string[]> {
-        const plain = await placeOrder(2);
-        const cancelled = await placeOrder(3);
-        const line = await ds.getRepository('OrderLine').findOneOrFail({
-            where: { order: { id: cancelled } },
-            order: { id: 'ASC' },
-        });
-        const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
-            input: {
-                orderId: `T_${cancelled}`,
-                lines: [{ orderLineId: `T_${String(line.id)}`, quantity: 1 }],
-            },
-        });
-        expect((cancelOrder as any).errorCode).toBeUndefined();
-        return [plain, cancelled];
-    }
-
-    /**
-     * Makes the database look like v3.8, or with `v39` like v3.9 (with the 3.9 columns, empty).
-     * With `timestamp` (Postgres only), its date columns are `timestamp` again, as before v4.
-     */
-    async function toV3Shape({ v39 = false, timestamp = false } = {}) {
-        if (timestamp) {
-            await withQueryRunner(async qr => {
-                await qr.startTransaction();
-                await revertTimestamptzMigration(qr, { log: false });
-                await qr.commitTransaction();
-            });
-        }
-        await withQueryRunner(async qr => {
-            // As before v3.9: no CancellationLine rows. On 3.9 their prices would be null.
-            await qr.query(
-                `DELETE FROM ${ds.driver.escape(metadataOf('OrderLineReference').tableName)}
-                 WHERE ${ds.driver.escape('discriminator')} = 'CancellationLine'`,
-            );
-            const drop = [...V4_ORDER_PRICING_SNAPSHOT_COLUMNS, ...(v39 ? [] : V39_COLUMNS)];
-            const byTable = new Map<string, string[]>();
-            for (const c of drop) {
-                const metadata = metadataOf(c.entity);
-                const column = metadata.findColumnWithPropertyName(c.name)!;
-                byTable.set(metadata.tablePath, [
-                    ...(byTable.get(metadata.tablePath) ?? []),
-                    column.databaseName,
-                ]);
-            }
-            for (const [tablePath, columns] of byTable) {
-                const table = (await qr.getTable(tablePath))!;
-                // The index on `pricingKey` goes with its column.
-                for (const index of table.indices.filter(i => i.columnNames.some(c => columns.includes(c)))) {
-                    await qr.dropIndex(table, index);
-                }
-                await qr.dropColumns(table, columns);
-            }
-            // On v3 every shipping line has a ShippingMethod.
-            const shipping = (await qr.getTable(metadataOf('ShippingLine').tablePath))!;
-            const method = shipping.findColumnByName('shippingMethodId')!;
-            const notNull = method.clone();
-            notNull.isNullable = false;
-            await qr.changeColumn(shipping, method, notNull);
-        });
-    }
-
-    /** Runs the migration files that TypeORM hasn't run yet, as `vendure migrate` would. */
-    async function runMigrations(files: string[]) {
-        const migrations: MigrationInterface[] = [];
-        for (const file of files) {
-            const module = await import(file);
-            const MigrationClass = Object.values(module)[0] as new () => MigrationInterface;
-            migrations.push(new MigrationClass());
-        }
-        // The DataSource has no migrations of its own in the tests.
-        const configured = ds.migrations;
-        configured.splice(0, configured.length, ...migrations);
-        try {
-            return await ds.runMigrations({ transaction: 'each' });
-        } finally {
-            configured.splice(0, configured.length);
-        }
-    }
-
-    async function generate(name: string): Promise<string[]> {
-        const dir = path.join(migrationsDir, name);
-        const schemaFile = await writeMigrationFiles(ds, { name, outputDir: dir });
-        expect(schemaFile).toBeDefined();
-        return (await fs.readdir(dir)).sort().map(file => path.join(dir, file));
-    }
-
-    /** The stored prices of the orders, without IDs or times, in the orders' order. */
-    async function pricesOf(orderIds: string[]) {
-        const orders = await ds.getRepository(Order).find({
-            where: orderIds.map(id => ({ id })),
-            relations: { lines: true, shippingLines: true, surcharges: true },
-            order: { id: 'ASC' },
-        });
-        const cancellations = await ds.getRepository('CancellationLine').find({
-            where: orders.flatMap(o => o.lines.map(l => ({ orderLineId: l.id }))),
-            order: { createdAt: 'ASC', id: 'ASC' },
-        });
-        const byId = <T extends { id: any }>(rows: T[]) =>
-            [...rows].sort((a, b) => Number(a.id) - Number(b.id));
-        return orders.map(o => ({
-            totals: [
-                o.subTotal,
-                o.subTotalWithTax,
-                o.shipping,
-                o.shippingWithTax,
-                o.surchargeTotal,
-                o.total,
-                o.totalWithTax,
-            ],
-            taxSummary: o.taxSummary,
-            pricingStatus: o.pricingStatus,
-            lines: byId(o.lines).map(l => ({
-                quantity: l.quantity,
-                prices: [
-                    l.linePrice,
-                    l.linePriceWithTax,
-                    l.proratedLinePrice,
-                    l.proratedLinePriceWithTax,
-                    l.unitPrice,
-                ],
-                adjustments: l.adjustments,
-                charges: l.charges,
-                taxLines: l.taxLines,
-                cancellations: cancellations
-                    .filter((c: any) => String(c.orderLineId) === String(l.id))
-                    .map((c: any) => [c.quantity, c.linePrice, c.linePriceWithTax, c.price, c.priceWithTax]),
-            })),
-            shippingLines: byId(o.shippingLines).map(s => [
-                s.price,
-                s.priceWithTax,
-                s.discountedPriceWithTax,
-            ]),
-            surcharges: o.surcharges.map(s => [s.sku, s.price, s.priceWithTax]),
-        }));
-    }
-
-    let direct: Awaited<ReturnType<typeof pricesOf>>;
+    let direct: OrderPrices;
     let schemaFileOfDirect: string;
 
     // OSS-1835: a 3.8 database goes straight to v4 with the generated migration.
@@ -292,7 +74,7 @@ describe('Order pricing upgrade from v3', () => {
         }
         // The schema now matches the entities: there is nothing left to generate.
         expect(
-            await writeMigrationFiles(ds, { name: 'nothing', outputDir: path.join(migrationsDir, 'none') }),
+            await writeMigrationFiles(ds(), { name: 'nothing', outputDir: path.join(migrationsDir, 'none') }),
         ).toBeUndefined();
         schemaFileOfDirect = files[0];
     });
@@ -324,13 +106,94 @@ describe('Order pricing upgrade from v3', () => {
         expect(await pricesOf(orderIds)).toEqual(direct);
     });
 
+    // OSS-1839: v4 stores no quote. The backfill reads the quotes of 3.9, the constraints migration
+    // drops their columns, and a quoted line is then priced from its stored line price, for the
+    // quantity it was stored at only.
+    it('prices a 3.9 quoted line from its stored line price once the quote columns are gone', async () => {
+        const [orderId] = await placeOrders();
+        await toV3Shape({ v39: true });
+        const line = metadataOf('OrderLine');
+        const esc = (name: string) => ds().driver.escape(name);
+        const col = (name: string) => esc(ds().namingStrategy.columnName(name, undefined, []));
+        const table = line.tablePath
+            .split('.')
+            .map(part => esc(part))
+            .join('.');
+        const orderColumn = esc(line.findRelationWithPropertyPath('order')!.joinColumns[0].databaseName);
+        const [row] = await ds().query(
+            `SELECT ${col('id')} AS ${esc('id')}, ${col('listPrice')} AS ${esc('listPrice')},
+                    ${col('quantity')} AS ${esc('quantity')}, ${col('listPriceIncludesTax')} AS ${esc('gross')}
+             FROM ${table} WHERE ${orderColumn} = ${orderId} ORDER BY ${col('id')} ASC`,
+        );
+        // A quote a cent under the list price times the quantity, whose rounded unit price, which
+        // 3.9 stores as the list price, is the list price.
+        const quantity = Number(row.quantity);
+        const unitPrice = Number(row.listPrice);
+        const quote = unitPrice * quantity - 1;
+        expect([quantity, Math.round(quote / quantity)]).toEqual([2, unitPrice]);
+        await ds().query(
+            `UPDATE ${table} SET ${col('quotedLinePrice')} = ${quote}, ${col('quotedQuantity')} = ${quantity}
+             WHERE ${col('id')} = ${String(row.id)}`,
+        );
+        const quoteColumn = ds().namingStrategy.columnName('quotedLinePrice', undefined, []);
+        const hasQuoteColumn = () => withQueryRunner(qr => qr.hasColumn(line.tablePath, quoteColumn));
+
+        const files = await generate('v4-upgrade-39-quotes');
+        expect(await fs.readFile(files[2], 'utf-8')).toContain(
+            'await revertOrderPricingSnapshotColumns(queryRunner, { restoreQuoteColumns: true });',
+        );
+        await runMigrations(files.slice(0, 2));
+        expect(await hasQuoteColumn()).toBe(true);
+        await runMigrations(files);
+        expect(await hasQuoteColumn()).toBe(false);
+
+        const lineId = `T_${String(row.id)}`;
+        const priceKey = row.gross ? 'linePriceWithTax' : 'linePrice';
+        const stored = await ds().getRepository('OrderLine').findOneByOrFail({ id: row.id });
+        expect(stored[priceKey]).toBe(quote);
+
+        const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
+            id: `T_${orderId}`,
+            state: 'Modifying',
+        });
+        expect((transitionOrderToState as any).state).toBe('Modifying');
+        const modify = async (adjustOrderLines: Array<{ orderLineId: string; quantity: number }>) => {
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: { dryRun: true, orderId: `T_${orderId}`, adjustOrderLines },
+            });
+            return (modifyOrder as any).lines.find((l: any) => l.id === lineId);
+        };
+        // Another line changes: the quoted line keeps its quote.
+        const other = (
+            await ds()
+                .getRepository('OrderLine')
+                .find({ where: { order: { id: orderId } } })
+        ).find(l => String(l.id) !== String(row.id))!;
+        expect((await modify([{ orderLineId: `T_${String(other.id)}`, quantity: 2 }]))[priceKey]).toBe(quote);
+        // Its quantity changes: the unit price times the new quantity, not the old total or the
+        // old total scaled.
+        const changed = await modify([{ orderLineId: lineId, quantity: quantity + 1 }]);
+        expect(changed.quantity).toBe(quantity + 1);
+        expect(changed[priceKey]).toBe(unitPrice * (quantity + 1));
+
+        // Reverting the constraints adds the quote columns back, empty.
+        await withQueryRunner(async qr => {
+            await revertOrderPricingSnapshotColumns(qr, { restoreQuoteColumns: true });
+            expect(await qr.hasColumn(line.tablePath, quoteColumn)).toBe(true);
+            await finishOrderPricingSnapshotColumns(qr);
+        });
+        expect(await hasQuoteColumn()).toBe(false);
+    });
+
     /** The dates of the orders and their payments, which the upgrade must not change. */
     async function datesOf(orderIds: string[]) {
-        const orders = await ds.getRepository(Order).find({
-            where: orderIds.map(id => ({ id })),
-            relations: { payments: true },
-            order: { id: 'ASC' },
-        });
+        const orders = await ds()
+            .getRepository(Order)
+            .find({
+                where: orderIds.map(id => ({ id })),
+                relations: { payments: true },
+                order: { id: 'ASC' },
+            });
         return orders.map(o => [
             o.orderPlacedAt?.toISOString(),
             o.createdAt.toISOString(),
@@ -340,8 +203,8 @@ describe('Order pricing upgrade from v3', () => {
 
     /** The `timestamptz` columns of the entity tables, as `table.column`. */
     async function timestamptzColumns(): Promise<string[]> {
-        const tables = new Set(ds.entityMetadatas.map(m => m.tableName));
-        const rows: Array<{ table_name: string; column_name: string }> = await ds.query(
+        const tables = new Set(ds().entityMetadatas.map(m => m.tableName));
+        const rows: Array<{ table_name: string; column_name: string }> = await ds().query(
             `SELECT table_name, column_name FROM information_schema.columns
              WHERE table_schema = current_schema() AND data_type = 'timestamp with time zone'`,
         );
@@ -402,7 +265,7 @@ describe('Order pricing upgrade from v3', () => {
             const dir = path.join(migrationsDir, 'v4-upgrade-declared-timestamp');
             try {
                 await expect(
-                    writeMigrationFiles(ds, { name: 'v4-upgrade-declared-timestamp', outputDir: dir }),
+                    writeMigrationFiles(ds(), { name: 'v4-upgrade-declared-timestamp', outputDir: dir }),
                 ).rejects.toThrow(
                     /date columns \(e\.g\. "order"\."orderPlacedAt"\) are timestamptz in the database[\s\S]*revertTimestamptzMigration\(\)/,
                 );
@@ -427,7 +290,7 @@ describe('Order pricing upgrade from v3', () => {
         // A new sql.js connection opens a new in-memory database, not this one.
         if (!isSqlite) {
             // A new connection to the same database, as a start with synchronize: true makes.
-            await expect(initializeDataSource({ ...ds.options, synchronize: true } as any)).rejects.toThrow(
+            await expect(initializeDataSource({ ...ds().options, synchronize: true } as any)).rejects.toThrow(
                 message,
             );
         }
@@ -441,7 +304,7 @@ describe('Order pricing upgrade from v3', () => {
         await withQueryRunner(async qr => {
             await revertOrderPricingSnapshotColumns(qr);
             await qr.query(
-                `UPDATE ${ds.driver.escape(metadataOf('Order').tableName)} SET total = NULL WHERE id = ${orderId}`,
+                `UPDATE ${ds().driver.escape(metadataOf('Order').tableName)} SET total = NULL WHERE id = ${orderId}`,
             );
         });
 

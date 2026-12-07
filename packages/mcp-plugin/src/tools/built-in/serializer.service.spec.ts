@@ -673,24 +673,6 @@ describe('McpToolSerializerService', () => {
         expect(serialized.order.totalWithTaxDecimal).toBe('251.99');
         expect(serialized.order.discounts).toEqual([]);
     });
-
-    it("adds decimal twins to the coupon-removed error's two totals", () => {
-        const removed = {
-            __typename: 'CouponRemovedDuringCheckoutError',
-            errorCode: 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
-            message: 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
-            currencyCode: 'USD',
-            newTotalWithTax: 25199,
-            previousTotalWithTax: 22679,
-            removedCouponCodes: ['SAVE10'],
-        };
-
-        expect(service.orderOrError(removed)).toEqual({
-            ...removed,
-            newTotalWithTaxDecimal: '251.99',
-            previousTotalWithTaxDecimal: '226.79',
-        });
-    });
 });
 
 describe('money scaling', () => {

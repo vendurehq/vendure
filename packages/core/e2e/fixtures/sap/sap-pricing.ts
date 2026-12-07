@@ -271,6 +271,8 @@ function freightTax(
     return rates.map(t => ({ ...t, amount: Math.round((net * t.taxRate) / 100) }));
 }
 
+export const SERVICE_FEE_KEY = 'service-fee';
+
 /**
  * Around the pipeline: SAP's DIFF as one order-level `rounding` surcharge without tax lines
  * (SAP-3, SAP-4), an FI header difference as a `rounding` surcharge with its own tax line (SAP-5),
@@ -284,6 +286,13 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
     static dropRefusedFreeGoods = false;
     /** The custom fields of the free goods lines. */
     static freeGoodsCustomFields: Record<string, any> | undefined;
+    /** When true, afterPricing adds a service fee line that the customer may not remove. */
+    static serviceFee = false;
+    /** What the customer may do with the free goods lines. Unset means Vendure's defaults. */
+    static freeGoodsPermissions: Pick<
+        OrderPricingLineToAdd,
+        'customerCanRemove' | 'customerCanChangeQuantity'
+    > = {};
     private static afterPricingCalls = 0;
     private connection: TransactionalConnection;
 
@@ -303,22 +312,38 @@ export class SapDocumentLayer extends StrategyLayer.passThrough<OrderPricingStra
         input: OrderPricingAfterPricingInput,
     ): Promise<OrderPricingLineChanges | undefined> {
         const freeGoods = result.meta?.sap?.freeGoods as SapPricingResult['freeGoods'] | undefined;
+        const fee: OrderPricingLineToAdd[] = SapDocumentLayer.serviceFee
+            ? [
+                  {
+                      pricingKey: SERVICE_FEE_KEY,
+                      productVariantId: (
+                          await this.connection
+                              .getRepository(ctx, ProductVariant)
+                              .findOneOrFail({ where: { sku: 'SCREW' } })
+                      ).id,
+                      quantity: 1,
+                      customerCanRemove: false,
+                  },
+              ]
+            : [];
         if (!freeGoods) {
-            return undefined;
+            return fee.length ? { addLines: fee } : undefined;
         }
-        const addLines: OrderPricingLineToAdd[] = [];
+        const addLines: OrderPricingLineToAdd[] = [...fee];
         for (const g of freeGoods) {
             const variant = await this.connection
                 .getRepository(ctx, ProductVariant)
                 .findOneOrFail({ where: { sku: g.material } });
             const extra = SapDocumentLayer.unstableFreeGoods ? SapDocumentLayer.afterPricingCalls++ : 0;
+            const key = freeGoodsKey(g.mainItemId);
             addLines.push({
                 productVariantId: variant.id,
                 quantity: g.quantity + extra,
-                pricingKey: freeGoodsKey(g.mainItemId),
+                pricingKey: key,
                 ...(SapDocumentLayer.freeGoodsCustomFields
                     ? { customFields: SapDocumentLayer.freeGoodsCustomFields }
                     : {}),
+                ...SapDocumentLayer.freeGoodsPermissions,
             });
         }
         const wanted = new Set(addLines.map(add => add.pricingKey));

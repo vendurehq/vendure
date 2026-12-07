@@ -111,14 +111,14 @@ type Mutation {
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
     "Remove an OrderLine from the Order"
     removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
-    "Remove all OrderLine from the Order"
+    "Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`)"
     removeAllOrderLines: RemoveOrderItemsResult!
     "Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
     "Applies the given coupon code to the active Order"
     applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the active Order"
-    removeCouponCode(couponCode: String!): Order
+    removeCouponCode(couponCode: String!): RemoveCouponCodeResult!
     "Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates`"
     transitionOrderToState(state: String!): TransitionOrderToStateResult
     "Sets the shipping address for the active Order"
@@ -311,7 +311,6 @@ union AddPaymentToOrderResult =
     | PaymentDeclinedError
     | OrderStateTransitionError
     | NoActiveOrderError
-    | CouponRemovedDuringCheckoutError
 union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError
 union SetCustomerForOrderResult =
     | Order
@@ -319,6 +318,7 @@ union SetCustomerForOrderResult =
     | EmailAddressConflictError
     | NoActiveOrderError
     | GuestCheckoutError
+    | OrderModificationError
 union RegisterCustomerAccountResult =
     | Success
     | MissingPasswordError
@@ -370,7 +370,8 @@ type ActiveImpersonation {
     "The time at which the session ends"
     expiresAt: DateTime!
 }
-union ActiveOrderResult = Order | NoActiveOrderError
+union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError
+union RemoveCouponCodeResult = Order | OrderModificationError
 
 """
 Returned when multiple items are added to an Order.

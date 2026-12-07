@@ -44,6 +44,7 @@ export {
     V4_ORDER_PRICING_SNAPSHOT_INDICES,
 } from './v4_0_order_pricing_snapshot_columns';
 export {
+    RevertOrderPricingSnapshotColumnsOptions,
     finishOrderPricingSnapshotColumns,
     revertOrderPricingSnapshotColumns,
 } from './v4_0_order_pricing_upgrade';
@@ -115,3 +116,4 @@ export {
     revertTimestamptzMigration,
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
+export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';

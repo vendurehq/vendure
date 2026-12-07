@@ -12,6 +12,7 @@ import {
     cancellationValues,
     cancelOrderUnits,
     readStoredPriceResult,
+    spreadRemainderDifference,
 } from './order-cancellation';
 import { assembleOrderPriceSnapshot, validateOrderPriceSnapshot } from './order-price-snapshot';
 
@@ -389,5 +390,17 @@ describe('cancelOrderUnits', () => {
             [{ orderLineId: 1, quantity: 2 }],
         );
         expect(values[0].taxLines[0]).toMatchObject({ amount: 40, taxBase: 200 });
+    });
+});
+
+describe('spreadRemainderDifference', () => {
+    it('gives a cent to the largest remainder, or to the largest share when no tax line has a remainder', () => {
+        expect(spreadRemainderDifference([3, 7, 0], [0, 0, 50], 1)).toEqual([3, 8, 0]);
+        expect(spreadRemainderDifference([0, 0, 0], [10, 50, 20], 1)).toEqual([0, 1, 0]);
+    });
+
+    it('takes a cent off a remainder that can lose it, so no tax line falls below its shares', () => {
+        expect(spreadRemainderDifference([0, 1, 0], [50, 0, 20], -1)).toEqual([0, 0, 0]);
+        expect(spreadRemainderDifference([1, 1, 0], [0, 0, 20], -2)).toEqual([0, 0, 0]);
     });
 });

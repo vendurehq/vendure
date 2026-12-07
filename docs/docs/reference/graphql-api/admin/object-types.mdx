@@ -315,9 +315,10 @@ type AppliedPriceList {
     CouponCodeExpiredError: '/reference/graphql-api/admin/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/admin/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
+    OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
   }}
 >
-{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError`}
+{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="asset"></a>
@@ -773,7 +774,7 @@ type ChannelDefaultLanguageError {
   }}
 >
 {`"""
-A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+A positive amount on an OrderLine that is not part of its price, such as a
 deposit or an eco fee. It counts towards the prorated price of the line.
 """
 type Charge {
@@ -3207,7 +3208,7 @@ type Offer {
   total: Money!
   """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: Money!
-  """The charges on the OrderLines and ShippingLines, such as deposits or eco fees"""
+  """The charges on the OrderLines, such as deposits or eco fees"""
   charges: [Charge!]!
   """
   \`ESTIMATE\` while the prices may still change, for example while an external price service is
@@ -3316,6 +3317,8 @@ type OrderLimitError {
     Order: '/reference/graphql-api/admin/object-types#order',
     FulfillmentLine: '/reference/graphql-api/admin/object-types#fulfillmentline',
     NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -3395,7 +3398,44 @@ type OrderLimitError {
   notPurchasableReason: NotPurchasableReason
   """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
   sellerId: ID
+  """
+  Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+  the customer added.
+  """
+  pricingKey: String
+  """Whether the customer may remove the line. Always true for a line that the customer added."""
+  customerCanRemove: Boolean!
+  """
+  Whether the customer may change the quantity of the line. Always true for a line that the
+  customer added.
+  """
+  customerCanChangeQuantity: Boolean!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="orderlinechangenotallowederror"></a>
+
+## OrderLineChangeNotAllowedError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLineChangeNotAllowedError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+doesn't allow it. See \`OrderLine.customerCanRemove\` and \`OrderLine.customerCanChangeQuantity\`.
+\`removeAllOrderLines\` doesn't return it: it keeps the lines that the customer may not remove.
+"""
+type OrderLineChangeNotAllowedError {
+  errorCode: ErrorCode!
+  message: String!
+  orderLineId: ID!
 }`}
 </GraphQLDoc>
 
@@ -5205,9 +5245,10 @@ type RefundStateTransitionError {
     Order: '/reference/graphql-api/admin/object-types#order',
     OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError`}
+{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="removeproductoptiongroupfromchannelresult"></a>
@@ -5956,7 +5997,6 @@ type ShippingCountryNotInMarketError {
     ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
     Money: '/reference/graphql-api/admin/object-types#money',
     Discount: '/reference/graphql-api/admin/object-types#discount',
-    Charge: '/reference/graphql-api/admin/object-types#charge',
     String: '/reference/graphql-api/admin/object-types#string',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -5974,7 +6014,6 @@ type ShippingCountryNotInMarketError {
   discountedPrice: Money!
   discountedPriceWithTax: Money!
   discounts: [Discount!]!
-  charges: [Charge!]!
   """The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."""
   shippingOptionCode: String
   """The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"""
@@ -6968,10 +7007,11 @@ type UnpurchasableOrderLine {
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
     VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
 {`"""Union type of all possible errors that can occur when adding or removing items from an Order."""
-union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
+union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="updateorderitemsresult"></a>
@@ -6989,9 +7029,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
     VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError`}
+{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="updatepromotionresult"></a>

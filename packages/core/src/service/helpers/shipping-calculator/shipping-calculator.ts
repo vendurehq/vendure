@@ -62,11 +62,13 @@ export type SelectedShippingLine = { id: ID; hasOrderLines: boolean };
 
 /**
  * Whether each selection is still held by its own ShippingLine once the Order has been priced.
- * OrderCalculator falls back to another option or ShippingMethod when the selected option is not
- * offered, or when the ShippingCalculator returns nothing, which makes the selection a refused one.
+ * DefaultOrderPricingStrategy falls back to another option or ShippingMethod when the selected
+ * option is not offered, or when the ShippingCalculator returns nothing, which makes the selection
+ * a refused one.
  *
- * A ShippingLine to which no OrderLine was assigned is removed by OrderCalculator.applyShipping() and
- * is not a refusal: an empty Order can still have its ShippingMethod set.
+ * A ShippingLine to which no OrderLine was assigned is removed by the shipping step of
+ * DefaultOrderPricingStrategy, and is not a refusal: an empty Order can still have its
+ * ShippingMethod set.
  */
 export function shippingSelectionsKept(
     selections: ShippingMethodSelectionInput[],

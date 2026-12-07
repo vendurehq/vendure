@@ -6,14 +6,7 @@ import { Adjustment, AdjustmentType, Discount, TaxLine } from '@vendure/common/l
 import { summate } from '@vendure/common/lib/shared-utils';
 
 import { roundMoney } from '../common/round-money';
-import {
-    applyTaxShare,
-    convertTaxBasis,
-    getTaxShare,
-    grossPriceOf,
-    netPriceOf,
-    StoredTaxLine,
-} from '../common/tax-utils';
+import { grossPriceOf, netPriceOf, StoredTaxLine, sumTaxAmounts } from '../common/tax-utils';
 
 export class V3OrderLine {
     listPrice: number;
@@ -520,4 +513,48 @@ export function v3CalculateOrderTotals(order: {
     }
 
     return { subTotal, subTotalWithTax, shipping, shippingWithTax };
+}
+
+// The 3.9 tax share helpers of `common/tax-utils.ts`: a stored absolute tax `amount` applies to
+// the taxable total recorded with it (`taxBase`), and the tax of any part of the item is the
+// amount's share of that total.
+
+/**
+ * Whether every TaxLine carries an absolute tax `amount` together with the taxable total
+ * (`taxBase`) that it applies to. Only then did 3.9 take the tax from the amounts; an amount
+ * without a `taxBase` was ignored.
+ */
+export function hasTaxAmounts(taxLines: readonly StoredTaxLine[] | undefined): boolean {
+    return !!taxLines?.length && taxLines.every(taxLine => taxLine.amount != null && taxLine.taxBase != null);
+}
+
+function getTaxShare(taxLines: readonly StoredTaxLine[] | undefined): number | undefined {
+    if (!taxLines || !hasTaxAmounts(taxLines)) {
+        return undefined;
+    }
+    const taxBase = taxLines[0].taxBase;
+    if (!taxBase) {
+        // An amount on a zero total says nothing about the tax of the item's other prices, so
+        // those are derived from the rate.
+        return undefined;
+    }
+    return sumTaxAmounts(taxLines) / taxBase;
+}
+
+function applyTaxShare(total: number, taxShare: number, withTax: boolean): number {
+    const tax = roundMoney(total * taxShare);
+    return withTax ? total + tax : total - tax;
+}
+
+function convertTaxBasis(
+    value: number,
+    withTax: boolean,
+    taxLines: readonly StoredTaxLine[] | undefined,
+    taxRate: number,
+): number {
+    const taxShare = getTaxShare(taxLines);
+    if (taxShare != null) {
+        return applyTaxShare(roundMoney(value), taxShare, withTax);
+    }
+    return withTax ? grossPriceOf(value, taxRate) : netPriceOf(value, taxRate);
 }

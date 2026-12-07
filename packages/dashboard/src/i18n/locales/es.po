@@ -1054,6 +1054,10 @@ msgstr ""
 msgid "Name"
 msgstr "Nombre"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices of this order may still change."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -1829,6 +1833,10 @@ msgstr ""
 msgid "This option combination is already used by \"{0}\""
 msgstr "Esta combinación de opciones ya está en uso por \"{0}\""
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "The prices are an estimate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Delete draft order"
 msgstr "Eliminar pedido borrador"
@@ -2277,6 +2285,10 @@ msgstr "Categorías de impuestos"
 msgid "Private collections are not visible in the shop"
 msgstr "Las colecciones privadas no son visibles en la tienda"
 
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "Pricing problems"
+msgstr ""
+
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Create customer"
 msgstr ""
@@ -2695,6 +2707,11 @@ msgstr "Categoría"
 #: src/i18n/common-strings.ts
 msgid "fieldName.channels"
 msgstr "Canales"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.charges"
+msgstr "Cargos"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3749,6 +3766,10 @@ msgstr "De {0} a {1}"
 msgid "Failed to create customer"
 msgstr "Error al crear cliente"
 
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "Surcharges total"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Focal point updated"
 msgstr "Punto focal actualizado"
@@ -4244,6 +4265,10 @@ msgstr ""
 msgid "Assign"
 msgstr "Asignar"
 
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Charges"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
 msgstr ""
@@ -4652,6 +4677,10 @@ msgstr "Explorar y seleccionar un recurso"
 msgid "Select a tax category"
 msgstr "Seleccionar una categoría de impuesto"
 
+#: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
+msgid "The order can't be completed while its prices are an estimate"
+msgstr ""
+
 #~ msgid "fulfillmentState.Created"
 #~ msgstr "Creado"
 
@@ -4701,6 +4730,10 @@ msgstr "Buscar variantes..."
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "Opciones de producto creadas exitosamente"
+
+#: src/app/routes/_authenticated/_orders/components/order-charges.tsx
+msgid "Charge: {description} (<0/>)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Loading locations…"
@@ -5904,6 +5937,14 @@ msgstr "Gestionar etiquetas"
 msgid "Inherit from variant (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
+msgid "Total changed from <0/> to <1/>"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
+msgid "{target}: {message}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code removed from order"
 msgstr "Código de cupón eliminado del pedido"
@@ -6097,6 +6138,10 @@ msgstr "Seleccionar"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
 msgstr "Reembolsos ({0})"
+
+#: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+msgid "No shipping method"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"

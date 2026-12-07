@@ -45,7 +45,42 @@ export interface PricedAdjustment {
      * @since 4.0.0
      */
     funder?: Owner;
+    /**
+     * `PRICING` for a part that the {@link OrderPricingStrategy} added to its result. Vendure sets
+     * it. See {@link PricedPartSource}.
+     */
+    source?: PricedPartSource;
+    /**
+     * For an adjustment that the strategy adds: its share of the tax lines of its line, by tax
+     * line, adding up to `amountWithTax - amount`. Required when that isn't 0. See
+     * {@link PricedPartSource}.
+     */
+    lineTaxLines?: SnapshotTaxLine[];
 }
+
+/**
+ * @description
+ * Who owns a charge or a non-promotion adjustment of an OrderLine, or a non-promotion discount of
+ * a ShippingLine. Vendure sets `PRICING` on a part that the {@link OrderPricingStrategy} added to
+ * its result, such as a deposit that a strategy layer adds: one that the line didn't have when
+ * the run started, nor got from a quote of `calculateLinePrices` during the run. Such a part is an
+ * output of the run. The next run's input leaves it out, and the strategy returns it again on every
+ * run, as it does its `PRICING` surcharges. A strategy adds its parts to its result, not to the
+ * lines of its input.
+ *
+ * A part that the strategy adds keeps its tax apart from the rest of its line, so that the next
+ * run can take it off exactly: a charge in its own `taxLines`, or, for an adjustment or a charge
+ * taxed like its line, as its share of the line's tax lines in `lineTaxLines`. A charge or
+ * adjustment may be on a line once.
+ *
+ * A part without a source belongs to the line: a quote's charges and discounts from
+ * `calculateLinePrices`. The input of the next run has it.
+ *
+ * @docsCategory Orders
+ * @docsPage OrderPricingStrategy
+ * @since 4.0.0
+ */
+export type PricedPartSource = 'PRICING';
 
 /**
  * @description
@@ -57,7 +92,19 @@ export interface PricedCharge {
     description: string;
     amount: number;
     amountWithTax: number;
+    /**
+     * The charge's own tax lines. Missing: the charge is taxed like its line, and its tax is in the
+     * line's tax lines. An empty array: the charge has no tax of its own.
+     */
     taxLines?: SnapshotTaxLine[];
+    /** `PRICING` for a charge that the strategy added to its result. See {@link PricedPartSource}. */
+    source?: PricedPartSource;
+    /**
+     * For a charge that the strategy adds and that is taxed like its line: its share of the line's
+     * tax lines, by tax line, adding up to `amountWithTax - amount`. Required when that isn't 0.
+     * See {@link PricedPartSource}.
+     */
+    lineTaxLines?: SnapshotTaxLine[];
 }
 
 /**
@@ -69,6 +116,16 @@ export interface PricedCharge {
  * @docsPage TaxLineCalculationStrategy
  * @since 4.0.0
  */
+/**
+ * Whether a charge is taxed like its line: it has no tax lines of its own, so its tax is in the
+ * line's tax lines. An empty array means the charge has no tax.
+ *
+ * @internal
+ */
+export function isTaxedLikeLine(charge: { taxLines?: readonly unknown[] | null }): boolean {
+    return charge.taxLines == null;
+}
+
 export interface ChargeTaxLines {
     adjustmentSource: string;
     taxLines: SnapshotTaxLine[];

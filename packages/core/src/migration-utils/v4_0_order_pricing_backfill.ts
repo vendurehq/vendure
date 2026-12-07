@@ -27,7 +27,7 @@ import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from './v4_0_order_pricing_snapshot
 
 /**
  * The row of the `v4_upgrade_state` table that holds the high-water mark of the order pricing
- * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x (OSS-1836).
+ * backfill that `@vendure/v4-upgrade-plugin` runs on 3.x.
  */
 const UPGRADE_STATE_TABLE = 'v4_upgrade_state';
 const UPGRADE_STATE_KEY = 'orderPricingBackfill';
@@ -1095,11 +1095,14 @@ async function v38Cutoff(qr: QueryRunner, t: BackfillTables, options: RunOptions
     return { ran: true, since: t.date(t.order, 'pricingUpdatedAt', row?.since) };
 }
 
-/** The `v4_upgrade_state` table, with the configured prefix and schema. */
-function upgradeStateTable(qr: QueryRunner): string {
+/**
+ * A table of `@vendure/v4-upgrade-plugin` (by default `v4_upgrade_state`), with the configured
+ * prefix and schema.
+ */
+export function upgradeTablePath(qr: QueryRunner, name = UPGRADE_STATE_TABLE): string {
     const options = qr.connection.options as { entityPrefix?: string; schema?: string; database?: string };
     return qr.connection.driver.buildTableName(
-        `${options.entityPrefix ?? ''}${UPGRADE_STATE_TABLE}`,
+        `${options.entityPrefix ?? ''}${name}`,
         options.schema,
         typeof options.database === 'string' && qr.connection.options.type !== 'postgres'
             ? options.database
@@ -1108,11 +1111,11 @@ function upgradeStateTable(qr: QueryRunner): string {
 }
 
 /** The `v4_upgrade_state` row of the backfill, if the table and the row exist. */
-async function readUpgradeState(
+export async function readUpgradeState(
     qr: QueryRunner,
     t: BackfillTables,
 ): Promise<{ highWaterMark?: string; redoneSince?: string } | undefined> {
-    const tablePath = upgradeStateTable(qr);
+    const tablePath = upgradeTablePath(qr);
     const table = t.path(tablePath);
     if (!(await qr.hasTable(tablePath))) {
         return undefined;
@@ -1129,7 +1132,7 @@ async function readUpgradeState(
  * and records it in the state row in the same transaction, so a resumed run doesn't mark the
  * orders it has backfilled since.
  */
-async function markChangedOrders(
+export async function markChangedOrders(
     qr: QueryRunner,
     t: BackfillTables,
     state: { highWaterMark?: string; redoneSince?: string },
@@ -1137,7 +1140,7 @@ async function markChangedOrders(
     if (!state.highWaterMark || state.redoneSince === state.highWaterMark) {
         return 0;
     }
-    const table = t.path(upgradeStateTable(qr));
+    const table = t.path(upgradeTablePath(qr));
     const mark = t.value(t.order, 'updatedAt', new Date(state.highWaterMark));
     const own = !qr.isTransactionActive;
     if (own) {
