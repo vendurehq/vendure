@@ -352,7 +352,7 @@ export async function generateMigration(
  */
 export async function previewChannelsMigrationOfDatabase(
     userConfig: Partial<VendureConfig>,
-    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments'> = {},
+    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels'> = {},
 ): Promise<ChannelsMigrationPreview> {
     const config = await preBootstrapConfig(userConfig);
     try {

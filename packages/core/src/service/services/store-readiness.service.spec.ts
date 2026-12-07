@@ -12,6 +12,11 @@ vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOr
     ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
     restrictToChannel: vi.fn(),
 }));
+// No Channel here was made a pure Seller by the v3 data migration
+vi.mock('../helpers/store-mirror/seller-channel-record', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/store-mirror/seller-channel-record')>()),
+    withoutPureSellerChannels: (_manager: unknown, channels: unknown[]) => Promise.resolve(channels),
+}));
 
 const channel = {
     id: 1,
@@ -44,7 +49,8 @@ function build(overrides: Record<string, unknown> = {}) {
         connection: {
             getRepository: () => ({
                 createQueryBuilder: () => queryBuilder,
-                find: () => Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
+                find: () =>
+                    Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
             }),
             rawConnection: { hasMetadata: () => false },
         },

@@ -10,6 +10,26 @@ export {
     rescaleOrderLinePromotionAdjustments,
 } from './v3_8_orderline_promotion_rescale';
 export {
+    NarrowApiKeyRoleAssignmentsResult,
+    NarrowedApiKey,
+    narrowApiKeyRoleAssignments,
+} from './v4_0_api_key_scope';
+export {
+    ChannelsMigrationCounts,
+    ChannelsMigrationOptions,
+    ChannelsMigrationPreparationResult,
+    ChannelsMigrationPreview,
+    ChannelsMigrationResult,
+    ChannelsMigrationStepResults,
+    LegacyChannelTablesRemovalResult,
+    PluginEntityMapping,
+    PluginEntityShape,
+    migrateChannelsFromV3,
+    prepareChannelsMigration,
+    previewChannelsMigration,
+    removeLegacyChannelTables,
+} from './v4_0_channels';
+export {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     CustomerSplit,
@@ -78,11 +98,6 @@ export {
     migratePromotionAndShippingOwners,
 } from './v4_0_promotion_shipping_owners';
 export {
-    NarrowApiKeyRoleAssignmentsResult,
-    NarrowedApiKey,
-    narrowApiKeyRoleAssignments,
-} from './v4_0_api_key_scope';
-export {
     DefaultChannelAssignments,
     RoleAssignmentMigrationOptions,
     migrateRoleAssignmentData,
@@ -94,6 +109,14 @@ export {
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
+export {
+    SellerChannelClassification,
+    SellerChannelConversionResult,
+    SellerChannelDetectionOptions,
+    SellerChannelKind,
+    SellerChannelSignals,
+    detectSellerChannels,
+} from './v4_0_seller_channels';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {
@@ -137,18 +160,3 @@ export {
 } from './v4_0_timestamptz';
 export { TrackInventoryMigrationResult, migrateTrackInventoryToChannels } from './v4_0_track_inventory';
 export { V4UpgradeLayoutResult, applyV4UpgradeLayout, dropV4UpgradeTables } from './v4_0_upgrade_layout';
-export {
-    ChannelsMigrationCounts,
-    ChannelsMigrationOptions,
-    ChannelsMigrationPreparationResult,
-    ChannelsMigrationPreview,
-    ChannelsMigrationResult,
-    ChannelsMigrationStepResults,
-    LegacyChannelTablesRemovalResult,
-    PluginEntityMapping,
-    PluginEntityShape,
-    migrateChannelsFromV3,
-    prepareChannelsMigration,
-    previewChannelsMigration,
-    removeLegacyChannelTables,
-} from './v4_0_channels';

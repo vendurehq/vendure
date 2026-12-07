@@ -254,6 +254,36 @@ On startup, Vendure checks the rows:
 
 While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id. Vendure rejects any other insert of these entities through TypeORM, whether by `save()` or `insert()` with an entity or a plain object, or by a query builder. It can't check inserts in raw SQL, or query-builder inserts with `callListeners(false)`.
 
+## Seller channels
+
+A v3 marketplace gave each Seller a Channel. In v4 a Seller is not a Store: it sells in the Stores of the marketplace through its Listings. `migrateChannelsFromV3()` detects which Channels are Sellers with [`detectSellerChannels`](/reference/typescript-api/migration/detect-seller-channels), and converts them after the other steps. Every Channel has a Seller, so `Channel.sellerId` alone never decides. A Channel other than the default Channel is:
+
+- a **Seller** if it has a Seller of its own, each of its ProductVariants is assigned to it and to the default Channel only, it has seller Orders (the Orders that an Aggregate Order was split into), and no Customers of its own;
+- a **Seller + Store** if it is a Seller and also has storefront Orders of its own. It keeps its Store, with its token, its Customers and its Orders;
+- a **Store** otherwise.
+
+The conversion:
+
+- gives the Seller the Products, Facets, FacetValues, Assets and option groups that its Channel's Store owned, and the stock locations and shipping methods that served only its Channel;
+- turns the shop Listings of the Seller's ProductVariants in the other Stores into `APPROVED` Listings of the Seller;
+- moves the base price lists of a pure Seller's Store to the Seller, and copies those of a "Seller + Store". Where a Store showed another price for a Seller's ProductVariant than the Seller's own Channel, the Seller gets a price list for that Store's Markets, so that the Store keeps showing it;
+- converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
+- for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
+
+`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from. If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
+
+```ts
+await migrateChannelsFromV3(queryRunner, {
+    sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store', wholesale: 'store' },
+});
+```
+
+```bash
+npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+```
+
+Detection still runs, and an override replaces its result only for the Channel it names. The preview shows the detected kind and its signals next to the override. A code which is not a Channel, or a Channel named in two flags, is an error. So is an override of a Channel which an earlier run converted, unless it repeats that kind, and an override to a Seller kind once `removeLegacyChannelTables()` has dropped the v3 tables which the conversion reads. Only a Channel with a Seller of its own can be made a Seller. The migration records each converted Channel in the `v4_seller_channel` table, and a second run doesn't convert it again. The Store mirror leaves out pure Sellers, which have no Store.
+
 ## Customer pools
 
 In v4 every Customer and CustomerGroup belongs to one CustomerPool, and an email address identifies one Customer per pool. Every Store is on a pool, and Stores on the same pool share their customers and logins. A migrated database has one pool, `default`, which `migrateChannelsToStores` puts every Store on. So all Customers stay one customer base, as in v3.
