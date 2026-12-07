@@ -51,6 +51,7 @@ import { SlugResolver } from './resolvers/admin/slug.resolver';
 import { StockLocationResolver } from './resolvers/admin/stock-location.resolver';
 import { StockReservationResolver } from './resolvers/admin/stock-reservation.resolver';
 import { StoreReadinessResolver } from './resolvers/admin/store-readiness.resolver';
+import { StoreResolver } from './resolvers/admin/store.resolver';
 import { TagResolver } from './resolvers/admin/tag.resolver';
 import { TaxCategoryResolver } from './resolvers/admin/tax-category.resolver';
 import { TaxRateResolver } from './resolvers/admin/tax-rate.resolver';
@@ -120,6 +121,7 @@ import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-m
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
 import { StockLocationAdminEntityResolver } from './resolvers/entity/stock-location-entity.resolver';
+import { StoreEntityResolver } from './resolvers/entity/store-entity.resolver';
 import { SurchargeEntityResolver } from './resolvers/entity/surcharge-entity.resolver';
 import {
     TaxRateAdminEntityResolver,
@@ -172,6 +174,7 @@ const adminResolvers = [
     TaxCategoryResolver,
     TaxRateResolver,
     MarketResolver,
+    StoreResolver,
     SalesChannelResolver,
     ListingResolver,
     SellerResolver,
@@ -222,6 +225,7 @@ export const entityResolvers = [
 
 export const adminEntityResolvers = [
     MarketEntityResolver,
+    StoreEntityResolver,
     SalesChannelEntityResolver,
     ListingEntityResolver,
     ChannelAdminEntityResolver,

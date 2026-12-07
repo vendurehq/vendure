@@ -1,0 +1,580 @@
+import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { createMarket, createStore, createTestEnvironment } from '@vendure/testing';
+import path from 'path';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { graphql } from './graphql/graphql-admin';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    getZonesDocument,
+} from './graphql/shared-definitions';
+import { MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
+import { sellerScope, storeScope } from './utils/role-scope';
+
+const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
+const PASSWORD = 'test-password';
+
+const storeFragment = graphql(`
+    fragment StoreFields on Store {
+        id
+        code
+        defaultLanguageCode
+        globalCatalog
+        trackInventory
+        outOfStockThreshold
+        pool {
+            id
+            code
+        }
+        defaultMarket {
+            id
+            code
+            currencyCode
+        }
+        defaultSalesChannel {
+            id
+            token
+        }
+    }
+`);
+
+const storesDocument = graphql(
+    `
+        query Stores($options: StoreListOptions) {
+            stores(options: $options) {
+                items {
+                    ...StoreFields
+                }
+                totalItems
+            }
+        }
+    `,
+    [storeFragment],
+);
+
+const storeDocument = graphql(
+    `
+        query Store($id: ID!) {
+            store(id: $id) {
+                ...StoreFields
+                markets {
+                    items {
+                        code
+                    }
+                    totalItems
+                }
+            }
+        }
+    `,
+    [storeFragment],
+);
+
+const storeSalesChannelsDocument = graphql(`
+    query StoreSalesChannels($id: ID!) {
+        store(id: $id) {
+            id
+            salesChannels {
+                items {
+                    token
+                }
+                totalItems
+            }
+        }
+    }
+`);
+
+const createStoreDocument = graphql(
+    `
+        mutation CreateStore($input: CreateStoreInput!) {
+            createStore(input: $input) {
+                ...StoreFields
+            }
+        }
+    `,
+    [storeFragment],
+);
+
+const updateStoreDocument = graphql(
+    `
+        mutation UpdateStore($input: UpdateStoreInput!) {
+            updateStore(input: $input) {
+                ...StoreFields
+            }
+        }
+    `,
+    [storeFragment],
+);
+
+const deleteStoreDocument = graphql(`
+    mutation DeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+const activeScopeDocument = graphql(`
+    query ActiveScope {
+        activeScope {
+            isGlobal
+            store {
+                id
+                code
+            }
+            market {
+                code
+            }
+            salesChannel {
+                id
+            }
+            seller {
+                id
+                name
+            }
+        }
+    }
+`);
+
+const createSellerDocument = graphql(`
+    mutation CreateSellerForStores($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
+        }
+    }
+`);
+
+const createCustomerPoolDocument = graphql(`
+    mutation CreatePoolForStores($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const channelDocument = graphql(`
+    query ChannelOfStore($id: ID!) {
+        channel(id: $id) {
+            id
+            code
+            token
+            defaultCurrencyCode
+        }
+    }
+`);
+
+describe('Store Admin API', () => {
+    const { server, adminClient } = createTestEnvironment(testConfig());
+
+    let zoneId: string;
+    let storeA: { storeId: string; token: string };
+    let storeB: { storeId: string; token: string };
+    let sellerId: string;
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        const { zones } = await adminClient.query(getZonesDocument);
+        zoneId = zones.items[0].id;
+
+        storeA = await createStore(adminClient, { code: 'store-a' });
+        storeB = await createStore(adminClient, { code: 'store-b', currencyCode: CurrencyCode.EUR });
+        await createMarket(adminClient, {
+            storeId: storeB.storeId,
+            code: 'ch',
+            currencyCode: CurrencyCode.CHF,
+        });
+        sellerId = (await adminClient.query(createSellerDocument, { input: { name: 'Seller One' } }))
+            .createSeller.id;
+
+        const { createRole: readerRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'store-reader',
+                description: 'Reads products and settings',
+                permissions: [Permission.ReadProduct, Permission.ReadSettings, Permission.UpdateStore],
+            },
+        });
+        const { createRole: creatorRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'store-creator',
+                description: 'Holds CreateStore, which grants nothing in a Store',
+                permissions: [Permission.CreateStore, Permission.ReadProduct],
+            },
+        });
+        const { createRole: deleterRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'store-deleter',
+                description: 'Holds DeleteStore, which applies only globally',
+                permissions: [Permission.DeleteStore, Permission.ReadProduct],
+            },
+        });
+        const { createRole: salesChannelReaderRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'sales-channel-reader',
+                description: 'Reads SalesChannels',
+                permissions: [Permission.ReadSalesChannel, Permission.ReadProduct],
+            },
+        });
+        const { createRole: productReaderRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'product-reader',
+                description: 'Reads products only',
+                permissions: [Permission.ReadProduct],
+            },
+        });
+        await createAdmin('store-admin-a', [{ roleId: readerRole.id, scope: storeScope(storeA.storeId) }]);
+        await createAdmin('store-deleter-a', [{ roleId: deleterRole.id, scope: storeScope(storeA.storeId) }]);
+        await createAdmin('split-admin', [
+            { roleId: salesChannelReaderRole.id, scope: storeScope(storeA.storeId) },
+            { roleId: productReaderRole.id, scope: storeScope(storeB.storeId) },
+        ]);
+        await createAdmin('store-creator-a', [{ roleId: creatorRole.id, scope: storeScope(storeA.storeId) }]);
+        await createAdmin('seller-admin', [{ roleId: readerRole.id, scope: sellerScope(sellerId) }]);
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    afterEach(async () => {
+        adminClient.setStoreHeader(undefined);
+        adminClient.setSellerHeader(undefined);
+        adminClient.setMarketCode(null);
+        adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+        await adminClient.asSuperAdmin();
+        adminClient.setChannelToken(null);
+    });
+
+    async function createAdmin(name: string, roleAssignments: Array<{ roleId: string; scope: any }>) {
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: `${name}@stores.test`,
+                firstName: name,
+                lastName: 'Admin',
+                password: PASSWORD,
+                roleAssignments,
+            },
+        });
+    }
+
+    async function loginAs(name: string) {
+        await adminClient.asUserWithCredentials(`${name}@stores.test`, PASSWORD);
+        adminClient.setChannelToken(null);
+    }
+
+    describe('CRUD', () => {
+        let createdId: string;
+
+        it('creates a Store with its default Market and SalesChannel', async () => {
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'b2b' },
+            });
+            const { createStore: store } = await adminClient.query(createStoreDocument, {
+                input: {
+                    code: 'new-store',
+                    token: 'new-store-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultTaxZoneId: zoneId,
+                    defaultShippingZoneId: zoneId,
+                    poolId: createCustomerPool.id,
+                    globalCatalog: 'ALL',
+                    trackInventory: false,
+                    outOfStockThreshold: 5,
+                },
+            });
+            createdId = store.id;
+            expect(store).toMatchObject({
+                code: 'new-store',
+                defaultLanguageCode: LanguageCode.en,
+                globalCatalog: 'ALL',
+                trackInventory: false,
+                outOfStockThreshold: 5,
+                pool: { code: 'b2b' },
+                defaultMarket: { code: 'new-store', currencyCode: CurrencyCode.GBP },
+                defaultSalesChannel: { token: 'new-store-token' },
+            });
+            // The Store is the mirror of a Channel with its id
+            const { channel } = await adminClient.query(channelDocument, { id: store.id });
+            expect(channel).toMatchObject({ code: 'new-store', token: 'new-store-token' });
+        });
+
+        it('defaults to the SELECTED global catalog and the default pool', async () => {
+            const { createStore: store } = await adminClient.query(createStoreDocument, {
+                input: {
+                    code: 'plain-store',
+                    token: 'plain-store-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultTaxZoneId: zoneId,
+                    defaultShippingZoneId: zoneId,
+                },
+            });
+            expect(store).toMatchObject({
+                globalCatalog: 'SELECTED',
+                trackInventory: true,
+                outOfStockThreshold: 0,
+                pool: { code: 'default' },
+            });
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: store.id });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
+        });
+
+        it('rejects a default language which the install does not offer', async () => {
+            await expect(
+                adminClient.query(createStoreDocument, {
+                    input: {
+                        code: 'bad-language',
+                        token: 'bad-language-token',
+                        defaultLanguageCode: LanguageCode.zu,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultTaxZoneId: zoneId,
+                        defaultShippingZoneId: zoneId,
+                    },
+                }),
+            ).rejects.toThrow('The language "zu" is not one of the available languages');
+        });
+
+        it('reads a Store with its Markets and SalesChannels', async () => {
+            const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
+            expect(store?.code).toBe('store-b');
+            expect(store?.markets.items.map(m => m.code).sort()).toEqual(['ch', 'store-b']);
+            const { store: withSalesChannels } = await adminClient.query(storeSalesChannelsDocument, {
+                id: storeB.storeId,
+            });
+            expect(withSalesChannels?.salesChannels.items).toEqual([{ token: storeB.token }]);
+        });
+
+        it('updates a Store through its Channel', async () => {
+            const { updateStore } = await adminClient.query(updateStoreDocument, {
+                input: {
+                    id: createdId,
+                    code: 'renamed-store',
+                    token: 'renamed-store-token',
+                    globalCatalog: 'SELECTED',
+                    trackInventory: true,
+                    outOfStockThreshold: 2,
+                },
+            });
+            expect(updateStore).toMatchObject({
+                code: 'renamed-store',
+                globalCatalog: 'SELECTED',
+                trackInventory: true,
+                outOfStockThreshold: 2,
+                defaultMarket: { code: 'renamed-store' },
+                defaultSalesChannel: { token: 'renamed-store-token' },
+            });
+            const { channel } = await adminClient.query(channelDocument, { id: createdId });
+            expect(channel).toMatchObject({ code: 'renamed-store', token: 'renamed-store-token' });
+        });
+
+        it('deletes a Store with its Channel', async () => {
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: createdId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
+            const { store } = await adminClient.query(storeDocument, { id: createdId });
+            expect(store).toBeNull();
+            const { channel } = await adminClient.query(channelDocument, { id: createdId });
+            expect(channel).toBeNull();
+        });
+
+        it('does not delete the first Store of the install', async () => {
+            const { stores } = await adminClient.query(storesDocument, {
+                options: { sort: { id: 'ASC' }, take: 1 },
+            });
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: stores.items[0].id });
+            expect(deleteStore.result).toBe(DeletionResult.NOT_DELETED);
+        });
+    });
+
+    describe('stores', () => {
+        it("lists only a Store admin's own Stores", async () => {
+            await loginAs('store-admin-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.items.map(s => s.id)).toEqual([storeA.storeId]);
+            expect(stores.totalItems).toBe(1);
+        });
+
+        it('lists no Store for a Seller admin', async () => {
+            await loginAs('seller-admin');
+            adminClient.setSellerHeader(sellerId);
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores).toEqual({ items: [], totalItems: 0 });
+        });
+
+        it("returns no other Store's row to a Store admin", async () => {
+            await loginAs('store-admin-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
+            expect(store).toBeNull();
+        });
+
+        it("reads a Store's SalesChannels only with a SalesChannel permission in that Store", async () => {
+            await loginAs('split-admin');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { store } = await adminClient.query(storeSalesChannelsDocument, { id: storeA.storeId });
+            expect(store?.salesChannels.items.map(c => c.token)).toEqual([storeA.token]);
+            // split-admin covers store B, but holds only ReadProduct there
+            await expect(
+                adminClient.query(storeSalesChannelsDocument, { id: storeB.storeId }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('pages and filters every Store for a global admin, without expanding the assignment', async () => {
+            for (let i = 0; i < 22; i++) {
+                await createStore(adminClient, { code: `paged-${String(i).padStart(2, '0')}` });
+            }
+            // The default Store, store-a, store-b and 22 more
+            const { stores: page } = await adminClient.query(storesDocument, {
+                options: {
+                    take: 3,
+                    skip: 3,
+                    sort: { code: 'ASC' },
+                    filter: { code: { contains: 'paged-' } },
+                },
+            });
+            expect(page.totalItems).toBe(22);
+            expect(page.items.map(s => s.code)).toEqual(['paged-03', 'paged-04', 'paged-05']);
+
+            const { stores: all } = await adminClient.query(storesDocument, { options: { take: 3 } });
+            expect(all.totalItems).toBe(25);
+            expect(all.items.length).toBe(3);
+        });
+
+        it("lists every Store while a global admin works in one Store, and reads each Store's Markets", async () => {
+            adminClient.setStoreHeader(storeA.storeId);
+            const { stores } = await adminClient.query(storesDocument, {
+                options: { filter: { code: { eq: 'store-b' } } },
+            });
+            expect(stores.items.map(s => s.id)).toEqual([storeB.storeId]);
+            const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
+            expect(store?.markets.totalItems).toBe(2);
+        });
+    });
+
+    describe('activeScope', () => {
+        it('is global, in the default Store, for a global admin with no header', async () => {
+            const { activeScope } = await adminClient.query(activeScopeDocument);
+            expect(activeScope).toMatchObject({
+                isGlobal: true,
+                store: { code: '__default_channel__' },
+                seller: null,
+            });
+        });
+
+        it('is global with a header which names the default Store', async () => {
+            const { stores } = await adminClient.query(storesDocument, {
+                options: { filter: { code: { eq: '__default_channel__' } } },
+            });
+            adminClient.setStoreHeader(stores.items[0].id);
+            const { activeScope } = await adminClient.query(activeScopeDocument);
+            expect(activeScope).toMatchObject({ isGlobal: true, store: { id: stores.items[0].id } });
+        });
+
+        it('follows the Store and Market headers', async () => {
+            adminClient.setStoreHeader(storeB.storeId);
+            adminClient.setMarketCode('ch');
+            const { activeScope } = await adminClient.query(activeScopeDocument);
+            expect(activeScope).toMatchObject({
+                isGlobal: false,
+                store: { id: storeB.storeId, code: 'store-b' },
+                market: { code: 'ch' },
+                seller: null,
+            });
+            const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
+            expect(activeScope.salesChannel?.id).toBe(store?.defaultSalesChannel.id);
+        });
+
+        it('has the Seller of a Seller header, with no Store', async () => {
+            await loginAs('seller-admin');
+            adminClient.setSellerHeader(sellerId);
+            const { activeScope } = await adminClient.query(activeScopeDocument);
+            expect(activeScope).toMatchObject({
+                isGlobal: false,
+                store: null,
+                market: null,
+                seller: { id: sellerId, name: 'Seller One' },
+            });
+        });
+    });
+
+    describe('activeScope of a Seller in a Store', () => {
+        let marketplace: MarketplaceFixture;
+
+        beforeAll(async () => {
+            marketplace = await setUpMarketplace(adminClient);
+            adminClient.setChannelToken(null);
+        });
+
+        it('has the Seller and the Store of a Seller and a Store header', async () => {
+            // acme has an approved Listing in MegaMart
+            adminClient.setSellerHeader(marketplace.acme.id);
+            adminClient.setStoreHeader(marketplace.megaMart.id);
+            const { activeScope } = await adminClient.query(activeScopeDocument);
+            expect(activeScope).toMatchObject({
+                isGlobal: false,
+                store: { id: marketplace.megaMart.id },
+                seller: { id: marketplace.acme.id },
+            });
+        });
+    });
+
+    describe('permissions', () => {
+        it('a Store-scoped role cannot create a Store', async () => {
+            await loginAs('store-creator-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            await expect(
+                adminClient.query(createStoreDocument, {
+                    input: {
+                        code: 'forbidden-store',
+                        token: 'forbidden-store-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultTaxZoneId: zoneId,
+                        defaultShippingZoneId: zoneId,
+                    },
+                }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('a Store admin updates their own Store but not another', async () => {
+            await loginAs('store-admin-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { updateStore } = await adminClient.query(updateStoreDocument, {
+                input: { id: storeA.storeId, outOfStockThreshold: 3 },
+            });
+            expect(updateStore.outOfStockThreshold).toBe(3);
+            await expect(
+                adminClient.query(updateStoreDocument, {
+                    input: { id: storeB.storeId, outOfStockThreshold: 3 },
+                }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
+            // An id with no Store gets the same answer, so it does not tell which ids exist
+            await expect(
+                adminClient.query(updateStoreDocument, { input: { id: '99999', outOfStockThreshold: 3 } }),
+            ).rejects.toThrow(NOT_AUTHORIZED);
+        });
+
+        it('a Store admin cannot delete their Store, even with DeleteStore', async () => {
+            await loginAs('store-deleter-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            await expect(adminClient.query(deleteStoreDocument, { id: storeA.storeId })).rejects.toThrow(
+                NOT_AUTHORIZED,
+            );
+        });
+    });
+});
