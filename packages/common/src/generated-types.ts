@@ -3552,6 +3552,8 @@ export type Mutation = {
   assignShippingMethodsToChannel: Array<ShippingMethod>;
   /** Assigns StockLocations to the specified Channel */
   assignStockLocationsToChannel: Array<StockLocation>;
+  /** Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0 */
+  assignStockLocationsToStores: Array<StockLocation>;
   /** Authenticates the user using a named authentication strategy */
   authenticate: AuthenticationResult;
   cancelJob: Job;
@@ -3828,6 +3830,11 @@ export type Mutation = {
   /** Removes StockLocations from the specified Channel */
   removeStockLocationsFromChannel: Array<StockLocation>;
   /**
+   * Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
+   * location can't be removed from the Store which owns it: that is an error. Since 4.0.0
+   */
+  removeStockLocationsFromStores: Array<StockLocation>;
+  /**
    * Requests a password reset email to be sent to the Customer, the same as the Customer calling
    * `requestPasswordReset` from the Shop API: it sets a reset token and publishes a
    * `PasswordResetEvent`, which the EmailPlugin uses to send the email. The event carries the
@@ -3862,6 +3869,11 @@ export type Mutation = {
   runScheduledTask: Success;
   /** Upload, replace or remove the active Administrator's profile picture */
   setActiveAdministratorAvatar: Administrator;
+  /**
+   * Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
+   * UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+   */
+  setCollectionsStoreListing: Array<Collection>;
   setCustomerForDraftOrder: SetCustomerForDraftOrderResult;
   /** Sets the billing address for a draft Order */
   setDraftOrderBillingAddress: Order;
@@ -3888,6 +3900,19 @@ export type Mutation = {
   setOrderCustomFields?: Maybe<Order>;
   /** Allows a different Customer to be assigned to an Order. Added in v2.2.0. */
   setOrderCustomer?: Maybe<Order>;
+  /**
+   * Lists, pauses or unlists the shop's Listing of ProductVariants in Stores, as
+   * setProductsStoreListing does for Products. Needs UpdateCatalog in each Store. Since 4.0.0
+   */
+  setProductVariantsStoreListing: Array<ProductVariantStoreListing>;
+  /**
+   * Lists, pauses or unlists Products in Stores, named by id, in a global context or in a Store's
+   * own. Listing a Product which is not in a Store assigns it, with its variants. Pausing one keeps it
+   * in the Store off sale. Unlisting removes it, or pauses it where the Store lists it without a row.
+   * Needs UpdateCatalog or UpdateProduct in each Store. A Seller's Listing is set with
+   * setListingStatus. Since 4.0.0
+   */
+  setProductsStoreListing: Array<ProductStoreListing>;
   /** Set a single key-value pair (automatically scoped based on field configuration) */
   setSettingsStoreValue: SetSettingsStoreValueResult;
   /** Set multiple key-value pairs in a transaction (each automatically scoped) */
@@ -4123,6 +4148,11 @@ export type MutationAssignShippingMethodsToChannelArgs = {
 
 export type MutationAssignStockLocationsToChannelArgs = {
   input: AssignStockLocationsToChannelInput;
+};
+
+
+export type MutationAssignStockLocationsToStoresArgs = {
+  input: StockLocationsToStoresInput;
 };
 
 
@@ -4741,6 +4771,11 @@ export type MutationRemoveStockLocationsFromChannelArgs = {
 };
 
 
+export type MutationRemoveStockLocationsFromStoresArgs = {
+  input: StockLocationsToStoresInput;
+};
+
+
 export type MutationRequestCustomerPasswordResetArgs = {
   id: Scalars['ID']['input'];
 };
@@ -4769,6 +4804,11 @@ export type MutationRunScheduledTaskArgs = {
 
 export type MutationSetActiveAdministratorAvatarArgs = {
   file?: InputMaybe<Scalars['Upload']['input']>;
+};
+
+
+export type MutationSetCollectionsStoreListingArgs = {
+  input: SetCollectionsStoreListingInput;
 };
 
 
@@ -4824,6 +4864,16 @@ export type MutationSetOrderCustomFieldsArgs = {
 
 export type MutationSetOrderCustomerArgs = {
   input: SetOrderCustomerInput;
+};
+
+
+export type MutationSetProductVariantsStoreListingArgs = {
+  input: SetProductVariantsStoreListingInput;
+};
+
+
+export type MutationSetProductsStoreListingArgs = {
+  input: SetProductsStoreListingInput;
 };
 
 
@@ -6425,6 +6475,7 @@ export type PriceRange = {
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
+  /** @deprecated Use storeIds */
   channels: Array<Channel>;
   collections: Array<Collection>;
   createdAt: Scalars['DateTime']['output'];
@@ -6445,6 +6496,11 @@ export type Product = Node & {
   /** The owner of the Product, who may edit its base data and its variants. Since 4.0.0 */
   owner?: Maybe<Owner>;
   slug: Scalars['String']['output'];
+  /**
+   * The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
+   * context, only that Store, if the Product is in it. Since 4.0.0
+   */
+  storeIds: Array<Scalars['ID']['output']>;
   translations: Array<ProductTranslation>;
   updatedAt: Scalars['DateTime']['output'];
   /** Returns a paginated, sortable, filterable list of ProductVariants */
@@ -6670,6 +6726,34 @@ export type ProductSortParameter = {
   updatedAt?: InputMaybe<SortOrder>;
 };
 
+/**
+ * The listing of a Product in one Store.
+ *
+ * @since 4.0.0
+ */
+export type ProductStoreListing = {
+  __typename?: 'ProductStoreListing';
+  /**
+   * True if the Store lists the Product without a row: it owns the Product, or the Product is global
+   * and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+   */
+  implicit: Scalars['Boolean']['output'];
+  /** The number of Sellers' Listings of the Product's variants waiting for the Store's approval */
+  pendingSellerListings: Scalars['Int']['output'];
+  productId: Scalars['ID']['output'];
+  status: StoreListingStatus;
+  storeCode: Scalars['String']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The shop's listing of the Product's variants in the Store */
+  variants: StoreListingVariantCounts;
+};
+
+export type ProductStoreListingList = {
+  __typename?: 'ProductStoreListingList';
+  items: Array<ProductStoreListing>;
+  totalItems: Scalars['Int']['output'];
+};
+
 export type ProductTranslation = {
   __typename?: 'ProductTranslation';
   createdAt: Scalars['DateTime']['output'];
@@ -6693,6 +6777,7 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
+  /** @deprecated Use storeIds */
   channels: Array<Channel>;
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
@@ -6763,6 +6848,12 @@ export type ProductVariant = Node & {
    * the lines of active Orders, and the holds made by plugins. Since 4.0.0
    */
   stockReserved: Scalars['Int']['output'];
+  /**
+   * The ids of the Stores in which the shop lists the variant, or has paused it: see
+   * productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
+   * Since 4.0.0
+   */
+  storeIds: Array<Scalars['ID']['output']>;
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
   trackInventory: GlobalFlag;
@@ -6903,6 +6994,28 @@ export type ProductVariantSortParameter = {
    */
   stockReserved?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
+};
+
+/**
+ * The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
+ *
+ * @since 4.0.0
+ */
+export type ProductVariantStoreListing = {
+  __typename?: 'ProductVariantStoreListing';
+  /** True if the Store lists the variant without a Listing row, as for productStoreListings */
+  implicit: Scalars['Boolean']['output'];
+  productVariantId: Scalars['ID']['output'];
+  sellerListings: Array<Listing>;
+  status: StoreListingStatus;
+  storeCode: Scalars['String']['output'];
+  storeId: Scalars['ID']['output'];
+};
+
+export type ProductVariantStoreListingList = {
+  __typename?: 'ProductVariantStoreListingList';
+  items: Array<ProductVariantStoreListing>;
+  totalItems: Scalars['Int']['output'];
 };
 
 export type ProductVariantTranslation = {
@@ -7192,8 +7305,19 @@ export type Query = {
   productOptionGroup?: Maybe<ProductOptionGroup>;
   productOptionGroups: ProductOptionGroupList;
   productOptions: ProductOptionList;
+  /**
+   * The listing of a Product in each Store the active administrator reads the catalog of: one row
+   * per Store, paged and sorted by Store code. In a Store context, only that Store. A Store can list
+   * the Product without a row (see the implicit field), and such Stores are included. Since 4.0.0
+   */
+  productStoreListings: ProductStoreListingList;
   /** Get a ProductVariant by id */
   productVariant?: Maybe<ProductVariant>;
+  /**
+   * The shop's listing of a ProductVariant in each Store the active administrator reads the catalog
+   * of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
+   */
+  productVariantStoreListings: ProductVariantStoreListingList;
   /** List ProductVariants either all or for the specific product. */
   productVariants: ProductVariantList;
   /** List Products */
@@ -7508,8 +7632,20 @@ export type QueryProductOptionsArgs = {
 };
 
 
+export type QueryProductStoreListingsArgs = {
+  options?: InputMaybe<StoreListingListOptions>;
+  productId: Scalars['ID']['input'];
+};
+
+
 export type QueryProductVariantArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryProductVariantStoreListingsArgs = {
+  options?: InputMaybe<StoreListingListOptions>;
+  productVariantId: Scalars['ID']['input'];
 };
 
 
@@ -8388,6 +8524,12 @@ export type ServerConfig = {
   permittedAssetTypes: Array<Scalars['String']['output']>;
 };
 
+export type SetCollectionsStoreListingInput = {
+  collectionIds: Array<Scalars['ID']['input']>;
+  listed: Scalars['Boolean']['input'];
+  storeIds: Array<Scalars['ID']['input']>;
+};
+
 export type SetCustomerForDraftOrderResult = EmailAddressConflictError | Order;
 
 export type SetOrderCustomerInput = {
@@ -8399,6 +8541,18 @@ export type SetOrderCustomerInput = {
 export type SetOrderMarketResult = Order | OrderInterceptorError | OrderLinesNotPurchasableError | OrderModificationError | ShippingCountryNotInMarketError;
 
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
+
+export type SetProductVariantsStoreListingInput = {
+  productVariantIds: Array<Scalars['ID']['input']>;
+  status: StoreListingStatus;
+  storeIds: Array<Scalars['ID']['input']>;
+};
+
+export type SetProductsStoreListingInput = {
+  productIds: Array<Scalars['ID']['input']>;
+  status: StoreListingStatus;
+  storeIds: Array<Scalars['ID']['input']>;
+};
 
 export type SetSettingsStoreValueResult = {
   __typename?: 'SetSettingsStoreValueResult';
@@ -8715,6 +8869,11 @@ export type StockLocationSortParameter = {
   updatedAt?: InputMaybe<SortOrder>;
 };
 
+export type StockLocationsToStoresInput = {
+  stockLocationIds: Array<Scalars['ID']['input']>;
+  storeIds: Array<Scalars['ID']['input']>;
+};
+
 export type StockMovement = {
   createdAt: Scalars['DateTime']['output'];
   id: Scalars['ID']['output'];
@@ -8775,6 +8934,39 @@ export enum StoreGlobalCatalog {
   /** Only those with a row in the Store, as Channels did in v3. */
   SELECTED = 'SELECTED'
 }
+
+export type StoreListingListOptions = {
+  skip?: InputMaybe<Scalars['Int']['input']>;
+  /** Only the Stores whose code contains this text */
+  storeCode?: InputMaybe<Scalars['String']['input']>;
+  take?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/**
+ * Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+ *
+ * @since 4.0.0
+ */
+export enum StoreListingStatus {
+  /** In the Store and on sale, if it is enabled too */
+  LISTED = 'LISTED',
+  /** Not in the Store */
+  NOT_LISTED = 'NOT_LISTED',
+  /** In the Store, taken off sale */
+  PAUSED = 'PAUSED'
+}
+
+/**
+ * The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
+ *
+ * @since 4.0.0
+ */
+export type StoreListingVariantCounts = {
+  __typename?: 'StoreListingVariantCounts';
+  listed: Scalars['Int']['output'];
+  notListed: Scalars['Int']['output'];
+  paused: Scalars['Int']['output'];
+};
 
 export type StoreReadinessFinding = {
   __typename?: 'StoreReadinessFinding';
