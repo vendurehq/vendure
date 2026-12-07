@@ -197,6 +197,19 @@ export type BuyerPriceInput = {
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** What the active buyer may see of the catalog. */
+export type BuyerVisibility = {
+  __typename?: 'BuyerVisibility';
+  /**
+   * A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+   * and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+   * changes when what the buyer may see changes.
+   */
+  hash: Scalars['String']['output'];
+  /** Whether the buyer sees only part of the catalog */
+  restricted: Scalars['Boolean']['output'];
+};
+
 export type Channel = Node & {
   __typename?: 'Channel';
   availableCurrencyCodes: Array<CurrencyCode>;
@@ -3436,6 +3449,12 @@ export type PurchasableStatus = {
 
 export type Query = {
   __typename?: 'Query';
+  /**
+   * What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+   * and SalesChannel can add the hash, so that buyers who see different catalogs get different
+   * cached responses.
+   */
+  activeBuyerVisibility: BuyerVisibility;
   /** The active Channel */
   activeChannel: Channel;
   /** The active Customer */

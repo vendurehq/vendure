@@ -56,6 +56,11 @@ const manifestInput: DocsPackageManifestInput = {
                             slug: 'order-pricing',
                             file: file('docs/guides/core-concepts/pricing/order-pricing.mdx'),
                         },
+                        {
+                            title: 'Buyer Visibility',
+                            slug: 'buyer-visibility',
+                            file: file('docs/guides/core-concepts/pricing/buyer-visibility.mdx'),
+                        },
                     ],
                 },
                 {

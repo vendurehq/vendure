@@ -4,6 +4,12 @@ type Query {
     "The active Customer"
     activeCustomer: Customer
     """
+    What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+    and SalesChannel can add the hash, so that buyers who see different catalogs get different
+    cached responses.
+    """
+    activeBuyerVisibility: BuyerVisibility!
+    """
     The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
     state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
     query will once again return `null`.
@@ -83,6 +89,20 @@ type Query {
     activePaymentMethods: [PublicPaymentMethod]!
     "Get active shipping methods"
     activeShippingMethods: [PublicShippingMethod]!
+}
+
+"""
+What the active buyer may see of the catalog.
+"""
+type BuyerVisibility {
+    """
+    A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+    and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+    changes when what the buyer may see changes.
+    """
+    hash: String!
+    "Whether the buyer sees only part of the catalog"
+    restricted: Boolean!
 }
 
 type PublicPaymentMethod {

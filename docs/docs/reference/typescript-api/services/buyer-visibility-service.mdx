@@ -4,7 +4,7 @@ generated: true
 ---
 ## BuyerVisibilityService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="117" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="126" packageName="@vendure/core" since="4.0.0" />
 
 Checks buyer visibility with the configured [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)s. Vendure uses it in
 the purchasable checks of ProductVariants and in the checks of an Order's lines
@@ -12,6 +12,16 @@ the purchasable checks of ProductVariants and in the checks of an Order's lines
 build the SQL that limits a query to what the buyer may see. A plugin path that adds variants for a
 buyer, such as a quote, a shopping list or a quick order, calls `isVisible()`, so that it agrees
 with the purchasable checks.
+
+*Example*
+
+```ts
+// In a quick order, keep the variants which the Customer of the Order may see
+const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, {
+    buyer: this.buyerIdentityService.forCustomer(ctx, order.customerId),
+    fresh: true,
+});
+```
 
 The keys of a buyer are cached in the [CacheService](/reference/typescript-api/cache/cache-service#cacheservice) for each Store, Seller, Customer and
 Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
@@ -28,6 +38,8 @@ class BuyerVisibilityService implements OnModuleInit, OnApplicationBootstrap {
     hasStrategies() => boolean;
     getVisibility(ctx: RequestContext, input: BuyerVisibilityInput) => Promise<BuyerVisibility>;
     getActiveBuyerVisibility(ctx: RequestContext) => Promise<BuyerVisibility>;
+    getActiveBuyerVisibilityHash(ctx: RequestContext) => Promise<string>;
+    getHash(visibility: BuyerVisibility) => string;
     applyActiveBuyerVariantCondition(ctx: RequestContext, qb: SelectQueryBuilder<any>, variantAlias: string) => Promise<void>;
     applyActiveBuyerProductCondition(ctx: RequestContext, qb: SelectQueryBuilder<any>, productAlias: string) => Promise<void>;
     isVisibleToBuyer(ctx: RequestContext, variantId: ID, options: { buyer?: Buyer; fresh?: boolean } = {}) => Promise<boolean>;
@@ -75,6 +87,21 @@ strategy restricts the buyer.
 What the active buyer may see, for the Shop API catalog reads: the visibility of the Buyer of
 the active User (`BuyerIdentityService.forActiveUser()`) in the Shop API, and unrestricted
 elsewhere. Admin reads, and reads of the lines of an Order, never apply buyer visibility.
+### getActiveBuyerVisibilityHash
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<string>`}   />
+
+A short digest of what the active buyer may see (`getActiveBuyerVisibility()`), for response
+caches: two requests in the same Store, Market and SalesChannel with the same hash see the
+same catalog. It is built from each strategy's code and its sorted `key:version` pairs, so it
+changes when a key's version changes, and it does not vary from request to request. Every
+unrestricted buyer, a guest or a buyer with no catalog, gets the same hash, also when no
+strategy is configured. It is a SHA-256 digest, so it does not reveal the keys.
+### getHash
+
+<MemberInfo kind="method" type={`(visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => string`}   />
+
+The digest of `getActiveBuyerVisibilityHash()` for any visibility.
 ### applyActiveBuyerVariantCondition
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<any>, variantAlias: string) => Promise<void>`}   />
