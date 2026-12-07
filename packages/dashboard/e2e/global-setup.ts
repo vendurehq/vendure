@@ -27,6 +27,7 @@ import {
     e2eShippingCalculators,
 } from './fixtures/e2e-shared-config.js';
 import { initialData } from './fixtures/initial-data.js';
+import { PRICING_TEST_SKUS } from './fixtures/pricing-test-skus.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -100,6 +101,9 @@ export default async function globalSetup() {
     const { CustomHistoryEntryPlugin } = await importWithSwc<{
         CustomHistoryEntryPlugin: new (...args: any[]) => any;
     }>(path.join(__dirname, 'fixtures', 'custom-history-entry-plugin.ts'));
+    const { PricingTestPlugin } = await importWithSwc<{
+        PricingTestPlugin: { init(skus: typeof PRICING_TEST_SKUS): new (...args: any[]) => any };
+    }>(path.join(__dirname, 'fixtures', 'pricing-test-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -124,7 +128,9 @@ export default async function globalSetup() {
         importExportOptions: {
             importAssetsDir: path.join(__dirname, '../../core/e2e/fixtures/assets'),
         },
-        plugins: [CustomHistoryEntryPlugin as any],
+        // PricingTestPlugin reserves the SKUs in pricing-test-skus.ts for pricing cases: a test
+        // that orders them gets a deposit charge or an estimate.
+        plugins: [CustomHistoryEntryPlugin as any, PricingTestPlugin.init(PRICING_TEST_SKUS) as any],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.
         catalogOptions: {

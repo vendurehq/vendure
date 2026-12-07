@@ -78,7 +78,7 @@ import { EncryptionStrategy } from './system/encryption-strategy';
 import { ErrorHandlerStrategy } from './system/error-handler-strategy';
 import { InstrumentationStrategy } from './system/instrumentation-strategy';
 import { SecretAccessStrategy } from './system/secret-access-strategy';
-import { OrderTaxCalculationStrategy } from './tax/order-tax-calculation-strategy';
+import { OrderTaxRounding } from './tax/order-tax-rounding';
 import { TaxLineCalculationStrategy } from './tax/tax-line-calculation-strategy';
 import { TaxZoneStrategy } from './tax/tax-zone-strategy';
 
@@ -746,8 +746,9 @@ export interface OrderOptions {
     /**
      * @description
      * Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
-     * with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
-     * steps of `OrderCalculator` over a working copy of the Order.
+     * with their discounts and tax) that Vendure adds up and stores. The default is
+     * {@link DefaultOrderPricingStrategy}.
+     * It runs its pricing steps over a working copy of the Order.
      *
      * @default DefaultOrderPricingStrategy
      * @since 4.0.0
@@ -1217,17 +1218,13 @@ export interface TaxOptions {
     taxLineCalculationStrategy?: TaxLineCalculationStrategy;
     /**
      * @description
-     * Defines how order-level tax totals and the tax summary are calculated.
+     * How the tax of an Order is rounded when it comes from the rates: for each line, or once for
+     * each tax rate. See {@link OrderTaxRounding}.
      *
-     * The default strategy rounds tax at the individual line level and then sums
-     * (per-line rounding). The {@link OrderLevelTaxCalculationStrategy} alternative
-     * groups net subtotals by tax rate and rounds once per group (per-total rounding),
-     * which is required by certain jurisdictions and ERP systems.
-     *
-     * @default DefaultOrderTaxCalculationStrategy
-     * @since 3.6.0
+     * @default 'line'
+     * @since 4.0.0
      */
-    orderTaxCalculationStrategy?: OrderTaxCalculationStrategy;
+    taxRounding?: OrderTaxRounding;
 }
 
 /**

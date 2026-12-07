@@ -9,8 +9,10 @@ import {
     Logger,
     mergeConfig,
     NoStockReservationStrategy,
+    Order,
     OrderLineEvent,
     ShippingCalculator,
+    TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -26,7 +28,13 @@ import {
     FakeSapErp,
     SapUnavailableError,
 } from './fixtures/sap/fake-sap-erp';
-import { sap, SapDocumentLayer, SapLinePriceStrategy, SapTaxLineStrategy } from './fixtures/sap/sap-pricing';
+import {
+    sap,
+    SapDocumentLayer,
+    SapLinePriceStrategy,
+    SapTaxLineStrategy,
+    SERVICE_FEE_KEY,
+} from './fixtures/sap/sap-pricing';
 import { singleStageRefundablePaymentMethod } from './fixtures/test-payment-methods';
 
 /**
@@ -348,6 +356,82 @@ const ADD_TO_DRAFT = gql`
 const REMOVE_DRAFT_LINE = gql`
     mutation SapRemoveDraftLine($orderId: ID!, $orderLineId: ID!) {
         removeDraftOrderLine(orderId: $orderId, orderLineId: $orderLineId) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const ADJUST_DRAFT_LINE = gql`
+    mutation SapAdjustDraftLine($orderId: ID!, $input: AdjustDraftOrderLineInput!) {
+        adjustDraftOrderLine(orderId: $orderId, input: $input) {
+            ... on Order { ${ORDER_FIELDS} }
+            ... on ErrorResult { errorCode message }
+        }
+    }
+`;
+const ADJUST_LINE_WITH_FIELDS = gql`
+    mutation SapAdjustLineWithFields(
+        $orderLineId: ID!
+        $quantity: Int!
+        $customFields: OrderLineCustomFieldsInput
+    ) {
+        adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity, customFields: $customFields) {
+            ... on Order {
+                id
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`;
+const LINE_PERMISSIONS = gql`
+    query SapLinePermissions {
+        activeOrder {
+            lines {
+                id
+                productVariant {
+                    sku
+                }
+                pricingKey
+                customerCanRemove
+                customerCanChangeQuantity
+            }
+        }
+    }
+`;
+const REMOVE_LINE_RESULT = gql`
+    mutation SapRemoveLineResult($orderLineId: ID!) {
+        removeOrderLine(orderLineId: $orderLineId) {
+            ... on Order {
+                id
+            }
+            ... on OrderLineChangeNotAllowedError {
+                errorCode
+                message
+                orderLineId
+            }
+        }
+    }
+`;
+const ADJUST_LINE_RESULT = gql`
+    mutation SapAdjustLineResult($orderLineId: ID!, $quantity: Int!) {
+        adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
+            ... on Order {
+                id
+            }
+            ... on OrderLineChangeNotAllowedError {
+                errorCode
+                message
+                orderLineId
+            }
+        }
+    }
+`;
+const REMOVE_ALL_RESULT = gql`
+    mutation SapRemoveAllResult {
+        removeAllOrderLines {
             ... on Order { ${ORDER_FIELDS} }
             ... on ErrorResult { errorCode message }
         }
@@ -1302,6 +1386,8 @@ describe('SAP-style ERP pricing', () => {
             SapDocumentLayer.unstableFreeGoods = false;
             SapDocumentLayer.dropRefusedFreeGoods = false;
             SapDocumentLayer.freeGoodsCustomFields = undefined;
+            SapDocumentLayer.freeGoodsPermissions = {};
+            SapDocumentLayer.serviceFee = false;
             await adminClient.query(UPDATE_VARIANTS, {
                 input: [{ id: GIFT, trackInventory: 'FALSE', stockOnHand: 1000 }],
             });
@@ -1506,6 +1592,164 @@ describe('SAP-style ERP pricing', () => {
             expect(gifts(order)).toEqual([]);
             order = await add(SCREW, 1);
             expect(gifts(order)).toEqual([]);
+        });
+
+        it('exposes the key and what the customer may do with each line', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            await add(NUT, 20);
+            const { activeOrder: order } = await shopClient.query(LINE_PERMISSIONS);
+            expect(
+                order.lines.map((l: any) => [
+                    l.productVariant.sku,
+                    l.pricingKey != null,
+                    l.customerCanRemove,
+                    l.customerCanChangeQuantity,
+                ]),
+            ).toEqual([
+                ['NUT', false, true, true],
+                ['GIFT', true, true, false],
+            ]);
+        });
+
+        it("refuses a change of a free goods line's quantity by default, and changes nothing", async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            const order = await add(NUT, 20);
+            const gift = gifts(order)[0];
+            const { adjustOrderLine } = await shopClient.query(ADJUST_LINE_RESULT, {
+                orderLineId: gift.id,
+                quantity: 5,
+            });
+            expect(adjustOrderLine).toEqual({
+                errorCode: 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR',
+                message: "This item can't be changed or removed",
+                orderLineId: gift.id,
+            });
+            expect(await activeOrder()).toEqual(order);
+        });
+
+        it('refuses the removal of a free goods line that the customer may not remove', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.freeGoodsPermissions = { customerCanRemove: false };
+            const order = await add(NUT, 20);
+            const gift = gifts(order)[0];
+            const { removeOrderLine } = await shopClient.query(REMOVE_LINE_RESULT, { orderLineId: gift.id });
+            expect(removeOrderLine.errorCode).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
+            const { adjustOrderLine } = await shopClient.query(ADJUST_LINE_RESULT, {
+                orderLineId: gift.id,
+                quantity: 0,
+            });
+            expect(adjustOrderLine.errorCode).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
+            expect(await activeOrder()).toEqual(order);
+        });
+
+        it('keeps the quantity the customer sets across the next pricing runs, when the line allows it', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.freeGoodsPermissions = { customerCanChangeQuantity: true };
+            let order = await add(NUT, 20);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([2]);
+            order = await adjust(gifts(order)[0].id, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([1]);
+            // SAP now determines 3, and the line keeps the customer's quantity on each run.
+            order = await adjust(line(order, 'NUT').id, 30);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([1]);
+            order = await add(JAN, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([1]);
+            order = await adjust(gifts(order)[0].id, 4);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([4]);
+            order = await add(SCREW, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([4]);
+        });
+
+        it("sets the quantity again once the line doesn't allow the customer to change it", async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.freeGoodsPermissions = { customerCanChangeQuantity: true };
+            let order = await add(NUT, 20);
+            order = await adjust(gifts(order)[0].id, 1);
+            SapDocumentLayer.freeGoodsPermissions = {};
+            order = await add(JAN, 1);
+            expect(gifts(order).map((l: any) => l.quantity)).toEqual([2]);
+        });
+
+        it('lets the customer change the custom fields of a free goods line', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            let order = await add(NUT, 20);
+            const gift = gifts(order)[0];
+            const { adjustOrderLine } = await shopClient.query(ADJUST_LINE_WITH_FIELDS, {
+                orderLineId: gift.id,
+                quantity: gift.quantity,
+                customFields: { giftNote: 'for Ana' },
+            });
+            expect(adjustOrderLine.errorCode).toBeUndefined();
+            order = await add(JAN, 1);
+            expect(gifts(order).map((l: any) => [l.quantity, l.customFields.giftNote])).toEqual([
+                [2, 'for Ana'],
+            ]);
+        });
+
+        it('updates what the customer may do when afterPricing changes it', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            await add(NUT, 20);
+            SapDocumentLayer.freeGoodsPermissions = {
+                customerCanRemove: false,
+                customerCanChangeQuantity: true,
+            };
+            await add(JAN, 1);
+            const { activeOrder: order } = await shopClient.query(LINE_PERMISSIONS);
+            const gift = order.lines.find((l: any) => l.productVariant.sku === 'GIFT');
+            expect([gift.customerCanRemove, gift.customerCanChangeQuantity]).toEqual([false, true]);
+        });
+
+        it('removeAllOrderLines keeps a line the customer may not remove, and refuses nothing', async () => {
+            sap.erp.configure({ freeGoods: 'none', freeGoodsRule: rule });
+            SapDocumentLayer.serviceFee = true;
+            const order = await add(NUT, 1);
+            const fee = order.lines.find((l: any) => l.productVariant.sku === 'SCREW');
+            expect(order.lines.map((l: any) => l.productVariant.sku).sort()).toEqual(['NUT', 'SCREW']);
+            const { removeAllOrderLines } = await shopClient.query(REMOVE_ALL_RESULT);
+            expect(removeAllOrderLines.errorCode).toBeUndefined();
+            // The fee line stays, and isn't refused: a refusal would keep it out of the order.
+            expect(removeAllOrderLines.lines.map((l: any) => [l.id, l.productVariant.sku])).toEqual([
+                [fee.id, 'SCREW'],
+            ]);
+            const stored = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Order)
+                .findOneByOrFail({ id: order.id.replace('T_', '') });
+            expect(stored.refusedPricingKeys ?? []).not.toContain(SERVICE_FEE_KEY);
+        });
+
+        it('lets the Admin API change and remove a free goods line the customer may not', async () => {
+            sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
+            SapDocumentLayer.freeGoodsPermissions = { customerCanRemove: false };
+            const { createDraftOrder } = await adminClient.query(CREATE_DRAFT);
+            const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
+                orderId: createDraftOrder.id,
+                input: { productVariantId: NUT, quantity: 20 },
+            });
+            const giftId = gifts(addItemToDraftOrder)[0].id;
+            const { adjustDraftOrderLine } = await adminClient.query(ADJUST_DRAFT_LINE, {
+                orderId: createDraftOrder.id,
+                input: { orderLineId: giftId, quantity: 1 },
+            });
+            expect(adjustDraftOrderLine.errorCode).toBeUndefined();
+            const { removeDraftOrderLine } = await adminClient.query(REMOVE_DRAFT_LINE, {
+                orderId: createDraftOrder.id,
+                orderLineId: giftId,
+            });
+            expect(gifts(removeDraftOrderLine)).toEqual([]);
+
+            await add(NUT, 20);
+            const placed = await placeOrder();
+            await adminClient.query(ADMIN_TRANSITION, { id: placed.id, state: 'Modifying' });
+            const { modifyOrder } = await adminClient.query(MODIFY, {
+                input: {
+                    orderId: placed.id,
+                    dryRun: true,
+                    adjustOrderLines: [{ orderLineId: gifts(placed)[0].id, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder.errorCode).toBeUndefined();
+            expect(gifts(modifyOrder).map((l: any) => l.quantity)).toEqual([1]);
         });
 
         it('loses the refusal when afterPricing leaves out a refused key itself', async () => {

@@ -2563,6 +2563,9 @@ describe('Orders resolver', () => {
                 internalOrderId,
                 loyaltyDiscount.id,
             );
+            if (!(afterRemoval instanceof Order)) {
+                throw new Error('Expected the Surcharge to be removed');
+            }
             expect(afterRemoval.surcharges.map(s => s.description)).toEqual(['Gift wrap']);
             expect(afterRemoval.subTotal).toBe(expectedSubTotal);
             expect(afterRemoval.surchargeTotal).toBe(200);

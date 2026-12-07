@@ -4,6 +4,8 @@ import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { coreEntitiesMap } from '../entity/entities';
 
+import { retiredColumnName, V39_QUOTE_COLUMNS } from './v4_0_order_pricing_v39_columns';
+
 // The database side of the v4 order pricing backfill (OSS-1833): table and column names from the
 // entity metadata, and batched writes.
 
@@ -86,9 +88,15 @@ export class BackfillTables {
         return `, ${name} = ${name}`;
     }
 
-    /** The database name of a column or of a relation's join column, e.g. `order` → `orderId`. */
+    /**
+     * The database name of a column or of a relation's join column, e.g. `order` → `orderId`, or
+     * of a 3.9 quote column, which the v4 OrderLine has no property for.
+     */
     columnName(metadata: EntityMetadata, propertyName: string): string {
         const column = this.columnOf(metadata, propertyName);
+        if (!column && metadata === this.line && V39_QUOTE_COLUMNS.some(c => c.name === propertyName)) {
+            return retiredColumnName(this.queryRunner.connection, propertyName);
+        }
         if (!column) {
             throw new Error(`Could not find the ${metadata.name}.${propertyName} column`);
         }

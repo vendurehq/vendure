@@ -153,6 +153,17 @@ type ShippingCountryNotInMarketError implements ErrorResult {
 }
 
 """
+Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+doesn't allow it. See `OrderLine.customerCanRemove` and `OrderLine.customerCanChangeQuantity`.
+`removeAllOrderLines` doesn't return it: it keeps the lines that the customer may not remove.
+"""
+type OrderLineChangeNotAllowedError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    orderLineId: ID!
+}
+
+"""
 Union type of all possible errors that can occur when adding or removing items from an Order.
 """
 union UpdateOrderItemErrorResult =
@@ -162,3 +173,4 @@ union UpdateOrderItemErrorResult =
     | InsufficientStockError
     | OrderInterceptorError
     | VariantNotPurchasableError
+    | OrderLineChangeNotAllowedError

@@ -71,6 +71,10 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     pricingKey: string | null;
     @Column({ type: 'varchar', nullable: true })
     notPurchasableReason: NotPurchasableReason | null;
+    @Column({ default: true })
+    customerCanRemove: boolean;
+    @Column({ default: true })
+    customerCanChangeQuantity: boolean;
     @Money({ default: 0 })
     unitPrice: number;
     @Money({ default: 0 })
@@ -266,6 +270,18 @@ unique within the Order. `null` for a line that the customer added.
 
 Why the line can't be bought, as found by the last check of the line, or `null` when it can.
 It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
+### customerCanRemove
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may remove the line in the Shop API. Always `true` for a line that the
+customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) sets it.
+### customerCanChangeQuantity
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may change the quantity of the line in the Shop API. Always `true` for a
+line that the customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)sets it.
 ### unitPrice
 
 <MemberInfo kind="property" type={`number`}   />

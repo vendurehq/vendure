@@ -74,7 +74,6 @@ const columnsOutsideTheList: Record<OrderPricingSnapshotColumn['entity'], string
     OrderLine: [
         'initialListPrice',
         'listPrice',
-        'quotedLinePrice',
         'appliedPriceList',
         'adjustments',
         'taxLines',

@@ -888,12 +888,6 @@ export const addPaymentDocument = graphql(
                 ... on IneligiblePaymentMethodError {
                     eligibilityCheckerMessage
                 }
-                ... on CouponRemovedDuringCheckoutError {
-                    removedCouponCodes
-                    previousTotalWithTax
-                    newTotalWithTax
-                    currencyCode
-                }
             }
         }
     `,
@@ -1046,6 +1040,10 @@ export const removeCouponCodeDocument = graphql(
         mutation RemoveCouponCode($couponCode: String!) {
             removeCouponCode(couponCode: $couponCode) {
                 ...TestOrderFragment
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
             }
         }
     `,

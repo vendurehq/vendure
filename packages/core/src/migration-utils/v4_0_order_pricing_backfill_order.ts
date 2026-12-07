@@ -4,7 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { PricedAdjustment, SnapshotTaxLine } from '../common/order-pricing/order-price-snapshot-types';
 import { countTaxLines } from '../common/order-pricing/rounding-part-limit';
 import { roundMoney } from '../common/round-money';
-import { hasTaxAmounts, StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
+import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../common/tax-utils';
 import { splitTax } from '../config/order/default-order-pricing-strategy';
 import {
     OrderLinePriceResult,
@@ -18,7 +18,7 @@ import {
     validateOrderPriceSnapshot,
 } from '../service/helpers/order-pricing/order-price-snapshot';
 
-import { V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v3_arithmetic';
+import { hasTaxAmounts, V3OrderLine, V3ShippingLine, V3Surcharge } from './v4_0_order_pricing_v3_arithmetic';
 
 // The per-order part of the v4 order pricing backfill (OSS-1833). It reads the stored rows of one
 // v3 order and returns its v4 snapshot, with the v3 arithmetic and no OrderPricingStrategy, so
@@ -1032,7 +1032,6 @@ export function v4ColumnValues(backfill: V4OrderBackfill): V4OrderColumnValues {
             discountedPrice: ss.discountedPrice,
             discountedPriceWithTax: ss.discountedPriceWithTax,
             adjustments: ss.discounts,
-            charges: [],
             taxLines: ss.taxLines,
         })),
         surcharges: snapshot.surcharges.map(sur => ({

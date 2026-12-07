@@ -7,6 +7,7 @@ import {
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { recordLoadedLinePrice } from '../../../common/order-pricing/loaded-line-price';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { ConfigService } from '../../../config/config.service';
 import {
@@ -498,7 +499,18 @@ describe('OrderPricingRunner', () => {
             ['line list price', o => (o.lines[0].listPrice = 1100)],
             ['line price basis', o => (o.lines[0].listPriceIncludesTax = true)],
             ['line initial list price', o => (o.lines[0].initialListPrice = 900)],
-            ['line quote', o => (o.lines[0].quotedLinePrice = 1900)],
+            [
+                'line quote',
+                o =>
+                    Object.assign(o.lines[0], { quotedLinePrice: 1900, quotedQuantity: o.lines[0].quantity }),
+            ],
+            [
+                'stored line price',
+                o => {
+                    Object.assign(o.lines[0], { linePrice: 1900, linePriceWithTax: 2280 });
+                    recordLoadedLinePrice(o.lines[0]);
+                },
+            ],
             ['line placed quantity', o => (o.lines[0].orderPlacedQuantity = 2)],
             ['line tax category', o => (o.lines[0].taxCategoryId = 2)],
             ['line tax rate', o => (o.lines[0].taxLines = [{ ...o.lines[0].taxLines[0], taxRate: 19 }])],

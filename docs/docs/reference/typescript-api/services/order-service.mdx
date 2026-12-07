@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="296" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="297" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -39,16 +39,16 @@ class OrderService implements OnApplicationBootstrap {
     removeItemFromOrder(ctx: RequestContext, orderId: ID, orderLineId: ID) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
     removeItemsFromOrder(ctx: RequestContext, orderId: ID, orderLineIds: ID[]) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
     removeAllItemsFromOrder(ctx: RequestContext, orderId: ID) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
-    addSurchargeToOrder(ctx: RequestContext, orderId: ID, surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>) => Promise<Order | OrderTotalWouldBeNegativeError>;
-    removeSurchargeFromOrder(ctx: RequestContext, orderId: ID, surchargeId: ID) => Promise<Order>;
+    addSurchargeToOrder(ctx: RequestContext, orderId: ID, surchargeInput: Partial<Omit<Surcharge, 'id' | 'createdAt' | 'updatedAt' | 'order'>>) => Promise<Order | OrderTotalWouldBeNegativeError | OrderModificationError>;
+    removeSurchargeFromOrder(ctx: RequestContext, orderId: ID, surchargeId: ID) => Promise<Order | OrderModificationError>;
     applyCouponCode(ctx: RequestContext, orderId: ID, couponCode: string) => Promise<ErrorResultUnion<ApplyCouponCodeResult, Order>>;
-    removeCouponCode(ctx: RequestContext, orderId: ID, couponCode: string) => ;
+    removeCouponCode(ctx: RequestContext, orderId: ID, couponCode: string) => Promise<Order | OrderModificationError>;
     getOrderPromotions(ctx: RequestContext, orderId: ID) => Promise<Promotion[]>;
     getNextOrderStates(order: Order) => readonly OrderState[];
-    setShippingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput) => Promise<Order>;
-    setBillingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput) => Promise<Order>;
-    unsetShippingAddress(ctx: RequestContext, orderId: ID) => Promise<Order>;
-    unsetBillingAddress(ctx: RequestContext, orderId: ID) => Promise<Order>;
+    setShippingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput) => Promise<Order | OrderModificationError>;
+    setBillingAddress(ctx: RequestContext, orderId: ID, input: CreateAddressInput) => Promise<Order | OrderModificationError>;
+    unsetShippingAddress(ctx: RequestContext, orderId: ID) => Promise<Order | OrderModificationError>;
+    unsetBillingAddress(ctx: RequestContext, orderId: ID) => Promise<Order | OrderModificationError>;
     getEligibleShippingMethods(ctx: RequestContext, orderId: ID) => Promise<ShippingMethodQuote[]>;
     getEligiblePaymentMethods(ctx: RequestContext, orderId: ID) => Promise<PaymentMethodQuote[]>;
     setShippingMethod(ctx: RequestContext, orderId: ID, shippingMethods: Array<ID | ShippingMethodSelectionInput>) => Promise<ErrorResultUnion<SetOrderShippingMethodResult, Order>>;
@@ -58,6 +58,7 @@ class OrderService implements OnApplicationBootstrap {
     modifyOrder(ctx: RequestContext, input: ModifyOrderInput) => Promise<ErrorResultUnion<ModifyOrderResult, Order>>;
     transitionPaymentToState(ctx: RequestContext, paymentId: ID, state: PaymentState) => Promise<ErrorResultUnion<TransitionPaymentToStateResult, Payment>>;
     addPaymentToOrder(ctx: RequestContext, orderId: ID, input: PaymentInput) => Promise<ErrorResultUnion<AddPaymentToOrderResult, Order>>;
+    revalidateCouponCodes(ctx: RequestContext, order: Order) => Promise<string[]>;
     addManualPaymentToOrder(ctx: RequestContext, input: ManualPaymentInput) => Promise<ErrorResultUnion<AddManualPaymentToOrderResult, Order>>;
     settlePayment(ctx: RequestContext, paymentId: ID) => Promise<ErrorResultUnion<SettlePaymentResult, Payment>>;
     cancelPayment(ctx: RequestContext, paymentId: ID) => Promise<ErrorResultUnion<CancelPaymentResult, Payment>>;
@@ -68,14 +69,14 @@ class OrderService implements OnApplicationBootstrap {
     refundOrder(ctx: RequestContext, input: RefundOrderInput) => Promise<ErrorResultUnion<RefundOrderResult, Refund>>;
     getRefundDestinations(ctx: RequestContext, orderId: ID) => Promise<Array<{ code: string; description: string; availableForPaymentIds: ID[] }>>;
     settleRefund(ctx: RequestContext, input: SettleRefundInput) => Promise<Refund>;
-    addCustomerToOrder(ctx: RequestContext, orderIdOrOrder: ID | Order, customer: Customer) => Promise<Order>;
+    addCustomerToOrder(ctx: RequestContext, orderIdOrOrder: ID | Order, customer: Customer) => Promise<Order | OrderModificationError>;
     addNoteToOrder(ctx: RequestContext, input: AddNoteToOrderInput) => Promise<Order>;
     updateOrderNote(ctx: RequestContext, input: UpdateOrderNoteInput) => Promise<HistoryEntry>;
     deleteOrderNote(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     deleteOrder(ctx: RequestContext, orderOrId: ID | Order) => ;
     mergeOrders(ctx: RequestContext, user: User, guestOrder?: Order, existingOrder?: Order) => Promise<Order | undefined>;
     repriceOrder(ctx: RequestContext, order: Order, input: RepriceOrderInput) => Promise<Order>;
-    applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: ApplyPriceAdjustmentsOptions) => Promise<Order>;
+    applyPriceAdjustments(ctx: RequestContext, order: Order, updatedOrderLines?: OrderLine[], relations?: RelationPaths<Order>, options?: OrderPricingOptions) => Promise<Order>;
     applyPriceAdjustmentsIfStale(ctx: RequestContext, order: Order) => Promise<Order>;
 }
 ```
@@ -270,6 +271,11 @@ is two OrderLines.
 Adjusts the quantity and/or custom field values of an existing OrderLine.
 
 If you need to adjust multiple OrderLines, use `adjustOrderLines()` instead.
+
+When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+`OrderLineChangeNotAllowedError`. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and
+its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### adjustOrderLines
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, lines: Array<{ orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>; quantity: number; customFields?: { [key: string]: any } }>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<{ order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>`}  since="3.1.0"  />
@@ -279,6 +285,11 @@ This method is more efficient than calling `adjustOrderLine` multiple times, as 
 the entire Order once, and only performs price adjustments once at the end.
 Since this method can return multiple error results, it is recommended to check the `errorResults`
 array to determine if any errors occurred.
+
+When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanChangeQuantity: false`,
+or a quantity of 0 on a line with `customerCanRemove: false`, returns an
+`OrderLineChangeNotAllowedError`. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and
+its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### removeItemFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -286,6 +297,11 @@ array to determine if any errors occurred.
 Removes the specified OrderLine from the Order.
 
 If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
+
+When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+`OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may
+do with them.
 ### removeItemsFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="3.1.0"  />
@@ -293,21 +309,30 @@ If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
 Removes the specified OrderLines from the Order.
 This method is more efficient than calling `removeItemFromOrder` multiple times, as it only needs to fetch
 the entire Order once, and only performs price adjustments once at the end.
+
+When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` returns an
+`OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
+[OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may
+do with them.
 ### removeAllItemsFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
 
 Removes all OrderLines from the Order.
+
+When `ctx.apiType` is `'shop'`, the lines with `customerCanRemove: false` stay, and the Order
+is returned without an error. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its
+[OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
 ### addSurchargeToOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, surchargeInput: Partial<Omit<<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, 'id' | 'createdAt' | 'updatedAt' | 'order'>>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderTotalWouldBeNegativeError>`}  since="4.0.0 returns an {@link OrderTotalWouldBeNegativeError} for a negative total"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, surchargeInput: Partial<Omit<<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>, 'id' | 'createdAt' | 'updatedAt' | 'order'>>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderTotalWouldBeNegativeError | OrderModificationError>`}  since="4.0.0 returns an {@link OrderTotalWouldBeNegativeError} for a negative total"  />
 
 Adds a [Surcharge](/reference/typescript-api/entities/surcharge#surcharge) to the Order. The Order is priced with the Surcharge before the
 Surcharge is saved: when it would make the Order's `totalWithTax` negative, this returns an
 `OrderTotalWouldBeNegativeError` and saves nothing, inside a transaction or not.
 ### removeSurchargeFromOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, surchargeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, surchargeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Removes a [Surcharge](/reference/typescript-api/entities/surcharge#surcharge) from the Order.
 ### applyCouponCode
@@ -318,7 +343,7 @@ Applies a coupon code to the Order, which should be a valid coupon code as speci
 of an active [Promotion](/reference/typescript-api/entities/promotion#promotion).
 ### removeCouponCode
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, couponCode: string) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, couponCode: string) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Removes a coupon code from the Order.
 ### getOrderPromotions
@@ -333,22 +358,22 @@ Returns all [Promotion](/reference/typescript-api/entities/promotion#promotion)s
 Returns the next possible states that the Order may transition to.
 ### setShippingAddress
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: CreateAddressInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: CreateAddressInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Sets the shipping address for the Order.
 ### setBillingAddress
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: CreateAddressInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: CreateAddressInput) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Sets the billing address for the Order.
 ### unsetShippingAddress
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="3.1.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}  since="3.1.0"  />
 
 Unsets the shipping address for the Order.
 ### unsetBillingAddress
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}  since="3.1.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}  since="3.1.0"  />
 
 Unsets the billing address for the Order.
 ### getEligibleShippingMethods
@@ -414,6 +439,20 @@ Transitions the given [Payment](/reference/typescript-api/entities/payment#payme
 
 Adds a new Payment to the Order. If the Order totalWithTax is covered by Payments, then the Order
 state will get automatically transitioned to the `PaymentSettled` or `PaymentAuthorized` state.
+### revalidateCouponCodes
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<string[]>`}  since="4.0.0"  />
+
+Checks the coupon codes of the Order again, with a write lock on their Promotion rows, and
+removes the ones that are no longer valid, such as a coupon which reached its usage limit.
+The lock serializes concurrent checkouts, so that only one Order claims a usage-limited
+coupon. Each removed code gets an `ORDER_COUPON_REMOVED` history entry and a
+[CouponCodeEvent](/reference/typescript-api/events/event-types#couponcodeevent) of type `removed`, as when the customer removes it. It does not price
+the Order: the caller does, and saves it. Returns the removed codes. It must be called in a
+transaction, which holds the lock until it commits.
+
+The default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) calls this on the move to `ArrangingPayment`, before it
+prices the Order.
 ### addManualPaymentToOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ManualPaymentInput) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><AddManualPaymentToOrderResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -484,7 +523,7 @@ destinations registered via [RefundDestinationStrategy](/reference/typescript-ap
 Settles a Refund by transitioning it to the `Settled` state.
 ### addCustomerToOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderIdOrOrder: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/entities/order#order'>Order</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderIdOrOrder: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/entities/order#order'>Order</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a> | OrderModificationError>`}   />
 
 Associates a Customer with the Order.
 ### addNoteToOrder
@@ -546,7 +585,7 @@ rather than from the tax zone, so this only affects the `includesTax: 'auto'` se
 custom ShippingCalculators which derive their tax rate from the RequestContext.
 ### applyPriceAdjustments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, updatedOrderLines?: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[], relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>, options?: <a href='/reference/typescript-api/orders/order-pricing-options#orderpricingoptions'>OrderPricingOptions</a>) => Promise<<a href='/reference/typescript-api/entities/order#order'>Order</a>>`}   />
 
 Prices the Order as a change to the cart, and saves it: the same as calling
 `OrderService.repriceOrder` with the reason `cart`.
@@ -565,7 +604,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="256" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="257" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 
@@ -574,7 +613,7 @@ interface RepriceOrderInput {
     reason: OrderPricingReason;
     changedLines?: OrderLine[];
     relations?: RelationPaths<Order>;
-    options?: ApplyPriceAdjustmentsOptions;
+    options?: OrderPricingOptions;
     previous?: OrderPricingPrevious;
 }
 ```
@@ -600,10 +639,10 @@ The lines whose list prices are calculated again.
 The relations of the returned Order.
 ### options
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions'>ApplyPriceAdjustmentsOptions</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-options#orderpricingoptions'>OrderPricingOptions</a>`}   />
 
 How the run treats shipping and the promotions already on the Order: see
-[ApplyPriceAdjustmentsOptions](/reference/typescript-api/orders/order-recalculation-strategy#applypriceadjustmentsoptions). On a seller Order, shipping is never recalculated and
+[OrderPricingOptions](/reference/typescript-api/orders/order-pricing-options#orderpricingoptions). On a seller Order, shipping is never recalculated and
 the promotions are frozen: it keeps the discounts copied from its aggregate Order.
 ### previous
 

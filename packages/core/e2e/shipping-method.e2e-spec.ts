@@ -698,6 +698,42 @@ describe('ShippingMethod resolver', () => {
             }
         });
 
+        // OSS-1828: the price of an Order in ArrangingPayment is frozen
+        it('leaves an order in ArrangingPayment alone when its shipping method is unassigned', async () => {
+            await adminClient.query(assignShippingMethodsToChannelDocument, {
+                input: { channelId, shippingMethodIds: [shippingMethodId] },
+            });
+            shopClient.setChannelToken('shipping-test-channel-token');
+            try {
+                await shopClient.asAnonymousUser();
+                await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                await shopClient.query(setShippingAddressDocument, {
+                    input: { streetLine1: '1 Test Street', countryCode: 'GB' },
+                });
+                await shopClient.query(setCustomerDocument, {
+                    input: { firstName: 'Frozen', lastName: 'Shipping', emailAddress: 'frozen@test.com' },
+                });
+                const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
+                    state: 'ArrangingPayment',
+                });
+                expect((transitionOrderToState as { state: string }).state).toBe('ArrangingPayment');
+                const { activeOrder: before } = await shopClient.query(getActiveOrderDocument);
+
+                await adminClient.query(removeShippingMethodsFromChannelDocument, {
+                    input: { channelId, shippingMethodIds: [shippingMethodId] },
+                });
+
+                const { activeOrder: after } = await shopClient.query(getActiveOrderDocument);
+                expect(after!.state).toBe('ArrangingPayment');
+                expect(after!.shippingLines).toHaveLength(1);
+                expect(after!.shipping).toBe(500);
+                expect(after!.totalWithTax).toBe(before!.totalWithTax);
+            } finally {
+                shopClient.setChannelToken('e2e-default-channel');
+            }
+        });
+
         it('historical orders still resolve shipping method after unassignment', async () => {
             try {
                 // Re-assign the shipping method to the channel so we can create a completed order

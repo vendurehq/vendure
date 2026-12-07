@@ -7,7 +7,6 @@ import {
     mergeConfig,
     minimumOrderAmount,
     orderFixedDiscount,
-    OrderLevelTaxCalculationStrategy,
 } from '@vendure/core';
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import path from 'path';
@@ -30,13 +29,13 @@ import {
     testOrderFragment,
 } from './graphql/shop-definitions';
 
-// OSS-1824: Vendure adds up the totals during a pricing run itself. With
-// OrderLevelTaxCalculationStrategy the tax is rounded once per rate group, for the totals that
-// promotions see as well as for the stored prices.
-describe('OrderLevelTaxCalculationStrategy', () => {
+// OSS-1824: Vendure adds up the totals during a pricing run itself. With taxRounding 'rate-group'
+// the tax is rounded once per rate group, for the totals that promotions see as well as for the
+// stored prices.
+describe("taxOptions.taxRounding: 'rate-group'", () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            taxOptions: { orderTaxCalculationStrategy: new OrderLevelTaxCalculationStrategy() },
+            taxOptions: { taxRounding: 'rate-group' },
         }),
     );
     const orderGuard: ErrorResultGuard<FragmentOf<typeof testOrderFragment>> = createErrorResultGuard(

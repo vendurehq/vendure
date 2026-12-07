@@ -306,6 +306,8 @@ export class OrderModifier {
                 customFields,
                 quantity: 0,
                 sellerId,
+                customerCanRemove: true,
+                customerCanChangeQuantity: true,
             }),
         );
         order.lines.push(orderLine);
@@ -323,9 +325,11 @@ export class OrderModifier {
      * @description
      * The part of the line changes that {@link OrderPricingStrategy}.afterPricing returned that would
      * change the Order (`changes` is `undefined` when nothing would change). A refused `pricingKey`
-     * is never added. Each quantity is limited to the saleable stock of its ProductVariant and to the
-     * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when the strategy asked for more.
-     * The lines that get fewer units than asked for are the `shortfalls`.
+     * is never added. A line with `customerCanChangeQuantity` keeps its quantity once it is there.
+     * Each quantity is limited to the saleable stock of its ProductVariant and to the
+     * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when a line gets fewer units.
+     * The lines that get fewer units than asked for (or, on a line the customer may change, than
+     * the customer's quantity) are the `shortfalls`.
      * A line with no units left is a removal. `stockCtx` is the context in which the saleable stock
      * is read: the Order's own Channel when the Order is edited from a global context.
      *
@@ -347,9 +351,18 @@ export class OrderModifier {
                 continue;
             }
             const existing = lineFor(add.pricingKey);
-            const quantity = await this.constrainStrategyLineQuantity(ctx, stockCtx, order, add, existing);
-            if (add.quantity > 0 && quantity < add.quantity) {
-                shortfalls.push({ pricingKey: add.pricingKey, requested: add.quantity, quantity });
+            // A line the customer may change keeps its quantity once it is there. The strategy's
+            // quantity is only the initial one, and 0 still removes the line.
+            const wanted =
+                existing &&
+                add.quantity > 0 &&
+                idsAreEqual(existing.productVariantId, add.productVariantId) &&
+                customerPermissionsOf(add).customerCanChangeQuantity
+                    ? { ...add, quantity: existing.quantity }
+                    : add;
+            const quantity = await this.constrainStrategyLineQuantity(ctx, stockCtx, order, wanted, existing);
+            if (wanted.quantity > 0 && quantity < wanted.quantity) {
+                shortfalls.push({ pricingKey: add.pricingKey, requested: wanted.quantity, quantity });
             }
             if (quantity <= 0) {
                 removeLines.add(add.pricingKey);
@@ -359,6 +372,7 @@ export class OrderModifier {
                 !existing ||
                 !idsAreEqual(existing.productVariantId, add.productVariantId) ||
                 existing.quantity !== quantity ||
+                !customerPermissionsAreEqual(existing, add) ||
                 (add.customFields != null &&
                     !(await this.customFieldsAreEqual(
                         ctx,
@@ -403,19 +417,25 @@ export class OrderModifier {
                 existing = undefined;
             }
             const line = existing ?? (await this.insertStrategyLine(ctx, order, add));
-            if (
-                existing &&
+            const customFieldsChanged =
+                existing != null &&
                 add.customFields != null &&
-                !(await this.customFieldsAreEqual(ctx, existing, add.customFields, existing.customFields))
-            ) {
-                existing.customFields = { ...existing.customFields, ...add.customFields };
+                !(await this.customFieldsAreEqual(ctx, existing, add.customFields, existing.customFields));
+            const permissionsChanged = existing != null && !customerPermissionsAreEqual(existing, add);
+            if (existing && (customFieldsChanged || permissionsChanged)) {
+                Object.assign(existing, customerPermissionsOf(add));
+                if (customFieldsChanged) {
+                    existing.customFields = { ...existing.customFields, ...add.customFields };
+                }
                 await this.connection.getRepository(ctx, OrderLine).save(existing, { reload: false });
-                await this.customFieldRelationService.updateRelations(
-                    ctx,
-                    OrderLine,
-                    { customFields: add.customFields },
-                    existing,
-                );
+                if (customFieldsChanged) {
+                    await this.customFieldRelationService.updateRelations(
+                        ctx,
+                        OrderLine,
+                        { customFields: add.customFields },
+                        existing,
+                    );
+                }
             }
             if (line.quantity !== add.quantity) {
                 await this.updateOrderLineQuantity(ctx, line, add.quantity, order);
@@ -468,8 +488,8 @@ export class OrderModifier {
         const lineChanges = existing ? quantity !== existing.quantity : quantity > 0;
         if (quantity < add.quantity && lineChanges) {
             Logger.warn(
-                `Order ${order.code}: the line "${add.pricingKey}" gets ${quantity} of the ${add.quantity} units ` +
-                    'that afterPricing asked for, because of the saleable stock or the order limits',
+                `Order ${order.code}: the line "${add.pricingKey}" is limited to ${quantity} of ${add.quantity} units, ` +
+                    'because of the saleable stock or the order limits',
                 'OrderPricing',
             );
         }
@@ -509,6 +529,7 @@ export class OrderModifier {
             quantity: 0,
             orderPlacedQuantity: 0,
             pricingKey: add.pricingKey,
+            ...customerPermissionsOf(add),
         });
         const inserted = await repo
             .createQueryBuilder()
@@ -1584,4 +1605,24 @@ export class OrderModifier {
         ].filter((id): id is ID => id != null);
         await this.stockLevelService.lockStockLevelsForVariants(ctx, variantIds);
     }
+}
+
+/**
+ * What the customer may do with a strategy's line, with the defaults filled in.
+ */
+function customerPermissionsOf(
+    add: OrderPricingLineToAdd,
+): Pick<OrderLine, 'customerCanRemove' | 'customerCanChangeQuantity'> {
+    return {
+        customerCanRemove: add.customerCanRemove ?? true,
+        customerCanChangeQuantity: add.customerCanChangeQuantity ?? false,
+    };
+}
+
+function customerPermissionsAreEqual(line: OrderLine, add: OrderPricingLineToAdd): boolean {
+    const permissions = customerPermissionsOf(add);
+    return (
+        line.customerCanRemove === permissions.customerCanRemove &&
+        line.customerCanChangeQuantity === permissions.customerCanChangeQuantity
+    );
 }

@@ -11,7 +11,7 @@ import { configureDefaultOrderProcess, DefaultOrderProcessOptions } from './defa
 
 /**
  * The check of the Order's lines on the transition from AddingItems to ArrangingPayment. The
- * other checks of the transition are turned off, and the reprice that follows the line check
+ * other checks of the transition are turned off, and the coupon check that follows the line check
  * throws, so that a test can see whether the transition got past the line check.
  */
 describe('DefaultOrderProcess line check', () => {
@@ -31,6 +31,7 @@ describe('DefaultOrderProcess line check', () => {
         });
         const orderService = {
             checkOrderLines: () => Promise.resolve(failingLines),
+            revalidateCouponCodes: () => Promise.reject(new Error('passed the line check')),
             repriceOrder: () => Promise.reject(new Error('passed the line check')),
         };
         const injector = {
