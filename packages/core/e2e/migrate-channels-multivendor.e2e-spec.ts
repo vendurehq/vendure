@@ -117,6 +117,22 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
                 ['TSHIRT', 1000],
                 ['TSHIRT-L', 1200],
             ]);
+            // Alice's lists are copies of her Store's base list and of the default Store's prices.
+            // Each copy keeps the public target of its original: the resolver reads only a list
+            // with a target, so without it her offers had no price in either Store.
+            const alicePrices =
+                await q(`SELECT pl.${q.e('code')} AS ${q.e('code')}, e.${q.e('price')} AS ${q.e('price')},
+                    (SELECT COUNT(*) FROM ${q.e('price_list_target')} tg
+                     WHERE tg.${q.e('priceListId')} = pl.${q.e('id')} AND tg.${q.e('type')} = 'public') AS ${q.e('targets')}
+                FROM ${q.e('price_list_entry')} e
+                INNER JOIN ${q.e('price_list')} pl ON pl.${q.e('id')} = e.${q.e('priceListId')}
+                INNER JOIN ${q.e('product_variant')} v ON v.${q.e('id')} = e.${q.e('productVariantId')}
+                WHERE pl.${q.e('ownerSellerId')} = ${String(alice.sellerId)} AND v.${q.e('sku')} = 'POSTER'
+                ORDER BY pl.${q.e('code')}`);
+            expect(alicePrices.map(p => [p.code, Number(p.price), Number(p.targets)])).toEqual([
+                ['__default_channel__-usd', 2000, 1],
+                ['base-usd', 2400, 1],
+            ]);
 
             // alice and alice-support hold one Store row and one Seller row each, and bob a Seller row
             const assignments = await q(`SELECT u.${q.e('identifier')} AS ${q.e('identifier')},

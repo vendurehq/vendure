@@ -638,7 +638,7 @@ class SellerChannelConversion {
     }
 
     /**
-     * Copies a PriceList, with its entries, to the Seller. `values` replaces columns of the copy,
+     * Copies a PriceList, with its entries and targets, to the Seller. `values` replaces columns of the copy,
      * and `variantIds` limits the entries.
      */
     private async copyPriceList(listId: ID, values: Record<string, unknown>, variantIds?: ID[]): Promise<ID> {
@@ -657,6 +657,20 @@ class SellerChannelConversion {
              SELECT ${entryIds.select}${entryColumns.map(c => `e.${esc(c)}`).join(', ')}, :copyId
              FROM ${tbl('price_list_entry')} e WHERE e.${esc('priceListId')} = :listId ${onlyVariants}`,
             { listId, copyId: copy.id, variantIds },
+        );
+        // The resolver reads only a list with a target, so the copy prices for the same buyers
+        const targetColumns = await this.copiedColumns('price_list_target', ['priceListId']);
+        const targetIds = await getExplicitIdClauses(
+            this.sql.queryRunner,
+            this.sql.qualified('price_list_target'),
+        );
+        await this.sql.run(
+            `INSERT INTO ${tbl('price_list_target')} (${targetIds.columns}${[...targetColumns, 'priceListId']
+                .map(esc)
+                .join(', ')})
+             SELECT ${targetIds.select}${targetColumns.map(c => `t.${esc(c)}`).join(', ')}, :copyId
+             FROM ${tbl('price_list_target')} t WHERE t.${esc('priceListId')} = :listId`,
+            { listId, copyId: copy.id },
         );
         return copy.id;
     }
