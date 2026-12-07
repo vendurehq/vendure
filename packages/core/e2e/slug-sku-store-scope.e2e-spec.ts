@@ -4,7 +4,7 @@ import {
     StoreGlobalCatalog as StoreGlobalCatalogInput,
 } from '@vendure/common/lib/generated-types';
 import { Product, ProductVariant, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -12,7 +12,6 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
 
 // Slugs are unique per Store, including the global products and collections it lists.
 // SKUs are unique per owner.
@@ -202,22 +201,20 @@ describe('Slug and SKU uniqueness per Store', () => {
         });
         await adminClient.asSuperAdmin();
         for (const token of [ALL_TOKEN, SELECTED_TOKEN, OTHER_TOKEN]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: token,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const createdStore = await createStore(adminClient, {
+                code: token,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelIds[token] = (createChannel as any).id;
+            channelIds[token] = createdStore.storeId;
             if (token === ALL_TOKEN) {
                 await adminClient.query(updateChannel, {
                     input: {
-                        id: (createChannel as any).id,
+                        id: createdStore.storeId,
                         globalCatalog: StoreGlobalCatalogInput.ALL,
                     },
                 });
