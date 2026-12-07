@@ -495,7 +495,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
                 continue;
             }
             const versions = new Map(result.keys.map(k => [String(k.key), String(k.version)]));
-            const keys = [...versions.keys()].sort();
+            const keys = [...versions.keys()].sort((a, b) => a.localeCompare(b));
             if (
                 keys.length > BUYER_VISIBILITY_KEYS_WARNING_THRESHOLD &&
                 !this.warnedStrategies.has(strategy.code)
