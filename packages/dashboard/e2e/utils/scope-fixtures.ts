@@ -1,6 +1,7 @@
-import { type Browser, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../src/lib/storage-keys.js';
+import { LoginPage } from '../page-objects/login-page.js';
 
 import { VendureAdminClient } from './vendure-admin-client.js';
 
@@ -18,6 +19,8 @@ export class ScopeFixtures {
     readonly roleIds: string[] = [];
     readonly administratorIds: string[] = [];
     readonly customerPoolIds: string[] = [];
+    /** Products to delete, with the Channel token they were created in. */
+    readonly products: Array<{ id: string; channelToken?: string }> = [];
 
     private constructor(
         private readonly client: VendureAdminClient,
@@ -80,9 +83,22 @@ export class ScopeFixtures {
 
     /** Creates a Market in the Store whose Channel token is `storeCode`. */
     async createMarket(storeCode: string, code: string, currencyCode: string): Promise<string> {
+        const { zones } = await this.gql(
+            `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
+        );
+        const zoneId = zones.items[0].id as string;
         const { createMarket } = await this.gql(
             `mutation ($input: CreateMarketInput!) { createMarket(input: $input) { id } }`,
-            { input: { code, currencyCode, defaultLanguageCode: 'en', pricesIncludeTax: false } },
+            {
+                input: {
+                    code,
+                    currencyCode,
+                    defaultLanguageCode: 'en',
+                    pricesIncludeTax: false,
+                    defaultTaxZoneId: zoneId,
+                    defaultShippingZoneId: zoneId,
+                },
+            },
             storeCode,
         );
         return createMarket.id;
@@ -144,8 +160,80 @@ export class ScopeFixtures {
         return createAdministrator.id;
     }
 
+    /**
+     * Creates a Product with one variant. Created with a Store's Channel token (its code), the
+     * Store owns it; without one it is global.
+     */
+    async createProduct(
+        name: string,
+        options: { channelToken?: string; stockOnHand?: number; trackInventory?: boolean } = {},
+    ): Promise<{ productId: string; variantId: string }> {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const { createProduct } = await this.gql(
+            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+            { input: { translations: [{ languageCode: 'en', name, slug, description: '' }] } },
+            options.channelToken,
+        );
+        this.products.push({ id: createProduct.id, channelToken: options.channelToken });
+        const { createProductVariants } = await this.gql(
+            `mutation ($input: [CreateProductVariantInput!]!) { createProductVariants(input: $input) { id } }`,
+            {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: `${slug}-sku`,
+                        price: 1000,
+                        stockOnHand: options.stockOnHand ?? 100,
+                        trackInventory: options.trackInventory ? 'TRUE' : 'INHERIT',
+                        translations: [{ languageCode: 'en', name }],
+                    },
+                ],
+            },
+            options.channelToken,
+        );
+        return { productId: createProduct.id, variantId: createProductVariants[0].id };
+    }
+
+    /**
+     * Creates an administrator with one Role of the given permissions at the given scope, and
+     * returns the email address to sign in with.
+     */
+    async createAdministratorWithRole(
+        name: string,
+        permissions: string[],
+        scope: Record<string, string>,
+    ): Promise<string> {
+        const roleId = await this.createRole({ code: `${name}-role`, description: name, permissions });
+        await this.createAdministrator(name, [{ roleId, scope }]);
+        return `${name}@test.com`;
+    }
+
+    /**
+     * Signs in as an administrator created here, in a new browser context, so that the scope it
+     * picks is not saved in the user settings of the shared superadmin.
+     */
+    async signIn(
+        browser: Browser,
+        emailAddress: string,
+    ): Promise<{ page: Page; close: () => Promise<void> }> {
+        const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+        const page = await context.newPage();
+        const loginPage = new LoginPage(page);
+        await loginPage.goto();
+        await loginPage.login(emailAddress, E2E_ADMIN_PASSWORD);
+        await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+        return { page, close: () => context.close() };
+    }
+
     /** Deletes everything created, then closes the API client's browser context. */
     async cleanUp() {
+        for (const product of this.products) {
+            await this.gql(
+                `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
+                { id: product.id },
+                product.channelToken,
+            );
+        }
         const deletions: Array<[string, string[]]> = [
             ['deleteAdministrators', this.administratorIds],
             ['deleteRoles', this.roleIds],
@@ -192,4 +280,23 @@ async function startInScope(page: Page, scope: { kind: 'GLOBAL' } | { kind: 'STO
         },
         { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, activeScope: scope },
     );
+}
+
+/**
+ * Makes `scope` the active scope of the Dashboard in the page, as the scope switcher saves it,
+ * and reloads the page.
+ */
+export async function setDashboardScope(
+    page: Page,
+    scope: { kind: 'GLOBAL' | 'STORE' | 'SELLER'; storeId?: string; sellerId?: string },
+) {
+    await page.evaluate(
+        ({ key, settingsKey, value }) => {
+            localStorage.setItem(key, JSON.stringify(value));
+            const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+            localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: value }));
+        },
+        { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, value: scope },
+    );
+    await page.reload();
 }

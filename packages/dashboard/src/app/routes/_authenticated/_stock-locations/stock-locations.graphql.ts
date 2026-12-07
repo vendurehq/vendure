@@ -3,6 +3,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const stockLocationFragment = graphql(`
     fragment StockLocationItem on StockLocation {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         createdAt
         updatedAt
         name

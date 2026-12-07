@@ -305,6 +305,8 @@ export type Asset = Node & {
   languageCode: LanguageCode;
   mimeType: Scalars['String']['output'];
   name: Scalars['String']['output'];
+  /** The owner of the Asset, who may edit it. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   preview: Scalars['String']['output'];
   source: Scalars['String']['output'];
   tags: Array<Tag>;
@@ -324,6 +326,8 @@ export type AssetFilterParameter = {
   languageCode?: InputMaybe<StringOperators>;
   mimeType?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   preview?: InputMaybe<StringOperators>;
   source?: InputMaybe<StringOperators>;
   type?: InputMaybe<StringOperators>;
@@ -700,6 +704,8 @@ export type Collection = Node & {
   isPrivate: Scalars['Boolean']['output'];
   languageCode?: Maybe<LanguageCode>;
   name: Scalars['String']['output'];
+  /** The owner of the Collection, who may edit it. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   parent?: Maybe<Collection>;
   parentId: Scalars['ID']['output'];
   position: Scalars['Int']['output'];
@@ -732,6 +738,8 @@ export type CollectionFilterParameter = {
   isPrivate?: InputMaybe<BooleanOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   parentId?: InputMaybe<IdOperators>;
   position?: InputMaybe<NumberOperators>;
   productVariantCount?: InputMaybe<NumberOperators>;
@@ -2346,6 +2354,8 @@ export type Facet = Node & {
   isPrivate: Scalars['Boolean']['output'];
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
+  /** The owner of the Facet, who may edit it. Since 4.0.0 */
+  owner?: Maybe<Owner>;
   translations: Array<FacetTranslation>;
   updatedAt: Scalars['DateTime']['output'];
   /** Returns a paginated, sortable, filterable list of the Facet's values. Added in v2.1.0. */
@@ -2367,6 +2377,8 @@ export type FacetFilterParameter = {
   isPrivate?: InputMaybe<BooleanOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -5904,6 +5916,8 @@ export type PaymentMethodFilterParameter = {
   enabled?: InputMaybe<BooleanOperators>;
   id?: InputMaybe<IdOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -6573,6 +6587,10 @@ export type ProductFilterParameter = {
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
   optionGroupId?: InputMaybe<IdOperators>;
+  /** Filters by the owning Seller: null for a global or Store-owned Product. Since 4.0.0 */
+  ownerSellerId?: InputMaybe<IdOperators>;
+  /** Filters by the owning Store: null for a global or Seller-owned Product. Since 4.0.0 */
+  ownerStoreId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
   slug?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
@@ -6649,6 +6667,8 @@ export type ProductOptionGroupFilterParameter = {
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   /** The number of products that use this option group */
   productCount?: InputMaybe<NumberOperators>;
   updatedAt?: InputMaybe<DateOperators>;
@@ -6908,6 +6928,10 @@ export type ProductVariantFilterParameter = {
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
   outOfStockThreshold?: InputMaybe<NumberOperators>;
+  /** Filters by the Seller which owns the variant's Product. Since 4.0.0 */
+  ownerSellerId?: InputMaybe<IdOperators>;
+  /** Filters by the Store which owns the variant's Product. Since 4.0.0 */
+  ownerStoreId?: InputMaybe<IdOperators>;
   /**
    * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
    * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
@@ -7061,6 +7085,8 @@ export type PromotionFilterParameter = {
   endsAt?: InputMaybe<DateOperators>;
   id?: InputMaybe<IdOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   perCustomerUsageLimit?: InputMaybe<NumberOperators>;
   startsAt?: InputMaybe<DateOperators>;
   updatedAt?: InputMaybe<DateOperators>;
@@ -8704,6 +8730,8 @@ export type ShippingMethodFilterParameter = {
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 
@@ -8873,6 +8901,8 @@ export type StockLocationFilterParameter = {
   description?: InputMaybe<StringOperators>;
   id?: InputMaybe<IdOperators>;
   name?: InputMaybe<StringOperators>;
+  ownerSellerId?: InputMaybe<IdOperators>;
+  ownerStoreId?: InputMaybe<IdOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
 

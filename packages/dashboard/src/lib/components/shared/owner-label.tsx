@@ -1,5 +1,8 @@
+import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 
 export interface OwnerLabelProps {
@@ -11,20 +14,50 @@ export interface OwnerLabelProps {
     globalLabel?: React.ReactNode;
 }
 
+const emptyScopes: readonly RoleScope[] = [];
+
 /**
  * @description
  * Names the owner of an entity, or the scope of a role assignment: the global label, the
- * Store's code or the Seller's name.
+ * Store's code or the Seller's name. Resolves from {@link useScope}'s already-loaded Stores and
+ * Sellers first to avoid per-row lookups, falling back to {@link useScopeLabels} only for ids not
+ * yet loaded.
  *
  * @docsCategory components
  * @docsPage OwnerLabel
  * @since 4.0.0
  */
 export function OwnerLabel({ owner, globalLabel }: Readonly<OwnerLabelProps>) {
-    const scopes = useMemo(() => [owner], [owner]);
-    const { labelFor } = useScopeLabels(scopes);
-    if (owner.kind === 'GLOBAL' && globalLabel !== undefined) {
-        return <>{globalLabel}</>;
+    const { t } = useLingui();
+    const { stores, sellers } = useScope();
+
+    const cachedLabel = useMemo(() => {
+        if (owner.kind === 'GLOBAL') {
+            return globalLabel !== undefined ? globalLabel : t`All Stores`;
+        }
+        if (owner.kind === 'STORE' && owner.storeId) {
+            const store = stores.items.find(s => s.id === owner.storeId);
+            if (store) {
+                return store.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : store.code;
+            }
+        }
+        if (owner.kind === 'SELLER' && owner.sellerId) {
+            const seller = sellers.items.find(s => s.id === owner.sellerId);
+            if (seller) {
+                return seller.name;
+            }
+        }
+        return undefined;
+    }, [owner, globalLabel, stores.items, sellers.items, t]);
+
+    const fallbackScopes = useMemo(
+        () => (cachedLabel === undefined ? [owner] : emptyScopes),
+        [cachedLabel, owner],
+    );
+    const { labelFor } = useScopeLabels(fallbackScopes);
+
+    if (cachedLabel !== undefined) {
+        return <>{cachedLabel}</>;
     }
     return <>{labelFor(owner)}</>;
 }

@@ -13,6 +13,11 @@ export const collectionListDocument = graphql(
             collections(options: $options) {
                 items {
                     id
+                    owner {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     createdAt
                     updatedAt
                     featuredAsset {
@@ -47,6 +52,11 @@ export const collectionDetailDocument = graphql(
         query CollectionDetail($id: ID!) {
             collection(id: $id) {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name

@@ -5,6 +5,11 @@ export const optionGroupListDocument = graphql(`
         productOptionGroups(options: $options) {
             items {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name
