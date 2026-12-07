@@ -85,8 +85,8 @@ type SearchProductsShopQueryVariablesExt = {
 describe('Default search plugin', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            // Used without `init()`, so that the default options (indexStockStatus and
-            // indexCurrencyCode on) are what is tested.
+            // Used without `init()`, so that the default options (indexStockStatus on) are what
+            // is tested.
             plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
         }),
     );
@@ -951,14 +951,14 @@ describe('Default search plugin', () => {
     describe('reindex job from the default Channel', () => {
         it('runs with the full rows of the default Channel Store', async () => {
             await awaitRunningJobs(adminClient);
-            // The indexer reads the Channels of the variants with the job's context before it
-            // switches the context to each of those Channels
+            // The indexer reads the Stores of the variants with the job's context before it
+            // switches the context to each of those Stores
             const channelAssignmentService = server.app.get(ChannelAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
-            const getChannelsOfMembers =
-                channelAssignmentService.getChannelsOfMembers.bind(channelAssignmentService);
+            const getStoreIdsOfMembers =
+                channelAssignmentService.getStoreIdsOfMembers.bind(channelAssignmentService);
             const spy = vi
-                .spyOn(channelAssignmentService, 'getChannelsOfMembers')
+                .spyOn(channelAssignmentService, 'getStoreIdsOfMembers')
                 .mockImplementation((ctx: any, ...args: any[]) => {
                     seen.push({
                         isGlobal: ctx.isGlobal,
@@ -966,7 +966,7 @@ describe('Default search plugin', () => {
                         poolCode: ctx.pool?.code,
                         salesChannelToken: ctx.salesChannel?.token,
                     });
-                    return (getChannelsOfMembers as any)(ctx, ...args);
+                    return (getStoreIdsOfMembers as any)(ctx, ...args);
                 });
             try {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -2218,7 +2218,6 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop en', // fallback language en
                         'Orchid',
@@ -2232,6 +2231,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);
@@ -2247,14 +2251,11 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop de', // language de
                         'Orchid',
-                        // T_4 was indexed before the default Channel had de, and each Channel's
-                        // rows are written in its own languages, so this falls back to en until
-                        // T_4 is indexed again, like the other Products in the list
-                        'product en',
+                        // Every language of a translation is indexed, whatever the Store's languages
+                        'product de',
                         'Road Bike',
                         'Running Shoe',
                         'Skipping Rope',
@@ -2264,6 +2265,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);
@@ -2279,7 +2285,6 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop zh', // language zh
                         'Orchid',
@@ -2293,6 +2298,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);

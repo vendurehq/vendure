@@ -18,12 +18,12 @@ import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store } from '../../../entity/store/store.entity';
 import { ensureStoreMirrorInSync } from '../../../migration-utils/v4_0_stores_mirror';
-import { SearchIndexItem } from '../../../plugin/default-search-plugin/entities/search-index-item.entity';
+import { searchIndexEntities } from '../../../plugin/default-search-plugin/entities/search-index-entities';
 
 import { deleteStoreMirror, findStoreMirrorDrift, writeStoreMirror } from './store-mirror';
 import { StoreMirrorInsertGuard } from './store-mirror-guard';
 
-const entities = [...Object.values(coreEntitiesMap), SearchIndexItem] as Array<Type<any>>;
+const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
 
 describe('store mirror', () => {
     let dataSource: DataSource;

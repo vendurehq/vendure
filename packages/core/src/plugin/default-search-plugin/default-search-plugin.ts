@@ -3,7 +3,7 @@ import { ModuleRef } from '@nestjs/core';
 import { SearchReindexResponse } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { buffer, debounceTime, delay, filter, map } from 'rxjs/operators';
-import { Column, In, PrimaryColumn } from 'typeorm';
+import { Column, In, Index } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
@@ -33,7 +33,9 @@ import { VendurePlugin } from '../vendure-plugin';
 import { stockStatusExtension } from './api/api-extensions';
 import { AdminFulltextSearchResolver, ShopFulltextSearchResolver } from './api/fulltext-search.resolver';
 import { BUFFER_SEARCH_INDEX_UPDATES, PLUGIN_INIT_OPTIONS } from './constants';
-import { SearchIndexItem } from './entities/search-index-item.entity';
+import { searchIndexEntities } from './entities/search-index-entities';
+import { SearchItem } from './entities/search-item.entity';
+import { SearchPrice } from './entities/search-price.entity';
 import { FulltextSearchService } from './fulltext-search.service';
 import { IndexerController } from './indexer/indexer.controller';
 import { SearchIndexService } from './indexer/search-index.service';
@@ -79,7 +81,7 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
 @VendurePlugin({
     imports: [PluginCommonModule],
     configuration: config => {
-        DefaultSearchPlugin.addIndexColumnsToEntity();
+        DefaultSearchPlugin.addIndexColumnsToEntity(config.dbConnectionOptions.type);
         return config;
     },
     providers: [
@@ -103,7 +105,7 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
             DefaultSearchPlugin.options.indexStockStatus === true ? stockStatusExtension : undefined,
         resolvers: [ShopFulltextSearchResolver],
     },
-    entities: [SearchIndexItem],
+    entities: searchIndexEntities,
     compatibility: '>0.0.0',
 })
 export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -194,7 +196,6 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         return {
             ...options,
             indexStockStatus: options.indexStockStatus ?? true,
-            indexCurrencyCode: options.indexCurrencyCode ?? true,
         };
     }
 
@@ -308,7 +309,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             // See the TaxRateEvent subscription above.
             .pipe(delay(1))
             .subscribe(async event => {
-                // TODO(v4-channels P7-1): the index is per Channel, and the Store's Channel has its id.
+                // TODO(v4-channels P7-2): the reindex job runs in the context of the Store's Channel, which has the Store's id; it will take the Store.
                 const channel = await this.connection.getRepository(event.ctx, Channel).findOne({
                     where: { id: event.store.id },
                     relations: { defaultTaxZone: true, defaultShippingZone: true, seller: true },
@@ -351,26 +352,27 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
     }
 
     /**
-     * Adds the columns needed by the `indexStockStatus` and `indexCurrencyCode` options to the
-     * SearchIndexItem entity, unless they are turned off. Run from the `configuration` hook rather
-     * than `init()`, so that a plugin used without calling `init()` gets the columns too.
+     * Adds the index on the Market and the price of SearchPrice, which the price sort reads: its
+     * price column is added by the money strategy, so it can't be declared on the class. On Postgres,
+     * also adds the `tsv` column, which the indexer writes and the PostgresSearchStrategy searches, to
+     * the SearchItem entity. Run from the `configuration` hook, as the database type is known only
+     * there.
      *
      * @internal
      */
-    static addIndexColumnsToEntity() {
+    static addIndexColumnsToEntity(dbType?: string) {
         if (this.indexColumnsAdded) {
             return;
         }
         this.indexColumnsAdded = true;
-        const instance = new SearchIndexItem();
-        if (this.options.indexStockStatus === true) {
-            Column({ type: 'boolean', default: true })(instance, 'inStock');
-            Column({ type: 'boolean', default: true })(instance, 'productInStock');
-        }
-        if (this.options.indexCurrencyCode === true) {
-            // ISO 4217 codes are 3 characters. The explicit length keeps the composite primary key
-            // within MySQL's 3072-byte limit when the ids are uuids (varchar(255) each).
-            PrimaryColumn({ type: 'varchar', length: 3 })(instance, 'currencyCode');
+        Index(['marketId', 'price'])(SearchPrice);
+        if (dbType === 'postgres' || dbType === 'aurora-postgres' || dbType === 'cockroachdb') {
+            Column({ type: 'tsvector', nullable: true, select: false })(new SearchItem(), 'tsv');
+            // The PostgresSearchStrategy creates the GIN text index on init, as an expression index
+            // with the btree_gin extension, or on the column alone without it. They are registered so
+            // that synchronize and generated migrations leave them in place.
+            Index('IDX_search_item_owner_tsv', { synchronize: false })(SearchItem);
+            Index('IDX_search_item_tsv', { synchronize: false })(SearchItem);
         }
     }
 }

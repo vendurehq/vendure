@@ -1,6 +1,6 @@
 /**
  * Postgres B-tree index rows are limited to 2704 bytes, and the `productName`, `productVariantName`
- * and `description` columns of the SearchIndexItem have B-tree indexes on Postgres. We truncate below
+ * and `description` columns of the SearchItem have B-tree indexes on Postgres. We truncate below
  * that limit to leave room for the index tuple overhead.
  * https://github.com/vendurehq/vendure/issues/745
  * https://github.com/vendurehq/vendure/issues/5367

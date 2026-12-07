@@ -42,9 +42,12 @@ type SearchResult {
     productVariantId: ID!
     productVariantName: String!
     productVariantAsset: SearchResultAsset
-    price: SearchResultPrice!
-    priceWithTax: SearchResultPrice!
-    currencyCode: CurrencyCode!
+    "The price in the Market of the request, or null without one: see SearchResultPrice"
+    price: SearchResultPrice
+    "The price with tax in the Market of the request, or null without one: see SearchResultPrice"
+    priceWithTax: SearchResultPrice
+    "The currency of the Market of the request, or null when the request has no Market"
+    currencyCode: CurrencyCode
     description: String!
     facetIds: [ID!]!
     facetValueIds: [ID!]!
@@ -54,7 +57,11 @@ type SearchResult {
     score: Float!
 }
 
-"The price of a search result product, either as a range or as a single price"
+"""
+The price of a search result product, either as a range or as a single price. It is the price of
+the default offer (the buy box) in the Market of the request. A variant without a price in the
+Market has a null price, and is sorted after the variants with a price.
+"""
 union SearchResultPrice = PriceRange | SinglePrice
 
 "The price value where the result has a single price"

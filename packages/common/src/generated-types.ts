@@ -8104,17 +8104,23 @@ export type SearchResponse = {
 
 export type SearchResult = {
   __typename?: 'SearchResult';
-  /** An array of ids of the Channels in which this result appears */
+  /**
+   * An array of ids of the Channels in which this result appears
+   * @deprecated Use storeIds
+   */
   channelIds: Array<Scalars['ID']['output']>;
   /** An array of ids of the Collections in which this result appears */
   collectionIds: Array<Scalars['ID']['output']>;
-  currencyCode: CurrencyCode;
+  /** The currency of the Market of the request, or null when the request has no Market */
+  currencyCode?: Maybe<CurrencyCode>;
   description: Scalars['String']['output'];
   enabled: Scalars['Boolean']['output'];
   facetIds: Array<Scalars['ID']['output']>;
   facetValueIds: Array<Scalars['ID']['output']>;
-  price: SearchResultPrice;
-  priceWithTax: SearchResultPrice;
+  /** The price in the Market of the request, or null without one: see SearchResultPrice */
+  price?: Maybe<SearchResultPrice>;
+  /** The price with tax in the Market of the request, or null without one: see SearchResultPrice */
+  priceWithTax?: Maybe<SearchResultPrice>;
   productAsset?: Maybe<SearchResultAsset>;
   productId: Scalars['ID']['output'];
   productName: Scalars['String']['output'];
@@ -8125,6 +8131,8 @@ export type SearchResult = {
   score: Scalars['Float']['output'];
   sku: Scalars['String']['output'];
   slug: Scalars['String']['output'];
+  /** An array of ids of the Stores which have this result */
+  storeIds: Array<Scalars['ID']['output']>;
 };
 
 export type SearchResultAsset = {
@@ -8134,7 +8142,11 @@ export type SearchResultAsset = {
   preview: Scalars['String']['output'];
 };
 
-/** The price of a search result product, either as a range or as a single price */
+/**
+ * The price of a search result product, either as a range or as a single price. It is the price of
+ * the default offer (the buy box) in the Market of the request. A variant without a price in the
+ * Market has a null price, and is sorted after the variants with a price.
+ */
 export type SearchResultPrice = PriceRange | SinglePrice;
 
 export type SearchResultSortParameter = {
