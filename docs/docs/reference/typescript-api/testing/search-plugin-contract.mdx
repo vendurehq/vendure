@@ -1,0 +1,323 @@
+---
+title: "Search Plugin Contract"
+generated: true
+---
+## setUpSearchContractFixture
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="292" packageName="@vendure/testing" since="4.0.0" />
+
+Creates the catalogue of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture) through the Admin API, and waits
+until the search plugin has indexed it. Call it once per server, after `server.init()` and
+`adminClient.asSuperAdmin()`. The server's initial data needs a Zone and a StockLocation. The
+fixture creates its own Stores, so the catalogue of the initial data doesn't affect the cases.
+
+The admin client is left in the context it started in.
+
+*Example*
+
+```ts
+const fixture = await setUpSearchContractFixture({ adminClient, shopClient, awaitIndexed });
+for (const contractCase of searchContractCases) {
+    it(contractCase.description, async () => {
+        expect(await contractCase.run(env, fixture)).toEqual([]);
+    });
+}
+```
+
+```ts title="Signature"
+function setUpSearchContractFixture(env: SearchContractEnvironment): Promise<SearchContractFixture>
+```
+Parameters
+
+### env
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment'>SearchContractEnvironment</a>`} />
+
+## searchContractCases
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="542" packageName="@vendure/testing" since="4.0.0" />
+
+The cases of the search plugin contract, which every search plugin must pass. Each case takes
+the [SearchContractEnvironment](/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment) and the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and returns its
+failures. Run them with any test runner:
+
+*Example*
+
+```ts
+describe('search plugin contract', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(config);
+    const env = { adminClient, shopClient, awaitIndexed: () => awaitRunningJobs(adminClient) };
+    let fixture: SearchContractFixture;
+
+    beforeAll(async () => {
+        await server.init({ initialData, customerCount: 0 });
+        await adminClient.asSuperAdmin();
+        fixture = await setUpSearchContractFixture(env);
+    });
+
+    it.each(searchContractCases.map(c => [c.description, c]))('%s', async (_, contractCase) => {
+        expect(await contractCase.run(env, fixture)).toEqual([]);
+    });
+});
+```
+
+## SEARCH_CONTRACT_CATALOG
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="32" packageName="@vendure/testing" since="4.0.0" />
+
+The catalogue of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture). Prices are net, in minor units, and the
+Stores' prices don't include tax. Every product is global and listed in both Stores, except the
+Blender, which Store B owns.
+
+| Product | SKU | Colour | Store A, USD | Store A, GBP | Store B, USD | German name |
+| --- | --- | --- | --- | --- | --- | --- |
+| Kettle | KETTLE-RED | red | 3000 (and a Seller offer at 3300) | 2500 | 3000 | Vertrag Wasserkocher |
+| Kettle | KETTLE-BLUE | blue | 3500 | 2900 | 3500 | Vertrag Wasserkocher |
+| Toaster | TOASTER | red | 5000, out of stock | 4200, out of stock | 5000, out of stock | (none) |
+| Mug | MUG-SMALL | blue | 1000 | excluded from the Market | 1000 | Vertrag Becher |
+| Mug | MUG-LARGE | blue | 1200 | excluded from the Market | 1200 | Vertrag Becher |
+| Lamp | LAMP | (none) | 2000 | no price | 2000 | Vertrag Lampe |
+| Blender | BLENDER | red | (not listed) | (not listed) | 4000 | (none) |
+
+Store A's Collection holds the Kettle and the Toaster. Its ONLY SalesChannel sells the Kettle
+and the Mug.
+
+## SearchContractEnvironment
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="13" packageName="@vendure/testing" since="4.0.0" />
+
+What the search contract cases need from the test environment. The clients are those of
+[createTestEnvironment](/reference/typescript-api/testing/create-test-environment#createtestenvironment), with the admin client logged in as a SuperAdmin. The search
+plugin under test must be in the server's config.
+
+```ts title="Signature"
+interface SearchContractEnvironment {
+    adminClient: SimpleGraphQLClient;
+    shopClient: SimpleGraphQLClient;
+    awaitIndexed: () => Promise<void>;
+}
+```
+
+<div className="members-wrapper">
+
+### adminClient
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`}   />
+
+
+### shopClient
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`}   />
+
+
+### awaitIndexed
+
+<MemberInfo kind="property" type={`() => Promise<void>`}   />
+
+
+
+
+</div>
+## SearchContractStore
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="31" packageName="@vendure/testing" since="4.0.0" />
+
+One Store of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture).
+
+```ts title="Signature"
+interface SearchContractStore {
+    storeId: string;
+    token: string;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### token
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## SearchContractMarket
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="45" packageName="@vendure/testing" since="4.0.0" />
+
+A Market of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture).
+
+```ts title="Signature"
+interface SearchContractMarket {
+    id: string;
+    code: string;
+    currencyCode: string;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## SearchContractProduct
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="59" packageName="@vendure/testing" since="4.0.0" />
+
+The ids of a Product of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and of its variants by SKU.
+
+```ts title="Signature"
+interface SearchContractProduct {
+    productId: string;
+    variantIds: Record<string, string>;
+}
+```
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### variantIds
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+
+
+
+</div>
+## SearchContractFixture
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="73" packageName="@vendure/testing" since="4.0.0" />
+
+The catalogue that [setUpSearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#setupsearchcontractfixture) creates. The cases know its shape; see
+[SEARCH_CONTRACT_CATALOG](/reference/typescript-api/testing/search-plugin-contract#search_contract_catalog) for the products, prices and facet values.
+
+```ts title="Signature"
+interface SearchContractFixture {
+    storeA: SearchContractStore;
+    storeB: SearchContractStore;
+    marketsA: { usd: SearchContractMarket; gbp: SearchContractMarket };
+    marketB: SearchContractMarket;
+    onlyChannelA: { id: string; token: string };
+    products: {
+        kettle: SearchContractProduct;
+        toaster: SearchContractProduct;
+        mug: SearchContractProduct;
+        lamp: SearchContractProduct;
+        blender: SearchContractProduct;
+    };
+    facetValues: { red: string; blue: string };
+    collectionA: string;
+    seller: { id: string; listingId: string };
+}
+```
+
+<div className="members-wrapper">
+
+### storeA
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
+
+
+### storeB
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
+
+
+### marketsA
+
+<MemberInfo kind="property" type={`{ usd: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractmarket'>SearchContractMarket</a>; gbp: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractmarket'>SearchContractMarket</a> }`}   />
+
+
+### marketB
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractmarket'>SearchContractMarket</a>`}   />
+
+
+### onlyChannelA
+
+<MemberInfo kind="property" type={`{ id: string; token: string }`}   />
+
+
+### products
+
+<MemberInfo kind="property" type={`{         kettle: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractproduct'>SearchContractProduct</a>;         toaster: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractproduct'>SearchContractProduct</a>;         mug: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractproduct'>SearchContractProduct</a>;         lamp: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractproduct'>SearchContractProduct</a>;         blender: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractproduct'>SearchContractProduct</a>;     }`}   />
+
+
+### facetValues
+
+<MemberInfo kind="property" type={`{ red: string; blue: string }`}   />
+
+
+### collectionA
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`{ id: string; listingId: string }`}   />
+
+
+
+
+</div>
+## SearchContractCase
+
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="105" packageName="@vendure/testing" since="4.0.0" />
+
+One case of the search plugin contract. `run` makes its searches and returns one message per
+failed check, so an empty array is a pass. It doesn't throw on a failed check, so that a test
+runner can report every failure at once.
+
+```ts title="Signature"
+interface SearchContractCase {
+    id: string;
+    description: string;
+    run: (env: SearchContractEnvironment, fixture: SearchContractFixture) => Promise<string[]>;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### run
+
+<MemberInfo kind="property" type={`(env: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment'>SearchContractEnvironment</a>, fixture: <a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture'>SearchContractFixture</a>) => Promise<string[]>`}   />
+
+
+
+
+</div>
