@@ -379,6 +379,133 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
 }
 `;
 
+exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "education",
+        "wholesale",
+      ],
+      "kind": "b2bSegments",
+      "mergeInto": "priceLists",
+      "signals": [
+        "education: 100% of the default Channel's products, 5 of 5 prices differ, 1 Customer(s)",
+        "wholesale: 100% of the default Channel's products, 5 of 5 prices differ, 1 Customer(s)",
+      ],
+      "suggestion": "Merge into price lists for customer groups in the Store of __default_channel__.",
+    },
+    {
+      "channelCodes": [
+        "trade",
+      ],
+      "kind": "b2bSegmentsWithOtherProducts",
+      "mergeInto": null,
+      "signals": [
+        "trade: 50% of the default Channel's products, 2 of 2 prices differ, 1 Customer(s)",
+      ],
+      "suggestion": "No automatic merge: they sell other products. Price lists and a buyer catalog plugin can replace them.",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "sales@example.com",
+          "roleCodes": [
+            "sales",
+          ],
+          "userId": "2",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "education",
+        ],
+        "entity": "PaymentMethod",
+        "id": "2",
+        "name": "education-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "trade",
+        ],
+        "entity": "PaymentMethod",
+        "id": "3",
+        "name": "trade-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "wholesale",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "wholesale-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "wholesale",
+        ],
+        "entity": "Promotion",
+        "id": "1",
+        "name": "bulk",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "education",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "education-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "trade",
+        ],
+        "entity": "ShippingMethod",
+        "id": "6",
+        "name": "trade-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "wholesale",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "wholesale-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": null,
+    "sharedStockLocations": [
+      {
+        "channelCodes": [
+          "__default_channel__",
+          "trade",
+          "wholesale",
+        ],
+        "id": "2",
+        "name": "Wholesale Warehouse",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [],
+  },
+}
+`;
+
 exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Store 1`] = `
 {
   "at": {
@@ -768,6 +895,108 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
 }
 `;
 
+exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "at",
+        "ch",
+        "de",
+      ],
+      "kind": "regions",
+      "mergeInto": "markets",
+      "signals": [
+        "at and ch: 50% of the products in common; they differ in currencies EUR and CHF/EUR, the default tax zone",
+        "at and de: 100% of the products in common; they differ in the default tax zone",
+        "ch and de: 50% of the products in common; they differ in currencies CHF/EUR and EUR, the default tax zone",
+      ],
+      "suggestion": "Merge into Markets of one Store.",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "head-office@example.com",
+          "roleCodes": [
+            "head-office",
+          ],
+          "userId": "2",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "ch",
+        ],
+        "entity": "PaymentMethod",
+        "id": "2",
+        "name": "ch-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "de",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "de-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "at",
+          "ch",
+          "de",
+        ],
+        "entity": "Promotion",
+        "id": "1",
+        "name": "welcome",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "ch",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "ch-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "de",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "de-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": null,
+    "sharedStockLocations": [
+      {
+        "channelCodes": [
+          "__default_channel__",
+          "at",
+          "de",
+        ],
+        "id": "2",
+        "name": "EU Warehouse",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [],
+  },
+}
+`;
+
 exports[`migrateChannelsFromV3() > 'single_shop' > has the expected data in each Store 1`] = `
 {
   "default": {
@@ -892,6 +1121,40 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
     "sellerChannels",
     "pluginEntities",
   ],
+}
+`;
+
+exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 2,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "API key "integration"",
+          "roleCodes": [
+            "integration",
+          ],
+          "userId": "3",
+        },
+        {
+          "identifier": "orders@example.com",
+          "roleCodes": [
+            "orders",
+          ],
+          "userId": "2",
+        },
+      ],
+    },
+    "methodCopies": [],
+    "poolConflicts": null,
+    "sharedStockLocations": [],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [],
+  },
 }
 `;
 
@@ -1185,6 +1448,111 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
     "sellerChannels",
     "pluginEntities",
   ],
+}
+`;
+
+exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "acme",
+        "globex",
+      ],
+      "kind": "tenants",
+      "mergeInto": null,
+      "signals": [
+        "acme: CustomerPool acme",
+        "globex: CustomerPool globex",
+      ],
+      "suggestion": "Nothing to merge: they stay separate Stores.",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "platform@example.com",
+          "roleCodes": [
+            "platform",
+          ],
+          "userId": "2",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "acme",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "acme-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "globex",
+        ],
+        "entity": "PaymentMethod",
+        "id": "2",
+        "name": "globex-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "acme",
+        ],
+        "entity": "Promotion",
+        "id": "1",
+        "name": "acme-sale",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "globex",
+        ],
+        "entity": "Promotion",
+        "id": "2",
+        "name": "globex-sale",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "acme",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "acme-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "globex",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "globex-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": [
+      {
+        "entity": "TestPoolThing",
+        "id": "1",
+        "pools": [
+          "acme",
+          "globex",
+        ],
+      },
+    ],
+    "sharedStockLocations": [],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [],
+  },
 }
 `;
 
@@ -1505,5 +1873,103 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
     "sellerChannels",
     "pluginEntities",
   ],
+}
+`;
+
+exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "app",
+        "web",
+      ],
+      "kind": "touchpoints",
+      "mergeInto": "salesChannels",
+      "signals": [
+        "app and web: the same products and prices",
+      ],
+      "suggestion": "Merge into SalesChannels of one Store.",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "manager@example.com",
+          "roleCodes": [
+            "manager",
+          ],
+          "userId": "2",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "app",
+        ],
+        "entity": "PaymentMethod",
+        "id": "2",
+        "name": "app-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "web",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "web-payment",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "app",
+          "web",
+        ],
+        "entity": "Promotion",
+        "id": "1",
+        "name": "welcome",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "app",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "app-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "web",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "web-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": null,
+    "sharedStockLocations": [
+      {
+        "channelCodes": [
+          "__default_channel__",
+          "app",
+          "web",
+        ],
+        "id": "2",
+        "name": "Shared Warehouse",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [],
+  },
 }
 `;

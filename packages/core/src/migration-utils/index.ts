@@ -32,6 +32,14 @@ export {
     removeLegacyChannelTables,
 } from './v4_0_channels';
 export {
+    ChannelPattern,
+    ChannelPatternKind,
+    ChannelsMigrationMethodCopy,
+    ChannelsMigrationReport,
+    ChannelsMigrationReportOptions,
+    buildChannelsMigrationReport,
+} from './v4_0_channels_report';
+export {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     CustomerSplit,
