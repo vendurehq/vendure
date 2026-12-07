@@ -51,8 +51,8 @@ export const APPROXIMATE_EUR_RATES: Readonly<Record<string, number>> = {
 const ANNUALIZE_30_DAYS = 365 / 30;
 
 /**
- * Lower bounds (EUR per year) of each volume range. One edge sits exactly at
- * €10M a year so the number of installations above that line can be counted.
+ * Lower bounds (EUR per year) of each volume range. The ranges get wider as
+ * volume grows, roughly following a 1-2-5 sequence.
  */
 const VOLUME_BUCKETS: Array<{ min: number; bucket: PaymentVolumeBucket }> = [
     { min: 50_000_000, bucket: '50M+' },

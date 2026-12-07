@@ -13,7 +13,7 @@ export type RangeBucket = '0' | '1-100' | '101-1k' | '1k-10k' | '10k-100k' | '10
 export type SizeBucket = '<100MB' | '100MB-1GB' | '1-10GB' | '10-50GB' | '50-250GB' | '250GB+';
 
 /**
- * Annualised settled payment volume in EUR. One edge sits at €10M a year.
+ * Annualised settled payment volume in EUR per year.
  */
 export type PaymentVolumeBucket =
     | '0'
