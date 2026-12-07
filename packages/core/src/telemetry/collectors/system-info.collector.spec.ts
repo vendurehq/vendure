@@ -132,8 +132,18 @@ describe('SystemInfoCollector', () => {
         });
 
         it('leaves cpuCount undefined when os.cpus() reports none', () => {
-            vi.mocked(mockOs.cpus).mockReturnValue([] as any);
+            vi.mocked(mockOs.cpus).mockReturnValue([]);
             expect(collector.collect().runtime.cpuCount).toBeUndefined();
+        });
+
+        it('reports processMemoryRssBucket as a valid memory bucket', () => {
+            const bucket = collector.collect().runtime.processMemoryRssBucket;
+            expect(['<256MB', '256-512MB', '512MB-1GB', '1-2GB', '2-4GB', '4GB+']).toContain(bucket);
+        });
+
+        it('detects moduleFormat from host package.json', () => {
+            const format = collector.collect().runtime.moduleFormat;
+            expect(['esm', 'cjs']).toContain(format);
         });
     });
 });

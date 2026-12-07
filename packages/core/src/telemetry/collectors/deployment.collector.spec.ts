@@ -21,6 +21,8 @@ describe('DeploymentCollector', () => {
     // Collect all env vars that need to be cleaned (from source of truth)
     const allEnvVarsToClean = [
         'KUBERNETES_SERVICE_HOST',
+        'VC_REGION',
+        'VC_DURABLE_EXECUTION_ADMITTED',
         ...CLOUD_PROVIDERS.flatMap(p => p.envVars),
         ...SERVERLESS_ENV_VARS,
     ];
@@ -207,6 +209,31 @@ describe('DeploymentCollector', () => {
             const result = collector.collect();
 
             expect(result.cloudProvider).toBe('aws');
+        });
+
+        it('detects vendure-cloud before aws when both VC_ENVIRONMENT_ID and AWS_REGION are set', () => {
+            vi.mocked(mockFs.existsSync).mockReturnValue(false);
+            process.env.VC_ENVIRONMENT_ID = 'env_123';
+            process.env.VC_REGION = 'eu-west-1';
+            process.env.AWS_REGION = 'eu-west-1';
+            process.env.VC_DURABLE_EXECUTION_ADMITTED = 'true';
+
+            const result = collector.collect();
+
+            expect(result.cloudProvider).toBe('vendure-cloud');
+            expect(result.macroRegion).toBe('eu');
+            expect(result.vendureCloudDurableExecution).toBe(true);
+        });
+
+        it('derives macroRegion from cloud region env vars', () => {
+            vi.mocked(mockFs.existsSync).mockReturnValue(false);
+            process.env.AWS_REGION = 'ap-southeast-1';
+
+            const result = collector.collect();
+
+            expect(result.cloudProvider).toBe('aws');
+            expect(result.macroRegion).toBe('apac');
+            expect(result.vendureCloudDurableExecution).toBeUndefined();
         });
     });
 

@@ -1,6 +1,7 @@
 import { getRequestId } from '../api/common/request-id';
 import { Instrument } from '../common';
 import { JobQueueStrategy } from '../config';
+import { recordTelemetryJobEnqueued } from '../telemetry/collectors/activity.collector';
 
 import { Job } from './job';
 import { JobBufferService } from './job-buffer/job-buffer.service';
@@ -95,6 +96,7 @@ export class JobQueue<Data extends JobData<Data> = object> {
             retries: options?.retries ?? 0,
             requestId: options?.ctx?.requestId ?? getRequestId(),
         });
+        recordTelemetryJobEnqueued();
 
         const isBuffered = await this.jobBufferService.add(job);
         if (!isBuffered) {

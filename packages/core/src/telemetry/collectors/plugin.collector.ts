@@ -21,12 +21,24 @@ const KNOWN_VENDURE_PLUGINS: Record<string, string> = {
     EmailPlugin: '@vendure/email-plugin',
     // @vendure/dashboard
     DashboardPlugin: '@vendure/dashboard',
+    // @vendure/admin-ui-plugin (legacy)
+    AdminUiPlugin: '@vendure/admin-ui-plugin',
     // @vendure/job-queue-plugin
     BullMQJobQueuePlugin: '@vendure/job-queue-plugin',
     // @vendure/graphiql-plugin
     GraphiqlPlugin: '@vendure/graphiql-plugin',
     // @vendure/harden-plugin
     HardenPlugin: '@vendure/harden-plugin',
+    // @vendure/mcp-plugin
+    McpPlugin: '@vendure/mcp-plugin',
+    // @vendure/telemetry-plugin
+    TelemetryPlugin: '@vendure/telemetry-plugin',
+    // @vendure/cloud wrappers
+    CloudAssetServerPlugin: '@vendure/cloud',
+    CloudDashboardPlugin: '@vendure/cloud',
+    CloudEmailPlugin: '@vendure/cloud',
+    // @vendure/payments-plugin
+    VendurePaymentsPlugin: '@vendure/payments-plugin',
     // Community plugins (moved to @vendure-community/*)
     ElasticsearchPlugin: '@vendure-community/elasticsearch-plugin',
     SentryPlugin: '@vendure-community/sentry-plugin',
@@ -42,10 +54,21 @@ const KNOWN_VENDURE_PLUGINS: Record<string, string> = {
 const KNOWN_VENDURE_PACKAGES = new Set(Object.values(KNOWN_VENDURE_PLUGINS));
 
 /**
+ * Explicit allowlist of Vendure Cloud host-supplied packages that ADR-0046
+ * requires customers to declare in `devDependencies`. Only these exact names
+ * are ever checked in `devDependencies`.
+ */
+const CLOUD_HOST_DEV_DEPENDENCIES = new Set([
+    '@vendure/cloud',
+    '@vendure/dashboard',
+    '@dbos-inc/dbos-sdk',
+]);
+
+/**
  * Determines whether an npm package name belongs to the Vendure plugin
- * ecosystem. Deliberately restricted to packages published on the public npm
- * registry under the official (`@vendure/*-plugin`, plus `@vendure/core`) and
- * community (`@vendure-community/*`) scopes.
+ * ecosystem. Deliberately restricted to packages published under the official
+ * (`@vendure/*-plugin`, `@vendure/core`, `@vendure/cloud`, `@vendure/dashboard`),
+ * commercial (`@vendure-platform/*`), and community (`@vendure-community/*`) scopes.
  *
  * Arbitrary third-party or privately-named packages are intentionally NOT
  * matched here, so that scanning the host `package.json` can never transmit a
@@ -58,6 +81,7 @@ export function isVendurePluginPackage(name: string): boolean {
     return (
         KNOWN_VENDURE_PACKAGES.has(name) ||
         name.startsWith('@vendure-community/') ||
+        name.startsWith('@vendure-platform/') ||
         (name.startsWith('@vendure/') && name.endsWith('-plugin'))
     );
 }
@@ -143,6 +167,42 @@ export class PluginCollector {
         }
 
         return Array.from(found);
+    }
+
+    /**
+     * Checks host manifests for the tiny allowlist of Vendure Cloud host-supplied
+     * packages (`@vendure/cloud`, `@vendure/dashboard`, `@dbos-inc/dbos-sdk`) which
+     * may be declared in `devDependencies` per Vendure Cloud ADR-0046.
+     */
+    getDeclaredCloudHostPackages(searchDirs: string[] = this.getManifestSearchDirs()): string[] {
+        const found = new Set<string>();
+        const visited = new Set<string>();
+
+        for (const startDir of searchDirs) {
+            for (const pkgPath of this.findPackageJsonPaths(startDir)) {
+                if (visited.has(pkgPath)) {
+                    continue;
+                }
+                visited.add(pkgPath);
+                try {
+                    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+                    const depNames = [
+                        ...Object.keys(pkg.dependencies ?? {}),
+                        ...Object.keys(pkg.optionalDependencies ?? {}),
+                        ...Object.keys(pkg.devDependencies ?? {}),
+                    ];
+                    for (const name of depNames) {
+                        if (CLOUD_HOST_DEV_DEPENDENCIES.has(name)) {
+                            found.add(name);
+                        }
+                    }
+                } catch {
+                    // Ignore unreadable or malformed manifests
+                }
+            }
+        }
+
+        return Array.from(found).sort((a, b) => a.localeCompare(b));
     }
 
     /**

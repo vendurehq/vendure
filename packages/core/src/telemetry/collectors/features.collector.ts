@@ -3,8 +3,14 @@ import { Injectable } from '@nestjs/common';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { Listing } from '../../entity/listing/listing.entity';
+import { Market } from '../../entity/market/market.entity';
+import { PriceList } from '../../entity/price-list/price-list.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { TelemetryConfig, TelemetryFeatures } from '../telemetry.types';
 
 /**
@@ -25,16 +31,33 @@ export class FeaturesCollector {
         const dbReady = rawConnection?.isInitialized;
 
         // Run all DB queries in parallel — they are independent
-        const [multiChannel, sellerCount, multiStockLocation, apiKeysEnabled] = await Promise.all([
+        const [
+            multiChannel,
+            sellerCount,
+            multiStockLocation,
+            apiKeysEnabled,
+            multiStore,
+            multiMarket,
+            multiSalesChannel,
+            priceListsInUse,
+            sellerListingsInUse,
+            customerGroupsInUse,
+        ] = await Promise.all([
             this.safeCount(dbReady, Channel, count => count > 1),
             this.safeCount(dbReady, Seller, count => count),
             this.safeCount(dbReady, StockLocation, count => count > 1),
             this.safeCount(dbReady, ApiKey, count => count > 0),
+            this.safeCount(dbReady, Store, count => count > 1),
+            this.safeCount(dbReady, Market, count => count > 1),
+            this.safeCount(dbReady, SalesChannel, count => count > 1),
+            this.safeCount(dbReady, PriceList, count => count > 0),
+            this.safeCount(dbReady, Listing, count => count > 0),
+            this.safeCount(dbReady, CustomerGroup, count => count > 0),
         ]);
 
-        return {
+        const features: TelemetryFeatures = {
             multiChannel,
-            multiVendor: this.deriveMultiVendor(sellerCount, dbReady, config),
+            multiVendor: this.deriveMultiVendor(sellerCount, sellerListingsInUse, dbReady, config),
             multiStockLocation,
             apiKeysEnabled,
             // Derived from already-collected config — no duplicate iteration
@@ -43,16 +66,32 @@ export class FeaturesCollector {
             // Derived from the already-collected i18n currency count — no duplicate query
             multiCurrency: currencyCount === undefined ? undefined : currencyCount > 1,
         };
+
+        if (multiStore !== undefined) features.multiStore = multiStore;
+        if (multiMarket !== undefined) features.multiMarket = multiMarket;
+        if (multiSalesChannel !== undefined) features.multiSalesChannel = multiSalesChannel;
+        if (priceListsInUse !== undefined) features.priceListsInUse = priceListsInUse;
+        if (sellerListingsInUse !== undefined) features.sellerListingsInUse = sellerListingsInUse;
+        if (priceListsInUse !== undefined || customerGroupsInUse !== undefined) {
+            features.b2bSignals = Boolean(priceListsInUse || customerGroupsInUse);
+        }
+        if (config.stockReservationStrategy && config.stockReservationStrategy !== 'unknown') {
+            features.stockReservationsEnabled =
+                config.stockReservationStrategy !== 'NoStockReservationStrategy';
+        }
+
+        return features;
     }
 
     /**
-     * Derives multiVendor from seller count + strategy name.
+     * Derives multiVendor from seller count, v4 seller listings, and strategy name.
      * When DB is unavailable, returns `undefined` to stay consistent
      * with other DB-dependent flags — the strategy check alone is
      * not authoritative enough to report a definitive value.
      */
     private deriveMultiVendor(
         sellerCount: number | undefined,
+        sellerListingsInUse: boolean | undefined,
         dbReady: boolean | undefined,
         config: TelemetryConfig,
     ): boolean | undefined {
@@ -62,7 +101,7 @@ export class FeaturesCollector {
             const strategyName = config.orderSellerStrategy ?? 'unknown';
             const customStrategy =
                 strategyName !== 'DefaultOrderSellerStrategy' && strategyName !== 'unknown';
-            return multipleSellers || customStrategy;
+            return multipleSellers || Boolean(sellerListingsInUse) || customStrategy;
         } catch {
             return undefined;
         }

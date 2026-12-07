@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProcessContext } from '../process-context/process-context';
 import { VENDURE_VERSION } from '../version';
 
+import { ActivityCollector } from './collectors/activity.collector';
+import { CloudReadinessCollector } from './collectors/cloud-readiness.collector';
 import { ConfigCollector } from './collectors/config.collector';
 import { DatabaseCollector } from './collectors/database.collector';
 import { DeploymentCollector } from './collectors/deployment.collector';
@@ -26,6 +28,8 @@ describe('TelemetryService', () => {
     let mockConfigCollector: Partial<ConfigCollector>;
     let mockDeploymentCollector: Partial<DeploymentCollector>;
     let mockFeaturesCollector: Partial<FeaturesCollector>;
+    let mockCloudReadinessCollector: Partial<CloudReadinessCollector>;
+    let mockActivityCollector: Partial<ActivityCollector>;
     let mockIsCI: ReturnType<typeof vi.fn>;
     let mockFetch: ReturnType<typeof vi.fn>;
 
@@ -41,6 +45,8 @@ describe('TelemetryService', () => {
             mockConfigCollector as ConfigCollector,
             mockDeploymentCollector as DeploymentCollector,
             mockFeaturesCollector as FeaturesCollector,
+            mockCloudReadinessCollector as CloudReadinessCollector,
+            mockActivityCollector as ActivityCollector,
         );
     }
 
@@ -131,6 +137,24 @@ describe('TelemetryService', () => {
                     scheduledTasks: false,
                 }),
             ),
+        };
+
+        mockCloudReadinessCollector = {
+            collect: vi.fn().mockReturnValue({
+                searchEngine: 'database',
+                emailTransport: 'none',
+                dashboardStack: 'v4-dashboard',
+                usesSynchronize: false,
+                usesDbos: false,
+            }),
+        };
+
+        mockActivityCollector = {
+            collectAndReset: vi.fn().mockReturnValue({
+                shopApiRequests: '101-1k',
+                adminApiRequests: '1-100',
+                jobsEnqueued: '1-100',
+            }),
         };
 
         service = createService();
@@ -325,12 +349,28 @@ describe('TelemetryService', () => {
                 expect(body.config.shippingMethodCount).toBe('1-100');
             });
 
-            it('sets schemaVersion to 2', async () => {
+            it('sets schemaVersion to 3', async () => {
                 service.onApplicationBootstrap();
                 await flushPromises();
 
                 const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-                expect(body.schemaVersion).toBe(2);
+                expect(body.schemaVersion).toBe(3);
+            });
+
+            it('includes cloudReadiness and omits activity24h on startup', async () => {
+                service.onApplicationBootstrap();
+                await flushPromises();
+
+                const body = JSON.parse(mockFetch.mock.calls[0][1].body);
+                expect(body.cloudReadiness).toEqual({
+                    searchEngine: 'database',
+                    emailTransport: 'none',
+                    dashboardStack: 'v4-dashboard',
+                    usesSynchronize: false,
+                    usesDbos: false,
+                });
+                expect(body.activity24h).toBeUndefined();
+                expect(mockActivityCollector.collectAndReset).not.toHaveBeenCalled();
             });
 
             it('tags the initial send with sendReason "startup"', async () => {
@@ -397,12 +437,14 @@ describe('TelemetryService', () => {
                 vi.restoreAllMocks();
             });
 
-            it('sends a second event tagged "heartbeat" after 24 hours', async () => {
+            it('sends a second event tagged "heartbeat" after 24 hours with activity24h and heartbeat DB metrics', async () => {
                 service.onApplicationBootstrap();
                 await flushPromises();
                 expect(mockFetch).toHaveBeenCalledTimes(1);
                 expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(1, {
                     includeOrderMetrics: false,
+                    includePaymentMetrics: false,
+                    includeStorageMetrics: false,
                 });
 
                 await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
@@ -410,11 +452,18 @@ describe('TelemetryService', () => {
                 expect(mockFetch).toHaveBeenCalledTimes(2);
                 expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(2, {
                     includeOrderMetrics: true,
+                    includePaymentMetrics: true,
+                    includeStorageMetrics: true,
                 });
                 const startupBody = JSON.parse(mockFetch.mock.calls[0][1].body);
                 const heartbeatBody = JSON.parse(mockFetch.mock.calls[1][1].body);
                 expect(startupBody.sendReason).toBe('startup');
                 expect(heartbeatBody.sendReason).toBe('heartbeat');
+                expect(heartbeatBody.activity24h).toEqual({
+                    shopApiRequests: '101-1k',
+                    adminApiRequests: '1-100',
+                    jobsEnqueued: '1-100',
+                });
             });
 
             it('adds random jitter (0-3600s) to the heartbeat delay', async () => {

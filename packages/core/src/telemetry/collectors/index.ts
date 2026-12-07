@@ -1,3 +1,5 @@
+export * from './activity.collector';
+export * from './cloud-readiness.collector';
 export * from './config.collector';
 export * from './database.collector';
 export * from './deployment.collector';
