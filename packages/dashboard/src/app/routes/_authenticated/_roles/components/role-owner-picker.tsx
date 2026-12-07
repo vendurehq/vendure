@@ -1,0 +1,65 @@
+import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
+import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { useState } from 'react';
+
+import { ScopeEntityCombobox } from '../../_administrators/components/scope-entity-combobox.js';
+import { useScopeEntityPages } from '../../_administrators/hooks/use-scope-entity-pages.js';
+import { scopeKey } from '../../_administrators/utils/role-assignment-scopes.js';
+import { RoleOwnerKind } from '../utils/role-owner.js';
+import { RoleOwnerLabel } from './role-owner-label.js';
+
+export interface RoleOwnerPickerProps {
+    owner: RoleScope | undefined;
+    onKindChange: (kind: RoleOwnerKind) => void;
+    onChange: (owner: RoleScope) => void;
+}
+
+/**
+ * Picks the owner of a new Role: shared, a Store or a Seller. A select picks the kind and a
+ * searchable, paged list picks the Store or Seller.
+ *
+ * Placeholder UI: the state comes from `useNewRoleOwner`, so a redesign only replaces this file.
+ */
+export function RoleOwnerPicker({ owner, onKindChange, onChange }: Readonly<RoleOwnerPickerProps>) {
+    const { t } = useLingui();
+    const [search, setSearch] = useState('');
+    const kind = owner?.kind ?? 'GLOBAL';
+    const entityKind = kind === 'GLOBAL' ? undefined : kind;
+    const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids: 'ALL', search });
+    const picked = owner && (owner.storeId || owner.sellerId) ? owner : undefined;
+
+    return (
+        <div className="flex flex-col gap-2" data-testid="role-owner-picker">
+            <NativeSelect
+                aria-label={t`Owner`}
+                value={kind}
+                onChange={event => {
+                    setSearch('');
+                    onKindChange(event.target.value as RoleOwnerKind);
+                }}
+            >
+                <NativeSelectOption value="GLOBAL">{t`Shared`}</NativeSelectOption>
+                <NativeSelectOption value="STORE">{t`A Store`}</NativeSelectOption>
+                <NativeSelectOption value="SELLER">{t`A Seller`}</NativeSelectOption>
+            </NativeSelect>
+            {entityKind && (
+                <div className="flex items-center gap-2">
+                    <ScopeEntityCombobox
+                        kind={entityKind}
+                        options={items}
+                        pickedKeys={new Set(picked ? [scopeKey(picked)] : [])}
+                        onSelect={onChange}
+                        search={search}
+                        onSearchChange={setSearch}
+                        closeOnSelect
+                        {...list}
+                    />
+                    <span className="text-sm" data-testid="role-owner-picked">
+                        {picked ? <RoleOwnerLabel owner={picked} /> : <Trans>None picked</Trans>}
+                    </span>
+                </div>
+            )}
+        </div>
+    );
+}
