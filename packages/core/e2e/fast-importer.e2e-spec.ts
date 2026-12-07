@@ -11,14 +11,14 @@ import {
     ProductStore,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { initialData } from '../mock-data/data-sources/initial-data';
 
-import { createChannelDocument, getProductWithVariantsDocument } from './graphql/shared-definitions';
+import { getProductWithVariantsDocument } from './graphql/shared-definitions';
 
 describe('FastImporterService resolver', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
@@ -62,16 +62,14 @@ describe('FastImporterService resolver', () => {
     // Without an argument the import runs in the default Channel, in a global context, also when
     // there are other Channels: it needs the Channel for the default stock location
     it('initialize() without an argument imports global data when there are several Channels', async () => {
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: 'second-channel',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: false,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'second-channel',
+            token: 'second-channel',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
         await fastImporterService.initialize();
         expect(fastImporterService.isSharedImport).toBe(true);

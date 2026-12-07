@@ -21,7 +21,7 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { In, IsNull, Not } from 'typeorm';
 
@@ -36,7 +36,6 @@ import {
     assignProductToChannelDocument,
     assignPromotionsToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
@@ -54,8 +53,8 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
-import { listSellerOffers } from '../../utils/seller-offers';
 import { storeScope } from '../../utils/role-scope';
+import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
@@ -207,27 +206,22 @@ async function buildFixture(
         const currencyCode = c.currencyCode ?? CurrencyCode.USD;
         const extraCurrencies = Object.entries(c.extraCurrencies ?? {}) as Array<[CurrencyCode, number]>;
         const token = `${c.code}-token`;
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: c.code,
-                token,
-                // The Seller of the default Channel, as the v3 Admin UI preselects it
-                sellerId: 'T_1',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: currencyCode,
-                availableCurrencyCodes: [currencyCode, ...extraCurrencies.map(([code]) => code)],
-                // Unlike the default Channel, so that a migration has to handle both settings.
-                // Their prices are then gross prices.
-                pricesIncludeTax: true,
-                defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
-                defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
-                customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
-            },
+        const { storeId } = await createStore(adminClient, {
+            code: c.code,
+            token,
+            // The Seller of the default Channel, as the v3 Admin UI preselects it
+            sellerId: 'T_1',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode,
+            availableCurrencyCodes: [currencyCode, ...extraCurrencies.map(([code]) => code)],
+            // Unlike the default Channel, so that a migration has to handle both settings.
+            // Their prices are then gross prices.
+            pricesIncludeTax: true,
+            defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
+            defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
+            customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
         });
-        if (!('token' in createChannel)) {
-            throw new Error(`Could not create channel ${c.code}`);
-        }
-        channels[c.code] = { id: createChannel.id, token };
+        channels[c.code] = { id: storeId, token };
     }
 
     const assignments = [
