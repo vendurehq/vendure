@@ -4065,6 +4065,11 @@ input PriceListTargetInput {
   stockOnHand: NumberOperators
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: NumberOperators
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: NumberOperators
   outOfStockThreshold: NumberOperators
   """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: BooleanOperators
@@ -4144,6 +4149,11 @@ input PriceListTargetInput {
   stockOnHand: SortOrder
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: SortOrder
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: SortOrder
   outOfStockThreshold: SortOrder
   id: SortOrder
   productId: SortOrder

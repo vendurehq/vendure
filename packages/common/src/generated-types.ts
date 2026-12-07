@@ -3775,6 +3775,11 @@ export type Mutation = {
   moveCollection: Collection;
   refundOrder: RefundOrderResult;
   reindex: Job;
+  /**
+   * Releases a stock reservation. A released reservation of an active Order comes back when the cart
+   * changes next, if there is stock. Since 4.0.0
+   */
+  releaseStockReservation: DeletionResponse;
   /** Removes Collections from the specified Channel */
   removeCollectionsFromChannel: Array<Collection>;
   /** Removes the given coupon code from the draft Order */
@@ -4634,6 +4639,11 @@ export type MutationRefundOrderArgs = {
 };
 
 
+export type MutationReleaseStockReservationArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationRemoveCollectionsFromChannelArgs = {
   input: RemoveCollectionsFromChannelInput;
 };
@@ -5440,6 +5450,17 @@ export type OrderLine = Node & {
   quantity: Scalars['Int']['output'];
   /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
   sellerId?: Maybe<Scalars['ID']['output']>;
+  /**
+   * When the stock reservation of the line expires, or null when the line holds no active
+   * reservation. Each change to the cart restarts the hold. Since 4.0.0
+   */
+  stockReservationExpiresAt?: Maybe<Scalars['DateTime']['output']>;
+  /**
+   * The units of the line which an active stock reservation holds. It can be less than the quantity:
+   * the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+   * reservation. Since 4.0.0
+   */
+  stockReservedQuantity?: Maybe<Scalars['Int']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** The price of a single unit, excluding tax and discounts */
@@ -6735,6 +6756,13 @@ export type ProductVariant = Node & {
    * StockLocations of the active Channel. Use `stockLevels` for the per-location values.
    */
   stockOnHand: Scalars['Int']['output'];
+  /** The active stock reservations, soonest to expire first. Since 4.0.0 */
+  stockReservations: Array<StockReservation>;
+  /**
+   * The units which active stock reservations hold, of every offer of the ProductVariant: those of
+   * the lines of active Orders, and the holds made by plugins. Since 4.0.0
+   */
+  stockReserved: Scalars['Int']['output'];
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
   trackInventory: GlobalFlag;
@@ -6796,6 +6824,11 @@ export type ProductVariantFilterParameter = {
    * StockLocations of the active Channel. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<NumberOperators>;
+  /**
+   * The units which active stock reservations hold, of every offer of the ProductVariant: those of
+   * the lines of active Orders, and the holds made by plugins. Since 4.0.0
+   */
+  stockReserved?: InputMaybe<NumberOperators>;
   trackInventory?: InputMaybe<StringOperators>;
   /**
    * Whether stock limits apply to this ProductVariant in the active Channel: false when any
@@ -6864,6 +6897,11 @@ export type ProductVariantSortParameter = {
    * StockLocations of the active Channel. Use `stockLevels` for the per-location values.
    */
   stockOnHand?: InputMaybe<SortOrder>;
+  /**
+   * The units which active stock reservations hold, of every offer of the ProductVariant: those of
+   * the lines of active Orders, and the holds made by plugins. Since 4.0.0
+   */
+  stockReserved?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
 
@@ -8708,6 +8746,27 @@ export enum StockMovementType {
   RETURN = 'RETURN',
   SALE = 'SALE'
 }
+
+/**
+ * Units of a ProductVariant which are held for a limited time, so that they cannot be sold to someone
+ * else: for the line of an active Order, or for a hold made by a plugin. Since 4.0.0
+ */
+export type StockReservation = Node & {
+  __typename?: 'StockReservation';
+  createdAt: Scalars['DateTime']['output'];
+  expiresAt: Scalars['DateTime']['output'];
+  /** The key of a hold made by a plugin, for example `quote:42`, or null for the reservation of an OrderLine */
+  holder?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  /** The Order of the line which holds the reservation, or null for a hold made by a plugin */
+  orderId?: Maybe<Scalars['ID']['output']>;
+  orderLineId?: Maybe<Scalars['ID']['output']>;
+  productVariantId: Scalars['ID']['output'];
+  quantity: Scalars['Int']['output'];
+  /** The Seller of the offer whose stock is reserved, or null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
 
 /** Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0 */
 export enum StoreGlobalCatalog {

@@ -8,7 +8,7 @@ Contains methods relating to [ProductVariant](/reference/typescript-api/entities
 
 ```ts title="Signature"
 class ProductVariantService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService, listingService: ListingService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService, listingService: ListingService, stockReservationService: StockReservationService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductVariant>) => Promise<PaginatedList<Translated<ProductVariant>>>;
     findOne(ctx: RequestContext, productVariantId: ID, relations?: RelationPaths<ProductVariant>) => Promise<Translated<ProductVariant> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[]) => Promise<Array<Translated<ProductVariant>>>;
@@ -28,7 +28,7 @@ class ProductVariantService {
     hydratePriceFields(ctx: RequestContext, variant: ProductVariant, priceField: F) => Promise<ProductVariant[F]>;
     calculateBuyerPrice(ctx: RequestContext, variant: ProductVariant, options: BuyerPriceOptions = {}) => Promise<BuyerPriceResult | undefined>;
     calculateBuyerPrices(ctx: RequestContext, inputs: Array<BuyerPriceOptions & { productVariantId: ID }>) => Promise<Array<BuyerPriceResult | undefined>>;
-    getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer; sellerId?: ID | null } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
+    getPurchasableStatus(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer; sellerId?: ID | null; orderId?: ID } = {}) => Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }>;
     getOffers(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer[]>;
     getDefaultOffer(ctx: RequestContext, variant: ProductVariant, options: { buyer?: Buyer } = {}) => Promise<ProductVariantOffer | undefined>;
     calculateBuyerPriceForOrder(ctx: RequestContext, productVariant: ProductVariant, order: Order, options: BuyerPriceForOrderOptions) => Promise<PriceCalculationResult>;
@@ -101,7 +101,7 @@ method performs a large multi-table join with all the typical data needed for a 
 page, this method returns only the Product itself.
 ### getSaleableStockLevel
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<number>`}  since="3.7.4 - Added the `options` parameter"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<number>`}  since="4.0.0 - Subtracts the active stock reservations"  />
 
 Returns the number of saleable units of the ProductVariant, i.e. how many are available
 for purchase by Customers. This is determined by the ProductVariant's `stockOnHand` value,
@@ -112,12 +112,17 @@ Pass `{ lockStockLevels: true }` when the result is used to decide whether stock
 allocated. This holds a write lock on the StockLevel rows until the surrounding
 transaction commits, so that two concurrent checkouts cannot both pass the check and
 then both allocate the same units. See `StockLevelService.getAvailableStock`.
+
+The active [StockReservation](/reference/typescript-api/entities/stock-reservation#stockreservation)s of the offer are subtracted too, except those of
+`options.orderId`, so that an Order does not compete with its own reservations. See
+`StockReservationService.getSaleableStock`.
 ### getDisplayStockLevel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<string>`}   />
 
 Returns the stockLevel to display to the customer, as specified by the configured
-[StockDisplayStrategy](/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy).
+[StockDisplayStrategy](/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy). The stock reservations of the active Order of the session do
+not count, so a Customer does not see their own cart as missing stock.
 ### getFulfillableStockLevel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<number>`}   />
@@ -184,7 +189,7 @@ An item is `undefined` if the variant does not exist in the active Channel or is
 the same reasons as in `calculateBuyerPrice()`.
 ### getPurchasableStatus
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null } = {}) => Promise<{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null; orderId?: <a href='/reference/typescript-api/common/id#id'>ID</a> } = {}) => Promise<{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }>`}  since="4.0.0"  />
 
 Whether the ProductVariant can be bought in the active Channel and, if not, the first reason
 in this order:
@@ -205,6 +210,10 @@ StockLocations. Without it, it is the shop's own offer.
 The buyer is the `buyer` option. Without it, it is the Buyer of the active User in the Shop API,
 and a buyer without a Customer in the Admin API. The strategy runs for a quantity of 1 with no
 pricing data, so a line with OrderLine custom fields can still get a price in the cart.
+
+The stock reservations of the `orderId` option do not count against the stock, so that the
+lines of an Order are not out of stock because of their own reservations. Without it, those
+of the active Order of the session do not count.
 ### getOffers
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> } = {}) => Promise<<a href='/reference/typescript-api/products-stock/offer-selection-strategy#productvariantoffer'>ProductVariantOffer</a>[]>`}  since="4.0.0"  />

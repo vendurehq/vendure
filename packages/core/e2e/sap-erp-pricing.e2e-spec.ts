@@ -8,6 +8,7 @@ import {
     LanguageCode,
     Logger,
     mergeConfig,
+    NoStockReservationStrategy,
     Order,
     OrderLineEvent,
     ShippingCalculator,
@@ -527,6 +528,8 @@ describe('SAP-style ERP pricing', () => {
             shippingOptions: { shippingCalculators: [defaultShippingCalculator, freightOptionsCalculator] },
             customFields: { OrderLine: [{ name: 'giftNote', type: 'string', nullable: true }] },
             orderOptions: {
+                // The stock tests here check the stock behaviour without stock reservations
+                stockReservationStrategy: new NoStockReservationStrategy(),
                 orderLineItemsLimit: ORDER_LINE_ITEMS_LIMIT,
                 orderItemPriceCalculationStrategy: new SapLinePriceStrategy(),
                 orderPricingStrategy: composeStrategy(

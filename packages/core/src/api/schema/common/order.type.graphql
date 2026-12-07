@@ -227,6 +227,17 @@ type OrderLine implements Node {
     quantity: Int!
     "The quantity at the time the Order was placed"
     orderPlacedQuantity: Int!
+    """
+    When the stock reservation of the line expires, or null when the line holds no active
+    reservation. Each change to the cart restarts the hold. Since 4.0.0
+    """
+    stockReservationExpiresAt: DateTime
+    """
+    The units of the line which an active stock reservation holds. It can be less than the quantity:
+    the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+    reservation. Since 4.0.0
+    """
+    stockReservedQuantity: Int
     taxRate: Float!
     """
     The total price of the line excluding tax and discounts.

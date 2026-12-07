@@ -1,0 +1,52 @@
+---
+title: "CartHoldStockReservationStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/cart-hold-stock-reservation-strategy.ts" sourceLine="74" packageName="@vendure/core" since="4.0.0" />
+
+The default [StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy). Each line of an active Order reserves its stock
+for a limited time after the last change to the cart: a shorter time for guests than for
+signed-in Customers, since a guest cart costs nothing to create. A Customer with a User is
+signed in. A guest who has only given an email address is still a guest.
+
+Reserving stock makes the add-to-cart requests for the same ProductVariant wait for each other:
+the saleable stock check and the reservation happen under the same lock of the StockLevel rows.
+Set the [NoStockReservationStrategy](/reference/typescript-api/orders/no-stock-reservation-strategy#nostockreservationstrategy) if your shop does not need reservations.
+
+*Example*
+
+```ts
+import { CartHoldStockReservationStrategy, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+  // ...
+  orderOptions: {
+    stockReservationStrategy: new CartHoldStockReservationStrategy({
+      guestHoldTime: '10m',
+      customerHoldTime: '30m',
+      maxReservedQuantityPerOrderLine: 20,
+    }),
+  },
+};
+```
+
+```ts title="Signature"
+class CartHoldStockReservationStrategy implements StockReservationStrategy {
+    constructor(options: CartHoldStockReservationStrategyOptions = {})
+    getReservation(ctx: RequestContext, order: Order, orderLine: OrderLine) => OrderLineStockReservation;
+}
+```
+* Implements: [`StockReservationStrategy`](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy)
+
+
+
+<div className="members-wrapper">
+
+### getReservation
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => <a href='/reference/typescript-api/orders/order-line-stock-reservation#orderlinestockreservation'>OrderLineStockReservation</a>`}   />
+
+
+
+
+</div>

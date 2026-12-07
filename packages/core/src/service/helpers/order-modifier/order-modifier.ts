@@ -478,6 +478,7 @@ export class OrderModifier {
             add.quantity,
             0,
             inOtherLines,
+            { orderId: order.id },
         );
         const quantity = Math.max(
             0,

@@ -18,6 +18,7 @@ import { RoleResolver } from '../../../../../core/src/api/resolvers/admin/role.r
 import { SettingsStoreAdminResolver } from '../../../../../core/src/api/resolvers/admin/settings-store.resolver';
 import { ShippingMethodResolver } from '../../../../../core/src/api/resolvers/admin/shipping-method.resolver';
 import { StockLocationResolver } from '../../../../../core/src/api/resolvers/admin/stock-location.resolver';
+import { StockReservationResolver } from '../../../../../core/src/api/resolvers/admin/stock-reservation.resolver';
 import { StoreReadinessResolver } from '../../../../../core/src/api/resolvers/admin/store-readiness.resolver';
 import { TaxCategoryResolver } from '../../../../../core/src/api/resolvers/admin/tax-category.resolver';
 import { TaxRateResolver } from '../../../../../core/src/api/resolvers/admin/tax-rate.resolver';
@@ -66,6 +67,9 @@ const TOOL_OPERATION_MAP: Record<string, ResolverOperation> = {
     // resolver itself carries no @Allow).
     get_stock_levels: { resolver: ProductResolver, method: 'productVariant' },
     adjust_stock: { resolver: ProductResolver, method: 'updateProductVariants' },
+    // The stockReservations field resolver carries no @Allow, so the productVariant read query gates it.
+    list_stock_reservations: { resolver: ProductResolver, method: 'productVariant' },
+    release_stock_reservation: { resolver: StockReservationResolver, method: 'releaseStockReservation' },
     list_channels: { resolver: ChannelResolver, method: 'channels' },
     get_channel: { resolver: ChannelResolver, method: 'channel' },
     create_channel: { resolver: ChannelResolver, method: 'createChannel' },

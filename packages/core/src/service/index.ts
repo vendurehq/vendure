@@ -94,6 +94,7 @@ export * from './services/shipping-method.service';
 export * from './services/stock-level.service';
 export * from './services/stock-location.service';
 export * from './services/stock-movement.service';
+export * from './services/stock-reservation.service';
 export * from './services/store-readiness.service';
 export * from './services/tag.service';
 export * from './services/tax-category.service';

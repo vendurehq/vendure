@@ -11,6 +11,7 @@ interface StockLevelReadOptions {
     lockStockLevels?: boolean;
     productVariant?: Pick<ProductVariant, 'id' | 'trackInventory'>;
     sellerId?: ID | null;
+    orderId?: ID;
 }
 ```
 
@@ -42,6 +43,13 @@ loaded. Otherwise it is loaded with a request-scoped batching loader.
 
 The Seller whose offer the stock is for. Its stock is that of the Seller's own locations (see
 `StockLocationService.getOfferStockLocationIds()`). `null` or omitted is the shop's own offer.
+### orderId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The Order whose stock reservations do not count against the saleable stock, so that an Order
+does not compete with its own reservations. Only read by
+`ProductVariantService.getSaleableStockLevel()`.
 
 
 </div>

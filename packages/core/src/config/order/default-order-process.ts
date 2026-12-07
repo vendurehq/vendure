@@ -470,7 +470,8 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
                             variant,
-                            { lockStockLevels },
+                            // The Order's own stock reservations do not compete with it
+                            { lockStockLevels, orderId: order.id },
                         );
                         if (quantity > availableStock) {
                             variantsWithInsufficientSaleableStock.push(variant);

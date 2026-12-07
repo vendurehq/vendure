@@ -14,6 +14,7 @@ import {
     EventBus,
     manualFulfillmentHandler,
     mergeConfig,
+    NoStockReservationStrategy,
     type Order,
     type OrderState,
     PaymentMethodHandler,
@@ -139,6 +140,8 @@ describe('Stock control', () => {
         },
         orderOptions: {
             orderPlacedStrategy: new TestOrderPlacedStrategy(),
+            // These tests check the stock behaviour without stock reservations
+            stockReservationStrategy: new NoStockReservationStrategy(),
         },
         customFields: {
             Order: [

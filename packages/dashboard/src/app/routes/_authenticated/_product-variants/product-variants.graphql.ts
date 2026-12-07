@@ -123,6 +123,7 @@ export const productVariantDetailDocument = graphql(
                 tracksInventory
                 outOfStockThreshold
                 useGlobalOutOfStockThreshold
+                stockReserved
                 stockLevels {
                     id
                     stockOnHand

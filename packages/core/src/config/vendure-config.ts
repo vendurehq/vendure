@@ -62,6 +62,7 @@ import { OrderRecalculationStrategy } from './order/order-recalculation-strategy
 import { OrderSellerStrategy } from './order/order-seller-strategy';
 import { PromotionFreezeStrategy } from './order/promotion-freeze-strategy';
 import { StockAllocationStrategy } from './order/stock-allocation-strategy';
+import { StockReservationStrategy } from './order/stock-reservation-strategy';
 import { PaymentMethodEligibilityChecker } from './payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from './payment/payment-method-handler';
 import { PaymentProcess } from './payment/payment-process';
@@ -881,6 +882,15 @@ export interface OrderOptions {
      * @default DefaultStockAllocationStrategy
      */
     stockAllocationStrategy?: StockAllocationStrategy;
+    /**
+     * @description
+     * Decides whether the lines of an active Order reserve stock, how many units, and for how
+     * long. Set {@link NoStockReservationStrategy} to reserve nothing.
+     *
+     * @default CartHoldStockReservationStrategy
+     * @since 4.0.0
+     */
+    stockReservationStrategy?: StockReservationStrategy;
     /**
      * @description
      * Defines the strategy used to merge a guest Order and an existing Order when
