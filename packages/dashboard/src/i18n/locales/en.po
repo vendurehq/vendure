@@ -122,6 +122,10 @@ msgstr "Using external authentication strategy: {strategy}"
 msgid "Select a reason..."
 msgstr "Select a reason..."
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Sellers..."
+msgstr "Search Sellers..."
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
 msgstr "Heading 5"
@@ -245,7 +249,6 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr "Shared"
 
@@ -303,6 +306,7 @@ msgstr "File Size"
 #~ msgid "Healthchecks"
 #~ msgstr "Healthchecks"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -360,6 +364,11 @@ msgstr "Test this shipping method by simulating an order to see if it's eligible
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Stock Locations"
 msgstr "Stock Locations"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Sellers"
+msgstr "Select Sellers"
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -601,10 +610,8 @@ msgstr "Choose your preferred display language and locale settings"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Successfully removed {successCount} option groups from channel"
 
-#. placeholder {0}: entry.scope.storeId
-#. placeholder {0}: owner.storeId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.storeId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Store {0}"
 msgstr "Store {0}"
 
@@ -627,6 +634,12 @@ msgstr "Tax rate"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr "{fulfilled, plural, one {{0}} other {{1}}}"
+
+#. placeholder {0}: roleLabel(groupToRemove)
+#. placeholder {1}: groupToRemove.assignments.length
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} from {1} scopes?"
+msgstr "Remove {0} from {1} scopes?"
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -682,9 +695,8 @@ msgstr "We couldn't load the stock levels"
 msgid "City"
 msgstr "City"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "All Stores"
 msgstr "All Stores"
 
@@ -703,7 +715,6 @@ msgstr "Administrators"
 msgid "Go to next page"
 msgstr "Go to next page"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
 msgstr "Add role"
@@ -749,6 +760,10 @@ msgstr "Fulfilled items"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Successfully updated order"
+
+#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+msgid "Effective permissions at"
+msgstr "Effective permissions at"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
@@ -910,8 +925,8 @@ msgstr "Run Test"
 #~ msgstr "Tax rate: {taxRate}%"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{totalCount} channels"
-msgstr "{totalCount} channels"
+#~ msgid "{totalCount} channels"
+#~ msgstr "{totalCount} channels"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
@@ -1433,6 +1448,7 @@ msgstr "Enter your email address and we will send you a link to reset your passw
 msgid "Appearance"
 msgstr "Appearance"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -1466,6 +1482,10 @@ msgstr "Not placed"
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Width"
+
+#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+msgid "Only roles you can grant are shown."
+msgstr "Only roles you can grant are shown."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund required"
@@ -1646,8 +1666,8 @@ msgid "No items selected"
 msgstr "No items selected"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "1 channel"
-msgstr "1 channel"
+#~ msgid "1 channel"
+#~ msgstr "1 channel"
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -2103,11 +2123,9 @@ msgstr "Hidden"
 msgid "Loading addresses..."
 msgstr "Loading addresses..."
 
-#. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} on {1}"
-msgstr "Remove {0} on {1}"
+#~ msgid "Remove {0} on {1}"
+#~ msgstr "Remove {0} on {1}"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Select a target collection to move {0} to."
@@ -2158,7 +2176,7 @@ msgid "Insert {row} by {col} table"
 msgstr "Insert {row} by {col} table"
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -2194,6 +2212,11 @@ msgstr "Insert {row} by {col} table"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove from all scopes"
+msgstr "Remove from all scopes"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -2208,11 +2231,9 @@ msgstr "Successfully created product variant"
 msgid "Refund from this method"
 msgstr "Refund from this method"
 
-#. placeholder {0}: roleLabel(roleToRemove.role)
-#. placeholder {1}: roleToRemove.channels.length
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} from {1} channels?"
-msgstr "Remove {0} from {1} channels?"
+#~ msgid "Remove {0} from {1} channels?"
+#~ msgstr "Remove {0} from {1} channels?"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -2516,6 +2537,7 @@ msgstr "Starts at"
 msgid "Duplicate"
 msgstr "Duplicate"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -2695,7 +2717,6 @@ msgstr "Select a language"
 msgid "Log out"
 msgstr "Log out"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr "Remove role"
@@ -3176,8 +3197,8 @@ msgstr "Page {0} of {1}"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove from all channels"
-msgstr "Remove from all channels"
+#~ msgid "Remove from all channels"
+#~ msgstr "Remove from all channels"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Rate"
@@ -3327,7 +3348,6 @@ msgstr "Assign existing"
 msgid "Generate variants"
 msgstr "Generate variants"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
 msgstr "Role"
@@ -3346,11 +3366,11 @@ msgstr "These are the customers in the <0>{customerGroupName}</0> customer group
 msgid "Manage global views"
 msgstr "Manage global views"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Default channel"
 msgstr "Default channel"
 
@@ -3366,10 +3386,8 @@ msgstr "Failed to create facet value"
 msgid "="
 msgstr "="
 
-#. placeholder {0}: entry.scope.sellerId
-#. placeholder {0}: owner.sellerId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.sellerId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Seller {0}"
 msgstr "Seller {0}"
 
@@ -3669,6 +3687,10 @@ msgstr "Creating..."
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Remove {label}"
+msgstr "Remove {label}"
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
@@ -4016,8 +4038,8 @@ msgid "Modify"
 msgstr "Modify"
 
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-msgid "Effective permissions on"
-msgstr "Effective permissions on"
+#~ msgid "Effective permissions on"
+#~ msgstr "Effective permissions on"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "No global languages configured"
@@ -4315,8 +4337,8 @@ msgid "Failed to update profile picture"
 msgstr "Failed to update profile picture"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-msgid "Only roles you hold are shown."
-msgstr "Only roles you hold are shown."
+#~ msgid "Only roles you hold are shown."
+#~ msgstr "Only roles you hold are shown."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
@@ -4370,6 +4392,10 @@ msgstr "Note"
 msgid "Bold"
 msgstr "Bold"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The SuperAdmin role can only be assigned for all Stores"
+msgstr "The SuperAdmin role can only be assigned for all Stores"
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
@@ -4386,6 +4412,10 @@ msgstr "Color 3"
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
 msgstr "{saleable} in stock"
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Seller {id}"
+msgstr "Seller {id}"
 
 #. placeholder {0}: Math.min(remaining, CHILDREN_PAGE_SIZE)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -4520,7 +4550,7 @@ msgstr "Latest Customers Widget"
 msgid "Latest Orders Widget"
 msgstr "Latest Orders Widget"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr "Failed to remove role"
 
@@ -4570,8 +4600,6 @@ msgstr "No checkers found"
 msgid "Settle payment"
 msgstr "Settle payment"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
@@ -4580,6 +4608,10 @@ msgstr "Settle payment"
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Channels"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{shownCount} of {totalCount} scopes"
+msgstr "{shownCount} of {totalCount} scopes"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Shipping refunded"
@@ -4607,8 +4639,8 @@ msgid "Select item"
 msgstr "Select item"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{shownCount} of {totalCount} channels"
-msgstr "{shownCount} of {totalCount} channels"
+#~ msgid "{shownCount} of {totalCount} channels"
+#~ msgstr "{shownCount} of {totalCount} channels"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -4639,7 +4671,7 @@ msgstr "Add action"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "Assign options to existing variant"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr "Role removed"
 
@@ -4866,6 +4898,10 @@ msgstr "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} 
 msgid "No billing address"
 msgstr "No billing address"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "An API key cannot hold the SuperAdmin role"
+msgstr "An API key cannot hold the SuperAdmin role"
+
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
@@ -4939,6 +4975,10 @@ msgstr "Product name"
 msgid "Hidden — you do not have permission to view this value"
 msgstr "Hidden — you do not have permission to view this value"
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Scopes"
+msgstr "Scopes"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
 msgstr "Fulfillment state updated successfully"
@@ -4971,6 +5011,10 @@ msgstr "This channel can take orders. These items are worth a look."
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
 msgstr "API key rotated successfully"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Stores"
+msgstr "Stores"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -6066,6 +6110,11 @@ msgstr "Move"
 msgid "Edit or delete existing tags"
 msgstr "Edit or delete existing tags"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Stores"
+msgstr "Select Stores"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
@@ -6322,6 +6371,10 @@ msgstr "Filter channels"
 msgid "Enabled"
 msgstr "Enabled"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The role belongs to another Store or Seller"
+msgstr "The role belongs to another Store or Seller"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Items per page"
 msgstr "Items per page"
@@ -6345,6 +6398,10 @@ msgstr "New address"
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnId}"
 msgstr "Filter by {columnId}"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Every Store and every Seller, including those created later."
+msgstr "Every Store and every Seller, including those created later."
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "ID"
@@ -6781,7 +6838,7 @@ msgstr "Search collections..."
 msgid "Add option group to product"
 msgstr "Add option group to product"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr "Failed to assign role"
 
@@ -6794,7 +6851,7 @@ msgstr "Preview of {0}"
 msgid "Successfully updated seller"
 msgstr "Successfully updated seller"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 msgid "Assign role"
 msgstr "Assign role"
 
@@ -7275,6 +7332,11 @@ msgstr "Select Assets"
 msgid "Email update verified"
 msgstr "Email update verified"
 
+#. placeholder {0}: roleLabel(group)
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} at {label}"
+msgstr "Remove {0} at {label}"
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "is between"
@@ -7378,6 +7440,14 @@ msgstr "Try selecting a different date range."
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "Successfully created zone"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{totalCount} scopes"
+msgstr "{totalCount} scopes"
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Store {id}"
+msgstr "Store {id}"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Value"
@@ -7528,7 +7598,7 @@ msgstr "Refund ID"
 msgid "Order custom fields updated"
 msgstr "Order custom fields updated"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr "Role assigned"
 
@@ -7867,6 +7937,7 @@ msgstr "Active"
 msgid "Tax base"
 msgstr "Tax base"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -7914,6 +7985,10 @@ msgstr "Payment settled"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Stores..."
+msgstr "Search Stores..."
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "Available Conditions"
@@ -7954,17 +8029,9 @@ msgstr "Order total"
 msgid "Add payment to order"
 msgstr "Add payment to order"
 
-#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
-#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/relation-selector.tsx
-#: src/lib/components/shared/country-selector.tsx
-#: src/lib/components/shared/customer-group-selector.tsx
-#: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/facet-value-selector.tsx
-#~ msgid "Loading..."
-#~ msgstr "Loading..."
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Loading..."
+msgstr "Loading..."
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
@@ -8038,6 +8105,10 @@ msgstr "Failed to add customer to group"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "You do not hold every permission of the role here"
+msgstr "You do not hold every permission of the role here"
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Manage variants"
@@ -8087,7 +8158,6 @@ msgstr "Option"
 msgid "Order process"
 msgstr "Order process"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr "No roles assigned"

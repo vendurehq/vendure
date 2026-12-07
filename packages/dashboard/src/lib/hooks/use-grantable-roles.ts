@@ -1,80 +1,95 @@
-import { getPermissionsInStore } from '@/vdb/utils/permissions-in-store.js';
+import { PermissionScopeKind, PermissionScopesByName } from '@/vdb/utils/permissions-in-store.js';
+import {
+    GrantOptions,
+    GrantRefusalReason,
+    RoleScope,
+    grantRefusalAt,
+    grantableEntityIds,
+} from '@/vdb/utils/role-grants.js';
 import { useCallback, useMemo } from 'react';
 
 import { useAuth } from './use-auth.js';
 import { useRoles } from './use-roles.js';
+import { useServerConfig } from './use-server-config.js';
 
 /**
- * Determines which Roles the active user may grant on which Channels, to populate the role
- * and channel selectors for a new assignment. The rule mirrors the server's
- * `RoleService.canGrant`: a Role may be granted on a Channel only if it is a shared Role
- * (a global owner) or owned by that Channel's Store (a Store has the id of its Channel), and the
- * active user holds every one of that Role's permissions on that Channel, globally or in its
- * Store. Existing assignments need no client-side check: the server filters
- * `User.roleAssignments` through the same rule.
+ * @description
+ * Tells which Roles the active user may grant at which scope (globally, in a Store or for a
+ * Seller), to populate the pickers of a new role assignment. The rule is the server's
+ * `RoleService.canGrant`, applied to the active user's `me.scopes` (see {@link grantRefusalAt}).
+ * Existing assignments need no check here: the server filters `User.roleAssignments` through
+ * the same rule.
  *
- * The server does not require a permission which grants nothing in a Store, such as one which
- * applies only globally. This check requires every permission, so it may hide a Role the server
- * would let the user grant, but never offers one it refuses.
+ * Nothing is computed per Store or per Seller in advance, so the cost does not grow with the
+ * number of Stores.
+ *
+ * @example
+ * ```tsx
+ * const { refusalAt, grantableIds } = useGrantableRoles();
+ *
+ * const reason = refusalAt(roleId, { kind: 'STORE', storeId });
+ * const stores = grantableIds(roleId, 'STORE'); // 'ALL' or a list of Store ids
+ * ```
+ *
+ * @docsCategory hooks
+ * @docsPage useGrantableRoles
+ * @since 4.0.0
  */
-export function useGrantableRoles() {
-    const { channels, scopes } = useAuth();
+export function useGrantableRoles(options: GrantOptions = {}) {
+    const { scopes } = useAuth();
     const { roles } = useRoles();
+    const serverPermissions = useServerConfig()?.permissions;
+    const scopesByName: PermissionScopesByName = useMemo(
+        () =>
+            new Map((serverPermissions ?? []).map(p => [p.name, p.scopes as readonly PermissionScopeKind[]])),
+        [serverPermissions],
+    );
+    const { forApiKey } = options;
 
-    // The Channels are those of the switcher; the permissions come from the scopes
-    const permissionsByChannelId = useMemo(() => {
-        const map = new Map<string, Set<string>>();
-        for (const channel of channels ?? []) {
-            map.set(channel.id, getPermissionsInStore(scopes, channel.id));
-        }
-        return map;
-    }, [channels, scopes]);
-
-    const isRoleGrantableOnChannel = useCallback(
-        (roleId: string, channelId: string) => {
+    /**
+     * Why the Role cannot be granted at the scope, or `undefined` if it can.
+     */
+    const refusalAt = useCallback(
+        (roleId: string, scope: RoleScope): GrantRefusalReason | undefined => {
             const role = roles.find(r => r.id === roleId);
-            const heldPermissions = permissionsByChannelId.get(channelId);
-            if (!role?.owner || !heldPermissions) {
-                return false;
+            if (!role) {
+                return 'MISSING_PERMISSIONS';
             }
-            if (role.owner.kind === 'SELLER') {
-                return false;
-            }
-            if (role.owner.kind === 'STORE' && role.owner.storeId !== channelId) {
-                return false;
-            }
-            return role.permissions.every(permission => heldPermissions.has(permission));
+            return grantRefusalAt(role, scope, scopes, scopesByName, { forApiKey });
         },
-        [roles, permissionsByChannelId],
+        [roles, scopes, scopesByName, forApiKey],
     );
 
     /**
-     * The ids of the Roles which cannot be granted on every one of the given Channels, for
-     * passing to a RoleSelector as `excludeIds`.
+     * The Stores or Sellers where the Role can be granted: `'ALL'`, or a list of ids.
      */
-    const nonGrantableRoleIds = useCallback(
-        (channelIds: string[]) =>
+    const grantableIds = useCallback(
+        (roleId: string, kind: Exclude<PermissionScopeKind, 'GLOBAL'>): 'ALL' | string[] => {
+            const role = roles.find(r => r.id === roleId);
+            return role ? grantableEntityIds(role, kind, scopes, scopesByName, { forApiKey }) : [];
+        },
+        [roles, scopes, scopesByName, forApiKey],
+    );
+
+    /**
+     * The ids of the Roles which cannot be granted anywhere, for a RoleSelector's `excludeIds`.
+     */
+    const nonGrantableRoleIds = useMemo(
+        () =>
             roles
-                .filter(role => !channelIds.every(channelId => isRoleGrantableOnChannel(role.id, channelId)))
+                .filter(
+                    role =>
+                        refusalAt(role.id, { kind: 'GLOBAL' }) !== undefined &&
+                        isEmpty(grantableIds(role.id, 'STORE')) &&
+                        isEmpty(grantableIds(role.id, 'SELLER')),
+                )
                 .map(role => role.id),
-        [roles, isRoleGrantableOnChannel],
+        [roles, refusalAt, grantableIds],
     );
 
-    /**
-     * The ids of the Channels on which the given Role can be granted, for passing to a
-     * ChannelSelector as `includeIds`. Without a Role, the Channels on which the active user
-     * holds anything at all, since nothing can be granted on the others.
-     */
-    const grantableChannelIds = useCallback(
-        (roleId?: string) => {
-            const channelIds = Array.from(permissionsByChannelId.keys());
-            if (!roleId) {
-                return channelIds;
-            }
-            return channelIds.filter(channelId => isRoleGrantableOnChannel(roleId, channelId));
-        },
-        [permissionsByChannelId, isRoleGrantableOnChannel],
-    );
+    return { refusalAt, grantableIds, nonGrantableRoleIds };
+}
 
-    return { isRoleGrantableOnChannel, nonGrantableRoleIds, grantableChannelIds };
+function isEmpty(ids: 'ALL' | string[]) {
+    return ids !== 'ALL' && ids.length === 0;
 }

@@ -1,180 +1,106 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { ChannelSelector } from '@/vdb/components/shared/channel-selector.js';
-import { RoleSelector } from '@/vdb/components/shared/role-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Chip } from '@/vdb/components/ui/chip.js';
 import { ConfirmDialog } from '@/vdb/components/ui/confirm-dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
-import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { useRoles } from '@/vdb/hooks/use-roles.js';
-import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
+import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import { useMemo, useState } from 'react';
 
-import { assignRolesToUserDocument, removeRolesFromUserDocument } from '../administrators.graphql.js';
-import { AssignmentScope, GLOBAL_SCOPE, storeScope } from './role-assignments-editor.js';
+import {
+    AssignmentScope,
+    groupAssignmentsByRole,
+    RoleAssignmentGroup,
+    RoleAssignmentValue,
+    scopeKey,
+} from '../utils/role-assignment-scopes.js';
+import { AddRoleAssignment } from './add-role-assignment.js';
 
-export interface RoleAssignmentRow {
-    roleId: string;
-    scope: AssignmentScope;
-    role: { code: string; description?: string | null; permissions: readonly string[] };
+export interface RoleAssignmentRow extends RoleAssignmentValue {
+    role?: { code: string; description?: string | null; permissions: readonly string[] } | null;
 }
 
 export interface RoleAssignmentsTableProps {
-    userId: string;
     /**
-     * The User's assignments as read from the server (`User.roleAssignments`), which the
-     * server has already filtered to the pairs the active user may grant or remove.
+     * The User's assignments. For an existing User these are `User.roleAssignments`, which the
+     * server has already filtered to the ones the active user may grant or remove.
      */
     assignments: RoleAssignmentRow[];
+    /** Shows the remove buttons and the "Add role" row. */
+    canEdit: boolean;
     /**
      * Set for the User of an API key. The server refuses grants of the SuperAdmin Role to an API
      * key, so it is not offered. A key may hold a Role at any scope.
      */
     forApiKey?: boolean;
-    /**
-     * Called after an assignment was added or removed, to refetch the User's assignments.
-     */
-    onChange: () => void;
-    /**
-     * Called when a Channel of an assignment is clicked, to show the permissions held there.
-     */
-    onChannelSelect?: (channelId: string) => void;
-}
-
-interface RoleGroup {
-    roleId: string;
-    role: RoleAssignmentRow['role'];
-    channels: RoleScopeEntry[];
+    /** A change is in flight. */
+    busy?: boolean;
+    /** Shows the "Add role" row from the start, as on a new User. */
+    startAdding?: boolean;
+    /** Called with new assignments. A returned promise keeps the add row open until it settles. */
+    onAdd: (assignments: RoleAssignmentValue[]) => unknown;
+    onRemove: (assignments: RoleAssignmentValue[]) => void;
+    /** Called when a scope chip is clicked, to show the permissions held there. */
+    onScopeSelect?: (scope: AssignmentScope) => void;
 }
 
 /**
- * One scope a Role is held on: a Store (shown as the Channel with the same id), every Store, or
- * a Seller.
+ * The number of scope chips a Role row shows before collapsing the rest behind "+N more".
  */
-interface RoleScopeEntry {
-    key: string;
-    scope: AssignmentScope;
-    /** The Channel of a STORE scope, when the active user can read it. */
-    code?: string;
-}
-
-/**
- * The number of Channel chips a Role row shows before collapsing the rest behind "+N more".
- */
-const VISIBLE_CHANNELS = 12;
+const VISIBLE_SCOPES = 12;
 /**
  * From this many assignments on, the table gets a filter input.
  */
 const FILTER_THRESHOLD = 10;
 
+type Group = RoleAssignmentGroup<RoleAssignmentRow>;
+
 /**
- * Lists a User's role assignments and edits them as memberships, outside the entity form:
- * adding or removing a pair fires its own mutation, then calls `onChange` to refetch. Every pair
- * shown is one the active user may remove, since the server filters `User.roleAssignments`
- * through the same rule that guards the write (`RoleService.canGrant`), so there is nothing
- * to lock or preserve. Pairs outside the active user's reach are simply not listed.
+ * Lists a User's role assignments as one row per Role, with the scopes it is held at as
+ * removable chips: "All Stores" for a global assignment, a Store's code, or a Seller's name. A
+ * global assignment is one chip, never one per Store. "Add role" opens a row with a Role picker
+ * and a scope picker.
  *
- * The pairs are shown as one row per Role, with the Channels it is held on as removable chips.
- * A User granted one Role on many Channels (a marketplace support role on every vendor
- * Channel) then takes one row instead of one row per Channel. Each chip still removes a single
- * pair, since the writes are deltas.
- *
- * A global assignment, such as the SuperAdmin Role, is one chip reading "All Stores". The
- * assign row of the SuperAdmin Role offers no Channel, as it can only be assigned globally.
+ * Placeholder UI: the component takes the assignments and reports changes. The create form and
+ * the mutations of an existing User are wired by `RolesPageBlock`.
  */
 export function RoleAssignmentsTable({
-    userId,
     assignments,
+    canEdit,
     forApiKey,
-    onChange,
-    onChannelSelect,
+    busy,
+    startAdding,
+    onAdd,
+    onRemove,
+    onScopeSelect,
 }: Readonly<RoleAssignmentsTableProps>) {
     const { t } = useLingui();
-    const { activeChannel, channels } = useChannel();
-    const { hasPermissions } = usePermissions();
-    const { roles } = useRoles();
-    const { nonGrantableRoleIds, grantableChannelIds } = useGrantableRoles();
-    // The assign / remove mutations are guarded by UpdateAdministrator on the server,
-    // for API-key Users too.
-    const canEdit = hasPermissions(['UpdateAdministrator']);
-    const [newRoleId, setNewRoleId] = useState('');
-    const [pickedChannelIds, setPickedChannelIds] = useState<string[] | undefined>();
+    const scopes = useMemo(() => assignments.map(a => a.scope), [assignments]);
+    const { labelFor } = useScopeLabels(scopes);
     const [filter, setFilter] = useState('');
     const [expandedRoleIds, setExpandedRoleIds] = useState<Set<string>>(new Set());
-    const [roleToRemove, setRoleToRemove] = useState<RoleGroup | undefined>();
-    // The assign row stays behind an "Add role" button, so that viewing a User's roles shows
-    // only the roles.
-    const [adding, setAdding] = useState(false);
-    const closeAddRow = () => {
-        setAdding(false);
-        setNewRoleId('');
-        setPickedChannelIds(undefined);
+    const [groupToRemove, setGroupToRemove] = useState<Group | undefined>();
+    // The add row stays behind an "Add role" button, so that viewing a User's roles shows only
+    // the roles
+    const [adding, setAdding] = useState(!!startAdding);
+
+    const roleLabel = (group: Group) => {
+        const role = group.assignments[0]?.role;
+        return role?.description || role?.code || group.roleId;
     };
-    // Start on the active channel, so the common single-channel case is just "pick a role".
-    const newChannelIds = pickedChannelIds ?? (activeChannel ? [activeChannel.id] : []);
-    const newRoleIsSuperAdmin = isSuperAdminRole(roles.find(role => role.id === newRoleId));
-    // A SuperAdmin grant names no Channel: it can only be assigned globally.
-    const newAssignments = newRoleIsSuperAdmin
-        ? [{ roleId: newRoleId, scope: GLOBAL_SCOPE }]
-        : newChannelIds.map(channelId => ({ roleId: newRoleId, scope: storeScope(channelId) }));
-
-    const { mutate: assignRoles, isPending: assigning } = useMutation({
-        mutationFn: api.mutate(assignRolesToUserDocument),
-        onSuccess: () => {
-            toast.success(t`Role assigned`);
-            closeAddRow();
-            onChange();
-        },
-        onError: err => {
-            toast.error(t`Failed to assign role`, {
-                description: err instanceof Error ? err.message : undefined,
-            });
-        },
-    });
-
-    const { mutate: removeRoles, isPending: removing } = useMutation({
-        mutationFn: api.mutate(removeRolesFromUserDocument),
-        onSuccess: () => {
-            toast.success(t`Role removed`);
-            onChange();
-        },
-        onError: err => {
-            toast.error(t`Failed to remove role`, {
-                description: err instanceof Error ? err.message : undefined,
-            });
-        },
-    });
-
-    const roleLabel = (role: RoleAssignmentRow['role']) => role.description || role.code;
-    const entryLabel = (entry: RoleScopeEntry) => {
-        if (entry.scope.kind === 'GLOBAL') {
-            return t`All Stores`;
-        }
-        if (entry.scope.kind === 'SELLER') {
-            return t`Seller ${entry.scope.sellerId}`;
-        }
-        if (!entry.code) {
-            return t`Store ${entry.scope.storeId}`;
-        }
-        return entry.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : entry.code;
-    };
-    const groups = groupByRole(assignments, storeId => channels.find(c => c.id === storeId)?.code);
+    const groups = groupAssignmentsByRole(assignments);
     const showFilter = assignments.length > FILTER_THRESHOLD;
-    const visibleGroups = filterGroups(groups, showFilter ? filter : '', roleLabel, entryLabel);
-
-    const removePairs = (roleId: string, scopes: AssignmentScope[]) =>
-        removeRoles({
-            input: { userId, assignments: scopes.map(scope => ({ roleId, scope })) },
-        });
+    const term = showFilter ? filter.trim().toLowerCase() : '';
+    const visibleGroups = term
+        ? groups.flatMap(group => {
+              if (roleLabel(group).toLowerCase().includes(term)) {
+                  return [group];
+              }
+              const matching = group.assignments.filter(a => labelFor(a.scope).toLowerCase().includes(term));
+              return matching.length ? [{ ...group, assignments: matching }] : [];
+          })
+        : groups;
 
     const toggleExpanded = (roleId: string) =>
         setExpandedRoleIds(current => {
@@ -186,6 +112,8 @@ export function RoleAssignmentsTable({
             }
             return next;
         });
+    const toValues = (group: Group): RoleAssignmentValue[] =>
+        group.assignments.map(({ roleId, scope }) => ({ roleId, scope }));
 
     return (
         <div className="flex flex-col gap-4">
@@ -205,7 +133,7 @@ export function RoleAssignmentsTable({
                             <Trans>Role</Trans>
                         </TableHead>
                         <TableHead>
-                            <Trans>Channels</Trans>
+                            <Trans>Scopes</Trans>
                         </TableHead>
                         {canEdit && <TableHead className="w-12" />}
                     </TableRow>
@@ -223,79 +151,79 @@ export function RoleAssignmentsTable({
                         </TableRow>
                     )}
                     {visibleGroups.map(group => {
-                        // The filter narrows the chips shown, never what the row's button
-                        // removes or the count it reports: those cover every Channel of the Role.
+                        // The filter narrows the chips shown, never what the row's button removes
+                        // or the count it reports: those cover every scope of the Role
                         const fullGroup = groups.find(g => g.roleId === group.roleId) ?? group;
-                        const shownCount = group.channels.length;
-                        const totalCount = fullGroup.channels.length;
-                        const expanded = expandedRoleIds.has(group.roleId) || filter.trim() !== '';
-                        const shownChannels = expanded
-                            ? group.channels
-                            : group.channels.slice(0, VISIBLE_CHANNELS);
-                        const hiddenCount = group.channels.length - shownChannels.length;
-                        const hasOnlyGlobal = fullGroup.channels.every(c => c.scope.kind === 'GLOBAL');
+                        const shownCount = group.assignments.length;
+                        const totalCount = fullGroup.assignments.length;
+                        const expanded = expandedRoleIds.has(group.roleId) || term !== '';
+                        const shown = expanded
+                            ? group.assignments
+                            : group.assignments.slice(0, VISIBLE_SCOPES);
+                        const hiddenCount = group.assignments.length - shown.length;
                         return (
                             <TableRow key={group.roleId} data-testid="role-assignment-row">
                                 <TableCell className="align-top">
-                                    <div className="font-medium">{roleLabel(group.role)}</div>
-                                    {!hasOnlyGlobal && (
+                                    <div className="font-medium">{roleLabel(group)}</div>
+                                    {totalCount > 1 && (
                                         <div className="text-xs text-muted-foreground">
                                             {shownCount < totalCount ? (
                                                 <Trans>
-                                                    {shownCount} of {totalCount} channels
+                                                    {shownCount} of {totalCount} scopes
                                                 </Trans>
-                                            ) : totalCount === 1 ? (
-                                                <Trans>1 channel</Trans>
                                             ) : (
-                                                <Trans>{totalCount} channels</Trans>
+                                                <Trans>{totalCount} scopes</Trans>
                                             )}
                                         </div>
                                     )}
                                 </TableCell>
                                 <TableCell>
                                     <div className="flex flex-wrap items-center gap-1.5">
-                                        {shownChannels.map(channel => (
-                                            <Chip
-                                                key={channel.key}
-                                                variant="default"
-                                                className="text-xs"
-                                                onRemove={
-                                                    canEdit
-                                                        ? () => removePairs(group.roleId, [channel.scope])
-                                                        : undefined
-                                                }
-                                                removeLabel={
-                                                    canEdit
-                                                        ? t`Remove ${roleLabel(group.role)} on ${entryLabel(channel)}`
-                                                        : undefined
-                                                }
-                                                disabled={removing}
-                                            >
-                                                {onChannelSelect &&
-                                                channel.scope.kind === 'STORE' &&
-                                                channel.scope.storeId ? (
-                                                    <button
-                                                        type="button"
-                                                        className="hover:underline"
-                                                        title={t`Show permissions`}
-                                                        onClick={() =>
-                                                            onChannelSelect(channel.scope.storeId!)
-                                                        }
-                                                    >
-                                                        <EntryLabel
-                                                            entry={channel}
-                                                            label={entryLabel(channel)}
-                                                        />
-                                                    </button>
-                                                ) : (
-                                                    <EntryLabel entry={channel} label={entryLabel(channel)} />
-                                                )}
-                                            </Chip>
-                                        ))}
+                                        {shown.map(assignment => {
+                                            const label = labelFor(assignment.scope);
+                                            return (
+                                                <Chip
+                                                    key={scopeKey(assignment.scope)}
+                                                    variant="default"
+                                                    className="text-xs"
+                                                    data-testid="role-assignment-scope"
+                                                    onRemove={
+                                                        canEdit
+                                                            ? () =>
+                                                                  onRemove([
+                                                                      {
+                                                                          roleId: group.roleId,
+                                                                          scope: assignment.scope,
+                                                                      },
+                                                                  ])
+                                                            : undefined
+                                                    }
+                                                    removeLabel={
+                                                        canEdit
+                                                            ? t`Remove ${roleLabel(group)} at ${label}`
+                                                            : undefined
+                                                    }
+                                                    disabled={busy}
+                                                >
+                                                    {onScopeSelect ? (
+                                                        <button
+                                                            type="button"
+                                                            className="hover:underline"
+                                                            title={t`Show permissions`}
+                                                            onClick={() => onScopeSelect(assignment.scope)}
+                                                        >
+                                                            {label}
+                                                        </button>
+                                                    ) : (
+                                                        label
+                                                    )}
+                                                </Chip>
+                                            );
+                                        })}
                                         {(hiddenCount > 0 ||
                                             (expandedRoleIds.has(group.roleId) &&
-                                                group.channels.length > VISIBLE_CHANNELS &&
-                                                filter.trim() === '')) && (
+                                                group.assignments.length > VISIBLE_SCOPES &&
+                                                term === '')) && (
                                             <Button
                                                 type="button"
                                                 variant="link"
@@ -315,15 +243,10 @@ export function RoleAssignmentsTable({
                                 {canEdit && (
                                     <TableCell className="align-top">
                                         <RemoveRoleButton
-                                            group={fullGroup}
-                                            disabled={removing}
-                                            onRemove={g =>
-                                                removePairs(
-                                                    g.roleId,
-                                                    g.channels.map(c => c.scope),
-                                                )
-                                            }
-                                            onConfirmRemove={setRoleToRemove}
+                                            scopeCount={totalCount}
+                                            disabled={busy}
+                                            onRemove={() => onRemove(toValues(fullGroup))}
+                                            onConfirmRemove={() => setGroupToRemove(fullGroup)}
                                         />
                                     </TableCell>
                                 )}
@@ -341,65 +264,29 @@ export function RoleAssignmentsTable({
                 </div>
             )}
             {canEdit && adding && (
-                <div className="flex items-start gap-2">
-                    <div className="flex-1">
-                        <RoleSelector
-                            multiple={false}
-                            value={newRoleId}
-                            onChange={setNewRoleId}
-                            excludeIds={[
-                                ...nonGrantableRoleIds(newChannelIds),
-                                ...(forApiKey
-                                    ? roles.filter(role => isSuperAdminRole(role)).map(role => role.id)
-                                    : []),
-                            ]}
-                        />
-                    </div>
-                    <div className="flex-[2]">
-                        {newRoleIsSuperAdmin ? (
-                            <div className="flex h-9 items-center text-sm text-muted-foreground">
-                                <Trans>All Stores</Trans>
-                            </div>
-                        ) : (
-                            <ChannelSelector
-                                multiple={true}
-                                value={newChannelIds}
-                                onChange={setPickedChannelIds}
-                                includeIds={grantableChannelIds(newRoleId || undefined)}
-                                ownChannelsOnly
-                                showSelectAll
-                            />
-                        )}
-                    </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        disabled={!newRoleId || newAssignments.length === 0 || assigning}
-                        onClick={() => assignRoles({ input: { userId, assignments: newAssignments } })}
-                    >
-                        <Plus className="h-4 w-4" />
-                        <Trans>Assign role</Trans>
-                    </Button>
-                    <Button type="button" variant="ghost" onClick={closeAddRow}>
-                        <Trans>Cancel</Trans>
-                    </Button>
-                </div>
+                <AddRoleAssignment
+                    existing={assignments}
+                    forApiKey={forApiKey}
+                    busy={busy}
+                    onAdd={async values => {
+                        await onAdd(values);
+                        setAdding(false);
+                    }}
+                    onCancel={() => setAdding(false)}
+                />
             )}
-            {roleToRemove && (
+            {groupToRemove && (
                 <ConfirmDialog
-                    open={!!roleToRemove}
-                    onOpenChange={open => !open && setRoleToRemove(undefined)}
-                    title={t`Remove from all channels`}
+                    open={!!groupToRemove}
+                    onOpenChange={open => !open && setGroupToRemove(undefined)}
+                    title={t`Remove from all scopes`}
                     confirmLabel={t`Remove`}
                     cancelLabel={t`Cancel`}
                     variant="destructive"
-                    description={t`Remove ${roleLabel(roleToRemove.role)} from ${roleToRemove.channels.length} channels?`}
+                    description={t`Remove ${roleLabel(groupToRemove)} from ${groupToRemove.assignments.length} scopes?`}
                     onConfirm={() => {
-                        removePairs(
-                            roleToRemove.roleId,
-                            roleToRemove.channels.map(c => c.scope),
-                        );
-                        setRoleToRemove(undefined);
+                        onRemove(toValues(groupToRemove));
+                        setGroupToRemove(undefined);
                     }}
                 />
             )}
@@ -408,78 +295,24 @@ export function RoleAssignmentsTable({
 }
 
 /**
- * Groups the pairs by Role, keeping the order in which each Role first appears.
- */
-function groupByRole(
-    assignments: RoleAssignmentRow[],
-    channelCode: (storeId: string) => string | undefined,
-): RoleGroup[] {
-    const groups = new Map<string, RoleGroup>();
-    for (const assignment of assignments) {
-        let group = groups.get(assignment.roleId);
-        if (!group) {
-            group = { roleId: assignment.roleId, role: assignment.role, channels: [] };
-            groups.set(assignment.roleId, group);
-        }
-        const { scope } = assignment;
-        group.channels.push({
-            key: `${scope.kind}:${scope.storeId ?? scope.sellerId ?? ''}`,
-            scope,
-            code: scope.storeId ? channelCode(scope.storeId) : undefined,
-        });
-    }
-    // Global first, then by Store, so the chips do not depend on the order the server returns
-    const rank = (entry: RoleScopeEntry) => (entry.scope.kind === 'GLOBAL' ? 0 : 1);
-    for (const group of groups.values()) {
-        group.channels.sort(
-            (a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key, undefined, { numeric: true }),
-        );
-    }
-    return Array.from(groups.values());
-}
-
-/**
- * Keeps the Roles whose name matches the filter with all their Channels, and of the other
- * Roles only the Channels whose name matches.
- */
-function filterGroups(
-    groups: RoleGroup[],
-    filter: string,
-    roleLabel: (role: RoleGroup['role']) => string,
-    entryLabel: (entry: RoleScopeEntry) => string,
-): RoleGroup[] {
-    const term = filter.trim().toLowerCase();
-    if (!term) {
-        return groups;
-    }
-    return groups.flatMap(group => {
-        if (roleLabel(group.role).toLowerCase().includes(term)) {
-            return [group];
-        }
-        const channels = group.channels.filter(channel => entryLabel(channel).toLowerCase().includes(term));
-        return channels.length > 0 ? [{ ...group, channels }] : [];
-    });
-}
-
-/**
- * The trash button of a Role row. A Role held on a single scope (a Channel, or every Store) is
- * removed directly, like a chip. A Role held on several
- * Channels asks for confirmation first, since one click revokes it everywhere.
+ * The trash button of a Role row. A Role held at a single scope is removed directly, like a
+ * chip. A Role held at several scopes asks for confirmation first, since one click revokes it
+ * everywhere.
  */
 function RemoveRoleButton({
-    group,
+    scopeCount,
     disabled,
     onRemove,
     onConfirmRemove,
 }: Readonly<{
-    group: RoleGroup;
-    disabled: boolean;
-    onRemove: (group: RoleGroup) => void;
-    onConfirmRemove: (group: RoleGroup) => void;
+    scopeCount: number;
+    disabled?: boolean;
+    onRemove: () => void;
+    onConfirmRemove: () => void;
 }>) {
     const { t } = useLingui();
-    const single = group.channels.length === 1;
-    const label = single ? t`Remove role` : t`Remove from all channels`;
+    const single = scopeCount === 1;
+    const label = single ? t`Remove role` : t`Remove from all scopes`;
     return (
         <Button
             type="button"
@@ -488,16 +321,9 @@ function RemoveRoleButton({
             aria-label={label}
             title={label}
             disabled={disabled}
-            onClick={() => (single ? onRemove(group) : onConfirmRemove(group))}
+            onClick={() => (single ? onRemove() : onConfirmRemove())}
         >
             <Trash2 className="h-4 w-4" />
         </Button>
     );
-}
-
-/**
- * A Channel shows with the Channel code label, any other scope as plain text.
- */
-function EntryLabel({ entry, label }: Readonly<{ entry: RoleScopeEntry; label: string }>) {
-    return entry.scope.kind === 'STORE' && entry.code ? <ChannelCodeLabel code={entry.code} /> : <>{label}</>;
 }
