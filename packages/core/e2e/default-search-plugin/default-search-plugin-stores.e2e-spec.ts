@@ -52,6 +52,20 @@ const shopSearchDocument = shopGraphql(`
                         value
                     }
                 }
+                offerPriceRangeWithTax {
+                    min
+                    max
+                }
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+            }
+            prices {
+                rangeWithTax {
+                    min
+                    max
+                }
             }
         }
     }
@@ -93,9 +107,11 @@ describe('Default search plugin with several Stores', () => {
         await awaitRunningJobs(adminClient);
     }
 
-    async function shopSearch(token: string, term: string) {
+    async function shopSearch(token: string, term: string, input: Record<string, unknown> = {}) {
         shopClient.setChannelToken(token);
-        const { search } = await shopClient.query(shopSearchDocument, { input: { term, take: 100 } });
+        const { search } = await shopClient.query(shopSearchDocument, {
+            input: { term, take: 100, ...input },
+        });
         return search;
     }
 
@@ -163,6 +179,8 @@ describe('Default search plugin with several Stores', () => {
                 productName: 'Kettle',
                 currencyCode: 'EUR',
                 priceWithTax: { value: MARKETPLACE_PRICES.acme },
+                offerPriceRangeWithTax: { min: MARKETPLACE_PRICES.acme, max: MARKETPLACE_PRICES.shop },
+                purchasable: { isPurchasable: true, reason: null },
             },
         ]);
     });
@@ -187,11 +205,22 @@ describe('Default search plugin with several Stores', () => {
         await awaitRunningJobs(adminClient);
 
         const search = await shopSearch(m.megaMart.token, 'kettle');
-        expect(search.items.map(item => [item.productName, item.priceWithTax])).toEqual([
-            ['Kettle', { value: MARKETPLACE_PRICES.acme }],
-            ['Kettle descaler', null],
+        expect(search.items.map(item => [item.productName, item.priceWithTax, item.purchasable])).toEqual([
+            ['Kettle', { value: MARKETPLACE_PRICES.acme }, { isPurchasable: true, reason: null }],
+            ['Kettle descaler', null, { isPurchasable: false, reason: 'UNAVAILABLE' }],
         ]);
         expect(search.totalItems).toBe(2);
+        // The price range of the response and the price filters leave the descaler out
+        expect(search.prices.rangeWithTax).toEqual({
+            min: MARKETPLACE_PRICES.acme,
+            max: MARKETPLACE_PRICES.acme,
+        });
+        const inRange = await shopSearch(m.megaMart.token, 'kettle', {
+            priceRangeWithTax: { min: 0, max: 1_000_000 },
+        });
+        expect(inRange.items.map(item => item.productName)).toEqual(['Kettle']);
+        const purchasable = await shopSearch(m.megaMart.token, 'kettle', { purchasable: false });
+        expect(purchasable.items.map(item => item.productName)).toEqual(['Kettle descaler']);
     });
 
     it('does not find a Store-owned Product from another Store', async () => {
@@ -243,6 +272,32 @@ describe('Default search plugin with several Stores', () => {
         } finally {
             adminClient.setSellerHeader(undefined);
         }
+    });
+
+    // The buy box prefers an offer with stock, while the offer price range spans every priced offer
+    it('prices a variant with the offer which has stock, when the cheapest has none', async () => {
+        await repository(StockLevel).update(
+            {
+                productVariantId: numericId(m.kettle.variantId),
+                stockLocationId: numericId(m.acme.stockLocationId),
+            },
+            { stockOnHand: 0 },
+        );
+        // TODO(v4-channels P7-2): a stock movement will re-price the variant, without a reindex
+        await reindex();
+        const search = await shopSearch(m.megaMart.token, 'kettle', {
+            sort: { price: 'ASC' },
+            priceRangeWithTax: { min: MARKETPLACE_PRICES.bolt, max: MARKETPLACE_PRICES.bolt },
+        });
+        expect(
+            search.items.map(item => [item.productName, item.priceWithTax, item.offerPriceRangeWithTax]),
+        ).toEqual([
+            [
+                'Kettle',
+                { value: MARKETPLACE_PRICES.bolt },
+                { min: MARKETPLACE_PRICES.acme, max: MARKETPLACE_PRICES.shop },
+            ],
+        ]);
     });
 
     it('lists the Stores which have a result', async () => {

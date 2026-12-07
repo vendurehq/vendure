@@ -17,7 +17,11 @@ import { PLUGIN_INIT_OPTIONS } from './constants';
 import { SearchIndexService } from './indexer/search-index.service';
 import { MysqlSearchStrategy } from './search-strategy/mysql-search-strategy';
 import { PostgresSearchStrategy } from './search-strategy/postgres-search-strategy';
-import { SearchStrategy, SearchStrategyInclude } from './search-strategy/search-strategy';
+import {
+    SearchStrategy,
+    SearchStrategyInclude,
+    SearchStrategyPrices,
+} from './search-strategy/search-strategy';
 import { SqliteSearchStrategy } from './search-strategy/sqlite-search-strategy';
 import { DefaultSearchPluginInitOptions } from './types';
 
@@ -29,6 +33,7 @@ export interface FulltextSearchResult {
     totalItems: number;
     facetValues: Array<{ facetValue: FacetValue; count: number }>;
     collections: Array<{ collection: Collection; count: number }>;
+    prices: SearchStrategyPrices;
 }
 
 /**
@@ -66,9 +71,9 @@ export class FulltextSearchService {
             totalItems: true,
             facetValues: true,
             collections: true,
+            prices: true,
         },
     ): Promise<FulltextSearchResult> {
-        // TODO(v4-channels P7-3): the index knows no SalesChannel assortment, so the search returns variants it hides.
         const result = await this._searchStrategy.search(ctx, input, { enabledOnly, include });
         await this.eventBus.publish(new SearchEvent(ctx, input));
         const [facetValues, collections] = await Promise.all([
@@ -90,6 +95,7 @@ export class FulltextSearchService {
                 collection,
                 count: result.collections.get(collection.id.toString()) as number,
             })),
+            prices: result.prices,
         };
     }
 
