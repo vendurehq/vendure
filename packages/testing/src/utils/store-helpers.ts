@@ -25,6 +25,21 @@ export interface CreateStoreHelperInput {
     defaultTaxZoneId?: string;
     /** Defaults to the first Zone */
     defaultShippingZoneId?: string;
+    /** Defaults to `[currencyCode]` */
+    availableCurrencyCodes?: CurrencyCode[];
+    /** Defaults to `[defaultLanguageCode]` */
+    availableLanguageCodes?: LanguageCode[];
+    /**
+     * The Seller of the Store's Channel. Defaults to the default Seller.
+     * TODO(v4-channels P11-2): remove with `CreateChannelInput.sellerId`.
+     */
+    sellerId?: string;
+    /** Defaults to the default CustomerPool */
+    customerPoolId?: string;
+    taxCountryCode?: string;
+    trackInventory?: boolean;
+    outOfStockThreshold?: number;
+    customFields?: Record<string, unknown>;
 }
 
 /**
@@ -172,13 +187,15 @@ export async function createStore(
             throw new Error('createStore() needs a Zone for the default tax and shipping zones');
         }
     }
-    const currencyCode = input.currencyCode ?? CurrencyCode.USD;
+    const { code, token, currencyCode: inputCurrencyCode, ...rest } = input;
+    const currencyCode = inputCurrencyCode ?? CurrencyCode.USD;
     const { createChannel } = await adminClient.query<{
         createChannel: { id: string; token: string } | { message: string };
     }>(CREATE_CHANNEL, {
         input: {
-            code: input.code,
-            token: input.token ?? `${input.code}-token`,
+            ...rest,
+            code,
+            token: token ?? `${code}-token`,
             defaultLanguageCode: input.defaultLanguageCode ?? LanguageCode.en,
             defaultCurrencyCode: currencyCode,
             pricesIncludeTax: input.pricesIncludeTax ?? false,
