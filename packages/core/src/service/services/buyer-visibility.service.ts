@@ -102,6 +102,15 @@ const CACHE_TAG = 'buyer-visibility';
  * buyer, such as a quote, a shopping list or a quick order, calls `isVisible()`, so that it agrees
  * with the purchasable checks.
  *
+ * @example
+ * ```ts
+ * // In a quick order, keep the variants which the Customer of the Order may see
+ * const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, {
+ *     buyer: this.buyerIdentityService.forCustomer(ctx, order.customerId),
+ *     fresh: true,
+ * });
+ * ```
+ *
  * The keys of a buyer are cached in the {@link CacheService} for each Store, Seller, Customer and
  * Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
  * `authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to

@@ -2,6 +2,7 @@ import { Args, Mutation, Resolver } from '@nestjs/graphql';
 import { Permission } from '@vendure/common/lib/generated-types';
 import {
     Allow,
+    Buyer,
     BuyerTargetKey,
     BuyerTargetService,
     BuyerVisibilityResult,
@@ -107,16 +108,18 @@ export class TestBuyerCatalogVisibilityStrategy implements BuyerVisibilityStrate
         };
     }
 
-    async explain(ctx: RequestContext, input: { keys: string[] }) {
+    async explain(ctx: RequestContext, input: { buyer: Buyer; keys: string[] }) {
+        const company = await input.buyer.getCompany();
         const catalogs = input.keys.length
             ? await this.connection
                   .getRepository(ctx, TestBuyerCatalog)
                   .find({ where: { id: In(input.keys) } })
             : [];
-        return `Not in the buyer catalogs: ${catalogs
+        const names = catalogs
             .map(c => c.name)
             .sort()
-            .join(', ')}`;
+            .join(', ');
+        return `Not in the buyer catalogs: ${names}${company ? ` (Company ${company.id})` : ''}`;
     }
 }
 

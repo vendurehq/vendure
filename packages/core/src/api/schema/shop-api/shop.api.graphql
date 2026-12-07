@@ -400,6 +400,18 @@ input AddItemInput {
     sellerId: ID
 }
 
+extend type ProductVariant {
+    """
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    status of the shop's own offer, as for `price`. Since 4.0.0
+    """
+    purchasable: PurchasableStatus!
+}
+
+extend type Offer {
+    purchasable: PurchasableStatus!
+}
+
 """
 Why a ProductVariant cannot be bought. Since 4.0.0
 """
