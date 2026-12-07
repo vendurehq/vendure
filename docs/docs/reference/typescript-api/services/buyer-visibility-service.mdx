@@ -4,7 +4,7 @@ generated: true
 ---
 ## BuyerVisibilityService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="113" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
 
 Checks buyer visibility with the configured [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)s. Vendure uses it in
 the purchasable checks of ProductVariants and in the checks of an Order's lines
@@ -22,11 +22,14 @@ once, and a plugin clears it with `invalidate()`. The checks of an Order's lines
 
 ```ts title="Signature"
 class BuyerVisibilityService implements OnModuleInit, OnApplicationBootstrap {
-    constructor(configService: ConfigService, connection: TransactionalConnection, cacheService: CacheService, requestCache: RequestContextCacheService, eventBus: EventBus, transactionSubscriber: TransactionSubscriber)
+    constructor(configService: ConfigService, connection: TransactionalConnection, cacheService: CacheService, requestCache: RequestContextCacheService, eventBus: EventBus, transactionSubscriber: TransactionSubscriber, buyerIdentityService: BuyerIdentityService)
     onModuleInit() => ;
     onApplicationBootstrap() => ;
     hasStrategies() => boolean;
     getVisibility(ctx: RequestContext, input: BuyerVisibilityInput) => Promise<BuyerVisibility>;
+    getActiveBuyerVisibility(ctx: RequestContext) => Promise<BuyerVisibility>;
+    isVisibleToActiveBuyer(ctx: RequestContext, variantId: ID) => Promise<boolean>;
+    isProductVisible(ctx: RequestContext, productId: ID, visibility: BuyerVisibility) => Promise<boolean>;
     isVisible(ctx: RequestContext, variantIds: ID[], input: BuyerVisibilityInput) => Promise<ID[]>;
     explain(ctx: RequestContext, variantId: ID, input: BuyerVisibilityInput) => Promise<string | undefined>;
     applyVariantCondition(qb: SelectQueryBuilder<T>, variantAlias: string, visibility: BuyerVisibility) => SelectQueryBuilder<T>;
@@ -63,6 +66,24 @@ Whether any [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/b
 
 The keys of each strategy for the buyer in the Store of the context, or `unrestricted` when no
 strategy restricts the buyer.
+### getActiveBuyerVisibility
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>>`}   />
+
+What the active buyer may see, for the Shop API catalog reads: the visibility of the Buyer of
+the active User (`BuyerIdentityService.forActiveUser()`) in the Shop API, and unrestricted
+elsewhere. Admin reads, and reads of the lines of an Order, never apply buyer visibility.
+### isVisibleToActiveBuyer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />
+
+Whether the active buyer may see the ProductVariant, as `getActiveBuyerVisibility()` decides.
+### isProductVisible
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => Promise<boolean>`}   />
+
+Whether the Product has at least one ProductVariant, not deleted, that the visibility lets the
+buyer see, as `applyProductCondition()` decides.
 ### isVisible
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityinput'>BuyerVisibilityInput</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
@@ -121,7 +142,7 @@ published once the transaction commits, as every event is.
 </div>
 ## BuyerVisibilityInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
 
 The buyer whose visibility [BuyerVisibilityService](/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice) resolves.
 
@@ -156,7 +177,7 @@ same request, fresh or not, use the same keys. `OrderService.checkOrderLines()` 
 </div>
 ## BuyerVisibilitySet
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="60" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
 
 The keys of one [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) for a buyer, sorted and without duplicates.
 `versions[i]` is the version of `keys[i]`.
@@ -191,7 +212,7 @@ type BuyerVisibilitySet = {
 </div>
 ## BuyerVisibility
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="75" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="78" packageName="@vendure/core" since="4.0.0" />
 
 What a buyer may see: everything, or the ProductVariants that every set lets them see. A strategy
 that gives `unrestricted` has no set.
@@ -201,7 +222,7 @@ type BuyerVisibility = { unrestricted: true } | { unrestricted: false; sets: Buy
 ```
 ## BUYER_VISIBILITY_KEYS_WARNING_THRESHOLD
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="90" packageName="@vendure/core" since="4.0.0" />
 
 Above this many keys in one set, Vendure logs a warning: the keys are sent as one list of query
 parameters, and a database limits how many parameters a statement can have (SQLite to 32,766, for

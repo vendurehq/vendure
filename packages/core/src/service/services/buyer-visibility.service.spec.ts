@@ -105,6 +105,7 @@ function setUp(strategies: BuyerVisibilityStrategy[]) {
         new RequestContextCacheService(),
         eventBus as any,
         { awaitRelease: vi.fn() } as any,
+        {} as any,
     );
     return { service, cache, queries, eventBus };
 }

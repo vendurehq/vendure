@@ -15,6 +15,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { VendureEntity } from '../../entity/base/base.entity';
 import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
@@ -26,6 +27,7 @@ import { ProductPriceApplicator } from '../../service/helpers/product-price-appl
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
+import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 
 import { RequestContext } from './request-context';
 
@@ -45,6 +47,7 @@ export class CustomFieldRelationResolverService {
         private translator: TranslatorService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private channelAssignmentService: ChannelAssignmentService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     /**
@@ -251,6 +254,13 @@ export class CustomFieldRelationResolverService {
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
             await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            // Nor a Product or ProductVariant which the active buyer may not see
+            const visibility = await this.buyerVisibilityService.getActiveBuyerVisibility(ctx);
+            if (fieldDef.entity === ProductVariant) {
+                this.buyerVisibilityService.applyVariantCondition(qb, qb.alias, visibility);
+            } else if (fieldDef.entity === Product) {
+                this.buyerVisibilityService.applyProductCondition(qb, qb.alias, visibility);
+            }
         } else if (scope.channelAware) {
             this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
         } else if (scope.storeScope) {

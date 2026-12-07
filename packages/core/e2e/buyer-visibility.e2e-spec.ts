@@ -101,7 +101,6 @@ const publicTarget = { type: 'public', targetId: '' };
 // The Laptop (T_1) has the variants T_1 to T_4, and the Curvy Monitor (T_2) has T_5 and T_6
 const LAPTOP = 'T_1';
 const MONITOR = 'T_2';
-const UNAVAILABLE = { isPurchasable: false, reason: 'UNAVAILABLE' };
 const PURCHASABLE = { isPurchasable: true, reason: null };
 
 describe('Buyer visibility', () => {
@@ -163,15 +162,13 @@ describe('Buyer visibility', () => {
             companyACatalogId = setTestBuyerCatalog.id;
         });
 
-        it('hides the variants outside the catalog from a Company A buyer, in the Shop API', async () => {
+        it('leaves the variants outside the catalog out of the Shop API for a Company A buyer', async () => {
             await asCustomer(companyA);
             expect(await purchasable(LAPTOP)).toEqual({
                 T_1: PURCHASABLE,
                 T_2: PURCHASABLE,
-                T_3: UNAVAILABLE,
-                T_4: UNAVAILABLE,
             });
-            expect(await purchasable(MONITOR)).toEqual({ T_5: UNAVAILABLE, T_6: UNAVAILABLE });
+            expect(await purchasable(MONITOR)).toEqual({});
         });
 
         it('restricts nothing for a guest or another buyer while there is no public catalog', async () => {
@@ -190,7 +187,7 @@ describe('Buyer visibility', () => {
                 },
             });
             await asCustomer(companyA);
-            expect((await purchasable(LAPTOP)).T_3).toEqual(UNAVAILABLE);
+            expect((await purchasable(LAPTOP)).T_3).toBeUndefined();
 
             await adminClient.query(addCustomersToGroupDocument, {
                 groupId: wholesaleGroupId,
@@ -202,9 +199,8 @@ describe('Buyer visibility', () => {
                 T_1: PURCHASABLE,
                 T_2: PURCHASABLE,
                 T_3: PURCHASABLE,
-                T_4: UNAVAILABLE,
             });
-            expect(await purchasable(MONITOR)).toEqual({ T_5: PURCHASABLE, T_6: UNAVAILABLE });
+            expect(await purchasable(MONITOR)).toEqual({ T_5: PURCHASABLE });
         });
 
         it('sees a change to the contents of a catalog at once', async () => {
@@ -266,23 +262,17 @@ describe('Buyer visibility', () => {
         it('is all that a guest, or a buyer with no catalog, sees', async () => {
             await shopClient.asAnonymousUser();
             expect(await purchasable(LAPTOP)).toEqual({
-                T_1: UNAVAILABLE,
-                T_2: UNAVAILABLE,
-                T_3: UNAVAILABLE,
                 T_4: PURCHASABLE,
             });
             await asCustomer(other);
             expect(await purchasable(LAPTOP)).toEqual({
-                T_1: UNAVAILABLE,
-                T_2: UNAVAILABLE,
-                T_3: UNAVAILABLE,
                 T_4: PURCHASABLE,
             });
         });
 
         it('does not widen the catalogs of a buyer who has their own', async () => {
             await asCustomer(companyA);
-            expect((await purchasable(LAPTOP)).T_4).toEqual(UNAVAILABLE);
+            expect((await purchasable(LAPTOP)).T_4).toBeUndefined();
         });
 
         it('restricts nothing for a guest again once it is gone', async () => {
@@ -389,6 +379,170 @@ describe('Buyer visibility', () => {
                 ),
             ).toEqual(['1']);
             expect(await visibleProducts(restricted(['test-buyer-catalogs', []]))).toEqual([]);
+        });
+    });
+
+    // The Shop API catalog reads leave out what the buyer may not see
+    describe('Shop catalog reads', () => {
+        const productsDocument = graphql(`
+            query ProductsForBuyerVisibility {
+                products(options: { sort: { id: ASC } }) {
+                    totalItems
+                    items {
+                        id
+                        slug
+                        variants {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        const productDocument = graphql(`
+            query ProductForBuyerVisibility($id: ID, $slug: String) {
+                product(id: $id, slug: $slug) {
+                    id
+                    variants {
+                        id
+                    }
+                    variantList {
+                        totalItems
+                        items {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        const collectionDocument = graphql(`
+            query CollectionForBuyerVisibility($slug: String!) {
+                collection(slug: $slug) {
+                    id
+                    productVariants(options: { sort: { id: ASC } }) {
+                        totalItems
+                        items {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        const activeOrderDocument = graphql(`
+            query ActiveOrderForBuyerVisibility {
+                activeOrder {
+                    lines {
+                        productVariant {
+                            id
+                            offers {
+                                sellerId
+                            }
+                        }
+                    }
+                }
+            }
+        `);
+        const buyerPriceDocument = graphql(`
+            query BuyerPriceForBuyerVisibility($id: ID!) {
+                buyerPrice(productVariantId: $id) {
+                    price
+                }
+            }
+        `);
+        const adminProductDocument = adminGraphql(`
+            query AdminProductForBuyerVisibility($id: ID!) {
+                product(id: $id) {
+                    variants {
+                        id
+                    }
+                }
+            }
+        `);
+        let guestProductIds: string[];
+        let guestProducts: Array<{ id: string; slug: string; isPlants: boolean }>;
+        let plantVariantIds: string[];
+
+        beforeAll(async () => {
+            await shopClient.asAnonymousUser();
+            const { products } = await shopClient.query(productsDocument);
+            guestProductIds = products.items.map(p => p.id);
+            const { collection } = await shopClient.query(collectionDocument, { slug: 'plants' });
+            plantVariantIds = collection?.productVariants.items.map(v => v.id) ?? [];
+            guestProducts = products.items.map(p => ({
+                id: p.id,
+                slug: p.slug,
+                isPlants: p.variants.some(v => plantVariantIds.includes(v.id)),
+            }));
+            // Company A sees T_1 and T_2 (CA, with one plant added now), and T_3 and T_5 (Wholesale)
+            await adminClient.query(setCatalogDocument, {
+                input: {
+                    id: companyACatalogId,
+                    name: 'CA',
+                    targets: [groupTarget(companyAGroupId)],
+                    productVariantIds: ['T_1', 'T_2', plantVariantIds[0]],
+                },
+            });
+        });
+
+        it('lists only the products with a visible variant, and counts only those', async () => {
+            expect(plantVariantIds.length).toBeGreaterThan(1);
+            await asCustomer(companyA);
+            const { products } = await shopClient.query(productsDocument);
+            const ids = products.items.map(p => p.id);
+            expect(ids.slice(0, 2)).toEqual([LAPTOP, MONITOR]);
+            expect(ids.length).toBe(3);
+            expect(products.totalItems).toBe(3);
+            expect(guestProductIds.length).toBeGreaterThan(3);
+            // A product shows only its visible variants
+            expect(products.items[0].variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3']);
+            expect(products.items[1].variants.map(v => v.id)).toEqual(['T_5']);
+        });
+
+        it('gives no product with no visible variant, by id or slug', async () => {
+            await asCustomer(companyA);
+            const hidden = guestProducts.find(p => ![LAPTOP, MONITOR].includes(p.id) && !p.isPlants);
+            const { product: byId } = await shopClient.query(productDocument, { id: hidden?.id });
+            expect(byId).toBeNull();
+            const { product: bySlug } = await shopClient.query(productDocument, { slug: hidden?.slug });
+            expect(bySlug).toBeNull();
+            const { product: laptop } = await shopClient.query(productDocument, { slug: 'laptop' });
+            expect(laptop?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3']);
+            expect(laptop?.variantList).toEqual({
+                totalItems: 3,
+                items: [{ id: 'T_1' }, { id: 'T_2' }, { id: 'T_3' }],
+            });
+        });
+
+        it('limits the contents of a Collection, which itself stays', async () => {
+            await asCustomer(companyA);
+            const { collection } = await shopClient.query(collectionDocument, { slug: 'plants' });
+            expect(collection?.productVariants).toEqual({
+                totalItems: 1,
+                items: [{ id: plantVariantIds[0] }],
+            });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+        });
+
+        it('gives no offers and no buyer price for a hidden variant', async () => {
+            await asCustomer(companyA);
+            const { buyerPrice } = await shopClient.query(buyerPriceDocument, { id: 'T_4' });
+            expect(buyerPrice).toBeNull();
+            const { buyerPrice: visiblePrice } = await shopClient.query(buyerPriceDocument, { id: 'T_1' });
+            expect(visiblePrice?.price).toBeGreaterThan(0);
+        });
+
+        it('still resolves the variant of an Order line that is hidden, with no offers', async () => {
+            await asCustomer(companyA);
+            const { activeOrder } = await shopClient.query(activeOrderDocument);
+            const lines = activeOrder?.lines ?? [];
+            const hidden = lines.find(l => l.productVariant.id === 'T_6');
+            const visible = lines.find(l => l.productVariant.id === 'T_1');
+            expect(hidden?.productVariant.offers).toEqual([]);
+            expect(visible?.productVariant.offers.length).toBe(1);
+        });
+
+        it('leaves the Admin API unchanged', async () => {
+            const { product } = await adminClient.query(adminProductDocument, { id: LAPTOP });
+            expect(product?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
         });
     });
 });

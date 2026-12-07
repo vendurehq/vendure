@@ -19,11 +19,14 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
 import { CustomerGroupChangeEvent } from '../../event-bus/events/customer-group-change-event';
 import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
+
+import { BuyerIdentityService } from './buyer-identity.service';
 
 /**
  * @description
@@ -122,6 +125,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         private requestCache: RequestContextCacheService,
         private eventBus: EventBus,
         private transactionSubscriber: TransactionSubscriber,
+        private buyerIdentityService: BuyerIdentityService,
     ) {}
 
     onModuleInit() {
@@ -206,6 +210,55 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             await this.writeCache(identity, visibility);
             return visibility;
         });
+    }
+
+    /**
+     * @description
+     * What the active buyer may see, for the Shop API catalog reads: the visibility of the Buyer of
+     * the active User (`BuyerIdentityService.forActiveUser()`) in the Shop API, and unrestricted
+     * elsewhere. Admin reads, and reads of the lines of an Order, never apply buyer visibility.
+     */
+    getActiveBuyerVisibility(ctx: RequestContext): Promise<BuyerVisibility> {
+        if (ctx.apiType !== 'shop' || !this.hasStrategies()) {
+            return Promise.resolve(UNRESTRICTED);
+        }
+        return this.getVisibility(ctx, { buyer: this.buyerIdentityService.forActiveUser(ctx) });
+    }
+
+    /**
+     * @description
+     * Whether the active buyer may see the ProductVariant, as `getActiveBuyerVisibility()` decides.
+     */
+    async isVisibleToActiveBuyer(ctx: RequestContext, variantId: ID): Promise<boolean> {
+        if (ctx.apiType !== 'shop' || !this.hasStrategies()) {
+            return true;
+        }
+        const visible = await this.isVisible(ctx, [variantId], {
+            buyer: this.buyerIdentityService.forActiveUser(ctx),
+        });
+        return visible.length > 0;
+    }
+
+    /**
+     * @description
+     * Whether the Product has at least one ProductVariant, not deleted, that the visibility lets the
+     * buyer see, as `applyProductCondition()` decides.
+     */
+    async isProductVisible(
+        ctx: RequestContext,
+        productId: ID,
+        visibility: BuyerVisibility,
+    ): Promise<boolean> {
+        if (visibility.unrestricted) {
+            return true;
+        }
+        const qb = this.connection
+            .getRepository(ctx, Product)
+            .createQueryBuilder('product')
+            .select('product.id')
+            .where('product.id = :productId', { productId });
+        this.applyProductCondition(qb, 'product', visibility);
+        return (await qb.getCount()) > 0;
     }
 
     /**

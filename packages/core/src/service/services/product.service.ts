@@ -56,6 +56,7 @@ import {
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
@@ -88,6 +89,7 @@ export class ProductService {
         private productOptionGroupService: ProductOptionGroupService,
         private roleService: RoleService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private buyerVisibilityService: BuyerVisibilityService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
     ) {}
@@ -139,6 +141,12 @@ export class ProductService {
         if (ctx.apiType === 'shop') {
             // Nor a Product which the Market and SalesChannel hide: one with no variant they offer
             await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+            // Nor a Product with no variant which the active buyer may see
+            this.buyerVisibilityService.applyProductCondition(
+                qb,
+                qb.alias,
+                await this.buyerVisibilityService.getActiveBuyerVisibility(ctx),
+            );
         }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
