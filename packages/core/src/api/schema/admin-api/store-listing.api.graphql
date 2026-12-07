@@ -1,0 +1,147 @@
+type Query {
+    """
+    The listing of a Product in each Store the active administrator reads the catalog of: one row
+    per Store, paged and sorted by Store code. In a Store context, only that Store. A Store can list
+    the Product without a row (see the implicit field), and such Stores are included. Since 4.0.0
+    """
+    productStoreListings(productId: ID!, options: StoreListingListOptions): ProductStoreListingList!
+    """
+    The shop's listing of a ProductVariant in each Store the active administrator reads the catalog
+    of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
+    """
+    productVariantStoreListings(
+        productVariantId: ID!
+        options: StoreListingListOptions
+    ): ProductVariantStoreListingList!
+}
+
+type Mutation {
+    """
+    Lists, pauses or unlists Products in Stores, named by id, in a global context or in a Store's
+    own. Listing a Product which is not in a Store assigns it, with its variants. Pausing one keeps it
+    in the Store off sale. Unlisting removes it, or pauses it where the Store lists it without a row.
+    Needs UpdateCatalog or UpdateProduct in each Store. A Seller's Listing is set with
+    setListingStatus. Since 4.0.0
+    """
+    setProductsStoreListing(input: SetProductsStoreListingInput!): [ProductStoreListing!]!
+    """
+    Lists, pauses or unlists the shop's Listing of ProductVariants in Stores, as
+    setProductsStoreListing does for Products. Needs UpdateCatalog in each Store. Since 4.0.0
+    """
+    setProductVariantsStoreListing(
+        input: SetProductVariantsStoreListingInput!
+    ): [ProductVariantStoreListing!]!
+    """
+    Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
+    UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+    """
+    setCollectionsStoreListing(input: SetCollectionsStoreListingInput!): [Collection!]!
+    "Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0"
+    assignStockLocationsToStores(input: StockLocationsToStoresInput!): [StockLocation!]!
+    """
+    Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
+    location can't be removed from the Store which owns it: that is an error. Since 4.0.0
+    """
+    removeStockLocationsFromStores(input: StockLocationsToStoresInput!): [StockLocation!]!
+}
+
+"""
+Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+
+@since 4.0.0
+"""
+enum StoreListingStatus {
+    "In the Store and on sale, if it is enabled too"
+    LISTED
+    "In the Store, taken off sale"
+    PAUSED
+    "Not in the Store"
+    NOT_LISTED
+}
+
+input StoreListingListOptions {
+    skip: Int
+    take: Int
+    "Only the Stores whose code contains this text"
+    storeCode: String
+}
+
+"""
+The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
+
+@since 4.0.0
+"""
+type StoreListingVariantCounts {
+    listed: Int!
+    paused: Int!
+    notListed: Int!
+}
+
+"""
+The listing of a Product in one Store.
+
+@since 4.0.0
+"""
+type ProductStoreListing {
+    productId: ID!
+    storeId: ID!
+    storeCode: String!
+    status: StoreListingStatus!
+    """
+    True if the Store lists the Product without a row: it owns the Product, or the Product is global
+    and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+    """
+    implicit: Boolean!
+    "The shop's listing of the Product's variants in the Store"
+    variants: StoreListingVariantCounts!
+    "The number of Sellers' Listings of the Product's variants waiting for the Store's approval"
+    pendingSellerListings: Int!
+}
+
+type ProductStoreListingList {
+    items: [ProductStoreListing!]!
+    totalItems: Int!
+}
+
+"""
+The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
+
+@since 4.0.0
+"""
+type ProductVariantStoreListing {
+    productVariantId: ID!
+    storeId: ID!
+    storeCode: String!
+    status: StoreListingStatus!
+    "True if the Store lists the variant without a Listing row, as for productStoreListings"
+    implicit: Boolean!
+    sellerListings: [Listing!]!
+}
+
+type ProductVariantStoreListingList {
+    items: [ProductVariantStoreListing!]!
+    totalItems: Int!
+}
+
+input SetProductsStoreListingInput {
+    productIds: [ID!]!
+    storeIds: [ID!]!
+    status: StoreListingStatus!
+}
+
+input SetProductVariantsStoreListingInput {
+    productVariantIds: [ID!]!
+    storeIds: [ID!]!
+    status: StoreListingStatus!
+}
+
+input SetCollectionsStoreListingInput {
+    collectionIds: [ID!]!
+    storeIds: [ID!]!
+    listed: Boolean!
+}
+
+input StockLocationsToStoresInput {
+    stockLocationIds: [ID!]!
+    storeIds: [ID!]!
+}

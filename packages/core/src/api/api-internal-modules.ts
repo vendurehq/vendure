@@ -21,8 +21,8 @@ import { ChannelResolver } from './resolvers/admin/channel.resolver';
 import { CollectionResolver } from './resolvers/admin/collection.resolver';
 import { CountryResolver } from './resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from './resolvers/admin/customer-group.resolver';
-import { CustomerPoolResolver } from './resolvers/admin/customer-pool.resolver';
 import { CustomerImpersonationResolver } from './resolvers/admin/customer-impersonation.resolver';
+import { CustomerPoolResolver } from './resolvers/admin/customer-pool.resolver';
 import { CustomerResolver } from './resolvers/admin/customer.resolver';
 import { DraftOrderResolver } from './resolvers/admin/draft-order.resolver';
 import { DuplicateEntityResolver } from './resolvers/admin/duplicate-entity.resolver';
@@ -49,6 +49,7 @@ import { ShippingMethodResolver } from './resolvers/admin/shipping-method.resolv
 import { SlugResolver } from './resolvers/admin/slug.resolver';
 import { StockLocationResolver } from './resolvers/admin/stock-location.resolver';
 import { StockReservationResolver } from './resolvers/admin/stock-reservation.resolver';
+import { StoreListingResolver } from './resolvers/admin/store-listing.resolver';
 import { StoreReadinessResolver } from './resolvers/admin/store-readiness.resolver';
 import { TagResolver } from './resolvers/admin/tag.resolver';
 import { TaxCategoryResolver } from './resolvers/admin/tax-category.resolver';
@@ -173,6 +174,7 @@ const adminResolvers = [
     MarketResolver,
     SalesChannelResolver,
     ListingResolver,
+    StoreListingResolver,
     SellerResolver,
     CustomerPoolResolver,
     ZoneResolver,
