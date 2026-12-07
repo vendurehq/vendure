@@ -14,23 +14,44 @@ import { ORDER_RECORD_ENTITIES } from './custom-field-relation-resolver.service'
 const NOT_ORDER_RECORDS = new Set<string>([
     // A Session's custom fields describe the session, not its active Order
     'Session',
+    'AnonymousSession',
+    'AuthenticatedSession',
 ]);
 
 describe('ORDER_RECORD_ENTITIES', () => {
     it('lists every core entity with a to-one relation to an Order or OrderLine', () => {
-        const coreEntities = new Set<unknown>(Object.values(coreEntitiesMap));
+        const coreEntities = Object.values(coreEntitiesMap) as Array<{ name: string; prototype: object }>;
+        const isOrderTarget = (type: unknown) => {
+            // A relation can be declared with the entity class, a function returning it, or its name
+            const resolved =
+                typeof type === 'function' && !coreEntities.includes(type)
+                    ? (type as () => unknown)()
+                    : type;
+            return (
+                resolved === Order ||
+                resolved === OrderLine ||
+                resolved === Order.name ||
+                resolved === OrderLine.name
+            );
+        };
         const withOrderRelation = new Set<string>();
         for (const relation of getMetadataArgsStorage().relations) {
-            const target = relation.target as { name?: string };
             if (
-                !coreEntities.has(relation.target) ||
-                (relation.relationType !== 'many-to-one' && relation.relationType !== 'one-to-one')
+                (relation.relationType !== 'many-to-one' && relation.relationType !== 'one-to-one') ||
+                !isOrderTarget(relation.type)
             ) {
                 continue;
             }
-            const type = typeof relation.type === 'function' ? (relation.type as () => unknown)() : undefined;
-            if (type === Order || type === OrderLine) {
-                withOrderRelation.add(target.name as string);
+            // The relation can be declared on a base class which core entities extend
+            const target = relation.target as { prototype: object } | string;
+            for (const entity of coreEntities) {
+                if (
+                    target === entity ||
+                    target === entity.name ||
+                    (typeof target === 'function' && entity.prototype instanceof (target as any))
+                ) {
+                    withOrderRelation.add(entity.name);
+                }
             }
         }
         const unlisted = [...withOrderRelation].filter(
