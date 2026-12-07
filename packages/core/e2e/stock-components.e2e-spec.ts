@@ -1,23 +1,15 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { GlobalFlag } from '@vendure/common/lib/generated-types';
+import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    CartHoldStockReservationStrategy,
-    EventBus,
-    LocationWithQuantity,
+    DefaultJobQueuePlugin,
+    DefaultSearchPlugin,
+    type ID,
     manualFulfillmentHandler,
     mergeConfig,
-    MultiChannelStockLocationStrategy,
-    type OrderLine,
     type ProductVariant,
     type RequestContext,
-    RequestContextService,
-    type StockComponent,
-    type StockComponentStrategy,
-    type StockLocation,
-    StockReservation,
-    StockReservationService,
-    StockShortfallEvent,
-    TransactionalConnection,
+    type VariantComponent,
+    type VariantComponentStrategy,
 } from '@vendure/core';
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import path from 'path';
@@ -32,68 +24,94 @@ import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
     addManualPaymentToOrderDocument,
     adminTransitionToStateDocument,
+    attemptLoginDocument,
     cancelOrderDocument,
     createFulfillmentDocument,
-    modifyOrderDocument,
-    transitFulfillmentDocument,
+    createPromotionDocument,
+    deletePromotionDocument,
+    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
-import { transitionToStateDocument } from './graphql/shop-definitions';
+import { awaitRunningJobs } from './utils/await-running-jobs';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
-// The database ids of the variants of e2e-products-stock-control.csv
+// The database ids of the variants of e2e-products-kits.csv
 const KIT = 'T_1';
-const A = 'T_5';
-const B = 'T_6';
-const C = 'T_7';
-const KIT_COMPONENTS: StockComponent[] = [
-    { productVariantId: 5, quantity: 1 },
-    { productVariantId: 6, quantity: 2 },
-];
+const KIT_THREE = 'T_2';
+const A = 'T_3';
+const B = 'T_4';
+const C = 'T_5';
 
 /**
- * Gives the variant KIT the components A ×1 and B ×2. A test can change them.
+ * KIT is A ×1, B ×2 and C ×1. KIT_THREE is A, B and C ×1. A test can change the components of KIT.
  */
-class TestStockComponentStrategy implements StockComponentStrategy {
-    kitComponents = KIT_COMPONENTS;
+class TestVariantComponentStrategy implements VariantComponentStrategy {
+    kitComponents: VariantComponent[] = [
+        { productVariantId: 3, quantity: 1 },
+        { productVariantId: 4, quantity: 2 },
+        { productVariantId: 5, quantity: 1 },
+    ];
 
-    getStockComponents(ctx: RequestContext, productVariant: ProductVariant): StockComponent[] {
-        return String(productVariant.id) === '1'
-            ? this.kitComponents
-            : [{ productVariantId: productVariant.id, quantity: 1 }];
+    getComponents(ctx: RequestContext, productVariant: ProductVariant): VariantComponent[] {
+        return this.componentsOf(productVariant.id);
+    }
+
+    getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]): ID[] {
+        return [1, 2].filter(kitId =>
+            this.componentsOf(kitId).some(c =>
+                componentVariantIds.some(id => String(id) === String(c.productVariantId)),
+            ),
+        );
+    }
+
+    private componentsOf(id: ID): VariantComponent[] {
+        switch (String(id)) {
+            case '1':
+                return this.kitComponents;
+            case '2':
+                return [3, 4, 5].map(productVariantId => ({ productVariantId, quantity: 1 }));
+            default:
+                return [{ productVariantId: id, quantity: 1 }];
+        }
     }
 }
 
-/**
- * Records the lines which the StockLocationStrategy is asked to allocate.
- */
-class SpyStockLocationStrategy extends MultiChannelStockLocationStrategy {
-    allocations: Array<{ orderLineId: string; productVariantId: string; quantity: number }> = [];
-
-    forAllocation(
-        ctx: RequestContext,
-        stockLocations: StockLocation[],
-        orderLine: OrderLine,
-        quantity: number,
-    ): Promise<LocationWithQuantity[]> {
-        this.allocations.push({
-            orderLineId: String(orderLine.id),
-            productVariantId: String(orderLine.productVariantId),
-            quantity,
-        });
-        return super.forAllocation(ctx, stockLocations, orderLine, quantity);
-    }
-}
-
-const orderFragment = graphqlShop(`
-    fragment ComponentsOrder on Order {
+const kitOrderFragment = graphqlShop(`
+    fragment KitOrder on Order {
         id
         code
         state
+        subTotal
+        subTotalWithTax
+        lineGroups {
+            id
+            name
+            sku
+            quantity
+            productVariant {
+                id
+            }
+            unitPrice
+            unitPriceWithTax
+            linePrice
+            linePriceWithTax
+            discountedLinePrice
+            lines {
+                id
+            }
+        }
         lines {
             id
             quantity
-            stockReservedQuantity
+            linePrice
+            linePriceWithTax
+            discountedLinePrice
+            taxRate
+            groupQuantity
+            customerCanChangeQuantity
+            group {
+                id
+            }
             productVariant {
                 id
             }
@@ -101,26 +119,68 @@ const orderFragment = graphqlShop(`
     }
 `);
 
+const errorFields = `
+    ... on ErrorResult {
+        errorCode
+        message
+    }
+    ... on InsufficientStockError {
+        quantityAvailable
+    }
+`;
+
 const addItemDocument = graphqlShop(
     `
-        mutation ComponentsAddItem($productVariantId: ID!, $quantity: Int!) {
+        mutation KitAddItem($productVariantId: ID!, $quantity: Int!) {
             addItemToOrder(productVariantId: $productVariantId, quantity: $quantity) {
-                ...ComponentsOrder
+                ...KitOrder
+                ${errorFields}
+            }
+        }
+    `,
+    [kitOrderFragment],
+);
+
+const adjustGroupDocument = graphqlShop(
+    `
+        mutation KitAdjustGroup($orderLineGroupId: ID!, $quantity: Int!) {
+            adjustOrderLineGroup(orderLineGroupId: $orderLineGroupId, quantity: $quantity) {
+                ...KitOrder
+                ${errorFields}
+            }
+        }
+    `,
+    [kitOrderFragment],
+);
+
+const adjustLineDocument = graphqlShop(
+    `
+        mutation KitAdjustLine($orderLineId: ID!, $quantity: Int!) {
+            adjustOrderLine(orderLineId: $orderLineId, quantity: $quantity) {
+                ...KitOrder
+                ${errorFields}
+            }
+        }
+    `,
+    [kitOrderFragment],
+);
+
+const removeLineDocument = graphqlShop(
+    `
+        mutation KitRemoveLine($orderLineId: ID!) {
+            removeOrderLine(orderLineId: $orderLineId) {
+                ...KitOrder
                 ... on ErrorResult {
                     errorCode
-                    message
-                }
-                ... on InsufficientStockError {
-                    quantityAvailable
                 }
             }
         }
     `,
-    [orderFragment],
+    [kitOrderFragment],
 );
 
 const removeAllLinesDocument = graphqlShop(`
-    mutation ComponentsRemoveAllLines {
+    mutation KitRemoveAllLines {
         removeAllOrderLines {
             ... on Order {
                 id
@@ -129,40 +189,146 @@ const removeAllLinesDocument = graphqlShop(`
     }
 `);
 
-const variantStockDocument = graphqlAdmin(`
-    query ComponentsVariantStock($id: ID!) {
-        productVariant(id: $id) {
-            id
-            name
-            stockOnHand
-            stockAllocated
-            stockReserved
+const activeOrderDocument = graphqlShop(
+    `
+        query KitActiveOrder {
+            activeOrder {
+                ...KitOrder
+            }
+        }
+    `,
+    [kitOrderFragment],
+);
+
+const applyCouponDocument = graphqlShop(
+    `
+        mutation KitApplyCoupon($couponCode: String!) {
+            applyCouponCode(couponCode: $couponCode) {
+                ...KitOrder
+            }
+        }
+    `,
+    [kitOrderFragment],
+);
+
+const searchDocument = graphqlShop(`
+    query KitSearch($input: SearchInput!) {
+        search(input: $input) {
+            items {
+                productVariantId
+            }
         }
     }
 `);
 
-// SQLite and SQL.js have no row locks
-const describeRowLocks = !process.env.DB || process.env.DB === 'sqljs' ? describe.skip : describe;
+const reindexDocument = graphqlAdmin(`
+    mutation KitReindex {
+        reindex {
+            id
+        }
+    }
+`);
+
+const variantStockDocument = graphqlAdmin(`
+    query KitVariantStock($id: ID!) {
+        productVariant(id: $id) {
+            id
+            stockOnHand
+            stockAllocated
+        }
+    }
+`);
+
+const adminOrderFragment = graphqlAdmin(`
+    fragment KitAdminOrder on Order {
+        id
+        state
+        lineGroups {
+            id
+            quantity
+        }
+        lines {
+            id
+            quantity
+            group {
+                id
+            }
+            productVariant {
+                id
+            }
+        }
+    }
+`);
+
+const createDraftOrderDocument = graphqlAdmin(
+    `
+        mutation KitCreateDraftOrder {
+            createDraftOrder {
+                ...KitAdminOrder
+            }
+        }
+    `,
+    [adminOrderFragment],
+);
+
+const addItemToDraftOrderDocument = graphqlAdmin(
+    `
+        mutation KitAddItemToDraftOrder($orderId: ID!, $input: AddItemToDraftOrderInput!) {
+            addItemToDraftOrder(orderId: $orderId, input: $input) {
+                ...KitAdminOrder
+                ... on ErrorResult {
+                    errorCode
+                }
+            }
+        }
+    `,
+    [adminOrderFragment],
+);
+
+const adjustDraftGroupDocument = graphqlAdmin(
+    `
+        mutation KitAdjustDraftGroup($orderId: ID!, $input: OrderLineGroupInput!) {
+            adjustDraftOrderLineGroup(orderId: $orderId, input: $input) {
+                ...KitAdminOrder
+                ... on ErrorResult {
+                    errorCode
+                }
+            }
+        }
+    `,
+    [adminOrderFragment],
+);
+
+const modifyOrderDocument = graphqlAdmin(
+    `
+        mutation KitModifyOrder($input: ModifyOrderInput!) {
+            modifyOrder(input: $input) {
+                ...KitAdminOrder
+                ... on ErrorResult {
+                    errorCode
+                    message
+                }
+            }
+        }
+    `,
+    [adminOrderFragment],
+);
 
 const CUSTOMER_A = 'hayden.zieme12@hotmail.com';
 const CUSTOMER_B = 'trevor_donnelly96@hotmail.com';
 
-type Stock = { stockOnHand: number; stockAllocated: number; stockReserved: number };
+type Stock = { stockOnHand: number; stockAllocated: number };
 
-describe('Stock components', () => {
-    const componentStrategy = new TestStockComponentStrategy();
-    const locationStrategy = new SpyStockLocationStrategy();
+describe('Kits as order line groups', () => {
+    const componentStrategy = new TestVariantComponentStrategy();
     const testEnvConfig = mergeConfig(testConfig(), {
         paymentOptions: {
             paymentMethodHandlers: [testSuccessfulPaymentMethod],
         },
         catalogOptions: {
-            stockComponentStrategy: componentStrategy,
-            stockLocationStrategy: locationStrategy,
+            variantComponentStrategy: componentStrategy,
         },
-        orderOptions: {
-            stockReservationStrategy: new CartHoldStockReservationStrategy(),
-        },
+        plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
     const shopApiUrl = `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
@@ -178,7 +344,7 @@ describe('Stock components', () => {
                     },
                 ],
             },
-            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-stock-control.csv'),
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-kits.csv'),
             customerCount: 3,
         });
         await adminClient.asSuperAdmin();
@@ -189,35 +355,26 @@ describe('Stock components', () => {
     });
 
     beforeEach(async () => {
-        componentStrategy.kitComponents = KIT_COMPONENTS;
-        locationStrategy.allocations = [];
-        await server.app
-            .get(TransactionalConnection)
-            .rawConnection.getRepository(StockReservation)
-            .createQueryBuilder()
-            .delete()
-            .execute();
         // The stock which is free for sale; earlier tests leave allocations behind
         await setFreeStock(A, 10);
         await setFreeStock(B, 10);
         await setFreeStock(C, 10);
-        await setFreeStock(KIT, 100);
     });
 
-    async function getStock(variantId: string): Promise<Stock & { name: string }> {
+    async function getStock(variantId: string): Promise<Stock> {
         const { productVariant } = await adminClient.query(variantStockDocument, { id: variantId });
         return productVariant!;
     }
 
     /** Sets the stockOnHand so that `free` units are not allocated. */
-    async function setFreeStock(variantId: string, free: number, trackInventory = GlobalFlag.TRUE) {
+    async function setFreeStock(variantId: string, free: number) {
         const { stockAllocated } = await getStock(variantId);
         await adminClient.query(updateProductVariantsDocument, {
             input: [
                 {
                     id: variantId,
                     stockOnHand: stockAllocated + free,
-                    trackInventory,
+                    trackInventory: GlobalFlag.TRUE,
                     useGlobalOutOfStockThreshold: false,
                     outOfStockThreshold: 0,
                 },
@@ -227,9 +384,8 @@ describe('Stock components', () => {
 
     async function snapshot() {
         const result: Record<string, Stock> = {};
-        for (const id of [KIT, A, B, C]) {
-            const { stockOnHand, stockAllocated, stockReserved } = await getStock(id);
-            result[id] = { stockOnHand, stockAllocated, stockReserved };
+        for (const id of [A, B, C]) {
+            result[id] = await getStock(id);
         }
         return result;
     }
@@ -239,7 +395,7 @@ describe('Stock components', () => {
         const after = await snapshot();
         const changes: Record<string, Partial<Stock>> = {};
         for (const id of Object.keys(after)) {
-            for (const key of Object.keys(after[id]) as Array<keyof Stock>) {
+            for (const key of ['stockOnHand', 'stockAllocated'] as const) {
                 const delta = after[id][key] - before[id][key];
                 if (delta !== 0) {
                     changes[id] = { ...changes[id], [key]: delta };
@@ -262,8 +418,17 @@ describe('Stock components', () => {
         return addItemToOrder as any;
     }
 
-    function lineOf(order: any, variantId: string) {
-        return order.lines.find((l: any) => l.productVariant.id === variantId);
+    function lineOf(order: any, variantId: string, inGroup = true) {
+        return order.lines.find(
+            (l: any) => l.productVariant.id === variantId && (l.group != null) === inGroup,
+        );
+    }
+
+    /** The quantity of each line, by variant, with ` loose` after a line which is not in a group. */
+    function quantities(order: any) {
+        return Object.fromEntries(
+            order.lines.map((l: any) => [`${l.productVariant.id}${l.group ? '' : ' loose'}`, l.quantity]),
+        );
     }
 
     async function placeOrder(items: Array<[string, number]>) {
@@ -277,317 +442,426 @@ describe('Stock components', () => {
         return order as { id: string; code: string; lines: Array<{ id: string; quantity: number }> };
     }
 
-    async function fulfil(lines: Array<{ id: string; quantity: number }>) {
-        const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
-            input: {
-                lines: lines.map(l => ({ orderLineId: l.id, quantity: l.quantity })),
-                handler: {
-                    code: manualFulfillmentHandler.code,
-                    arguments: [
-                        { name: 'method', value: 'test method' },
-                        { name: 'trackingCode', value: 'ABC123' },
-                    ],
-                },
-            },
-        });
-        return addFulfillmentToOrder as any;
+    async function placedOrderLines(orderId: string) {
+        const order = await adminOrder(orderId);
+        return order.lines as Array<{ id: string; quantity: number; productVariant: { id: string } }>;
     }
 
-    async function cancel(orderId: string, orderLineId: string, quantity: number) {
-        const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
-            input: { orderId, lines: [{ orderLineId, quantity }], reason: 'test' },
-        });
-        expect((cancelOrder as any).errorCode).toBeUndefined();
+    async function adminOrder(orderId: string): Promise<any> {
+        const { order } = await adminClient.query(
+            graphqlAdmin(
+                `
+                    query KitAdminOrderQuery($id: ID!) {
+                        order(id: $id) {
+                            ...KitAdminOrder
+                        }
+                    }
+                `,
+                [adminOrderFragment],
+            ),
+            { id: orderId },
+        );
+        return order;
     }
 
-    describe('saleable stock', () => {
-        it('is limited by the scarcest component', async () => {
-            await setFreeStock(B, 6);
-            const client = await customerClient(CUSTOMER_A);
-
-            const result = await addItem(client, KIT, 5);
-
-            expect(result.errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
-            expect(result.quantityAvailable).toBe(3);
-        });
-
-        it('is not limited by a component which does not track inventory', async () => {
-            await setFreeStock(B, 0, GlobalFlag.FALSE);
-            const client = await customerClient(CUSTOMER_A);
-
-            const result = await addItem(client, KIT, 11);
-
-            expect(result.errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
-            expect(result.quantityAvailable).toBe(10);
-        });
-
-        it('with the default strategy, a variant uses its own stock', async () => {
-            componentStrategy.kitComponents = [{ productVariantId: 1, quantity: 1 }];
-            await setFreeStock(KIT, 2);
-            const client = await customerClient(CUSTOMER_A);
-
-            const result = await addItem(client, KIT, 3);
-
-            expect(result.quantityAvailable).toBe(2);
-        });
-    });
-
-    describe('cart reservations', () => {
-        it('reserve the components, in whole units of the variant', async () => {
-            await setFreeStock(B, 5);
-            const before = await snapshot();
+    describe('cart', () => {
+        it('adds a kit as a group with one line for each component', async () => {
             const client = await customerClient(CUSTOMER_A);
 
             const order = await addItem(client, KIT, 2);
 
-            expect(lineOf(order, KIT).stockReservedQuantity).toBe(2);
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockReserved: 1 * 2 },
-                [B]: { stockReserved: 2 * 2 },
+            expect(order.lineGroups).toHaveLength(1);
+            const [group] = order.lineGroups;
+            expect(group).toMatchObject({
+                name: 'Kit',
+                sku: 'KIT1',
+                quantity: 2,
+                productVariant: { id: KIT },
             });
+            expect(quantities(order)).toEqual({ [A]: 2, [B]: 4, [C]: 2 });
+            for (const line of order.lines) {
+                expect(line.group.id).toBe(group.id);
+                expect(line.customerCanChangeQuantity).toBe(false);
+            }
+            expect(lineOf(order, B).groupQuantity).toBe(2);
         });
 
-        it('limit a second cart to what the components have left', async () => {
-            await setFreeStock(B, 6);
-            const clientA = await customerClient(CUSTOMER_A);
-            const clientB = await customerClient(CUSTOMER_B);
-            await addItem(clientA, KIT, 2);
-
-            const result = await addItem(clientB, KIT, 2);
-
-            expect(result.errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
-            expect(result.quantityAvailable).toBe(1);
-        });
-
-        it('hold whole units of the variant outside an Order', async () => {
-            await setFreeStock(B, 5);
-            const held = await server.app
-                .get(StockReservationService)
-                .holdStock(await server.app.get(RequestContextService).create({ apiType: 'admin' }), {
-                    holder: 'test:kit',
-                    expiresAt: new Date(Date.now() + 60_000),
-                    lines: [{ productVariantId: 1, quantity: 3 }],
-                });
-
-            expect(held[0].held).toBe(2);
-            expect((await getStock(A)).stockReserved).toBe(2);
-            expect((await getStock(B)).stockReserved).toBe(4);
-        });
-    });
-
-    describe('a variant and its component in one cart', () => {
-        it('share the stock of the component when added', async () => {
-            await setFreeStock(B, 6);
+        it('adds more units of the kit to its group', async () => {
             const client = await customerClient(CUSTOMER_A);
-            await addItem(client, B, 4);
+            await addItem(client, KIT, 2);
 
-            const result = await addItem(client, KIT, 2);
+            const order = await addItem(client, KIT, 1);
 
-            expect(result.quantityAvailable).toBe(1);
+            expect(order.lineGroups.map((g: any) => g.quantity)).toEqual([3]);
+            expect(quantities(order)).toEqual({ [A]: 3, [B]: 6, [C]: 3 });
         });
 
-        it('share the stock of the component at checkout', async () => {
-            await setFreeStock(B, 6);
+        it('keeps a component which is added by itself on its own line', async () => {
             const client = await customerClient(CUSTOMER_A);
             await addItem(client, KIT, 1);
-            await addItem(client, B, 4);
-            await setFreeStock(B, 5);
 
-            await proceedToArrangingPayment(client);
-            const { transitionOrderToState } = await client.query(transitionToStateDocument, {
-                state: 'ArrangingPayment',
+            const order = await addItem(client, A, 2);
+
+            expect(quantities(order)).toEqual({ [A]: 1, [B]: 2, [C]: 1, [`${A} loose`]: 2 });
+        });
+
+        it('limits the units of the kit with the other lines of a component', async () => {
+            await setFreeStock(B, 6);
+            const client = await customerClient(CUSTOMER_A);
+            await addItem(client, B, 2);
+
+            const result = await addItem(client, KIT, 5);
+
+            // (6 - 2) / 2 units of B for each kit
+            expect(result.errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
+            expect(result.quantityAvailable).toBe(2);
+            const { activeOrder } = await client.query(activeOrderDocument);
+            expect(quantities(activeOrder)).toEqual({ [`${B} loose`]: 2, [A]: 2, [B]: 4, [C]: 2 });
+        });
+
+        it('sets the units of the kit with adjustOrderLineGroup', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            const added = await addItem(client, KIT, 2);
+
+            const { adjustOrderLineGroup } = await client.query(adjustGroupDocument, {
+                orderLineGroupId: added.lineGroups[0].id,
+                quantity: 3,
             });
 
-            expect((transitionOrderToState as any).errorCode).toBe('ORDER_STATE_TRANSITION_ERROR');
-            expect((transitionOrderToState as any).transitionError).toContain((await getStock(KIT)).name);
+            expect(quantities(adjustOrderLineGroup)).toEqual({ [A]: 3, [B]: 6, [C]: 3 });
+            expect((adjustOrderLineGroup as any).lineGroups[0].quantity).toBe(3);
+        });
+
+        it('limits adjustOrderLineGroup to the stock of the components', async () => {
+            await setFreeStock(B, 5);
+            const client = await customerClient(CUSTOMER_A);
+            const added = await addItem(client, KIT, 1);
+
+            const { adjustOrderLineGroup } = await client.query(adjustGroupDocument, {
+                orderLineGroupId: added.lineGroups[0].id,
+                quantity: 4,
+            });
+
+            expect((adjustOrderLineGroup as any).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
+            expect((adjustOrderLineGroup as any).quantityAvailable).toBe(2);
+            const { activeOrder } = await client.query(activeOrderDocument);
+            expect(quantities(activeOrder)).toEqual({ [A]: 2, [B]: 4, [C]: 2 });
+        });
+
+        it('removes the group with adjustOrderLineGroup to 0', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            const added = await addItem(client, KIT, 2);
+
+            const { adjustOrderLineGroup } = await client.query(adjustGroupDocument, {
+                orderLineGroupId: added.lineGroups[0].id,
+                quantity: 0,
+            });
+
+            expect((adjustOrderLineGroup as any).lines).toEqual([]);
+            expect((adjustOrderLineGroup as any).lineGroups).toEqual([]);
+        });
+
+        it('refuses a quantity change of a component line', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            const added = await addItem(client, KIT, 1);
+
+            const { adjustOrderLine } = await client.query(adjustLineDocument, {
+                orderLineId: lineOf(added, A).id,
+                quantity: 2,
+            });
+
+            expect((adjustOrderLine as any).errorCode).toBe('ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR');
+        });
+
+        it('removes the whole group when a component line is removed', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            await addItem(client, A, 1);
+            const added = await addItem(client, KIT, 1);
+
+            const { removeOrderLine } = await client.query(removeLineDocument, {
+                orderLineId: lineOf(added, B).id,
+            });
+
+            expect(quantities(removeOrderLine)).toEqual({ [`${A} loose`]: 1 });
+            expect((removeOrderLine as any).lineGroups).toEqual([]);
+        });
+
+        it('keeps the components of a group when the strategy changes them later', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            await addItem(client, KIT, 1);
+            const original = componentStrategy.kitComponents;
+            componentStrategy.kitComponents = [{ productVariantId: 3, quantity: 1 }];
+            try {
+                const order = await addItem(client, KIT, 1);
+
+                expect(quantities(order)).toEqual({ [A]: 2, [B]: 4, [C]: 2 });
+            } finally {
+                componentStrategy.kitComponents = original;
+            }
         });
     });
 
-    describe('stock movements', () => {
-        it('placement allocates the components, with one StockLocationStrategy call each', async () => {
+    describe('price', () => {
+        it('spreads the kit price over the components by their catalog prices', async () => {
+            const client = await customerClient(CUSTOMER_A);
+
+            const order = await addItem(client, KIT, 2);
+
+            // Weights: A 10.00 ×1, B 10.00 ×2, C 10.00 ×1
+            expect(lineOf(order, A).linePrice).toBe(5000);
+            expect(lineOf(order, B).linePrice).toBe(10000);
+            expect(lineOf(order, C).linePrice).toBe(5000);
+            expect(order.lineGroups[0]).toMatchObject({ unitPrice: 10000, linePrice: 20000 });
+        });
+
+        it('rounds the spread so that the lines add up to the kit price', async () => {
+            const client = await customerClient(CUSTOMER_A);
+
+            const order = await addItem(client, KIT_THREE, 1);
+
+            expect(order.lines.map((l: any) => l.linePrice).sort()).toEqual([3333, 3333, 3334]);
+            expect(order.lineGroups[0].linePrice).toBe(10000);
+        });
+
+        it('taxes each component line with the TaxCategory of its component', async () => {
+            const client = await customerClient(CUSTOMER_A);
+
+            const order = await addItem(client, KIT, 1);
+
+            expect(lineOf(order, A)).toMatchObject({ taxRate: 20, linePrice: 2500, linePriceWithTax: 3000 });
+            expect(lineOf(order, B)).toMatchObject({ taxRate: 10, linePrice: 5000, linePriceWithTax: 5500 });
+            expect(order.lineGroups[0]).toMatchObject({ linePrice: 10000, linePriceWithTax: 11500 });
+        });
+
+        it('spreads a gross kit price when the prices include tax', async () => {
+            await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+            try {
+                const client = await customerClient(CUSTOMER_A);
+
+                const order = await addItem(client, KIT, 1);
+
+                expect(lineOf(order, A)).toMatchObject({ linePriceWithTax: 2500, linePrice: 2083 });
+                expect(lineOf(order, B)).toMatchObject({ linePriceWithTax: 5000, linePrice: 4545 });
+                expect(order.lineGroups[0].linePriceWithTax).toBe(10000);
+            } finally {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', pricesIncludeTax: false },
+                });
+            }
+        });
+
+        it('applies a promotion of a component to its line in the kit', async () => {
+            const { createPromotion } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: true,
+                    couponCode: 'PART-B-10',
+                    translations: [{ languageCode: LanguageCode.en, name: '10% off part B' }],
+                    conditions: [],
+                    actions: [
+                        {
+                            code: 'products_percentage_discount',
+                            arguments: [
+                                { name: 'discount', value: '10' },
+                                { name: 'productVariantIds', value: JSON.stringify([B]) },
+                            ],
+                        },
+                    ],
+                },
+            });
+            try {
+                const client = await customerClient(CUSTOMER_A);
+                await addItem(client, KIT, 1);
+
+                const { applyCouponCode } = await client.query(applyCouponDocument, {
+                    couponCode: 'PART-B-10',
+                });
+
+                expect(lineOf(applyCouponCode, B).discountedLinePrice).toBe(4500);
+                expect(lineOf(applyCouponCode, A).discountedLinePrice).toBe(2500);
+                expect((applyCouponCode as any).lineGroups[0].discountedLinePrice).toBe(9500);
+            } finally {
+                await adminClient.query(deletePromotionDocument, { id: (createPromotion as any).id });
+            }
+        });
+    });
+
+    describe('placed Orders', () => {
+        it('allocates each component line on placement', async () => {
             const before = await snapshot();
 
-            const order = await placeOrder([[KIT, 2]]);
+            await placeOrder([[KIT, 2]]);
 
             expect(await changesSince(before)).toEqual({
                 [A]: { stockAllocated: 2 },
                 [B]: { stockAllocated: 4 },
+                [C]: { stockAllocated: 2 },
             });
-            expect(locationStrategy.allocations).toEqual([
-                { orderLineId: order.lines[0].id.replace('T_', ''), productVariantId: '5', quantity: 2 },
-                { orderLineId: order.lines[0].id.replace('T_', ''), productVariantId: '6', quantity: 4 },
-            ]);
         });
 
-        it('fulfilment sells the components, and is refused when a component is short', async () => {
+        it('fulfils and cancels the component lines one by one', async () => {
             const order = await placeOrder([[KIT, 2]]);
-            const before = await snapshot();
-            await adminClient.query(updateProductVariantsDocument, { input: [{ id: B, stockOnHand: 3 }] });
-
-            const refused = await fulfil(order.lines);
-
-            expect(refused.errorCode).toBe('INSUFFICIENT_STOCK_ON_HAND_ERROR');
-            expect(refused.message).toContain((await getStock(B)).name);
-
-            await setFreeStock(B, 10);
-            const fulfilment = await fulfil(order.lines);
-
-            expect(fulfilment.state).toBe('Pending');
-            const changes = await changesSince(before);
-            expect(changes[A]).toEqual({ stockOnHand: -2, stockAllocated: -2 });
-            expect(changes[B].stockAllocated).toBe(-4);
-            expect(changes[KIT]).toBeUndefined();
-        });
-
-        it('cancellation before fulfilment releases the components', async () => {
-            const order = await placeOrder([[KIT, 3]]);
+            const lines = await placedOrderLines(order.id);
+            const lineA = lines.find(l => l.productVariant.id === A)!;
+            const lineB = lines.find(l => l.productVariant.id === B)!;
             const before = await snapshot();
 
-            await cancel(order.id, order.lines[0].id, 1);
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: [{ orderLineId: lineA.id, quantity: 2 }],
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [
+                            { name: 'method', value: 'test method' },
+                            { name: 'trackingCode', value: 'ABC123' },
+                        ],
+                    },
+                },
+            });
+            expect((addFulfillmentToOrder as any).state).toBe('Pending');
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: order.id, lines: [{ orderLineId: lineB.id, quantity: 1 }], reason: 'test' },
+            });
+            expect((cancelOrder as any).errorCode).toBeUndefined();
 
             expect(await changesSince(before)).toEqual({
-                [A]: { stockAllocated: -1 },
-                [B]: { stockAllocated: -2 },
+                [A]: { stockOnHand: -2, stockAllocated: -2 },
+                [B]: { stockAllocated: -1 },
             });
-
-            await cancel(order.id, order.lines[0].id, 2);
-
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockAllocated: -3 },
-                [B]: { stockAllocated: -6 },
-            });
+            const placed = await adminOrder(order.id);
+            expect(placed.lineGroups.map((g: any) => g.quantity)).toEqual([2]);
         });
 
-        it('cancellation after fulfilment returns the components', async () => {
-            const order = await placeOrder([[KIT, 2]]);
-            await fulfil(order.lines);
-            const before = await snapshot();
-
-            await cancel(order.id, order.lines[0].id, 1);
-
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockOnHand: 1 },
-                [B]: { stockOnHand: 2 },
-            });
-        });
-
-        it('a cancelled fulfilment allocates the components again', async () => {
-            const order = await placeOrder([[KIT, 2]]);
-            const before = await snapshot();
-            const fulfilment = await fulfil(order.lines);
-
-            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
-                id: fulfilment.id,
-                state: 'Cancelled',
-            });
-
-            expect((transitionFulfillmentToState as any).state).toBe('Cancelled');
-            expect(await changesSince(before)).toEqual({});
-        });
-
-        it('a modification which adds units allocates the components', async () => {
+        it('changes the units of a kit with modifyOrder, and refuses a component line by itself', async () => {
             const order = await placeOrder([[KIT, 1]]);
+            const placed = await adminOrder(order.id);
             const before = await snapshot();
+            await adminClient.query(adminTransitionToStateDocument, { id: order.id, state: 'Modifying' });
 
-            await modifyLine(order.id, order.lines[0].id, 2);
+            await expect(
+                adminClient.query(modifyOrderDocument, {
+                    input: {
+                        dryRun: false,
+                        orderId: order.id,
+                        adjustOrderLines: [{ orderLineId: placed.lines[0].id, quantity: 2 }],
+                    },
+                }),
+            ).rejects.toThrow('is a component of a kit');
 
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    adjustOrderLineGroups: [{ orderLineGroupId: placed.lineGroups[0].id, quantity: 2 }],
+                },
+            });
+
+            expect((modifyOrder as any).errorCode).toBeUndefined();
+            expect(quantities(modifyOrder)).toEqual({ [A]: 2, [B]: 4, [C]: 2 });
+            expect((modifyOrder as any).lineGroups[0].quantity).toBe(2);
             expect(await changesSince(before)).toEqual({
                 [A]: { stockAllocated: 1 },
                 [B]: { stockAllocated: 2 },
+                [C]: { stockAllocated: 1 },
             });
+            await settleModification(order.id);
         });
 
-        it('a component which falls short is reported, and its release changes only what was allocated', async () => {
-            const client = await customerClient(CUSTOMER_A);
+        it('adds a kit with modifyOrder', async () => {
+            const order = await placeOrder([[A, 1]]);
+            const before = await snapshot();
+            await adminClient.query(adminTransitionToStateDocument, { id: order.id, state: 'Modifying' });
+
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    addItems: [{ productVariantId: KIT, quantity: 1 }],
+                },
+            });
+
+            expect((modifyOrder as any).errorCode).toBeUndefined();
+            expect(quantities(modifyOrder)).toEqual({ [`${A} loose`]: 1, [A]: 1, [B]: 2, [C]: 1 });
+            expect(await changesSince(before)).toEqual({
+                [A]: { stockAllocated: 1 },
+                [B]: { stockAllocated: 2 },
+                [C]: { stockAllocated: 1 },
+            });
+            await settleModification(order.id);
+        });
+    });
+
+    describe('draft Orders', () => {
+        it('adds a kit and sets its units', async () => {
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+            const orderId = (createDraftOrder as any).id;
+            const { addItemToDraftOrder } = await adminClient.query(addItemToDraftOrderDocument, {
+                orderId,
+                input: { productVariantId: KIT, quantity: 1 },
+            });
+            expect(quantities(addItemToDraftOrder)).toEqual({ [A]: 1, [B]: 2, [C]: 1 });
+
+            const { adjustDraftOrderLineGroup } = await adminClient.query(adjustDraftGroupDocument, {
+                orderId,
+                input: { orderLineGroupId: (addItemToDraftOrder as any).lineGroups[0].id, quantity: 3 },
+            });
+
+            expect(quantities(adjustDraftOrderLineGroup)).toEqual({ [A]: 3, [B]: 6, [C]: 3 });
+        });
+    });
+
+    describe('Order merge', () => {
+        it('sets the group of the customer to the units of the kit in the guest cart', async () => {
+            const client = await customerClient(CUSTOMER_B);
+            await addItem(client, KIT, 1);
+            await client.asAnonymousUser();
             await addItem(client, KIT, 2);
-            await proceedToArrangingPayment(client);
-            // Another sale takes stock of B between the checkout and the payment
+            await addItem(client, A, 1);
+
+            await client.query(attemptLoginDocument, { username: CUSTOMER_B, password: 'test' });
+            const { activeOrder } = await client.query(activeOrderDocument);
+
+            // The default OrderMergeStrategy takes the guest's quantity of a line in both Orders
+            expect((activeOrder as any).lineGroups.map((g: any) => g.quantity)).toEqual([2]);
+            expect(quantities(activeOrder)).toEqual({ [A]: 2, [B]: 4, [C]: 2, [`${A} loose`]: 1 });
+        });
+    });
+
+    describe('search index', () => {
+        it('updates the stock of a kit when a component sells out and is restocked', async () => {
+            const inStockVariantIds = async () => {
+                await awaitRunningJobs(adminClient, 60_000);
+                const shop = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+                const { search } = await shop.query(searchDocument, {
+                    input: { inStock: true, groupByProduct: false, take: 100 },
+                });
+                return search.items.map((i: any) => i.productVariantId);
+            };
+            // The carts of the earlier tests hold stock
+            await customerClient(CUSTOMER_A);
+            await customerClient(CUSTOMER_B);
+            await adminClient.query(reindexDocument);
+            expect(await inStockVariantIds()).toContain(KIT);
+
             await setFreeStock(B, 1);
-            const events: StockShortfallEvent[] = [];
-            const subscription = server.app
-                .get(EventBus)
-                .ofType(StockShortfallEvent)
-                .subscribe(e => events.push(e));
-            const before = await snapshot();
-            let order: any;
-            try {
-                order = await addPaymentToOrder(client, testSuccessfulPaymentMethod);
-                // Events are published after the transaction commits
-                await new Promise(resolve => setTimeout(resolve, 500));
-            } finally {
-                subscription.unsubscribe();
-            }
 
-            expect(order.state).toBe('PaymentSettled');
-            expect(events.flatMap(e => e.shortfalls)).toEqual([
-                expect.objectContaining({ productVariantId: 6, requested: 4, allocated: 1 }),
-            ]);
-            // The allocation replaces the reservation of the cart
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockAllocated: 2, stockReserved: -2 },
-                [B]: { stockAllocated: 1, stockReserved: -4 },
-            });
+            const afterSellOut = await inStockVariantIds();
+            expect(afterSellOut).not.toContain(KIT);
+            expect(afterSellOut).toContain(KIT_THREE);
 
-            // Releases the allocated unit of B first, then what fell short
-            await cancel(order.id, order.lines[0].id, 1);
+            await setFreeStock(B, 10);
 
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockAllocated: 1, stockReserved: -2 },
-                [B]: { stockReserved: -4 },
-            });
-        });
+            expect(await inStockVariantIds()).toContain(KIT);
+        }, 180_000);
     });
 
-    describe('components fixed at allocation', () => {
-        it('a change of the components after placement moves the original components', async () => {
-            const order = await placeOrder([[KIT, 3]]);
-            componentStrategy.kitComponents = [{ productVariantId: 7, quantity: 1 }];
-            const before = await snapshot();
-
-            // Allocates 1 more, releases 1, sells 3, then returns 1 of them
-            await modifyLine(order.id, order.lines[0].id, 4);
-            await cancel(order.id, order.lines[0].id, 1);
-            await fulfil([{ id: order.lines[0].id, quantity: 3 }]);
-            await cancel(order.id, order.lines[0].id, 1);
-
-            expect(await changesSince(before)).toEqual({
-                [A]: { stockOnHand: -3 + 1, stockAllocated: 1 - 1 - 3 },
-                [B]: { stockOnHand: (-3 + 1) * 2, stockAllocated: (1 - 1 - 3) * 2 },
-            });
-        });
-    });
-
-    describeRowLocks('concurrent carts', () => {
-        it('cannot reserve the same units of a component at once', async () => {
-            await setFreeStock(B, 2);
-            const clientA = await customerClient(CUSTOMER_A);
-            const clientB = await customerClient(CUSTOMER_B);
-
-            // On MariaDB the waiting transaction may be aborted instead of refused
-            const results = await Promise.all(
-                [clientA, clientB].map(client =>
-                    addItem(client, KIT, 1).catch(() => ({ errorCode: 'ABORTED' })),
-                ),
-            );
-
-            expect(results.filter(r => r.errorCode === undefined).length).toBe(1);
-            expect((await getStock(B)).stockReserved).toBe(2);
-        });
-    });
-
-    /** Changes the quantity of a placed line, and pays the difference. */
-    async function modifyLine(orderId: string, orderLineId: string, quantity: number) {
-        await adminClient.query(adminTransitionToStateDocument, { id: orderId, state: 'Modifying' });
-        const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
-            input: { dryRun: false, orderId, adjustOrderLines: [{ orderLineId, quantity }] },
-        });
-        expect((modifyOrder as any).errorCode).toBeUndefined();
+    /** Pays the difference of a modification, and settles the Order again. */
+    async function settleModification(orderId: string) {
         await adminClient.query(adminTransitionToStateDocument, {
             id: orderId,
             state: 'ArrangingAdditionalPayment',
         });
         await adminClient.query(addManualPaymentToOrderDocument, {
-            input: { orderId, method: 'test', transactionId: 'components', metadata: {} },
+            input: { orderId, method: 'test', transactionId: 'kits', metadata: {} },
         });
         const { transitionOrderToState } = await adminClient.query(adminTransitionToStateDocument, {
             id: orderId,
