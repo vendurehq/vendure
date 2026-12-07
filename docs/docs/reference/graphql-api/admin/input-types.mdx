@@ -4482,6 +4482,28 @@ input PriceListTargetInput {
 }`}
 </GraphQLDoc>
 
+<a name="purchasablebuyerinput"></a>
+
+## PurchasableBuyerInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PurchasableBuyerInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""The buyer to check \`purchasable\` for. Since 4.0.0"""
+input PurchasableBuyerInput {
+  customerId: ID!
+  """
+  The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+  which must check that the Customer belongs to it
+  """
+  companyId: ID
+}`}
+</GraphQLDoc>
+
 <a name="refundorderinput"></a>
 
 ## RefundOrderInput

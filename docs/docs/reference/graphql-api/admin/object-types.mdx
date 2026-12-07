@@ -3232,11 +3232,12 @@ type NothingToRefundError {
   type="type"
   typeName="Offer"
   typeLinks={{
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
     ID: '/reference/graphql-api/admin/object-types#id',
     Seller: '/reference/graphql-api/admin/object-types#seller',
     Money: '/reference/graphql-api/admin/object-types#money',
     String: '/reference/graphql-api/admin/object-types#string',
-    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
     BuyerPrice: '/reference/graphql-api/admin/object-types#buyerprice',
   }}
 >
@@ -3245,6 +3246,8 @@ An offer of a ProductVariant in the active Store and Market: the shop's own, or 
 an approved Listing. Since 4.0.0
 """
 type Offer {
+  """Whether the offer can be bought. Buyer visibility is checked only with a \`buyer\`. Since 4.0.0"""
+  purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
   """The Seller of the offer. Null for the shop's own offer"""
   sellerId: ID
   seller: Seller
@@ -3256,7 +3259,6 @@ type Offer {
   priceWithTax: Money
   """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
   stockLevel: String!
-  purchasable: PurchasableStatus!
   """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
   buyerPrice: BuyerPrice
 }`}
@@ -4710,6 +4712,8 @@ type PriceRange {
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
     StockMovementListOptions: '/reference/graphql-api/admin/input-types#stockmovementlistoptions',
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
     ID: '/reference/graphql-api/admin/object-types#id',
     Product: '/reference/graphql-api/admin/object-types#product',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
@@ -4718,7 +4722,6 @@ type PriceRange {
     Asset: '/reference/graphql-api/admin/object-types#asset',
     Money: '/reference/graphql-api/admin/object-types#money',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
-    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
     Offer: '/reference/graphql-api/admin/object-types#offer',
     TaxRate: '/reference/graphql-api/admin/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/admin/object-types#taxcategory',
@@ -4764,6 +4767,12 @@ type PriceRange {
   stockLevels: [StockLevel!]!
   stockMovements(options: StockMovementListOptions): StockMovementList!
   channels: [Channel!]!
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Buyer visibility is checked only with a \`buyer\`.
+  Since 4.0.0
+  """
+  purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
   id: ID!
   product: Product!
   productId: ID!
@@ -4788,11 +4797,6 @@ type PriceRange {
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
-  """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-  status of the shop's own offer, as for \`price\`. Since 4.0.0
-  """
-  purchasable: PurchasableStatus!
   """
   The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
   sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
