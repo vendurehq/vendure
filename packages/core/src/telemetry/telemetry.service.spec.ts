@@ -12,10 +12,16 @@ import { FeaturesCollector } from './collectors/features.collector';
 import { InstallationIdCollector } from './collectors/installation-id.collector';
 import { PluginCollector } from './collectors/plugin.collector';
 import { SystemInfoCollector } from './collectors/system-info.collector';
+import { isConsoleLinkedProject } from './helpers/payment-volume.helper';
 import { TelemetryService } from './telemetry.service';
 
 vi.mock('./helpers/ci-detector.helper', () => ({
     isCI: vi.fn(),
+}));
+
+vi.mock('./helpers/payment-volume.helper', async importOriginal => ({
+    ...(await importOriginal<typeof import('./helpers/payment-volume.helper')>()),
+    isConsoleLinkedProject: vi.fn().mockReturnValue(false),
 }));
 
 describe('TelemetryService', () => {
@@ -65,6 +71,8 @@ describe('TelemetryService', () => {
 
         // Clear telemetry env vars
         delete process.env.VENDURE_DISABLE_TELEMETRY;
+        delete process.env.VENDURE_TELEMETRY_DISABLE_PAYMENT_VOLUME;
+        vi.mocked(isConsoleLinkedProject).mockReturnValue(false);
         delete process.env.NODE_ENV;
 
         mockProcessContext = {
@@ -444,6 +452,7 @@ describe('TelemetryService', () => {
                 expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(1, {
                     includeOrderMetrics: false,
                     includePaymentMetrics: false,
+                    includePaymentVolume: false,
                     includeStorageMetrics: false,
                 });
 
@@ -453,6 +462,7 @@ describe('TelemetryService', () => {
                 expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(2, {
                     includeOrderMetrics: true,
                     includePaymentMetrics: true,
+                    includePaymentVolume: true,
                     includeStorageMetrics: true,
                 });
                 const startupBody = JSON.parse(mockFetch.mock.calls[0][1].body);
@@ -464,6 +474,30 @@ describe('TelemetryService', () => {
                     adminApiRequests: '1-100',
                     jobsEnqueued: '1-100',
                 });
+            });
+
+            it('leaves the payment volume out when VENDURE_TELEMETRY_DISABLE_PAYMENT_VOLUME is set', async () => {
+                process.env.VENDURE_TELEMETRY_DISABLE_PAYMENT_VOLUME = 'true';
+                service.onApplicationBootstrap();
+                await flushPromises();
+                await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
+
+                expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(
+                    2,
+                    expect.objectContaining({ includePaymentMetrics: true, includePaymentVolume: false }),
+                );
+            });
+
+            it('leaves the payment volume out for a project linked to Vendure Console', async () => {
+                vi.mocked(isConsoleLinkedProject).mockReturnValue(true);
+                service.onApplicationBootstrap();
+                await flushPromises();
+                await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
+
+                expect(mockDatabaseCollector.collect).toHaveBeenNthCalledWith(
+                    2,
+                    expect.objectContaining({ includePaymentMetrics: true, includePaymentVolume: false }),
+                );
             });
 
             it('adds random jitter (0-3600s) to the heartbeat delay', async () => {

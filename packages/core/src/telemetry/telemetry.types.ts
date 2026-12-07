@@ -13,6 +13,21 @@ export type RangeBucket = '0' | '1-100' | '101-1k' | '1k-10k' | '10k-100k' | '10
 export type SizeBucket = '<100MB' | '100MB-1GB' | '1-10GB' | '10-50GB' | '50-250GB' | '250GB+';
 
 /**
+ * Annualised settled payment volume in EUR. One edge sits at €10M a year.
+ */
+export type PaymentVolumeBucket =
+    | '0'
+    | '<100k'
+    | '100k-500k'
+    | '500k-1M'
+    | '1M-2M'
+    | '2M-5M'
+    | '5M-10M'
+    | '10M-20M'
+    | '20M-50M'
+    | '50M+';
+
+/**
  * Process resident memory (RSS) buckets.
  */
 export type MemoryBucket = '<256MB' | '256-512MB' | '512MB-1GB' | '1-2GB' | '2-4GB' | '4GB+';
@@ -178,7 +193,8 @@ export interface TelemetryOrderMetrics {
 
 /**
  * Privacy-safe payment capability and PSP ecosystem signals.
- * Contains NO GMV, AOV, transaction amounts, decline rates, or refund rates.
+ * Contains NO exact GMV, AOV, transaction amounts, decline rates, or refund rates.
+ * The only volume signal is `annualizedVolumeEurBucket`, a wide range.
  */
 export interface TelemetryPaymentMetrics {
     /** Exact count of enabled PaymentMethod records (capped at 50) */
@@ -197,6 +213,12 @@ export interface TelemetryPaymentMetrics {
     dummyOnlyLast30d?: boolean;
     /** Range-bucketed count of Settled payments on orders placed in the last 30 days */
     settledPaymentsLast30d?: RangeBucket;
+    /**
+     * Settled payment volume of the last 30 days, annualised and converted to EUR
+     * with approximate rates, as a range. Heartbeat-only. Never sent for projects
+     * linked to Vendure Console or when `VENDURE_TELEMETRY_DISABLE_PAYMENT_VOLUME` is set.
+     */
+    annualizedVolumeEurBucket?: PaymentVolumeBucket;
     /** Whether recent payments settle immediately, use two-step auth/capture, or both */
     captureMode?: 'immediate' | 'auth-capture' | 'mixed';
     /** Whether any order placed in the last 30 days has more than one Payment record */
@@ -235,7 +257,17 @@ export interface TelemetryCloudReadiness {
     /** Detected search engine architecture */
     searchEngine?: 'database' | 'elasticsearch' | 'typesense' | 'meilisearch' | 'custom' | 'none';
     /** Detected email transport category */
-    emailTransport?: 'managed' | 'smtp' | 'ses' | 'sendmail' | 'file' | 'custom-sender' | 'dev-mode' | 'testing' | 'custom' | 'none';
+    emailTransport?:
+        | 'managed'
+        | 'smtp'
+        | 'ses'
+        | 'sendmail'
+        | 'file'
+        | 'custom-sender'
+        | 'dev-mode'
+        | 'testing'
+        | 'custom'
+        | 'none';
     /** Active admin UI / dashboard stack */
     dashboardStack?: 'v4-dashboard' | 'legacy-admin-ui' | 'none';
     /** Count of customer-defined scheduled tasks (excluding Vendure's built-in defaults) */

@@ -30,7 +30,7 @@ import { TelemetryService } from './telemetry.service';
  * - Installation ID is a random UUID
  * - Custom plugin and payment handler names are NOT collected
  * - Entity and activity counts use ranges, not exact numbers
- * - No PII or revenue/GMV data is collected
+ * - No PII or exact revenue/GMV data is collected (payment volume is a wide range)
  *
  * **Opt-out:**
  * Set `VENDURE_DISABLE_TELEMETRY=true` to disable.

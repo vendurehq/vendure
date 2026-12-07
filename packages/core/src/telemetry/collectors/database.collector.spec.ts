@@ -7,8 +7,8 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { coreEntitiesMap } from '../../entity/entities';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
-import { Payment } from '../../entity/payment/payment.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
+import { Payment } from '../../entity/payment/payment.entity';
 import { Refund } from '../../entity/refund/refund.entity';
 
 import { DatabaseCollector } from './database.collector';
@@ -32,6 +32,7 @@ describe('DatabaseCollector', () => {
                 type: 'postgres',
                 entities: [],
             } as any,
+            entityOptions: { moneyStrategy: {} },
         };
         collector = new DatabaseCollector(
             mockConfigService as ConfigService,
@@ -503,6 +504,46 @@ describe('DatabaseCollector', () => {
     });
 
     describe('scale counts, storage sizing, and payment capabilities (schema v3)', () => {
+        it('sends the annualised settled volume range only when includePaymentVolume is set', async () => {
+            const volumeQb: any = {
+                innerJoin: vi.fn().mockReturnThis(),
+                select: vi.fn().mockReturnThis(),
+                addSelect: vi.fn().mockReturnThis(),
+                where: vi.fn().mockReturnThis(),
+                andWhere: vi.fn().mockReturnThis(),
+                groupBy: vi.fn().mockReturnThis(),
+                addGroupBy: vi.fn().mockReturnThis(),
+                having: vi.fn().mockReturnThis(),
+                limit: vi.fn().mockReturnThis(),
+                getRawOne: vi.fn().mockResolvedValue(undefined),
+                getRawMany: vi.fn().mockResolvedValue([]),
+            };
+            const paymentRepo = {
+                count: vi.fn().mockResolvedValue(300),
+                createQueryBuilder: vi.fn().mockReturnValue(volumeQb),
+            };
+            (mockConnection.rawConnection as any).getRepository = vi
+                .fn()
+                .mockImplementation((entity: any) => (entity === Payment ? paymentRepo : mockRepository));
+
+            const withoutVolume = await collector.collect({ includePaymentMetrics: true });
+            expect(withoutVolume.payments?.annualizedVolumeEurBucket).toBeUndefined();
+
+            volumeQb.getRawMany.mockImplementation(() =>
+                Promise.resolve(
+                    volumeQb.andWhere.mock.calls.some((call: any[]) => call[1]?.state === 'Settled')
+                        ? [{ currencyCode: 'EUR', total: '90000000' }]
+                        : [],
+                ),
+            );
+            const withVolume = await collector.collect({
+                includePaymentMetrics: true,
+                includePaymentVolume: true,
+            });
+            expect(withVolume.payments?.annualizedVolumeEurBucket).toBe('10M-20M');
+            expect(volumeQb.addSelect).toHaveBeenCalledWith('COALESCE(SUM(p.amount), 0)', 'total');
+        });
+
         it('collects capped exact scale counts from core entity counts', async () => {
             mockRepository.count.mockResolvedValue(4);
 

@@ -86,7 +86,7 @@ For a few small configuration tables (stores, markets, sales channels, channels,
 
 ### Payments
 
-Telemetry describes which payment providers and payment features an installation uses. It never contains revenue, GMV, order values, transaction amounts, decline rates or refund rates.
+Telemetry describes which payment providers and payment features an installation uses. It never contains exact revenue, GMV, order values, transaction amounts, decline rates or refund rates. The only volume signal is a wide range, described in [Payment Volume](#payment-volume).
 
 - The payment providers registered in `paymentOptions.paymentMethodHandlers`, matched against a fixed list of known providers (for example `stripe`, `mollie`, `adyen`). A handler that does not match is reported as `custom`, and only the number of custom handlers is sent, never their codes
 - The number of enabled payment methods (capped at 50), and whether any payment method is limited to specific markets
@@ -101,6 +101,17 @@ Heartbeat events also include these signals for orders placed in the last 30 day
 - Whether any order has more than one payment, and whether any full refund, partial refund or non-default refund destination was used
 - The ISO currency code with the most placed orders, and whether orders used more than one currency
 - The number of distinct tax countries (capped at 50), never the country codes
+
+#### Payment Volume
+
+Heartbeat events include the settled payment volume of the last 30 days as a range. The total is summed in the database per currency, converted to EUR with approximate fixed rates, and multiplied by 365/30 to give a yearly figure. Only the range is sent:
+
+`0`, `<100k`, `100k-500k`, `500k-1M`, `1M-2M`, `2M-5M`, `5M-10M`, `10M-20M`, `20M-50M`, `50M+` (EUR per year)
+
+Currencies without an approximate rate are left out. The volume range is not sent:
+
+- for a project linked to Vendure Console (see [Linked projects](#linked-projects)), because its telemetry is not anonymous
+- when `VENDURE_TELEMETRY_DISABLE_PAYMENT_VOLUME=true` is set. This turns off the volume range only, and leaves the rest of telemetry on
 
 ### Hosting Readiness
 
@@ -150,7 +161,7 @@ The following data is explicitly **not** collected:
 
 - Hostnames, IP addresses, or domain names
 - Customer data, or the contents of any order
-- Revenue, GMV, order values, transaction amounts, decline rates or refund rates
+- Exact revenue, GMV, order values, transaction amounts, decline rates or refund rates (payment volume is only sent as a range)
 - Custom plugin names or custom payment handler codes (only counts)
 - API keys, secrets, or credentials (including superadmin credential values)
 - File paths or source code
@@ -165,7 +176,7 @@ installation ID to Vendure Console. Console then attributes the telemetry of thi
 Project. For a linked project, telemetry is not anonymous: Vendure can see which Project the data comes from. Linking
 is your consent to this.
 
-The telemetry events do not change. Only a linked installation is attributed. A project that was never linked sends
+The telemetry events of a linked project do not include the [payment volume range](#payment-volume). Otherwise the events do not change. Only a linked installation is attributed. A project that was never linked sends
 anonymous telemetry, as before. `vendure console unlink` tells Console to stop the attribution, and `vendure console
 status` shows whether the current link attributes telemetry. If the unlink request to Console fails, the CLI still
 removes the local link, and Console continues to attribute telemetry from this installation until the attribution is
