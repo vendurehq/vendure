@@ -51,6 +51,7 @@ export class McpCatalogQueryService {
             .andWhere('variant.productId IN (:...productIds)', { productIds })
             .orderBy('variant.id', 'ASC');
         if (options.includeDisabled) {
+            // TODO(v4-channels P11-2): restrictToChannel() takes the Channel id, which is the Store's id while Channel exists.
             this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.channelId);
         } else {
             // Also restricts the query to the active Channel
@@ -96,7 +97,7 @@ export class McpCatalogQueryService {
         const [products, totalItems] = await this.listQueryBuilder
             .build(Product, options, {
                 relations: ['featuredAsset'],
-                channelId: ctx.channelId,
+                channelId: ctx.storeId,
                 where,
                 ctx,
             })

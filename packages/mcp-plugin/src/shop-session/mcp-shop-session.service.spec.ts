@@ -165,6 +165,7 @@ describe('McpShopSessionService', () => {
             expect(outcome.ctx.req).toBe(req);
             expect(outcome.ctx.currencyCode).toBe('USD');
             expect(outcome.ctx.languageCode).toBe('en');
+            // TODO(v4-channels P11-2): the copy keeps the Channel while RequestContext has one.
             expect(outcome.ctx.channel).toEqual({ id: 'ch1' });
             expect(outcome.ctx.apiType).toBe('shop');
         });

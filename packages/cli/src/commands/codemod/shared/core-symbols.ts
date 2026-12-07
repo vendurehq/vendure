@@ -1,7 +1,7 @@
 import { Symbol as MorphSymbol, Node, Type } from 'ts-morph';
 
-const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/]src)[\\/]/;
-const VENDURE_COMMON_PATH = /[\\/](@vendure[\\/]common|packages[\\/]common[\\/]src)[\\/]/;
+const VENDURE_CORE_PATH = /[\\/](@vendure[\\/]core|packages[\\/]core[\\/](?:src|dist))[\\/]/;
+const VENDURE_COMMON_PATH = /[\\/](@vendure[\\/]common|packages[\\/]common[\\/](?:src|lib))[\\/]/;
 
 /**
  * True if the symbol is declared in `@vendure/core`, either the published package or the core

@@ -104,6 +104,7 @@ export class McpAdminResolver {
                 now: new Date(),
             });
         }
+        // TODO(v4-channels P11-2): grants are stored with a channelId; re-key them by Store with a data migration.
         this.scopeToChannel(qb, 'mcpoauthgrant', ctx.channelId);
         this.applyDefaultOrder(qb, 'mcpoauthgrant', args.options?.sort, 'lastActivityAt');
         const [items, totalItems] = await qb.getManyAndCount();
@@ -127,6 +128,7 @@ export class McpAdminResolver {
             ctx,
             entityAlias: 'log',
         });
+        // TODO(v4-channels P11-2): tool call logs are stored with a channelId; re-key them by Store with a data migration.
         this.scopeToChannel(qb, 'log', ctx.channelId);
         this.applyDefaultOrder(qb, 'log', args.options?.sort, 'createdAt');
         const [items, totalItems] = await qb.getManyAndCount();
@@ -143,6 +145,7 @@ export class McpAdminResolver {
                 `Invalid timeRange "${timeRange}" - use one of ${Array.from(STATS_TIME_RANGE_HOURS.keys()).join(', ')}`,
             );
         }
+        // TODO(v4-channels P11-2): the stats are scoped like the logs, by channelId; change the key with them.
         const cacheKey = `mcp:stats:${String(ctx.channelId)}:${timeRange}`;
         const cached = await this.cacheService.get<McpStats>(cacheKey);
         if (cached) {
@@ -190,6 +193,7 @@ export class McpAdminResolver {
     @Mutation()
     @Allow(mcpServerPermission.Update)
     async removeExpiredMcpToolCallLogs(@Ctx() ctx: RequestContext): Promise<number> {
+        // TODO(v4-channels P11-2): tool call logs are stored with a channelId; re-key them by Store with a data migration.
         return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, ctx.channelId);
     }
 
@@ -306,6 +310,7 @@ export class McpAdminResolver {
         since: Date,
     ) {
         qb.where('log.createdAt >= :since', { since });
+        // TODO(v4-channels P11-2): tool call logs are stored with a channelId; re-key them by Store with a data migration.
         this.scopeToChannel(qb, 'log', ctx.channelId);
         return qb;
     }

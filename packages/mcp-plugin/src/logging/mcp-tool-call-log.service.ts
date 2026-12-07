@@ -36,6 +36,7 @@ export class McpToolCallLogService {
                 grantId: grant?.id ?? null,
                 actor: this.resolveActor(grant, ctx),
                 actorType: localTrust ? 'local' : this.resolveActorType(grant, ctx),
+                // TODO(v4-channels P11-2): the log row stores a channelId; store the Store id with a data migration of the old rows.
                 channelId: grant ? (grant.channelId ?? null) : (ctx.channelId ?? null),
                 clientIp: this.options.logging.captureClientIp ? (clientIp ?? null) : null,
                 toolName: call.tool.name,

@@ -2,6 +2,7 @@ import { log, spinner } from '@clack/prompts';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
+import { isCoreSymbol } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
@@ -290,6 +291,11 @@ export function transformSourceFile(
             reads.push({ line, property, action: 'skip', detail: 'RequestContext implementation' });
             continue;
         }
+        if (isCopiedIntoRequestContext(access)) {
+            // new RequestContext({ channel: base.channel, store: base.store, ... }) copies a context
+            reads.push({ line, property, action: 'skip', detail: 'copied into a new RequestContext' });
+            continue;
+        }
         const written = getWrittenTarget(access);
         if (written) {
             flags.push({
@@ -564,4 +570,24 @@ function shiftPosition(position: number, edits: TextEdit[]): number {
         }
     }
     return shifted;
+}
+
+/**
+ * True for the `channel` or `channelId` value of a `new RequestContext({ ... })` argument, such as
+ * `channel: base.channel`. The constructor still takes the Channel while it exists, so the copy
+ * keeps working and needs no decision.
+ */
+function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
+    const assignment = access.getParentIfKind(SyntaxKind.PropertyAssignment);
+    if (!assignment || assignment.getInitializer() !== access || assignment.getName() !== access.getName()) {
+        return false;
+    }
+    const newExpression = assignment
+        .getParentIfKind(SyntaxKind.ObjectLiteralExpression)
+        ?.getParentIfKind(SyntaxKind.NewExpression);
+    return (
+        !!newExpression &&
+        newExpression.getExpression().getText() === 'RequestContext' &&
+        isCoreSymbol(newExpression.getExpression())
+    );
 }

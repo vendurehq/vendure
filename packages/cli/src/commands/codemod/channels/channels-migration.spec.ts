@@ -37,9 +37,10 @@ export declare class Channel extends VendureEntity {
     defaultTaxZone: Zone; defaultShippingZone: Zone; taxCountryCode: string; trackInventory: boolean; outOfStockThreshold: number;
     sellerId: ID; seller: Seller; customFields: any;
 }
-export declare class RequestContext { get channel(): Channel; get channelId(): ID; languageCode: string }
+export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string }
 export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void }
 export declare class Product extends VendureEntity { channels: Channel[] }
+export declare class Facet extends VendureEntity { channels: Channel[] }
 export declare class ProductVariant extends VendureEntity { channels: Channel[] }
 export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
 export declare class Order extends VendureEntity { channels: Channel[] }
@@ -96,7 +97,7 @@ const project = new Project({
 project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE);
 
 const PREAMBLE = `import {
-    CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, DEFAULT_LANGUAGE_CODE, idsAreEqual,
+    CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, Facet, DEFAULT_LANGUAGE_CODE, idsAreEqual,
     ListQueryBuilder, MutableRequestContext, Order, Product, ProductVariant, ProductVariantPrice,
     RequestContext, RequestContextCacheService, resolveOutOfStockThreshold, Role, RoleService,
     TaxZoneStrategy, TransactionalConnection,
@@ -325,6 +326,20 @@ const channel = ctx.channel ?? null;
         );
     });
 
+    it('leaves the channel copied into a new RequestContext', () => {
+        const { text, flagged } = transform(`
+const copy = new RequestContext({ channel: ctx.channel, languageCode: ctx.languageCode });
+class Other { constructor(o: any) {} }
+const other = new Other({ channel: ctx.channel });
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain('const copy = new RequestContext({ channel: ctx.channel,');
+        expect(text).toContain(
+            todo('Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?') +
+                '\nconst other',
+        );
+    });
+
     it('flags returning or passing on the whole channel', () => {
         const { text, flagged } = transform(`
 declare function use(c: unknown): void;
@@ -370,14 +385,14 @@ async function load() {
             '// TODO(vendure-v4): a Store filter misses global and Seller-owned rows; use the owner filters';
         const first = transform(`
 async function load() {
-    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    await connection.findOneInChannel(ctx, Facet, 1, ctx.channelId);
     await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId });
 }
 `);
         expect(first.rewritten).toBe(2);
         expect(first.flagged).toBe(0);
         expect(first.text).toContain(
-            note + '\n    await connection.findOneInChannel(ctx, Product, 1, ctx.storeId);',
+            note + '\n    await connection.findOneInChannel(ctx, Facet, 1, ctx.storeId);',
         );
         expect(first.text).toContain(
             ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
@@ -388,6 +403,18 @@ async function load() {
             [],
         ]);
         expect(transformSourceFile(first.sourceFile).comments).toBe(0);
+    });
+
+    it('adds no owner note to catalog reads which apply the Store catalog rule', () => {
+        const { text, rewritten, reads } = transform(`
+async function load() {
+    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    listQueryBuilder.build(Product, {}, { ctx, channelId: ctx.channelId });
+}
+`);
+        expect(rewritten).toBe(2);
+        expect(text).not.toContain('owner filters');
+        expect(reads.map(r => r.notes)).toEqual([[], []]);
     });
 
     it('rewrites a non-null channel id as a direct filter', () => {

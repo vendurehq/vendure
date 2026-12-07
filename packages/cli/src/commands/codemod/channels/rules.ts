@@ -452,7 +452,9 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
             edits: [rename(name, 'storeId')],
             reason: `${entity.name} is Store-scoped`,
             notes: [
-                ...(OWNED_ENTITIES.has(entity.name) ? [OWNER_FILTER_NOTE] : []),
+                ...(OWNED_ENTITIES.has(entity.name) && !readsStoreCatalog(read, entity.name)
+                    ? [OWNER_FILTER_NOTE]
+                    : []),
                 ...(entity.joinPath ? [joinPathNote(entity.joinPath, entity.name)] : []),
             ],
         };
@@ -603,6 +605,21 @@ function isCoreCallee(callee: Node | undefined): boolean {
     }
     const target = Node.isPropertyAccessExpression(callee) ? callee.getNameNode() : callee;
     return isCoreSymbol(target);
+}
+
+const CATALOG_ENTITIES = new Set(['Product', 'ProductVariant', 'Collection']);
+const CATALOG_READ_METHODS = new Set(['build', 'findOneInChannel', 'findInChannel', 'findByIdsInChannel']);
+
+/**
+ * True for a read of the catalog through the core methods which apply the Store's catalog rule:
+ * they list the Store's own rows and the global rows it lists, so the owner note does not apply.
+ */
+function readsStoreCatalog(read: ReadContext, entityName: string): boolean {
+    return (
+        CATALOG_ENTITIES.has(entityName) &&
+        CATALOG_READ_METHODS.has(lastName(read.calleeText)) &&
+        isCoreCallee(read.callee)
+    );
 }
 
 /** `this.connection.getRepository` -> `getRepository` */
