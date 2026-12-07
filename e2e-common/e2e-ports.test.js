@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { getDashboardE2ePorts, getPortRange, PACKAGES_DIR } = require('./e2e-ports');
-const { SLOT_COUNT } = require('./e2e-slot');
+const { LOCK_BASE_PORT, SLOT_COUNT } = require('./e2e-slot');
 
 const packages = fs
     .readdirSync(PACKAGES_DIR, { withFileTypes: true })
@@ -63,6 +63,12 @@ test('the port ranges are below the ephemeral range, and clear of docker-compose
             );
         }
     }
+});
+
+test('the lock ports of the slot leases are above all port ranges and below the ephemeral range', () => {
+    const highest = allRanges().at(-1).end;
+    assert.ok(LOCK_BASE_PORT + 1 > highest, `lock port ${LOCK_BASE_PORT + 1} is in a port range`);
+    assert.ok(LOCK_BASE_PORT + SLOT_COUNT - 1 < 32768);
 });
 
 test('the dashboard Playwright ports are the top of the dashboard range', () => {
