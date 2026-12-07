@@ -50,6 +50,7 @@ describe('core command definitions', () => {
             'migrate run',
             'seed',
             'store check',
+            'store merge',
         ]);
     });
 

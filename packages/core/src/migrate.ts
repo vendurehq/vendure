@@ -3,7 +3,7 @@ import { randomBytes } from 'crypto';
 import fs from 'fs-extra';
 import path from 'path';
 import pc from 'picocolors';
-import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor } from 'typeorm';
+import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
 import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
 import { camelCase } from 'typeorm/util/StringUtils';
@@ -15,6 +15,12 @@ import { getDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
 import { Product } from './entity/product/product.entity';
+import {
+    mergeStores,
+    previewStoreMerge,
+    StoreMergeOptions,
+    StoreMergePreview,
+} from './migration-utils/store-merge';
 import {
     DEFAULT_TRANSLATION_TABLE_COLUMN_NAMES,
     TranslationTableColumnNames,
@@ -360,6 +366,57 @@ export async function previewChannelsMigrationOfDatabase(
         const queryRunner = connection.createQueryRunner();
         try {
             return await previewChannelsMigration(queryRunner, options);
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * @description
+ * Runs {@link previewStoreMerge} against the database of the config, as `vendure store merge`
+ * does without `--apply`. It changes nothing.
+ *
+ * @docsCategory migration
+ * @docsPage mergeStores
+ * @since 4.0.0
+ */
+export async function previewStoreMergeOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: StoreMergeOptions,
+): Promise<StoreMergePreview> {
+    return withMigrationQueryRunner(userConfig, queryRunner => previewStoreMerge(queryRunner, options));
+}
+
+/**
+ * @description
+ * Runs {@link mergeStores} against the database of the config, as `vendure store merge --apply`
+ * does.
+ *
+ * @docsCategory migration
+ * @docsPage mergeStores
+ * @since 4.0.0
+ */
+export async function mergeStoresOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: StoreMergeOptions & { expectedPreview?: StoreMergePreview },
+): Promise<StoreMergePreview> {
+    return withMigrationQueryRunner(userConfig, queryRunner => mergeStores(queryRunner, options));
+}
+
+async function withMigrationQueryRunner<T>(
+    userConfig: Partial<VendureConfig>,
+    work: (queryRunner: QueryRunner) => Promise<T>,
+): Promise<T> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            return await work(queryRunner);
         } finally {
             await queryRunner.release();
             await connection.destroy();
