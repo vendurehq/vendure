@@ -75,11 +75,16 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends
 /**
  * @description
  * An EntityInterceptor can reject the creation, update or deletion of an entity before it is
- * saved. It works for every entity, including the entities which plugins define.
+ * saved. It works for every entity class which extends {@link VendureEntity}, including the
+ * entities which plugins define.
  *
  * Each method returns nothing to let the change through, or a message to reject it. A rejection
- * throws a `UserInputError` with that message, so the transaction is rolled back and nothing
- * which the request wrote is saved.
+ * throws a `UserInputError` with that message. Most mutations then fail and roll back their
+ * transaction. A few catch the error and save their other writes, such as the delete mutations
+ * which return `NOT_DELETED`. The guide lists them.
+ *
+ * Vendure translates the message as it does its own error messages, so it can be a translation
+ * key. A message which is not a key is returned as it is.
  *
  * Interceptors run in the order of the `entityOptions.entityInterceptors` array, and the first
  * rejection stops the change. The `ctx` they get is the {@link RequestContext} of the transaction

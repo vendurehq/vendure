@@ -164,8 +164,8 @@ export class PaymentService {
             paymentMethod,
         );
         const initialState = 'Created';
-        // The DB-write sequence below (payment create, state transition, save, relation
-        // add, onTransitionEnd hooks) is wrapped in withTransaction so it commits or
+        // The DB-write sequence below (payment create, state transition, save,
+        // onTransitionEnd hooks) is wrapped in withTransaction so it commits or
         // rolls back atomically — this is what fixes #4686 for this method. Note that
         // handler.createPayment above is outside this wrap (it is a network call to a
         // third-party gateway), although it does run inside the caller's transaction when

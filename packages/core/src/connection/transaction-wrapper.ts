@@ -31,7 +31,6 @@ interface RunningTransaction {
  * This helper class is used to wrap operations in a TypeORM transaction in order to ensure
  * atomic operations on the database.
  */
-
 @Injectable()
 export class TransactionWrapper {
     // The SQLite drivers of TypeORM share one QueryRunner between all requests, so the transaction
@@ -69,9 +68,7 @@ export class TransactionWrapper {
             entityManager?.queryRunner && !entityManager.queryRunner.isReleased
                 ? entityManager.queryRunner
                 : undefined;
-        const transactionApiInput =
-            apiInput ??
-            (inheritedQueryRunner ? this.getRunningTransaction(inheritedQueryRunner)?.apiInput : undefined);
+        const transactionApiInput = apiInput ?? this.getRunningTransaction(inheritedQueryRunner)?.apiInput;
         let queryRunner = inheritedQueryRunner ?? connection.createQueryRunner();
         const effectiveIsolationLevel = this.resolveIsolationLevel(isolationLevel, connection);
         if (mode === 'auto') {

@@ -189,12 +189,20 @@ export class EntityInterceptorRunner {
      * writes the rows of its subclasses.
      */
     private isIntercepted(queryRunner: QueryRunner | undefined, target: EntityTarget): target is EntityClass {
-        if (typeof target !== 'function' || !this.transactionWrapper.getRunningTransaction(queryRunner)) {
-            return false;
-        }
-        return this.configService.entityOptions.entityInterceptors.some(interceptor =>
+        return (
+            typeof target === 'function' &&
+            !!this.transactionWrapper.getRunningTransaction(queryRunner) &&
+            this.interceptorsOf(target, { withSubclasses: true }).length > 0
+        );
+    }
+
+    private interceptorsOf(target: EntityClass, options: { withSubclasses: boolean }) {
+        return this.configService.entityOptions.entityInterceptors.filter(interceptor =>
             interceptor.entities.some(
-                entityType => matches(entityType, target) || target.isPrototypeOf(entityType),
+                entityType =>
+                    entityType === target ||
+                    entityType.isPrototypeOf(target) ||
+                    (options.withSubclasses && target.isPrototypeOf(entityType)),
             ),
         );
     }
@@ -209,24 +217,17 @@ export class EntityInterceptorRunner {
         ) => Promise<void | string> | void | string,
     ) {
         const transaction = this.transactionWrapper.getRunningTransaction(queryRunner);
-        if (!transaction) {
+        if (!transaction || typeof target !== 'function') {
             return;
         }
         const { ctx, apiInput } = transaction;
-        const interceptors = this.configService.entityOptions.entityInterceptors.filter(interceptor =>
-            interceptor.entities.some(entityType => matches(entityType, target)),
-        );
-        for (const interceptor of interceptors) {
+        for (const interceptor of this.interceptorsOf(target, { withSubclasses: false })) {
             const rejection = await callHook(interceptor, ctx, { apiInput });
             if (typeof rejection === 'string') {
                 throw new UserInputError(rejection);
             }
         }
     }
-}
-
-function matches(entityType: { prototype: unknown }, target: EntityTarget): boolean {
-    return entityType === target || entityType.isPrototypeOf(target);
 }
 
 function getChangedFields(metadata: EntityMetadata, before: ObjectLiteral, values: ObjectLiteral): string[] {

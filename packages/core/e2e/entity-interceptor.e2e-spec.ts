@@ -387,7 +387,7 @@ describe('EntityInterceptor', () => {
             expect(customer?.emailAddress).toBe('synced@test.com');
         });
 
-        it('rejects the hard delete of a ProductOption, whose errors used to be logged and dropped', async () => {
+        it('rejects the hard delete of a ProductOption', async () => {
             const { createProductOptionGroup: group } = await adminClient.query(
                 createProductOptionGroupDocument,
                 {
@@ -519,7 +519,12 @@ describe('EntityInterceptor', () => {
         });
 
         it('rejects a create when the interceptor returns an empty message', async () => {
-            await expect(createNotes(['blocked-without-message'])).rejects.toThrow();
+            const error = await createNotes(['blocked-without-message']).catch(e => e);
+
+            expect(error.response.errors[0]).toMatchObject({
+                message: '',
+                extensions: { code: 'USER_INPUT_ERROR' },
+            });
 
             expect(await noteValues()).not.toContain('blocked-without-message');
         });

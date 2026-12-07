@@ -467,7 +467,6 @@ export class FastImporterService {
             ...(price != null ? [{ price, currencyCode: this.importCtx.channel.defaultCurrencyCode }] : []),
             ...(prices ?? []).filter(notNullOrUndefined),
         ];
-        const repository = this.connection.getRepository(this.importCtx, PriceListEntry);
         for (const write of writes) {
             const key = `${String(owner.storeId)}:${write.currencyCode}`;
             let list = this.priceLists.get(key);
@@ -477,7 +476,7 @@ export class FastImporterService {
             }
             if ('delete' in write && write.delete === true) {
                 if (existing) {
-                    await repository.delete({
+                    await this.connection.bulkDelete(this.importCtx, PriceListEntry, {
                         priceListId: list.id,
                         productVariantId: variantId,
                         minQuantity: 1,

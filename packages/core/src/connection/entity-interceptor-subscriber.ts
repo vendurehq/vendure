@@ -78,7 +78,10 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         const deleteDateColumn = metadata.deleteDateColumn;
         // TypeORM passes no entity for restore(), and clears the delete date of the entity only
         // after this event.
-        if (entity === undefined || databaseEntity === undefined || !deleteDateColumn) {
+        if (!deleteDateColumn) {
+            return;
+        }
+        if (entity === undefined || databaseEntity === undefined) {
             this.runner.warnOfSkippedBulkWrite(queryRunner, metadata.target, 'update');
             return;
         }

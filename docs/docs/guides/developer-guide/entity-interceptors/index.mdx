@@ -4,9 +4,11 @@ metaTitle: 'Entity Interceptors - Reject Entity Changes Before They Are Saved'
 metaDescription: 'Use an EntityInterceptor to validate or reject the creation, update or deletion of any Vendure entity before it is saved, and pick the right hook for your use case.'
 ---
 
-An [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor/) can reject the creation, update or deletion of an entity before Vendure saves it. It works for every entity, both the ones in Vendure core and the ones your plugins define.
+An [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor/) can reject the creation, update or deletion of an entity before Vendure saves it. It works for every entity class which extends `VendureEntity`, both the ones in Vendure core and the ones your plugins define.
 
 Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
+
+Vendure translates the message as it does its own error messages, so it can be a translation key from your plugin's translations. A message which is not a key is returned as it is.
 
 :::caution
 An interceptor is not a security or data integrity boundary. It sees the writes that Vendure and your plugins make through TypeORM in a transaction of a request. A raw SQL query, a write outside a transaction, a migration or another application on the same database skips it. Use [permissions](/guides/core-concepts/permissions/) to decide who may change data, and database constraints to keep data valid.
