@@ -12,6 +12,7 @@ import {
 } from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, getExplicitIdClauses, MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
+import { findTableReferences, lastSegment } from './table-references';
 import { countOrdersByChannel, OrderCountsByChannel } from './v4_0_order_stores';
 
 /**
@@ -430,87 +431,21 @@ const HANDLED_REFERENCES = {
     market: ['store', 'market', 'sales_channel'],
 };
 
-function lastSegment(name: string): string {
-    return name.split('.').pop() ?? name;
-}
-
 /**
- * The columns which reference the `store` or `market` table: those of the database's foreign
- * keys, and those of the ManyToOne relations of the entity metadata, which may have no
- * constraint. A junction table only links, and loses its rows with the Store or Market. A
- * reference with ON DELETE CASCADE is listed too, so that removing the Store never deletes a row
- * which it owned.
+ * The columns which reference the `store` or `market` table (see `findTableReferences()`). A
+ * junction table only links, and loses its rows with the Store or Market. A reference with ON
+ * DELETE CASCADE is listed too, so that removing the Store never deletes a row which it owned.
  */
 async function findStoreReferences(sql: MigrationSql): Promise<StoreReference[]> {
-    const { queryRunner } = sql;
-    const connection = queryRunner.connection;
-    const names = {
-        store: lastSegment(sql.qualified('store')),
-        market: lastSegment(sql.qualified('market')),
-    };
-    const kindOf = (table: string): StoreReference['references'] | undefined =>
-        lastSegment(table) === names.store
-            ? 'store'
-            : lastSegment(table) === names.market
-              ? 'market'
-              : undefined;
-    const junctions = new Set(
-        connection.entityMetadatas.filter(m => m.tableType === 'junction').map(m => lastSegment(m.tablePath)),
-    );
-    const references = new Map<string, StoreReference>();
-    const add = (table: string, column: string, references_: StoreReference['references']) => {
-        const name = lastSegment(table);
-        const handled = HANDLED_REFERENCES[references_].map(t => lastSegment(sql.qualified(t)));
-        if (junctions.has(name) || handled.includes(name)) {
-            return;
-        }
-        references.set(`${name}.${column}`, { table, column, references: references_ });
-    };
-    // Without names, getTables() reads every database of a MySQL or MariaDB server, and every
-    // schema of a Postgres database, so the tables of others are left out
-    const current = await currentNamespace(queryRunner);
-    const isOwn = (database?: string, schema?: string) =>
-        (current.database == null || database == null || database === current.database) &&
-        (current.schema == null || schema == null || schema === current.schema);
-    for (const table of await queryRunner.getTables()) {
-        if (!isOwn(table.database, table.schema)) {
-            continue;
-        }
-        for (const foreignKey of table.foreignKeys) {
-            if (!isOwn(foreignKey.referencedDatabase, foreignKey.referencedSchema)) {
-                continue;
-            }
-            const kind = kindOf(foreignKey.referencedTableName);
-            if (kind) {
-                foreignKey.columnNames.forEach(column => add(table.name, column, kind));
-            }
+    const references: StoreReference[] = [];
+    for (const reference of await findTableReferences(sql, ['store', 'market'])) {
+        const kind = reference.references as StoreReference['references'];
+        const handled = HANDLED_REFERENCES[kind].map(t => lastSegment(sql.qualified(t)));
+        if (!reference.junction && !handled.includes(lastSegment(reference.table))) {
+            references.push({ table: reference.table, column: reference.column, references: kind });
         }
     }
-    for (const metadata of connection.entityMetadatas) {
-        for (const relation of metadata.manyToOneRelations) {
-            const kind = kindOf(relation.inverseEntityMetadata.tablePath);
-            if (kind) {
-                relation.joinColumns.forEach(column => add(metadata.tablePath, column.databaseName, kind));
-            }
-        }
-    }
-    return [...references.values()];
-}
-
-/** The database and schema of the connection, where the driver has them. */
-async function currentNamespace(queryRunner: QueryRunner): Promise<{ database?: string; schema?: string }> {
-    const type = queryRunner.connection.options.type;
-    if (type === 'mysql' || type === 'mariadb') {
-        const [row] = await queryRunner.query('SELECT DATABASE() AS `database`');
-        return { database: row?.database ?? undefined };
-    }
-    if (type === 'postgres') {
-        const [row] = await queryRunner.query(
-            'SELECT current_database() AS "database", current_schema() AS "schema"',
-        );
-        return { database: row?.database ?? undefined, schema: row?.schema ?? undefined };
-    }
-    return {};
+    return references;
 }
 
 /** The conversion of one Seller Channel, whose Store has the Channel's id. */

@@ -426,6 +426,7 @@ describe('Command host E2E', () => {
                 'migrate_revert',
                 'migrate_run',
                 'seed',
+                'store_merge',
             ]);
         });
     });
