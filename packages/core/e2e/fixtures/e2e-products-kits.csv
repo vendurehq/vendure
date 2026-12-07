@@ -1,4 +1,6 @@
-name       ,slug       ,description,assets,facets      ,optionGroups,optionValues,sku ,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
-Camera kit ,camera-kit ,           ,      ,promo:kit   ,            ,            ,KIT ,100.00,standard  ,0          ,false         ,             ,
-Camera body,camera-body,           ,      ,            ,            ,            ,BODY,80.00,standard   ,100        ,false         ,             ,
-Battery    ,battery    ,           ,      ,promo:battery,           ,            ,BAT ,10.00,standard   ,100        ,false         ,             ,
+name      ,slug      ,description,assets,facets,optionGroups,optionValues,sku ,price ,taxCategory ,stockOnHand,trackInventory,variantAssets,variantFacets
+Kit       ,kit       ,           ,      ,      ,            ,            ,KIT1,100.00,standard tax,0          ,false         ,             ,
+Kit Three ,kit-three ,           ,      ,      ,            ,            ,KIT3,100.00,standard tax,0          ,false         ,             ,
+Part A    ,part-a    ,           ,      ,      ,            ,            ,PA  ,10.00 ,standard tax,10         ,true          ,             ,
+Part B    ,part-b    ,           ,      ,      ,            ,            ,PB  ,10.00 ,reduced tax ,10         ,true          ,             ,
+Part C    ,part-c    ,           ,      ,      ,            ,            ,PC  ,10.00 ,standard tax,10         ,true          ,             ,

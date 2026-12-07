@@ -28,7 +28,7 @@ import {
     getFacetListDocument,
 } from './graphql/shared-definitions';
 
-// The ids of the variants of e2e-products-kits.csv in the database
+// The ids of the variants of e2e-products-kit-promotions.csv in the database
 const KIT_ID = 1;
 const BODY_ID = 2;
 const BATTERY_ID = 3;
@@ -118,7 +118,7 @@ describe('Promotions on kits', () => {
     beforeAll(async () => {
         await server.init({
             initialData,
-            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-kits.csv'),
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-kit-promotions.csv'),
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
