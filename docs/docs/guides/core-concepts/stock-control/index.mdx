@@ -174,52 +174,83 @@ There is a [`StockMovement`](/reference/typescript-api/entities/stock-movement/)
 
 Stock movements can be queried via the `ProductVariant.stockMovements` field in the Admin API.
 
-### Variants which use the stock of other variants
+### Bundles and kits
 
-A ProductVariant can use the stock of other ProductVariants instead of its own, for example a bundle which is made of a camera and two batteries. The [`StockComponentStrategy`](/reference/typescript-api/products-stock/stock-component-strategy) gives the components of a variant and the units of each which one unit of the variant uses. The default strategy gives each variant its own stock, so nothing changes until you set a strategy of your own:
+A kit is a ProductVariant which is made of other ProductVariants, for example a camera kit with a camera and two batteries. The [`VariantComponentStrategy`](/reference/typescript-api/products-stock/variant-component-strategy) gives the components of a variant, and the units of each component in one unit of the variant. The default strategy makes each variant its own single component, so nothing changes until you set a strategy of your own:
 
 ```ts title="src/vendure-config.ts"
 import {
+    ID,
     ProductVariant,
     RequestContext,
-    StockComponent,
-    StockComponentStrategy,
+    VariantComponent,
+    VariantComponentStrategy,
     VendureConfig,
 } from '@vendure/core';
 
-class BundleStockComponentStrategy implements StockComponentStrategy {
-    getStockComponents(ctx: RequestContext, productVariant: ProductVariant): StockComponent[] {
-        if (productVariant.sku === 'CAMERA-KIT') {
-            return [
-                { productVariantId: 11, quantity: 1 },
-                { productVariantId: 12, quantity: 2 },
-            ];
+const CAMERA_KIT_ID = 10;
+const CAMERA_KIT: VariantComponent[] = [
+    { productVariantId: 11, quantity: 1 },
+    { productVariantId: 12, quantity: 2 },
+];
+
+class CameraKitStrategy implements VariantComponentStrategy {
+    getComponents(ctx: RequestContext, productVariant: ProductVariant): VariantComponent[] {
+        if (String(productVariant.id) === String(CAMERA_KIT_ID)) {
+            return CAMERA_KIT;
         }
         return [{ productVariantId: productVariant.id, quantity: 1 }];
+    }
+
+    // Optional: lets the search index update the kit when the stock of a component changes
+    getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]): ID[] {
+        const usesComponent = CAMERA_KIT.some(c =>
+            componentVariantIds.some(id => String(id) === String(c.productVariantId)),
+        );
+        return usesComponent ? [CAMERA_KIT_ID] : [];
     }
 }
 
 export const config: VendureConfig = {
     catalogOptions: {
-        stockComponentStrategy: new BundleStockComponentStrategy(),
+        variantComponentStrategy: new CameraKitStrategy(),
     },
     // ...
 };
 ```
 
-A variant with components works like this:
+A component must not have components itself, and a kit must not be a component of itself.
 
-- Its saleable stock is the lowest saleable stock of its components, each divided by the component quantity. With 10 cameras and 6 batteries, the bundle above has 3 saleable units. A component which does not track inventory sets no limit.
-- A cart reserves the components, in whole units of the variant. Lines in one cart which use the same component share its stock, for example the bundle and a loose battery.
-- Allocations, sales, cancellations and releases are recorded for the components. The variant's own StockLevels do not change. The [`StockLocationStrategy`](/reference/typescript-api/products-stock/stock-location-strategy) is called once for each component, with a copy of the OrderLine whose `productVariant`, `productVariantId` and `quantity` are those of the component.
-- A fulfillment is refused when a component does not have enough stock on hand. The error names the component.
-- The components use the offer of the OrderLine, so a line of a Seller uses the stock of the components at the locations of that Seller.
+#### Kits in an Order
 
-The components of an OrderLine are fixed when its stock is first allocated. After that, Vendure reads them from the stock movements of the line, so a change to the components of a variant does not change what happens to Orders which are already placed. Components are one level deep: the stock of a component is always its own stock.
+A kit is not one OrderLine. When a customer adds a kit, Vendure creates an [`OrderLineGroup`](/reference/typescript-api/entities/order-line-group) for it, with one OrderLine for each component. `Order.lineGroups` gives the groups. Each line has its `group`, and in `groupQuantity` the units of its component in one kit. The group keeps the kit's ProductVariant and Seller, the number of kits in `quantity`, and a copy of the kit's name, SKU and featured asset.
 
-The `inStock` value of the search index is calculated when a variant is indexed. A change to the stock of a component does not reindex the variants which use it. To keep the search results up to date, reindex those variants when the stock of a component changes, for example on the `StockMovementEvent`.
+- Adding the same kit again, with the same custom fields and Seller, adds kits to its group. The component lines never merge with other lines of the same variant.
+- The `adjustOrderLineGroup` mutation of the Shop API sets the number of kits. A quantity of 0 removes the group. In the Admin API, `adjustDraftOrderLineGroup` does the same for a Draft Order, and `ModifyOrderInput.adjustOrderLineGroups` for a placed Order.
+- A component line has `customerCanChangeQuantity: false`. `adjustOrderLine` on a component line returns an `OrderLineChangeNotAllowedError` in every API. `removeOrderLine` on a component line removes the whole group.
+- The components of a group are fixed when the group is created. A later change of the strategy does not change the groups which already exist.
+- When the Orders of a guest and a Customer merge, the merge strategy sees each group as one line of its kit.
+- A line which an `OrderPricingStrategy` adds through `afterPricing` cannot be a kit. Vendure skips it and logs a warning.
 
-The line of a variant with components has stock movements for each component. A custom `StockLocationStrategy` which reads the stock movements of an OrderLine must therefore read only those of the `productVariantId` of the OrderLine it is given. The built-in strategies do this.
+#### Stock
+
+The saleable stock of a kit is the lowest saleable stock of its components, each divided by the units of the component in one kit. With 10 cameras and 6 batteries, the kit above has 3 saleable units. A component which does not track inventory sets no limit. In a cart, the other lines of a component share its stock with the kit: with a loose battery in the cart, the kit has 2 saleable units.
+
+The component lines are ordinary OrderLines. Their stock is reserved, allocated, sold, cancelled and released like the stock of any other line, and each line can be fulfilled or cancelled by itself. The kit's own StockLevels do not change.
+
+The order limits `orderItemsLimit` and `orderLineItemsLimit` count the units of the components.
+
+#### Price and tax
+
+The kit has its own price. Vendure prices the kit as one line, with the [`OrderItemPriceCalculationStrategy`](/reference/typescript-api/orders/order-item-price-calculation-strategy) and the price lists of the kit. It then spreads that price over the component lines, in proportion to the catalog price of each component multiplied by its units in the kit. When no component has a catalog price, the spread uses the units only. The spread uses whole units of the currency, and the lines always add up to the kit price.
+
+Each component line is taxed with the TaxCategory of its component. The TaxCategory of the kit is not used. With a camera at a standard rate and batteries at a reduced rate, the kit pays each rate on its share of the price.
+
+Promotions apply to the component lines as they apply to any other line. A Promotion which discounts the batteries also discounts the batteries in a kit.
+
+#### Search
+
+The `inStock` value of the search index is calculated when a variant is indexed. The `DefaultSearchPlugin` indexes the kits which use a component again when the stock of the component changes, or when the component is updated. It finds those kits with the optional `getVariantsUsingComponents()` method of the strategy. Without that method, reindex the kits yourself, for example on the `StockMovementEvent`.
 
 ## Code Examples
 
