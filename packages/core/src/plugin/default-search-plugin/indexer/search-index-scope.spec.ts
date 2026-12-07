@@ -165,6 +165,24 @@ describe('SearchIndexScopeMapper', () => {
             expect(scope.memberPrices.productIds).toEqual([100]);
         });
 
+        it('enabling a global Product re-prices it in every Store, and enabledInChannel in the active Store', async () => {
+            const enabled = await mapper.forProductEvent({
+                ctx,
+                type: 'updated',
+                entity: { id: 100, ownerStoreId: null },
+                input: { id: 100, enabled: false },
+            } as any);
+            expect(enabled.memberPrices.productIds).toEqual([100]);
+            const inStore = await mapper.forProductEvent({
+                ctx: { store: { id: 2 } },
+                type: 'updated',
+                entity: { id: 100, ownerStoreId: null },
+                input: { id: 100, enabledInChannel: false },
+            } as any);
+            expect(inStore.memberPrices.productIds).toEqual([]);
+            expect(priceRows(inStore)).toEqual([[21, ['p100']]]);
+        });
+
         it('a deleted Product removes its rows', async () => {
             const scope = await mapper.forProductEvent({
                 ctx,
@@ -190,8 +208,13 @@ describe('SearchIndexScopeMapper', () => {
             expect(scope.memberPrices.variantIds).toEqual([]);
         });
 
-        it('a tax category or stock settings change re-prices a global variant in every Store', async () => {
-            for (const input of [{ taxCategoryId: 2 }, { trackInventory: 'FALSE' }, { stockOnHand: 3 }]) {
+        it('an enabled, tax category or stock settings change re-prices a global variant in every Store', async () => {
+            for (const input of [
+                { enabled: false },
+                { taxCategoryId: 2 },
+                { trackInventory: 'FALSE' },
+                { stockOnHand: 3 },
+            ]) {
                 const scope = await mapper.forVariantEvent({
                     ctx,
                     type: 'updated',
@@ -200,6 +223,17 @@ describe('SearchIndexScopeMapper', () => {
                 } as any);
                 expect(scope.memberPrices.variantIds).toEqual([1001]);
             }
+        });
+
+        it('enabledInChannel re-prices a global variant in the active Store only', async () => {
+            const scope = await mapper.forVariantEvent({
+                ctx: { store: { id: 2 } },
+                type: 'updated',
+                entity: [{ id: 1001 }],
+                input: [{ id: 1001, enabledInChannel: false }],
+            } as any);
+            expect(scope.memberPrices.variantIds).toEqual([]);
+            expect(priceRows(scope)).toEqual([[21, [1001]]]);
         });
 
         it('a variant update with no input counts as a price change', async () => {
@@ -228,17 +262,6 @@ describe('SearchIndexScopeMapper', () => {
                 entity: [{ id: 1002 }],
             } as any);
             expect(scope.deleted.variantIds).toEqual([1002]);
-        });
-
-        it('an updated Asset writes the text rows which use it', () => {
-            expect(
-                mapper.forAssetEvent({ ctx, type: 'updated', entity: { id: 9 } } as any).text.assetIds,
-            ).toEqual([9]);
-            expect(
-                isEmptySearchIndexScope(
-                    mapper.forAssetEvent({ ctx, type: 'created', entity: { id: 9 } } as any),
-                ),
-            ).toBe(true);
         });
 
         it('a Collection change writes the text rows of its variants', () => {

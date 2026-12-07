@@ -1,21 +1,24 @@
 import { OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SearchReindexResponse } from '@vendure/common/lib/generated-types';
-import { ID, Type } from '@vendure/common/lib/shared-types';
-import { buffer, debounceTime, delay, filter, map } from 'rxjs/operators';
-import { Column, In, Index } from 'typeorm';
+import { Type } from '@vendure/common/lib/shared-types';
+import { Observable, Subject } from 'rxjs';
+import { bufferTime, delay, filter } from 'rxjs/operators';
+import { Column, Index } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
-import { Market } from '../../entity/market/market.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
 import { ListingEvent } from '../../event-bus/events/listing-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
+import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
+import { PriceListEvent } from '../../event-bus/events/price-list-event';
+import { PriceListValidityEvent } from '../../event-bus/events/price-list-validity-event';
 import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
@@ -23,8 +26,8 @@ import { StockMovementEvent } from '../../event-bus/events/stock-movement-event'
 import { StoreGlobalCatalogEvent } from '../../event-bus/events/store-global-catalog-event';
 import { StoreStockSettingsEvent } from '../../event-bus/events/store-stock-settings-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
+import { VendureEvent } from '../../event-bus/vendure-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
-import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -36,7 +39,12 @@ import { SearchItem } from './entities/search-item.entity';
 import { SearchPrice } from './entities/search-price.entity';
 import { FulltextSearchService } from './fulltext-search.service';
 import { IndexerController } from './indexer/indexer.controller';
-import { SearchIndexScope, SearchIndexScopeMapper } from './indexer/search-index-scope';
+import {
+    isEmptySearchIndexScope,
+    mergeSearchIndexScopes,
+    SearchIndexScope,
+    SearchIndexScopeMapper,
+} from './indexer/search-index-scope';
 import { DbSearchIndexScopeData } from './indexer/search-index-scope-data';
 import { SearchIndexService } from './indexer/search-index.service';
 import { SearchJobBufferService } from './search-job-buffer/search-job-buffer.service';
@@ -46,6 +54,9 @@ export interface DefaultSearchReindexResponse extends SearchReindexResponse {
     timeTaken: number;
     indexedItemCount: number;
 }
+
+/** How long the changes are collected for one search index job */
+const SCOPE_BUFFER_MS = 50;
 
 /**
  * @description
@@ -112,60 +123,80 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
     static options: DefaultSearchPluginInitOptions = DefaultSearchPlugin.withDefaults({});
     private static indexColumnsAdded = false;
 
-    /**
-     * Reindexes the Stores which the scope touches, in full.
-     */
-    private async reindexStoresIn(ctx: RequestContext, scope: SearchIndexScope, reason: string) {
-        // TODO(v4-channels P7-2): writes only the scope's rows once jobs are keyed by Store and Market.
-        const storeIds = [...scope.stores, ...scope.markets.map(market => market.storeId)];
-        if (storeIds.length === 0) {
-            return;
-        }
-        // TODO(v4-channels P11-2): the Store has the Channel's id while Channel exists.
-        const channels = await this.connection
-            .getRepository(ctx, Channel)
-            .find({ where: { id: In(storeIds) } });
-        for (const channel of channels) {
-            // One Channel which can't be reindexed doesn't stop the others
-            await this.reindexChannel(ctx, channel, reason);
-        }
-    }
-
-    /**
-     * A TaxRate changes the indexed prices of the Markets whose default tax Zone or tax country it
-     * targets, before or after the edit.
-     */
-    private async reindexStoresAffectedBy(event: TaxRateEvent) {
-        const scope = await this.scopeMapper(event.ctx).forTaxRateEvent(event);
-        await this.reindexStoresIn(event.ctx, scope, 'a TaxRate change');
-    }
-
     private scopeMapper(ctx: RequestContext) {
         return new SearchIndexScopeMapper(new DbSearchIndexScopeData(this.connection, ctx));
     }
 
-    /** Reindexes the Channel of the Market's Store. */
-    private async reindexStoreOf(ctx: RequestContext, market: Market, reason: string): Promise<void> {
-        // TODO(v4-channels P11-2): the Store has the Channel's id while Channel exists.
-        const channel = await this.connection
-            .getRepository(ctx, Channel)
-            .findOne({ where: { id: market.storeId } });
-        if (channel) {
-            await this.reindexChannel(ctx, channel, `the Market "${market.code}" had ${reason}`);
-        }
+    /**
+     * The scopes of the changes, which are merged over a short window into one job, so that the
+     * events of one change, such as a variant with its price entries, or a burst of stock
+     * movements, are indexed once. The window is that of the events' arrival, not of their
+     * mapping, which reads the database: events published together stay in one job however long
+     * each takes to map. A scope which could not be mapped is `undefined`.
+     */
+    private readonly scopes$ = new Subject<{
+        ctx: RequestContext;
+        scope: Promise<SearchIndexScope | undefined>;
+    }>();
+
+    /**
+     * Maps each event to the rows of the index it touches, for a job which writes them.
+     * `delayed` lets the transaction which published the event finish before the mapper reads.
+     */
+    private indexScopeOf<E extends { ctx: RequestContext }>(
+        events$: Observable<E>,
+        toScope: (mapper: SearchIndexScopeMapper, event: E) => SearchIndexScope | Promise<SearchIndexScope>,
+        change: string,
+        delayed = false,
+    ) {
+        (delayed ? events$.pipe(delay(1)) : events$).subscribe(event => {
+            const scope = Promise.resolve()
+                .then(() => toScope(this.scopeMapper(event.ctx), event))
+                .catch(e => {
+                    Logger.error(
+                        `Could not update the search index after ${change}: ${e instanceof Error ? e.message : String(e)}`,
+                        'DefaultSearchPlugin',
+                        e instanceof Error ? e.stack : undefined,
+                    );
+                    return undefined;
+                });
+            this.scopes$.next({ ctx: event.ctx, scope });
+        });
     }
 
-    /** Reindexes the Channel in its own Store, Market and SalesChannel, and logs a failure. */
-    private async reindexChannel(ctx: RequestContext, channel: Channel, reason: string): Promise<void> {
-        try {
-            await this.searchIndexService.reindex(await this.requestContextService.forChannel(ctx, channel));
-        } catch (e) {
-            Logger.error(
-                `Could not reindex Channel "${channel.code}" after ${reason}: ${e instanceof Error ? e.message : String(e)}`,
-                'DefaultSearchPlugin',
-                e instanceof Error ? e.stack : undefined,
-            );
-        }
+    /**
+     * Adds one job for the scopes of each window. The worker reads the rows by id, so the job
+     * needs only one of the changes' contexts.
+     */
+    private writeScopes() {
+        this.scopes$
+            .pipe(
+                bufferTime(SCOPE_BUFFER_MS),
+                filter(items => 0 < items.length),
+            )
+            .subscribe(items => {
+                Promise.all(items.map(item => item.scope))
+                    .then(scopes => {
+                        const mapped = items
+                            .map((item, i) => ({ ctx: item.ctx, scope: scopes[i] }))
+                            .filter(
+                                (item): item is { ctx: RequestContext; scope: SearchIndexScope } =>
+                                    item.scope != null && !isEmptySearchIndexScope(item.scope),
+                            );
+                        if (!mapped.length) {
+                            return;
+                        }
+                        const scope = mergeSearchIndexScopes(...mapped.map(item => item.scope));
+                        return this.searchIndexService.updateScope(mapped[0].ctx, scope);
+                    })
+                    .catch(e =>
+                        Logger.error(
+                            `Could not add a search index job: ${e instanceof Error ? e.message : String(e)}`,
+                            'DefaultSearchPlugin',
+                            e instanceof Error ? e.stack : undefined,
+                        ),
+                    );
+            });
     }
 
     /** @internal */
@@ -175,7 +206,6 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
-        private requestContextService: RequestContextService,
     ) {}
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
@@ -192,20 +222,27 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
 
     /** @internal */
     async onApplicationBootstrap() {
-        this.eventBus.ofType(ProductEvent).subscribe(event => {
-            if (event.type === 'deleted') {
-                return this.searchIndexService.deleteProduct(event.ctx, event.entity);
-            } else {
-                return this.searchIndexService.updateProduct(event.ctx, event.entity);
-            }
-        });
-        this.eventBus.ofType(ProductVariantEvent).subscribe(event => {
-            if (event.type === 'deleted') {
-                return this.searchIndexService.deleteVariant(event.ctx, event.entity);
-            } else {
-                return this.searchIndexService.updateVariants(event.ctx, event.entity);
-            }
-        });
+        this.writeScopes();
+        const on = <E extends VendureEvent & { ctx: RequestContext }>(
+            type: Type<E>,
+            toScope: (
+                mapper: SearchIndexScopeMapper,
+                event: E,
+            ) => SearchIndexScope | Promise<SearchIndexScope>,
+            change: string,
+            delayed = false,
+        ) => this.indexScopeOf(this.eventBus.ofType(type), toScope, change, delayed);
+
+        on(ProductEvent, (m, e) => m.forProductEvent(e), 'a Product change');
+        on(ProductVariantEvent, (m, e) => m.forVariantEvent(e), 'a ProductVariant change');
+        on(ProductStoreEvent, (m, e) => m.forProductStoreEvent(e), 'a Product listing change');
+        // A PAUSED variant stays in the index of the Store, as a disabled item
+        on(ListingEvent, (m, e) => m.forListingEvent(e), 'a Listing change');
+        on(StockMovementEvent, (m, e) => m.forStockMovementEvent(e), 'a stock movement');
+        on(PriceListEvent, (m, e) => m.forPriceListEvent(e), 'a PriceList change');
+        on(PriceListEntryEvent, (m, e) => m.forPriceListEntryEvent(e), 'a PriceList entry change');
+        on(PriceListValidityEvent, (m, e) => m.forPriceListValidityEvent(e), 'a PriceList validity change');
+        on(MarketEvent, (m, e) => m.forMarketEvent(e), 'a Market change');
         this.eventBus.ofType(AssetEvent).subscribe(event => {
             if (event.type === 'updated') {
                 return this.searchIndexService.updateAsset(event.ctx, event.entity);
@@ -214,134 +251,45 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 return this.searchIndexService.deleteAsset(event.ctx, event.entity);
             }
         });
-        this.eventBus.ofType(ProductStoreEvent).subscribe(event => {
-            // TODO(v4-channels P11-2): the search index is keyed by Channel, and a Store has the id of its Channel while Channel exists.
-            if (event.listed.after) {
-                return this.searchIndexService.assignProductToChannel(
-                    event.ctx,
-                    event.product.id,
-                    event.store.id,
-                );
-            } else {
-                return this.searchIndexService.removeProductFromChannel(
-                    event.ctx,
-                    event.product.id,
-                    event.store.id,
-                );
-            }
-        });
-        this.eventBus.ofType(ListingEvent).subscribe(event => {
-            if (event.variantCreated) {
-                // The ProductVariantEvent of type 'created' indexes the new variant in all its Stores
-                return;
-            }
-            // A PAUSED variant stays in the index of the Store, as a disabled item
-            // TODO(v4-channels P11-2): the search index is keyed by Channel, and a Store has the id of its Channel while Channel exists.
-            if (event.status.after != null) {
-                return this.searchIndexService.assignVariantToChannel(
-                    event.ctx,
-                    event.productVariant.id,
-                    event.store.id,
-                );
-            } else {
-                return this.searchIndexService.removeVariantFromChannel(
-                    event.ctx,
-                    event.productVariant.id,
-                    event.store.id,
-                );
-            }
-        });
 
-        this.eventBus.ofType(StockMovementEvent).subscribe(event => {
-            return this.searchIndexService.updateVariants(
-                event.ctx,
-                event.stockMovements.map(m => m.productVariant),
-            );
-        });
+        on(CollectionModificationEvent, (m, e) => m.forCollectionModificationEvent(e), 'a Collection change');
 
-        // TODO: Remove this buffering logic because because we have dedicated buffering based on #1137
-        const collectionModification$ = this.eventBus.ofType(CollectionModificationEvent);
-        const closingNotifier$ = collectionModification$.pipe(debounceTime(50));
-        collectionModification$
-            .pipe(
-                buffer(closingNotifier$),
-                filter(events => 0 < events.length),
-                map(events => ({
-                    ctx: events[0].ctx,
-                    ids: events.reduce((ids, e) => [...ids, ...e.productVariantIds], [] as ID[]),
-                })),
-                filter(e => 0 < e.ids.length),
-            )
-            .subscribe(events => {
-                return this.searchIndexService.updateVariantsById(events.ctx, events.ids);
-            });
-
-        this.eventBus
-            .ofType(TaxRateEvent)
-            // The delay prevents a "TransactionNotStartedError" (in SQLite/sqljs) by allowing any existing
-            // transactions to complete before a new job is added to the queue (assuming the SQL-based
-            // JobQueueStrategy).
-            // TODO: should be able to remove owing to f0fd6625
-            .pipe(delay(1))
-            .subscribe(event =>
-                this.reindexStoresAffectedBy(event).catch(e =>
-                    Logger.error(
-                        `Could not reindex the Stores affected by a TaxRate change: ${e instanceof Error ? e.message : String(e)}`,
-                        'DefaultSearchPlugin',
-                        e instanceof Error ? e.stack : undefined,
-                    ),
-                ),
-            );
-
+        // The delay prevents a "TransactionNotStartedError" (in SQLite/sqljs) by allowing any existing
+        // transactions to complete before a new job is added to the queue (assuming the SQL-based
+        // JobQueueStrategy).
+        // TODO: should be able to remove owing to f0fd6625
+        on(TaxRateEvent, (m, e) => m.forTaxRateEvent(e), 'a TaxRate change', true);
         // A Store's globalCatalog decides which global Products it lists without a row
-        this.eventBus
-            .ofType(StoreGlobalCatalogEvent)
-            // See the TaxRateEvent subscription above.
-            .pipe(delay(1))
-            .subscribe(event =>
-                this.reindexStoresIn(
-                    event.ctx,
-                    this.scopeMapper(event.ctx).forStoreGlobalCatalogEvent(event),
-                    'a change of its global catalog',
-                ).catch(e =>
-                    Logger.error(
-                        `Could not reindex a Store after a change of its global catalog: ${e instanceof Error ? e.message : String(e)}`,
-                        'DefaultSearchPlugin',
-                        e instanceof Error ? e.stack : undefined,
-                    ),
-                ),
-            );
-
+        on(
+            StoreGlobalCatalogEvent,
+            (m, e) => m.forStoreGlobalCatalogEvent(e),
+            'a global catalog change',
+            true,
+        );
         // A Store's trackInventory and outOfStockThreshold decide whether the variants which
         // inherit them are in stock.
-        this.eventBus
-            .ofType(StoreStockSettingsEvent)
-            // See the TaxRateEvent subscription above.
-            .pipe(delay(1))
-            .subscribe(async event => {
-                // TODO(v4-channels P7-2): the reindex job runs in the context of the Store's Channel, which has the Store's id; it will take the Store.
-                const channel = await this.connection.getRepository(event.ctx, Channel).findOne({
-                    where: { id: event.store.id },
-                    relations: { defaultTaxZone: true, defaultShippingZone: true, seller: true },
-                });
-                if (channel) {
-                    await this.reindexChannel(event.ctx, channel, 'a stock settings change');
-                }
-            });
-
+        on(
+            StoreStockSettingsEvent,
+            (m, e) => m.forStoreStockSettingsEvent(e),
+            'a stock settings change',
+            true,
+        );
         // A Market's tax settings choose the rate of prices with no shipping address, and the rate
         // that tax-inclusive prices include.
-        this.eventBus
-            .ofType(MarketTaxSettingsEvent)
-            // See the TaxRateEvent subscription above.
-            .pipe(delay(1))
-            .subscribe(event => this.reindexStoreOf(event.ctx, event.market, 'a change of its tax settings'));
+        on(
+            MarketTaxSettingsEvent,
+            (m, e) => m.forMarketTaxSettingsEvent(e),
+            'a Market tax settings change',
+            true,
+        );
 
         await this.initSearchStrategy();
     }
 
     /** @internal */
     async onApplicationShutdown(signal?: string) {
+        // Adds the job of the last window, and stops the window's timer
+        this.scopes$.complete();
         await this.destroySearchStrategy();
     }
 
