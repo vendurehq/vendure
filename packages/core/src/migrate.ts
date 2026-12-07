@@ -26,6 +26,10 @@ import {
     isV3ChannelSchema,
     previewChannelsMigration,
 } from './migration-utils/v4_0_channels';
+import {
+    buildChannelsMigrationReport,
+    ChannelsMigrationReport,
+} from './migration-utils/v4_0_channels_report';
 import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
@@ -343,8 +347,9 @@ export async function generateMigration(
 /**
  * @description
  * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
- * v4.0 data migration of Channels will write, predicted from the v3 tables. It only reads, so it
- * is safe to run against production. `vendure migrate channels` calls it.
+ * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
+ * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
+ * to run against production. `vendure migrate channels` calls it.
  *
  * @docsCategory migration
  * @docsPage previewChannelsMigration
@@ -352,14 +357,18 @@ export async function generateMigration(
  */
 export async function previewChannelsMigrationOfDatabase(
     userConfig: Partial<VendureConfig>,
-    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels'> = {},
-): Promise<ChannelsMigrationPreview> {
+    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels' | 'entities'> = {},
+): Promise<ChannelsMigrationPreview & { report: ChannelsMigrationReport }> {
     const config = await preBootstrapConfig(userConfig);
     try {
         const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
         const queryRunner = connection.createQueryRunner();
         try {
-            return await previewChannelsMigration(queryRunner, options);
+            const preview = await previewChannelsMigration(queryRunner, options);
+            const report = await buildChannelsMigrationReport(queryRunner, options, {
+                sellerChannels: preview.sellerChannels,
+            });
+            return { ...preview, report };
         } finally {
             await queryRunner.release();
             await connection.destroy();
