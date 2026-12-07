@@ -42,6 +42,5 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P7-3:** search filters by the SalesChannel assortment and `purchasable`, and prices by the buy box, with price filters, stats and offer ranges.
 - **P7-7:** the store check checks the search index per Market, and reports a stale index.
 - **P8-1:** buyer visibility applies to every Shop API read of products and variants.
-- **P10-5:** the Dashboard's role assignment pickers list Stores through the Store Admin API and use the active Store or Seller.
 - **P10-6:** the Dashboard shows seller orders by Seller and the Listings of a Seller.
 - **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.

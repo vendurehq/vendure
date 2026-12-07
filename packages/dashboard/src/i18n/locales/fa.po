@@ -122,7 +122,7 @@ msgstr "استفاده از استراتژی احراز هویت خارجی: {st
 msgid "Select a reason..."
 msgstr "یک دلیل انتخاب کنید..."
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
 
@@ -249,6 +249,7 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, one {حذف {1} مکان موجودی ناموفق بود: {messages}} other {حذف {2} مکان موجودی ناموفق بود: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
@@ -365,8 +366,7 @@ msgstr "این روش ارسال را با شبیه‌سازی یک سفارش �
 msgid "Stock Locations"
 msgstr "محل‌های انبار"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
 msgstr ""
 
@@ -1320,6 +1320,10 @@ msgstr "به‌روزرسانی منطقه ناموفق بود"
 msgid "Password"
 msgstr "رمز عبور"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Failed to delete"
@@ -1420,6 +1424,10 @@ msgstr "تنظیمات جدول"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "هر ۵ ثانیه"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully created collection"
@@ -1863,8 +1871,8 @@ msgid "Tax country"
 msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role. It can be assigned on every channel."
+#~ msgstr ""
 
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -2425,8 +2433,8 @@ msgid "Failed to update tax category"
 msgstr "به‌روزرسانی دسته‌بندی مالیاتی ناموفق بود"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role is owned by the channel <0/> and can only be assigned there."
-msgstr ""
+#~ msgid "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
@@ -2537,7 +2545,7 @@ msgstr "شروع در"
 msgid "Duplicate"
 msgstr "تکثیر"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -3366,7 +3374,7 @@ msgstr "اینها مشتریان در گروه مشتری <0>{customerGroupName
 msgid "Manage global views"
 msgstr "مدیریت نماهای عمومی"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
@@ -4117,8 +4125,8 @@ msgid "Failed to upload image"
 msgstr "بارگذاری تصویر ناموفق بود"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
-msgstr ""
+#~ msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -4359,6 +4367,10 @@ msgstr "روش ارسال با موفقیت به‌روزرسانی شد"
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "به‌روزرسانی نوع محصول ناموفق بود"
@@ -4413,7 +4425,7 @@ msgstr ""
 msgid "{saleable} in stock"
 msgstr "{saleable} در انبار"
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Seller {id}"
 msgstr ""
 
@@ -4647,7 +4659,7 @@ msgstr "انتخاب مورد"
 msgid "New product"
 msgstr "محصول جدید"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "The list could not be loaded"
 msgstr ""
 
@@ -4713,6 +4725,7 @@ msgstr ""
 msgid "This field is invalid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Owner"
 msgstr ""
@@ -5515,6 +5528,10 @@ msgstr "پرداخت تسویه شده"
 msgid "orderState.Shipped"
 msgstr "ارسال شده"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be owned by <0/> and can only be assigned there."
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
@@ -6114,8 +6131,7 @@ msgstr "جابجایی"
 msgid "Edit or delete existing tags"
 msgstr "ویرایش یا حذف برچسب‌های موجود"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
 msgstr ""
 
@@ -6926,6 +6942,10 @@ msgstr "برای آزمایش این روش ارسال روی \"اجرای آز�
 msgid "Gross price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "None picked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
 msgstr "مدیر با موفقیت به‌روزرسانی شد"
@@ -7449,7 +7469,7 @@ msgstr "منطقه با موفقیت ایجاد شد"
 msgid "{totalCount} scopes"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 msgid "Store {id}"
 msgstr ""
 
@@ -7476,6 +7496,10 @@ msgstr "ویژگی جدید"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
+msgstr ""
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role is owned by <0/> and can only be assigned there."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7751,8 +7775,8 @@ msgid "There was a problem loading your latest orders."
 msgstr "در بارگذاری آخرین سفارش‌های شما مشکلی پیش آمد."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
-msgstr ""
+#~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgstr ""
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
@@ -7908,6 +7932,10 @@ msgstr "جستجو..."
 msgid "Language: {0}"
 msgstr "زبان: {0}"
 
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Seller"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
 msgstr "شما مجوز مشاهده تنظیمات زبان عمومی را ندارید"
@@ -7941,7 +7969,7 @@ msgstr "فعال"
 msgid "Tax base"
 msgstr "پایه مالیاتی"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -7989,7 +8017,7 @@ msgstr "پرداخت تسویه شد"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr ""
 
@@ -8033,7 +8061,7 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "افزودن پرداخت به سفارش"
 
-#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Loading..."
 msgstr "در حال بارگذاری..."
 
