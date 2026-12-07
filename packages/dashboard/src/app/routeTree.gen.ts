@@ -28,6 +28,7 @@ import { Route as AuthenticatedPromotionsPromotionsRouteImport } from './routes/
 import { Route as AuthenticatedProfileProfileRouteImport } from './routes/_authenticated/_profile/profile'
 import { Route as AuthenticatedProductsProductsRouteImport } from './routes/_authenticated/_products/products'
 import { Route as AuthenticatedProductVariantsProductVariantsRouteImport } from './routes/_authenticated/_product-variants/product-variants'
+import { Route as AuthenticatedPriceListsPriceListsRouteImport } from './routes/_authenticated/_price-lists/price-lists'
 import { Route as AuthenticatedPaymentMethodsPaymentMethodsRouteImport } from './routes/_authenticated/_payment-methods/payment-methods'
 import { Route as AuthenticatedOrdersOrdersRouteImport } from './routes/_authenticated/_orders/orders'
 import { Route as AuthenticatedOptionGroupsOptionGroupsRouteImport } from './routes/_authenticated/_option-groups/option-groups'
@@ -52,6 +53,7 @@ import { Route as AuthenticatedRolesRolesIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedPromotionsPromotionsIdRouteImport } from './routes/_authenticated/_promotions/promotions_.$id'
 import { Route as AuthenticatedProductsProductsIdRouteImport } from './routes/_authenticated/_products/products_.$id'
 import { Route as AuthenticatedProductVariantsProductVariantsIdRouteImport } from './routes/_authenticated/_product-variants/product-variants_.$id'
+import { Route as AuthenticatedPriceListsPriceListsIdRouteImport } from './routes/_authenticated/_price-lists/price-lists_.$id'
 import { Route as AuthenticatedPaymentMethodsPaymentMethodsIdRouteImport } from './routes/_authenticated/_payment-methods/payment-methods_.$id'
 import { Route as AuthenticatedOrdersOrdersIdRouteImport } from './routes/_authenticated/_orders/orders_.$id'
 import { Route as AuthenticatedOptionGroupsOptionGroupsIdRouteImport } from './routes/_authenticated/_option-groups/option-groups_.$id'
@@ -175,6 +177,12 @@ const AuthenticatedProductVariantsProductVariantsRoute =
   AuthenticatedProductVariantsProductVariantsRouteImport.update({
     id: '/_product-variants/product-variants',
     path: '/product-variants',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedPriceListsPriceListsRoute =
+  AuthenticatedPriceListsPriceListsRouteImport.update({
+    id: '/_price-lists/price-lists',
+    path: '/price-lists',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedPaymentMethodsPaymentMethodsRoute =
@@ -321,6 +329,12 @@ const AuthenticatedProductVariantsProductVariantsIdRoute =
     path: '/product-variants/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedPriceListsPriceListsIdRoute =
+  AuthenticatedPriceListsPriceListsIdRouteImport.update({
+    id: '/_price-lists/price-lists_/$id',
+    path: '/price-lists/$id',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPaymentMethodsPaymentMethodsIdRoute =
   AuthenticatedPaymentMethodsPaymentMethodsIdRouteImport.update({
     id: '/_payment-methods/payment-methods_/$id',
@@ -451,6 +465,7 @@ export interface FileRoutesByFullPath {
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/products': typeof AuthenticatedProductsProductsRoute
   '/profile': typeof AuthenticatedProfileProfileRoute
@@ -477,6 +492,7 @@ export interface FileRoutesByFullPath {
   '/option-groups/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -513,6 +529,7 @@ export interface FileRoutesByTo {
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
   '/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/products': typeof AuthenticatedProductsProductsRoute
   '/profile': typeof AuthenticatedProfileProfileRoute
@@ -539,6 +556,7 @@ export interface FileRoutesByTo {
   '/option-groups/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/orders/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/payment-methods/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/price-lists/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
   '/product-variants/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/products/$id': typeof AuthenticatedProductsProductsIdRoute
   '/promotions/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -577,6 +595,7 @@ export interface FileRoutesById {
   '/_authenticated/_option-groups/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/_authenticated/_orders/orders': typeof AuthenticatedOrdersOrdersRoute
   '/_authenticated/_payment-methods/payment-methods': typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  '/_authenticated/_price-lists/price-lists': typeof AuthenticatedPriceListsPriceListsRoute
   '/_authenticated/_product-variants/product-variants': typeof AuthenticatedProductVariantsProductVariantsRoute
   '/_authenticated/_products/products': typeof AuthenticatedProductsProductsRoute
   '/_authenticated/_profile/profile': typeof AuthenticatedProfileProfileRoute
@@ -603,6 +622,7 @@ export interface FileRoutesById {
   '/_authenticated/_option-groups/option-groups_/$id': typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   '/_authenticated/_orders/orders_/$id': typeof AuthenticatedOrdersOrdersIdRoute
   '/_authenticated/_payment-methods/payment-methods_/$id': typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  '/_authenticated/_price-lists/price-lists_/$id': typeof AuthenticatedPriceListsPriceListsIdRoute
   '/_authenticated/_product-variants/product-variants_/$id': typeof AuthenticatedProductVariantsProductVariantsIdRoute
   '/_authenticated/_products/products_/$id': typeof AuthenticatedProductsProductsIdRoute
   '/_authenticated/_promotions/promotions_/$id': typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -641,6 +661,7 @@ export interface FileRouteTypes {
     | '/option-groups'
     | '/orders'
     | '/payment-methods'
+    | '/price-lists'
     | '/product-variants'
     | '/products'
     | '/profile'
@@ -667,6 +688,7 @@ export interface FileRouteTypes {
     | '/option-groups/$id'
     | '/orders/$id'
     | '/payment-methods/$id'
+    | '/price-lists/$id'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
@@ -703,6 +725,7 @@ export interface FileRouteTypes {
     | '/option-groups'
     | '/orders'
     | '/payment-methods'
+    | '/price-lists'
     | '/product-variants'
     | '/products'
     | '/profile'
@@ -729,6 +752,7 @@ export interface FileRouteTypes {
     | '/option-groups/$id'
     | '/orders/$id'
     | '/payment-methods/$id'
+    | '/price-lists/$id'
     | '/product-variants/$id'
     | '/products/$id'
     | '/promotions/$id'
@@ -766,6 +790,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_option-groups/option-groups'
     | '/_authenticated/_orders/orders'
     | '/_authenticated/_payment-methods/payment-methods'
+    | '/_authenticated/_price-lists/price-lists'
     | '/_authenticated/_product-variants/product-variants'
     | '/_authenticated/_products/products'
     | '/_authenticated/_profile/profile'
@@ -792,6 +817,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_option-groups/option-groups_/$id'
     | '/_authenticated/_orders/orders_/$id'
     | '/_authenticated/_payment-methods/payment-methods_/$id'
+    | '/_authenticated/_price-lists/price-lists_/$id'
     | '/_authenticated/_product-variants/product-variants_/$id'
     | '/_authenticated/_products/products_/$id'
     | '/_authenticated/_promotions/promotions_/$id'
@@ -950,6 +976,13 @@ declare module '@tanstack/react-router' {
       path: '/product-variants'
       fullPath: '/product-variants'
       preLoaderRoute: typeof AuthenticatedProductVariantsProductVariantsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_price-lists/price-lists': {
+      id: '/_authenticated/_price-lists/price-lists'
+      path: '/price-lists'
+      fullPath: '/price-lists'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_payment-methods/payment-methods': {
@@ -1120,6 +1153,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProductVariantsProductVariantsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/_price-lists/price-lists_/$id': {
+      id: '/_authenticated/_price-lists/price-lists_/$id'
+      path: '/price-lists/$id'
+      fullPath: '/price-lists/$id'
+      preLoaderRoute: typeof AuthenticatedPriceListsPriceListsIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/_payment-methods/payment-methods_/$id': {
       id: '/_authenticated/_payment-methods/payment-methods_/$id'
       path: '/payment-methods/$id'
@@ -1265,6 +1305,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOptionGroupsOptionGroupsRoute: typeof AuthenticatedOptionGroupsOptionGroupsRoute
   AuthenticatedOrdersOrdersRoute: typeof AuthenticatedOrdersOrdersRoute
   AuthenticatedPaymentMethodsPaymentMethodsRoute: typeof AuthenticatedPaymentMethodsPaymentMethodsRoute
+  AuthenticatedPriceListsPriceListsRoute: typeof AuthenticatedPriceListsPriceListsRoute
   AuthenticatedProductVariantsProductVariantsRoute: typeof AuthenticatedProductVariantsProductVariantsRoute
   AuthenticatedProductsProductsRoute: typeof AuthenticatedProductsProductsRoute
   AuthenticatedProfileProfileRoute: typeof AuthenticatedProfileProfileRoute
@@ -1291,6 +1332,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOptionGroupsOptionGroupsIdRoute: typeof AuthenticatedOptionGroupsOptionGroupsIdRoute
   AuthenticatedOrdersOrdersIdRoute: typeof AuthenticatedOrdersOrdersIdRoute
   AuthenticatedPaymentMethodsPaymentMethodsIdRoute: typeof AuthenticatedPaymentMethodsPaymentMethodsIdRoute
+  AuthenticatedPriceListsPriceListsIdRoute: typeof AuthenticatedPriceListsPriceListsIdRoute
   AuthenticatedProductVariantsProductVariantsIdRoute: typeof AuthenticatedProductVariantsProductVariantsIdRoute
   AuthenticatedProductsProductsIdRoute: typeof AuthenticatedProductsProductsIdRoute
   AuthenticatedPromotionsPromotionsIdRoute: typeof AuthenticatedPromotionsPromotionsIdRoute
@@ -1332,6 +1374,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOrdersOrdersRoute: AuthenticatedOrdersOrdersRoute,
   AuthenticatedPaymentMethodsPaymentMethodsRoute:
     AuthenticatedPaymentMethodsPaymentMethodsRoute,
+  AuthenticatedPriceListsPriceListsRoute:
+    AuthenticatedPriceListsPriceListsRoute,
   AuthenticatedProductVariantsProductVariantsRoute:
     AuthenticatedProductVariantsProductVariantsRoute,
   AuthenticatedProductsProductsRoute: AuthenticatedProductsProductsRoute,
@@ -1371,6 +1415,8 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOrdersOrdersIdRoute: AuthenticatedOrdersOrdersIdRoute,
   AuthenticatedPaymentMethodsPaymentMethodsIdRoute:
     AuthenticatedPaymentMethodsPaymentMethodsIdRoute,
+  AuthenticatedPriceListsPriceListsIdRoute:
+    AuthenticatedPriceListsPriceListsIdRoute,
   AuthenticatedProductVariantsProductVariantsIdRoute:
     AuthenticatedProductVariantsProductVariantsIdRoute,
   AuthenticatedProductsProductsIdRoute: AuthenticatedProductsProductsIdRoute,

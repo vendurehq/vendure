@@ -52,4 +52,9 @@ export class PriceListEntryAdminEntityResolver {
     ): Promise<ProductVariant | undefined> {
         return this.priceListService.getEntryVariant(ctx, entry);
     }
+
+    @ResolveField()
+    priceList(@Ctx() ctx: RequestContext, @Parent() entry: PriceListEntry): Promise<PriceList | undefined> {
+        return this.priceListService.getEntryPriceList(ctx, entry);
+    }
 }

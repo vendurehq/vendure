@@ -32,8 +32,9 @@ import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { VariablesOf } from 'gql.tada';
 import { Settings2, Trash } from 'lucide-react';
@@ -41,10 +42,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { variantPriceListEntriesQueryKey } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
+import { VariantPriceLists } from './components/variant-price-lists.js';
 import {
     createProductOptionDocument,
     createProductVariantDocument,
@@ -93,9 +96,11 @@ type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['
 function ProductVariantDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const { activeChannel, channels } = useChannel();
+    const { isGlobal } = useScope();
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
@@ -183,6 +188,7 @@ function ProductVariantDetailPage() {
                     : t`Successfully updated product variant`,
             );
             resetForm();
+            void queryClient.invalidateQueries({ queryKey: variantPriceListEntriesQueryKey(params.id) });
             if (creatingNewEntity) {
                 navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
             }
@@ -641,9 +647,12 @@ function ProductVariantDetailPage() {
                         const currencyCodeLabel = (
                             <div className="uppercase text-muted-foreground">{price.currencyCode}</div>
                         );
+                        // The variant's prices are the base prices of the scope, one per currency: the
+                        // Store's base lists in a Store scope, the global default lists in a global one
                         const priceLabel = (
                             <div className="flex gap-1 items-center justify-between">
-                                <Trans>Price</Trans> {activePrices.length > 1 ? currencyCodeLabel : null}
+                                {isGlobal ? <Trans>Default price</Trans> : <Trans>Base price</Trans>}{' '}
+                                {currencyCodeLabel}
                             </div>
                         );
                         return (
@@ -695,7 +704,21 @@ function ProductVariantDetailPage() {
                             unusedCurrencies={unusedCurrencies}
                         />
                     ) : null}
+                    {entity && (
+                        <p className="text-sm text-muted-foreground mt-4">
+                            <a href="#variant-price-lists" className="underline">
+                                <Trans>Prices in other price lists</Trans>
+                            </a>
+                        </p>
+                    )}
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-price-lists" title={<Trans>Price lists</Trans>}>
+                        <div id="variant-price-lists">
+                            <VariantPriceLists productVariantId={entity.id} />
+                        </div>
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="stock" title={<Trans>Stock</Trans>}>
                     <DetailFormGrid>
                         <FormFieldWrapper
