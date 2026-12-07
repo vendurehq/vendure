@@ -9,7 +9,8 @@ What must hold:
    empty.
 3. Every job that was successfully stored in a buffer reaches the job queue at least once through some later
    flush, either itself or inside the result of reduce. This holds even if the job was stored while another
-   process was partway through flushing the same buffer.
+   process was partway through flushing the same buffer. The one exception is a job already removed from Redis
+   by a flush that is then cut short as described in 17.
 4. When two or more processes flush the same buffer at the same time, each buffered job's work is added to the
    job queue at most once across all of them.
 5. If reduce throws, every job collected in that buffer is added to the job queue unchanged, exactly once.
@@ -41,7 +42,8 @@ What we assume:
 16. Every process registers the same set of buffers with the same ids, and their collect and reduce steps
     behave the same way in each process.
 17. A process can crash, or a Redis command can fail on a dropped or reconnecting connection, between any two
-    awaited steps of a flush.
+    awaited steps of a flush. Jobs which that flush has removed from Redis but not yet added to the job queue
+    can be lost, and the rules above do not cover them.
 18. The core job buffer service always passes an explicit, non-empty list of buffer ids when it asks for a
     flush or for buffer sizes.
 19. After a flush returns jobs, the core job buffer service is the only thing responsible for adding them to

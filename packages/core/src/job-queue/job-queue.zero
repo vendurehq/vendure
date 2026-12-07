@@ -4,7 +4,7 @@ What must hold:
 
 1. A job that fails while it still has retries left is RETRYING and not settled, and runs again after the
    backoff for that attempt. It runs at most retries + 1 times in total and settles as FAILED only after its
-   last attempt fails.
+   last attempt fails. A run cut short by a forced shutdown does not count as one of these attempts.
 2. A job cancelled while running stays CANCELLED and settled, whatever its processing function later returns
    or throws, and is never retried after the cancel.
 

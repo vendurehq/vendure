@@ -30,39 +30,58 @@ describe('RedisJobBufferStorageStrategy flush', () => {
         await redis.quit();
     });
 
+    function createStrategy(connection: Redis) {
+        const options: BullMQPluginOptions = { connection, workerOptions: { prefix: PREFIX } };
+        const strategy = new RedisJobBufferStorageStrategy();
+        strategy.init({
+            get: (token: unknown) => (token === BULLMQ_PLUGIN_OPTIONS ? options : undefined),
+        } as unknown as Injector);
+        return strategy;
+    }
+
+    function createJob(n: number) {
+        return new Job({ queueName: 'buffer-test', data: { n } });
+    }
+
     it('keeps a job added while the buffer is being flushed', async () => {
         const supplied = new Redis({ host: redisHost, port: redisPort, maxRetriesPerRequest: null });
         try {
-            const options: BullMQPluginOptions = { connection: supplied, workerOptions: { prefix: PREFIX } };
-            const strategy = new RedisJobBufferStorageStrategy();
-            strategy.init({
-                get: (token: unknown) => (token === BULLMQ_PLUGIN_OPTIONS ? options : undefined),
-            } as unknown as Injector);
+            const strategy = createStrategy(supplied);
+            const otherStrategy = createStrategy(redis);
             const bufferId = 'flush-race';
-            await strategy.add(bufferId, new Job({ queueName: 'buffer-test', data: { n: 1 } }));
-            await strategy.add(bufferId, new Job({ queueName: 'buffer-test', data: { n: 2 } }));
-            const lateJob = new Job({ queueName: 'buffer-test', data: { n: 3 } });
+            await strategy.add(bufferId, createJob(1));
+            await strategy.add(bufferId, createJob(2));
 
-            // Another caller adds a job right after the buffer has been read
-            let lateJobAdded = false;
-            const lrange = supplied.lrange.bind(supplied);
-            vi.spyOn(supplied, 'lrange').mockImplementation((async (key: string, start: number, stop: number) => {
-                const items = await lrange(key, start, stop);
-                await strategy.add(bufferId, lateJob);
-                lateJobAdded = true;
-                return items;
+            // Another client adds a job after each command of the flush has run,
+            // before the flush sees the reply to that command
+            const added = [1, 2];
+            const sendCommand = supplied.sendCommand.bind(supplied);
+            const spy = vi.spyOn(supplied, 'sendCommand').mockImplementation((async (command: any) => {
+                const reply = await sendCommand(command);
+                const n = added.length + 1;
+                added.push(n);
+                await otherStrategy.add(bufferId, createJob(n));
+                return reply;
             }) as any);
 
             const first = await strategy.flush([bufferId]);
-            if (!lateJobAdded) {
-                await strategy.add(bufferId, lateJob);
-            }
+            spy.mockRestore();
+            expect(added.length).toBeGreaterThan(2);
             const second = await strategy.flush([bufferId]);
 
             const flushed = [...first[bufferId], ...second[bufferId]].map(job => job.data.n).sort();
-            expect(flushed).toEqual([1, 2, 3]);
+            expect(flushed).toEqual(added);
         } finally {
             supplied.disconnect();
         }
+    });
+
+    it('does not delete the buffer if it cannot be read', async () => {
+        const bufferId = 'unreadable';
+        const key = `${PREFIX}:vendure-job-buffer:${bufferId}`;
+        await redis.set(key, 'not a list');
+
+        await expect(createStrategy(redis).flush([bufferId])).rejects.toThrow('WRONGTYPE');
+        expect(await redis.get(key)).toBe('not a list');
     });
 });
