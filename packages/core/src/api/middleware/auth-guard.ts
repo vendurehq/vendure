@@ -288,8 +288,17 @@ export class AuthGuard implements CanActivate {
 
         const ctx = await this.requestContextService.fromRequest(req, info);
 
-        const apiKey = await this.apiKeyService.findOneByLookupId(ctx, parseResult.lookupId, ['user']);
+        const apiKey = await this.apiKeyService.findOneByLookupId(ctx, parseResult.lookupId, [
+            'user',
+            'owner',
+        ]);
         if (!apiKey) {
+            return;
+        }
+        // Checked on every request, before the cached session below is read. Disabling a User does
+        // not revoke the keys it owns, and their sessions stay in place, so that the keys work again
+        // once the User is enabled.
+        if (!apiKey.user.enabled || !apiKey.owner.enabled) {
             return;
         }
 

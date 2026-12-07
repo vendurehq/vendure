@@ -83,7 +83,8 @@ export class AuthService {
 
     /**
      * @description
-     * Creates a new {@link AuthenticatedSession} for the given User.
+     * Creates a new {@link AuthenticatedSession} for the given User. A disabled User gets an
+     * `InvalidCredentialsError` and no session.
      *
      * The `apiType` argument is passed through to `SessionService.createNewAuthenticatedSession()`,
      * whose docs describe when to pass it.
@@ -93,7 +94,20 @@ export class AuthService {
         user: User,
         authenticationStrategyName: string,
         apiType?: ApiType,
-    ): Promise<AuthenticatedSession | NotVerifiedError> {
+    ): Promise<AuthenticatedSession | InvalidCredentialsError | NotVerifiedError> {
+        if (user.enabled == null) {
+            // As for the auth methods below: a User passed in without the column must not skip the check
+            const stored = await this.connection
+                .getRepository(ctx, User)
+                .findOne({ where: { id: user.id }, select: { id: true, enabled: true } });
+            user.enabled = stored?.enabled ?? false;
+        }
+        // A disabled User gets the same result as a wrong password rather than an ErrorResult of its
+        // own, so that a correct guess of a disabled account's password cannot be told apart from a
+        // wrong one. See OSS-1878
+        if (!user.enabled) {
+            return new InvalidCredentialsError({ authenticationError: '' });
+        }
         if (!user.authenticationMethods) {
             // The verification backstop below depends on the auth methods being loaded. If a caller
             // (e.g. a plugin) passes a User without them, load them here rather than let the security
