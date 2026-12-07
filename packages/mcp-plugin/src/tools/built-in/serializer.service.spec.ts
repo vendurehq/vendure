@@ -1,5 +1,11 @@
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
-import { InsufficientStockError, Order } from '@vendure/core';
+import {
+    InsufficientStockError,
+    Order,
+    OrderLineGroup,
+    RequestContext,
+    TransactionalConnection,
+} from '@vendure/core';
 import { describe, expect, it } from 'vitest';
 
 import { McpToolSerializerService } from './serializer.service';
@@ -47,8 +53,16 @@ const shippingDefinitions: Record<string, unknown[]> = {
     ],
 };
 
+/** A connection which returns the given kits (OrderLineGroups) */
+function kitConnection(groups: Array<Partial<OrderLineGroup>>): TransactionalConnection {
+    return {
+        getRepository: () => ({ find: () => Promise.resolve(groups) }),
+    } as unknown as TransactionalConnection;
+}
+
 describe('McpToolSerializerService', () => {
-    const service = new McpToolSerializerService(configWithPrecision(2), noSecretArgs);
+    const service = new McpToolSerializerService(configWithPrecision(2), noSecretArgs, kitConnection([]));
+    const ctx = RequestContext.empty();
 
     it('serializes a variant with the same fields the old function returned', () => {
         expect(
@@ -116,12 +130,12 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it('returns null for a missing variant or order', () => {
+    it('returns null for a missing variant or order', async () => {
         expect(service.variant(null)).toBeNull();
-        expect(service.order(undefined)).toBeNull();
+        expect(await service.order(ctx, undefined)).toBeNull();
     });
 
-    it('passes a Vendure error result straight through instead of serializing it', () => {
+    it('passes a Vendure error result straight through instead of serializing it', async () => {
         const errorResult = {
             __typename: 'OrderLimitError',
             errorCode: 'ORDER_LIMIT_ERROR',
@@ -129,7 +143,7 @@ describe('McpToolSerializerService', () => {
         };
         // Returned bare, not wrapped: the registry recognises a Vendure error result at the top
         // level of a tool's output and reports the call as failed.
-        expect(service.orderOrError(errorResult)).toEqual(errorResult);
+        expect(await service.orderOrError(ctx, errorResult)).toEqual(errorResult);
     });
 
     it("serializes an option group with its options, which is where a variant's optionIds come from", () => {
@@ -263,6 +277,7 @@ describe('McpToolSerializerService', () => {
                 customFields: { ShippingMethod: [{ name: 'warehouse', type: 'string' }] },
             } as any,
             noSecretArgs,
+            kitConnection([]),
         );
         expect(
             quoteService.shippingQuote(
@@ -304,8 +319,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("turns an order's dates into ISO strings", () => {
-        const serialized = service.order({
+    it("turns an order's dates into ISO strings", async () => {
+        const serialized = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'PaymentSettled',
@@ -323,8 +338,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("serializes an order's payments and shows only the public part of their metadata", () => {
-        const serialized = service.order({
+    it("serializes an order's payments and shows only the public part of their metadata", async () => {
+        const serialized = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -359,8 +374,8 @@ describe('McpToolSerializerService', () => {
         expect(serialized?.payments?.[1].publicMetadata).toBeNull();
     });
 
-    it("serializes an order's shipping lines, and omits them when the relation was not loaded", () => {
-        const withLines = service.order({
+    it("serializes an order's shipping lines, and omits them when the relation was not loaded", async () => {
+        const withLines = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -375,7 +390,7 @@ describe('McpToolSerializerService', () => {
             shippingLines: [{ id: 9, shippingMethodId: 2, priceWithTax: 500, priceWithTaxDecimal: '5.00' }],
         });
 
-        const withoutRelation = service.order({
+        const withoutRelation = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -385,8 +400,8 @@ describe('McpToolSerializerService', () => {
         expect(withoutRelation?.shippingLines).toBeUndefined();
     });
 
-    it("names an order's customer, answers null for a cart with nobody on it, and omits the key when the relation was not loaded", () => {
-        const withCustomer = service.order({
+    it("names an order's customer, answers null for a cart with nobody on it, and omits the key when the relation was not loaded", async () => {
+        const withCustomer = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -411,7 +426,7 @@ describe('McpToolSerializerService', () => {
 
         // TypeORM sets the property to null when the relation was asked for and the order has
         // nobody on it, and leaves it undefined when the relation was never loaded.
-        const anonymousCart = service.order({
+        const anonymousCart = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -421,7 +436,7 @@ describe('McpToolSerializerService', () => {
         } as any);
         expect(anonymousCart?.customer).toBeNull();
 
-        const withoutRelation = service.order({
+        const withoutRelation = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -491,18 +506,18 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("gives an order's addresses as null when unset, whether missing or core's empty object", () => {
+    it("gives an order's addresses as null when unset, whether missing or core's empty object", async () => {
         const base = { id: 1, code: 'T_1', state: 'AddingItems', lines: [], discounts: [] };
         expect(
-            service.order({ ...base, shippingAddress: {}, billingAddress: undefined } as any),
+            await service.order(ctx, { ...base, shippingAddress: {}, billingAddress: undefined } as any),
         ).toMatchObject({
             shippingAddress: null,
             billingAddress: null,
         });
     });
 
-    it('leaves out the address fields that were not given', () => {
-        const serialized = service.order({
+    it('leaves out the address fields that were not given', async () => {
+        const serialized = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'ArrangingPayment',
@@ -525,8 +540,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it('omits payments when the relation was not loaded', () => {
-        const serialized = service.order({
+    it('omits payments when the relation was not loaded', async () => {
+        const serialized = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -538,9 +553,9 @@ describe('McpToolSerializerService', () => {
         expect('payments' in JSON.parse(JSON.stringify(serialized))).toBe(false);
     });
 
-    it('serializes an order and its lines', () => {
+    it('serializes an order and its lines', async () => {
         expect(
-            service.order({
+            await service.order(ctx, {
                 id: 1,
                 code: 'T_1',
                 state: 'AddingItems',
@@ -590,8 +605,10 @@ describe('McpToolSerializerService', () => {
                     linePriceWithTax: 25199,
                     linePriceWithTaxDecimal: '251.99',
                     productVariant: { id: 27, name: 'Instant Camera', sku: 'IC-27' },
+                    group: null,
                 },
             ],
+            lineGroups: [],
             shippingAddress: null,
             billingAddress: null,
             shippingWithTax: undefined,
@@ -600,8 +617,8 @@ describe('McpToolSerializerService', () => {
         });
     });
 
-    it("lists an order's coupon codes and the discounts they earned", () => {
-        const serialized = service.order({
+    it("lists an order's coupon codes and the discounts they earned", async () => {
+        const serialized = await service.order(ctx, {
             id: 1,
             code: 'T_1',
             state: 'AddingItems',
@@ -650,7 +667,7 @@ describe('McpToolSerializerService', () => {
         ]);
     });
 
-    it('serializes the order that core attaches to an insufficient-stock error', () => {
+    it('serializes the order that core attaches to an insufficient-stock error', async () => {
         const cart = new Order();
         cart.id = 1;
         cart.code = 'T_1';
@@ -661,7 +678,8 @@ describe('McpToolSerializerService', () => {
         cart.shippingWithTax = 0;
         cart.totalWithTax = 25199;
 
-        const serialized: any = service.orderOrError(
+        const serialized: any = await service.orderOrError(
+            ctx,
             new InsufficientStockError({ order: cart, quantityAvailable: 3 }),
         );
 
@@ -677,21 +695,29 @@ describe('McpToolSerializerService', () => {
 
 describe('money scaling', () => {
     it('honours a store configured for three decimal places', () => {
-        const service = new McpToolSerializerService(configWithPrecision(3), noSecretArgs);
+        const service = new McpToolSerializerService(configWithPrecision(3), noSecretArgs, kitConnection([]));
         expect(service.variant({ id: 1, price: 25199, priceWithTax: 25199 } as any)).toMatchObject({
             priceDecimal: '25.199',
         });
     });
 
     it('falls back to two decimal places when the store sets none', () => {
-        const service = new McpToolSerializerService(configWithPrecision(undefined), noSecretArgs);
+        const service = new McpToolSerializerService(
+            configWithPrecision(undefined),
+            noSecretArgs,
+            kitConnection([]),
+        );
         expect(service.variant({ id: 1, price: 25199, priceWithTax: 25199 } as any)).toMatchObject({
             priceDecimal: '251.99',
         });
     });
 
     it('shows a shop caller only the custom fields the Shop API would show', () => {
-        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields(), noSecretArgs);
+        const quoteService = new McpToolSerializerService(
+            configWithQuoteCustomFields(),
+            noSecretArgs,
+            kitConnection([]),
+        );
         const customFields = {
             trackingUrl: 'https://track.example.test',
             internalNote: 'secret',
@@ -721,7 +747,11 @@ describe('money scaling', () => {
     });
 
     it('passes a quote with no custom fields through untouched', () => {
-        const quoteService = new McpToolSerializerService(configWithQuoteCustomFields(), noSecretArgs);
+        const quoteService = new McpToolSerializerService(
+            configWithQuoteCustomFields(),
+            noSecretArgs,
+            kitConnection([]),
+        );
         expect(
             quoteService.shippingQuote({ id: 1, price: 0, priceWithTax: 0, options: [] } as any, 'USD' as any)
                 .customFields,
@@ -730,10 +760,14 @@ describe('money scaling', () => {
     });
 
     it('returns configurable operation args by name, typed by their declared type', () => {
-        const service = new McpToolSerializerService(configWithPrecision(2), {
-            hasSecretArg: () => false,
-            getDefinitions: (type: string) => shippingDefinitions[type] ?? [],
-        } as any);
+        const service = new McpToolSerializerService(
+            configWithPrecision(2),
+            {
+                hasSecretArg: () => false,
+                getDefinitions: (type: string) => shippingDefinitions[type] ?? [],
+            } as any,
+            kitConnection([]),
+        );
         const result = service.shippingMethod({
             id: 1,
             code: 'standard',
@@ -768,11 +802,15 @@ describe('money scaling', () => {
     });
 
     it('never returns the value of a secret config arg', () => {
-        const secretService = new McpToolSerializerService(configWithPrecision(2), {
-            hasSecretArg: (code: string, name: string) =>
-                code === 'card-handler' && ['apiKey', 'webhookSecret'].includes(name),
-            getDefinitions: () => [],
-        } as any);
+        const secretService = new McpToolSerializerService(
+            configWithPrecision(2),
+            {
+                hasSecretArg: (code: string, name: string) =>
+                    code === 'card-handler' && ['apiKey', 'webhookSecret'].includes(name),
+                getDefinitions: () => [],
+            } as any,
+            kitConnection([]),
+        );
         const result = secretService.paymentMethod({
             id: 1,
             code: 'card',
@@ -797,5 +835,30 @@ describe('money scaling', () => {
         });
         expect(JSON.stringify(result)).not.toContain('sk_live_do_not_leak');
         expect(result.checker).toBeNull();
+    });
+
+    it('gives each line of a kit its group, and the order a summary of its kits', async () => {
+        const kitService = new McpToolSerializerService(
+            configWithPrecision(2),
+            noSecretArgs,
+            kitConnection([{ id: 3, orderId: 1, name: 'Camera kit', sku: 'KIT', quantity: 2 }]),
+        );
+        const serialized = await kitService.order(RequestContext.empty(), {
+            id: 1,
+            code: 'T_1',
+            state: 'AddingItems',
+            discounts: [],
+            lines: [
+                { id: 5, quantity: 2, linePriceWithTax: 16000, groupId: 3 },
+                { id: 6, quantity: 4, linePriceWithTax: 4000, groupId: 3 },
+                { id: 7, quantity: 1, linePriceWithTax: 1000, groupId: null },
+            ],
+        } as any);
+
+        const kit = { id: 3, name: 'Camera kit', sku: 'KIT', quantity: 2 };
+        expect(serialized?.lines.map(line => line.group)).toEqual([kit, kit, null]);
+        expect(serialized?.lineGroups).toEqual([
+            { ...kit, linePriceWithTax: 20000, linePriceWithTaxDecimal: '200.00', lineIds: [5, 6] },
+        ]);
     });
 });
