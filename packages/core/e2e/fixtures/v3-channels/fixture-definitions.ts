@@ -59,6 +59,7 @@ export const assignPaymentMethodsDocument = graphql(`
 export const createFixtureApiKeyDocument = graphql(`
     mutation CreateFixtureApiKey($input: CreateApiKeyInput!) {
         createApiKey(input: $input) {
+            apiKey
             entityId
         }
     }

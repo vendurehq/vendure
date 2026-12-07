@@ -514,6 +514,7 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
   "de": {
     "admins": [
       "dach",
+      "de-catalog",
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
@@ -560,6 +561,7 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     "seller": "Default Seller",
     "settings": [
       "fixture.tableFilters {"admin":"dach"}",
+      "fixture.tableFilters {"admin":"de-catalog"}",
       "fixture.tableFilters {"channel":"de"}",
       "fixture.theme "de-theme"",
     ],
@@ -697,7 +699,7 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
     "pools": [
       "default",
     ],
-    "roleAssignments": 6,
+    "roleAssignments": 7,
     "sellerChannels": [
       {
         "channelId": 2,
