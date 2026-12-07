@@ -40,6 +40,7 @@ import {
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import fs from 'fs';
+import gql from 'graphql-tag';
 import path from 'path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,7 +48,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { createChannelDocument } from './graphql/shared-definitions';
 import {
     addPriceTestMarket,
     createPriceTestChannel,
@@ -57,6 +57,13 @@ import {
 } from './utils/price-list-test-data';
 
 type Dataset = 'simple' | 'dach' | 'b2b' | 'shared';
+
+/** Any request: it reopens the client's keep-alive socket after a long timing loop. */
+const WAKE_UP = gql`
+    query BenchWakeUp {
+        __typename
+    }
+`;
 
 const DATASETS = (process.env.BENCH_DATASETS ?? 'simple,dach,b2b,shared').split(',') as Dataset[];
 const PAGES = Number(process.env.BENCH_PAGES ?? 200);
@@ -115,9 +122,9 @@ describe('Price-list resolution bench', () => {
     let ctx: RequestContext;
     const results: Result[] = [];
 
-    async function createChannel(code: string, currencies?: CurrencyCode[]): Promise<string> {
+    async function createBenchStore(code: string, currencies?: CurrencyCode[]): Promise<string> {
         // A long timing loop leaves the client's keep-alive socket closed by the server.
-        await adminClient.query(createChannelDocument, { input: {} as any }).catch(() => undefined);
+        await adminClient.query(WAKE_UP).catch(() => undefined);
         return createPriceTestChannel(adminClient, code, currencies);
     }
 
@@ -208,7 +215,7 @@ describe('Price-list resolution bench', () => {
     async function simple(): Promise<PageSet> {
         const r = rng(1);
         const price = () => 500 + Math.floor(r() * 49_500);
-        const store = await createChannel('bench-simple');
+        const store = await createBenchStore('bench-simple');
         const variants = await insertVariants('simple', 5000, store);
         const base = await baseList(store);
         const sale = await saveList({
@@ -242,7 +249,7 @@ describe('Price-list resolution bench', () => {
     async function dach(): Promise<PageSet> {
         const r = rng(2);
         const price = () => 500 + Math.floor(r() * 49_500);
-        const store = await createChannel('bench-dach', [CurrencyCode.EUR, CurrencyCode.CHF]);
+        const store = await createBenchStore('bench-dach', [CurrencyCode.EUR, CurrencyCode.CHF]);
         const at = await addMarket(store, 'bench-dach-at', CurrencyCode.EUR);
         const ch = await addMarket(store, 'bench-dach-ch', CurrencyCode.CHF);
         const variants = await insertVariants('dach', 20_000, store);
@@ -289,7 +296,7 @@ describe('Price-list resolution bench', () => {
     async function b2b(): Promise<PageSet & { buyerPages: ID[][] }> {
         const r = rng(5);
         const price = () => 500 + Math.floor(r() * 49_500);
-        const store = await createChannel('bench-b2b');
+        const store = await createBenchStore('bench-b2b');
         const variants = await insertVariants('b2b', 50_000, store);
         const base = await baseList(store);
         const promo = await saveList({
@@ -352,7 +359,7 @@ describe('Price-list resolution bench', () => {
         const price = () => 500 + Math.floor(r() * 49_500);
         const stores: string[] = [];
         for (let s = 1; s <= 20; s++) {
-            stores.push(await createChannel(`bench-shared-${s}`));
+            stores.push(await createBenchStore(`bench-shared-${s}`));
         }
         const variants = await insertVariants('shared', SHARED_VARIANTS, null);
         const gbase = await saveList({ code: 'g-base', ownerStoreId: null, currencyCode: CurrencyCode.EUR });
