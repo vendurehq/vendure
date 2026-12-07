@@ -17,7 +17,7 @@ import {
     ProductStore,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -29,7 +29,6 @@ import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     deleteChannelDocument,
@@ -110,20 +109,18 @@ describe('Listing', () => {
         });
     }
 
-    async function createChannel(code: string) {
+    async function createListingStore(code: string) {
         asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: code,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        return (channel as { id: string }).id;
+        return storeId;
     }
 
     async function adminVariant(id: string) {
@@ -171,8 +168,8 @@ describe('Listing', () => {
             .get(EventBus)
             .ofType(ListingEvent)
             .subscribe(event => events.push(event));
-        selectedChannelId = await createChannel('listing-selected');
-        allChannelId = await createChannel('listing-all');
+        selectedChannelId = await createListingStore('listing-selected');
+        allChannelId = await createListingStore('listing-all');
         await adminClient.query(setGlobalCatalogDocument, {
             id: allChannelId,
             globalCatalog: StoreGlobalCatalogInput.ALL,
@@ -521,7 +518,7 @@ describe('Listing', () => {
     });
 
     it('deleting a Channel deletes the Listings of its Store', async () => {
-        const channelId = await createChannel('listing-deleted');
+        const channelId = await createListingStore('listing-deleted');
         await adminClient.query(assignProductVariantToChannelDocument, {
             input: { channelId, productVariantIds: ['T_9'], priceFactor: 1 },
         });

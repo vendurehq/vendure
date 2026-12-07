@@ -10,7 +10,7 @@ import {
     Seller,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -24,7 +24,6 @@ import {
     assignProductToChannelDocument,
     createAdministratorDocument,
     createAssetsDocument,
-    createChannelDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -372,24 +371,19 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             ['store-a', STORE_A_TOKEN],
             ['store-b', STORE_B_TOKEN],
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            if (!('id' in createChannel)) {
-                throw new Error('Could not create the Channel');
-            }
             if (code === 'store-a') {
-                storeAId = createChannel.id;
+                storeAId = storeId;
             } else {
-                storeBId = createChannel.id;
+                storeBId = storeId;
             }
         }
         adminClient.setChannelToken(STORE_A_TOKEN);

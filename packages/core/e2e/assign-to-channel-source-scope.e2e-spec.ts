@@ -4,7 +4,7 @@ import {
     defaultShippingEligibilityChecker,
     dummyPaymentHandler,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -25,7 +25,6 @@ import {
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createFacetDocument,
     createProductDocument,
@@ -237,46 +236,40 @@ describe('assign-to-channel source Channel scoping', () => {
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-        const { createChannel: victimChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'victim-channel',
-                token: VICTIM_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: victimStoreId } = await createStore(adminClient, {
+            code: 'victim-channel',
+            token: VICTIM_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        victimChannelId = (victimChannel as { id: string }).id;
+        victimChannelId = victimStoreId;
 
-        const { createChannel: attackerChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'attacker-channel',
-                token: ATTACKER_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: attackerStoreId } = await createStore(adminClient, {
+            code: 'attacker-channel',
+            token: ATTACKER_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        attackerChannelId = (attackerChannel as { id: string }).id;
+        attackerChannelId = attackerStoreId;
 
         // A third Channel the victim-Channel Administrator also controls, used to prove that the fix
         // scopes to the active Channel rather than to the default Channel.
-        const { createChannel: partnerChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'partner-channel',
-                token: PARTNER_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: partnerStoreId } = await createStore(adminClient, {
+            code: 'partner-channel',
+            token: PARTNER_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        partnerChannelId = (partnerChannel as { id: string }).id;
+        partnerChannelId = partnerStoreId;
 
         // Everything below is created in the default Channel and then assigned to the victim
         // Channel. The attacker's Channel has no relationship with any of it.
