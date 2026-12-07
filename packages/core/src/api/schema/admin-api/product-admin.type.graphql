@@ -3,7 +3,12 @@ type Product implements Node {
     The Channels of the Stores which have the Product, including a Store where only a Seller sells
     one of its variants, through an approved Listing.
     """
-    channels: [Channel!]!
+    channels: [Channel!]! @deprecated(reason: "Use storeIds")
+    """
+    The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
+    context, only that Store, if the Product is in it. Since 4.0.0
+    """
+    storeIds: [ID!]!
     """
     Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
     also enabled globally (`enabled`).
@@ -61,7 +66,13 @@ type ProductVariant implements Node {
     The Channels of the Stores which have the variant, including a Store where only a Seller sells
     it, through an approved Listing.
     """
-    channels: [Channel!]!
+    channels: [Channel!]! @deprecated(reason: "Use storeIds")
+    """
+    The ids of the Stores in which the shop lists the variant, or has paused it: see
+    productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
+    Since 4.0.0
+    """
+    storeIds: [ID!]!
 }
 
 """

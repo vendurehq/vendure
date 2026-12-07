@@ -1,6 +1,6 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { CurrencyCode, StockMovementListOptions } from '@vendure/common/lib/generated-types';
-import { PaginatedList } from '@vendure/common/lib/shared-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -31,7 +31,11 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import { resolveChannelsOfMember, resolveEnabledInStore } from './store-membership-fields';
+import {
+    resolveChannelsOfMember,
+    resolveEnabledInStore,
+    resolveStoreIdsOfMember,
+} from './store-membership-fields';
 
 /**
  * The parent object of the GraphQL `Offer` type: an offer with its variant.
@@ -278,6 +282,18 @@ export class ProductVariantAdminEntityResolver {
         @Parent() productVariant: ProductVariant,
     ): Promise<StockReservation[]> {
         return this.stockReservationService.getActiveReservationsForVariant(ctx, productVariant.id);
+    }
+
+    @ResolveField()
+    storeIds(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<ID[]> {
+        return resolveStoreIdsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            ProductVariant,
+            CacheKey.ProductVariantStoreIdsLoader,
+            productVariant.id,
+        );
     }
 
     @ResolveField()
