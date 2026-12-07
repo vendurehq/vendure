@@ -1,14 +1,11 @@
-import {
-    LS_KEY_SELECTED_CHANNEL_TOKEN,
-    LS_KEY_SESSION_TOKEN,
-    LS_KEY_USER_SETTINGS,
-} from '@/vdb/constants.js';
+import { LS_KEY_SESSION_TOKEN, LS_KEY_USER_SETTINGS } from '@/vdb/constants.js';
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { AwesomeGraphQLClient } from 'awesome-graphql-client';
 import { DocumentNode, print } from 'graphql';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { getApiBaseUrl } from '../utils/config-utils.js';
+import { getScopeHeaders, readStoredScope } from '../utils/scope.js';
 
 import { recordGraphQLError } from './copy-for-agent.js';
 
@@ -18,7 +15,7 @@ export type Variables = object;
 export type RequestDocument = string | DocumentNode;
 
 // Shared by the fetch-based client below and by uploadWithProgress, so any
-// header/URL logic added here (auth, channel token, content language) covers
+// header/URL logic added here (auth, scope headers, content language) covers
 // both request paths instead of silently missing one of them.
 
 function buildRequestUrl(baseUrl: string): string {
@@ -41,6 +38,15 @@ function buildRequestUrl(baseUrl: string): string {
     return url;
 }
 
+const WITHOUT_SCOPE_HEADER = 'x-vendure-dashboard-without-scope';
+
+/**
+ * Request headers which send a request without the Store, Seller and Market headers of the active
+ * scope. The server refuses a request whose scope the administrator no longer covers, so the
+ * queries which find out what they cover are sent without one.
+ */
+export const WITHOUT_SCOPE_HEADERS: Record<string, string> = { [WITHOUT_SCOPE_HEADER]: '1' };
+
 // The content language selects which translation of the data to return; the display
 // language tells the server which language to write its own descriptions and labels in.
 // Accept-Language is set explicitly because browsers send one of their own from the OS
@@ -54,13 +60,25 @@ function buildRequestHeaders(existing?: HeadersInit): Headers {
     headers.set('Apollo-Require-Preflight', 'true');
 
     const sessionToken = localStorage.getItem(LS_KEY_SESSION_TOKEN);
-    const channelToken = localStorage.getItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
     if (sessionToken) {
         headers.set('Authorization', `Bearer ${sessionToken}`);
     }
-    if (channelToken) {
-        // TODO(v4-channels P10-1): send the Admin API Store header instead of the deprecated Channel token once the Store switcher holds Store ids.
-        headers.set(uiConfig.api.channelTokenKey, channelToken);
+    // The active scope goes in the Store, Seller and Market headers. A request which names any of
+    // them itself is sent with its own only, so it can read in another scope, and one marked with
+    // WITHOUT_SCOPE_HEADERS is sent with none.
+    const { storeHeaderKey, sellerHeaderKey, marketCodeKey } = uiConfig.api;
+    const scopeHeaderKeys = [storeHeaderKey, sellerHeaderKey, marketCodeKey];
+    const withoutScope = headers.has(WITHOUT_SCOPE_HEADER);
+    headers.delete(WITHOUT_SCOPE_HEADER);
+    if (!withoutScope && !scopeHeaderKeys.some(key => headers.has(key))) {
+        const scopeHeaders = getScopeHeaders(readStoredScope(), {
+            storeHeaderKey,
+            sellerHeaderKey,
+            marketCodeKey,
+        });
+        for (const [key, value] of Object.entries(scopeHeaders)) {
+            headers.set(key, value);
+        }
     }
     try {
         const userSettings = localStorage.getItem(LS_KEY_USER_SETTINGS);
@@ -76,10 +94,6 @@ function buildRequestHeaders(existing?: HeadersInit): Headers {
         console.warn('Failed to read display language from user settings:', error);
     }
     return headers;
-}
-
-function isChannelNotFoundCode(code: unknown): boolean {
-    return code === 'CHANNEL_NOT_FOUND';
 }
 
 const awesomeClient = new AwesomeGraphQLClient({
@@ -103,18 +117,6 @@ const awesomeClient = new AwesomeGraphQLClient({
     },
 });
 
-/**
- * @description
- * Handles the scenario where there's an invalid channel token in local storage.
- * Most often seen in local development when testing multiple backends on the same
- * localhost origin.
- */
-function handleInvalidChannelToken(err: unknown) {
-    if (err instanceof Error && isChannelNotFoundCode((err as any).extensions?.code)) {
-        localStorage.removeItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
-    }
-}
-
 export type VariablesAndRequestHeadersArgs<V extends Variables> =
     V extends Record<any, never>
         ? [variables?: V, requestHeaders?: HeadersInit]
@@ -123,10 +125,11 @@ export type VariablesAndRequestHeadersArgs<V extends Variables> =
 function query<T, V extends Variables = Variables>(
     document: RequestDocument | TypedDocumentNode<T, V>,
     variables?: V,
+    requestHeaders?: HeadersInit,
 ): Promise<T> {
     const documentString = typeof document === 'string' ? document : print(document);
-    return awesomeClient.request(documentString, variables).catch(err => {
-        handleInvalidChannelToken(err);
+    const fetchOptions = requestHeaders ? { headers: requestHeaders } : undefined;
+    return awesomeClient.request(documentString, variables, fetchOptions).catch(err => {
         recordGraphQLError(err, documentString);
         throw err;
     }) as any;
@@ -198,7 +201,10 @@ function extractFilesAndReplace(value: unknown, currentPath: string, files: Map<
     }
     if (value && typeof value === 'object') {
         return Object.fromEntries(
-            Object.entries(value).map(([key, val]) => [key, extractFilesAndReplace(val, `${currentPath}.${key}`, files)]),
+            Object.entries(value).map(([key, val]) => [
+                key,
+                extractFilesAndReplace(val, `${currentPath}.${key}`, files),
+            ]),
         );
     }
     return value;
@@ -219,7 +225,9 @@ function buildMultipartUploadBody(documentString: string, variables: Variables):
     return body;
 }
 
-export function parseUploadResponse<T>(xhr: Pick<XMLHttpRequest, 'status' | 'responseText'>): UploadWithProgressResult<T> {
+export function parseUploadResponse<T>(
+    xhr: Pick<XMLHttpRequest, 'status' | 'responseText'>,
+): UploadWithProgressResult<T> {
     if (xhr.status === 413) {
         return { success: false, code: 'FILE_TOO_LARGE' };
     }
@@ -236,9 +244,6 @@ export function parseUploadResponse<T>(xhr: Pick<XMLHttpRequest, 'status' | 'res
 
     const graphqlError = json?.errors?.[0];
     if (graphqlError) {
-        if (isChannelNotFoundCode(graphqlError.extensions?.code)) {
-            localStorage.removeItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
-        }
         return { success: false, code: 'SERVER_ERROR', detail: graphqlError.message };
     }
 

@@ -25,6 +25,9 @@ declare module 'virtual:vendure-ui-config' {
         tokenMethod: 'cookie' | 'bearer';
         authTokenHeaderKey: string;
         channelTokenKey: string;
+        storeHeaderKey: string;
+        sellerHeaderKey: string;
+        marketCodeKey: string;
     }
 
     interface ResolvedI18nConfig {
