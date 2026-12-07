@@ -41,6 +41,7 @@ import { HistoryEntry } from './history-entry/history-entry.entity';
 import { OrderHistoryEntry } from './history-entry/order-history-entry.entity';
 import { Listing } from './listing/listing.entity';
 import { Market } from './market/market.entity';
+import { OrderLineGroup } from './order-line-group/order-line-group.entity';
 import { CancellationLine } from './order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from './order-line-reference/fulfillment-line.entity';
 import { OrderLineReference } from './order-line-reference/order-line-reference.entity';
@@ -145,6 +146,7 @@ export const coreEntitiesMap = {
     Order,
     OrderHistoryEntry,
     OrderLine,
+    OrderLineGroup,
     OrderLineReference,
     OrderModification,
     Payment,

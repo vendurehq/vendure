@@ -1,6 +1,6 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
-import { Asset, FulfillmentLine, Order, OrderLine, ProductVariant } from '../../../entity';
+import { Asset, FulfillmentLine, Order, OrderLine, OrderLineGroup, ProductVariant } from '../../../entity';
 import {
     AssetService,
     FulfillmentService,
@@ -59,6 +59,19 @@ export class OrderLineEntityResolver {
     }
 
     @ResolveField()
+    async group(
+        @Ctx() ctx: RequestContext,
+        @Parent() orderLine: OrderLine,
+    ): Promise<OrderLineGroup | undefined> {
+        if (orderLine.group) {
+            return orderLine.group;
+        }
+        return orderLine.groupId == null
+            ? undefined
+            : this.orderService.getOrderLineGroup(ctx, orderLine.groupId);
+    }
+
+    @ResolveField()
     async fulfillmentLines(
         @Ctx() ctx: RequestContext,
         @Parent() orderLine: OrderLine,
@@ -95,6 +108,10 @@ export class OrderLineEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() orderLine: OrderLine,
     ): Promise<number | null> {
-        return this.stockReservationService.getReservedQuantityOfOrderLine(ctx, orderLine);
+        const reservations = await this.stockReservationService.getActiveReservationsForOrderLine(
+            ctx,
+            orderLine.id,
+        );
+        return reservations.length ? Math.min(...reservations.map(r => r.quantity)) : null;
     }
 }

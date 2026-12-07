@@ -1879,6 +1879,8 @@ export type Mutation = {
   addPaymentToOrder: AddPaymentToOrderResult;
   /** Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available. */
   adjustOrderLine: UpdateOrderItemsResult;
+  /** Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0 */
+  adjustOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the active Order */
   applyCouponCode: ApplyCouponCodeResult;
   /** Authenticates the user using a named authentication strategy */
@@ -1935,7 +1937,7 @@ export type Mutation = {
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
   removeCouponCode: RemoveCouponCodeResult;
-  /** Remove an OrderLine from the Order */
+  /** Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup. */
   removeOrderLine: RemoveOrderItemsResult;
   /** Requests a password reset email to be sent */
   requestPasswordReset?: Maybe<RequestPasswordResetResult>;
@@ -2028,6 +2030,12 @@ export type MutationAddPaymentToOrderArgs = {
 
 export type MutationAdjustOrderLineArgs = {
   orderLineId: Scalars['ID']['input'];
+  quantity: Scalars['Int']['input'];
+};
+
+
+export type MutationAdjustOrderLineGroupArgs = {
+  orderLineGroupId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
 };
 
@@ -2282,6 +2290,8 @@ export type Order = Node & {
   fulfillments?: Maybe<Array<Fulfillment>>;
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
+  /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
+  lineGroups: Array<OrderLineGroup>;
   lines: Array<OrderLine>;
   /**
    * The date & time that the Order was placed, i.e. the Customer
@@ -2452,6 +2462,10 @@ export type OrderLine = Node & {
   discounts: Array<Discount>;
   featuredAsset?: Maybe<Asset>;
   fulfillmentLines?: Maybe<Array<FulfillmentLine>>;
+  /** The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0 */
+  group?: Maybe<OrderLineGroup>;
+  /** For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0 */
+  groupQuantity?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   /** The total price of the line excluding tax and discounts. */
   linePrice: Scalars['Money']['output'];
@@ -2529,6 +2543,37 @@ export type OrderLineChangeNotAllowedError = ErrorResult & {
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
   orderLineId: Scalars['ID']['output'];
+};
+
+/**
+ * A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+ * featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+ * of the lines. Since 4.0.0
+ */
+export type OrderLineGroup = Node & {
+  __typename?: 'OrderLineGroup';
+  createdAt: Scalars['DateTime']['output'];
+  discountedLinePrice: Scalars['Money']['output'];
+  discountedLinePriceWithTax: Scalars['Money']['output'];
+  featuredAsset?: Maybe<Asset>;
+  id: Scalars['ID']['output'];
+  linePrice: Scalars['Money']['output'];
+  linePriceWithTax: Scalars['Money']['output'];
+  lines: Array<OrderLine>;
+  name: Scalars['String']['output'];
+  productVariant: ProductVariant;
+  proratedLinePrice: Scalars['Money']['output'];
+  proratedLinePriceWithTax: Scalars['Money']['output'];
+  /** The units of the kit */
+  quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the kit is, or null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  sku: Scalars['String']['output'];
+  /** The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity` */
+  unitPrice: Scalars['Money']['output'];
+  /** The price of one kit, including tax but excluding discounts */
+  unitPriceWithTax: Scalars['Money']['output'];
+  updatedAt: Scalars['DateTime']['output'];
 };
 
 /**
@@ -2938,8 +2983,6 @@ export enum Permission {
   DeleteTaxRate = 'DeleteTaxRate',
   /** Grants permission to delete Zone */
   DeleteZone = 'DeleteZone',
-  /** Grants permission to log in to the storefront as a Customer, and to list and end those sessions */
-  ImpersonateCustomer = 'ImpersonateCustomer',
   /** Owner means the user owns this entity, e.g. a Customer's own Order */
   Owner = 'Owner',
   /** Public means any unauthenticated user may perform the operation */

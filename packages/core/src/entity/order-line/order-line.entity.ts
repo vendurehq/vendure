@@ -20,6 +20,7 @@ import { VendureEntity } from '../base/base.entity';
 import { CustomOrderLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
+import { OrderLineGroup } from '../order-line-group/order-line-group.entity';
 import type { CancellationLine } from '../order-line-reference/cancellation-line.entity';
 import { OrderLineReference } from '../order-line-reference/order-line-reference.entity';
 import { Order } from '../order/order.entity';
@@ -101,6 +102,30 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order, order => order.lines, { onDelete: 'CASCADE' })
     order: Order;
+
+    /**
+     * @description
+     * The kit which the line is a component of, or `null` for a line which is not part of a kit.
+     * See {@link VariantComponentStrategy}.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => OrderLineGroup, group => group.lines, { nullable: true, onDelete: 'CASCADE' })
+    group?: OrderLineGroup | null;
+
+    @EntityId({ nullable: true })
+    groupId?: ID | null;
+
+    /**
+     * @description
+     * For a line of an {@link OrderLineGroup}: the units of the component which one unit of the kit
+     * contains. Fixed when the group is created. `null` for a line which is not part of a kit.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'int', nullable: true })
+    groupQuantity?: number | null;
 
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];

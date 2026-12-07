@@ -38,6 +38,7 @@ describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
             {} as any,
             {} as any,
             requestContextService,
+            {} as any,
         );
         const entity = new TaxRate({ zoneId: 5, ownerStoreId });
         await (plugin as any).reindexChannelsAffectedBy({ ctx: {}, entity });

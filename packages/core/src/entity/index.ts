@@ -38,6 +38,7 @@ export * from './history-entry/order-history-entry.entity';
 export * from './listing/listing.entity';
 export * from './market/market.entity';
 export * from './money.decorator';
+export * from './order-line-group/order-line-group.entity';
 export * from './order-line-reference/fulfillment-line.entity';
 export * from './order-line-reference/order-line-reference.entity';
 export * from './order-line-reference/order-modification-line.entity';

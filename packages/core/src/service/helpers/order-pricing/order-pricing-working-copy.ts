@@ -45,6 +45,7 @@ export function isPricingWorkingCopy(entity: unknown): boolean {
  */
 export const ORDER_RELATIONS_SKIPPED = new Set([
     'lines',
+    'lineGroups',
     'shippingLines',
     'surcharges',
     'promotions',
@@ -83,6 +84,7 @@ export const LINE_RELATIONS_DROPPED = new Set([
     'allocations',
     'cancellationLines',
     'shippingLine',
+    'group',
 ]);
 export const SHIPPING_LINE_RELATIONS_SKIPPED = new Set(['order', 'orderLines', 'shippingMethod']);
 export const SURCHARGE_RELATIONS_SKIPPED = new Set(['order', 'orderModification']);

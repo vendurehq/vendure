@@ -44,6 +44,11 @@ export class OrderEntityResolver {
     }
 
     @ResolveField()
+    async lineGroups(@Ctx() ctx: RequestContext, @Parent() order: Order) {
+        return this.orderService.getOrderLineGroups(ctx, order.id);
+    }
+
+    @ResolveField()
     async surcharges(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         if (order.surcharges) {
             return order.surcharges;

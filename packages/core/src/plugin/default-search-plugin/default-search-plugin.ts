@@ -27,6 +27,7 @@ import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
 import { getStoreIdOfChannel } from '../../service/helpers/utils/owner-scope';
+import { StockLevelService } from '../../service/services/stock-level.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -183,7 +184,19 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
         private requestContextService: RequestContextService,
+        private stockLevelService: StockLevelService,
     ) {}
+
+    /**
+     * The stock of a kit is the stock of its components, so a kit is indexed again when one of its
+     * components changes. See `VariantComponentStrategy.getVariantsUsingComponents()`.
+     */
+    private async updateKitsUsing(ctx: RequestContext, componentVariantIds: ID[]) {
+        const kitIds = await this.stockLevelService.getVariantsUsingComponents(ctx, componentVariantIds);
+        if (kitIds.length) {
+            await this.searchIndexService.updateVariantsById(ctx, kitIds);
+        }
+    }
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
         this.options = this.withDefaults(options);
@@ -207,11 +220,15 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
                 return this.searchIndexService.updateProduct(event.ctx, event.entity);
             }
         });
-        this.eventBus.ofType(ProductVariantEvent).subscribe(event => {
+        this.eventBus.ofType(ProductVariantEvent).subscribe(async event => {
             if (event.type === 'deleted') {
                 return this.searchIndexService.deleteVariant(event.ctx, event.entity);
             } else {
-                return this.searchIndexService.updateVariants(event.ctx, event.entity);
+                await this.searchIndexService.updateVariants(event.ctx, event.entity);
+                return this.updateKitsUsing(
+                    event.ctx,
+                    event.entity.map(v => v.id),
+                );
             }
         });
         this.eventBus.ofType(AssetEvent).subscribe(event => {
@@ -260,10 +277,14 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             }
         });
 
-        this.eventBus.ofType(StockMovementEvent).subscribe(event => {
-            return this.searchIndexService.updateVariants(
+        this.eventBus.ofType(StockMovementEvent).subscribe(async event => {
+            await this.searchIndexService.updateVariants(
                 event.ctx,
                 event.stockMovements.map(m => m.productVariant),
+            );
+            return this.updateKitsUsing(
+                event.ctx,
+                event.stockMovements.map(m => m.productVariant.id),
             );
         });
 

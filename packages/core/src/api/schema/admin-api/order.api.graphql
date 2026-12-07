@@ -59,7 +59,9 @@ type Mutation {
     addItemToDraftOrder(orderId: ID!, input: AddItemToDraftOrderInput!): UpdateOrderItemsResult!
     "Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustDraftOrderLine(orderId: ID!, input: AdjustDraftOrderLineInput!): UpdateOrderItemsResult!
-    "Remove an OrderLine from the draft Order"
+    "Sets the quantity of a kit in a draft Order. A quantity of 0 removes the group. Since 4.0.0"
+    adjustDraftOrderLineGroup(orderId: ID!, input: OrderLineGroupInput!): UpdateOrderItemsResult!
+    "Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup."
     removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
     setCustomerForDraftOrder(
         orderId: ID!
@@ -271,6 +273,8 @@ input ModifyOrderInput {
     orderId: ID!
     addItems: [AddItemInput!]
     adjustOrderLines: [OrderLineInput!]
+    "Sets the quantity of kits. A lower quantity cancels units of each line of the group. Since 4.0.0"
+    adjustOrderLineGroups: [OrderLineGroupInput!]
     surcharges: [SurchargeInput!]
     updateShippingAddress: UpdateOrderAddressInput
     updateBillingAddress: UpdateOrderAddressInput
@@ -328,6 +332,11 @@ input AddItemToDraftOrderInput {
 
 input AdjustDraftOrderLineInput {
     orderLineId: ID!
+    quantity: Int!
+}
+
+input OrderLineGroupInput {
+    orderLineGroupId: ID!
     quantity: Int!
 }
 
