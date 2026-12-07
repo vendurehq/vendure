@@ -933,7 +933,7 @@ const ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
  * mapping as an object literal, so that it needs no JSON import (and no `resolveJsonModule`), and
  * still runs from the compiled migrations, where the file is not copied.
  */
-function readEntityMapping(): Record<string, string | null> | undefined {
+function readEntityMapping(): Record<string, unknown> | undefined {
     const file = path.join(process.cwd(), ENTITY_MAPPING_FILE);
     if (!fs.existsSync(file)) {
         return;
@@ -948,11 +948,11 @@ function readEntityMapping(): Record<string, string | null> | undefined {
         throw new Error(`${file} must be a JSON object of entity names and their v4 shapes`);
     }
     // The shapes are checked by migrateChannelsFromV3(), before it writes anything
-    return parsed as Record<string, string | null>;
+    return parsed as Record<string, unknown>;
 }
 
 /** The `entities` option of the generated `migrateChannelsFromV3()` call, one entity per line. */
-function formatEntityMapping(mapping: Record<string, string | null>): string {
+function formatEntityMapping(mapping: Record<string, unknown>): string {
     const entries = Object.keys(mapping)
         .sort()
         .map(name => `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},`);
@@ -976,7 +976,7 @@ export interface ChannelsMigrationTemplate {
     /** The generated statements which drop `api_key_channels_channel`. */
     afterComposer: string[];
     /** The content of `vendure-v4-entities.json`, if the project has one. */
-    entityMapping?: Record<string, string | null>;
+    entityMapping?: Record<string, unknown>;
 }
 
 /**
