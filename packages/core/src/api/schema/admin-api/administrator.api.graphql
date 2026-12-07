@@ -48,6 +48,14 @@ input UpdateAdministratorInput {
     emailAddress: String
     password: String
     """
+    Disables or re-enables the Administrator's User. Disabling ends its sessions and refuses its
+    ApiKeys until it is enabled again. An Administrator cannot disable themselves, nor the last
+    enabled SuperAdmin.
+
+    @since 4.0.0
+    """
+    enabled: Boolean
+    """
     Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
     Roles held there but absent from the list are removed, Roles in the list not yet held are
     assigned. The active user must be permitted to make each of those changes, including the

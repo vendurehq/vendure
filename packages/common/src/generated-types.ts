@@ -9217,6 +9217,14 @@ export type UpdateAddressInput = {
 export type UpdateAdministratorInput = {
   customFields?: InputMaybe<Scalars['JSON']['input']>;
   emailAddress?: InputMaybe<Scalars['String']['input']>;
+  /**
+   * Disables or re-enables the Administrator's User. Disabling ends its sessions and refuses its
+   * ApiKeys until it is enabled again. An Administrator cannot disable themselves, nor the last
+   * enabled SuperAdmin.
+   *
+   * @since 4.0.0
+   */
+  enabled?: InputMaybe<Scalars['Boolean']['input']>;
   firstName?: InputMaybe<Scalars['String']['input']>;
   id: Scalars['ID']['input'];
   lastName?: InputMaybe<Scalars['String']['input']>;
@@ -9622,6 +9630,12 @@ export type User = Node & {
   authenticationMethods: Array<AuthenticationMethod>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * A disabled User cannot log in, and its ApiKeys are refused.
+   *
+   * @since 4.0.0
+   */
+  enabled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
   identifier: Scalars['String']['output'];
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
