@@ -162,7 +162,7 @@ msgstr "{0}개 {entityName}을(를) 삭제하시겠습니까?"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "전역 품절 임계값"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "언어 관리"
@@ -232,7 +232,7 @@ msgstr "행 삭제"
 msgid "Conditions"
 msgstr "조건"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "현재"
@@ -307,6 +307,7 @@ msgstr "파일 용량"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "판매자"
 
@@ -690,6 +691,8 @@ msgstr "도시"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -776,7 +779,7 @@ msgid "Search payment methods..."
 msgstr "결제 방법 검색..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1173,7 +1176,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "내용:"
 
@@ -3381,10 +3384,10 @@ msgid "Manage global views"
 msgstr "전역 뷰 관리"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "기본 채널"
 
@@ -4510,6 +4513,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "국가 선택"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "배송 방법 업데이트 실패"
@@ -4620,7 +4628,6 @@ msgstr "결제 정산"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "채널"
 
@@ -4915,6 +4922,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "청구지 주소 없음"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5027,6 +5038,7 @@ msgid "API key rotated successfully"
 msgstr "API 키가 교체되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5770,7 +5782,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "결제 실패"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "채널 추가"
 
@@ -5922,6 +5934,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
+msgstr ""
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -6095,8 +6111,8 @@ msgid "Query extension mismatch: "
 msgstr "쿼리 확장 불일치:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6358,8 +6374,8 @@ msgid "State / Province"
 msgstr "시/도"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/lib/components/login/login-form.tsx
 #~ msgid "Welcome back!"
@@ -7390,7 +7406,7 @@ msgstr "소스"
 msgid "No actions available"
 msgstr "사용 가능한 작업이 없습니다"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -7904,10 +7920,9 @@ msgstr "상품 변형 생성 실패"
 msgid "Search..."
 msgstr "검색..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "언어: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "언어: {0}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "A Seller"
@@ -7938,9 +7953,9 @@ msgid "Added coupon codes"
 msgstr "쿠폰 코드가 추가되었습니다"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "활성"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "활성"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -7950,6 +7965,7 @@ msgstr "과세 기준"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "더 보기"
 

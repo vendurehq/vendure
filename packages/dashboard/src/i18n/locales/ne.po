@@ -162,7 +162,7 @@ msgstr "के तपाईं निश्चित हुनुहुन्छ
 #~ msgid "Global out of stock threshold"
 #~ msgstr "ग्लोबल स्टक बाहिर थ्रेसहोल्ड"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "भाषाहरू व्यवस्थापन गर्नुहोस्"
@@ -232,7 +232,7 @@ msgstr "पङ्क्ति मेट्नुहोस्"
 msgid "Conditions"
 msgstr "शर्तहरू"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "हालको"
@@ -311,6 +311,7 @@ msgstr "फाइल आकार"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "विक्रेताहरू"
 
@@ -702,6 +703,8 @@ msgstr "शहर"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -788,7 +791,7 @@ msgid "Search payment methods..."
 msgstr "भुक्तानी विधिहरू खोज्नुहोस्..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1185,7 +1188,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "सामग्री:"
 
@@ -3395,10 +3398,10 @@ msgid "Manage global views"
 msgstr "ग्लोबल दृश्यहरू व्यवस्थापन गर्नुहोस्"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "पूर्वनिर्धारित च्यानल"
 
@@ -4532,6 +4535,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "देश चयन गर्नुहोस्"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "ढुवानी विधि अद्यावधिक गर्न असफल"
@@ -4642,7 +4650,6 @@ msgstr "भुक्तानी सम्पन्न गर्नुहोस�
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "च्यानलहरू"
 
@@ -4940,6 +4947,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "कुनै बिलिङ ठेगाना छैन"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5060,6 +5071,7 @@ msgid "API key rotated successfully"
 msgstr "API Key सफलतापूर्वक घुमाइयो"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5807,7 +5819,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "भुक्तानी असफल भयो"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "च्यानल थप्नुहोस्"
 
@@ -5968,6 +5980,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "इटालिक"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6140,8 +6156,8 @@ msgid "Query extension mismatch: "
 msgstr "क्वेरी विस्तार बेमेल:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6403,8 +6419,8 @@ msgid "State / Province"
 msgstr "राज्य / प्रान्त"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7462,7 +7478,7 @@ msgstr "स्रोत"
 msgid "No actions available"
 msgstr "कुनै कार्यहरू उपलब्ध छैनन्"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -7980,10 +7996,9 @@ msgstr "उत्पादन भेरियन्ट सिर्जना ग
 msgid "Search..."
 msgstr "खोज्नुहोस्..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "भाषा: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "भाषा: {0}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "A Seller"
@@ -8014,9 +8029,9 @@ msgid "Added coupon codes"
 msgstr "कुपन कोडहरू थपियो"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "सक्रिय"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "सक्रिय"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -8026,6 +8041,7 @@ msgstr "कर आधार"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "थप लोड गर्नुहोस्"
 

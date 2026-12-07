@@ -2,6 +2,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { withOwnSession } from '../../utils/own-session.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Custom fields are configured in global-setup.ts on the Product entity.
@@ -684,9 +685,10 @@ test.describe('Channel-scoped custom fields', () => {
             )
         ).product?.customFields.channelNote;
 
-    /** Selects the channel with the channel switcher, which refetches the page's data. */
+    /** Selects the channel's Store with the scope switcher, which refetches the page's data. */
     async function selectChannel(page: Page, code: string) {
-        await page.getByRole('button', { name: /Language:/ }).click();
+        await page.getByTestId('scope-switcher').getByRole('button').first().click();
+        await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(code);
         await page.getByRole('menuitem', { name: code }).click();
         await page.waitForLoadState('networkidle');
     }
@@ -724,38 +726,42 @@ test.describe('Channel-scoped custom fields', () => {
         await page.close();
     });
 
-    test('shows and saves the value of the active channel', async ({ page }) => {
-        await goToFirstProduct(page);
-        const dp = detailPage(page);
-        const noteItem = dp.formItem('Channel Note');
-        const noteInput = noteItem.getByRole('textbox');
-        await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
-            'Applies to Default channel only. Each channel has its own value.',
-        );
-        await expect(noteInput).toHaveValue('');
+    // Its own session: switching to the channel makes it the session's active Channel, and the
+    // channel is deleted afterwards
+    test('shows and saves the value of the active channel', async ({ browser }) => {
+        await withOwnSession(browser, async page => {
+            await goToFirstProduct(page);
+            const dp = detailPage(page);
+            const noteItem = dp.formItem('Channel Note');
+            const noteInput = noteItem.getByRole('textbox');
+            await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
+                'Applies to Default channel only. Each channel has its own value.',
+            );
+            await expect(noteInput).toHaveValue('');
 
-        await noteInput.fill('Note in the default channel');
-        await Promise.all([
-            page.waitForResponse(
-                response =>
-                    response.url().includes('/admin-api') &&
-                    response.request().postData()?.includes('UpdateProduct') === true &&
-                    response.status() === 200,
-            ),
-            page.getByRole('button', { name: 'Update', exact: true }).click(),
-        ]);
+            await noteInput.fill('Note in the default channel');
+            await Promise.all([
+                page.waitForResponse(
+                    response =>
+                        response.url().includes('/admin-api') &&
+                        response.request().postData()?.includes('UpdateProduct') === true &&
+                        response.status() === 200,
+                ),
+                page.getByRole('button', { name: 'Update', exact: true }).click(),
+            ]);
 
-        const client = new VendureAdminClient(page);
-        await client.login();
-        expect(await readNote(client)).toBe('Note in the default channel');
-        expect(await readNote(client, channelCode)).toBe('Note in the other channel');
+            const client = new VendureAdminClient(page);
+            await client.login();
+            expect(await readNote(client)).toBe('Note in the default channel');
+            expect(await readNote(client, channelCode)).toBe('Note in the other channel');
 
-        // Switching channel shows that channel's value, without reloading the page
-        await selectChannel(page, channelCode);
-        await expect(noteInput).toHaveValue('Note in the other channel', { timeout: 10_000 });
-        await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
-            `Applies to ${channelCode} only. Each channel has its own value.`,
-        );
+            // Switching channel shows that channel's value, without reloading the page
+            await selectChannel(page, channelCode);
+            await expect(noteInput).toHaveValue('Note in the other channel', { timeout: 10_000 });
+            await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
+                `Applies to ${channelCode} only. Each channel has its own value.`,
+            );
+        });
     });
 
     test('does not mark ordinary custom fields as channel-scoped', async ({ page }) => {
