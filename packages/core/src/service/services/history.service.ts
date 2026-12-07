@@ -146,6 +146,16 @@ export interface OrderHistoryEntryData {
         previousSalesChannelId: ID | null;
         newSalesChannelId: ID;
     };
+    /**
+     * The Order was placed in a session in which an Administrator was logged in as the Customer.
+     * Since 4.0.0
+     */
+    [HistoryEntryType.ORDER_PLACED_ON_BEHALF]: {
+        administratorId: ID;
+        administratorName: string;
+        customerId: ID | null;
+        customerName: string;
+    };
 }
 
 export interface CreateCustomerHistoryEntryArgs<T extends keyof CustomerHistoryEntryData> {

@@ -21,6 +21,7 @@ export * from './collection/collection-translation.entity';
 export * from './collection/collection.entity';
 export * from './custom-entity-fields';
 export * from './customer-group/customer-group.entity';
+export * from './customer-impersonation-code/customer-impersonation-code.entity';
 export * from './customer-pool/customer-pool.entity';
 export * from './customer-store/customer-store.entity';
 export * from './customer/customer.entity';

@@ -9,6 +9,7 @@ import { AssetResolver } from '../../../../../core/src/api/resolvers/admin/asset
 import { ChannelResolver } from '../../../../../core/src/api/resolvers/admin/channel.resolver';
 import { CountryResolver } from '../../../../../core/src/api/resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from '../../../../../core/src/api/resolvers/admin/customer-group.resolver';
+import { CustomerImpersonationResolver } from '../../../../../core/src/api/resolvers/admin/customer-impersonation.resolver';
 import { CustomerResolver } from '../../../../../core/src/api/resolvers/admin/customer.resolver';
 import { OrderResolver } from '../../../../../core/src/api/resolvers/admin/order.resolver';
 import { PaymentMethodResolver } from '../../../../../core/src/api/resolvers/admin/payment-method.resolver';
@@ -46,6 +47,14 @@ const TOOL_OPERATION_MAP: Record<string, ResolverOperation> = {
     create_customer: { resolver: CustomerResolver, method: 'createCustomer' },
     update_customer: { resolver: CustomerResolver, method: 'updateCustomer' },
     add_customer_to_group: { resolver: CustomerGroupResolver, method: 'addCustomersToGroup' },
+    list_impersonation_sessions: {
+        resolver: CustomerImpersonationResolver,
+        method: 'customerImpersonationSessions',
+    },
+    end_impersonation_session: {
+        resolver: CustomerImpersonationResolver,
+        method: 'endCustomerImpersonationSession',
+    },
     list_customer_groups: { resolver: CustomerGroupResolver, method: 'customerGroups' },
     list_products: { resolver: ProductResolver, method: 'products' },
     get_product: { resolver: ProductResolver, method: 'product' },

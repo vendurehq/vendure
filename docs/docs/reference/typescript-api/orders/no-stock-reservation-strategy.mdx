@@ -1,0 +1,42 @@
+---
+title: "NoStockReservationStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/no-stock-reservation-strategy.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
+
+A [StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy) which reserves nothing. Stock is not held while an item is
+in a cart, and the saleable stock is checked when the Order moves to `ArrangingPayment`, as
+before Vendure v4.0. Holds made with `StockReservationService.holdStock()` still count.
+
+*Example*
+
+```ts
+import { NoStockReservationStrategy, VendureConfig } from '@vendure/core';
+
+export const config: VendureConfig = {
+  // ...
+  orderOptions: {
+    stockReservationStrategy: new NoStockReservationStrategy(),
+  },
+};
+```
+
+```ts title="Signature"
+class NoStockReservationStrategy implements StockReservationStrategy {
+    getReservation() => undefined;
+}
+```
+* Implements: [`StockReservationStrategy`](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy)
+
+
+
+<div className="members-wrapper">
+
+### getReservation
+
+<MemberInfo kind="method" type={`() => undefined`}   />
+
+
+
+
+</div>

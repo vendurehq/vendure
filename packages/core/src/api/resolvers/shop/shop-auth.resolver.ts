@@ -1,5 +1,6 @@
 import { Args, Context, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
+    ActiveImpersonation,
     AuthenticationResult,
     ErrorCode,
     InvalidCredentialsError,
@@ -11,6 +12,7 @@ import {
     MutationRequestPasswordResetArgs,
     MutationRequestUpdateCustomerEmailAddressArgs,
     MutationResetPasswordArgs,
+    MutationStartImpersonationSessionArgs,
     MutationUpdateCustomerEmailAddressArgs,
     MutationUpdateCustomerPasswordArgs,
     MutationVerifyCustomerAccountArgs,
@@ -21,6 +23,7 @@ import {
     RequestPasswordResetResult,
     RequestUpdateCustomerEmailAddressResult,
     ResetPasswordResult,
+    StartImpersonationSessionResult,
     Success,
     UpdateCustomerEmailAddressResult,
     UpdateCustomerPasswordResult,
@@ -39,6 +42,7 @@ import { RolePermissionResolver } from '../../../service/helpers/role-permission
 import { AdministratorService } from '../../../service/services/administrator.service';
 import { ApiKeyService } from '../../../service/services/api-key.service';
 import { AuthService } from '../../../service/services/auth.service';
+import { CustomerImpersonationService } from '../../../service/services/customer-impersonation.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { UserService } from '../../../service/services/user.service';
@@ -61,6 +65,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         rolePermissionResolver: RolePermissionResolver,
         protected customerService: CustomerService,
         protected historyService: HistoryService,
+        protected customerImpersonationService: CustomerImpersonationService,
     ) {
         super(
             authService,
@@ -115,6 +120,43 @@ export class ShopAuthResolver extends BaseAuthResolver {
     @Allow(Permission.Authenticated)
     me(@Ctx() ctx: RequestContext) {
         return super.me(ctx, 'shop');
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.Public)
+    async startImpersonationSession(
+        @Args() args: MutationStartImpersonationSessionArgs,
+        @Ctx() ctx: RequestContext,
+        @Context('req') req: Request,
+        @Context('res') res: Response,
+    ): Promise<StartImpersonationSessionResult | CurrentUserWithScopes> {
+        const session = await this.customerImpersonationService.startSession(ctx, args.code);
+        if (isGraphQlErrorResult(session)) {
+            return session;
+        }
+        setSessionToken({
+            req,
+            res,
+            authOptions: this.configService.authOptions,
+            rememberMe: false,
+            sessionToken: session.token,
+        });
+        return this.publiclyAccessibleUser(ctx, session.user);
+    }
+
+    @Query()
+    @Allow(Permission.Public)
+    async activeImpersonation(@Ctx() ctx: RequestContext): Promise<ActiveImpersonation | null> {
+        const impersonation = await this.customerImpersonationService.getActiveImpersonation(ctx);
+        if (!impersonation) {
+            return null;
+        }
+        const { firstName, lastName } = impersonation.administrator;
+        return {
+            administratorName: `${firstName} ${lastName}`.trim(),
+            expiresAt: impersonation.expiresAt,
+        };
     }
 
     @Transaction()
@@ -267,6 +309,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateCustomerPasswordArgs,
     ): Promise<UpdateCustomerPasswordResult> {
+        this.refuseInImpersonationSession(ctx);
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;
@@ -296,6 +339,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationRequestUpdateCustomerEmailAddressArgs,
     ): Promise<RequestUpdateCustomerEmailAddressResult> {
+        this.refuseInImpersonationSession(ctx);
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;
@@ -327,6 +371,7 @@ export class ShopAuthResolver extends BaseAuthResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateCustomerEmailAddressArgs,
     ): Promise<UpdateCustomerEmailAddressResult> {
+        this.refuseInImpersonationSession(ctx);
         const nativeAuthStrategyError = this.requireNativeAuthStrategy();
         if (nativeAuthStrategyError) {
             return nativeAuthStrategyError;
@@ -336,6 +381,16 @@ export class ShopAuthResolver extends BaseAuthResolver {
             return result;
         }
         return { success: result };
+    }
+
+    /**
+     * An Administrator who is logged in as the Customer must not take over the account, so the
+     * password and the email address cannot be changed in an impersonation session.
+     */
+    protected refuseInImpersonationSession(ctx: RequestContext) {
+        if (ctx.impersonatingAdministratorId != null) {
+            throw new ForbiddenError();
+        }
     }
 
     protected requireNativeAuthStrategy() {

@@ -693,6 +693,28 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createcustomerimpersonationcode"></a>
+
+## createCustomerImpersonationCode
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createCustomerImpersonationCode"
+  typeLinks={{
+    CreateCustomerImpersonationCodeResult: '/reference/graphql-api/admin/object-types#createcustomerimpersonationcoderesult',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Creates a one-time code with which the storefront logs in as the Customer. The code is valid
+for 60 seconds and can be exchanged once, with the \`startImpersonationSession\` mutation of the
+Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+"""
+type Mutation {
+  createCustomerImpersonationCode(customerId: ID!): CreateCustomerImpersonationCodeResult!
+}`}
+</GraphQLDoc>
+
 <a name="createcustomerpool"></a>
 
 ## createCustomerPool
@@ -2148,6 +2170,24 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="endcustomerimpersonationsession"></a>
+
+## endCustomerImpersonationSession
+
+<GraphQLDoc
+  type="mutation"
+  typeName="endCustomerImpersonationSession"
+  typeLinks={{
+    Success: '/reference/graphql-api/admin/object-types#success',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Ends a session in which an Administrator is logged in to the storefront as a Customer."""
+type Mutation {
+  endCustomerImpersonationSession(id: ID!): Success!
+}`}
+</GraphQLDoc>
+
 <a name="flushbufferedjobs"></a>
 
 ## flushBufferedJobs
@@ -2291,6 +2331,27 @@ type Mutation {
 >
 {`type Mutation {
   reindex: Job!
+}`}
+</GraphQLDoc>
+
+<a name="releasestockreservation"></a>
+
+## releaseStockReservation
+
+<GraphQLDoc
+  type="mutation"
+  typeName="releaseStockReservation"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Releases a stock reservation. A released reservation of an active Order comes back when the cart
+changes next, if there is stock. Since 4.0.0
+"""
+type Mutation {
+  releaseStockReservation(id: ID!): DeletionResponse!
 }`}
 </GraphQLDoc>
 

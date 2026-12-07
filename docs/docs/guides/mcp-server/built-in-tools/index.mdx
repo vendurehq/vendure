@@ -141,6 +141,8 @@ from `tools/list` and cannot be called. Tool toggles are the primary lever for s
 | `update_customer` | mutating | UpdateCustomer | Update a customer's details |
 | [`add_customer_to_group`](#add_customer_to_group) | mutating | UpdateCustomerGroup | Add a customer to a group |
 | `list_customer_groups` | readonly | ReadCustomerGroup | List customer groups |
+| `list_impersonation_sessions` | readonly | ImpersonateCustomer | List the sessions in which an administrator is logged in to the storefront as a customer (paginated) |
+| `end_impersonation_session` | mutating | ImpersonateCustomer | End such a session. No tool starts one |
 
 ### Stock & inventory
 

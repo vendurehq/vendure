@@ -481,6 +481,8 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "没有可添加的小部件"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -1122,6 +1124,10 @@ msgstr "显示密码"
 msgid "(max: {0})"
 msgstr "(最大: {0})"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1189,6 +1195,7 @@ msgstr "转到首页"
 msgid "Failed to create product"
 msgstr "创建商品失败"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2158,6 +2165,7 @@ msgstr "插入 {row}×{col} 表格"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2568,6 +2576,11 @@ msgstr "从此渠道的全局可用语言中选择"
 msgid "Upload timed out"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "确定要删除此地址吗？"
@@ -2619,6 +2632,10 @@ msgstr "扩展查询文档失败"
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
 msgstr "更新备注失败"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -3126,6 +3143,10 @@ msgstr "集合移动成功"
 msgid "Change selection"
 msgstr "更改选择"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "已注册"
@@ -3392,6 +3413,10 @@ msgstr "新税务类别"
 #: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "当前渠道无可用库存位置"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
@@ -3889,6 +3914,11 @@ msgstr "已添加到组"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Insights"
 msgstr "洞察"
 
@@ -3909,6 +3939,10 @@ msgstr "正在测试配送方式..."
 msgctxt "theme"
 msgid "Dark"
 msgstr "深色"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -4039,6 +4073,10 @@ msgstr "切换标题列"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "New Promotion"
 msgstr "新促销"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -4336,6 +4374,10 @@ msgstr "加粗"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "可用语言"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -5964,6 +6006,10 @@ msgstr "正在加载所选项目..."
 msgid "Failed to set billing address for order: {0}"
 msgstr "设置订单账单地址失败：{0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "无配送地址"
@@ -6031,6 +6077,11 @@ msgstr "添加优惠券代码"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "已为订单设置优惠券代码"
+
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -6304,6 +6355,10 @@ msgstr "ID"
 msgid "Access denied"
 msgstr "访问被拒绝"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
 msgstr "警报"
@@ -6345,6 +6400,11 @@ msgstr "您的最新订单"
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
 msgstr "计划任务"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
@@ -6679,6 +6739,10 @@ msgstr "使用本地身份验证策略"
 msgid "Exists"
 msgstr "已存在"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6700,6 +6764,10 @@ msgstr "热销商品小部件"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
 msgstr "令牌"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
@@ -7236,6 +7304,10 @@ msgstr "所选时间段内的新注册"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "已成功将 {entityIdsLength} {entityType} 分配给渠道"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "全局语言"
@@ -7583,6 +7655,10 @@ msgstr "新卖家"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "搜索税务类别..."
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"

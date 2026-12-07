@@ -2,7 +2,7 @@
 title: "OrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="738" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="804" packageName="@vendure/core" />
 
 
 
@@ -17,6 +17,7 @@ interface OrderOptions {
         | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
     process?: Array<OrderProcess<any>>;
     stockAllocationStrategy?: StockAllocationStrategy;
+    stockReservationStrategy?: StockReservationStrategy;
     mergeStrategy?: OrderMergeStrategy;
     checkoutMergeStrategy?: OrderMergeStrategy;
     orderCodeStrategy?: OrderCodeStrategy;
@@ -97,6 +98,12 @@ Takes an array of objects implementing the [OrderProcess](/reference/typescript-
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/stock-allocation-strategy#stockallocationstrategy'>StockAllocationStrategy</a>`} default={`<a href='/reference/typescript-api/orders/default-stock-allocation-strategy#defaultstockallocationstrategy'>DefaultStockAllocationStrategy</a>`}   />
 
 Determines the point of the order process at which stock gets allocated.
+### stockReservationStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy'>StockReservationStrategy</a>`} default={`<a href='/reference/typescript-api/orders/cart-hold-stock-reservation-strategy#cartholdstockreservationstrategy'>CartHoldStockReservationStrategy</a>`}  since="4.0.0"  />
+
+Decides whether the lines of an active Order reserve stock, how many units, and for how
+long. Set [NoStockReservationStrategy](/reference/typescript-api/orders/no-stock-reservation-strategy#nostockreservationstrategy) to reserve nothing.
 ### mergeStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-merge-strategy#ordermergestrategy'>OrderMergeStrategy</a>`} default={`<a href='/reference/typescript-api/orders/merge-strategies#mergeordersstrategy'>MergeOrdersStrategy</a>`}   />

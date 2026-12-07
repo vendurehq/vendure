@@ -269,6 +269,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/api-keys/index.mdx'),
                 },
                 {
+                    title: 'Customer Impersonation',
+                    slug: 'customer-impersonation',
+                    file: file('docs/guides/developer-guide/customer-impersonation/index.mdx'),
+                },
+                {
                     title: 'Strategies & Configurable Operations',
                     slug: 'strategies-configurable-operations',
                     file: file('docs/guides/developer-guide/strategies-configurable-operations/index.mdx'),

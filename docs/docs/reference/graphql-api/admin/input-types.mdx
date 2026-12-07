@@ -2132,6 +2132,76 @@ input CreatePriceListEntryInput {
 }`}
 </GraphQLDoc>
 
+<a name="customerimpersonationsessionfilterparameter"></a>
+
+## CustomerImpersonationSessionFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerImpersonationSessionFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    CustomerImpersonationSessionFilterParameter: '/reference/graphql-api/admin/input-types#customerimpersonationsessionfilterparameter',
+  }}
+>
+{`input CustomerImpersonationSessionFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  expiresAt: DateOperators
+  _and: [CustomerImpersonationSessionFilterParameter!]
+  _or: [CustomerImpersonationSessionFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsessionlistoptions"></a>
+
+## CustomerImpersonationSessionListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerImpersonationSessionListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    CustomerImpersonationSessionSortParameter: '/reference/graphql-api/admin/input-types#customerimpersonationsessionsortparameter',
+    CustomerImpersonationSessionFilterParameter: '/reference/graphql-api/admin/input-types#customerimpersonationsessionfilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input CustomerImpersonationSessionListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: CustomerImpersonationSessionSortParameter
+  """Allows the results to be filtered"""
+  filter: CustomerImpersonationSessionFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsessionsortparameter"></a>
+
+## CustomerImpersonationSessionSortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="CustomerImpersonationSessionSortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input CustomerImpersonationSessionSortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  expiresAt: SortOrder
+}`}
+</GraphQLDoc>
+
 <a name="customerlistoptions"></a>
 
 ## CustomerListOptions
@@ -4065,6 +4135,11 @@ input PriceListTargetInput {
   stockOnHand: NumberOperators
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: NumberOperators
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: NumberOperators
   outOfStockThreshold: NumberOperators
   """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: BooleanOperators
@@ -4144,6 +4219,11 @@ input PriceListTargetInput {
   stockOnHand: SortOrder
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: SortOrder
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: SortOrder
   outOfStockThreshold: SortOrder
   id: SortOrder
   productId: SortOrder

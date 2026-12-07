@@ -190,7 +190,10 @@ type Mutation {
     Success: '/reference/graphql-api/shop/object-types#success',
   }}
 >
-{`"""End the current authenticated session"""
+{`"""
+End the current authenticated session. In an impersonation session, only that session ends:
+the other sessions of the Customer stay logged in.
+"""
 type Mutation {
   logout: Success!
 }`}
@@ -493,6 +496,28 @@ pass \`shippingMethods\` instead of \`shippingMethodId\`. Exactly one of the two
 """
 type Mutation {
   setOrderShippingMethod(shippingMethodId: [ID!], shippingMethods: [ShippingMethodSelectionInput!]): SetOrderShippingMethodResult!
+}`}
+</GraphQLDoc>
+
+<a name="startimpersonationsession"></a>
+
+## startImpersonationSession
+
+<GraphQLDoc
+  type="mutation"
+  typeName="startImpersonationSession"
+  typeLinks={{
+    StartImpersonationSessionResult: '/reference/graphql-api/shop/object-types#startimpersonationsessionresult',
+    String: '/reference/graphql-api/shop/object-types#string',
+  }}
+>
+{`"""
+Exchanges a one-time code from the \`createCustomerImpersonationCode\` mutation of the Admin API
+for a session in which an Administrator is logged in as the Customer. The code can be used once.
+In the session, the Customer's password and email address cannot be changed.
+"""
+type Mutation {
+  startImpersonationSession(code: String!): StartImpersonationSessionResult!
 }`}
 </GraphQLDoc>
 

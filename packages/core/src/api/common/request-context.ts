@@ -819,8 +819,16 @@ export class RequestContext {
     private static serializableSession(
         session: CachedSession | DeserializedCachedSession,
     ): Omit<CachedSession, 'token'> {
-        const { id, expires, activeOrderId, authenticationStrategy, activeChannelId, cacheExpiry, user } =
-            session;
+        const {
+            id,
+            expires,
+            activeOrderId,
+            authenticationStrategy,
+            activeChannelId,
+            cacheExpiry,
+            user,
+            impersonatingAdministratorId,
+        } = session;
         return {
             id,
             expires,
@@ -828,6 +836,7 @@ export class RequestContext {
             authenticationStrategy,
             activeChannelId,
             cacheExpiry,
+            impersonatingAdministratorId,
             user: user && {
                 id: user.id,
                 identifier: user.identifier,
@@ -1268,6 +1277,17 @@ export class RequestContext {
 
     get activeUserId(): ID | undefined {
         return this.session?.user?.id;
+    }
+
+    /**
+     * @description
+     * The id of the {@link Administrator} who logged in to the storefront as the active User, if
+     * the session is an impersonation session. `activeUserId` is then the User of the Customer.
+     *
+     * @since 4.0.0
+     */
+    get impersonatingAdministratorId(): ID | undefined {
+        return this.session?.user ? this.session.impersonatingAdministratorId : undefined;
     }
 
     /**

@@ -481,6 +481,8 @@ msgstr ""
 msgid "No widgets to add"
 msgstr "ابزارکی برای افزودن وجود ندارد"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -1122,6 +1124,10 @@ msgstr "نمایش رمز عبور"
 msgid "(max: {0})"
 msgstr "(حداکثر: {0})"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Company"
@@ -1189,6 +1195,7 @@ msgstr "رفتن به صفحه اول"
 msgid "Failed to create product"
 msgstr "ایجاد محصول ناموفق بود"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2158,6 +2165,7 @@ msgstr "درج جدول {row} در {col}"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2568,6 +2576,11 @@ msgstr "از زبان‌های موجود سراسری برای این کانا�
 msgid "Upload timed out"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "آیا مطمئن هستید که می‌خواهید این آدرس را حذف کنید؟"
@@ -2619,6 +2632,10 @@ msgstr "گسترش سند پرس‌وجو ناموفق بود"
 #: src/app/routes/_authenticated/_orders/components/order-history/use-order-history.ts
 msgid "Failed to update note"
 msgstr "به‌روزرسانی یادداشت ناموفق بود"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
@@ -3126,6 +3143,10 @@ msgstr "مجموعه‌ها با موفقیت منتقل شدند"
 msgid "Change selection"
 msgstr "تغییر انتخاب"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "ثبت‌نام شده"
@@ -3392,6 +3413,10 @@ msgstr "دسته‌بندی مالیاتی جدید"
 #: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "محل انباری در کانال فعلی موجود نیست"
+
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Successfully created channel"
@@ -3889,6 +3914,11 @@ msgstr "به گروه اضافه شد"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Insights"
 msgstr "بینش‌ها"
 
@@ -3909,6 +3939,10 @@ msgstr "در حال آزمایش روش ارسال..."
 msgctxt "theme"
 msgid "Dark"
 msgstr "تیره"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
@@ -4039,6 +4073,10 @@ msgstr "تغییر وضعیت ستون سرفصل"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "New Promotion"
 msgstr "تبلیغات جدید"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
@@ -4336,6 +4374,10 @@ msgstr "پررنگ"
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
 msgstr "زبان‌های موجود"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -5964,6 +6006,10 @@ msgstr "در حال بارگذاری موارد انتخاب‌شده..."
 msgid "Failed to set billing address for order: {0}"
 msgstr "تنظیم آدرس صورتحساب برای سفارش ناموفق بود: {0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
 msgstr "آدرس ارسال وجود ندارد"
@@ -6031,6 +6077,11 @@ msgstr "افزودن کد کوپن"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "کد کوپن برای سفارش تنظیم شد"
+
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
@@ -6304,6 +6355,10 @@ msgstr "شناسه"
 msgid "Access denied"
 msgstr "دسترسی رد شد"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr ""
+
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
 msgstr "هشدارها"
@@ -6345,6 +6400,11 @@ msgstr "آخرین سفارش‌های شما"
 #: src/lib/framework/defaults.ts
 msgid "Scheduled Tasks"
 msgstr "وظایف زمان‌بندی شده"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
@@ -6679,6 +6739,10 @@ msgstr "استفاده از استراتژی احراز هویت بومی"
 msgid "Exists"
 msgstr "موجود است"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6700,6 +6764,10 @@ msgstr "ابزارک محصولات برتر"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Token"
 msgstr "توکن"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
@@ -7236,6 +7304,10 @@ msgstr "ثبت‌نام‌های جدید در دوره انتخاب‌شده"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "{entityIdsLength} {entityType} با موفقیت به کانال اختصاص داده شد"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "زبان‌های عمومی"
@@ -7583,6 +7655,10 @@ msgstr "فروشنده جدید"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Search tax categories..."
 msgstr "جستجوی دسته‌های مالیاتی..."
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"

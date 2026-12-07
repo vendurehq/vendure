@@ -1,0 +1,67 @@
+---
+title: "StockReservationStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/stock-reservation-strategy.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+
+This strategy decides whether the lines of an active Order reserve stock, how many units, and
+for how long. A reserved unit cannot be added to another Order: the saleable stock of a
+[ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) is reduced by the active reservations of the other Orders.
+
+Vendure asks the strategy again each time the cart changes, so each change restarts the hold. A
+Draft Order reserves nothing until it moves to `ArrangingPayment`. The reservations of an Order
+are released when it is placed or cancelled, and those of a line when stock is allocated for
+it. A ProductVariant which does not track inventory never reserves.
+
+Vendure ships with:
+
+- [CartHoldStockReservationStrategy](/reference/typescript-api/orders/cart-hold-stock-reservation-strategy#cartholdstockreservationstrategy): the default. Every cart reserves its stock for a
+  limited time.
+- [NoStockReservationStrategy](/reference/typescript-api/orders/no-stock-reservation-strategy#nostockreservationstrategy): nothing is reserved, and the saleable stock is checked
+  only when the Order moves to `ArrangingPayment`, as before Vendure v4.0.
+
+Plugins can also hold stock outside an Order with `StockReservationService.holdStock()`.
+Those holds count whichever strategy is set.
+
+Note these limits:
+
+- A reservation counts in every Channel which sells the ProductVariant.
+- Requests which add the same ProductVariant to different carts wait for each other, because
+  the stock check and the reservation happen under one lock of the StockLevel rows.
+- An Administrator who modifies a placed Order can use only the stock which no cart reserves.
+- The search index does not change when stock is reserved. `inStock` in search results can
+  be `true` for a ProductVariant whose stock is all reserved.
+- Reservations need the `READ COMMITTED` isolation level. It is the PostgreSQL default, and
+  Vendure sets it on MySQL and MariaDB. At a stricter level, two carts can reserve the same unit.
+
+:::info
+
+This is configured via the `orderOptions.stockReservationStrategy` property of
+your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface StockReservationStrategy extends InjectableStrategy {
+    getReservation(
+        ctx: RequestContext,
+        order: Order,
+        orderLine: OrderLine,
+    ): OrderLineStockReservation | undefined | Promise<OrderLineStockReservation | undefined>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### getReservation
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => <a href='/reference/typescript-api/orders/order-line-stock-reservation#orderlinestockreservation'>OrderLineStockReservation</a> | undefined | Promise<<a href='/reference/typescript-api/orders/order-line-stock-reservation#orderlinestockreservation'>OrderLineStockReservation</a> | undefined>`}   />
+
+Returns the reservation of the given line of an active Order, or `undefined` to reserve
+nothing. The `customer` of the Order, with its `user`, is loaded when the Order has one.
+
+
+</div>
