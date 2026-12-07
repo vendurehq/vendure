@@ -2,7 +2,7 @@
 title: "SearchStrategyOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
 
 The options of a call to `SearchStrategy.search()`.
 
@@ -10,6 +10,7 @@ The options of a call to `SearchStrategy.search()`.
 interface SearchStrategyOptions {
     enabledOnly: boolean;
     include: SearchStrategyInclude;
+    visibility?: SearchVisibility;
 }
 ```
 
@@ -25,6 +26,12 @@ Only on-sale results, as the Shop API returns them.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-strategy-include#searchstrategyinclude'>SearchStrategyInclude</a>`}   />
 
 
+### visibility
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-visibility#searchvisibility'>SearchVisibility</a>`}   />
+
+The buyer visibility of the search. Undefined is unrestricted. The built-in strategies
+accept it, and do not apply it yet.
 
 
 </div>

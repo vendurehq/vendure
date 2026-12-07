@@ -72,6 +72,10 @@ const SCOPE_BUFFER_MS = 50;
  * the MySQL & Postgres implementations will typically yield better results than the SQLite implementation.
  * :::
  *
+ * It passes the search plugin contract of `\@vendure/testing` on Postgres, MySQL, MariaDB and SQLite.
+ * Its engine check is the contract's `price-range-filter` case, which runs a price range filter
+ * after grouped searches with facets. The SQL databases count and filter in one statement, with
+ * no cache between searches, so the case holds whatever ran before it.
  *
  * @example
  * ```ts
