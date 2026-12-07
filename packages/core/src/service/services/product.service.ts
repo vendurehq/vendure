@@ -609,6 +609,54 @@ export class ProductService {
         );
     }
 
+    /**
+     * @description
+     * Puts Products which are in the Store on sale there, or takes them off sale, by their row in
+     * the Store (`ProductStore.enabled`). A Product the Store lists without a row gets one. It
+     * publishes a {@link ProductStoreEvent} for each Product. Requires the `UpdateCatalog` or
+     * `UpdateProduct` permission in the Store. The Products must be visible in the context; those
+     * which are not are ignored. Use `assignProductsToChannel()` for Products not yet in the Store.
+     *
+     * @since 4.0.0
+     */
+    async setEnabledInStore(ctx: RequestContext, productIds: ID[], storeId: ID, enabled: boolean) {
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
+            Permission.UpdateCatalog,
+            Permission.UpdateProduct,
+        ]);
+        if (!hasPermission) {
+            throw new ForbiddenError();
+        }
+        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        const products = await this.connection.findByIdsInChannel(
+            ctx,
+            Product,
+            productIds,
+            getStoreIdOfRead(ctx),
+            { loadEagerRelations: false },
+        );
+        if (!products.length) {
+            return;
+        }
+        const ids = unique(products.map(p => p.id));
+        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+        const store = await this.channelAssignmentService.getStoreOfChannel(ctx, storeId);
+        const listingChanges = await this.channelAssignmentService.trackStoreListing(
+            ctx,
+            Product,
+            ids,
+            store.id,
+        );
+        await this.channelEnabledChecker.updateEnabledInChannel(
+            ctx,
+            Product,
+            ids,
+            { enabledInChannel: enabled },
+            store.id,
+        );
+        await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
+    }
+
     private async publishProductStoreEvents(
         ctx: RequestContext,
         store: Store,

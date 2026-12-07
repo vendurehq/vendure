@@ -2048,6 +2048,47 @@ export class ProductVariantService {
     }
 
     /**
+     * @description
+     * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
+     * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
+     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` permission in
+     * the Store. The variants must be visible in the context; those which are not are ignored. Use
+     * `assignProductVariantsToChannel()` for variants not yet in the Store.
+     *
+     * @since 4.0.0
+     */
+    async setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) {
+        const hasPermission = await this.roleService.userHasPermissionOn(
+            ctx,
+            { storeId },
+            Permission.UpdateCatalog,
+        );
+        if (!hasPermission) {
+            throw new ForbiddenError();
+        }
+        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        const variants = await this.connection.findByIdsInChannel(
+            ctx,
+            ProductVariant,
+            productVariantIds,
+            getStoreIdOfRead(ctx),
+            { loadEagerRelations: false },
+        );
+        if (!variants.length) {
+            return;
+        }
+        await this.withListingEvents(ctx, variants, [storeId], () =>
+            this.channelEnabledChecker.updateEnabledInChannel(
+                ctx,
+                ProductVariant,
+                variants.map(v => v.id),
+                { enabledInChannel: enabled },
+                storeId,
+            ),
+        );
+    }
+
+    /**
      * Removes the given ProductVariants from the Channel. The caller must have established that it may
      * act on these variants: this method does not check permissions and does not scope the variants to
      * the active Channel. `ProductService.removeProductsFromChannel()` calls it with the variants of a

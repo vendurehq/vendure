@@ -1,0 +1,658 @@
+import {
+    CurrencyCode,
+    LanguageCode,
+    Permission,
+    StoreGlobalCatalog,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
+import {
+    CollectionStore,
+    EventBus,
+    Listing,
+    ListingStatus,
+    ProductStore,
+    ProductStoreEvent,
+    StockLocationChannel,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import path from 'path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { graphql } from './graphql/graphql-admin';
+import {
+    createAdministratorDocument,
+    createChannelDocument,
+    createCollectionDocument,
+    createRoleDocument,
+} from './graphql/shared-definitions';
+import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { createListingDocument, MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
+import { storeScope } from './utils/role-scope';
+
+const productStoreListingsDocument = graphql(`
+    query StoreListingProductListings($productId: ID!, $options: StoreListingListOptions) {
+        productStoreListings(productId: $productId, options: $options) {
+            totalItems
+            items {
+                productId
+                store {
+                    id
+                    code
+                    globalCatalog
+                }
+                storeId
+                storeCode
+                status
+                implicit
+                variants {
+                    listed
+                    paused
+                    notListed
+                }
+                pendingSellerListings
+            }
+        }
+    }
+`);
+
+const variantStoreListingsDocument = graphql(`
+    query StoreListingVariantListings($productVariantId: ID!, $options: StoreListingListOptions) {
+        productVariantStoreListings(productVariantId: $productVariantId, options: $options) {
+            totalItems
+            items {
+                productVariantId
+                storeCode
+                status
+                implicit
+                sellerListings {
+                    sellerId
+                    status
+                }
+            }
+        }
+    }
+`);
+
+const setProductsStoreListingDocument = graphql(`
+    mutation StoreListingSetProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+            storeCode
+            status
+            implicit
+            variants {
+                listed
+                paused
+                notListed
+            }
+        }
+    }
+`);
+
+const setVariantsStoreListingDocument = graphql(`
+    mutation StoreListingSetVariants($input: SetProductVariantsStoreListingInput!) {
+        setProductVariantsStoreListing(input: $input) {
+            productVariantId
+            storeCode
+            status
+        }
+    }
+`);
+
+const setCollectionsStoreListingDocument = graphql(`
+    mutation StoreListingSetCollections($input: SetCollectionsStoreListingInput!) {
+        setCollectionsStoreListing(input: $input) {
+            id
+        }
+    }
+`);
+
+const assignStockLocationsDocument = graphql(`
+    mutation StoreListingAssignStockLocations($input: StockLocationsToStoresInput!) {
+        assignStockLocationsToStores(input: $input) {
+            id
+        }
+    }
+`);
+
+const removeStockLocationsDocument = graphql(`
+    mutation StoreListingRemoveStockLocations($input: StockLocationsToStoresInput!) {
+        removeStockLocationsFromStores(input: $input) {
+            id
+        }
+    }
+`);
+
+const productStoreIdsDocument = graphql(`
+    query StoreListingProductStoreIds($id: ID!) {
+        product(id: $id) {
+            id
+            storeIds
+            variants {
+                id
+                storeIds
+            }
+        }
+    }
+`);
+
+const setGlobalCatalogDocument = graphql(`
+    mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
+            ... on Channel {
+                id
+            }
+        }
+    }
+`);
+
+const FORBIDDEN = 'You are not currently authorized to perform this action';
+
+describe('Store listing API', () => {
+    const { server, adminClient } = createTestEnvironment(testConfig());
+    const productEvents: ProductStoreEvent[] = [];
+    const storeAdmin = { emailAddress: 'selected-admin@test.com', password: 'test' };
+    // T_1 (Laptop) has four variants. Both are global Products.
+    const productId = 'T_1';
+    const variantIds = ['T_1', 'T_2', 'T_3', 'T_4'];
+    let selectedStoreId: string;
+    let allStoreId: string;
+    let marketplace: MarketplaceFixture;
+
+    const numericId = (id: string) => Number(id.replace('T_', ''));
+
+    function repository<T extends object>(entity: new (...args: any[]) => T) {
+        return server.app.get(TransactionalConnection).rawConnection.getRepository(entity);
+    }
+
+    async function createStore(code: string) {
+        const { createChannel } = await adminClient.query(createChannelDocument, {
+            input: {
+                code,
+                token: code,
+                defaultLanguageCode: LanguageCode.en,
+                defaultCurrencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            },
+        });
+        return (createChannel as { id: string }).id;
+    }
+
+    async function listingsByCode(options?: { storeCode?: string; skip?: number; take?: number }) {
+        const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+            productId,
+            options,
+        });
+        return new Map(productStoreListings.items.map(item => [item.storeCode, item]));
+    }
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-full.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        server.app
+            .get(EventBus)
+            .ofType(ProductStoreEvent)
+            .subscribe(event => productEvents.push(event));
+        selectedStoreId = await createStore('listing-selected');
+        allStoreId = await createStore('listing-all');
+        await adminClient.query(setGlobalCatalogDocument, {
+            id: allStoreId,
+            globalCatalog: StoreGlobalCatalog.ALL,
+        });
+
+        // An administrator of the SELECTED Store only, with a Role that Store owns
+        adminClient.setChannelToken('listing-selected');
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'listing-selected-editor',
+                description: 'Catalog editor of one Store',
+                permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
+            },
+        });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                ...storeAdmin,
+                firstName: 'Selma',
+                lastName: 'Selected',
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(selectedStoreId) }],
+            },
+        });
+        marketplace = await setUpMarketplace(adminClient);
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    describe('reading', () => {
+        it('a global context reads every Store, with the implicit listings of an ALL Store', async () => {
+            const rows = await listingsByCode();
+            expect(rows.get('listing-all')).toEqual({
+                productId,
+                store: { id: allStoreId, code: 'listing-all', globalCatalog: StoreGlobalCatalog.ALL },
+                storeId: allStoreId,
+                storeCode: 'listing-all',
+                status: StoreListingStatus.LISTED,
+                implicit: true,
+                variants: { listed: 4, paused: 0, notListed: 0 },
+                pendingSellerListings: 0,
+            });
+            expect(rows.get('listing-selected')).toMatchObject({
+                status: StoreListingStatus.NOT_LISTED,
+                implicit: false,
+                variants: { listed: 0, paused: 0, notListed: 4 },
+            });
+            // No row was written to read it
+            expect(
+                await repository(ProductStore).countBy({ productId: 1, storeId: numericId(allStoreId) }),
+            ).toBe(0);
+        });
+
+        it('a variant reads the same way', async () => {
+            const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
+                productVariantId: variantIds[0],
+                options: { storeCode: 'listing-' },
+            });
+            expect(productVariantStoreListings.totalItems).toBe(2);
+            expect(productVariantStoreListings.items).toEqual([
+                {
+                    productVariantId: variantIds[0],
+                    storeCode: 'listing-all',
+                    status: StoreListingStatus.LISTED,
+                    implicit: true,
+                    sellerListings: [],
+                },
+                {
+                    productVariantId: variantIds[0],
+                    storeCode: 'listing-selected',
+                    status: StoreListingStatus.NOT_LISTED,
+                    implicit: false,
+                    sellerListings: [],
+                },
+            ]);
+        });
+
+        it('a Store context reads only its own Store', async () => {
+            adminClient.setChannelToken('listing-all');
+            try {
+                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                    productId,
+                });
+                expect(productStoreListings.totalItems).toBe(1);
+                expect(productStoreListings.items.map(i => i.storeCode)).toEqual(['listing-all']);
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        });
+
+        it("lists the Sellers' Listings, and counts those waiting for approval", async () => {
+            const { kettle, acme, outlet, megaMart } = marketplace;
+            await adminClient.query(createListingDocument, {
+                input: { productVariantId: kettle.variantId, storeId: outlet.id, sellerId: acme.id },
+            });
+            const { productVariantStoreListings } = await adminClient.query(variantStoreListingsDocument, {
+                productVariantId: kettle.variantId,
+                options: { storeCode: 'megamart' },
+            });
+            expect(productVariantStoreListings.items[0].sellerListings).toEqual([
+                { sellerId: acme.id, status: ListingStatus.APPROVED },
+                { sellerId: marketplace.bolt.id, status: ListingStatus.APPROVED },
+            ]);
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId: kettle.productId,
+            });
+            const byId = new Map(productStoreListings.items.map(i => [i.storeId, i]));
+            expect(byId.get(outlet.id)?.pendingSellerListings).toBe(1);
+            expect(byId.get(megaMart.id)).toMatchObject({
+                status: StoreListingStatus.LISTED,
+                pendingSellerListings: 0,
+            });
+        });
+    });
+
+    describe('writing', () => {
+        it('pausing in an ALL Store writes one row, and resuming puts it back on sale', async () => {
+            productEvents.length = 0;
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: { productIds: [productId], storeIds: [allStoreId], status: StoreListingStatus.PAUSED },
+            });
+            expect(setProductsStoreListing).toEqual([
+                {
+                    productId,
+                    storeCode: 'listing-all',
+                    status: StoreListingStatus.PAUSED,
+                    implicit: true,
+                    variants: { listed: 4, paused: 0, notListed: 0 },
+                },
+            ]);
+            const storeId = numericId(allStoreId);
+            expect(await repository(ProductStore).findBy({ productId: 1, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+            expect(await repository(Listing).countBy({ productVariantId: 1, storeId })).toBe(0);
+            await vi.waitFor(() => expect(productEvents.length).toBe(1));
+            expect(productEvents[0].listed).toEqual({ before: true, after: false });
+
+            const { setProductsStoreListing: resumed } = await adminClient.query(
+                setProductsStoreListingDocument,
+                {
+                    input: {
+                        productIds: [productId],
+                        storeIds: [allStoreId],
+                        status: StoreListingStatus.LISTED,
+                    },
+                },
+            );
+            expect(resumed[0].status).toBe(StoreListingStatus.LISTED);
+            expect(await repository(ProductStore).countBy({ productId: 1, storeId })).toBe(1);
+        });
+
+        it('lists a Product and its variants in a SELECTED Store', async () => {
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: [productId],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            expect(setProductsStoreListing).toEqual([
+                {
+                    productId,
+                    storeCode: 'listing-selected',
+                    status: StoreListingStatus.LISTED,
+                    implicit: false,
+                    variants: { listed: 4, paused: 0, notListed: 0 },
+                },
+            ]);
+            const { product } = await adminClient.query(productStoreIdsDocument, { id: productId });
+            expect(product?.storeIds).toEqual(expect.arrayContaining([selectedStoreId, allStoreId]));
+            expect(product?.variants.every(v => v.storeIds.includes(selectedStoreId))).toBe(true);
+        });
+
+        it('pauses one variant in the Store', async () => {
+            const { setProductVariantsStoreListing } = await adminClient.query(
+                setVariantsStoreListingDocument,
+                {
+                    input: {
+                        productVariantIds: [variantIds[0]],
+                        storeIds: [selectedStoreId],
+                        status: StoreListingStatus.PAUSED,
+                    },
+                },
+            );
+            expect(setProductVariantsStoreListing).toEqual([
+                {
+                    productVariantId: variantIds[0],
+                    storeCode: 'listing-selected',
+                    status: StoreListingStatus.PAUSED,
+                },
+            ]);
+            const rows = await listingsByCode({ storeCode: 'listing-selected' });
+            expect(rows.get('listing-selected')?.variants).toEqual({ listed: 3, paused: 1, notListed: 0 });
+        });
+
+        it('unlisting removes a Product from a SELECTED Store', async () => {
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: [productId],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
+            });
+            expect(setProductsStoreListing[0]).toMatchObject({
+                status: StoreListingStatus.NOT_LISTED,
+                variants: { listed: 0, paused: 0, notListed: 4 },
+            });
+            const { product } = await adminClient.query(productStoreIdsDocument, { id: productId });
+            expect(product?.storeIds).not.toContain(selectedStoreId);
+        });
+
+        it('unlisting in an ALL Store pauses the Product, which stays in the Store', async () => {
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: [productId],
+                    storeIds: [allStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
+            });
+            expect(setProductsStoreListing[0]).toMatchObject({
+                status: StoreListingStatus.PAUSED,
+                implicit: true,
+            });
+            await adminClient.query(setProductsStoreListingDocument, {
+                input: { productIds: [productId], storeIds: [allStoreId], status: StoreListingStatus.LISTED },
+            });
+        });
+
+        it('lists and unlists Collections in a Store', async () => {
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [],
+                    translations: [
+                        { languageCode: LanguageCode.en, name: 'Listed', slug: 'listed', description: '' },
+                    ],
+                },
+            });
+            const collectionId = numericId(createCollection.id);
+            const storeId = numericId(selectedStoreId);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: true },
+            });
+            expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(1);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: { collectionIds: [createCollection.id], storeIds: [selectedStoreId], listed: false },
+            });
+            expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(0);
+        });
+
+        it('assigns StockLocations to Stores and removes them', async () => {
+            const storesOfLocation = async () =>
+                (
+                    await server.app
+                        .get(TransactionalConnection)
+                        .rawConnection.getRepository(StockLocationChannel)
+                        .findBy({ stockLocationId: 1 })
+                )
+                    .map(row => `T_${row.channelId}`)
+                    .sort();
+            const { assignStockLocationsToStores } = await adminClient.query(assignStockLocationsDocument, {
+                input: { stockLocationIds: ['T_1'], storeIds: [selectedStoreId, allStoreId] },
+            });
+            expect(assignStockLocationsToStores.map(l => l.id)).toEqual(['T_1']);
+            expect(await storesOfLocation()).toEqual(expect.arrayContaining([selectedStoreId, allStoreId]));
+            await adminClient.query(removeStockLocationsDocument, {
+                input: { stockLocationIds: ['T_1'], storeIds: [selectedStoreId] },
+            });
+            const after = await storesOfLocation();
+            expect(after).not.toContain(selectedStoreId);
+            expect(after).toContain(allStoreId);
+        });
+    });
+
+    describe('a Store administrator', () => {
+        // A SELECTED Store which does not have the Product
+        let otherStoreId: string;
+
+        beforeAll(async () => {
+            otherStoreId = await createStore('listing-other');
+            await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: [productId],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            adminClient.setChannelToken('listing-selected');
+            await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
+        });
+
+        afterAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        it('pauses and resumes a Product in their own Store', async () => {
+            const setStatus = async (status: StoreListingStatus) => {
+                const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                    input: { productIds: [productId], storeIds: [selectedStoreId], status },
+                });
+                return setProductsStoreListing.map(r => r.status);
+            };
+            expect(await setStatus(StoreListingStatus.PAUSED)).toEqual([StoreListingStatus.PAUSED]);
+            expect(await setStatus(StoreListingStatus.LISTED)).toEqual([StoreListingStatus.LISTED]);
+        });
+
+        // As for assignProductsToChannel, the Products must be visible in the context's Store
+        it('ignores a Product which their Store does not have', async () => {
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: ['T_2'],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            expect(setProductsStoreListing).toEqual([]);
+        });
+
+        it(
+            "can't list in another Store",
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setProductsStoreListingDocument, {
+                        input: {
+                            productIds: [productId],
+                            storeIds: [allStoreId],
+                            status: StoreListingStatus.PAUSED,
+                        },
+                    }),
+                FORBIDDEN,
+            ),
+        );
+
+        // Unlisting what a Store does not have writes nothing, but must still be refused
+        it(
+            "can't unlist in another Store which does not have the Product",
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setProductsStoreListingDocument, {
+                        input: {
+                            productIds: [productId],
+                            storeIds: [otherStoreId],
+                            status: StoreListingStatus.NOT_LISTED,
+                        },
+                    }),
+                FORBIDDEN,
+            ),
+        );
+
+        it(
+            "can't unlist a variant in another Store which does not have it",
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setVariantsStoreListingDocument, {
+                        input: {
+                            productVariantIds: [variantIds[0]],
+                            storeIds: [otherStoreId],
+                            status: StoreListingStatus.NOT_LISTED,
+                        },
+                    }),
+                FORBIDDEN,
+            ),
+        );
+
+        // Their Role has UpdateCatalog, but unlisting a Collection needs DeleteCatalog
+        it(
+            "can't unlist a Collection in their own Store without a Delete permission",
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setCollectionsStoreListingDocument, {
+                        input: { collectionIds: ['T_2'], storeIds: [selectedStoreId], listed: false },
+                    }),
+                FORBIDDEN,
+            ),
+        );
+
+        it(
+            "can't pause a variant in another Store",
+            assertThrowsWithMessage(
+                () =>
+                    adminClient.query(setVariantsStoreListingDocument, {
+                        input: {
+                            productVariantIds: [variantIds[0]],
+                            storeIds: [allStoreId],
+                            status: StoreListingStatus.PAUSED,
+                        },
+                    }),
+                FORBIDDEN,
+            ),
+        );
+    });
+
+    describe('paging', () => {
+        beforeAll(async () => {
+            for (let i = 0; i < 46; i++) {
+                await createStore(`page-${String(i).padStart(2, '0')}`);
+            }
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        it('pages the Stores by code', async () => {
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId,
+                options: { storeCode: 'page-', skip: 3, take: 3 },
+            });
+            expect(productStoreListings.totalItems).toBe(46);
+            expect(productStoreListings.items.map(i => i.storeCode)).toEqual([
+                'page-03',
+                'page-04',
+                'page-05',
+            ]);
+        });
+
+        it('matches the Store code without case, and takes % and _ literally', async () => {
+            const totalFor = async (storeCode: string) => {
+                const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                    productId,
+                    options: { storeCode },
+                });
+                return productStoreListings.totalItems;
+            };
+            expect(await totalFor('PAGE-')).toBe(46);
+            expect(await totalFor('page_')).toBe(0);
+            expect(await totalFor('page%')).toBe(0);
+        });
+
+        it('reads a page of 50 Stores with as many queries as a page of 5', async () => {
+            const logQuery = vi.spyOn(
+                server.app.get(TransactionalConnection).rawConnection.logger,
+                'logQuery',
+            );
+            try {
+                const countQueries = async (take: number) => {
+                    logQuery.mockClear();
+                    const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                        productId,
+                        options: { take },
+                    });
+                    expect(productStoreListings.items.length).toBe(take);
+                    return logQuery.mock.calls.length;
+                };
+                const small = await countQueries(5);
+                const large = await countQueries(50);
+                expect(large).toBe(small);
+            } finally {
+                logQuery.mockRestore();
+            }
+        });
+    });
+});
