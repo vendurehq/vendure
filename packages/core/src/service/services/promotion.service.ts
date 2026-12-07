@@ -292,8 +292,9 @@ export class PromotionService {
             channelId: getAdminReadChannelId(ctx),
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, promotion, [Permission.DeletePromotion]);
-        promotion.deletedAt = new Date();
-        await this.connection.getRepository(ctx, Promotion).save(promotion, { reload: false });
+        await this.connection
+            .getRepository(ctx, Promotion)
+            .update({ id: promotionId }, { deletedAt: new Date() });
         await this.eventBus.publish(new PromotionEvent(ctx, promotion, 'deleted', promotionId));
 
         return {

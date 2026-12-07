@@ -759,12 +759,11 @@ export class OrderService implements OnApplicationBootstrap {
             return;
         }
         // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.bulkUpdate(
-            ctx,
-            Order,
-            { id: order.id },
-            { storeId: market.storeId, marketId: market.id, currencyCode: market.currencyCode },
-        );
+        await this.connection.getRepository(ctx, Order).update(order.id, {
+            storeId: market.storeId,
+            marketId: market.id,
+            currencyCode: market.currencyCode,
+        });
         order.storeId = market.storeId;
         order.marketId = market.id;
         order.market = market;
@@ -918,12 +917,11 @@ export class OrderService implements OnApplicationBootstrap {
             return interceptorError;
         }
         // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.bulkUpdate(
-            ctx,
-            Order,
-            { id: order.id },
-            { storeId: market.storeId, marketId: market.id, currencyCode: market.currencyCode },
-        );
+        await this.connection.getRepository(ctx, Order).update(order.id, {
+            storeId: market.storeId,
+            marketId: market.id,
+            currencyCode: market.currencyCode,
+        });
         order.storeId = market.storeId;
         order.marketId = market.id;
         order.market = market;
@@ -1035,12 +1033,9 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         for (const [reason, changedLines] of changed) {
-            await this.connection.bulkUpdate(
-                ctx,
-                OrderLine,
-                { id: In(changedLines.map(line => line.id)) },
-                { notPurchasableReason: reason },
-            );
+            await this.connection
+                .getRepository(ctx, OrderLine)
+                .update({ id: In(changedLines.map(line => line.id)) }, { notPurchasableReason: reason });
         }
         return linesToCheck.filter(line => line.notPurchasableReason != null);
     }
@@ -1071,12 +1066,9 @@ export class OrderService implements OnApplicationBootstrap {
             }
             const previousSalesChannelId = lockedOrder.salesChannelId ?? null;
             // TODO(v4-channels P6-6): provisional: the Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
-            await this.connection.bulkUpdate(
-                txCtx,
-                Order,
-                { id: lockedOrder.id },
-                { salesChannelId: salesChannel.id },
-            );
+            await this.connection
+                .getRepository(txCtx, Order)
+                .update(lockedOrder.id, { salesChannelId: salesChannel.id });
             lockedOrder.salesChannelId = salesChannel.id;
             lockedOrder.salesChannel = salesChannel;
             await this.historyService.createHistoryEntryForOrder({
@@ -1137,12 +1129,9 @@ export class OrderService implements OnApplicationBootstrap {
                 throw new EntityNotFoundError('StockLocation', stockLocationId);
             }
         }
-        await this.connection.bulkUpdate(
-            ctx,
-            Order,
-            { id: order.id },
-            { collectAtStockLocationId: stockLocationId },
-        );
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { collectAtStockLocationId: stockLocationId });
         return assertFound(this.findOne(ctx, order.id));
     }
 
@@ -2021,7 +2010,7 @@ export class OrderService implements OnApplicationBootstrap {
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         await this.assertShipsToCountry(ctx, order, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { shippingAddress });
+        await this.connection.getRepository(ctx, Order).update(order.id, { shippingAddress });
         order.shippingAddress = shippingAddress;
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2082,7 +2071,7 @@ export class OrderService implements OnApplicationBootstrap {
         }
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const billingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { billingAddress });
+        await this.connection.getRepository(ctx, Order).update(order.id, { billingAddress });
         order.billingAddress = billingAddress;
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2104,7 +2093,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (frozenError) {
             return frozenError;
         }
-        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { shippingAddress: {} });
+        await this.connection.getRepository(ctx, Order).update(order.id, { shippingAddress: {} });
         order.shippingAddress = {};
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2126,7 +2115,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (frozenError) {
             return frozenError;
         }
-        await this.connection.bulkUpdate(ctx, Order, { id: order.id }, { billingAddress: {} });
+        await this.connection.getRepository(ctx, Order).update(order.id, { billingAddress: {} });
         order.billingAddress = {};
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -3290,14 +3279,16 @@ export class OrderService implements OnApplicationBootstrap {
                   });
         // If there is a Session referencing the Order to be deleted, we must first remove that
         // reference in order to avoid a foreign key error. See https://github.com/vendurehq/vendure/issues/1454
-        await this.connection.bulkUpdate(
-            ctx,
-            Session,
-            { activeOrderId: orderToDelete.id },
-            { activeOrderId: null },
-        );
+        const sessions = await this.connection
+            .getRepository(ctx, Session)
+            .find({ where: { activeOrderId: orderToDelete.id } });
+        if (sessions.length) {
+            await this.connection
+                .getRepository(ctx, Session)
+                .update(sessions.map(s => s.id) as string[], { activeOrder: null });
+        }
         const deletedOrder = new Order(orderToDelete);
-        await this.connection.bulkDelete(ctx, Order, { id: orderToDelete.id });
+        await this.connection.getRepository(ctx, Order).delete(orderToDelete.id);
         await this.eventBus.publish(new OrderEvent(ctx, deletedOrder, 'deleted'));
     }
 
@@ -3941,12 +3932,9 @@ export class OrderService implements OnApplicationBootstrap {
             const stillRefused = refused.filter(key => asked.has(key));
             if (stillRefused.length !== refused.length) {
                 order.refusedPricingKeys = stillRefused.length ? stillRefused : null;
-                await this.connection.bulkUpdate(
-                    ctx,
-                    Order,
-                    { id: order.id },
-                    { refusedPricingKeys: order.refusedPricingKeys },
-                );
+                await this.connection
+                    .getRepository(ctx, Order)
+                    .update(order.id, { refusedPricingKeys: order.refusedPricingKeys });
             }
             if (!returned?.addLines?.length && !returned?.removeLines?.length) {
                 shortfalls = [];
@@ -4019,12 +4007,9 @@ export class OrderService implements OnApplicationBootstrap {
             ),
             ...problems,
         ];
-        await this.connection.bulkUpdate(
-            ctx,
-            Order,
-            { id: order.id },
-            { pricingProblems: order.pricingProblems },
-        );
+        await this.connection
+            .getRepository(ctx, Order)
+            .update(order.id, { pricingProblems: order.pricingProblems });
     }
 
     /**
@@ -4092,20 +4077,14 @@ export class OrderService implements OnApplicationBootstrap {
         const newlyAddedShippingLineIds = shippingLineIdsPost.filter(id => !shippingLineIdsPre.includes(id));
 
         if (removedShippingLineIds.length) {
-            await this.connection.bulkUpdate(
-                ctx,
-                ShippingLine,
-                { id: In(removedShippingLineIds), order: { id: order.id } },
-                { order: null },
-            );
+            await this.connection
+                .getRepository(ctx, ShippingLine)
+                .update({ id: In(removedShippingLineIds), order: { id: order.id } }, { order: null as any });
         }
         if (newlyAddedShippingLineIds.length) {
-            await this.connection.bulkUpdate(
-                ctx,
-                ShippingLine,
-                { id: In(newlyAddedShippingLineIds) },
-                { order: { id: order.id } },
-            );
+            await this.connection
+                .getRepository(ctx, ShippingLine)
+                .update({ id: In(newlyAddedShippingLineIds) }, { order: { id: order.id } });
         }
     }
 

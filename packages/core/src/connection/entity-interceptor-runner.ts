@@ -7,6 +7,7 @@ import {
     EntityManager,
     EntityMetadata,
     FindOptionsWhere,
+    In,
     ObjectLiteral,
     ObjectType,
     QueryRunner,
@@ -30,6 +31,7 @@ const loggerCtx = 'EntityInterceptor';
 type EntityTarget = EntityMetadata['target'];
 type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
+type WriteCriteria<T extends ObjectLiteral> = Parameters<Repository<T>['update']>[0];
 
 /**
  * Runs the {@link EntityInterceptor}s for the writes of a transaction which has a RequestContext:
@@ -97,16 +99,44 @@ export class EntityInterceptorRunner {
         }
     }
 
-    async bulkUpdate<T extends ObjectLiteral>(
+    /**
+     * Returns the repository with its `update()`, `delete()`, `increment()` and `decrement()` run
+     * through the interceptors. TypeORM gives a subscriber no rows for these writes, so they load
+     * the rows first.
+     */
+    wrapRepository<T extends ObjectLiteral>(repository: Repository<T>): Repository<T> {
+        return new Proxy(repository, {
+            get: (target, prop, receiver) => {
+                switch (prop) {
+                    case 'update':
+                        return (criteria: WriteCriteria<T>, values: QueryDeepPartialEntity<T>) =>
+                            this.bulkUpdate(target, toWhere(target, criteria), values);
+                    case 'delete':
+                        return (criteria: WriteCriteria<T>) =>
+                            this.bulkDelete(target, toWhere(target, criteria));
+                    case 'increment':
+                        return (where: FindOptionsWhere<T>, propertyPath: string, value: number | string) =>
+                            this.bulkIncrement(target, where, propertyPath, Number(value));
+                    case 'decrement':
+                        return (where: FindOptionsWhere<T>, propertyPath: string, value: number | string) =>
+                            this.bulkIncrement(target, where, propertyPath, -Number(value));
+                    default:
+                        return Reflect.get(target, prop, receiver);
+                }
+            },
+        });
+    }
+
+    private async bulkUpdate<T extends ObjectLiteral>(
         repository: Repository<T>,
-        where: FindOptionsWhere<T>,
+        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
         values: QueryDeepPartialEntity<T>,
     ): Promise<UpdateResult> {
         await this.runUpdateHooks(repository, where, () => values as DeepPartial<T>);
         return this.interceptedBulkWrite.run(true, () => repository.update(where, values));
     }
 
-    async bulkIncrement<T extends ObjectLiteral>(
+    private async bulkIncrement<T extends ObjectLiteral>(
         repository: Repository<T>,
         where: FindOptionsWhere<T>,
         propertyPath: string,
@@ -124,9 +154,9 @@ export class EntityInterceptorRunner {
         return this.interceptedBulkWrite.run(true, () => repository.increment(where, propertyPath, value));
     }
 
-    async bulkDelete<T extends ObjectLiteral>(
+    private async bulkDelete<T extends ObjectLiteral>(
         repository: Repository<T>,
-        where: FindOptionsWhere<T>,
+        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
     ): Promise<DeleteResult> {
         const { queryRunner } = repository.manager;
         if (this.isIntercepted(queryRunner, repository.metadata.target)) {
@@ -155,16 +185,15 @@ export class EntityInterceptorRunner {
         }
         this.warnedBulkWrites.add(key);
         Logger.warn(
-            `A bulk ${write} of ${target.name} skipped its EntityInterceptors. Use save() and remove(), ` +
-                'or the bulkUpdate(), bulkIncrement() and bulkDelete() methods of the TransactionalConnection, ' +
-                'to run them.',
+            `A bulk ${write} of ${target.name} skipped its EntityInterceptors. Write through the repository ` +
+                'which TransactionalConnection.getRepository(ctx, entity) returns to run them.',
             loggerCtx,
         );
     }
 
     private async runUpdateHooks<T extends ObjectLiteral>(
         repository: Repository<T>,
-        where: FindOptionsWhere<T>,
+        where: FindOptionsWhere<T> | Array<FindOptionsWhere<T>>,
         getValues: (before: T) => DeepPartial<T>,
     ) {
         const { manager } = repository;
@@ -228,6 +257,28 @@ export class EntityInterceptorRunner {
             }
         }
     }
+}
+
+/**
+ * Turns the ids which `update()` and `delete()` accept into a `where` object, as TypeORM does for
+ * an entity with one primary column.
+ */
+function toWhere<T extends ObjectLiteral>(
+    repository: Repository<T>,
+    criteria: WriteCriteria<T>,
+): FindOptionsWhere<T> | Array<FindOptionsWhere<T>> {
+    const isId = (value: unknown) => typeof value === 'string' || typeof value === 'number';
+    const [primaryColumn, ...otherPrimaryColumns] = repository.metadata.primaryColumns;
+    if (!primaryColumn || otherPrimaryColumns.length) {
+        return criteria as FindOptionsWhere<T>;
+    }
+    if (isId(criteria)) {
+        return primaryColumn.createValueMap(criteria) as FindOptionsWhere<T>;
+    }
+    if (Array.isArray(criteria) && criteria.length && criteria.every(isId)) {
+        return primaryColumn.createValueMap(In(criteria as Array<string | number>)) as FindOptionsWhere<T>;
+    }
+    return criteria as FindOptionsWhere<T> | Array<FindOptionsWhere<T>>;
 }
 
 function getChangedFields(metadata: EntityMetadata, before: ObjectLiteral, values: ObjectLiteral): string[] {

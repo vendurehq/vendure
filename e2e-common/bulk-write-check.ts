@@ -11,7 +11,7 @@ const STORE_MIRROR =
 const ALLOWED_BULK_WRITES: Record<string, string> = {
     'CacheItem delete':
         'SqlCacheStrategy.delete() writes outside the transaction, which only shows here because sqljs shares one connection',
-    'InterceptedNote update': 'entity-interceptor.e2e-spec.ts checks the warning with a repository update',
+    'InterceptedNote update': 'entity-interceptor.e2e-spec.ts checks the warning with a QueryBuilder update',
     'Market delete': STORE_MIRROR,
     'Market update': STORE_MIRROR,
     'PriceList delete': STORE_MIRROR,

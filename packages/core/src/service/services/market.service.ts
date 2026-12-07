@@ -442,7 +442,7 @@ export class MarketService {
         const deletedMarket = new Market(market);
         const manager = this.connection.getRepository(ctx, Market).manager;
         await removeMarketsFromPriceLists(manager, { deleted: [id] });
-        await this.connection.bulkDelete(ctx, Market, { id });
+        await this.connection.getRepository(ctx, Market).delete(id);
         await this.channelService.syncStoreWithMarkets(ctx, market.storeId);
         await this.eventBus.publish(new MarketEvent(ctx, deletedMarket, 'deleted', id));
         return { result: DeletionResult.DELETED };

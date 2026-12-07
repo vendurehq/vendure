@@ -148,7 +148,7 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
     /**
      * @description
      * Called before an existing entity is updated: when it is saved with `save()`, and for each
-     * row which {@link TransactionalConnection}`.bulkUpdate()` or `bulkIncrement()` changes. It is
+     * row which `update()`, `increment()` or `decrement()` of a repository changes. It is
      * not called when a write changes nothing, or when the write is a deletion which sets `deletedAt`.
      */
     willUpdate?(
@@ -160,7 +160,7 @@ export interface EntityInterceptor<T extends VendureEntity = VendureEntity> exte
     /**
      * @description
      * Called before an entity is deleted: when it is removed with `remove()` or `softRemove()`,
-     * for each row which {@link TransactionalConnection}`.bulkDelete()` deletes, and when a write
+     * for each row which `delete()` of a repository deletes, and when a write
      * sets its `deletedAt` date, which is how Vendure deletes entities such as Product.
      */
     willDelete?(

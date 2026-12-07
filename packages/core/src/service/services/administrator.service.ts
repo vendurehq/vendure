@@ -507,8 +507,7 @@ export class AdministratorService {
         if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
             throw new UserInputError('error.cannot-delete-own-administrator');
         }
-        administrator.deletedAt = new Date();
-        await this.connection.getRepository(ctx, Administrator).save(administrator, { reload: false });
+        await this.connection.getRepository(ctx, Administrator).update({ id }, { deletedAt: new Date() });
         await this.roleAssignmentService.removeAllAssignmentsForUser(ctx, administrator.user.id);
         await this.userService.softDelete(ctx, administrator.user.id);
         await this.eventBus.publish(new AdministratorEvent(ctx, administrator, 'deleted', id));

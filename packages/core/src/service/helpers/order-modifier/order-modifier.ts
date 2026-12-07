@@ -1350,12 +1350,9 @@ export class OrderModifier {
         }
         // Detach every OrderLine, in the database and in memory, so that a line which the strategy
         // does not assign below keeps no reference to a removed or changed ShippingLine
-        await this.connection.bulkUpdate(
-            ctx,
-            OrderLine,
-            { id: In(order.lines.map(l => l.id)) },
-            { shippingLineId: null },
-        );
+        await this.connection
+            .getRepository(ctx, OrderLine)
+            .update({ id: In(order.lines.map(l => l.id)) }, { shippingLineId: null });
         for (const line of order.lines) {
             line.shippingLine = undefined;
             line.shippingLineId = undefined;
@@ -1374,12 +1371,12 @@ export class OrderModifier {
             for (const line of orderLinesForShippingLine) {
                 assignedLineIds.add(String(line.id));
             }
-            await this.connection.bulkUpdate(
-                ctx,
-                OrderLine,
-                { id: In(orderLinesForShippingLine.map(l => l.id)) },
-                { shippingLineId: shippingLine.id },
-            );
+            await this.connection
+                .getRepository(ctx, OrderLine)
+                .update(
+                    { id: In(orderLinesForShippingLine.map(l => l.id)) },
+                    { shippingLineId: shippingLine.id },
+                );
             // Matched by id, as the strategy may return other instances than those of order.lines
             for (const line of order.lines) {
                 if (orderLinesForShippingLine.some(assigned => idsAreEqual(assigned.id, line.id))) {

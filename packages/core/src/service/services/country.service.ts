@@ -6,7 +6,6 @@ import {
     UpdateCountryInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -151,25 +150,14 @@ export class CountryService {
      * clears the cached Channels, Stores and Markets.
      */
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
-        await this.connection.bulkUpdate(
-            ctx,
-            Market,
-            { taxCountryCode: previousCode },
-            { taxCountryCode: code },
-        );
         const repository = this.connection.getRepository(ctx, Channel);
+        await this.connection
+            .getRepository(ctx, Market)
+            .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
-        if (!channels.length) {
-            return;
-        }
-        await this.connection.bulkUpdate(
-            ctx,
-            Channel,
-            { id: In(channels.map(channel => channel.id)) },
-            { taxCountryCode: code },
-        );
         for (const channel of channels) {
             channel.taxCountryCode = code;
+            await repository.update(channel.id, { taxCountryCode: code });
             await writeStoreMirror(repository.manager, [channel.id]);
             await this.eventBus.publish(
                 new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),

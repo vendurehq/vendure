@@ -103,17 +103,9 @@ SQLite and sql.js give every request the same database connection, so a second r
 
 ## Bulk writes
 
-TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `increment()`, `decrement()` or `restore()` of a repository, and an update or delete built with the QueryBuilder, change rows without loading them, so interceptors do not see them. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
 
-Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
-
-A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
-
-To change rows without loading them and still run the interceptors, use the bulk methods of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/):
-
-- `bulkUpdate(ctx, Entity, where, values)` instead of `update()`
-- `bulkIncrement(ctx, Entity, where, property, value)` instead of `increment()` and `decrement()`
-- `bulkDelete(ctx, Entity, where)` instead of `delete()`
+The repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns runs these four methods through the interceptors. You write the update as usual:
 
 ```ts title="src/plugins/loyalty/loyalty.service.ts"
 import { Injectable } from '@nestjs/common';
@@ -127,21 +119,26 @@ export class LoyaltyService {
     constructor(private connection: TransactionalConnection) {}
 
     async expireCards(ctx: RequestContext, before: Date) {
-        await this.connection.bulkUpdate(
-            ctx,
-            LoyaltyCard,
-            { validUntil: LessThan(before) },
-            { active: false },
-        );
+        await this.connection
+            .getRepository(ctx, LoyaltyCard)
+            .update({ validUntil: LessThan(before) }, { active: false });
     }
 }
 ```
 
-Each method makes the same single UPDATE or DELETE statement as the repository method. When an interceptor is registered for the entity, it first loads the rows which match `where` and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. A value which is a function, an SQL expression such as `() => 'count * 2'`, reaches `willUpdate()` as that function. When no interceptor is registered, the rows are not loaded.
+The write is the same single UPDATE or DELETE statement. When an interceptor is registered for the entity and the write is made in a transaction, Vendure first loads the rows which match and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. A value which is a function, an SQL expression such as `() => 'count * 2'`, reaches `willUpdate()` as that function. When no interceptor is registered, the rows are not loaded.
 
-The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `bulkIncrement()` passes to `willUpdate()` can differ from the stored result.
+Loading the rows is one extra SELECT, and it loads every row which matches. An update of 50,000 rows loads 50,000 rows first. Keep this in mind before you register an interceptor for an entity which your code writes in large batches.
 
-Vendure core makes its own bulk writes this way, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs a write which skips the interceptors, and the write is not in that list.
+The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `increment()` passes to `willUpdate()` can differ from the stored result.
+
+These writes skip the interceptors: `restore()`, an update or delete built with the QueryBuilder, and a write through a repository which does not come from `getRepository(ctx, Entity)`, such as `rawConnection.getRepository()` or `manager.getRepository()`. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+
+Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
+
+A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
+
+Vendure core makes its own bulk writes through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs a write which skips the interceptors, and the write is not in that list.
 
 ## Which hook to use
 

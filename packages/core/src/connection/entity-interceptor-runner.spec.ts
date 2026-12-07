@@ -1,5 +1,5 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../api/common/request-context';
@@ -35,7 +35,10 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         } as any,
     );
     const repository = {
-        metadata: { target: Note },
+        metadata: {
+            target: Note,
+            primaryColumns: [{ createValueMap: (value: unknown) => ({ id: value }) }],
+        },
         manager: {
             queryRunner,
             connection: {
@@ -49,20 +52,21 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         },
         find: vi.fn(() => Promise.resolve(rows)),
         update: vi.fn(() => Promise.resolve({ affected: rows.length })),
+        delete: vi.fn(() => Promise.resolve({ affected: rows.length })),
     };
     return {
-        runner,
-        repository: repository as unknown as Repository<Note>,
+        repository: runner.wrapRepository(repository as unknown as Repository<Note>),
         find: repository.find,
         update: repository.update,
+        delete: repository.delete,
     };
 }
 
 describe('EntityInterceptorRunner', () => {
     it('does not load the rows of a bulk update when no interceptor is registered for the entity', async () => {
-        const { runner, repository, find, update } = setup([], [note({ id: 1, isDefault: true })]);
+        const { repository, find, update } = setup([], [note({ id: 1, isDefault: true })]);
 
-        await runner.bulkUpdate(repository, { isDefault: true }, { isDefault: false });
+        await repository.update({ isDefault: true }, { isDefault: false });
 
         expect(find).not.toHaveBeenCalled();
         expect(update).toHaveBeenCalledWith({ isDefault: true }, { isDefault: false });
@@ -70,12 +74,12 @@ describe('EntityInterceptorRunner', () => {
 
     it('calls willUpdate() only for the rows which the bulk update changes', async () => {
         const willUpdate = vi.fn();
-        const { runner, repository } = setup(
+        const { repository } = setup(
             [{ entities: [Note], willUpdate }],
             [note({ id: 1, isDefault: false }), note({ id: 2, isDefault: true })],
         );
 
-        await runner.bulkUpdate(repository, {}, { isDefault: false });
+        await repository.update({}, { isDefault: false });
 
         expect(willUpdate).toHaveBeenCalledTimes(1);
         expect(willUpdate.mock.calls[0][1]).toMatchObject({ id: 2, isDefault: false });
@@ -88,14 +92,48 @@ describe('EntityInterceptorRunner', () => {
     it('calls willDelete(), not willUpdate(), for a bulk update which sets deletedAt', async () => {
         const willUpdate = vi.fn();
         const willDelete = vi.fn();
-        const { runner, repository } = setup(
-            [{ entities: [Note], willUpdate, willDelete }],
-            [note({ id: 1 })],
-        );
+        const { repository } = setup([{ entities: [Note], willUpdate, willDelete }], [note({ id: 1 })]);
 
-        await runner.bulkUpdate(repository, { id: 1 }, { deletedAt: new Date() });
+        await repository.update({ id: 1 }, { deletedAt: new Date() });
 
         expect(willUpdate).not.toHaveBeenCalled();
         expect(willDelete).toHaveBeenCalledTimes(1);
+    });
+
+    it('turns the id of update() into a where condition, as TypeORM does', async () => {
+        const willUpdate = vi.fn();
+        const { repository, find, update } = setup(
+            [{ entities: [Note], willUpdate }],
+            [note({ id: 1, isDefault: true })],
+        );
+
+        await repository.update(1, { isDefault: false });
+
+        expect(find.mock.calls[0][0]).toMatchObject({ where: { id: 1 } });
+        expect(willUpdate).toHaveBeenCalledTimes(1);
+        expect(update).toHaveBeenCalledWith({ id: 1 }, { isDefault: false });
+    });
+
+    it('turns the ids of delete() into an In condition', async () => {
+        const willDelete = vi.fn();
+        const {
+            repository,
+            find,
+            delete: deleteRows,
+        } = setup([{ entities: [Note], willDelete }], [note({ id: 1 }), note({ id: 2 })]);
+
+        await repository.delete([1, 2]);
+
+        expect(find.mock.calls[0][0]).toMatchObject({ where: { id: In([1, 2]) } });
+        expect(willDelete).toHaveBeenCalledTimes(2);
+        expect(deleteRows).toHaveBeenCalledWith({ id: In([1, 2]) });
+    });
+
+    it('passes a where condition of delete() through unchanged', async () => {
+        const { repository, delete: deleteRows } = setup([{ entities: [Note], willDelete: vi.fn() }], []);
+
+        await repository.delete({ isDefault: true });
+
+        expect(deleteRows).toHaveBeenCalledWith({ isDefault: true });
     });
 });

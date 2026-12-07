@@ -133,7 +133,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 .groupBy('cache_tag.id')
                 .getMany();
 
-            await this.connection.bulkDelete(ctx, CacheTag, { tag: In(tags) });
+            await this.connection.getRepository(ctx, CacheTag).delete({ tag: In(tags) });
 
             if (itemIds.length) {
                 const ids = itemIds.map(i => i.itemId);
@@ -142,7 +142,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 for (let i = 0; i < itemIds.length; i += batchSize) {
                     const batch = ids.slice(i, batchSize);
                     try {
-                        await this.connection.bulkDelete(ctx, CacheItem, { id: In(batch) });
+                        await this.connection.getRepository(ctx, CacheItem).delete(batch);
                     } catch (e: any) {
                         Logger.error(`Error deleting items`, e.message);
                     }

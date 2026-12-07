@@ -122,7 +122,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
     @Transaction()
     @Mutation()
     async bulkDeleteInterceptedNotes(@Ctx() ctx: RequestContext, @Args() { value }: { value: string }) {
-        await this.connection.bulkDelete(ctx, InterceptedNote, { value });
+        await this.connection.getRepository(ctx, InterceptedNote).delete({ value });
         return true;
     }
 
@@ -149,7 +149,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         @Ctx() ctx: RequestContext,
         @Args() { from, to }: { from: string; to: string },
     ) {
-        await this.connection.bulkUpdate(ctx, InterceptedNote, { value: from }, { value: to });
+        await this.connection.getRepository(ctx, InterceptedNote).update({ value: from }, { value: to });
         return true;
     }
 
@@ -159,7 +159,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         @Ctx() ctx: RequestContext,
         @Args() { value, propertyPath, by }: { value: string; propertyPath: string; by: number },
     ) {
-        await this.connection.bulkIncrement(ctx, InterceptedNote, { value }, propertyPath, by);
+        await this.connection.getRepository(ctx, InterceptedNote).increment({ value }, propertyPath, by);
         return true;
     }
 
@@ -191,11 +191,17 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
 
     @Transaction()
     @Mutation()
-    async renameInterceptedNotesWithRepositoryUpdate(
+    async renameInterceptedNotesWithQueryBuilder(
         @Ctx() ctx: RequestContext,
         @Args() { from, to }: { from: string; to: string },
     ) {
-        await this.connection.getRepository(ctx, InterceptedNote).update({ value: from }, { value: to });
+        await this.connection
+            .getRepository(ctx, InterceptedNote)
+            .createQueryBuilder()
+            .update()
+            .set({ value: to })
+            .where({ value: from })
+            .execute();
         return true;
     }
 }
@@ -232,7 +238,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
                 updateInterceptedNote(id: ID!, value: String!): InterceptedNote!
                 deleteInterceptedNote(id: ID!): Boolean!
                 bulkDeleteInterceptedNotes(value: String!): Boolean!
-                renameInterceptedNotesWithRepositoryUpdate(from: String!, to: String!): Boolean!
+                renameInterceptedNotesWithQueryBuilder(from: String!, to: String!): Boolean!
                 softRemoveInterceptedNote(id: ID!): Boolean!
                 recoverInterceptedNote(id: ID!): Boolean!
                 bulkRenameInterceptedNotes(from: String!, to: String!): Boolean!

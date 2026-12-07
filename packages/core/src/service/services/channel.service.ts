@@ -772,12 +772,9 @@ export class ChannelService {
                 .find({ where: { storeId }, select: { id: true, currencyCode: true }, order: { id: 'ASC' } });
             const currencies = unique([channel.defaultCurrencyCode, ...markets.map(m => m.currencyCode)]);
             if (currencies.join() !== (channel.availableCurrencyCodes ?? []).join()) {
-                await this.connection.bulkUpdate(
-                    ctx,
-                    Channel,
-                    { id: channel.id },
-                    { availableCurrencyCodes: currencies },
-                );
+                await this.connection
+                    .getRepository(ctx, Channel)
+                    .update(channel.id, { availableCurrencyCodes: currencies });
             }
         }
         await writeBaseLists(manager, [storeId]);
@@ -826,7 +823,7 @@ export class ChannelService {
         }
         const manager = this.connection.getRepository(ctx, Market).manager;
         await removeMarketsFromPriceLists(manager, { deleted: markets.map(m => m.id) });
-        await this.connection.bulkDelete(ctx, Market, { id: In(markets.map(m => m.id)) });
+        await this.connection.getRepository(ctx, Market).delete({ id: In(markets.map(m => m.id)) });
         return markets;
     }
 
@@ -871,13 +868,10 @@ export class ChannelService {
                 return deleted;
             }
             const ids = orders.map(order => order.id);
-            await this.connection.bulkUpdate(
-                ctx,
-                Session,
-                { activeOrderId: In(ids) },
-                { activeOrderId: null },
-            );
-            await this.connection.bulkDelete(ctx, Order, { id: In(ids) });
+            await this.connection
+                .getRepository(ctx, Session)
+                .update({ activeOrderId: In(ids) }, { activeOrderId: null as any });
+            await this.connection.getRepository(ctx, Order).delete({ id: In(ids) });
             deleted.push(...orders);
         }
     }
@@ -916,12 +910,9 @@ export class ChannelService {
         if (!target) {
             throw new InternalServerError('error.currency-not-available', { currencyCode });
         }
-        await this.connection.bulkUpdate(
-            ctx,
-            Order,
-            { marketId: defaultMarket.id, currencyCode },
-            { marketId: target.id },
-        );
+        await this.connection
+            .getRepository(ctx, Order)
+            .update({ marketId: defaultMarket.id, currencyCode }, { marketId: target.id });
     }
 
     /**
@@ -1204,12 +1195,9 @@ export class ChannelService {
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
             // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
-            await this.connection.bulkUpdate(
-                ctx,
-                Store,
-                { id: updatedChannel.id },
-                { globalCatalog: StoreGlobalCatalog[input.globalCatalog] },
-            );
+            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
+                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
+            });
         }
         this.clearCache(ctx);
         for (const market of deletedMarkets) {
@@ -1403,21 +1391,18 @@ export class ChannelService {
         // Store takes them over. This is after every check which can refuse the deletion.
         const defaultStoreId = getStoreIdOfChannel((await this.getDefaultChannel(ctx)).id);
         for (const entity of [Promotion, ShippingMethod]) {
-            await this.connection.bulkUpdate(
-                ctx,
-                entity,
-                { ownerStoreId: id, deletedAt: Not(IsNull()) },
-                { ownerStoreId: defaultStoreId },
-            );
+            await this.connection
+                .getRepository(ctx, entity)
+                .update({ ownerStoreId: id, deletedAt: Not(IsNull()) }, { ownerStoreId: defaultStoreId });
         }
 
         const deletedChannel = new Channel(channel);
         const orders = await this.deleteUnplacedOrders(ctx, id);
-        await this.connection.bulkDelete(ctx, Session, { activeChannelId: id });
+        await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
-        await this.connection.bulkDelete(ctx, Channel, { id });
+        await this.connection.getRepository(ctx, Channel).delete(id);
         this.clearCache(ctx);
         for (const order of orders) {
             await this.eventBus.publish(new OrderEvent(ctx, order, 'deleted'));
@@ -1482,7 +1467,7 @@ export class ChannelService {
 
     /** The Store has the Channel's id. Its mirror row must already exist. */
     private async setStorePool(ctx: RequestContext, storeId: ID, poolId: ID) {
-        await this.connection.bulkUpdate(ctx, Store, { id: storeId }, { poolId });
+        await this.connection.getRepository(ctx, Store).update(storeId, { poolId });
     }
 
     /**

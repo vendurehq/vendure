@@ -468,12 +468,9 @@ export class StockLevelService {
         stockLocationId: ID,
         change: number,
     ) {
-        const result = await this.connection.bulkUpdate(
-            ctx,
-            StockLevel,
-            { id: stockLevelId, stockAllocated: LessThan(0) },
-            { stockAllocated: 0 },
-        );
+        const result = await this.connection
+            .getRepository(ctx, StockLevel)
+            .update({ id: stockLevelId, stockAllocated: LessThan(0) }, { stockAllocated: 0 });
         if (result.affected) {
             Logger.warn(
                 `stockAllocated for ProductVariant ${String(productVariantId)} at StockLocation ` +
@@ -485,7 +482,7 @@ export class StockLevelService {
 
     /**
      * Applies the change with a single atomic SQL statement (`SET column = column + change`),
-     * via `TransactionalConnection.bulkIncrement()`. The invariant: the stored value must never be
+     * via TypeORM's `Repository.increment()`. The invariant: the stored value must never be
      * computed from a value read earlier in JavaScript, because two overlapping requests would
      * then both start from the same figure and one of the two changes would be lost. A negative
      * change decrements.
@@ -496,7 +493,9 @@ export class StockLevelService {
         property: 'stockOnHand' | 'stockAllocated',
         change: number,
     ) {
-        await this.connection.bulkIncrement(ctx, StockLevel, { id: stockLevelId }, property, change);
+        await this.connection
+            .getRepository(ctx, StockLevel)
+            .increment({ id: stockLevelId }, property, change);
     }
 
     /**

@@ -58,7 +58,9 @@ export class TaxCategoryService {
     async create(ctx: RequestContext, input: CreateTaxCategoryInput): Promise<TaxCategory> {
         const taxCategory = new TaxCategory(input);
         if (input.isDefault === true) {
-            await this.connection.bulkUpdate(ctx, TaxCategory, { isDefault: true }, { isDefault: false });
+            await this.connection
+                .getRepository(ctx, TaxCategory)
+                .update({ isDefault: true }, { isDefault: false });
         }
         const newTaxCategory = await this.connection.getRepository(ctx, TaxCategory).save(taxCategory);
         await this.eventBus.publish(new TaxCategoryEvent(ctx, newTaxCategory, 'created', input));
@@ -72,7 +74,9 @@ export class TaxCategoryService {
         }
         const updatedTaxCategory = patchEntity(taxCategory, input);
         if (input.isDefault === true) {
-            await this.connection.bulkUpdate(ctx, TaxCategory, { isDefault: true }, { isDefault: false });
+            await this.connection
+                .getRepository(ctx, TaxCategory)
+                .update({ isDefault: true }, { isDefault: false });
         }
         await this.connection.getRepository(ctx, TaxCategory).save(updatedTaxCategory, { reload: false });
         await this.eventBus.publish(new TaxCategoryEvent(ctx, taxCategory, 'updated', input));

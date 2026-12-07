@@ -1,6 +1,6 @@
 import { OwnerInput, Permission } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { FindOptionsWhere, In } from 'typeorm';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
@@ -54,7 +54,7 @@ export async function changeOwner<T extends OwnedChannelAware>(
     if (hasSameOwner(previous, owner)) {
         return;
     }
-    await deps.connection.bulkUpdate(ctx, entityType, { id: entity.id } as FindOptionsWhere<T>, owner as any);
+    await deps.connection.getRepository(ctx, entityType).update(entity.id, owner as any);
     const channelIds = getOwnerChannelIds(owner);
     if (channelIds.length) {
         await deps.channelService.assignToChannels(ctx, entityType, entity.id, channelIds);

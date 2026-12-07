@@ -579,7 +579,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const meta = this.getMetadataOrThrow(entityType);
         // The Store-scoped custom fields are an embedded column of the assignment entity
         const values: Record<string, unknown> = { customFields: Object.fromEntries(defaults) };
-        await this.connection.bulkUpdate(ctx, meta.target, rowWhere(meta, entityId, In(storeIds)), values);
+        await this.connection
+            .getRepository(ctx, meta.target)
+            .update(rowWhere(meta, entityId, In(storeIds)), values);
     }
 
     /**
@@ -705,7 +707,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             await this.channelsRelation(ctx, entityType, entityId).remove(scopeIds);
             return;
         }
-        await this.connection.bulkDelete(ctx, meta.target, rowWhere(meta, entityId, In(scopeIds)));
+        await this.connection.getRepository(ctx, meta.target).delete(rowWhere(meta, entityId, In(scopeIds)));
     }
 
     /**
@@ -766,12 +768,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         }
         // A Product, ProductVariant or Collection can be in a Store without a row there
         await this.insertMissingRowsOfImplicitMembers(ctx, entityType, entityIds, channelIds);
-        await this.connection.bulkUpdate(
-            ctx,
-            meta.target,
-            rowWhere(meta, In(entityIds), In(channelIds)),
-            values,
-        );
+        await this.connection
+            .getRepository(ctx, meta.target)
+            .update(rowWhere(meta, In(entityIds), In(channelIds)), values);
     }
 
     /**

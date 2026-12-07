@@ -167,12 +167,12 @@ export class StockMovementService {
                     await this.assertCanEditStockAt(txCtx, input.stockLocationId);
                 }
                 if (input.trackInventory != null) {
-                    await this.connection.bulkUpdate(
-                        txCtx,
-                        StockLevel,
-                        { productVariantId, stockLocationId: input.stockLocationId },
-                        { trackInventory: input.trackInventory },
-                    );
+                    await this.connection
+                        .getRepository(txCtx, StockLevel)
+                        .update(
+                            { productVariantId, stockLocationId: input.stockLocationId },
+                            { trackInventory: input.trackInventory },
+                        );
                 }
                 if (input.stockOnHand == null) {
                     // Only the tracking setting changes; there is no stock to adjust.

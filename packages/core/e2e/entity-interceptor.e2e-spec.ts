@@ -641,13 +641,13 @@ describe('EntityInterceptor', () => {
             ]);
         });
 
-        it('logs a warning for a repository update which skips the interceptors', async () => {
+        it('logs a warning for a QueryBuilder update which skips the interceptors', async () => {
             const warn = vi.spyOn(Logger, 'warn');
             try {
                 await createNotes(['rename-me']);
                 calls.length = 0;
 
-                await adminClient.query(renameInterceptedNotesWithRepositoryUpdateDocument, {
+                await adminClient.query(renameInterceptedNotesWithQueryBuilderDocument, {
                     from: 'rename-me',
                     to: 'renamed',
                 });
@@ -814,9 +814,9 @@ const bulkDeleteInterceptedNotesDocument = gql`
     }
 `;
 
-const renameInterceptedNotesWithRepositoryUpdateDocument = gql`
-    mutation RenameInterceptedNotesWithRepositoryUpdate($from: String!, $to: String!) {
-        renameInterceptedNotesWithRepositoryUpdate(from: $from, to: $to)
+const renameInterceptedNotesWithQueryBuilderDocument = gql`
+    mutation RenameInterceptedNotesWithQueryBuilder($from: String!, $to: String!) {
+        renameInterceptedNotesWithQueryBuilder(from: $from, to: $to)
     }
 `;
 

@@ -315,7 +315,9 @@ export class ApiKeyService {
         }
 
         apiKey.deletedAt = new Date();
-        await this.connection.getRepository(ctx, ApiKey).save(apiKey, { reload: false });
+        await this.connection
+            .getRepository(ctx, ApiKey)
+            .update({ id: apiKey.id }, { deletedAt: apiKey.deletedAt });
 
         Logger.verbose(`Deleted ApiKey (${id}) by User (${String(ctx.activeUserId)})`);
         await this.eventBus.publish(new ApiKeyEvent(ctx, apiKey, 'deleted', id));

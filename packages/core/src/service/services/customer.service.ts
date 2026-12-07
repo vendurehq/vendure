@@ -24,7 +24,7 @@ import {
     VerifyCustomerAccountResult as VerifyCustomerAccountAdminResult,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { In, IsNull, Not } from 'typeorm';
+import { IsNull, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -1120,8 +1120,9 @@ export class CustomerService {
                 message: ctx.translate('message.customer-unlinked-from-store'),
             };
         }
-        customer.deletedAt = new Date();
-        await this.connection.getRepository(ctx, Customer).save(customer, { reload: false });
+        await this.connection
+            .getRepository(ctx, Customer)
+            .update({ id: customerId }, { deletedAt: new Date() });
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         if (customer.user) {
             await this.userService.softDelete(ctx, customer.user.id);
@@ -1239,20 +1240,14 @@ export class CustomerService {
 
             if (customerAddressIds.length) {
                 if (input.defaultBillingAddress === true) {
-                    await this.connection.bulkUpdate(
-                        ctx,
-                        Address,
-                        { id: In(customerAddressIds) },
-                        { defaultBillingAddress: false },
-                    );
+                    await this.connection.getRepository(ctx, Address).update(customerAddressIds, {
+                        defaultBillingAddress: false,
+                    });
                 }
                 if (input.defaultShippingAddress === true) {
-                    await this.connection.bulkUpdate(
-                        ctx,
-                        Address,
-                        { id: In(customerAddressIds) },
-                        { defaultShippingAddress: false },
-                    );
+                    await this.connection.getRepository(ctx, Address).update(customerAddressIds, {
+                        defaultShippingAddress: false,
+                    });
                 }
             }
         }
