@@ -14,7 +14,7 @@ import { coreEntitiesMap } from '../../../entity/entities';
 import { registerPoolScopedEntity } from '../../../entity/pool/pool-scoped-registry';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store } from '../../../entity/store/store.entity';
-import { SearchIndexItem } from '../../../plugin/default-search-plugin/entities/search-index-item.entity';
+import { searchIndexEntities } from '../../../plugin/default-search-plugin/entities/search-index-entities';
 
 import { getActivePoolId, getReadPoolId, isInReadPool, isPoolScoped, restrictToReadPool } from './pool-scope';
 
@@ -156,7 +156,7 @@ describe('restrictToReadPool()', () => {
 
     beforeAll(async () => {
         await ensureConfigLoaded();
-        const entities = [...Object.values(coreEntitiesMap), SearchIndexItem] as Array<Type<any>>;
+        const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
         setEntityIdStrategy(new AutoIncrementIdStrategy(), entities);
         dataSource = await initializeDataSource({ type: 'sqljs', entities, synchronize: true });
         firstPool = await dataSource.getRepository(CustomerPool).save(new CustomerPool({ code: 'first' }));
