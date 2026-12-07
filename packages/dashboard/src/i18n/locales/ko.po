@@ -122,6 +122,10 @@ msgstr "외부 인증 전략 사용: {strategy}"
 msgid "Select a reason..."
 msgstr "사유 선택..."
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Sellers..."
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
 msgstr "제목 5"
@@ -245,7 +249,6 @@ msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {
 msgstr "{0, plural, other {{2}개 재고 위치 삭제 실패: {messages}}}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr ""
 
@@ -299,6 +302,7 @@ msgstr "파일 용량"
 #~ msgid "Healthchecks"
 #~ msgstr "헬스체크"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
@@ -356,6 +360,11 @@ msgstr "주문을 시뮬레이션하여 이 배송 방법이 적합한지, 배�
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Stock Locations"
 msgstr "재고 위치"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
@@ -593,10 +602,8 @@ msgstr "원하는 표시 언어와 로케일 설정을 선택하세요"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "채널에서 {successCount}개 옵션 그룹이 제거되었습니다"
 
-#. placeholder {0}: entry.scope.storeId
-#. placeholder {0}: owner.storeId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.storeId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Store {0}"
 msgstr ""
 
@@ -615,6 +622,12 @@ msgstr "주소가 삭제되었습니다"
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 msgid "Tax rate"
 msgstr "세율"
+
+#. placeholder {0}: roleLabel(groupToRemove)
+#. placeholder {1}: groupToRemove.assignments.length
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} from {1} scopes?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -670,9 +683,8 @@ msgstr ""
 msgid "City"
 msgstr "도시"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "All Stores"
 msgstr ""
 
@@ -691,7 +703,6 @@ msgstr "관리자"
 msgid "Go to next page"
 msgstr "다음 페이지로 이동"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
 msgstr ""
@@ -737,6 +748,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "주문이 업데이트되었습니다"
+
+#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+msgid "Effective permissions at"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
@@ -898,8 +913,8 @@ msgstr "테스트 실행"
 #~ msgstr "세율: {taxRate}%"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{totalCount} channels"
-msgstr ""
+#~ msgid "{totalCount} channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
@@ -1425,6 +1440,7 @@ msgstr ""
 msgid "Appearance"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -1458,6 +1474,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "너비"
+
+#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+msgid "Only roles you can grant are shown."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund required"
@@ -1638,8 +1658,8 @@ msgid "No items selected"
 msgstr "선택한 항목 없음"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "1 channel"
-msgstr ""
+#~ msgid "1 channel"
+#~ msgstr ""
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -2095,11 +2115,9 @@ msgstr ""
 msgid "Loading addresses..."
 msgstr "주소 로딩 중..."
 
-#. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} on {1}"
-msgstr ""
+#~ msgid "Remove {0} on {1}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Select a target collection to move {0} to."
@@ -2150,7 +2168,7 @@ msgid "Insert {row} by {col} table"
 msgstr ""
 
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -2186,6 +2204,11 @@ msgstr ""
 msgid "Cancel"
 msgstr "취소"
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove from all scopes"
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -2200,11 +2223,9 @@ msgstr "상품 변형이 생성되었습니다"
 msgid "Refund from this method"
 msgstr "이 방법에서 환불"
 
-#. placeholder {0}: roleLabel(roleToRemove.role)
-#. placeholder {1}: roleToRemove.channels.length
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} from {1} channels?"
-msgstr ""
+#~ msgid "Remove {0} from {1} channels?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -2502,6 +2523,7 @@ msgstr "시작 일시"
 msgid "Duplicate"
 msgstr "복제"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -2681,7 +2703,6 @@ msgstr "언어 선택"
 msgid "Log out"
 msgstr "로그아웃"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
@@ -3162,8 +3183,8 @@ msgstr "{1} 페이지 중 {0} 페이지"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove from all channels"
-msgstr ""
+#~ msgid "Remove from all channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Rate"
@@ -3313,7 +3334,6 @@ msgstr "기존 항목 할당"
 msgid "Generate variants"
 msgstr ""
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
 msgstr ""
@@ -3332,11 +3352,11 @@ msgstr "<0>{customerGroupName}</0> 고객 그룹의 고객입니다."
 msgid "Manage global views"
 msgstr "전역 뷰 관리"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
 #: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Default channel"
 msgstr "기본 채널"
 
@@ -3352,10 +3372,8 @@ msgstr "속성 값 생성 실패"
 msgid "="
 msgstr "="
 
-#. placeholder {0}: entry.scope.sellerId
-#. placeholder {0}: owner.sellerId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.sellerId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Seller {0}"
 msgstr ""
 
@@ -3651,6 +3669,10 @@ msgstr "생성 중..."
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "이 전역 뷰를 삭제하시겠습니까? 이 작업은 취소할 수 없으며 모든 사용자에게 영향을 미칩니다."
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Remove {label}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
@@ -3998,8 +4020,8 @@ msgid "Modify"
 msgstr "수정"
 
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-msgid "Effective permissions on"
-msgstr ""
+#~ msgid "Effective permissions on"
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "No global languages configured"
@@ -4293,8 +4315,8 @@ msgid "Failed to update profile picture"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-msgid "Only roles you hold are shown."
-msgstr ""
+#~ msgid "Only roles you hold are shown."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
@@ -4348,6 +4370,10 @@ msgstr "메모"
 msgid "Bold"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The SuperAdmin role can only be assigned for all Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Available languages"
@@ -4363,6 +4389,10 @@ msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Seller {id}"
 msgstr ""
 
 #. placeholder {0}: Math.min(remaining, CHILDREN_PAGE_SIZE)
@@ -4498,7 +4528,7 @@ msgstr ""
 msgid "Latest Orders Widget"
 msgstr "최근 주문 위젯"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr ""
 
@@ -4548,8 +4578,6 @@ msgstr "확인 도구를 찾을 수 없습니다"
 msgid "Settle payment"
 msgstr "결제 정산"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
@@ -4558,6 +4586,10 @@ msgstr "결제 정산"
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "채널"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{shownCount} of {totalCount} scopes"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Shipping refunded"
@@ -4585,13 +4617,17 @@ msgid "Select item"
 msgstr "항목 선택"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{shownCount} of {totalCount} channels"
-msgstr ""
+#~ msgid "{shownCount} of {totalCount} channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "New product"
 msgstr "새 상품"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "The list could not be loaded"
+msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 msgid "Failed for: {failedCodes}"
@@ -4617,7 +4653,7 @@ msgstr "작업 추가"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "기존 변형에 옵션 할당"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr ""
 
@@ -4841,6 +4877,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "청구지 주소 없음"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "An API key cannot hold the SuperAdmin role"
+msgstr ""
+
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
@@ -4910,6 +4950,10 @@ msgstr "상품명"
 msgid "Hidden — you do not have permission to view this value"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Scopes"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
 msgstr "이행 상태가 업데이트되었습니다"
@@ -4938,6 +4982,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
 msgstr "API 키가 교체되었습니다"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -6021,6 +6069,11 @@ msgstr "이동"
 msgid "Edit or delete existing tags"
 msgstr "기존 태그 편집 또는 삭제"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Select Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "이 배송 방법의 적격성 확인 조건이 현재 주문 및 배송지 주소에 충족되지 않습니다."
@@ -6281,6 +6334,10 @@ msgstr ""
 msgid "Enabled"
 msgstr "활성화됨"
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The role belongs to another Store or Seller"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Items per page"
 msgstr "페이지당 항목 수"
@@ -6304,6 +6361,10 @@ msgstr ""
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Filter by {columnId}"
 msgstr "{columnId}로 필터"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Every Store and every Seller, including those created later."
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "ID"
@@ -6716,7 +6777,7 @@ msgstr ""
 msgid "Add option group to product"
 msgstr "상품에 옵션 그룹 추가"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr ""
 
@@ -6729,7 +6790,7 @@ msgstr "{0} 미리보기"
 msgid "Successfully updated seller"
 msgstr "판매자가 업데이트되었습니다"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
@@ -7203,6 +7264,11 @@ msgstr "에셋 선택"
 msgid "Email update verified"
 msgstr "이메일 업데이트가 확인되었습니다"
 
+#. placeholder {0}: roleLabel(group)
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} at {label}"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
 msgstr "사이"
@@ -7302,6 +7368,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
 msgstr "지역이 생성되었습니다"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{totalCount} scopes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
+msgid "Store {id}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Value"
@@ -7452,7 +7526,7 @@ msgstr "환불 ID"
 msgid "Order custom fields updated"
 msgstr "주문 사용자 정의 필드가 업데이트되었습니다"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr ""
 
@@ -7791,6 +7865,7 @@ msgstr "활성"
 msgid "Tax base"
 msgstr "과세 기준"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -7838,6 +7913,10 @@ msgstr "결제가 완료되었습니다"
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Search Stores..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
 msgstr "사용 가능한 조건"
@@ -7878,17 +7957,9 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "주문에 결제 추가"
 
-#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
-#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/relation-selector.tsx
-#: src/lib/components/shared/country-selector.tsx
-#: src/lib/components/shared/customer-group-selector.tsx
-#: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/facet-value-selector.tsx
-#~ msgid "Loading..."
-#~ msgstr "로딩 중..."
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Loading..."
+msgstr "로딩 중..."
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
@@ -7958,6 +8029,10 @@ msgstr "고객을 그룹에 추가하는 데 실패했습니다"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "You do not hold every permission of the role here"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Manage variants"
@@ -8007,7 +8082,6 @@ msgstr "옵션"
 msgid "Order process"
 msgstr "주문 프로세스"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr ""

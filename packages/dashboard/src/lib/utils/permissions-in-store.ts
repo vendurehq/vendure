@@ -4,6 +4,7 @@
 export interface UserScopes {
     global: readonly string[];
     stores: ReadonlyArray<{ storeId: string; permissions: readonly string[] }>;
+    sellers?: ReadonlyArray<{ sellerId: string; permissions: readonly string[] }>;
 }
 
 /**
