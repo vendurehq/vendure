@@ -4,8 +4,8 @@ import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
     ChannelService,
-    CustomerStoreLinkService,
     ConfigService,
+    CustomerStoreLinkService,
     DefaultCachePlugin,
     InMemorySessionCacheStrategy,
     mergeConfig,
@@ -14,10 +14,9 @@ import {
     VendureConfig,
 } from '@vendure/core';
 import {
-    createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'path';
@@ -27,12 +26,10 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     getAdministratorsDocument,
     getCustomerListDocument,
@@ -140,9 +137,6 @@ describe('Role assignment changes reach live sessions with each session cache', 
             // The administrator under test keeps a live session here while adminClient, as the
             // SuperAdmin, changes its assignments.
             const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
-            const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-                input => !!input.defaultLanguageCode,
-            );
 
             const A = 'T_1';
             let B_TOKEN: string;
@@ -179,19 +173,15 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 });
                 await adminClient.asSuperAdmin();
 
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'channel-b',
-                        token: 'channel-b-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
-                });
-                channelGuard.assertSuccess(createChannel);
-                B_TOKEN = createChannel.token;
+                ({ token: B_TOKEN } = await createStore(adminClient, {
+                    code: 'channel-b',
+                    token: 'channel-b-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                }));
 
                 const { createRole: catalogRole } = await adminClient.query(createRoleDocument, {
                     input: {
@@ -339,19 +329,16 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 const token = victimClient.getAuthToken();
                 const cachedBefore = (await cache.get(token)) as CachedSession;
 
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'channel-later',
-                        token: 'channel-later-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const laterStore = await createStore(adminClient, {
+                    code: 'channel-later',
+                    token: 'channel-later-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
-                channelGuard.assertSuccess(createChannel);
-                const laterStoreId = Number(createChannel.id.replace('T_', ''));
+                const laterStoreId = Number(laterStore.storeId.replace('T_', ''));
                 expect(cachedBefore.user?.storePermissions.map(e => Number(e.storeId))).not.toContain(
                     laterStoreId,
                 );
@@ -361,7 +348,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 const reinstated = { ...cachedBefore, activeChannelId: laterStoreId };
                 await cache.set(reinstated);
 
-                victimClient.setChannelToken(createChannel.token);
+                victimClient.setChannelToken(laterStore.token);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
                 // Only the victim: the SuperAdmin's assignment is not one the victim could grant
                 expect(administrators.totalItems).toBe(1);

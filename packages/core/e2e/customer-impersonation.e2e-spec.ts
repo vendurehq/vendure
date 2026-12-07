@@ -19,7 +19,7 @@ import {
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import crypto from 'crypto';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,6 @@ import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     getCustomerListDocument,
     getOrderHistoryDocument,
@@ -255,19 +254,16 @@ describe('Customer impersonation', () => {
             { ...SAME_POOL_CHANNEL, customerPoolId: undefined },
             { ...OTHER_POOL_CHANNEL, customerPoolId: createCustomerPool.id },
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    customerPoolId,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId: channelId } = await createStore(adminClient, {
+                code,
+                token,
+                customerPoolId,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            const channelId = (createChannel as { id: string }).id;
             channelIds.push(channelId);
             await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId, productIds: ['T_1'] },
