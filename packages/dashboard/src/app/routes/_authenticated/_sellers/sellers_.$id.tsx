@@ -19,6 +19,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { SellerListingsBlock } from './components/seller-listings-block.js';
 import { createSellerDocument, sellerDetailDocument, updateSellerDocument } from './sellers.graphql.js';
 
 const pageId = 'seller-detail';
@@ -102,6 +103,11 @@ function SellerDetailPage() {
                     </div>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Seller" control={form.control} />
+                {!creatingNewEntity && entity ? (
+                    <PageBlock column="main" blockId="seller-listings" title={<Trans>Listings</Trans>}>
+                        <SellerListingsBlock sellerId={entity.id} />
+                    </PageBlock>
+                ) : null}
             </PageLayout>
         </Page>
     );

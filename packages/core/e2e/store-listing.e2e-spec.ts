@@ -1,6 +1,7 @@
 import {
     CurrencyCode,
     LanguageCode,
+    OwnerKind,
     Permission,
     StoreGlobalCatalog,
     StoreListingStatus,
@@ -27,10 +28,17 @@ import {
     createAdministratorDocument,
     createChannelDocument,
     createCollectionDocument,
+    createProductDocument,
+    createProductVariantsDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { createListingDocument, MarketplaceFixture, setUpMarketplace } from './utils/marketplace-fixture';
+import {
+    createListingDocument,
+    MarketplaceFixture,
+    setListingStatusDocument,
+    setUpMarketplace,
+} from './utils/marketplace-fixture';
 import { storeScope } from './utils/role-scope';
 
 const productStoreListingsDocument = graphql(`
@@ -318,6 +326,126 @@ describe('Store listing API', () => {
                 status: StoreListingStatus.LISTED,
                 pendingSellerListings: 0,
             });
+        });
+    });
+
+    describe('in a Seller context', () => {
+        let sellerProductId: string;
+        let sellerVariantId: string;
+
+        beforeAll(async () => {
+            const { acme, megaMart, outlet } = marketplace;
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    owner: { kind: OwnerKind.SELLER, sellerId: acme.id },
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Acme mug',
+                            slug: 'acme-mug',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            sellerProductId = createProduct.id;
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: sellerProductId,
+                        sku: 'ACME-MUG',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Acme mug' }],
+                    },
+                ],
+            });
+            const productVariantId = createProductVariants[0]!.id;
+            sellerVariantId = productVariantId;
+            for (const store of [megaMart, outlet]) {
+                const { createListing } = await adminClient.query(createListingDocument, {
+                    input: { productVariantId, storeId: store.id, sellerId: acme.id },
+                });
+                if (store === megaMart) {
+                    await adminClient.query(setListingStatusDocument, {
+                        id: createListing.id,
+                        status: ListingStatus.APPROVED,
+                    });
+                }
+            }
+        });
+
+        afterAll(() => {
+            adminClient.setSellerHeader(undefined);
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it("reads the Stores of the Seller's Listings without a Store, in any status", async () => {
+            const { acme, megaMart, outlet } = marketplace;
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(acme.id);
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId: sellerProductId,
+            });
+            expect(productStoreListings.totalItems).toBe(2);
+            expect(productStoreListings.items.map(i => [i.storeId, i.pendingSellerListings])).toEqual([
+                [megaMart.id, 0],
+                [outlet.id, 1],
+            ]);
+            const page = await adminClient.query(productStoreListingsDocument, {
+                productId: sellerProductId,
+                options: { storeCode: 'OUT' },
+            });
+            expect(page.productStoreListings.items.map(i => i.storeId)).toEqual([outlet.id]);
+        });
+
+        it('reads only its Store in a Store', async () => {
+            const { acme, megaMart } = marketplace;
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(acme.id);
+            adminClient.setStoreHeader(megaMart.id);
+            const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
+                productId: sellerProductId,
+            });
+            expect(productStoreListings.items.map(i => i.storeId)).toEqual([megaMart.id]);
+        });
+
+        it('reads no Store of another Seller', async () => {
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(marketplace.bolt.id);
+            adminClient.setStoreHeader(undefined);
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(productStoreListingsDocument, {
+                        productId: sellerProductId,
+                    }),
+                'No Product with the id',
+            );
+        });
+
+        it('creates a PENDING Listing in a Store without a Store header', async () => {
+            const { acme, bolt } = marketplace;
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(acme.id);
+            adminClient.setStoreHeader(undefined);
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: {
+                    productVariantId: sellerVariantId,
+                    storeId: selectedStoreId,
+                    sellerId: acme.id,
+                },
+            });
+            expect(createListing.status).toBe(ListingStatus.PENDING);
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(createListingDocument, {
+                        input: {
+                            productVariantId: sellerVariantId,
+                            storeId: allStoreId,
+                            sellerId: bolt.id,
+                        },
+                    }),
+                'You are not currently authorized to perform this action',
+            );
         });
     });
 

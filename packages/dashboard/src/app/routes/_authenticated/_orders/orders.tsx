@@ -4,19 +4,24 @@ import {
     OrderMoneyCell,
     OrderStateCell,
 } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
+import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { NoOrdersIllustration } from '@/vdb/components/ui/illustrations.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
+import { scopeSellersDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 
+import { mapFacetedFilterFields } from '../../../common/map-faceted-filter-fields.js';
 import { createDraftOrderDocument, orderListDocument } from './orders.graphql.js';
 import { getShippingLineLabel } from './utils/order-utils.js';
 
@@ -27,6 +32,10 @@ export const Route = createFileRoute('/_authenticated/_orders/orders')({
 
 function OrderListPage() {
     const serverConfig = useServerConfig();
+    const { scope } = useScope();
+    const { hasPermissions } = usePermissions();
+    const isSellerScope = scope?.kind === 'SELLER';
+    const canFilterBySeller = !isSellerScope && hasPermissions(['ReadSeller']);
     const navigate = useNavigate();
     const { t } = useLingui();
     const { getTranslatedFieldName } = useDynamicTranslations();
@@ -66,6 +75,13 @@ function OrderListPage() {
             defaultSort={[{ id: 'updatedAt', desc: true }]}
             listQuery={orderListDocument}
             route={Route}
+            transformVariables={input => {
+                const facetedFilters = input.options?.filter?._and ?? [];
+                mapFacetedFilterFields(facetedFilters, {
+                    seller: 'sellerId',
+                });
+                return input;
+            }}
             customizeColumns={{
                 total: {
                     meta: { dependencies: ['currencyCode'] },
@@ -87,6 +103,13 @@ function OrderListPage() {
                 },
                 customer: {
                     cell: CustomerCell,
+                },
+                seller: {
+                    header: () => <Trans>Seller</Trans>,
+                    cell: ({ row }) => {
+                        const seller = row.original.seller;
+                        return seller ? <Badge variant="outline">{seller.name}</Badge> : null;
+                    },
                 },
                 shippingLines: {
                     header: () => <Trans>Shipping</Trans>,
@@ -110,6 +133,8 @@ function OrderListPage() {
                 orderPlacedAt: false,
                 type: false,
                 currencyCode: false,
+                sellerId: false,
+                seller: !isSellerScope,
             }}
             facetedFilters={{
                 state: {
@@ -122,6 +147,22 @@ function OrderListPage() {
                             };
                         }) ?? [],
                 },
+                ...(canFilterBySeller
+                    ? {
+                          seller: {
+                              title: t`Seller`,
+                              optionsFn: async () => {
+                                  const { sellers } = await api.query(scopeSellersDocument, {
+                                      options: { take: 100 },
+                                  });
+                                  return sellers.items.map(seller => ({
+                                      label: seller.name,
+                                      value: seller.id,
+                                  }));
+                              },
+                          },
+                      }
+                    : {}),
             }}
         >
             <ActionBarItem itemId="create-draft-button">

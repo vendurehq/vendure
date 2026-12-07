@@ -95,12 +95,15 @@ export class ListingService {
      * never sells another Seller's Product.
      */
     async create(ctx: RequestContext, input: CreateListingInput): Promise<Listing> {
-        const storeId = await resolveStoreOfInput(
-            this.connection,
-            ctx,
-            input.storeId,
-            'error.listing-store-required',
-        );
+        const storeId =
+            ctx.isSellerContext && !ctx.store && input.storeId != null
+                ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
+                : await resolveStoreOfInput(
+                      this.connection,
+                      ctx,
+                      input.storeId,
+                      'error.listing-store-required',
+                  );
         const seller = await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
         if (!canCreateSellerListing(ctx, { storeId, sellerId: seller.id })) {
             throw new ForbiddenError();
