@@ -195,7 +195,11 @@ function MarketDetailPage() {
                             label={<Trans>Stock locations</Trans>}
                             description={<Trans>None means all of the Store's stock locations.</Trans>}
                             render={({ field }) => (
-                                <StockLocationMultiSelector value={field.value} onChange={field.onChange} />
+                                <StockLocationMultiSelector
+                                    storeId={entity?.storeId ?? settingsStore.storeId}
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                />
                             )}
                         />
                     </DetailFormGrid>
