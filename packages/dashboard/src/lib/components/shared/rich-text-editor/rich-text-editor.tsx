@@ -18,6 +18,8 @@ import { SelectionBubbleMenu } from './selection-bubble-menu.js';
 import { TableDeleteMenu } from './table-delete-menu.js';
 import { TableEditIcons } from './table-edit-icons.js';
 
+// HTMLAttributes end up in the saved HTML, so put no Dashboard classes there.
+// Style the content with the `.rich-text-editor` rules below.
 const extensions = [
     TextStyle.configure(),
     StarterKit.configure({
@@ -31,31 +33,14 @@ const extensions = [
         },
         link: {
             openOnClick: false,
-            HTMLAttributes: {
-                class: 'text-brand underline underline-offset-2 cursor-pointer hover:text-brand/80',
-            },
             validate: href => /^https?:\/\//.test(href),
         },
     }),
     ResizableImage.configure({
         inline: true,
         allowBase64: true,
-        HTMLAttributes: {
-            class: 'rich-text-image',
-        },
     }),
-    TableKit.configure({
-        tableCell: {
-            HTMLAttributes: {
-                class: 'rich-text-table-cell',
-            },
-        },
-        tableHeader: {
-            HTMLAttributes: {
-                class: 'rich-text-table-header',
-            },
-        },
-    }),
+    TableKit,
     FloatingMenu.configure({
         shouldShow: null, // Let individual floating menus control when they show
     }),
@@ -343,9 +328,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                     display: none;
                 }
                 .rich-text-editor table td,
-                .rich-text-editor table th,
-                .rich-text-editor .rich-text-table-cell,
-                .rich-text-editor .rich-text-table-header {
+                .rich-text-editor table th {
                     min-width: 1em;
                     border-right: 1px solid var(--color-muted);
                     border-bottom: 1px solid var(--color-muted);
@@ -363,8 +346,7 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 .rich-text-editor table tr:last-child th {
                     border-bottom: none;
                 }
-                .rich-text-editor table th,
-                .rich-text-editor .rich-text-table-header {
+                .rich-text-editor table th {
                     font-weight: 600;
                     text-align: left;
                     background-color: var(--muted);
