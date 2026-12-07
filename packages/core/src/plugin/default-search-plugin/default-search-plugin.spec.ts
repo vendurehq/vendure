@@ -19,13 +19,18 @@ describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
         }));
         const connection: any = {
             getRepository: (_ctx: unknown, entityType: { name: string }) => ({
-                find: (options?: { where?: { storeId?: number } }) =>
+                // The where clauses are In() operators, or absent
+                find: (options?: { where?: { storeId?: { value: number[] }; id?: { value: number[] } } }) =>
                     Promise.resolve(
                         entityType.name === 'Market'
                             ? markets.filter(
-                                  m => options?.where?.storeId == null || m.storeId === options.where.storeId,
+                                  m =>
+                                      !options?.where?.storeId ||
+                                      options.where.storeId.value.includes(m.storeId),
                               )
-                            : channels,
+                            : channels.filter(
+                                  c => !options?.where?.id || options.where.id.value.includes(c.id),
+                              ),
                     ),
             }),
         };
@@ -40,7 +45,7 @@ describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
             requestContextService,
         );
         const entity = new TaxRate({ zoneId: 5, ownerStoreId });
-        await (plugin as any).reindexChannelsAffectedBy({ ctx: {}, entity });
+        await (plugin as any).reindexStoresAffectedBy({ ctx: {}, entity });
         return reindex.mock.calls.map(([channel]) => channel.id);
     }
 
