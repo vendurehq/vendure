@@ -328,7 +328,9 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                     display: none;
                 }
                 .rich-text-editor table td,
-                .rich-text-editor table th {
+                .rich-text-editor table th,
+                .rich-text-editor .rich-text-table-cell,
+                .rich-text-editor .rich-text-table-header {
                     min-width: 1em;
                     border-right: 1px solid var(--color-muted);
                     border-bottom: 1px solid var(--color-muted);
@@ -346,7 +348,8 @@ export function RichTextEditor({ value, onChange, disabled = false, placeholder 
                 .rich-text-editor table tr:last-child th {
                     border-bottom: none;
                 }
-                .rich-text-editor table th {
+                .rich-text-editor table th,
+                .rich-text-editor .rich-text-table-header {
                     font-weight: 600;
                     text-align: left;
                     background-color: var(--muted);

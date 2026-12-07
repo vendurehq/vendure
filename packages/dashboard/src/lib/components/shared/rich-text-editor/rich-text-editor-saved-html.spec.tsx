@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { RichTextEditor } from './rich-text-editor.js';
 
+// The real client pulls in the whole GraphQL schema, which makes the test slow to load
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: () => vi.fn() } }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // jsdom has no layout. ProseMirror asks ranges for their rects when it places the bubble menus.
