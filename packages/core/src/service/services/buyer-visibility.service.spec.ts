@@ -302,6 +302,56 @@ describe('BuyerVisibilityService', () => {
         ).toBe('(1 = 0)');
     });
 
+    describe('getHash()', () => {
+        const set = (strategyCode: string, keys: string[], versions: string[]) => ({
+            strategyCode,
+            keys,
+            versions,
+        });
+
+        it('gives every unrestricted buyer one hash, also with no strategies', async () => {
+            const { service } = setUp([]);
+            const shopCtx = new RequestContext({
+                apiType: 'shop',
+                channel: new Channel(),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            const hash = await service.getActiveBuyerVisibilityHash(shopCtx);
+            expect(hash).toBe(service.getHash({ unrestricted: true }));
+            expect(hash).toMatch(/^[0-9a-f]{32}$/);
+            expect(setUp([catalogs()]).service.getHash({ unrestricted: true })).toBe(hash);
+        });
+
+        it('depends on the strategy codes, keys and versions, not on the order of the sets', () => {
+            const { service } = setUp([]);
+            const a = set('catalogs', ['ca', 'wholesale'], ['2', '4']);
+            const b = set('regions', ['eu'], ['1']);
+            const hash = service.getHash({ unrestricted: false, sets: [a, b] });
+            expect(service.getHash({ unrestricted: false, sets: [b, a] })).toBe(hash);
+            expect(
+                service.getHash({ unrestricted: false, sets: [a, set('regions', ['eu'], ['2'])] }),
+            ).not.toBe(hash);
+            expect(service.getHash({ unrestricted: false, sets: [a, set('other', ['eu'], ['1'])] })).not.toBe(
+                hash,
+            );
+            expect(service.getHash({ unrestricted: false, sets: [a] })).not.toBe(hash);
+            // A buyer who may see nothing does not share the hash of one who may see everything
+            expect(service.getHash({ unrestricted: false, sets: [set('catalogs', [], [])] })).not.toBe(
+                service.getHash({ unrestricted: true }),
+            );
+        });
+
+        it('is a fixed digest of the codes, keys and versions', () => {
+            // Pinned: a change to the digest gives every response cache new keys
+            const { service } = setUp([]);
+            expect(service.getHash({ unrestricted: true })).toBe('4f53cda18c2baa0c0354bb5f9a3ecbe5');
+            expect(
+                service.getHash({ unrestricted: false, sets: [set('catalogs', ['secret-catalog'], ['2'])] }),
+            ).toBe('1d6f2c09273c13485e3de39077e4b1ff');
+        });
+    });
+
     describe('a context of each kind', () => {
         const contextOf = (apiType: 'shop' | 'admin', token?: string) =>
             new RequestContext({

@@ -237,6 +237,38 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
 
     /**
      * @description
+     * A short digest of what the active buyer may see (`getActiveBuyerVisibility()`), for response
+     * caches: two requests in the same Store, Market and SalesChannel with the same hash see the
+     * same catalog. It is built from each strategy's code and its sorted `key:version` pairs, and it
+     * does not vary from request to request. Every unrestricted buyer, a guest or a buyer with no
+     * catalog, gets the same hash, also when no strategy is configured. It is a SHA-256 digest, so
+     * it does not reveal the keys.
+     *
+     * It reads the cached keys, so a new version of a key reaches the hash when the plugin calls
+     * `invalidate()`, or when the cached keys expire after `authOptions.sessionCacheTTL`. A plugin
+     * that changes the variants behind a key calls `invalidate()` for the key's buyers.
+     */
+    async getActiveBuyerVisibilityHash(ctx: RequestContext): Promise<string> {
+        return this.getHash(await this.getActiveBuyerVisibility(ctx));
+    }
+
+    /**
+     * @description
+     * The digest of `getActiveBuyerVisibilityHash()` for any visibility.
+     */
+    getHash(visibility: BuyerVisibility): string {
+        const sets = visibility.unrestricted
+            ? []
+            : [...visibility.sets]
+                  .sort((a, b) =>
+                      a.strategyCode < b.strategyCode ? -1 : a.strategyCode > b.strategyCode ? 1 : 0,
+                  )
+                  .map(set => [set.strategyCode, set.keys.map((key, i) => [key, set.versions[i]])]);
+        return createHash('sha256').update(JSON.stringify(sets)).digest('hex').slice(0, 32);
+    }
+
+    /**
+     * @description
      * Limits a Shop API query to the ProductVariants that the active buyer may see, as
      * `applyVariantCondition()` does with `getActiveBuyerVisibility()`. Adds nothing elsewhere.
      */
