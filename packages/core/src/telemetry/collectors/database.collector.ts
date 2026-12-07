@@ -749,11 +749,11 @@ function compact<T extends object>(obj: T): T | undefined {
     return entries.length > 0 ? (Object.fromEntries(entries) as T) : undefined;
 }
 
-async function findIfSupported<T extends ObjectLiteral>(
+function findIfSupported<T extends ObjectLiteral>(
     repo: Repository<T> | undefined,
     options: FindManyOptions<T>,
 ): Promise<T[] | undefined> {
-    return typeof repo?.find === 'function' ? repo.find(options) : undefined;
+    return typeof repo?.find === 'function' ? repo.find(options) : Promise.resolve(undefined);
 }
 
 async function queryFirstRow(
@@ -794,7 +794,7 @@ function describeMix<T>(
 function buildI18nMetrics(sources: I18nSource[]): TelemetryI18nMetrics {
     const languages = new Set(sources.flatMap(source => source.languages).filter(Boolean));
     const currencies = new Set(sources.flatMap(source => source.currencies).filter(Boolean));
-    const taxFlags = sources.map(source => source.pricesIncludeTax);
+    const taxFlags = new Set(sources.map(source => source.pricesIncludeTax));
     const activeCurrencies = Array.from(currencies)
         .filter((code): code is string => VALID_CURRENCY_CODES.has(code as string))
         .sort((a, b) => a.localeCompare(b))
@@ -806,7 +806,7 @@ function buildI18nMetrics(sources: I18nSource[]): TelemetryI18nMetrics {
     if (activeCurrencies.length > 0) {
         i18n.activeCurrencies = activeCurrencies;
     }
-    const pricesIncludeTaxMix = describeMix(taxFlags.includes(true), taxFlags.includes(false), {
+    const pricesIncludeTaxMix = describeMix(taxFlags.has(true), taxFlags.has(false), {
         both: 'mixed' as const,
         first: 'inclusive' as const,
         second: 'exclusive' as const,
