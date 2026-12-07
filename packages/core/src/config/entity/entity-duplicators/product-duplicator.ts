@@ -167,12 +167,14 @@ export const productDuplicator = new EntityDuplicator({
                 },
             });
             // A Store can list a Product without all of its variants, so only the variants which the
-            // active Store lists, with or without a Listing, are copied.
+            // active Store lists, with or without a Listing, are copied. A variant which only a
+            // Seller sells there is the Seller's offer, not the shop's, so it is not copied.
             const inStore = await channelAssignmentService.getStoreIdsOfMembers(
                 ctx,
                 ProductVariant,
                 allVariants.map(v => v.id),
                 [ctx.storeId],
+                { sellerOffers: false },
             );
             const productVariants = allVariants.filter(v => !!inStore.get(String(v.id))?.length);
             // Share option groups with the duplicated product instead of copying them. A product

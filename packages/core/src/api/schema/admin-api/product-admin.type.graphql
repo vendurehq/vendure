@@ -1,4 +1,8 @@
 type Product implements Node {
+    """
+    The Channels of the Stores which have the Product, including a Store where only a Seller sells
+    one of its variants, through an approved Listing.
+    """
     channels: [Channel!]!
     """
     Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
@@ -46,6 +50,10 @@ type ProductVariant implements Node {
     prices: [ProductVariantPrice!]!
     stockLevels: [StockLevel!]!
     stockMovements(options: StockMovementListOptions): StockMovementList!
+    """
+    The Channels of the Stores which have the variant, including a Store where only a Seller sells
+    it, through an approved Listing.
+    """
     channels: [Channel!]!
 }
 

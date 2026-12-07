@@ -4,7 +4,7 @@ generated: true
 ---
 ## setUpSearchContractFixture
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="292" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/fixture.ts" sourceLine="295" packageName="@vendure/testing" since="4.0.0" />
 
 Creates the catalogue of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture) through the Admin API, and waits
 until the search plugin has indexed it. Call it once per server, after `server.init()` and
@@ -35,7 +35,7 @@ Parameters
 
 ## searchContractCases
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="601" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="677" packageName="@vendure/testing" since="4.0.0" />
 
 The cases of the search plugin contract, which every search plugin must pass. Each case takes
 the [SearchContractEnvironment](/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment) and the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and returns its
@@ -85,7 +85,7 @@ Blender, which Store B owns.
 | Blender | BLENDER | red | (not listed) | (not listed) | 4000 | (none) |
 
 Store A's Collection holds the Kettle and the Toaster. Its ONLY SalesChannel sells the Kettle
-and the Mug.
+and the Mug. Store C lists no product itself: the Seller sells the Lamp there, at 2100.
 
 ## SearchContractEnvironment
 
@@ -224,6 +224,7 @@ The catalogue that [setUpSearchContractFixture](/reference/typescript-api/testin
 interface SearchContractFixture {
     storeA: SearchContractStore;
     storeB: SearchContractStore;
+    storeC: SearchContractStore;
     marketsA: { usd: SearchContractMarket; gbp: SearchContractMarket };
     marketB: SearchContractMarket;
     onlyChannelA: { id: string; token: string };
@@ -248,6 +249,11 @@ interface SearchContractFixture {
 
 
 ### storeB
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
+
+
+### storeC
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/search-plugin-contract#searchcontractstore'>SearchContractStore</a>`}   />
 
@@ -292,7 +298,7 @@ interface SearchContractFixture {
 </div>
 ## SearchContractCase
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="106" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="108" packageName="@vendure/testing" since="4.0.0" />
 
 One case of the search plugin contract. `run` makes its searches and returns one message per
 failed check, so an empty array is a pass. It doesn't throw on a failed check, so that a test
