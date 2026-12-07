@@ -248,6 +248,13 @@ export interface DashboardDataTableExtensionDefinition {
      * });
      * ```
      *
+     * Registrations are scoped to pageId and blockId (default: `list-table`). Later
+     * extensions override earlier columns with the same id and built-in additional
+     * columns. A matching query column is replaced, so ids remain unique.
+     * Referenced data must already be selected by the table query. Column visibility
+     * follows the table defaults and saved user preferences; hidden columns can be
+     * enabled through column settings.
+     *
      * @docsCategory extensions-api
      * @docsPage DataTables
      * @since 3.9.0

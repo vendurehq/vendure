@@ -84,6 +84,8 @@ function createKey(pageId: string, blockId: string | undefined): string {
     return `${pageId}__${blockId ?? 'list-table'}`;
 }
 
+const emptyAdditionalColumns: Record<string, ColumnDefWithMetaDependencies<any>> = {};
+
 /**
  * @description
  * Returns the additional columns that have been registered for the given data table via the
@@ -94,7 +96,7 @@ export function getAdditionalColumns(
     blockId: string | undefined = 'list-table',
 ): Record<string, ColumnDefWithMetaDependencies<any>> {
     const key = createKey(pageId, blockId);
-    return globalRegistry.get('additionalColumnsRegistry').get(key) || {};
+    return globalRegistry.get('additionalColumnsRegistry').get(key) || emptyAdditionalColumns;
 }
 
 /**

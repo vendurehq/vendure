@@ -1,3 +1,4 @@
+import { addAdditionalColumns } from '@/vdb/framework/data-table/data-table-extensions.js';
 import {
     defineDashboardExtension,
     executeDashboardExtensionCallbacks,
@@ -95,6 +96,7 @@ function generateColumn(
         </I18nProvider>,
     );
 
+    expect(captured.columns?.filter(c => c.id === columnId)).toHaveLength(1);
     const column = captured.columns?.find(c => c.id === columnId);
     if (!column?.cell) {
         throw new Error(`Column "${columnId}" was not generated`);
@@ -123,7 +125,7 @@ describe('useGeneratedColumns display component precedence', () => {
             pageId,
             blockId: BLOCK_ID,
             field: 'price',
-            component: ({ value }) => <span>{`value:${value as number}`}</span>,
+            component: ({ value }: { value: unknown }) => <span>{`value:${value as number}`}</span>,
         });
 
         expect(renderColumnCell(pageId, 'price')).toBe(`<span>value:${PRICE}</span>`);
@@ -229,7 +231,7 @@ describe('useGeneratedColumns custom field columns', () => {
             pageId,
             blockId: BLOCK_ID,
             field: 'custom1',
-            component: ({ value }) => <span>{`value:${value as string}`}</span>,
+            component: ({ value }: { value: unknown }) => <span>{`value:${value as string}`}</span>,
         });
 
         const column = captured.columns?.find(c => c.id === 'custom1');
@@ -307,7 +309,10 @@ describe('useGeneratedColumns additionalColumns', () => {
     it('renders a value computed from nested relation data through an additional column cell', () => {
         const pageId = 'test-page-additional-column-nested-cell';
         const column = generateColumn(pageId, 'variantSku', {
-            variantSku: { cell: ({ row }: { row: any }) => row.original.productVariant?.sku },
+            variantSku: {
+                cell: ({ row }: { row: { original: { productVariant?: { sku: string } } } }) =>
+                    row.original.productVariant?.sku,
+            },
         } as any);
         const context = {
             ...cellContext,
@@ -334,6 +339,14 @@ describe('useGeneratedColumns additionalColumns', () => {
                 inventoryStatus: { cell: () => <span>built-in</span> },
             } as any),
         ).toBe('<span>extension</span>');
+    });
+
+    it('replaces a query-generated column with an additional column of the same id', () => {
+        expect(
+            renderColumnCell('collision-5768', 'sku', {
+                sku: { cell: () => 'override' },
+            } as AdditionalColumns<any>),
+        ).toBe('override');
     });
 
     it('applies an additional column registered via the extension API', () => {
@@ -370,10 +383,11 @@ function mountGeneratedTable(
     cell: () => ReactNode,
     additionalColumns?: AdditionalColumns<any>,
 ) {
+    const customizeColumns = { price: { cell } } as any;
     function Table() {
         const { columns } = useGeneratedColumns({
             fields,
-            customizeColumns: { price: { cell } } as any,
+            customizeColumns,
             additionalColumns,
             includeSelectionColumn: false,
             includeActionsColumn: false,
@@ -418,6 +432,19 @@ function mountGeneratedTable(
 }
 
 describe('useGeneratedColumns mounted table', () => {
+    it('uses an updated extension registration on the next render', () => {
+        const pageId = 'updated-columns-5768';
+        addAdditionalColumns(pageId, BLOCK_ID, { reference: { cell: () => 'first' } });
+        const table = mountGeneratedTable(pageId, () => 'price');
+        table.render();
+        expect(table.container.textContent).toContain('first');
+        addAdditionalColumns(pageId, BLOCK_ID, { reference: { cell: () => 'second' } });
+        table.render();
+        expect(table.container.textContent).toContain('second');
+        expect(table.container.textContent).not.toContain('first');
+        table.unmount();
+    });
+
     // #5346 — render-time lookup must not remount a stable cell when columns regenerate (see #4064)
     it('does not remount a stable custom cell when the columns are regenerated', () => {
         let mounts = 0;
@@ -543,7 +570,7 @@ it('gives the row actions button an accessible name', async () => {
             );
         });
 
-        expect(getByRole(container, 'button', { name: 'Actions', exact: true })).toBeTruthy();
+        expect(getByRole(container, 'button', { name: /^Actions$/ })).toBeTruthy();
     } finally {
         await act(async () => root.unmount());
         container.remove();

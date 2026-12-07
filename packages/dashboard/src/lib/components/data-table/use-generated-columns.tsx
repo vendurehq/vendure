@@ -107,6 +107,9 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
     const columnHelper = createColumnHelper<PaginatedListItemFields<T>>();
     const allBulkActions = useAllBulkActions(bulkActions ?? []);
 
+    const registeredColumns =
+        pageId && pageBlock?.blockId ? getAdditionalColumns(pageId, pageBlock.blockId) : undefined;
+
     const { columns, customFieldColumnNames } = useMemo(() => {
         const columnConfigs: Array<{ fieldInfo: FieldInfo; isCustomField: boolean }> = [];
         const customFieldColumnNames: string[] = [];
@@ -186,10 +189,10 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
 
         let finalColumns = queryBasedColumns.filter(column => column !== null);
 
-        const registeredColumns =
-            pageId && pageBlock?.blockId ? getAdditionalColumns(pageId, pageBlock.blockId) : {};
         const allAdditionalColumns = { ...(additionalColumns ?? {}), ...registeredColumns };
 
+        // Additional definitions replace query columns with the same id.
+        finalColumns = finalColumns.filter(column => !column.id || !(column.id in allAdditionalColumns));
         for (const [id, column] of Object.entries(allAdditionalColumns)) {
             if (!id) {
                 throw new Error('Column id is required');
@@ -284,6 +287,7 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
         rowActions,
         deleteMutation,
         additionalColumns,
+        registeredColumns,
         defaultColumnOrder,
         pageId,
         pageBlock?.blockId,

@@ -146,13 +146,14 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
     const { setTableSettings, settings } = useUserSettings();
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
 
-    const defaultColumnVisibility = tableSettings?.columnVisibility ?? {
+    const defaultColumnVisibility = {
         featuredAsset: true,
         productVariant: true,
         sku: true,
         unitPriceWithTax: true,
         quantity: true,
         linePriceWithTax: true,
+        ...tableSettings?.columnVisibility,
     };
     const columnOrder = tableSettings?.columnOrder ?? [
         'featuredAsset',
@@ -181,7 +182,7 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
         additionalColumns: {
             sku: {
                 header: () => <Trans>SKU</Trans>,
-                cell: ({ row }: { row: any }) => row.original.productVariant?.sku,
+                cell: ({ row }: { row: { original: OrderLineFragment } }) => row.original.productVariant?.sku,
             },
         },
         defaultColumnOrder: columnOrder,
