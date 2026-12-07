@@ -26,13 +26,41 @@ export function formatChannelsMigrationPreview(preview: ChannelsMigrationPreview
         `  Stores: ${after.stores}`,
         `  Markets: ${after.markets}`,
         `  SalesChannels: ${after.salesChannels}`,
+        `  Seller Listings: ${count(after.sellerListings)}`,
         `  CustomerPools: ${preview.pools.join(', ')}`,
         `  Role assignments: ${count(preview.roleAssignments)}`,
         '  Orders by Store:',
         ...(orders.length ? orders.map(([code, n]) => `    ${code}: ${n}`) : ['    none']),
+        'Seller detection:',
+        ...(preview.sellerChannels.length
+            ? preview.sellerChannels.flatMap(formatSellerChannel)
+            : ['  no Channel besides the default Channel']),
         'Channels:',
         ...preview.channels.map(c => `  ${c.code}: ${c.currencies.join(', ')} (pool ${c.pool})`),
         POOL_NOTE,
+    ];
+}
+
+const KIND_NAMES = { store: 'Store', seller: 'Seller', 'seller-and-store': 'Seller + Store' } as const;
+
+function formatSellerChannel(channel: ChannelsMigrationPreview['sellerChannels'][number]): string[] {
+    const kind =
+        channel.kind === channel.detectedKind
+            ? KIND_NAMES[channel.kind]
+            : `${KIND_NAMES[channel.kind]} (set by an override; detected: ${KIND_NAMES[channel.detectedKind]})`;
+    const s = channel.signals;
+    return [
+        `  ${channel.code}: ${kind}`,
+        ...(s
+            ? [
+                  `    own Seller: ${s.ownSeller ? 'yes' : 'no'}`,
+                  `    variants: ${s.variants}, each in this Channel and the default Channel only: ${
+                      s.twoChannelShape ? 'yes' : 'no'
+                  }`,
+                  `    seller Orders: ${s.sellerOrders}, storefront Orders: ${s.storefrontOrders}`,
+                  `    Customers of its own: ${s.ownCustomers}`,
+              ]
+            : ['    recorded by an earlier run']),
     ];
 }
 

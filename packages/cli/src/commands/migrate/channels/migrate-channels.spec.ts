@@ -30,10 +30,33 @@ const preview: ChannelsMigrationPreview = {
         collectionAssignments: null,
         prices: 6,
     },
-    after: { stores: 2, markets: 3, salesChannels: 2, ordersByStore: { __default_channel__: 1, uk: 2 } },
+    after: {
+        stores: 2,
+        markets: 3,
+        salesChannels: 2,
+        ordersByStore: { __default_channel__: 1, uk: 2 },
+        sellerListings: 0,
+    },
     channels: [
         { code: '__default_channel__', currencies: ['USD'], pool: 'default' },
         { code: 'uk', currencies: ['GBP', 'EUR'], pool: 'default' },
+    ],
+    sellerChannels: [
+        {
+            code: 'uk',
+            channelId: 2,
+            sellerId: 2,
+            kind: 'store',
+            detectedKind: 'seller',
+            signals: {
+                ownSeller: true,
+                variants: 3,
+                twoChannelShape: true,
+                sellerOrders: 1,
+                storefrontOrders: 0,
+                ownCustomers: 0,
+            },
+        },
     ],
     pools: ['default'],
     roleAssignments: 5,
@@ -54,7 +77,36 @@ describe('vendure migrate channels', () => {
         expect(output.parse(envelope.output)).toEqual(preview);
         expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
             defaultChannelAssignments: 'store',
+            sellerChannels: undefined,
         });
+    });
+
+    it('passes the overrides of Seller detection as sellerChannels', async () => {
+        previewChannelsMigrationOfDatabase.mockResolvedValue(preview);
+        await runCommandInHarness(migrateChannelsDefinition, {
+            seller: ['bobs-parts', 'carols-crafts'],
+            sellerAndStore: ['alices-wares'],
+            store: ['uk'],
+        });
+        expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
+            defaultChannelAssignments: undefined,
+            sellerChannels: {
+                'bobs-parts': 'seller',
+                'carols-crafts': 'seller',
+                'alices-wares': 'seller-and-store',
+                uk: 'store',
+            },
+        });
+    });
+
+    it('refuses a Channel given two kinds', async () => {
+        const { envelope } = await runCommandInHarness(migrateChannelsDefinition, {
+            seller: ['uk'],
+            store: ['uk'],
+        });
+        expect(envelope.status).toBe('error');
+        expect(envelope.error?.message).toContain('"uk" is given two kinds');
+        expect(previewChannelsMigrationOfDatabase).not.toHaveBeenCalled();
     });
 
     it('reports a failed preview', async () => {
@@ -84,11 +136,18 @@ describe('vendure migrate channels', () => {
             '  Stores: 2',
             '  Markets: 3',
             '  SalesChannels: 2',
+            '  Seller Listings: 0',
             '  CustomerPools: default',
             '  Role assignments: 5',
             '  Orders by Store:',
             '    __default_channel__: 1',
             '    uk: 2',
+            'Seller detection:',
+            '  uk: Store (set by an override; detected: Seller)',
+            '    own Seller: yes',
+            '    variants: 3, each in this Channel and the default Channel only: yes',
+            '    seller Orders: 1, storefront Orders: 0',
+            '    Customers of its own: 0',
             'Channels:',
             '  __default_channel__: USD (pool default)',
             '  uk: GBP, EUR (pool default)',
