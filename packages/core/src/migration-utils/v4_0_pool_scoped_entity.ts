@@ -1,6 +1,5 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { Type } from '@vendure/common/lib/shared-types';
-import { EntityMetadata, QueryRunner } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import type { StoreLink } from '../entity/store-link/store-link.entity';
 
 import { Logger } from '../config/logger/vendure-logger';
@@ -8,8 +7,9 @@ import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-vi
 import { isPoolScoped } from '../service/helpers/utils/pool-scope';
 
 import { escTable, MigrationSql } from './migration-sql';
+import { chunks, columnName, findDefaultStore, readChannelJoinTable } from './plugin-entity-channels';
 
-const CHUNK_SIZE = 500;
+const HELPER = 'migratePoolScopedEntity';
 
 /**
  * @description
@@ -99,32 +99,15 @@ export async function migratePoolScopedEntity(
     if (!isPoolScoped(metadata)) {
         throw new Error(`migratePoolScopedEntity: ${entity.name} is not PoolScoped`);
     }
-    if (!(await sql.hasTable(options.channelJoinTable))) {
+    const join = await readChannelJoinTable(sql, HELPER, options.channelJoinTable);
+    if (!join) {
         return result;
     }
-    const rootColumns = (await sql.columns(options.channelJoinTable)).filter(name => name !== 'channelId');
-    if (rootColumns.length !== 1) {
-        throw new Error(
-            `migratePoolScopedEntity: expected ${options.channelJoinTable} to have the columns channelId ` +
-                'and one other, the id of the entity',
-        );
-    }
-    const joinTable = sql.tbl(options.channelJoinTable);
-    const rootColumn = e(rootColumns[0]);
+    const joinTable = join.table;
+    const rootColumn = join.rootColumn;
     const table = escTable(queryRunner, metadata.tablePath);
-    const poolColumn = e(columnName(metadata, 'poolId'));
-
-    const [defaultStore] = await sql.rows<{ id: string | number; poolId: string | number }>(
-        `SELECT s.${e('id')} AS ${e('id')}, s.${e('poolId')} AS ${e('poolId')}
-         FROM ${sql.tbl('channel')} c INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = c.${e('id')}
-         WHERE c.${e('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
-    );
-    if (!defaultStore) {
-        throw new Error(
-            'migratePoolScopedEntity: the default Channel has no Store. Call migrateChannelsToStores() first.',
-        );
-    }
+    const poolColumn = e(columnName(metadata, 'poolId', HELPER));
+    const defaultStore = await findDefaultStore(sql, HELPER);
 
     const memberships = await sql.rows<{ rootId: string | number; poolId: string | number }>(
         `SELECT m.${rootColumn} AS ${e('rootId')}, s.${e('poolId')} AS ${e('poolId')}
@@ -149,8 +132,7 @@ export async function migratePoolScopedEntity(
 
     const link = options.linkEntity && linkColumns(queryRunner, options.linkEntity);
     for (const [poolId, rootIds] of rootsByPool) {
-        for (let i = 0; i < rootIds.length; i += CHUNK_SIZE) {
-            const ids = rootIds.slice(i, i + CHUNK_SIZE);
+        for (const ids of chunks(rootIds)) {
             await sql.run(`UPDATE ${table} SET ${poolColumn} = :poolId WHERE ${e('id')} IN (:...ids)`, {
                 poolId,
                 ids,
@@ -193,18 +175,11 @@ export async function migratePoolScopedEntity(
 
 function linkColumns(queryRunner: QueryRunner, linkEntity: Type<StoreLink>) {
     const metadata = queryRunner.connection.getMetadata(linkEntity);
-    const column = (property: string) => queryRunner.connection.driver.escape(columnName(metadata, property));
+    const column = (property: string) =>
+        queryRunner.connection.driver.escape(columnName(metadata, property, HELPER));
     return {
         table: escTable(queryRunner, metadata.tablePath),
         rootId: column(`${getStoreLinkOptions(linkEntity).entityProperty}Id`),
         storeId: column('storeId'),
     };
-}
-
-function columnName(metadata: EntityMetadata, property: string): string {
-    const column = metadata.findColumnWithPropertyName(property);
-    if (!column) {
-        throw new Error(`migratePoolScopedEntity: ${metadata.name} has no ${property} column`);
-    }
-    return column.databaseName;
 }
