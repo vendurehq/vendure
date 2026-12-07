@@ -1,10 +1,10 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { idsAreEqual } from '../../../common/utils';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { AssetEvent } from '../../../event-bus/events/asset-event';
 import { CollectionModificationEvent } from '../../../event-bus/events/collection-modification-event';
 import { ListingEvent } from '../../../event-bus/events/listing-event';
 import { MarketEvent } from '../../../event-bus/events/market-event';
@@ -24,10 +24,10 @@ import { TaxRateEvent } from '../../../event-bus/events/tax-rate-event';
  * @description
  * A set of ProductVariants: the given variants, plus every variant of the given Products.
  */
-export interface SearchVariantSelection {
+export type SearchVariantSelection = {
     productIds: ID[];
     variantIds: ID[];
-}
+};
 
 /**
  * @description
@@ -35,18 +35,18 @@ export interface SearchVariantSelection {
  * the Market's Store (`'all'`). A price row holds the buy box, the lowest and highest offer, the
  * listed status and the stock status of a variant in the Market.
  */
-export interface SearchMarketScope {
+export type SearchMarketScope = {
     marketId: ID;
     storeId: ID;
     variants: SearchVariantSelection | 'all';
-}
+};
 
 /**
  * @description
  * The part of the search index which a change touches. The indexer writes only these rows:
  *
- * - `text`: the text rows of the variants (one per language), with their facets, collections and
- *   assets. These rows are global, so a change writes them once, whatever the number of Stores.
+ * - `text`: the text rows of the variants (one per language), with their facets and collections.
+ *   Asset changes have their own jobs, which update the rows in place. These rows are global, so a change writes them once, whatever the number of Stores.
  * - `memberPrices`: the price rows of the variants in every Market of every Store they are a
  *   member of. Used when the Stores are not known when the change is mapped, as for a new variant.
  * - `markets`: the price rows of some variants, or of all of them, in the named Markets.
@@ -55,14 +55,14 @@ export interface SearchMarketScope {
  * - `deleted`: every row of the variants.
  * - `deletedMarketIds`: every price row of the Markets.
  */
-export interface SearchIndexScope {
-    text: SearchVariantSelection & { assetIds: ID[] };
+export type SearchIndexScope = {
+    text: SearchVariantSelection;
     memberPrices: SearchVariantSelection;
     markets: SearchMarketScope[];
     stores: ID[];
     deleted: SearchVariantSelection;
     deletedMarketIds: ID[];
-}
+};
 
 /**
  * @description
@@ -135,9 +135,11 @@ const PRICE_LIST_RELEVANCE_FIELDS = ['enabled', 'targets', 'validFrom', 'validUn
 
 /**
  * The ProductVariant settings which change its price rows in every Store: the tax category changes
- * the price with tax, and the others its stock status. Its prices themselves are price list entries.
+ * the price with tax, `enabled` whether the shop sells it, and the others its stock status. Its
+ * prices themselves are price list entries.
  */
 const VARIANT_PRICE_FIELDS = [
+    'enabled',
     'taxCategoryId',
     'trackInventory',
     'outOfStockThreshold',
@@ -154,7 +156,7 @@ const MARKET_PRICE_FIELDS = ['currencyCode', 'stockLocationIds'] as const;
 
 export function emptySearchIndexScope(): SearchIndexScope {
     return {
-        text: { productIds: [], variantIds: [], assetIds: [] },
+        text: { productIds: [], variantIds: [] },
         memberPrices: { productIds: [], variantIds: [] },
         markets: [],
         stores: [],
@@ -166,7 +168,6 @@ export function emptySearchIndexScope(): SearchIndexScope {
 export function isEmptySearchIndexScope(scope: SearchIndexScope): boolean {
     return (
         isEmptySelection(scope.text) &&
-        scope.text.assetIds.length === 0 &&
         isEmptySelection(scope.memberPrices) &&
         scope.markets.length === 0 &&
         scope.stores.length === 0 &&
@@ -184,10 +185,7 @@ export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchInd
     const result = emptySearchIndexScope();
     const markets = new Map<string, SearchMarketScope>();
     for (const scope of scopes) {
-        result.text = {
-            ...mergeSelections(result.text, scope.text),
-            assetIds: uniqueIds([...result.text.assetIds, ...scope.text.assetIds]),
-        };
+        result.text = mergeSelections(result.text, scope.text);
         result.memberPrices = mergeSelections(result.memberPrices, scope.memberPrices);
         result.deleted = mergeSelections(result.deleted, scope.deleted);
         result.stores = uniqueIds([...result.stores, ...scope.stores]);
@@ -248,7 +246,15 @@ export class SearchIndexScopeMapper {
         if (event.type === 'deleted') {
             return { ...emptySearchIndexScope(), deleted: selection };
         }
-        return this.forCatalogChange(selection, product.ownerStoreId ?? null, event.type === 'created');
+        const input = event.input as Record<string, unknown> | undefined;
+        const scope = await this.forCatalogChange(
+            selection,
+            product.ownerStoreId ?? null,
+            event.type === 'created' || input?.enabled !== undefined,
+        );
+        return input?.enabledInChannel !== undefined
+            ? mergeSearchIndexScopes(scope, await this.inActiveStore(event.ctx, selection))
+            : scope;
     }
 
     async forVariantEvent(event: ProductVariantEvent): Promise<SearchIndexScope> {
@@ -268,6 +274,11 @@ export class SearchIndexScopeMapper {
             byOwner.set(key, group);
         }
         const pricesChanged = event.type === 'created' || variantPricesChanged(event.input);
+        const enabledInChannelChanged =
+            Array.isArray(event.input) &&
+            event.input.some(
+                item => (item as { enabledInChannel?: unknown })?.enabledInChannel !== undefined,
+            );
         const scopes = await Promise.all(
             [...byOwner.values()].map(group =>
                 this.forCatalogChange(
@@ -277,15 +288,10 @@ export class SearchIndexScopeMapper {
                 ),
             ),
         );
-        return mergeSearchIndexScopes(...scopes);
-    }
-
-    forAssetEvent(event: AssetEvent): SearchIndexScope {
-        const scope = emptySearchIndexScope();
-        if (event.type === 'updated') {
-            scope.text.assetIds = [event.entity.id];
+        if (enabledInChannelChanged) {
+            scopes.push(await this.inActiveStore(event.ctx, { productIds: [], variantIds }));
         }
-        return scope;
+        return mergeSearchIndexScopes(...scopes);
     }
 
     forCollectionModificationEvent(event: CollectionModificationEvent): SearchIndexScope {
@@ -500,15 +506,25 @@ export class SearchIndexScopeMapper {
     ): Promise<SearchIndexScope> {
         if (ownerStoreId != null) {
             const storeScope = await this.inStoreMarkets([ownerStoreId], selection);
-            storeScope.text = { ...selection, assetIds: [] };
+            storeScope.text = selection;
             return storeScope;
         }
         const scope = emptySearchIndexScope();
-        scope.text = { ...selection, assetIds: [] };
+        scope.text = selection;
         if (pricesChanged) {
             scope.memberPrices = selection;
         }
         return scope;
+    }
+
+    /**
+     * The price rows in the Markets of the context's Store, which `enabledInChannel` is set for
+     */
+    private async inActiveStore(
+        ctx: RequestContext,
+        selection: SearchVariantSelection,
+    ): Promise<SearchIndexScope> {
+        return ctx.store ? this.inStoreMarkets([ctx.store.id], selection) : emptySearchIndexScope();
     }
 
     private async inStoreMarkets(
