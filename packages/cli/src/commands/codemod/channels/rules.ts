@@ -60,7 +60,9 @@ export const FIELD_REWRITES = new Map<string, FieldRewrite>([
  *   FacetValue, Asset, Promotion and ShippingMethod.
  *
  * The entities in {@link OWNED_ENTITIES} can also be global or Seller-owned, so a Store filter on
- * them is only a first step and the rewrite carries a note.
+ * them is only a first step and the rewrite carries a note. The exception is a read of Product,
+ * ProductVariant or Collection through one of the core methods in `CATALOG_READ_METHODS`, which
+ * apply the Store catalog rule and so need no note.
  */
 export const STORE_ENTITIES = new Set([
     'Product',
@@ -81,7 +83,8 @@ export const STORE_ENTITIES = new Set([
 ]);
 /**
  * Entities with owner columns that allow a global or Seller owner (the RFC ownership table). A
- * Store membership filter misses those rows, so the owner filters must replace it.
+ * Store membership filter misses those rows, so the owner filters must replace it, except for
+ * the catalog reads through core methods in `CATALOG_READ_METHODS`.
  */
 export const OWNED_ENTITIES = new Set([
     'Product',
@@ -129,6 +132,7 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findByIdsInChannel',
     'findInChannel',
     'getEntityOrThrow',
+    'restrictToChannel',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
 const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
@@ -449,10 +453,12 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
         return {
             action: 'rewrite',
             intent: 'store',
-            edits: [rename(name, 'storeId')],
+            edits: [rename(name, 'storeId'), ...renameListOptionKey(read, entity.name)],
             reason: `${entity.name} is Store-scoped`,
             notes: [
-                ...(OWNED_ENTITIES.has(entity.name) ? [OWNER_FILTER_NOTE] : []),
+                ...(OWNED_ENTITIES.has(entity.name) && !readsStoreCatalog(read, entity.name)
+                    ? [OWNER_FILTER_NOTE]
+                    : []),
                 ...(entity.joinPath ? [joinPathNote(entity.joinPath, entity.name)] : []),
             ],
         };
@@ -605,6 +611,49 @@ function isCoreCallee(callee: Node | undefined): boolean {
     return isCoreSymbol(target);
 }
 
+const CATALOG_ENTITIES = new Set(['Product', 'ProductVariant', 'Collection']);
+const CATALOG_READ_METHODS = new Set([
+    'build',
+    'findOneInChannel',
+    'findInChannel',
+    'findByIdsInChannel',
+    'restrictToChannel',
+]);
+/** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
+const STORE_ASSIGNED_LIST_ENTITIES = new Set(['Product', 'Collection']);
+
+/**
+ * True for a read of the catalog through the core methods which apply the Store's catalog rule:
+ * they list the Store's own rows and the global rows it lists, so the owner note does not apply.
+ */
+function readsStoreCatalog(read: ReadContext, entityName: string): boolean {
+    return (
+        CATALOG_ENTITIES.has(entityName) &&
+        CATALOG_READ_METHODS.has(lastName(read.calleeText)) &&
+        isCoreCallee(read.callee)
+    );
+}
+
+/**
+ * The `channelId` key of the options of a core `ListQueryBuilder.build()` call becomes `storeId`,
+ * which the builder resolves to the same Store rows for a Product or Collection. ProductVariant
+ * keeps `channelId`: `storeId` limits it by its Listing rows, which is a different query.
+ */
+function renameListOptionKey(read: ReadContext, entityName: string): TextEdit[] {
+    const assignment = read.use.getParentIfKind(SyntaxKind.PropertyAssignment);
+    if (
+        !assignment ||
+        assignment.getInitializer() !== read.use ||
+        assignment.getName() !== 'channelId' ||
+        !STORE_ASSIGNED_LIST_ENTITIES.has(entityName) ||
+        lastName(read.calleeText) !== 'build' ||
+        !isCoreCallee(read.callee)
+    ) {
+        return [];
+    }
+    return [rename(assignment.getNameNode(), 'storeId')];
+}
+
 /** `this.connection.getRepository` -> `getRepository` */
 function lastName(calleeText: string): string {
     return calleeText.split('.').pop()?.trim() ?? '';
@@ -697,6 +746,7 @@ function valueNode(access: PropertyAccessExpression): Node {
  * read filters that entity itself:
  * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
  * - `ListQueryBuilder.build(Product, options, { channelId: ctx.channelId })`
+ * - `ChannelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId)`
  * - `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`
  * - `getRepository(ctx, Product).createQueryBuilder('product').leftJoin('product.channels', 'channel')
  *   .where('channel.id = :channelId', { channelId: ctx.channelId })`
