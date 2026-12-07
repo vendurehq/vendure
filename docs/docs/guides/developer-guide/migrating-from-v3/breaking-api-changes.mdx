@@ -386,6 +386,14 @@ Administrators with the new `ImpersonateCustomer` permission can log in to the s
 - **Plugins with Shop API operations that change credentials or delete the account** should refuse them when `ctx.impersonatingAdministratorId` is set, as the built-in password and email address mutations do.
 - **`HistoryEntryType` has the new `ORDER_PLACED_ON_BEHALF` value.** Update clients which handle every value of the enum.
 
+## Disabling Administrators
+
+An Administrator can be disabled, and enabled again, with `enabled` on `UpdateAdministratorInput`. See [Disabling an Administrator](/core-concepts/user-management/#disabling-an-administrator).
+
+- **The database schema changes.** The generated v4 migration adds the `enabled` column to `user`, with a default of `true`, so existing Users stay enabled. No data migration is needed.
+- **`AuthService.createAuthenticatedSessionForUser()` can return `InvalidCredentialsError`**, for a disabled User. Plugins which call it must handle that result as well as `NotVerifiedError`.
+- **Plugins which create sessions with `SessionService.createNewAuthenticatedSession()` directly** bypass that check. They should refuse a User whose `enabled` is `false`.
+
 ## Payment methods are Store-owned
 
 A PaymentMethod belongs to one Store, and only that Store offers it.

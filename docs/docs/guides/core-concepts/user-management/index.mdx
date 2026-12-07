@@ -29,6 +29,25 @@ can perform.
 Administrators interact exclusively with the Admin API. Their access is governed entirely by the
 [permissions](/core-concepts/permissions/) granted through their assigned roles.
 
+### Disabling an administrator
+
+An Administrator can be disabled instead of deleted, for example while someone is on leave. Set
+`enabled: false` with the `updateAdministrator` mutation, or use the Enabled toggle on the
+administrator's page in the Dashboard. Set it back to `true` to enable them again.
+
+While an Administrator is disabled:
+
+- Logging in fails with the same `InvalidCredentialsError` as a wrong password.
+- Their sessions are ended at once.
+- The API keys they own are refused. The keys are not revoked, and work again once the Administrator
+  is enabled.
+- A password reset request does nothing, and a reset link sent earlier no longer works.
+
+An Administrator cannot disable themselves, and the last enabled SuperAdmin cannot be disabled. Only
+a SuperAdmin can disable another SuperAdmin. A disabled SuperAdmin does not count when Vendure checks
+that one SuperAdmin remains, so the last enabled SuperAdmin can neither be deleted nor lose the
+SuperAdmin role.
+
 ## Customers
 
 A Customer represents someone who shops in the storefront. A registered customer relates to a User
