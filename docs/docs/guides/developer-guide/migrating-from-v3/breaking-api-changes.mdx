@@ -9,9 +9,10 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 ## Codemods
 
-| Codemod                                       | Change                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
+| Codemod                                       | Change                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod)                                                                                                                                                                                                                                                                         |
+| `npx vendure codemod channels [path]`         | `ctx.channel` and `ctx.channelId` reads, the permission checks that took a Channel id, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again. |
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
@@ -46,7 +47,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
-| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal` | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected). |
+| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -408,10 +409,10 @@ A PaymentMethod belongs to one Store, and only that Store offers it.
 
 For a v3 `ChannelAware` entity, the data migration is:
 
-| Shape | What happens to the v3 Channel assignments |
-| --- | --- |
+| Shape     | What happens to the v3 Channel assignments                                                                                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
-| Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
+| Child     | Nothing to move: drop the `channels` relation. The row follows its parent.                                                                                                                                                                                        |
 
 ```ts
 @Entity()

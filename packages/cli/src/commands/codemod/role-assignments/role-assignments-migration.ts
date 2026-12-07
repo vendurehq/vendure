@@ -1,10 +1,9 @@
 import { log, spinner } from '@clack/prompts';
-import fs from 'fs-extra';
-import path from 'node:path';
 import { SourceFile } from 'ts-morph';
 
 import { FlagCollector } from '../shared/flag-collector.js';
-import { LoadedProject, loadProject, SKIPPED_DIRECTORIES } from '../shared/load-project.js';
+import { findGraphqlFiles } from '../shared/graphql-templates.js';
+import { LoadedProject, loadProject } from '../shared/load-project.js';
 
 import { transformFindOptions } from './transforms/find-options.js';
 import { transformGraphqlFile, transformGraphqlTemplates } from './transforms/graphql-documents.js';
@@ -112,20 +111,4 @@ export function transformSourceFile(sourceFile: SourceFile): { changes: number; 
     flagRemovedUsages(sourceFile, flags);
     flagRoleAssignmentInputs(sourceFile, flags);
     return { changes, flagged: flags.apply() };
-}
-
-async function findGraphqlFiles(dir: string): Promise<string[]> {
-    const files: string[] = [];
-    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-        if (SKIPPED_DIRECTORIES.has(entry.name)) {
-            continue;
-        }
-        const fullPath = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-            files.push(...(await findGraphqlFiles(fullPath)));
-        } else if (/\.(graphql|gql)$/.test(entry.name)) {
-            files.push(fullPath);
-        }
-    }
-    return files;
 }
