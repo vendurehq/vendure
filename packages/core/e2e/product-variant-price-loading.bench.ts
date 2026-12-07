@@ -18,7 +18,7 @@
  */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import fs from 'fs';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -97,15 +97,6 @@ const ADMIN_VARIANTS = gql`
                     price
                     currencyCode
                 }
-            }
-        }
-    }
-`;
-const CREATE_CHANNEL = gql`
-    mutation BenchCreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
             }
         }
     }
@@ -332,24 +323,22 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         while (channelCount < target) {
             const code = `bench-${channelCount}`;
             ownChannelToken ??= code;
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code,
-                    token: code,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token: code,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: createChannel.id, productIds, priceFactor: 1 + channelCount / 100 },
+                input: { channelId: storeId, productIds, priceFactor: 1 + channelCount / 100 },
             });
             // Every Channel offers the same facets, so that the facet values of a variant grow with
             // the number of Channels too.
             await adminClient.query(ASSIGN_FACETS, {
-                input: { channelId: createChannel.id, facetIds },
+                input: { channelId: storeId, facetIds },
             });
             // Each Channel has a shipping and a payment method of its own, as each tenant or seller
             // would. Created in the Channel, they are also assigned to the default Channel.
