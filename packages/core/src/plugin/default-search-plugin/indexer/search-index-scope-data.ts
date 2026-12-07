@@ -9,6 +9,7 @@ import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { Region } from '../../../entity/region/region.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
 
 import { SearchIndexScopeData, SearchScopeMarket, SearchScopeStockLocation } from './search-index-scope';
@@ -33,7 +34,14 @@ export class DbSearchIndexScopeData implements SearchIndexScopeData {
                 ...(filter.currencyCode ? { currencyCode: filter.currencyCode } : {}),
             },
             relations: { stockLocations: true },
-            select: { id: true, storeId: true, currencyCode: true, stockLocations: { id: true } },
+            select: {
+                id: true,
+                storeId: true,
+                currencyCode: true,
+                defaultTaxZoneId: true,
+                taxCountryCode: true,
+                stockLocations: { id: true },
+            },
             order: { id: 'ASC' },
         });
         return markets.map(toScopeMarket);
@@ -98,6 +106,16 @@ export class DbSearchIndexScopeData implements SearchIndexScopeData {
         return new Map(variants.map(variant => [String(variant.id), variant.productId]));
     }
 
+    async getRegionCodes(regionIds: ID[]): Promise<string[]> {
+        if (regionIds.length === 0) {
+            return [];
+        }
+        const regions = await this.connection
+            .getRepository(this.ctx, Region)
+            .find({ where: { id: In(regionIds) }, select: { id: true, code: true } });
+        return regions.map(region => region.code);
+    }
+
     async getStockLocations(stockLocationIds: ID[]): Promise<SearchScopeStockLocation[]> {
         if (stockLocationIds.length === 0) {
             return [];
@@ -123,5 +141,7 @@ function toScopeMarket(market: Market): SearchScopeMarket {
         storeId: market.storeId,
         currencyCode: market.currencyCode,
         stockLocationIds: (market.stockLocations ?? []).map(location => location.id),
+        defaultTaxZoneId: market.defaultTaxZoneId ?? null,
+        taxCountryCode: market.taxCountryCode ?? null,
     };
 }

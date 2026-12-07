@@ -1,32 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
-
 import { DefaultSearchPlugin } from './default-search-plugin';
+import { emptySearchIndexScope } from './indexer/search-index-scope';
 
 // The module graph of PluginCommonModule needs a loaded config, which this test does without
 vi.mock('../plugin-common.module', () => ({ PluginCommonModule: class {} }));
 
-describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
-    async function reindexedChannels(ownerStoreId: number | null) {
-        const channels = [1, 2, 3].map(id => ({ id, code: `c${id}` }));
-        // Each Store's Market has the rate's Zone as its default tax Zone
-        const markets = channels.map(c => ({
-            id: c.id,
-            storeId: c.id,
-            defaultTaxZoneId: 5,
-            taxCountryCode: null,
-        }));
+describe('DefaultSearchPlugin reindexStoresIn()', () => {
+    it("reindexes the Channel of each Store which the scope's Markets and Stores name", async () => {
+        const channels = [1, 2, 3, 4].map(id => ({ id, code: `c${id}` }));
         const connection: any = {
-            getRepository: (_ctx: unknown, entityType: { name: string }) => ({
-                find: (options?: { where?: { storeId?: number } }) =>
-                    Promise.resolve(
-                        entityType.name === 'Market'
-                            ? markets.filter(
-                                  m => options?.where?.storeId == null || m.storeId === options.where.storeId,
-                              )
-                            : channels,
-                    ),
+            getRepository: () => ({
+                // The Channels with the ids of Stores 1 and 3
+                find: () => Promise.resolve(channels.filter(c => [1, 3].includes(c.id))),
             }),
         };
         const reindex = vi.fn();
@@ -39,16 +25,29 @@ describe('DefaultSearchPlugin reindex on a TaxRate change', () => {
             {} as any,
             requestContextService,
         );
-        const entity = new TaxRate({ zoneId: 5, ownerStoreId });
-        await (plugin as any).reindexChannelsAffectedBy({ ctx: {}, entity });
-        return reindex.mock.calls.map(([channel]) => channel.id);
-    }
-
-    it('reindexes every targeted Channel for a global rate', async () => {
-        expect(await reindexedChannels(null)).toEqual([1, 2, 3]);
+        const scope = {
+            ...emptySearchIndexScope(),
+            stores: [3],
+            markets: [
+                { marketId: 11, storeId: 1, variants: 'all' as const },
+                { marketId: 12, storeId: 1, variants: 'all' as const },
+            ],
+        };
+        await (plugin as any).reindexStoresIn({}, scope, 'a test');
+        expect(reindex.mock.calls.map(([channel]) => channel.id)).toEqual([1, 3]);
     });
 
-    it('reindexes only the owner Channel for a Store-owned rate', async () => {
-        expect(await reindexedChannels(2)).toEqual([2]);
+    it('queries nothing for an empty scope', async () => {
+        const find = vi.fn();
+        const plugin = new DefaultSearchPlugin(
+            {} as any,
+            { getRepository: () => ({ find }) } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+        );
+        await (plugin as any).reindexStoresIn({}, emptySearchIndexScope(), 'a test');
+        expect(find).not.toHaveBeenCalled();
     });
 });

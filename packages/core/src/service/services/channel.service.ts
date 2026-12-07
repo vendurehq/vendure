@@ -59,6 +59,7 @@ import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { SellerEvent } from '../../event-bus/events/seller-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
+import { StoreGlobalCatalogEvent } from '../../event-bus/events/store-global-catalog-event';
 import {
     StoreStockSetting,
     StoreStockSettingsEvent,
@@ -1224,12 +1225,17 @@ export class ChannelService {
         if (customerPool) {
             await this.setStorePool(ctx, updatedChannel.id, customerPool.id);
         }
+        let globalCatalogChange: { store: Store; previous: StoreGlobalCatalog } | undefined;
         if (input.globalCatalog) {
             // TODO(v4-channels P11-2): the Store has the Channel's id, and globalCatalog moves to the Store's own input.
-            // TODO(v4-channels P1-2): changing globalCatalog publishes no listing events and leaves the search index as it is.
-            await this.connection.getRepository(ctx, Store).update(updatedChannel.id, {
-                globalCatalog: StoreGlobalCatalog[input.globalCatalog],
-            });
+            const storeRepository = this.connection.getRepository(ctx, Store);
+            const store = await storeRepository.findOne({ where: { id: updatedChannel.id } });
+            const globalCatalog = StoreGlobalCatalog[input.globalCatalog];
+            if (store && store.globalCatalog !== globalCatalog) {
+                await storeRepository.update(store.id, { globalCatalog });
+                globalCatalogChange = { store, previous: store.globalCatalog };
+                store.globalCatalog = globalCatalog;
+            }
         }
         this.clearCache(ctx);
         for (const market of deletedMarkets) {
@@ -1237,6 +1243,11 @@ export class ChannelService {
         }
         if (mirroredMarkets) {
             await this.publishMirroredMarketChanges(ctx, mirroredMarkets.before, mirroredMarkets.after);
+        }
+        if (globalCatalogChange) {
+            await this.eventBus.publish(
+                new StoreGlobalCatalogEvent(ctx, globalCatalogChange.store, globalCatalogChange.previous),
+            );
         }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
