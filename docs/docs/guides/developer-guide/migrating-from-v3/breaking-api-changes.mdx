@@ -417,6 +417,8 @@ For a v3 `ChannelAware` entity, the data migration is:
 | Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
 | Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
 
+`migrateChannelsFromV3()` calls the helper of each entity's shape in `vendure-v4-entities.json`, after it converts the [Seller channels](/developer-guide/migrating-from-v3/database-migration#seller-channels). `migrateStoreAwareEntity` does not copy assignments to a pure Seller's Channel, and reports a row which was only in pure Sellers' Channels as `pureSellerChannelOnly`. `migrateStoreRecordEntity` gives a pure Seller's records the Store its SalesChannel moved to. `migrateOwnedEntity` gives a row of any Seller's Channel to that Seller. If an entity's `channels` relation had `@JoinTable({ name })`, give its entry as `{ "shape": "StoreAware", "channelJoinTable": "<name>" }`: while the v3 tables exist, a mapped entity without its join table is an error.
+
 ```ts
 @Entity()
 export class Brand extends VendureEntity implements StoreAware {

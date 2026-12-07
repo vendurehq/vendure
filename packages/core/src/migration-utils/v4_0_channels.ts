@@ -5,12 +5,13 @@ import { QueryRunner } from 'typeorm';
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
 import {
-    PURE_SELLER_KIND,
+    isPureSellerChannelSql,
     SELLER_CHANNEL_TABLE,
 } from '../service/helpers/store-mirror/seller-channel-record';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import { MigrationSql } from './migration-sql';
+import { defaultChannelJoinTableName } from './plugin-entity-channels';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
 import {
     CustomerPoolsMigrationOptions,
@@ -41,6 +42,12 @@ import {
     OutOfStockThresholdMigrationResult,
 } from './v4_0_out_of_stock_threshold';
 import { migratePaymentMethodOwners, PaymentMethodOwnersMigrationResult } from './v4_0_payment_method_owners';
+import {
+    migrateOwnedEntity,
+    migrateStoreAwareEntity,
+    migrateStoreRecordEntity,
+    PluginEntityMigrationResult,
+} from './v4_0_plugin_entities';
 import { migratePoolScopedEntity, PoolScopedEntityMigrationResult } from './v4_0_pool_scoped_entity';
 import {
     migratePromotionAndShippingOwners,
@@ -84,9 +91,9 @@ import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from '
  *
  * - `PoolScoped`: the root of a pool, such as a buyer account. See {@link migratePoolScopedEntity}.
  * - `Child`: a row which belongs to another entity, and is scoped through it. It has nothing to migrate.
- * - `StoreAware`: assigned to Stores, as Products are.
- * - `StoreRecord`: belongs to exactly one Store, as an Order does.
- * - `Owned`: owned by a Store, a Seller or nobody (global), as Facets are.
+ * - `StoreAware`: assigned to Stores, as Products are. See {@link migrateStoreAwareEntity}.
+ * - `StoreRecord`: belongs to exactly one Store, as an Order does. See {@link migrateStoreRecordEntity}.
+ * - `Owned`: owned by a Store, a Seller or nobody (global), as Facets are. See {@link migrateOwnedEntity}.
  *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
@@ -96,15 +103,37 @@ export type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRe
 
 /**
  * @description
+ * The v4 shape of a plugin entity, with the name of the v3 join table of its `channels`
+ * relation, for a relation which had `@JoinTable({ name })`.
+ *
+ * @docsCategory migration
+ * @docsPage migrateChannelsFromV3
+ * @since 4.0.0
+ */
+export interface PluginEntityMappingEntry {
+    shape: PluginEntityShape;
+    /**
+     * @description
+     * The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
+     * relation.
+     *
+     * @default the name the naming strategy of the connection gives it, such as brand_channels_channel
+     */
+    channelJoinTable?: string;
+}
+
+/**
+ * @description
  * The v4 shape of each plugin entity which was `ChannelAware` in v3, keyed by the entity's class
- * name. It is the content of the `vendure-v4-entities.json` file in the project root, which
+ * name: a shape, or a {@link PluginEntityMappingEntry} for a join table with another name. It is
+ * the content of the `vendure-v4-entities.json` file in the project root, which
  * `vendure codemod channels` writes and reads. `null` means not decided yet.
  *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
  * @since 4.0.0
  */
-export type PluginEntityMapping = Record<string, PluginEntityShape | null>;
+export type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappingEntry | null>;
 
 const PLUGIN_ENTITY_SHAPES: readonly PluginEntityShape[] = [
     'PoolScoped',
@@ -246,6 +275,19 @@ export interface ChannelsMigrationPreview {
 
 /**
  * @description
+ * The result of the migration of one plugin entity by {@link migrateChannelsFromV3}: that of
+ * {@link migratePoolScopedEntity} for a `PoolScoped` entity, that of {@link migrateStoreAwareEntity},
+ * {@link migrateStoreRecordEntity} or {@link migrateOwnedEntity} for the other shapes, and `null`
+ * for a `Child`, which has nothing to migrate.
+ *
+ * @docsCategory migration
+ * @docsPage migrateChannelsFromV3
+ * @since 4.0.0
+ */
+export type PluginEntityStepResult = PoolScopedEntityMigrationResult | PluginEntityMigrationResult | null;
+
+/**
+ * @description
  * The result of each step of {@link migrateChannelsFromV3}, by step. A step which did not run is
  * missing.
  *
@@ -270,7 +312,7 @@ export interface ChannelsMigrationStepResults {
     paymentMethodOwners: PaymentMethodOwnersMigrationResult;
     promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
     sellerChannels: SellerChannelConversionResult;
-    pluginEntities: Record<string, PoolScopedEntityMigrationResult | null>;
+    pluginEntities: Record<string, PluginEntityStepResult>;
 }
 
 /**
@@ -349,6 +391,7 @@ function channelsMigrationSteps(
     options: ChannelsMigrationOptions,
     preview: ChannelsMigrationPreview,
     log: Log,
+    pluginEntities: ResolvedPluginEntity[],
 ): Array<Step<keyof ChannelsMigrationStepResults>> {
     const storefront =
         options.defaultChannelIsStorefront === undefined
@@ -394,7 +437,7 @@ function channelsMigrationSteps(
         // After every per-Store step: it moves what each Seller holds from its Channel's Store
         sellerChannels: () => convertSellerChannels(queryRunner, preview.sellerChannels),
         // After the pools, which the pool roots go to
-        pluginEntities: () => migratePluginEntities(queryRunner, options.entities ?? {}),
+        pluginEntities: () => migratePluginEntities(queryRunner, pluginEntities, log),
     };
     return (Object.keys(steps) as Array<keyof ChannelsMigrationStepResults>).map(name => ({
         name,
@@ -498,6 +541,7 @@ export async function migrateChannelsFromV3(
 ): Promise<ChannelsMigrationResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    await assertPluginJoinTablesExist(queryRunner, pluginEntities);
     const preview = await previewChannelsMigration(queryRunner, options);
     const result: ChannelsMigrationResult = {
         preview,
@@ -507,7 +551,7 @@ export async function migrateChannelsFromV3(
         steps: {},
     };
     const steps: Partial<Record<keyof ChannelsMigrationStepResults, unknown>> = result.steps;
-    for (const step of channelsMigrationSteps(queryRunner, options, preview, log)) {
+    for (const step of channelsMigrationSteps(queryRunner, options, preview, log, pluginEntities)) {
         let stepResult: unknown;
         try {
             stepResult = await step.run();
@@ -779,7 +823,7 @@ async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrat
     // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets
     const notAPureSeller = async (column: string) =>
         (await sql.hasTable(SELLER_CHANNEL_TABLE))
-            ? `${esc(column)} NOT IN (SELECT ${esc('channelId')} FROM ${tbl(SELLER_CHANNEL_TABLE)} WHERE ${esc('kind')} = '${PURE_SELLER_KIND}')`
+            ? `NOT ${isPureSellerChannelSql(esc, tbl(SELLER_CHANNEL_TABLE), esc(column))}`
             : '1 = 1';
     const countWhere = async (table: string, condition: string) =>
         Number(
@@ -829,7 +873,8 @@ interface ResolvedPluginEntity {
     name: string;
     shape: PluginEntityShape;
     target: Type<any>;
-    tableName: string;
+    /** The name TypeORM gave the join table of the v3 `channels` relation, without the prefix. */
+    channelJoinTable: string;
 }
 
 /**
@@ -840,7 +885,9 @@ function resolvePluginEntities(
     queryRunner: QueryRunner,
     mapping: PluginEntityMapping,
 ): ResolvedPluginEntity[] {
-    return Object.entries(mapping).map(([name, shape]) => {
+    return Object.entries(mapping).map(([name, value]) => {
+        const entry = value != null && typeof value === 'object' ? value : undefined;
+        const shape: PluginEntityShape | null = entry ? entry.shape : (value as PluginEntityShape | null);
         if (shape == null) {
             throw new Error(
                 `migrateChannelsFromV3: the plugin entity "${name}" has no v4 shape in the entity mapping ` +
@@ -862,15 +909,38 @@ function resolvePluginEntities(
                     'this connection. Check that its plugin is in the config.',
             );
         }
-        // TODO(v4-channels P9-3): the data recipes of StoreAware, StoreRecord and Owned plugin entities.
-        if (shape !== 'PoolScoped' && shape !== 'Child') {
+        return {
+            name,
+            shape,
+            target: metadata.target as Type<any>,
+            channelJoinTable: entry?.channelJoinTable ?? defaultChannelJoinTableName(queryRunner, metadata),
+        };
+    });
+}
+
+/**
+ * Checks, before anything is written and while the v3 tables still exist, that every mapped plugin
+ * entity has its v3 join table. A helper which finds none migrates nothing, as on a re-run after
+ * `removeLegacyChannelTables()`, so a wrong name would otherwise go unnoticed.
+ */
+async function assertPluginJoinTablesExist(
+    queryRunner: QueryRunner,
+    entities: ResolvedPluginEntity[],
+): Promise<void> {
+    const sql = new MigrationSql(queryRunner);
+    if (!(await sql.hasTable('product_variant_channels_channel'))) {
+        return;
+    }
+    for (const entity of entities.filter(e => e.shape !== 'Child')) {
+        if (!(await sql.hasTable(entity.channelJoinTable))) {
             throw new Error(
-                `migrateChannelsFromV3: migrating ${shape} plugin entities, such as "${name}", is not ` +
-                    'supported yet.',
+                `migrateChannelsFromV3: the plugin entity "${entity.name}" has no v3 join table ` +
+                    `${sql.qualified(entity.channelJoinTable)}. If its channels relation had ` +
+                    '@JoinTable({ name }), set its entry in the entity mapping (vendure-v4-entities.json) ' +
+                    `to { "shape": "${entity.shape}", "channelJoinTable": "<name>" }.`,
             );
         }
-        return { name, shape, target: metadata.target as Type<any>, tableName: metadata.tableName };
-    });
+    }
 }
 
 /**
@@ -879,18 +949,32 @@ function resolvePluginEntities(
  */
 async function migratePluginEntities(
     queryRunner: QueryRunner,
-    mapping: PluginEntityMapping,
-): Promise<Record<string, PoolScopedEntityMigrationResult | null>> {
-    const results: Record<string, PoolScopedEntityMigrationResult | null> = {};
-    for (const entity of resolvePluginEntities(queryRunner, mapping)) {
-        results[entity.name] =
-            entity.shape === 'PoolScoped'
-                ? await migratePoolScopedEntity(queryRunner, entity.target, {
-                      // The name TypeORM gave the join table of the v3 channels relation
-                      channelJoinTable: `${entity.tableName}_channels_channel`,
-                      linkEntity: findStoreLinkEntity(entity.target),
-                  })
-                : null;
+    entities: ResolvedPluginEntity[],
+    log: Log,
+): Promise<Record<string, PluginEntityStepResult>> {
+    const results: Record<string, PluginEntityStepResult> = {};
+    for (const entity of entities) {
+        const options = { channelJoinTable: entity.channelJoinTable, log };
+        switch (entity.shape) {
+            case 'PoolScoped':
+                results[entity.name] = await migratePoolScopedEntity(queryRunner, entity.target, {
+                    ...options,
+                    linkEntity: findStoreLinkEntity(entity.target),
+                });
+                break;
+            case 'StoreAware':
+                results[entity.name] = await migrateStoreAwareEntity(queryRunner, entity.target, options);
+                break;
+            case 'StoreRecord':
+                results[entity.name] = await migrateStoreRecordEntity(queryRunner, entity.target, options);
+                break;
+            case 'Owned':
+                results[entity.name] = await migrateOwnedEntity(queryRunner, entity.target, options);
+                break;
+            case 'Child':
+                results[entity.name] = null;
+                break;
+        }
     }
     return results;
 }

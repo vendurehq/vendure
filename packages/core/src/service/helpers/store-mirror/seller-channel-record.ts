@@ -25,6 +25,21 @@ export type RecordedSellerChannelKind = 'seller' | 'seller-and-store';
 export const PURE_SELLER_KIND: RecordedSellerChannelKind = 'seller';
 
 /**
+ * The SQL condition that the Channel `channelIdSql` was migrated to a pure Seller, for the queries
+ * of the data migration. `table` is the escaped {@link SELLER_CHANNEL_TABLE}, which must exist.
+ *
+ * @internal
+ */
+export function isPureSellerChannelSql(
+    esc: (name: string) => string,
+    table: string,
+    channelIdSql: string,
+): string {
+    return `EXISTS (SELECT 1 FROM ${table} psc
+        WHERE psc.${esc('channelId')} = ${channelIdSql} AND psc.${esc('kind')} = '${PURE_SELLER_KIND}')`;
+}
+
+/**
  * The ids of the Channels which the v3 data migration migrated to pure Sellers. The Store mirror
  * leaves them out: such a Channel has no Store of its own, and its SalesChannel belongs to another
  * Store. Empty on a database which the migration has not converted.
