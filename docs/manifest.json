@@ -3332,7 +3332,7 @@
                   "title": "SessionService",
                   "slug": "session-service",
                   "file": "docs/reference/typescript-api/services/session-service.mdx",
-                  "lastModified": "2026-11-25T11:01:32Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "SettingsStoreService",
@@ -3404,7 +3404,7 @@
                   "title": "UserService",
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
-                  "lastModified": "2026-09-10T13:34:01Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "ZoneService",
