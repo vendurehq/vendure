@@ -4,12 +4,13 @@ import { SearchReindexResponse } from '@vendure/common/lib/generated-types';
 import { Type } from '@vendure/common/lib/shared-types';
 import { Observable, Subject } from 'rxjs';
 import { bufferTime, delay, filter } from 'rxjs/operators';
-import { Column, Index } from 'typeorm';
+import { Column, Index, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
@@ -28,6 +29,7 @@ import { StoreStockSettingsEvent } from '../../event-bus/events/store-stock-sett
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { VendureEvent } from '../../event-bus/vendure-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
+import { ProcessContext } from '../../process-context/process-context';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -216,6 +218,7 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private searchIndexService: SearchIndexService,
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
+        private processContext: ProcessContext,
     ) {}
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
@@ -294,6 +297,38 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         );
 
         await this.initSearchStrategy();
+        await this.warnIfIndexIsEmpty();
+    }
+
+    /**
+     * Logs a warning when the catalogue has variants but the index has no price rows, as after an
+     * upgrade, which drops the old index rather than migrating it. The index is not rebuilt here, as
+     * a large catalogue should be rebuilt when the operator chooses. Only the server logs it, so
+     * that each worker doesn't repeat it.
+     */
+    private async warnIfIndexIsEmpty() {
+        if (!this.processContext.isServer) {
+            return;
+        }
+        try {
+            const repository = <T extends object>(entity: Type<T>) =>
+                this.connection.rawConnection.getRepository(entity);
+            if (await repository(SearchPrice).exists()) {
+                return;
+            }
+            if (await repository(ProductVariant).exists({ where: { deletedAt: IsNull() } })) {
+                Logger.warn(
+                    'The search index is empty, though the catalogue has variants, so search returns ' +
+                        'no results. Run the `reindex` mutation to build it.',
+                    'DefaultSearchPlugin',
+                );
+            }
+        } catch (e) {
+            Logger.error(
+                `Could not check whether the search index is empty: ${e instanceof Error ? e.message : String(e)}`,
+                'DefaultSearchPlugin',
+            );
+        }
     }
 
     /** @internal */
