@@ -61,9 +61,9 @@ export class InitializerService {
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await this.assertStockSettingsMigrated();
+        await this.withChannelsMigrationHint(() => this.assertStockSettingsMigrated());
         await this.assertOrderPricingSnapshotComplete();
-        await this.assertCustomerPoolsMigrated();
+        await this.withChannelsMigrationHint(() => this.assertCustomerPoolsMigrated());
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -75,12 +75,12 @@ export class InitializerService {
         await this.sellerService.initSellers();
         // Before initChannels(), which mirrors the default Channel when it creates it or changes
         // its token: that would hide a database on which the helper has never run.
-        await this.ensureStoreMirrorInSync();
+        await this.withChannelsMigrationHint(() => this.ensureStoreMirrorInSync());
         // After the Store mirror, since the copied rows refer to the Stores
-        await this.ensureRoleAssignmentDataMigrated();
-        await this.ensureCatalogAssignmentsMigrated();
+        await this.withChannelsMigrationHint(() => this.ensureRoleAssignmentDataMigrated());
+        await this.withChannelsMigrationHint(() => this.ensureCatalogAssignmentsMigrated());
         // After the Store mirror, which writes the base lists that the prices go to
-        await this.ensureProductVariantPricesMigrated();
+        await this.withChannelsMigrationHint(() => this.ensureProductVariantPricesMigrated());
         await this.warnAboutLegacyTables();
         await this.channelService.initChannels();
         await this.roleService.initRoles();
@@ -90,6 +90,23 @@ export class InitializerService {
         await this.stockLocationService.initStockLocations();
         await this.paymentMethodService.warnAboutMethodsWithoutOwner();
         await this.eventBus.publish(new InitializerEvent());
+    }
+
+    /**
+     * Adds to a refusal to start on a database with v3 Channel data the one call which runs every
+     * Channel data-migration helper, and the command which previews it.
+     */
+    private async withChannelsMigrationHint(check: () => Promise<void>) {
+        try {
+            await check();
+        } catch (e: unknown) {
+            if (e instanceof Error) {
+                e.message +=
+                    '\nOn an upgrade from v3, call migrateChannelsFromV3() from the v4 migration: it runs ' +
+                    'every Channel data-migration helper in order. Preview it with "npx vendure migrate channels".';
+            }
+            throw e;
+        }
     }
 
     /**

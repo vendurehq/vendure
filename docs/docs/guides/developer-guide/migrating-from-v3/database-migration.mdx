@@ -54,7 +54,7 @@ Upgrade with `synchronize: false`, and run the previews before you migrate. See 
 The role assignment migration has two steps:
 
 1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
-   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. Call it before the statements that drop the `api_key_channels_channel` table, which the generated migration places first: move them below the call.
+   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. It must run before the statements that drop the `api_key_channels_channel` table. The generated migration of a v3 database places them after `migrateChannelsFromV3`, which calls it.
 2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
 
 If you stop every v3 server and worker before you migrate, call both helpers from the same migration, and `removeLegacyCatalogAssignmentTables` too. For a rolling deployment, call `removeLegacyRoleData` and `removeLegacyCatalogAssignmentTables` from a second migration once the last v3 server is gone. See [Removing the legacy tables](#removing-the-legacy-tables).
@@ -68,90 +68,36 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    Running `npx vendure migrate` without flags opens an interactive menu with the same options.
 2. On PostgreSQL, the command writes the date column conversion as a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`, which runs before the schema migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, delete the generated statements which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
    On a database with v3 orders, the command also writes the order pricing migrations after the schema migration: `<timestamp>-v4-upgrade-order-pricing-backfill.ts` fills the new price columns with [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot), and `<timestamp>-v4-upgrade-order-pricing-constraints.ts` then sets their constraints. The backfill runs outside a transaction on parallel connections, and resumes if it is run again. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) for its options, such as `isImportedOrder` and `v38RescaleRan`, and how long it takes. If you prepared the database on 3.x with `@vendure/v4-upgrade-plugin`, a migration `<timestamp>-v4-upgrade-upgrade-plugin-layout.ts` runs before the backfill. It calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. The backfill then converts the orders that the plugin didn't fill, and those that changed after it filled them. The constraints migration drops the plugin's tables. If the database has only some of the plugin's columns, the command stops and lists the missing ones. On MySQL and MariaDB, if the layout migration stops partway, run the migrations again: it resumes where it stopped.
-3. In the generated schema migration, `<timestamp>-v4-upgrade.ts`, call `prepareEntityIdForeignKeys` before the generated statements, and each other data-migration helper after them:
+3. On a database with v3 Channels, the command writes the data migration of the Channels into the generated schema migration, `<timestamp>-v4-upgrade.ts`: `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which calls every data-migration helper of the table above in order, and `removeLegacyChannelTables`, which drops the v3 tables. The statements that drop `api_key_channels_channel` go after `migrateChannelsFromV3`, which reads that table. If the project root has a `vendure-v4-entities.json` file, which `npx vendure codemod channels` writes, the migration passes it as `entities`, the v4 shape of each plugin entity. Check the calls, and pass the options you need:
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
-   import {
-       migrateCatalogAssignmentsToStores,
-       migrateChannelsToStores,
-       migrateCustomersToPools,
-       migrateCustomerStoreLinks,
-       migrateOrderLineSellers,
-       migrateOrdersToStores,
-       migrateOutOfStockThresholdToChannels,
-       migrateProductVariantPricesToPriceLists,
-       migrateRoleAssignmentData,
-       migrateStoreCatalog,
-       migrateTrackInventoryToChannels,
-       narrowApiKeyRoleAssignments,
-       prepareEntityIdForeignKeys,
-       prepareOrderLineSellers,
-       removeLegacyCatalogAssignmentTables,
-       removeLegacyCustomerChannelTable,
-       removeLegacyProductVariantPriceTable,
-       removeLegacyRoleData,
-   } from '@vendure/core';
+   import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
+   import entities from '../vendure-v4-entities.json';
 
    export class V4Upgrade1234567890 implements MigrationInterface {
        public async up(queryRunner: QueryRunner): Promise<any> {
-           // Removes references to deleted rows, which the new foreign keys would reject, and
-           // converts id columns to uuid where needed. Must run before the generated statements.
-           await prepareEntityIdForeignKeys(queryRunner);
-           // Copies the Seller of each order line's seller Channel, before the generated
-           // statements drop the order_line.sellerChannelId column
-           await prepareOrderLineSellers(queryRunner);
+           // Removes references to deleted rows, which the new foreign keys would reject, and copies
+           // the seller Channel of each order line. Must run before the generated statements.
+           await prepareChannelsMigration(queryRunner);
 
            // --- Auto-generated DDL ---
            // ...
 
-           // --- Data-migration helpers ---
-           // Inventory tracking: copies the global setting to every Channel and fills
-           // StockMovement.tracked for existing stock movements
-           await migrateTrackInventoryToChannels(queryRunner);
-           // Out-of-stock threshold: copies the global setting to every Channel
-           await migrateOutOfStockThresholdToChannels(queryRunner);
-           // Stores, Markets and SalesChannels: mirrors every Channel, and copies the Product and
-           // Collection assignments of each Channel to its new Store. Call it after the helpers
-           // above, because it copies Channel values which they set
-           await migrateChannelsToStores(queryRunner);
-           // Customer pools: puts every Customer and CustomerGroup on the default pool, then
-           // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores. Pass
-           // poolForChannel to give the Stores separate customer bases
-           await migrateCustomersToPools(queryRunner);
-           // The Channel memberships of Customers become links to Stores. Call it after
-           // migrateCustomersToPools
-           await migrateCustomerStoreLinks(queryRunner);
-           // Role assignments: each grant on a Channel becomes an assignment in its Store, so
-           // call it after the Stores have been written. The grants on the default Channel
-           // become global; pass { defaultChannelAssignments: 'store' } to keep them in its Store
-           await migrateRoleAssignmentData(queryRunner);
-           // API keys: narrows each key to the Channels it belonged to. Call it before the
-           // generated statements that drop api_key_channels_channel, which you move below it
-           await narrowApiKeyRoleAssignments(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyRoleData(queryRunner);
-           // Product and Collection assignments of Channels which already had a Store. On a
-           // normal upgrade there are none, and it copies nothing
-           await migrateCatalogAssignmentsToStores(queryRunner);
-           // The Store catalog: owners of the catalog rows, ALL or SELECTED Stores, and the
-           // Listings of the ProductVariants. Call it after the catalog assignments are copied
-           await migrateStoreCatalog(queryRunner);
-           // The Seller of each order line and seller Order. Call it before migrateOrdersToStores
-           await migrateOrderLineSellers(queryRunner);
-           // Orders: the Store, Market and SalesChannel each Order was placed in. A seller Order
-           // gets those of its Aggregate Order. Orders whose Store has no Market in their
-           // currency are logged and returned in `withoutMarket`
-           await migrateOrdersToStores(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyCatalogAssignmentTables(queryRunner);
-           // ProductVariant prices: copies each Channel's prices to PriceList entries. Call it
-           // after migrateChannelsToStores, which creates the Stores' base price lists
-           await migrateProductVariantPricesToPriceLists(queryRunner);
-           // Once every v3 server has stopped, drops the v3 prices table. For a rolling
-           // deployment, keep this commented out and call it from a later migration
-           // await removeLegacyProductVariantPriceTable(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyCustomerChannelTable(queryRunner);
+           // Migrates the Channels to Stores, Markets, SalesChannels and CustomerPools, with their
+           // role assignments, catalog, prices and Orders. It checks the result against the counts
+           // that `npx vendure migrate channels` predicts, and throws if they differ.
+           await migrateChannelsFromV3(queryRunner, {
+               entities,
+               // The grants on the default Channel become global by default; 'store' keeps them in
+               // the default Channel's Store
+               defaultChannelAssignments: 'global',
+               // Gives the Stores separate customer bases. Without it, every Store shares one
+               // poolForChannel: channel => channel.code,
+           });
+           // --- Auto-generated statements which drop api_key_channels_channel ---
+           // Drops the v3 tables. For a rolling deployment, move this call and the statements above
+           // it to a later migration. See "During a rolling deployment" below.
+           await removeLegacyChannelTables(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -159,6 +105,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        }
    }
    ```
+   `migrateChannelsFromV3` also takes `defaultChannelIsStorefront`, `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Every helper stays exported, so a migration which needs another order can call them one by one, as the table above lists them. Before migrating, preview what it will write with `npx vendure migrate channels`, which only reads the database.
 4. Run the migration:
    ```bash
    npx vendure migrate run

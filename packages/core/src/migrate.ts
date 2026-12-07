@@ -21,6 +21,12 @@ import {
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import {
+    ChannelsMigrationOptions,
+    ChannelsMigrationPreview,
+    isV3ChannelSchema,
+    previewChannelsMigration,
+} from './migration-utils/v4_0_channels';
 import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
@@ -335,6 +341,35 @@ export async function generateMigration(
 }
 
 /**
+ * @description
+ * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
+ * v4.0 data migration of Channels will write, predicted from the v3 tables. It only reads, so it
+ * is safe to run against production. `vendure migrate channels` calls it.
+ *
+ * @docsCategory migration
+ * @docsPage previewChannelsMigration
+ * @since 4.0.0
+ */
+export async function previewChannelsMigrationOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments'> = {},
+): Promise<ChannelsMigrationPreview> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            return await previewChannelsMigration(queryRunner, options);
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
  * Writes the migration files of the schema changes of `connection`. On Postgres with date columns
  * which are still `timestamp`, the first one converts them to `timestamptz`. Then come the schema
  * migration, and on a database with v3 orders the order pricing backfill and constraints. Returns
@@ -351,6 +386,7 @@ export async function writeMigrationFiles(
         await assertNoTimestamptzColumnsDeclaredAsTimestamp(connection);
     }
     const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
+    const channelsUpgrade = options.fromEmpty ? false : await hasV3ChannelSchema(connection);
     // On a v3 database the order pricing columns are added nullable: the backfill finds the
     // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
     // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
@@ -437,6 +473,12 @@ export async function writeMigrationFiles(
                 },
             );
         }
+        const channelStatements = channelsUpgrade
+            ? splitChannelsMigrationStatements(
+                  sqlInMemory.upQueries.map(q => q.query),
+                  upSqls,
+              )
+            : undefined;
         schemaFile = `${timestamp}-${options.name}.ts`;
         files.push(
             {
@@ -444,16 +486,22 @@ export async function writeMigrationFiles(
                 content: getTemplate(
                     options.name,
                     timestamp,
-                    upSqls,
+                    channelStatements?.beforeComposer ?? upSqls,
                     downSqls.reverse(),
                     translationTablesToDeduplicate,
+                    channelStatements && {
+                        afterComposer: channelStatements.afterComposer,
+                        entityMapping: entityMappingImport(directory),
+                    },
                     (pricingFiles.length
                         ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
                           `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
                         : '') +
                         (poolUpgrade
                             ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
-                              `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`
+                              (channelsUpgrade
+                                  ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
+                                  : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
                             : ''),
                 ),
             },
@@ -849,6 +897,63 @@ function formatDeduplicationTarget(table: TranslationTableToDeduplicate): string
     return `{ tableName: ${JSON.stringify(table.tableName)}, columns: { ${columns} } }`;
 }
 
+async function hasV3ChannelSchema(connection: DataSource): Promise<boolean> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        return await isV3ChannelSchema(queryRunner);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * Splits the generated statements of a v3 database into those which run before
+ * `migrateChannelsFromV3()`, and those which drop the v3 `api_key_channels_channel` table or its
+ * keys: `narrowApiKeyRoleAssignments()` reads that table, so they run after it.
+ *
+ * @internal
+ */
+export function splitChannelsMigrationStatements(
+    queries: string[],
+    formatted: string[],
+): { beforeComposer: string[]; afterComposer: string[] } {
+    const dropsApiKeyChannels = (query: string) =>
+        /\bapi_key_channels_channel\b/.test(query) && /^\s*(DROP|ALTER)\b/i.test(query);
+    return {
+        beforeComposer: formatted.filter((_, i) => !dropsApiKeyChannels(queries[i])),
+        afterComposer: formatted.filter((_, i) => dropsApiKeyChannels(queries[i])),
+    };
+}
+
+/** The file which maps the plugin entities to their v4 shape, written by `vendure codemod channels`. */
+const ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
+
+/**
+ * The import path of the entity mapping file of the project root, relative to the migrations
+ * directory, if the file exists.
+ */
+function entityMappingImport(directory: string | undefined): string | undefined {
+    const file = path.join(process.cwd(), ENTITY_MAPPING_FILE);
+    if (!fs.existsSync(file)) {
+        return;
+    }
+    const relative = path.relative(directory ?? process.cwd(), file).split(path.sep).join('/');
+    return relative.startsWith('.') ? relative : `./${relative}`;
+}
+
+/**
+ * What the migration of a v3 database adds around the generated statements: the calls of the
+ * Channel data migration, and the generated statements which must run after it.
+ *
+ * @internal
+ */
+export interface ChannelsMigrationTemplate {
+    /** The generated statements which drop `api_key_channels_channel`. */
+    afterComposer: string[];
+    /** The import path of `vendure-v4-entities.json`, if the project has one. */
+    entityMapping?: string;
+}
+
 /**
  * Gets contents of the migration file.
  *
@@ -860,12 +965,16 @@ export function getTemplate(
     upSqls: string[],
     downSqls: string[],
     translationTablesToDeduplicate: TranslationTableToDeduplicate[] = [],
+    channels?: ChannelsMigrationTemplate,
     comment = '',
 ): string {
-    const deduplicateImport = translationTablesToDeduplicate.length
-        ? `import { deduplicateTranslations } from "@vendure/core";
-`
-        : '';
+    const coreImports = [
+        ...(translationTablesToDeduplicate.length ? ['deduplicateTranslations'] : []),
+        ...(channels ? ['migrateChannelsFromV3', 'prepareChannelsMigration', 'removeLegacyChannelTables'] : []),
+    ];
+    const imports =
+        (coreImports.length ? `import { ${coreImports.join(', ')} } from "@vendure/core";\n` : '') +
+        (channels?.entityMapping ? `import entities from "${channels.entityMapping}";\n` : '');
     const deduplicateCall = translationTablesToDeduplicate.length
         ? `        // Remove any duplicate (baseId, languageCode) translation rows left over from before the
         // unique constraint existed, keeping the most recently updated row of each pair. This must
@@ -875,14 +984,31 @@ export function getTemplate(
             .join(', ')}]);
 `
         : '';
+    const channelsBefore = channels
+        ? `        // The v3 Channels: copies the data which the generated statements below drop, such as the
+        // seller Channel of each order line. Must run before them.
+        await prepareChannelsMigration(queryRunner);
+`
+        : '';
+    const channelsAfter = channels
+        ? `
+        // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with
+        // their role assignments, catalog, prices and Orders. Preview it with "npx vendure migrate channels".
+        await migrateChannelsFromV3(queryRunner${channels.entityMapping ? ', { entities }' : ''});
+        // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
+        // these statements to a later migration, and run it once the last v3 server has stopped.
+${[...channels.afterComposer, '        await removeLegacyChannelTables(queryRunner);'].join(`
+`)}
+`
+        : '';
     return `import {MigrationInterface, QueryRunner} from "typeorm";
-${deduplicateImport}
+${imports}
 ${comment}export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${deduplicateCall}${upSqls.join(`
+${deduplicateCall}${channelsBefore}${upSqls.join(`
 `)}
-   }
+${channelsAfter}   }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
 ${downSqls.join(`

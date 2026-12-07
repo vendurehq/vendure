@@ -1,0 +1,260 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > has the expected data in each Store 1`] = `
+{
+  "alices-wares": {
+    "admins": [
+      "alice",
+      "alice-support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+    ],
+    "prices": [
+      "POSTER USD 2400",
+    ],
+    "pricesIncludeTax": false,
+    "products": [],
+    "promotions": [],
+    "seller": "Alice's Wares",
+    "settings": [
+      "fixture.tableFilters {"admin":"alice-support"}",
+      "fixture.tableFilters {"channel":"alices-wares"}",
+      "fixture.theme "alices-wares-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "bobs-parts": {
+    "admins": [
+      "bob",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [],
+    "prices": [
+      "MUG USD 500",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [],
+    "promotions": [],
+    "seller": "Bob's Parts",
+    "settings": [
+      "fixture.tableFilters {"channel":"bobs-parts"}",
+      "fixture.theme "bobs-parts-theme"",
+    ],
+    "shippingMethods": [
+      "bobs-parts-shipping",
+    ],
+    "stockLocations": [
+      "Bob's Parts Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "default": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+      "connected-payment-method",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"operator"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+      "bobs-parts-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+      "Bob's Parts Warehouse",
+      "Default Stock Location",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+}
+`;
+
+exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > migrates the v3 data as the preview predicts 1`] = `
+{
+  "preview": {
+    "after": {
+      "markets": 3,
+      "ordersByStore": {
+        "__default_channel__": 3,
+        "alices-wares": 2,
+      },
+      "salesChannels": 3,
+      "stores": 3,
+    },
+    "before": {
+      "channels": 3,
+      "collectionAssignments": 5,
+      "customers": 1,
+      "orders": 5,
+      "prices": 9,
+      "productAssignments": 7,
+      "variantAssignments": 9,
+    },
+    "channels": [
+      {
+        "code": "__default_channel__",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "alices-wares",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "bobs-parts",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+    ],
+    "pools": [
+      "default",
+    ],
+    "roleAssignments": 6,
+  },
+  "stepsRun": [
+    "trackInventory",
+    "outOfStockThreshold",
+    "channelsToStores",
+    "customerPools",
+    "customerStoreLinks",
+    "roleAssignments",
+    "apiKeys",
+    "catalogAssignments",
+    "storeCatalog",
+    "orderLineSellers",
+    "ordersToStores",
+    "prices",
+    "stockLocationOwners",
+    "paymentMethodOwners",
+    "promotionAndShippingOwners",
+    "pluginEntities",
+  ],
+}
+`;

@@ -12,6 +12,7 @@ import {
     getOrderPricingBackfillTemplate,
     getOrderPricingConstraintsTemplate,
     getTemplate,
+    splitChannelsMigrationStatements,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
     withDatabase,
@@ -459,6 +460,61 @@ describe('getTemplate()', () => {
         expect(template).not.toContain('deduplicateTranslations');
         expect(template).not.toContain('@vendure/core');
         expect(template).toContain(upSqls[0]);
+    });
+});
+
+describe('the migration of a v3 database with Channels', () => {
+    const queries = [
+        'ALTER TABLE "api_key_channels_channel" DROP CONSTRAINT "FK_1"',
+        'CREATE TABLE "store" ("id" SERIAL NOT NULL)',
+        'DROP TABLE "api_key_channels_channel"',
+        'ALTER TABLE "order_line" DROP COLUMN "sellerChannelId"',
+    ];
+    const formatted = queries.map(q => `        await queryRunner.query(\`${q}\`);`);
+
+    it('moves the statements which drop api_key_channels_channel after the composer', () => {
+        expect(splitChannelsMigrationStatements(queries, formatted)).toEqual({
+            beforeComposer: [formatted[1], formatted[3]],
+            afterComposer: [formatted[0], formatted[2]],
+        });
+    });
+
+    it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
+        const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);
+        const template = getTemplate('v4-upgrade', 1700000000000, beforeComposer, [], [], { afterComposer });
+        expect(template).toContain(
+            'import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
+        const order = [
+            'await prepareChannelsMigration(queryRunner);',
+            formatted[1],
+            formatted[3],
+            'await migrateChannelsFromV3(queryRunner);',
+            formatted[0],
+            formatted[2],
+            'await removeLegacyChannelTables(queryRunner);',
+            'public async down(',
+        ].map(text => template.indexOf(text));
+        expect(order.every(index => index > template.indexOf('public async up('))).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it('passes the entity mapping file to migrateChannelsFromV3', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
+            afterComposer: [],
+            entityMapping: '../vendure-v4-entities.json',
+        });
+        expect(template).toContain('import entities from "../vendure-v4-entities.json";');
+        expect(template).toContain('await migrateChannelsFromV3(queryRunner, { entities });');
+    });
+
+    it('combines the core imports with deduplicateTranslations', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], ['product_translation'], {
+            afterComposer: [],
+        });
+        expect(template).toContain(
+            'import { deduplicateTranslations, migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
     });
 });
 
