@@ -353,10 +353,11 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Whether the given User is the only non-deleted Administrator holding the SuperAdmin
-     * Role. There must always be one, otherwise full administration through the API is no
-     * longer possible: {@link remove} and the Administrator soft-delete both refuse to break
-     * this.
+     * Whether the given User is the only non-deleted, enabled Administrator holding the
+     * SuperAdmin Role. There must always be one, otherwise full administration through the API
+     * is no longer possible: {@link remove}, the Administrator soft-delete and disabling an
+     * Administrator all refuse to break this. A disabled holder is not counted, since it cannot
+     * log in, so this is `false` for a disabled User.
      *
      * Takes a write lock on the SuperAdmin Role row before counting, held until the
      * surrounding transaction commits. Two SuperAdmins removing or deleting each other at
@@ -385,7 +386,8 @@ export class RoleAssignmentService {
                 .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
                 .select('user.id', 'userId')
                 .where('assignment.roleId = :roleId', { roleId: superAdminRole.id })
-                .andWhere('administrator.deletedAt IS NULL'),
+                .andWhere('administrator.deletedAt IS NULL')
+                .andWhere('user.enabled = :enabled', { enabled: true }),
             'pessimistic_read',
             qb => qb.getRawMany<{ userId: ID }>(),
         );

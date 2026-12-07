@@ -10,6 +10,8 @@
     "cannot-delete-own-administrator": "An Administrator cannot delete themselves",
     "cannot-delete-role": "The role \"{ roleCode }\" cannot be deleted",
     "cannot-delete-sole-superadmin": "The sole SuperAdmin cannot be deleted",
+    "cannot-disable-own-administrator": "An Administrator cannot disable themselves",
+    "cannot-disable-sole-superadmin": "The last enabled SuperAdmin cannot be disabled",
     "cannot-remove-own-last-role-assignment": "Removing your own last role assignment would lock you out",
     "email-address-already-exists-for-administrator": "An administrator with this email address already exists",
     "cannot-delete-default-channel": "The default Channel cannot be deleted",
