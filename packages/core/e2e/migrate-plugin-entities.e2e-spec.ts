@@ -2,6 +2,8 @@ import {
     migrateOwnedEntity,
     migrateStoreAwareEntity,
     migrateStoreRecordEntity,
+    SalesChannel,
+    Seller,
     TransactionalConnection,
 } from '@vendure/core';
 import { DataSource, IsNull, QueryRunner, Table } from 'typeorm';
@@ -229,6 +231,100 @@ describe('Plugin entity data migrations', () => {
         expect(await ownerOf(noStore.id)).toBeNull();
         expect(await ownerOf(owned.id)).toBe(store.at);
         expect(await ownerOf(noChannel.id)).toBeNull();
+    });
+
+    // A Channel which migrateChannelsFromV3() converted to a Seller, as v4_seller_channel records it
+    it('treats the Channels converted to Sellers apart', async () => {
+        const [pureSeller, sellerAndStore] = await ds
+            .getRepository(Seller)
+            .save([new Seller({ name: 'Bob' }), new Seller({ name: 'Alice' })]);
+        const brands = ds.getRepository(TestBrand);
+        const tickets = ds.getRepository(TestStoreTicket);
+        const things = ds.getRepository(TestOwnedThing);
+        const [brand] = await brands.save([new TestBrand({ name: 'seller-brand', stores: [] })]);
+        const [ticket] = await tickets.save([
+            new TestStoreTicket({ name: 'seller', storeId: store.default }),
+        ]);
+        const [ofPure, ofSellerAndStore] = await things.save(
+            ['pure', 'seller-and-store'].map(
+                code =>
+                    new TestOwnedThing({ code: `migrate-${code}`, ownerStoreId: null, ownerSellerId: null }),
+            ),
+        );
+        const queryRunner = ds.createQueryRunner();
+        await queryRunner.createTable(
+            new Table({
+                name: 'v4_seller_channel',
+                columns: [
+                    { name: 'channelId', type: 'int', isPrimary: true },
+                    { name: 'sellerId', type: 'int' },
+                    { name: 'kind', type: 'varchar', length: '32' },
+                ],
+            }),
+        );
+        await queryRunner.query(
+            `INSERT INTO v4_seller_channel VALUES (${store.ch}, ${Number(pureSeller.id)}, 'seller'), ` +
+                `(${store.at}, ${Number(sellerAndStore.id)}, 'seller-and-store')`,
+        );
+        // The pure Seller's SalesChannel moved to the default Store, the marketplace
+        await ds.getRepository(SalesChannel).update(store.ch, { storeId: store.default });
+        try {
+            await setStoreIdNullable(queryRunner, true);
+            await tickets.update(ticket.id, { storeId: null as any });
+            const storeAware = await withJoinTable(
+                'test_brand_channels_channel',
+                'testBrandId',
+                [
+                    [brand.id, store.default],
+                    [brand.id, store.ch],
+                ],
+                qr => migrateStoreAwareEntity(qr, TestBrand),
+            );
+            // Its assignment to the pure Seller's Channel is not copied, nor reported
+            expect(storeAware).toEqual({ migrated: 1, conflicts: [] });
+            const storeIds = (
+                await brands.findOneOrFail({ where: { id: brand.id }, relations: { stores: true } })
+            ).stores;
+            expect(storeIds.map(s => Number(s.id))).toEqual([store.default]);
+
+            const storeRecord = await withJoinTable(
+                'test_store_ticket_channels_channel',
+                'testStoreTicketId',
+                [
+                    [ticket.id, store.default],
+                    [ticket.id, store.ch],
+                ],
+                qr => migrateStoreRecordEntity(qr, TestStoreTicket),
+            );
+            // A record of the pure Seller's Channel goes to the Store of the marketplace
+            expect(storeRecord).toEqual({ migrated: 1, conflicts: [] });
+            expect(Number((await tickets.findOneByOrFail({ id: ticket.id })).storeId)).toBe(store.default);
+
+            const owned = await withJoinTable(
+                'test_owned_thing_channels_channel',
+                'testOwnedThingId',
+                [
+                    [ofPure.id, store.default],
+                    [ofPure.id, store.ch],
+                    [ofSellerAndStore.id, store.at],
+                ],
+                qr => migrateOwnedEntity(qr, TestOwnedThing),
+            );
+            // The row of a Seller's Channel is owned by the Seller, as its Products are
+            expect(owned).toEqual({ migrated: 2, conflicts: [] });
+            const ownerOf = async (id: string | number) => {
+                const thing = await things.findOneByOrFail({ id });
+                return [thing.ownerStoreId, thing.ownerSellerId].map(v => (v == null ? null : Number(v)));
+            };
+            expect(await ownerOf(ofPure.id)).toEqual([null, Number(pureSeller.id)]);
+            expect(await ownerOf(ofSellerAndStore.id)).toEqual([null, Number(sellerAndStore.id)]);
+        } finally {
+            await tickets.update({ storeId: IsNull() }, { storeId: store.default });
+            await setStoreIdNullable(queryRunner, false);
+            await ds.getRepository(SalesChannel).update(store.ch, { storeId: store.ch });
+            await queryRunner.dropTable('v4_seller_channel', true);
+            await queryRunner.release();
+        }
     });
 
     it('reads a join table with another name, given as channelJoinTable', async () => {

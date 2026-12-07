@@ -24,6 +24,7 @@ export {
     LegacyChannelTablesRemovalResult,
     PluginEntityMapping,
     PluginEntityShape,
+    PluginEntityStepResult,
     migrateChannelsFromV3,
     prepareChannelsMigration,
     previewChannelsMigration,

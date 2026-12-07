@@ -1,4 +1,4 @@
-import { QueryRunner } from 'typeorm';
+import { DefaultNamingStrategy, QueryRunner } from 'typeorm';
 import { describe, expect, it } from 'vitest';
 
 import { isV3ChannelSchema, migrateChannelsFromV3, PluginEntityMapping } from './v4_0_channels';
@@ -9,9 +9,10 @@ class BuyerAccount {}
 function fakeQueryRunner(tables: string[] = []): QueryRunner {
     return {
         connection: {
-            entityMetadatas: [{ target: BuyerAccount, tableName: 'buyer_account' }],
+            entityMetadatas: [{ target: BuyerAccount, tableName: 'buyer_account', tableNameWithoutPrefix: 'buyer_account' }],
             driver: { escape: (name: string) => `"${name}"`, options: {} },
             options: {},
+            namingStrategy: new DefaultNamingStrategy(),
         },
         hasTable: (name: string) => Promise.resolve(tables.includes(name)),
         query: () => Promise.reject(new Error('no queries expected')),
@@ -40,17 +41,14 @@ describe('migrateChannelsFromV3()', () => {
         );
     });
 
-    it('refuses the shapes which have no recipe yet', async () => {
-        await expect(migrate({ BuyerAccount: 'StoreAware' })).rejects.toThrow(
-            'migrating StoreAware plugin entities, such as "BuyerAccount", is not supported yet',
-        );
-    });
-
-    it('accepts a valid mapping, and goes on to the preview', async () => {
-        await expect(migrate({ BuyerAccount: 'PoolScoped' })).rejects.toThrow(
-            'previewChannelsMigration: the database has no channel table.',
-        );
-    });
+    it.each(['PoolScoped', 'Child', 'StoreAware', 'StoreRecord', 'Owned'] as const)(
+        'accepts the shape %s, and goes on to the preview',
+        async shape => {
+            await expect(migrate({ BuyerAccount: shape })).rejects.toThrow(
+                'previewChannelsMigration: the database has no channel table.',
+            );
+        },
+    );
 });
 
 describe('isV3ChannelSchema()', () => {
