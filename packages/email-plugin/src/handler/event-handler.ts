@@ -438,6 +438,7 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
         }
         const { ctx } = event;
         const languageCode = this.setLanguageCodeFn?.(event) || ctx.languageCode;
+        // TODO(v4-channels P11-2): email configuration is keyed by Channel code; key it by Store or SalesChannel code when Channel goes.
         const configuration = this.getBestConfiguration(ctx.channel.code, languageCode);
         const subject = configuration
             ? configuration.subject

@@ -275,6 +275,7 @@ export class McpOauthService {
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
+            // TODO(v4-channels P11-2): the grant stores a channelId; store the Store id with a data migration of the old grants.
             channelId: ctx.channelId ?? null,
         });
     }
@@ -296,6 +297,7 @@ export class McpOauthService {
         return this.approveAuthorizationRequest(requestToken, 'shop', {
             actorId: ctx.activeUserId,
             actorType: 'customer',
+            // TODO(v4-channels P11-2): the grant stores a channelId; store the Store id with a data migration of the old grants.
             channelId: ctx.channelId ?? null,
         });
     }
@@ -347,6 +349,7 @@ export class McpOauthService {
         if (!grant) {
             return false;
         }
+        // TODO(v4-channels P11-2): grants are stored with a channelId; compare Store ids once they are re-keyed.
         if (
             ctx.channelId != null &&
             grant.channelId != null &&

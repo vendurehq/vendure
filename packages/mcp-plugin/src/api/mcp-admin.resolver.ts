@@ -143,6 +143,7 @@ export class McpAdminResolver {
                 `Invalid timeRange "${timeRange}" - use one of ${Array.from(STATS_TIME_RANGE_HOURS.keys()).join(', ')}`,
             );
         }
+        // TODO(v4-channels P11-2): the stats are scoped like the logs, by channelId; change the key with them.
         const cacheKey = `mcp:stats:${String(ctx.channelId)}:${timeRange}`;
         const cached = await this.cacheService.get<McpStats>(cacheKey);
         if (cached) {
@@ -190,6 +191,7 @@ export class McpAdminResolver {
     @Mutation()
     @Allow(mcpServerPermission.Update)
     async removeExpiredMcpToolCallLogs(@Ctx() ctx: RequestContext): Promise<number> {
+        // TODO(v4-channels P11-2): tool call logs are stored with a channelId; re-key them by Store with a data migration.
         return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, ctx.channelId);
     }
 
@@ -311,6 +313,7 @@ export class McpAdminResolver {
     }
 
     // Shared by the grants list, the tool-call log list and the statistics window.
+    // TODO(v4-channels P11-2): grants and tool call logs are stored with a channelId; re-key them by Store with a data migration.
     private scopeToChannel<T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, alias: string, channelId: ID) {
         qb.andWhere(`${alias}.channelId = :channelId`, { channelId });
     }
