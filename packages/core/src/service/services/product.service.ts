@@ -14,17 +14,12 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { FindOptionsUtils, In, IsNull } from 'typeorm';
+import { FindOptionsUtils, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { ErrorResultUnion } from '../../common/error/error-result';
-import {
-    EntityNotFoundError,
-    ForbiddenError,
-    InternalServerError,
-    UserInputError,
-} from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { ProductOptionInUseError } from '../../common/error/generated-graphql-admin-errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
@@ -159,8 +154,8 @@ export class ProductService {
                     options?.filterOperator ?? LogicalOperator.AND,
                 );
                 if (!skuFilters) {
-                    // Fail closed: a SKU filter inside an _or is not limited to visible variants
-                    throw new InternalServerError('error.buyer-visibility-nested-sku-filter');
+                    // Fail closed: a SKU filter combined by OR is not limited to visible variants
+                    throw new UserInputError('error.buyer-visibility-nested-sku-filter');
                 }
                 // The Products with a visible variant whose SKU matches
                 const variantQb = this.listQueryBuilder
@@ -169,15 +164,15 @@ export class ProductService {
                         { filter: { _and: skuFilters.map(sku => ({ sku })) } },
                         { ctx, ignoreQueryLimits: true },
                     )
-                    .select(['productvariant.id', 'productvariant.productId'])
+                    .select('productvariant.productId')
+                    .orderBy()
                     .andWhere('productvariant.deletedAt IS NULL');
                 this.buyerVisibilityService.applyVariantCondition(variantQb, variantQb.alias, visibility);
-                const productIds = unique((await variantQb.getMany()).map(v => v.productId));
-                if (productIds.length) {
-                    qb.andWhere(`${qb.alias}.id IN (:...skuProductIds)`, { skuProductIds: productIds });
-                } else {
-                    qb.andWhere('1 = 0');
-                }
+                const { query, parameters } = prefixQueryParameters(variantQb, 'skuVisible_');
+                qb.andWhere(`${qb.alias}.id IN (${query})`).setParameters({
+                    ...qb.getParameters(),
+                    ...parameters,
+                });
             }
         }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
@@ -728,7 +723,7 @@ export class ProductService {
 /**
  * The SKU operators of a Product filter which must all hold. The ListQueryBuilder combines all
  * conditions of a group (the top level, or the elements of an `_and` or `_or` block) with the
- * group's operator. Returns `undefined` when a SKU operator is combined with other conditions
+ * group's operator, and each operator of a field is a condition of its own. Returns `undefined` when a SKU operator is combined with other conditions
  * by OR, which a buyer with restricted visibility cannot use.
  */
 function collectAndedSkuFilters(
@@ -742,7 +737,12 @@ function collectAndedSkuFilters(
             if (value == null) {
                 continue;
             }
-            conditionCount++;
+            // The ListQueryBuilder makes one condition of each operator of a field, and one
+            // group of each _and or _or block
+            conditionCount +=
+                key === '_and' || key === '_or'
+                    ? 1
+                    : Object.values(value as object).filter(operand => operand != null).length;
             if (key === 'sku') {
                 found.push(value as StringOperators);
             } else if (key === '_and' || key === '_or') {
@@ -761,4 +761,22 @@ function collectAndedSkuFilters(
         return undefined;
     }
     return found;
+}
+
+/**
+ * The SQL of a query, for use as a subquery of another, with its parameters renamed so that
+ * they cannot clash with those of the outer query (the ListQueryBuilder names them arg1, arg2...).
+ */
+function prefixQueryParameters(
+    qb: SelectQueryBuilder<any>,
+    prefix: string,
+): { query: string; parameters: Record<string, unknown> } {
+    let query = qb.getQuery();
+    const parameters: Record<string, unknown> = {};
+    const names = Object.keys(qb.getParameters()).sort((a, b) => b.length - a.length);
+    for (const name of names) {
+        query = query.replace(new RegExp(`:(\\.\\.\\.)?${name}(?![\\w])`, 'g'), `:$1${prefix}${name}`);
+        parameters[prefix + name] = qb.getParameters()[name];
+    }
+    return { query, parameters };
 }

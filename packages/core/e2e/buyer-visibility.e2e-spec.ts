@@ -521,6 +521,15 @@ describe('Buyer visibility', () => {
                 }
             }
         `;
+        const productsBySkuOperatorsOrDocument = gql`
+            query ProductsBySkuOperatorsOrForBuyerVisibility($sku: String!) {
+                products(options: { filter: { sku: { eq: $sku, contains: "none" } }, filterOperator: OR }) {
+                    items {
+                        id
+                    }
+                }
+            }
+        `;
         const adminProductSkusDocument = adminGraphql(`
             query AdminProductSkusForBuyerVisibility($id: ID!) {
                 product(id: $id) {
@@ -683,6 +692,10 @@ describe('Buyer visibility', () => {
             // A SKU filter combined by OR would match the Product through any of its variants
             await expect(
                 shopClient.query(productsBySkuOrNameDocument, { sku: skuOf('T_1') }),
+            ).rejects.toThrow('A SKU filter combined with other conditions by OR');
+            // So would two operators of one SKU filter combined by OR
+            await expect(
+                shopClient.query(productsBySkuOperatorsOrDocument, { sku: skuOf('T_1') }),
             ).rejects.toThrow('A SKU filter combined with other conditions by OR');
             await shopClient.asAnonymousUser();
             expect(await bySku(skuOf('T_4'))).toEqual([LAPTOP]);
