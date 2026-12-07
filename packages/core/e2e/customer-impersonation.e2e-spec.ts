@@ -394,7 +394,8 @@ describe('Customer impersonation', () => {
             expect(result.storefrontUrl).toBe(`https://shop.example.com/impersonate#code=${result.code}`);
             const validForMs = new Date(result.expiresAt).getTime() - Date.now();
             expect(validForMs).toBeGreaterThan(50_000);
-            expect(validForMs).toBeLessThanOrEqual(60_000);
+            // MySQL rounds DATETIME to whole seconds, so the stored expiry can be up to 0.5s later
+            expect(validForMs).toBeLessThanOrEqual(60_000 + 1000);
         });
 
         it('stores only the hash of the code', async () => {
@@ -466,7 +467,8 @@ describe('Customer impersonation', () => {
             expect(activeImpersonation?.administratorName).toBe('Sam Support');
             const remainingMs = new Date(activeImpersonation!.expiresAt).getTime() - Date.now();
             expect(remainingMs).toBeGreaterThan(29 * 60_000);
-            expect(remainingMs).toBeLessThanOrEqual(30 * 60_000);
+            // MySQL rounds DATETIME to whole seconds, so the stored expiry can be up to 0.5s later
+            expect(remainingMs).toBeLessThanOrEqual(30 * 60_000 + 1000);
             await pollUntil(() => events.some(event => event.type === 'started'));
             // Event payloads carry the ids as stored, not as encoded by the API
             expect(`T_${events[0].input.customerId}`).toBe(buyer.id);
