@@ -1658,6 +1658,33 @@ class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends Vend
 
 
 </div>
+## StoreGlobalCatalogEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the `globalCatalog` setting of a [Store](/reference/typescript-api/entities/store#store) changes. The setting
+decides which global Products the Store lists without a row of its own: all of them (`ALL`), or
+only those it has a row for (`SELECTED`). So the change can list or unlist every global Product
+in the Store at once, and no [ListingEvent](/reference/typescript-api/events/event-types#listingevent) or [ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) is fired for
+them. Search plugins subscribe to it to reindex the Store.
+
+It is only fired when the value actually changes. `store` holds the new value, and `previous`
+the old one.
+
+```ts title="Signature"
+class StoreGlobalCatalogEvent extends VendureEvent {
+    constructor(ctx: RequestContext, store: Store, previous: StoreGlobalCatalog)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## StoreLinkEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/store-link-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
