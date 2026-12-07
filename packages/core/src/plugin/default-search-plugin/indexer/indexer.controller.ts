@@ -485,9 +485,10 @@ export class IndexerController {
     }
 
     /**
-     * The Products and variants which each Store lists, keyed by Store id. A Product which is not a
-     * member of the Store counts as listed, so that the Sellers' offers of its variants are on sale
-     * there: the shop's own offer still needs its variant's Listing.
+     * The Products and variants which each Store lists, keyed by Store id. A Product is listed when
+     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `APPROVED`
+     * Listing of one of its variants, so that the Sellers' offers are on sale where the shop does
+     * not sell the Product. The shop's own offer still needs its variant's Listing.
      */
     private async getListedInStores(
         ctx: MutableRequestContext,
@@ -498,7 +499,13 @@ export class IndexerController {
         const listed = await Promise.all(
             storeIds.map(storeId =>
                 Promise.all([
-                    this.channelAssignmentService.getIdsListedInStore(ctx, Product, productIds, storeId),
+                    this.channelAssignmentService.getIdsListedInStore(
+                        ctx,
+                        Product,
+                        productIds,
+                        storeId,
+                        'offered',
+                    ),
                     this.channelAssignmentService.getIdsListedInStore(
                         ctx,
                         ProductVariant,
@@ -508,19 +515,6 @@ export class IndexerController {
                 ]),
             ),
         );
-        const productStores = await this.channelAssignmentService.getStoreIdsOfMembers(
-            ctx,
-            Product,
-            productIds,
-            storeIds,
-        );
-        for (const [i, storeId] of storeIds.entries()) {
-            for (const productId of productIds) {
-                if (!productStores.get(String(productId))?.includes(storeId)) {
-                    listed[i][0].add(String(productId));
-                }
-            }
-        }
         return {
             listedProducts: new Map(storeIds.map((id, i) => [id, listed[i][0]])),
             listedVariants: new Map(storeIds.map((id, i) => [id, listed[i][1]])),

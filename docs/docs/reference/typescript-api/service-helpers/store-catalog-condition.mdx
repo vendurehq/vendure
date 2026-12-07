@@ -2,18 +2,28 @@
 title: "StoreCatalogCondition"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/store-catalog-membership.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/store-catalog-membership.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
 
 Which condition `ChannelAssignmentService.storeCatalogCondition()` builds for a Product,
 Collection or ProductVariant in a [Store](/reference/typescript-api/entities/store#store):
 
 - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
   global and the Store's `globalCatalog` is `ALL`. A ProductVariant follows the owner of its
-  Product. The Admin API lists and finds members.
-- `listed`: the entity is a member, and its row in the Store, if it has one, lists it. A member
-  whose row has `enabled: false`, or a ProductVariant whose [Listing](/reference/typescript-api/entities/listing#listing) is not `APPROVED`, is
-  off sale in the Store.
+  Product. A ProductVariant with a Seller's `APPROVED` [Listing](/reference/typescript-api/entities/listing#listing) in the Store is a member
+  too, and so is its Product, because a Seller sells in a Store through its Listings alone. The
+  Admin API lists and finds members.
+- `listed`: the shop's own offer is in the Store: a row in the Store that lists it, or an
+  implicit member without a row. A Seller's Listing does not make an entity listed. A row with
+  `enabled: false`, or a ProductVariant whose own [Listing](/reference/typescript-api/entities/listing#listing) is not `APPROVED`, takes it off
+  sale in the Store.
+- `offered`: the entity is `listed`, or a Seller sells it in the Store: a ProductVariant with a
+  Seller's `APPROVED` Listing there, or a Product with such a variant. The Shop API catalog
+  shows what is offered. Whether the shop's own offer is on sale is the `listed` condition. A
+  Product is not checked for a price, for shop and Seller offers alike: a Product whose only
+  offer has no price is offered, with no variants in the Shop API.
+- `sellerOffered`: a Seller sells the entity in the Store, as for `offered`, whether or not the
+  shop does.
 
 ```ts title="Signature"
-type StoreCatalogCondition = 'member' | 'listed'
+type StoreCatalogCondition = 'member' | 'listed' | 'offered' | 'sellerOffered'
 ```

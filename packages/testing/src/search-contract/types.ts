@@ -76,6 +76,8 @@ export interface SearchContractFixture {
     storeA: SearchContractStore;
     /** Sells the shared catalogue in USD, and a product it owns */
     storeB: SearchContractStore;
+    /** Sells nothing itself: its catalog is the Seller's offer of the Lamp */
+    storeC: SearchContractStore;
     marketsA: { usd: SearchContractMarket; gbp: SearchContractMarket };
     marketB: SearchContractMarket;
     /** A SalesChannel of Store A with an ONLY assortment: the Kettle and the Mug */
