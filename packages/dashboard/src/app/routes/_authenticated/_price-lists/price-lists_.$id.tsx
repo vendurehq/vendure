@@ -1,0 +1,268 @@
+import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
+import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
+import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
+import { Button } from '@/vdb/components/ui/button.js';
+import { Input } from '@/vdb/components/ui/input.js';
+import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
+import { Switch } from '@/vdb/components/ui/switch.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    DetailFormGrid,
+    Page,
+    PageActionBar,
+    PageBlock,
+    PageLayout,
+    PageTitle,
+} from '@/vdb/framework/layout-engine/page-layout.js';
+import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { Trans, useLingui } from '@lingui/react/macro';
+import { createFileRoute } from '@tanstack/react-router';
+
+import { RoleOwnerPicker } from '../_roles/components/role-owner-picker.js';
+import { DuplicatePriceListInCurrency } from './components/duplicate-price-list-in-currency.js';
+import { PriceListEntriesTable } from './components/price-list-entries-table.js';
+import { PriceListTargetsInput } from './components/price-list-targets-input.js';
+import { useDuplicatePriceList } from './hooks/use-duplicate-price-list.js';
+import { PRICE_LIST_DETAIL_PAGE_ID, usePriceListDetail } from './hooks/use-price-list-detail.js';
+import { priceListDetailDocument } from './price-lists.graphql.js';
+
+export const Route = createFileRoute('/_authenticated/_price-lists/price-lists_/$id')({
+    component: PriceListDetailPage,
+    loader: detailPageRouteLoader({
+        pageId: PRICE_LIST_DETAIL_PAGE_ID,
+        queryDocument: priceListDetailDocument,
+        breadcrumb: (isNew, entity) => [
+            { path: '/price-lists', label: <Trans>Price lists</Trans> },
+            isNew ? <Trans>New price list</Trans> : entity?.name,
+        ],
+    }),
+    errorComponent: ({ error }) => <ErrorPage error={error} />,
+});
+
+function PriceListDetailPage() {
+    const params = Route.useParams();
+    const { t } = useLingui();
+    const { hasPermissions } = usePermissions();
+    const detail = usePriceListDetail(params.id);
+    const { form, submitHandler, entity, isPending, isNew, owner, newOwner, markets, currencies } = detail;
+    const duplicate = useDuplicatePriceList(entity ?? undefined);
+    const canEdit = hasPermissions(['UpdatePriceList', 'UpdateCatalog']);
+
+    return (
+        <Page pageId={PRICE_LIST_DETAIL_PAGE_ID} form={form} submitHandler={submitHandler} entity={entity}>
+            <PageTitle>{isNew ? <Trans>New price list</Trans> : (entity?.name ?? '')}</PageTitle>
+            <PageActionBar>
+                <ActionBarItem
+                    itemId="save-button"
+                    requiresPermission={
+                        isNew ? ['CreatePriceList', 'CreateCatalog'] : ['UpdatePriceList', 'UpdateCatalog']
+                    }
+                >
+                    <Button
+                        type="submit"
+                        disabled={
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending ||
+                            (isNew && !newOwner.isComplete)
+                        }
+                    >
+                        {isNew ? <Trans>Create</Trans> : <Trans>Update</Trans>}
+                    </Button>
+                </ActionBarItem>
+            </PageActionBar>
+            <PageLayout>
+                <PageBlock column="side" blockId="enabled">
+                    <FormFieldWrapper
+                        control={form.control}
+                        name="enabled"
+                        label={<Trans>Enabled</Trans>}
+                        render={({ field }) => (
+                            <Switch checked={!!field.value} onCheckedChange={field.onChange} />
+                        )}
+                    />
+                </PageBlock>
+                <PageBlock column="side" blockId="owner" title={<Trans>Owner</Trans>}>
+                    {isNew && newOwner.canPickOwner && (
+                        <RoleOwnerPicker
+                            owner={newOwner.owner}
+                            onKindChange={newOwner.setOwnerKind}
+                            onChange={newOwner.setOwner}
+                        />
+                    )}
+                    {owner && (
+                        <p className="text-sm text-muted-foreground mt-2" data-testid="price-list-owner">
+                            <OwnerLabel owner={owner} globalLabel={t`Shared`} />
+                        </p>
+                    )}
+                    {entity?.isBase && (
+                        <p className="text-sm text-muted-foreground mt-2" data-testid="price-list-base-note">
+                            <Trans>
+                                The base list of its owner in its currency. It holds the variants' base prices
+                                and can't be deleted.
+                            </Trans>
+                        </p>
+                    )}
+                </PageBlock>
+                {entity && !entity.isBase && (
+                    <PageBlock column="side" blockId="duplicate" title={<Trans>Other currencies</Trans>}>
+                        <DuplicatePriceListInCurrency
+                            currencies={duplicate.currencies}
+                            isPending={duplicate.isPending}
+                            onDuplicate={duplicate.duplicate}
+                        />
+                    </PageBlock>
+                )}
+                <PageBlock column="main" blockId="main-form">
+                    <DetailFormGrid>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="name"
+                            label={<Trans>Name</Trans>}
+                            render={({ field }) => <Input {...field} />}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="code"
+                            label={<Trans>Code</Trans>}
+                            render={({ field }) => <Input {...field} />}
+                        />
+                        {isNew ? (
+                            <FormFieldWrapper
+                                control={form.control}
+                                name={'currencyCode' as any}
+                                label={<Trans>Currency</Trans>}
+                                render={({ field }) => (
+                                    <NativeSelect
+                                        aria-label={t`Currency`}
+                                        value={field.value}
+                                        onChange={event => {
+                                            field.onChange(event.target.value);
+                                            form.setValue('marketIds', []);
+                                        }}
+                                    >
+                                        {Array.from(new Set([field.value, ...currencies]))
+                                            .filter(Boolean)
+                                            .map(code => (
+                                                <NativeSelectOption key={code} value={code}>
+                                                    {code}
+                                                </NativeSelectOption>
+                                            ))}
+                                    </NativeSelect>
+                                )}
+                            />
+                        ) : (
+                            <div className="flex flex-col gap-2 text-sm">
+                                <span className="font-medium">
+                                    <Trans>Currency</Trans>
+                                </span>
+                                <span data-testid="price-list-currency">{entity?.currencyCode}</span>
+                            </div>
+                        )}
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="marketIds"
+                            label={<Trans>Markets</Trans>}
+                            description={<Trans>None means every Market of the currency.</Trans>}
+                            render={({ field }) => (
+                                <MultiSelect
+                                    multiple
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    items={markets.map(m => ({ value: m.id, label: m.code }))}
+                                    placeholder={t`Every Market`}
+                                />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="priority"
+                            label={<Trans>Priority</Trans>}
+                            description={<Trans>Higher priorities win when several lists apply.</Trans>}
+                            render={({ field }) => <NumberInput {...field} value={field.value ?? ''} />}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="pricesIncludeTax"
+                            label={<Trans>Prices include tax</Trans>}
+                            render={({ field }) => (
+                                <NativeSelect
+                                    aria-label={t`Prices include tax`}
+                                    value={field.value == null ? '' : String(field.value)}
+                                    onChange={event =>
+                                        field.onChange(
+                                            event.target.value === '' ? null : event.target.value === 'true',
+                                        )
+                                    }
+                                >
+                                    <NativeSelectOption value="">{t`As the Market sets`}</NativeSelectOption>
+                                    <NativeSelectOption value="true">{t`Yes`}</NativeSelectOption>
+                                    <NativeSelectOption value="false">{t`No`}</NativeSelectOption>
+                                </NativeSelect>
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="validFrom"
+                            label={<Trans>Valid from</Trans>}
+                            render={({ field }) => (
+                                <DateTimeInput
+                                    {...field}
+                                    value={field.value}
+                                    onChange={value => field.onChange(value)}
+                                />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="validUntil"
+                            label={<Trans>Valid until</Trans>}
+                            render={({ field }) => (
+                                <DateTimeInput
+                                    {...field}
+                                    value={field.value}
+                                    onChange={value => field.onChange(value)}
+                                />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="percentageAdjustment"
+                            label={<Trans>Percentage adjustment</Trans>}
+                            description={
+                                <Trans>
+                                    Taken off the base price of every variant without a price in this list.
+                                </Trans>
+                            }
+                            render={({ field }) => (
+                                <NumberInput {...field} value={field.value ?? ''} step={0.01} />
+                            )}
+                        />
+                    </DetailFormGrid>
+                </PageBlock>
+                <PageBlock column="main" blockId="targets" title={<Trans>For</Trans>}>
+                    <FormFieldWrapper
+                        control={form.control}
+                        name="targets"
+                        render={({ field }) => (
+                            <PriceListTargetsInput value={field.value} onChange={field.onChange} />
+                        )}
+                    />
+                </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="entries" layout="bare">
+                        <PriceListEntriesTable
+                            priceListId={entity.id}
+                            currencyCode={entity.currencyCode}
+                            canEdit={canEdit}
+                        />
+                    </PageBlock>
+                )}
+            </PageLayout>
+        </Page>
+    );
+}

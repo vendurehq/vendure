@@ -6399,6 +6399,8 @@ export type PriceListEntry = Node & {
   percentage?: Maybe<Scalars['Float']['output']>;
   /** The price of a FIXED_PRICE entry */
   price?: Maybe<Scalars['Money']['output']>;
+  /** The list of the entry. Since 4.0.0 */
+  priceList?: Maybe<PriceList>;
   priceListId: Scalars['ID']['output'];
   productVariant?: Maybe<ProductVariant>;
   productVariantId: Scalars['ID']['output'];
@@ -6894,6 +6896,11 @@ export type ProductVariant = Node & {
    */
   price?: Maybe<Scalars['Money']['output']>;
   /**
+   * The entries of the ProductVariant in every PriceList the context can read, with their lists, so
+   * its prices can be compared across currencies and Markets. Since 4.0.0
+   */
+  priceListEntries: PriceListEntryList;
+  /**
    * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
    * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
    */
@@ -6945,6 +6952,11 @@ export type ProductVariant = Node & {
   updatedAt: Scalars['DateTime']['output'];
   /** When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings */
   useGlobalOutOfStockThreshold: Scalars['Boolean']['output'];
+};
+
+
+export type ProductVariantPriceListEntriesArgs = {
+  options?: InputMaybe<PriceListEntryListOptions>;
 };
 
 

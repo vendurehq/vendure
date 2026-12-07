@@ -18,6 +18,7 @@ import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { applyOwnerFilter } from '../../connection/owner-filter';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -165,6 +166,40 @@ export class PriceListService {
                 items: await this.withVariants(ctx, items),
                 totalItems,
             }));
+    }
+
+    /**
+     * @description
+     * Returns the entries of a ProductVariant in every list that the context can read, with their
+     * lists, so that the variant's prices can be compared across currencies and Markets.
+     *
+     * @since 4.0.0
+     */
+    findEntriesOfVariant(
+        ctx: RequestContext,
+        productVariantId: ID,
+        options?: ListQueryOptions<PriceListEntry>,
+    ): Promise<PaginatedList<PriceListEntry>> {
+        const qb = this.listQueryBuilder.build(PriceListEntry, options, {
+            ctx,
+            where: { productVariantId },
+        });
+        qb.innerJoinAndSelect(`${qb.alias}.priceList`, 'entryPriceList');
+        const owners = getReadableOwners(ctx);
+        if (owners) {
+            applyOwnerFilter(qb, owners, 'entryPriceList');
+        }
+        return qb.getManyAndCount().then(([items, totalItems]) => ({ items, totalItems }));
+    }
+
+    /**
+     * @description
+     * Returns the list of the entry, unless it is already loaded.
+     *
+     * @since 4.0.0
+     */
+    async getEntryPriceList(ctx: RequestContext, entry: PriceListEntry): Promise<PriceList | undefined> {
+        return entry.priceList ?? (await this.findOne(ctx, entry.priceListId));
     }
 
     /**

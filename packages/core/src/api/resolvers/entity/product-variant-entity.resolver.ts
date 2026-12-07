@@ -1,5 +1,9 @@
 import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { CurrencyCode, StockMovementListOptions } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    PriceListEntryListOptions,
+    StockMovementListOptions,
+} from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -8,6 +12,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
@@ -17,6 +22,7 @@ import { BasePrice } from '../../../service/helpers/price-list/base-price.servic
 import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
+import { PriceListService } from '../../../service/services/price-list.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StockLevelService } from '../../../service/services/stock-level.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
@@ -206,7 +212,17 @@ export class ProductVariantAdminEntityResolver {
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
+        private priceListService: PriceListService,
     ) {}
+
+    @ResolveField()
+    priceListEntries(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+        @Args() args: { options?: PriceListEntryListOptions },
+    ): Promise<PaginatedList<PriceListEntry>> {
+        return this.priceListService.findEntriesOfVariant(ctx, productVariant.id, args.options ?? undefined);
+    }
 
     @ResolveField()
     enabledInChannel(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<boolean> {

@@ -1,0 +1,292 @@
+import { type BrowserContextOptions, expect, type Page, test } from '@playwright/test';
+
+import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
+import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { LoginPage } from '../../page-objects/login-page.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
+
+/**
+ * The price list editor. Each run creates its own Store with a USD and an EUR Market, and the
+ * Dashboard works in that Store's scope, so the lists don't touch the other suites. The suite signs
+ * in with its own session: a request in the Store makes it the session's active Channel, and
+ * deleting the Store at the end deletes that session, which must not be the one the other suites
+ * share.
+ */
+test.describe('price lists', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const suffix = Date.now();
+    const storeCode = `e2e-price-lists-${suffix}`;
+    const groupName = `E2E price list group ${suffix}`;
+    let fixtures: ScopeFixtures;
+    let storeId: string;
+    let groupId: string;
+    let priceListId: string;
+    let variantId: string;
+    let ownSession: NonNullable<BrowserContextOptions['storageState']>;
+
+    test.use({ storageState: async ({}, use) => use(ownSession) });
+
+    test.beforeAll(async ({ browser }) => {
+        const loginContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+        const loginPage = await loginContext.newPage();
+        const login = new LoginPage(loginPage);
+        await login.goto();
+        await login.login('superadmin', 'superadmin');
+        await expect(loginPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
+        ownSession = await loginContext.storageState();
+        await loginContext.close();
+
+        fixtures = await ScopeFixtures.open(browser);
+        storeId = await fixtures.createStore(storeCode);
+        await fixtures.createMarket(storeCode, `${storeCode}-eur`, 'EUR');
+        const { createCustomerGroup } = await fixtures.gql(
+            `mutation ($input: CreateCustomerGroupInput!) { createCustomerGroup(input: $input) { id } }`,
+            { input: { name: groupName } },
+        );
+        groupId = createCustomerGroup.id;
+        const { products } = await fixtures.gql(
+            `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id variants { id sku } } } }`,
+        );
+        const laptop = products.items[0];
+        variantId = laptop.variants[0].id;
+        await fixtures.gql(
+            `mutation ($input: AssignProductsToChannelInput!) { assignProductsToChannel(input: $input) { id } }`,
+            { input: { channelId: storeId, productIds: [laptop.id] } },
+        );
+        // The variant's base price in the Store's EUR base list
+        const { priceLists } = await fixtures.gql(
+            `query { priceLists(options: { filter: { currencyCode: { eq: "EUR" }, isBase: { eq: true } } }) { items { id owner { storeId } } } }`,
+            undefined,
+            storeCode,
+        );
+        const eurBase = priceLists.items.find((l: any) => l.owner?.storeId === storeId);
+        await fixtures.gql(
+            `mutation ($id: ID!, $entries: [CreatePriceListEntryInput!]!) { upsertPriceListEntries(priceListId: $id, entries: $entries) { id } }`,
+            {
+                id: eurBase.id,
+                entries: [{ productVariantId: variantId, type: 'FIXED_PRICE', price: 123456 }],
+            },
+            storeCode,
+        );
+    });
+
+    test.afterAll(async () => {
+        const { priceLists } = await fixtures.gql(
+            `query { priceLists(options: { filter: { isBase: { eq: false } } }) { items { id owner { storeId } } } }`,
+            undefined,
+            storeCode,
+        );
+        const ids = priceLists.items.filter((l: any) => l.owner?.storeId === storeId).map((l: any) => l.id);
+        if (ids.length) {
+            await fixtures.gql(`mutation ($ids: [ID!]!) { deletePriceLists(ids: $ids) { result } }`, { ids });
+        }
+        await fixtures.gql(`mutation ($id: ID!) { deleteCustomerGroup(id: $id) { result } }`, {
+            id: groupId,
+        });
+        await fixtures.cleanUp();
+    });
+
+    test.beforeEach(async ({ page }) => {
+        // Saved as a switch saves it: for the request headers, and in the user settings, which win.
+        // Both are in this browser context's localStorage only, so the other suites keep their scope.
+        await page.addInitScript(
+            ({ key, settingsKey, id }) => {
+                const scope = { kind: 'STORE', storeId: id };
+                localStorage.setItem(key, JSON.stringify(scope));
+                const settings = JSON.parse(localStorage.getItem(settingsKey) ?? '{}');
+                localStorage.setItem(settingsKey, JSON.stringify({ ...settings, activeScope: scope }));
+            },
+            { key: LS_KEY_ACTIVE_SCOPE, settingsKey: LS_KEY_USER_SETTINGS, id: storeId },
+        );
+    });
+
+    const entriesTable = (page: Page) => page.getByTestId('price-list-entries');
+
+    test('creates a list for a customer group at priority 10 with a validity window', async ({ page }) => {
+        await page.goto('/price-lists/new');
+        await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+        const field = (label: string) =>
+            page.locator('[data-slot="field"]').filter({ hasText: label }).first();
+        await field('Name').getByRole('textbox').fill('E2E contract');
+        await field('Code').getByRole('textbox').fill(`e2e-contract-${suffix}`);
+        await page.getByLabel('Currency', { exact: true }).selectOption('USD');
+        await field('Priority').getByRole('spinbutton').fill('10');
+
+        // Who the list is for: the customer group instead of the public target
+        const targets = page.getByTestId('price-list-targets');
+        await targets.getByLabel('Target type').selectOption('customerGroup');
+        await targets.getByRole('button', { name: 'Add customer groups' }).click();
+        await page.getByRole('option', { name: groupName }).click();
+        await page.keyboard.press('Escape');
+        await expect(targets.getByTestId('price-list-target-picked')).toHaveText(groupName);
+        await saveScreenshot(page, 'c2-targets');
+
+        await page.getByRole('button', { name: 'Create' }).click();
+        await expect(page.getByText('Created the price list')).toBeVisible();
+        await expect(page).toHaveURL(/\/price-lists\/(?!new)[^/]+$/);
+        priceListId = page.url().split('/').pop()!;
+
+        // The validity window is set on the saved list
+        const from = new Date(Date.now() - 86_400_000).toISOString();
+        const until = new Date(Date.now() + 30 * 86_400_000).toISOString();
+        await fixtures.gql(
+            `mutation ($input: UpdatePriceListInput!) { updatePriceList(input: $input) { id } }`,
+            { input: { id: priceListId, validFrom: from, validUntil: until } },
+            storeCode,
+        );
+        const { priceList } = await fixtures.gql(
+            `query ($id: ID!) { priceList(id: $id) { priority currencyCode validFrom validUntil targets { type targetId } owner { kind storeId } } }`,
+            { id: priceListId },
+            storeCode,
+        );
+        expect(priceList).toMatchObject({
+            priority: 10,
+            currencyCode: 'USD',
+            targets: [{ type: 'customerGroup', targetId: groupId }],
+            owner: { kind: 'STORE', storeId },
+        });
+        expect(priceList.validFrom).toBeTruthy();
+        expect(priceList.validUntil).toBeTruthy();
+    });
+
+    test('adds a fixed and a percentage entry, edits one and deletes one', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        const table = entriesTable(page);
+        const dialog = page.getByTestId('price-list-entry-dialog');
+
+        const addEntry = async (fill: () => Promise<void>) => {
+            await table.getByRole('button', { name: 'Add price' }).click();
+            await dialog.getByText('Pick a variant').click();
+            await page.getByPlaceholder('Search variants...').fill('Laptop 13');
+            await page
+                .locator('[cmdk-item], [data-slot="command-item"]')
+                .filter({ hasText: 'Laptop' })
+                .first()
+                .click();
+            await expect(dialog.getByTestId('price-list-entry-variant')).toContainText('Laptop');
+            // Close the variant picker
+            await dialog.getByRole('heading', { name: 'Add price' }).click();
+            await expect(page.getByPlaceholder('Search variants...')).toBeHidden();
+            await fill();
+            await dialog.getByRole('button', { name: 'Save price' }).click();
+            await expect(page.getByText('Saved the price').first()).toBeVisible();
+            await expect(dialog).toBeHidden();
+        };
+
+        await addEntry(async () => {
+            await dialog.locator('input[name="price"]').fill('999');
+            await saveScreenshot(page, 'c2-entry-dialog');
+        });
+        await expect(table.getByRole('row').filter({ hasText: 'Fixed price' })).toContainText('999');
+
+        await addEntry(async () => {
+            await dialog.getByLabel('Type').selectOption('PERCENTAGE_DISCOUNT');
+            await dialog.getByLabel('Percentage off').fill('15');
+            await dialog.getByLabel('Minimum quantity').fill('10');
+        });
+        const percentageRow = table.getByRole('row').filter({ hasText: 'Percentage off' });
+        await expect(percentageRow).toContainText('15% off');
+        await expect(percentageRow).toContainText('10');
+
+        // Edit the percentage entry
+        await percentageRow.getByTestId('dt-row-actions-trigger').click();
+        await page.getByRole('menuitem', { name: 'Edit' }).click();
+        await dialog.getByLabel('Percentage off').fill('20');
+        await dialog.getByRole('button', { name: 'Save price' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toContainText('20% off');
+        await saveScreenshot(page, 'c2-price-list-detail');
+
+        // Delete the fixed entry
+        await table
+            .getByRole('row')
+            .filter({ hasText: 'Fixed price' })
+            .getByTestId('dt-row-actions-trigger')
+            .click();
+        await page.getByRole('menuitem', { name: 'Delete' }).click();
+        await expect(table.getByRole('row').filter({ hasText: 'Fixed price' })).toHaveCount(0);
+        await expect(table.getByRole('row').filter({ hasText: 'Percentage off' })).toHaveCount(1);
+    });
+
+    test('duplicates the list in another currency', async ({ page }) => {
+        await page.goto(`/price-lists/${priceListId}`);
+        const duplicate = page.getByTestId('duplicate-price-list');
+        await expect(duplicate.getByLabel('Currency of the copy')).toHaveValue('EUR');
+        await duplicate.getByRole('button', { name: 'Duplicate in another currency' }).click();
+        await expect(page.getByText('Created a copy of the price list')).toBeVisible();
+        await expect(page).not.toHaveURL(new RegExp(`/price-lists/${priceListId}$`));
+        await expect(page.getByTestId('price-list-currency')).toHaveText('EUR');
+
+        const copyId = page.url().split('/').pop()!;
+        const { priceList } = await fixtures.gql(
+            `query ($id: ID!) { priceList(id: $id) { priority currencyCode validUntil targets { type targetId } } }`,
+            { id: copyId },
+            storeCode,
+        );
+        expect(priceList).toMatchObject({
+            priority: 10,
+            currencyCode: 'EUR',
+            targets: [{ type: 'customerGroup', targetId: groupId }],
+        });
+        expect(priceList.validUntil).toBeTruthy();
+        // No entries are copied
+        await expect(entriesTable(page).getByRole('row').filter({ hasText: 'Laptop' })).toHaveCount(0);
+    });
+
+    test("lists the Store's lists, and a base list can't be deleted", async ({ page }) => {
+        const list = new BaseListPage(page, {
+            path: '/price-lists',
+            title: 'Price lists',
+            newButtonLabel: 'New price list',
+        });
+        await list.goto();
+        await list.expectLoaded();
+        await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(2);
+        const baseRow = list.getRows().filter({ hasText: 'base-usd' });
+        await expect(baseRow).toContainText('Base');
+        await saveScreenshot(page, 'c2-price-lists');
+
+        await baseRow.getByText('Base prices (USD)').click();
+        await expect(page.getByTestId('price-list-base-note')).toBeVisible();
+        await expect(page.getByTestId('duplicate-price-list')).toHaveCount(0);
+
+        // Bulk delete with a base list selected only deletes the others
+        await list.goto();
+        await list.expectLoaded();
+        await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(2);
+        const rows = list.getRows();
+        const count = await rows.count();
+        const indices: number[] = [];
+        for (let i = 0; i < count; i++) {
+            const text = await rows.nth(i).innerText();
+            if (text.includes('base-usd') || text.includes('E2E contract (EUR)')) {
+                indices.push(i);
+            }
+        }
+        await list.bulkDelete(indices);
+        await expect(list.getRows().filter({ hasText: 'E2E contract' })).toHaveCount(1);
+        await expect(list.getRows().filter({ hasText: 'base-usd' })).toHaveCount(1);
+    });
+
+    test("shows the variant's prices across Markets on the variant page", async ({ page }) => {
+        await page.goto(`/product-variants/${variantId}`);
+        const block = page.getByTestId('variant-price-lists');
+        await expect(block).toBeVisible();
+        const eurRow = block.getByRole('row').filter({ hasText: 'EUR' }).filter({ hasText: 'Base' });
+        await expect(eurRow).toContainText('1,234.56');
+        // A base list names no Markets: it applies in every Market of its currency
+        await expect(eurRow).toContainText('Every Market');
+        await expect(block.getByRole('row').filter({ hasText: 'E2E contract' })).toContainText('20% off');
+        await expect(page.getByText('Base price').first()).toBeVisible();
+        await block.scrollIntoViewIfNeeded();
+        await saveScreenshot(page, 'c2-variant-prices-across-markets');
+
+        // The price block still saves the base price, here in the Store's EUR base list
+        await expect(page.locator('input[value="1234.56"]')).toHaveCount(1);
+        await page.locator('input[value="1234.56"]').fill('1300');
+        await page.getByRole('button', { name: 'Update' }).click();
+        await expect(eurRow).toContainText('1,300.00');
+    });
+});

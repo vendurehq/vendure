@@ -62,6 +62,16 @@ export class ScopeFixtures {
         return createChannel.id;
     }
 
+    /** Creates a Market in the Store whose Channel token is `storeCode`. */
+    async createMarket(storeCode: string, code: string, currencyCode: string): Promise<string> {
+        const { createMarket } = await this.gql(
+            `mutation ($input: CreateMarketInput!) { createMarket(input: $input) { id } }`,
+            { input: { code, currencyCode, defaultLanguageCode: 'en', pricesIncludeTax: false } },
+            storeCode,
+        );
+        return createMarket.id;
+    }
+
     async createSeller(name: string): Promise<string> {
         const { createSeller } = await this.gql(
             `mutation ($input: CreateSellerInput!) { createSeller(input: $input) { id } }`,
