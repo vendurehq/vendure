@@ -1,7 +1,9 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    buildChannelsMigrationReport,
     ChannelService,
     ChannelsMigrationOptions,
+    ChannelsMigrationReport,
     ChannelsMigrationResult,
     migrateChannelsFromV3,
     prepareChannelsMigration,
@@ -57,12 +59,15 @@ export function channelsMigrationSuite(
             result: ChannelsMigrationResult,
             queryRunner: QueryRunner,
             loaded: LoadedFixture,
+            report: ChannelsMigrationReport,
         ) => void | Promise<void>;
     } = {},
     options: {
         [fixture: string]: {
             /** Passed to the preview and to each run of the migration. */
             sellerChannels?: ChannelsMigrationOptions['sellerChannels'];
+            /** Passed to the report only, as `entities`. */
+            reportEntities?: ChannelsMigrationOptions['entities'];
             /** Changes the rewound v3 data before the preview. */
             beforeMigrate?: (queryRunner: QueryRunner, loaded: LoadedFixture) => Promise<void>;
         };
@@ -72,6 +77,7 @@ export function channelsMigrationSuite(
         let loaded: LoadedFixture;
         let queryRunner: QueryRunner;
         let result: ChannelsMigrationResult;
+        let report: ChannelsMigrationReport;
         // Set once the migration finished, so that the tests which read its result don't run
         // next to a migration which timed out and is still running
         let migrated = false;
@@ -97,6 +103,12 @@ export function channelsMigrationSuite(
                 const preview = await previewChannelsMigration(queryRunner, {
                     poolForChannel,
                     sellerChannels,
+                });
+                // The report reads the same v3 data, and writes nothing either
+                report = await buildChannelsMigrationReport(queryRunner, {
+                    poolForChannel,
+                    sellerChannels,
+                    entities: options[fixture.name]?.reportEntities,
                 });
 
                 await prepareChannelsMigration(queryRunner);
@@ -125,6 +137,7 @@ export function channelsMigrationSuite(
                 expect(result.stepsRun).toEqual(Object.keys(result.steps));
                 expect(result.stepsSkipped).toEqual([]);
                 expect({ preview, stepsRun: result.stepsRun }).toMatchSnapshot();
+                expect(report).toMatchSnapshot();
                 for (const table of [
                     'user_roles_role',
                     'role_channels_channel',
@@ -137,7 +150,7 @@ export function channelsMigrationSuite(
                 ]) {
                     expect(await queryRunner.hasTable(table), table).toBe(false);
                 }
-                await expectations[fixture.name]?.(result, queryRunner, loaded);
+                await expectations[fixture.name]?.(result, queryRunner, loaded, report);
                 // A migration through all its steps takes longer than a test on a loaded MySQL or MariaDB
             },
             TEST_SETUP_TIMEOUT_MS,

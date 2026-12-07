@@ -53,8 +53,12 @@ const fixture = {
 
 describe('migrateChannelsFromV3() with the multivendor fixture', () => {
     channelsMigrationSuite([fixture], testConfig(), {
-        multivendor: async (result, queryRunner, loaded) => {
+        multivendor: async (result, queryRunner, loaded, report) => {
             const q = queryHelper(queryRunner);
+            // The report leaves the Seller Channels out of the merge suggestions
+            expect(report.patterns.map(p => [p.kind, p.channelCodes])).toEqual([
+                ['marketplace', ['alices-wares', 'bobs-parts']],
+            ]);
             // bobs-parts sells only through the marketplace; alices-wares also has its own storefront
             expect(result.preview.sellerChannels.map(c => [c.code, c.kind])).toEqual([
                 ['bobs-parts', 'seller'],
