@@ -22,7 +22,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { QueryFailedError } from 'typeorm';
@@ -88,29 +88,16 @@ describe('StoreAware and StoreRecord entities', () => {
             customerCount: 0,
         });
         await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'store-aware-second',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
-        expect(createChannel.id).toBeDefined();
+        const secondStore = await createStore(adminClient, {
+            code: 'store-aware-second',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
+        expect(secondStore.storeId).toBeDefined();
 
         connection = server.app.get(TransactionalConnection);
         storeAssignmentService = server.app.get(StoreAssignmentService);
@@ -569,29 +556,16 @@ describe('StoreAware and StoreRecord entities', () => {
 
     describe('StoreRecordColumns', () => {
         it('stops a Store with records from being deleted', async () => {
-            const { createChannel } = await adminClient.query(
-                gql`
-                    mutation ($input: CreateChannelInput!) {
-                        createChannel(input: $input) {
-                            ... on Channel {
-                                id
-                            }
-                        }
-                    }
-                `,
-                {
-                    input: {
-                        code: 'store-aware-third',
-                        token: 'store-aware-third',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
-                },
-            );
-            const thirdStoreId = Number(createChannel.id.replace('T_', ''));
+            const { storeId: thirdStoreGqlId } = await createStore(adminClient, {
+                code: 'store-aware-third',
+                token: 'store-aware-third',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            const thirdStoreId = Number(thirdStoreGqlId.replace('T_', ''));
             const tickets = connection.rawConnection.getRepository(TestStoreTicket);
             const ticket = await tickets.save(
                 new TestStoreTicket({ name: 'third ticket', storeId: thirdStoreId }),
@@ -606,7 +580,7 @@ describe('StoreAware and StoreRecord entities', () => {
                             }
                         }
                     `,
-                    { id: createChannel.id },
+                    { id: thirdStoreGqlId },
                 );
 
             const { deleteChannel: refused } = await deleteChannel();
@@ -627,28 +601,15 @@ describe('StoreAware and StoreRecord entities', () => {
 
         it('writeStoreMirror() keeps an orphaned Store which has records, and names their table', async () => {
             const createTestChannel = (code: string) =>
-                adminClient.query(
-                    gql`
-                        mutation ($input: CreateChannelInput!) {
-                            createChannel(input: $input) {
-                                ... on Channel {
-                                    id
-                                }
-                            }
-                        }
-                    `,
-                    {
-                        input: {
-                            code,
-                            token: `${code}-token`,
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: true,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
-                    },
-                );
+                createStore(adminClient, {
+                    code,
+                    token: `${code}-token`,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                });
             const dataSource = connection.rawConnection;
             await createTestChannel('record-orphan');
             const orphan = await dataSource.getRepository(Store).findOneByOrFail({ code: 'record-orphan' });

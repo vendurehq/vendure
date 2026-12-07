@@ -12,7 +12,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -22,7 +22,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     getCustomerListDocument,
     MeDocument,
 } from './graphql/shared-definitions';
@@ -79,20 +78,18 @@ describe('CustomerStoreLinkStrategy', () => {
             [NO_AUTOJOIN_CHANNEL_CODE, NO_AUTOJOIN_CHANNEL_TOKEN],
             [OPEN_CHANNEL_CODE, OPEN_CHANNEL_TOKEN],
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            if (code === NO_AUTOJOIN_CHANNEL_CODE && 'id' in createChannel) {
+            if (code === NO_AUTOJOIN_CHANNEL_CODE) {
                 await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: createChannel.id, productIds: ['T_1'] },
+                    input: { channelId: storeId, productIds: ['T_1'] },
                 });
             }
         }
