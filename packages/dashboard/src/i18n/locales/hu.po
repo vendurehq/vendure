@@ -1632,6 +1632,10 @@ msgstr ""
 msgid "Total refund:"
 msgstr "Visszatérítés összesen:"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View job result"
@@ -6290,6 +6294,8 @@ msgstr "Állam / Tartomány"
 msgid "Filter channels"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -8079,6 +8085,10 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "Telefonszám"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in, and their API keys stop working"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

@@ -3,6 +3,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
+import { Switch } from '@/vdb/components/ui/switch.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useRoles } from '@/vdb/hooks/use-roles.js';
 import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -53,6 +55,7 @@ function AdministratorDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const { roles } = useRoles();
+    const { user } = useAuth();
     const isSuperAdminRoleId = (roleId: string) => isSuperAdminRole(roles.find(role => role.id === roleId));
 
     const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
@@ -67,6 +70,7 @@ function AdministratorDetailPage() {
                 lastName: entity.lastName,
                 emailAddress: entity.emailAddress,
                 password: '',
+                enabled: entity.user.enabled,
                 customFields: entity.customFields,
             };
         },
@@ -116,6 +120,8 @@ function AdministratorDetailPage() {
     const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
 
     const name = `${entity?.firstName} ${entity?.lastName}`;
+    // The server refuses to let an Administrator disable themselves
+    const isOwnAccount = !!entity && entity.id === user?.id;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -132,6 +138,32 @@ function AdministratorDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
+                {!creatingNewEntity && (
+                    <PageBlock column="side" blockId="enabled">
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="enabled"
+                            label={<Trans>Enabled</Trans>}
+                            description={
+                                isOwnAccount ? (
+                                    <Trans>You cannot disable your own account</Trans>
+                                ) : (
+                                    <Trans>
+                                        A disabled administrator cannot log in, and their API keys stop
+                                        working
+                                    </Trans>
+                                )
+                            }
+                            render={({ field }) => (
+                                <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    disabled={isOwnAccount}
+                                />
+                            )}
+                        />
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="main-form">
                     <div className="md:grid md:grid-cols-2 gap-4">
                         <FormFieldWrapper
