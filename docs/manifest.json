@@ -117,7 +117,7 @@
           "title": "Inventory",
           "slug": "stock-control",
           "file": "docs/guides/core-concepts/stock-control/index.mdx",
-          "lastModified": "2026-11-18T10:53:30+01:00"
+          "lastModified": "2026-12-07T09:12:23+01:00"
         },
         {
           "title": "Currency",
@@ -342,7 +342,7 @@
               "lastModified": "2026-12-07T08:24:20+01:00"
             }
           ],
-          "lastModified": "2026-12-07T07:58:31+01:00"
+          "lastModified": "2026-12-07T09:12:23+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -939,7 +939,7 @@
           "title": "Built-in Tool Reference",
           "slug": "built-in-tools",
           "file": "docs/guides/mcp-server/built-in-tools/index.mdx",
-          "lastModified": "2026-11-24T18:16:35+01:00"
+          "lastModified": "2026-12-07T09:12:23+01:00"
         },
         {
           "title": "OAuth Protocol Reference",
