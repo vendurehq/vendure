@@ -129,7 +129,11 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
                 INNER JOIN ${q.e('product_variant')} v ON v.${q.e('id')} = e.${q.e('productVariantId')}
                 WHERE pl.${q.e('ownerSellerId')} = ${String(alice.sellerId)} AND v.${q.e('sku')} = 'POSTER'
                 ORDER BY pl.${q.e('code')}`);
-            expect(alicePrices.map(p => [p.code, Number(p.price), Number(p.targets)])).toEqual([
+            // Sorted here as well: Postgres collations order '_' differently from SQLite and MySQL.
+            const alicePriceRows = alicePrices
+                .map(p => [p.code, Number(p.price), Number(p.targets)])
+                .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+            expect(alicePriceRows).toEqual([
                 ['__default_channel__-usd', 2000, 1],
                 ['base-usd', 2400, 1],
             ]);
