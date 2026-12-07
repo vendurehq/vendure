@@ -56,6 +56,7 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
 | `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
+| The `channel-list` or `channel-detail` page ids, the `channels` nav item id, links to `/channels` | See [Store, Market, SalesChannel and CustomerPool pages](#store-market-saleschannel-and-customerpool-pages). |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
 | Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
@@ -662,6 +663,15 @@ The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with 
 - `usePermissions().hasPermissions()` checks the active scope: the global permissions in an all-Stores scope, and the Store's or Seller's permissions too in a Store or Seller scope.
 - `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`. A saved `activeChannelId` is read once as a Store scope.
 - The `channelTokenKey` option of the Dashboard plugin's `api` options is not read any more. Set `storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey` there only if the Dashboard reaches the server under other header names.
+
+## Store, Market, SalesChannel and CustomerPool pages
+
+The Dashboard's Channel pages are replaced by four Settings pages: Stores (`/stores`), Markets (`/markets`), Sales channels (`/sales-channels`) and Customer pools (`/customer-pools`).
+
+- `/channels` redirects to `/stores`, and `/channels/<id>` to `/stores/<id>`, because a Store has the id of its Channel.
+- The `channel-list` and `channel-detail` page ids are gone. Extensions that add page blocks, action bar items or columns there use `store-list` and `store-detail`, or `market-*`, `sales-channel-*` and `customer-pool-*`. Currency, languages, tax and zones are on the Market page.
+- The `channels` navigation item id is gone. The new ids are `stores`, `markets`, `sales-channels` and `customer-pools` (`BUILT_IN_NAV_ITEM_IDS.Stores`, `Markets`, `SalesChannels` and `CustomerPools`).
+- The store readiness findings about default zones and the tax country link to `/markets`.
 
 ## CLI login API
 

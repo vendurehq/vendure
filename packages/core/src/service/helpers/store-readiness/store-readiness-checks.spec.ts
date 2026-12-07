@@ -152,7 +152,7 @@ describe('checkDefaultZones', () => {
             'store.channel.no-default-tax-zone',
             'store.channel.no-default-shipping-zone',
         ]);
-        expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: 1, dashboardUrl: '/channels' });
+        expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: 1, dashboardUrl: '/markets' });
         expect(findings[0].fixes).toEqual([
             expect.objectContaining({
                 path: ['admin_update_channel'],
@@ -637,7 +637,7 @@ describe('checkChannelTaxCountry', () => {
             severity: 'WARNING',
             channelId: 1,
             zoneId: 'eu',
-            dashboardUrl: '/channels',
+            dashboardUrl: '/markets',
             fixes: [{ path: ['admin_update_zone'], input: { id: 'eu' } }],
         });
     });

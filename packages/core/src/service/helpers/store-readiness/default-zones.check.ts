@@ -78,8 +78,8 @@ export function checkDefaultZones({
     shippingZones,
 }: ChannelReadinessInput): StoreReadinessFinding[] {
     const findings: StoreReadinessFinding[] = [];
-    // The Dashboard routes on API IDs, which an EntityIdStrategy may encode, so the link is to the list.
-    const target = { channelId: channel.id, dashboardUrl: '/channels' };
+    // The Dashboard routes on API IDs, which an EntityIdStrategy may encode, so the link is to the list. The default zones are set on the Store's Markets.
+    const target = { channelId: channel.id, dashboardUrl: '/markets' };
     const details = { channel, candidate: shippingZones[0] };
     if (!channel.defaultTaxZone) {
         findings.push(toFinding(noDefaultTaxZone, StoreReadinessSeverity.ERROR, details, target));
