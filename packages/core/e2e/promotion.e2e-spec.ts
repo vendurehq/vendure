@@ -43,6 +43,7 @@ import {
     updatePromotionDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 type PromotionFragment = FragmentOf<typeof promotionFragment>;
 type PromotionListItem = ResultOf<typeof getPromotionListDocument>['promotions']['items'][number];
@@ -501,10 +502,7 @@ describe('Promotion resolver', () => {
                         lastName: 'Admin',
                         emailAddress: RESTRICTED_ADMIN_EMAIL,
                         password: RESTRICTED_ADMIN_PASSWORD,
-                        roleAssignments: [secondChannel.id].map(channelId => ({
-                            roleId: createRole.id,
-                            channelId,
-                        })),
+                        roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondChannel.id) }],
                     },
                 });
                 adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);

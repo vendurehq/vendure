@@ -221,16 +221,22 @@ describe('RequestContext scope', () => {
         });
 
         it('gives a global context without a Store an error which names the Store header', () => {
-            const ctx = globalCtx();
-            for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
-                let error: any;
-                try {
-                    void ctx[accessor];
-                } catch (e) {
-                    error = e;
+            // The Admin API names its Store in the Store header, other APIs in the SalesChannel token
+            for (const [apiType, header] of [
+                ['admin', 'vendure-store'],
+                ['shop', 'vendure-sales-channel-token'],
+            ] as const) {
+                const ctx = globalCtx({ apiType });
+                for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
+                    let error: any;
+                    try {
+                        void ctx[accessor];
+                    } catch (e) {
+                        error = e;
+                    }
+                    expect(error?.message).toBe('error.request-context-global-without-store');
+                    expect(error?.variables).toEqual({ accessor, header });
                 }
-                expect(error?.message).toBe('error.request-context-global-without-store');
-                expect(error?.variables).toEqual({ accessor, header: 'vendure-sales-channel-token' });
             }
         });
     });

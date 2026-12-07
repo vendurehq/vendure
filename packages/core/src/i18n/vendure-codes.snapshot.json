@@ -180,6 +180,7 @@
         "core.payment-state-transition-error",
         "core.pending-identifier-missing",
         "core.permission-invalid",
+        "core.permissions-do-not-apply-at-scope",
         "core.price-list-base-always-applies",
         "core.price-list-base-cannot-be-deleted",
         "core.price-list-base-exists",
@@ -236,15 +237,19 @@
         "core.request-context-global-without-store",
         "core.request-context-scope-mismatch",
         "core.request-context-scope-not-set",
+        "core.request-context-seller-without-store",
         "core.request-context-without-pool",
+        "core.role-assignment-scope-invalid",
         "core.role-code-is-reserved",
         "core.role-editor-role-not-found",
         "core.role-ids-and-role-assignments-are-mutually-exclusive",
+        "core.role-not-assignable-at-scope",
         "core.role-not-assignable-on-channel",
         "core.sales-channel-code-taken",
         "core.sales-channel-default-follows-channel",
         "core.sales-channel-default-market-not-allowed",
         "core.sales-channel-market-not-in-store",
+        "core.sales-channel-not-in-store",
         "core.sales-channel-store-required",
         "core.sales-channel-token-required",
         "core.sales-channel-token-taken",
@@ -287,9 +292,11 @@
         "core.zone-owner-mismatch"
     ],
     "aliases": {
+        "core.api-key-role-channel-not-assigned": "core.role-not-assignable-at-scope",
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable",
+        "core.role-not-assignable-on-channel": "core.role-not-assignable-at-scope",
         "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
     }
 }

@@ -244,7 +244,8 @@ msgstr "Sin cumplimientos"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {No se pudo eliminar {1} ubicación de stock: {messages}} other {No se pudieron eliminar {2} ubicaciones de stock: {messages}}}"
 
-#: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr ""
 
@@ -598,6 +599,13 @@ msgstr "Elija su idioma de visualización y configuración regional preferidos"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "{successCount} grupos de opciones eliminados del canal correctamente"
 
+#. placeholder {0}: entry.scope.storeId
+#. placeholder {0}: owner.storeId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Store {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "El método de envío no es elegible para este pedido"
@@ -671,6 +679,12 @@ msgstr "No pudimos cargar los niveles de stock"
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Ciudad"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "All Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1821,6 +1835,10 @@ msgstr "es antes"
 msgid "Tax country"
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned on every channel."
+msgstr ""
+
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "This option combination is already used by \"{0}\""
@@ -2079,7 +2097,7 @@ msgid "Loading addresses..."
 msgstr "Cargando direcciones..."
 
 #. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: channelLabel(channel.code)
+#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} on {1}"
 msgstr ""
@@ -3326,6 +3344,13 @@ msgstr "Error al crear valor de faceta"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "="
 msgstr "="
+
+#. placeholder {0}: entry.scope.sellerId
+#. placeholder {0}: owner.sellerId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Seller {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to update product option"
@@ -5988,8 +6013,8 @@ msgstr "Mover"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "All channels"
-msgstr ""
+#~ msgid "All channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
@@ -7810,8 +7835,8 @@ msgid "Payment settled"
 msgstr "Pago liquidado"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"

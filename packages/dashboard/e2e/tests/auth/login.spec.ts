@@ -66,7 +66,9 @@ test.describe('Administrator without access to any channel', () => {
                     lastName: 'Channel',
                     emailAddress,
                     password,
-                    roleAssignments: channelId ? [{ roleId: createRole.id, channelId }] : [],
+                    roleAssignments: channelId
+                        ? [{ roleId: createRole.id, scope: { kind: 'STORE', storeId: channelId } }]
+                        : [],
                 },
             },
         );
@@ -151,7 +153,9 @@ test.describe('Administrator without access to any channel', () => {
         const administrator = await createAdministrator(client, activeChannel.id);
         const assignment = {
             userId: administrator.userId,
-            assignments: [{ roleId: administrator.roleId, channelId: activeChannel.id }],
+            assignments: [
+                { roleId: administrator.roleId, scope: { kind: 'STORE', storeId: activeChannel.id } },
+            ],
         };
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
         try {
@@ -302,7 +306,9 @@ test.describe('Switching user', () => {
                         lastName,
                         emailAddress: administratorEmailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: roleChannelId }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: roleChannelId } },
+                        ],
                     },
                 },
             );
@@ -491,7 +497,9 @@ test.describe('Stored user settings on login', () => {
                         lastName: name,
                         emailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: activeChannel.id } },
+                        ],
                     },
                 },
             );

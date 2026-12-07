@@ -10,7 +10,6 @@ import {
     UpdateApiKeyInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { unique } from '@vendure/common/lib/unique';
 import { IsNull, UpdateResult } from 'typeorm';
 
 import { ApiType, RelationPaths, RequestContext } from '../../api';
@@ -35,9 +34,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { getRequestedRoleAssignments } from '../helpers/utils/requested-role-assignments';
 
-import { ChannelService } from './channel.service';
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 import { SessionService } from './session.service';
@@ -47,7 +44,6 @@ import { UserService } from './user.service';
 @Instrument()
 export class ApiKeyService {
     constructor(
-        private channelService: ChannelService,
         private configService: ConfigService,
         private connection: TransactionalConnection,
         private customFieldRelationService: CustomFieldRelationService,
@@ -119,25 +115,19 @@ export class ApiKeyService {
          */
         userIdApiKeyUser?: ID,
     ): Promise<CreateApiKeyResult> {
-        const roleAssignments = getRequestedRoleAssignments(ctx, input);
+        const roleAssignments = await this.roleAssignmentService.getRequestedRoleAssignments(ctx, input);
         if (userIdApiKeyUser) {
             this.assertNoRoleInputsForImpersonatedUser(input);
         }
         // Checked before anything is written, so a denied grant leaves no User or ApiKey
         // behind even for callers outside a transaction. RoleAssignmentService.assign checks again.
-        this.roleAssignmentService.assertActiveUserHasPermissionOnChannels(
+        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
             ctx,
             Permission.CreateApiKey,
-            roleAssignments.map(pair => pair.channelId),
+            roleAssignments.map(pair => pair.scope),
         );
         await this.roleService.assertActiveUserCanGrantRoles(ctx, roleAssignments);
-        // The key is created on the active and the default Channel (assignToCurrentChannel)
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        await this.roleAssignmentService.assertValidApiKeyGrants(
-            ctx,
-            unique([ctx.channelId, defaultChannel.id]),
-            roleAssignments,
-        );
+        await this.roleAssignmentService.assertValidApiKeyGrants(ctx, roleAssignments);
 
         const ownerUser = await this.connection.getEntityOrThrow(ctx, User, userIdOwner);
         const apiType = this.getApiTypeForNewApiKey(ctx);
@@ -184,7 +174,6 @@ export class ApiKeyService {
                 e.apiKeyHash = hash;
                 e.lookupId = lookupId;
                 e.apiType = apiType;
-                await this.channelService.assignToCurrentChannel(e, ctx);
             },
         });
 
@@ -211,7 +200,7 @@ export class ApiKeyService {
     }
 
     /**
-     * Loads an API-Key in the active Channel, with its User, if the active user may manage it: they
+     * Loads an API-Key with its User, if the active user may manage it: they
      * must have authority over the key's User, that is, be able to grant every RoleAssignment it
      * holds ({@link RoleAssignmentService.activeUserCanManageUser}), the rule which also decides
      * which Administrators they may see. A key they may not manage throws the same error as a key
@@ -220,14 +209,16 @@ export class ApiKeyService {
      *
      * @throws {EntityNotFoundError} If the API-Key does not exist or the active user may not manage it
      */
-    private async getManageableApiKeyOrThrow(ctx: RequestContext, id: ID): Promise<ApiKey> {
+    private async getManageableApiKeyOrThrow(
+        ctx: RequestContext,
+        id: ID,
+        permission: Permission,
+    ): Promise<ApiKey> {
         const entity = await this.connection.getEntityOrThrow(ctx, ApiKey, id, {
-            // TODO(v4-channels P4-6): ApiKey.channels goes; an API key's scope comes only from its role assignments.
-            channelId: ctx.channelId,
             includeSoftDeleted: false,
             relations: { user: true },
         });
-        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId))) {
+        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId, permission))) {
             throw new EntityNotFoundError('ApiKey', id);
         }
         return entity;
@@ -235,7 +226,7 @@ export class ApiKeyService {
 
     /**
      * @description
-     * Updates an API-Key. Is Channel-Aware.
+     * Updates an API-Key.
      *
      * @throws {EntityNotFoundError} If API-Key cannot be found
      */
@@ -247,7 +238,7 @@ export class ApiKeyService {
         // Without this an Administrator holding only UpdateApiKey could rename a higher-privileged
         // key or strip its roles. The roleIds input is additionally checked pair by pair, which
         // stops them raising a key's power.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id);
+        const entity = await this.getManageableApiKeyOrThrow(ctx, input.id, Permission.UpdateApiKey);
 
         if (entity.user.identifier !== this.generateApiKeyUserIdentifier(entity.lookupId)) {
             this.assertNoRoleInputsForImpersonatedUser(input);
@@ -259,17 +250,15 @@ export class ApiKeyService {
             entityType: ApiKey,
             translationType: ApiKeyTranslation,
             beforeSave: async () => {
-                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles on the
-                // active Channel, as deltas through assign / remove. Role changes otherwise go
+                // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles at the scope of the
+                // request (global in a request to the default Channel, otherwise the Store), as deltas through assign / remove. Role changes otherwise go
                 // through the assignRolesToUser / removeRolesFromUser mutations. Remove this
                 // branch in v5.0.0.
                 if (input.roleIds) {
-                    await this.roleAssignmentService.replaceRolesOnChannel(
+                    await this.roleAssignmentService.replaceRolesFromRoleIds(
                         ctx,
                         entity.user.id,
                         input.roleIds,
-                        // TODO(v4-channels P4-6): the API key's role assignment scope is the request Channel; it becomes global, a Store or a Seller.
-                        ctx.channelId,
                     );
                 }
             },
@@ -298,7 +287,7 @@ export class ApiKeyService {
 
     /**
      * @description
-     * Soft-Deletes an API-Key and removes its session. Is Channel-Aware.
+     * Soft-Deletes an API-Key and removes its session.
      *
      * When the API-Key's User exists solely to hold its permissions, that User is soft-deleted
      * too and all of its RoleAssignments are removed, publishing a `removed`
@@ -308,7 +297,7 @@ export class ApiKeyService {
      */
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         // Without this an Administrator holding only DeleteApiKey could delete a higher-privileged key.
-        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id);
+        const apiKey = await this.getManageableApiKeyOrThrow(ctx, id, Permission.DeleteApiKey);
 
         const hasAuthMethod = await this.connection.getRepository(ctx, AuthenticationMethod).existsBy({
             user: { id: apiKey.userId },
@@ -351,7 +340,7 @@ export class ApiKeyService {
         // caller's. Without this check an Administrator holding only UpdateApiKey could rotate a
         // higher-privileged key and receive a working credential for it. Runs before any write, so
         // a refused rotation leaves the existing secret intact.
-        const entity = await this.getManageableApiKeyOrThrow(ctx, id);
+        const entity = await this.getManageableApiKeyOrThrow(ctx, id, Permission.UpdateApiKey);
 
         // The API comes from the key, not from the caller who rotates it. Core exposes rotateApiKey on
         // the Admin API only, so taking it from the context would turn every rotated Shop API key into
@@ -383,23 +372,28 @@ export class ApiKeyService {
 
     /**
      * @description
-     * Is channel-/ and soft-delete aware, translates the entity as well.
+     * Is soft-delete aware, translates the entity as well. Finds a key the active user may manage.
      */
     async findOne(
         ctx: RequestContext,
         id: ID,
         relations?: RelationPaths<ApiKey>,
     ): Promise<Translated<ApiKey> | null> {
-        // TODO(v4-channels P4-6): ApiKey.channels goes; find the key by the scope of its role assignments.
-        const entity = await this.connection.findOneInChannel(ctx, ApiKey, id, ctx.channelId, {
-            relations,
-            where: { deletedAt: IsNull() },
+        const entity = await this.connection.getRepository(ctx, ApiKey).findOne({
+            relations: relations ? findOptionsArrayToObject<ApiKey>(relations) : undefined,
+            where: { id, deletedAt: IsNull() },
         });
         if (!entity) return null;
         // Hide a key the caller may not manage, so its metadata is not disclosed by id lookup to an
         // Administrator who could not grant the key's assignments. The same rule as the mutations,
         // so the read and write policies cannot drift apart (GHSA-37xp-mjp8-6f9x).
-        if (!(await this.roleAssignmentService.activeUserCanManageUser(ctx, entity.userId))) {
+        if (
+            !(await this.roleAssignmentService.activeUserCanManageUser(
+                ctx,
+                entity.userId,
+                Permission.ReadApiKey,
+            ))
+        ) {
             return null;
         }
         return this.translator.translate(entity, ctx);
@@ -407,7 +401,7 @@ export class ApiKeyService {
 
     /**
      * @description
-     * Is channel-/ and soft-delete aware, translates the entity as well.
+     * Is soft-delete aware, translates the entity as well. Lists the keys the active user may manage.
      */
     async findAll(
         ctx: RequestContext,
@@ -417,13 +411,12 @@ export class ApiKeyService {
         const qb = this.listQueryBuilder.build(ApiKey, options, {
             ctx,
             relations,
-            // TODO(v4-channels P4-6): ApiKey.channels goes; list keys by the scope of their role assignments.
-            channelId: ctx.channelId,
             where: { deletedAt: IsNull() },
         });
         // Restricted to the keys the caller may manage, in the query so that pagination and
         // totalItems stay correct (GHSA-37xp-mjp8-6f9x).
         await this.roleAssignmentService.restrictToManageableUsers(ctx, qb);
+        await this.roleAssignmentService.restrictUnassignedApiKeys(ctx, qb, Permission.ReadApiKey);
         const [keys, totalItems] = await qb.getManyAndCount();
         const items = keys.map(key => this.translator.translate(key, ctx));
         return { items, totalItems };
@@ -431,7 +424,8 @@ export class ApiKeyService {
 
     /**
      * @description
-     * Is channel-/ and soft-delete aware, translates the entity as well.
+     * Is soft-delete aware, translates the entity as well. The lookup id names the key, so the active
+     * Channel does not matter: the scope of a key is that of its role assignments.
      */
     async findOneByLookupId(
         ctx: RequestContext,
@@ -439,13 +433,8 @@ export class ApiKeyService {
         relations?: RelationPaths<ApiKey>,
     ): Promise<ApiKey | null> {
         const entity = await this.connection.getRepository(ctx, ApiKey).findOne({
-            relations: findOptionsArrayToObject<ApiKey>([...(relations ?? []), 'channels']),
-            where: {
-                lookupId,
-                deletedAt: IsNull(),
-                // TODO(v4-channels P4-6): ApiKey.channels goes; look the key up without a Channel filter.
-                channels: { id: ctx.channelId },
-            },
+            relations: relations ? findOptionsArrayToObject<ApiKey>(relations) : undefined,
+            where: { lookupId, deletedAt: IsNull() },
         });
         if (!entity) return null;
         return this.translator.translate(entity, ctx);

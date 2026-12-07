@@ -2,15 +2,16 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="47" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
 ```ts title="Signature"
 class SellerService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService, requestCache: RequestContextCacheService, marketService: MarketService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, translatableSaver: TranslatableSaver, translator: TranslatorService, requestCache: RequestContextCacheService, marketService: MarketService, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
     initSellers() => ;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>) => Promise<PaginatedList<Translated<Seller>>>;
+    findAllVisible(ctx: RequestContext, options: ListQueryOptions<Seller> | undefined, permissions: Permission[]) => Promise<PaginatedList<Translated<Seller>>>;
     findOne(ctx: RequestContext, sellerId: ID) => Promise<Translated<Seller> | undefined>;
     create(ctx: RequestContext, input: CreateSellerInput) => Promise<Translated<Seller>>;
     update(ctx: RequestContext, input: UpdateSellerInput) => Promise<Translated<Seller>>;
@@ -32,6 +33,14 @@ class SellerService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>>>`}   />
 
 
+### findAllVisible
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: ListQueryOptions<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>> | undefined, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>>>`}  since="4.0.0"  />
+
+Lists the Sellers the active user may see: every Seller for a user who holds one of the
+`permissions` globally, and otherwise the Sellers they hold one for, and those of the
+Channels whose Store they hold one on. The totals and the pagination count only the
+visible rows. A context with no active user is not restricted.
 ### findOne
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>> | undefined>`}   />

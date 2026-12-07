@@ -2,7 +2,7 @@
 title: "RequestContextService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="37" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="50" packageName="@vendure/core" />
 
 Creates new [RequestContext](/reference/typescript-api/request/request-context#requestcontext) instances.
 
@@ -25,6 +25,12 @@ class RequestContextService {
         isGlobal?: boolean;
         /**
          * @description
+         * Creates a Seller context for this Seller. It is never global, so isGlobal is ignored
+         * with it. Since 4.0.0.
+         */
+        seller?: Seller;
+        /**
+         * @description
          * The context of the caller, so that a Channel which was created or changed in the
          * caller's transaction is read through that transaction. Since 4.0.0.
          */
@@ -43,7 +49,7 @@ class RequestContextService {
 
 ### create
 
-<MemberInfo kind="method" type={`(config: {         req?: Request;         apiType: <a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>;         channelOrToken?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | string;         languageCode?: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         currencyCode?: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         user?: <a href='/reference/typescript-api/entities/user#user'>User</a>;         activeOrderId?: <a href='/reference/typescript-api/common/id#id'>ID</a>;         /**          * @description          * Creates a global context with no fallback to the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s <a href='/reference/typescript-api/entities/store#store'>Store</a>. With          * several Stores, the context then has no <a href='/reference/typescript-api/entities/store#store'>Store</a>, unless channelOrToken names the          * default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>. Since 4.0.0.          */         isGlobal?: boolean;         /**          * @description          * The context of the caller, so that a <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> which was created or changed in the          * caller's transaction is read through that transaction. Since 4.0.0.          */         ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>;     }) => Promise<<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>>`}  since="1.5.0"  />
+<MemberInfo kind="method" type={`(config: {         req?: Request;         apiType: <a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>;         channelOrToken?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | string;         languageCode?: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         currencyCode?: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         user?: <a href='/reference/typescript-api/entities/user#user'>User</a>;         activeOrderId?: <a href='/reference/typescript-api/common/id#id'>ID</a>;         /**          * @description          * Creates a global context with no fallback to the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s <a href='/reference/typescript-api/entities/store#store'>Store</a>. With          * several Stores, the context then has no <a href='/reference/typescript-api/entities/store#store'>Store</a>, unless channelOrToken names the          * default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>. Since 4.0.0.          */         isGlobal?: boolean;         /**          * @description          * Creates a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> context for this <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>. It is never global, so isGlobal is ignored          * with it. Since 4.0.0.          */         seller?: <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>;         /**          * @description          * The context of the caller, so that a <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> which was created or changed in the          * caller's transaction is read through that transaction. Since 4.0.0.          */         ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>;     }) => Promise<<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>>`}  since="1.5.0"  />
 
 Creates a RequestContext based on the config provided. This can be useful when interacting
 with services outside the request-response cycle, for example in stand-alone scripts or in
@@ -51,15 +57,13 @@ worker jobs.
 
 Without a `user`, the resulting context is anonymous and carries no permissions, which
 services that perform permission checks will reject. Pass the `User` the context should act
-as — commonly the superadmin for administrative scripts:
+as — commonly the superadmin for administrative scripts. Its permissions are resolved from
+its role assignments:
 
 ```ts
 const { superadminCredentials } = this.configService.authOptions;
 const superAdminUser = await this.connection.rawConnection.getRepository(User).findOneOrFail({
     where: { identifier: superadminCredentials.identifier },
-    // The roles (and their channels) must be loaded, or the resulting context
-    // has the user's id but no permissions.
-    relations: { roles: { channels: true } },
 });
 
 const ctx = await this.requestContextService.create({
@@ -93,6 +97,11 @@ global context with the default Channel's Store, whatever the number of Stores: 
 Store, which is also the Store the single-Store rule and the default Channel's global scope
 both give.
 
+With a `seller`, the context is a Seller context for that Seller, see
+`RequestContext.seller`. It is never global. It has the Store of its `channelOrToken`,
+if any, and otherwise no Store when there are several Stores, as an Admin API request of a
+Seller without a Store header.
+
 The context is in the currency of its Market: the Store's default Market, or the default
 Market of the SalesChannel which the token names. Pass `currencyCode` for a Market of the
 Store in that currency, as `RequestContextService.forCurrency` chooses it. It throws
@@ -105,6 +114,14 @@ Market, and takes `currencyCode` as given.
 Creates a new RequestContext based on an Express request object. This is used internally
 in the API layer by the AuthGuard, and creates the RequestContext which is then passed
 to all resolvers & controllers.
+
+An Admin API request of an active user may name its Store in the Store header
+(`apiOptions.storeHeaderKey`) and its Seller in the Seller header
+(`apiOptions.sellerHeaderKey`), each by id. The user must hold a role assignment which covers
+what the header names: a global assignment, or one in that Store or for that Seller.
+Otherwise the request fails with a `ForbiddenError`. A user whose only role assignments are
+for one Seller is in that Seller's context without the header. A request without a Store
+header may still name its Store with the deprecated Channel token, as before v4.0.
 ### deserialize
 
 <MemberInfo kind="method" type={`(serialized: SerializedRequestContext, contextType: { deserialize(serialized: SerializedRequestContext): T } = RequestContext as any) => Promise<T>`}  since="4.0.0"  />

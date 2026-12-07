@@ -25,6 +25,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { storeScope } from './utils/role-scope';
 
 /**
  * StockLocations are owned by one Store and assigned to others, and the locations which serve a
@@ -169,7 +170,7 @@ describe('StockLocation owners and resolution', () => {
                     lastName: 'Admin',
                     emailAddress: 'b@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, channelId: storeBId }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeBId) }],
                 },
             },
         );

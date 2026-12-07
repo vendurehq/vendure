@@ -19,6 +19,7 @@ import {
     duplicateEntityDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { globalScope, storeScope } from './utils/role-scope';
 
 const ownedProductFragment = graphql(`
     fragment OwnedProduct on Product {
@@ -443,7 +444,6 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     const THIRD_CHANNEL_TOKEN = 'ownership_third_channel';
     const SECOND_STORE_ID = 'T_2';
     const THIRD_STORE_ID = 'T_3';
-    const DEFAULT_STORE_ID = 'T_1';
     const FORBIDDEN = 'You are not currently authorized to perform this action';
 
     const translations = (name: string) => [
@@ -469,6 +469,13 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     async function asThirdStoreAdmin() {
         await adminClient.asUserWithCredentials('third-store-admin@test.com', 'test');
         adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+    }
+
+    // Holds the catalog role in the default Channel's Store only. A request to the default
+    // Channel checks its permissions in that Store.
+    async function asDefaultStoreAdmin() {
+        await adminClient.asUserWithCredentials('default-store-admin@test.com', 'test');
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }
 
     async function asGlobalCatalogAdmin() {
@@ -522,7 +529,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 lastName: 'Admin',
                 emailAddress: 'store-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: SECOND_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(SECOND_STORE_ID) }],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -531,19 +538,28 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 lastName: 'Admin',
                 emailAddress: 'third-store-admin@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: THIRD_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) }],
             },
         });
-        // Global admins which are not SuperAdmins: the role is in the default Channel, which is the
-        // global scope while Channel exists. The second one also has the role in the third Store,
-        // so that it can work in that Store's context.
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Default',
+                lastName: 'Store',
+                emailAddress: 'default-store-admin@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+            },
+        });
+        // Global admins which are not SuperAdmins: the role is assigned globally. A role in the
+        // default Channel's Store does not make an administrator global. The second one also has
+        // the role in the third Store.
         await adminClient.query(createAdministratorDocument, {
             input: {
                 firstName: 'Global',
                 lastName: 'Catalog',
                 emailAddress: 'global-catalog@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: createRole.id, channelId: DEFAULT_STORE_ID }],
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
             },
         });
         await adminClient.query(createAdministratorDocument, {
@@ -553,8 +569,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 emailAddress: 'global-third@test.com',
                 password: 'test',
                 roleAssignments: [
-                    { roleId: createRole.id, channelId: DEFAULT_STORE_ID },
-                    { roleId: createRole.id, channelId: THIRD_STORE_ID },
+                    { roleId: createRole.id, scope: globalScope },
+                    { roleId: createRole.id, scope: storeScope(THIRD_STORE_ID) },
                 ],
             },
         });
@@ -683,6 +699,52 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 input: { id: globalProductId, translations: translations('Global Lamp Deluxe') },
             });
             expect(updateProduct.name).toBe('Global Lamp Deluxe');
+        });
+
+        describe("an admin with a role in the default Channel's Store only, in the default Channel", () => {
+            it('may read the catalog', async () => {
+                await asDefaultStoreAdmin();
+                const { product } = await adminClient.query(getOwnedProductDocument, { id: globalProductId });
+                expect(product?.name).toBe('Global Lamp Deluxe');
+            });
+
+            it(
+                "can't edit a global product's base data",
+                assertThrowsWithMessage(async () => {
+                    await asDefaultStoreAdmin();
+                    await adminClient.query(updateOwnedProductDocument, {
+                        input: { id: globalProductId, translations: translations('Hijacked Lamp') },
+                    });
+                }, FORBIDDEN),
+            );
+
+            it(
+                "can't edit another Store's product",
+                assertThrowsWithMessage(async () => {
+                    await asDefaultStoreAdmin();
+                    await adminClient.query(updateOwnedProductDocument, {
+                        input: { id: storeProductId, translations: translations('Hijacked Lamp') },
+                    });
+                }, FORBIDDEN),
+            );
+
+            it(
+                "can't create a product, which is global in the default Channel",
+                assertThrowsWithMessage(async () => {
+                    await asDefaultStoreAdmin();
+                    await adminClient.query(createOwnedProductDocument, {
+                        input: { translations: translations('Sneaky Default Lamp') },
+                    });
+                }, FORBIDDEN),
+            );
+
+            it('a global admin which is not a SuperAdmin may edit the global product there', async () => {
+                await asGlobalCatalogAdmin();
+                const { updateProduct } = await adminClient.query(updateOwnedProductDocument, {
+                    input: { id: globalProductId, translations: translations('Global Lamp Deluxe') },
+                });
+                expect(updateProduct.name).toBe('Global Lamp Deluxe');
+            });
         });
 
         it(

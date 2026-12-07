@@ -3,12 +3,13 @@ import { ForbiddenError } from '../../../common/error/errors';
 
 /**
  * Throws a ForbiddenError unless the context is global. For operations on what Stores share, such
- * as CustomerPools.
+ * as CustomerPools. Their permissions are global-only, so only a global assignment holds them, but
+ * that assignment also covers a request which names a Store: this check keeps the operation to a
+ * request with no Store.
  *
  * @internal
  */
 export function assertGlobalContext(ctx: RequestContext) {
-    // TODO(v4-channels P4-4): the permissions of these operations are tagged global-only.
     if (!ctx.isGlobal) {
         throw new ForbiddenError();
     }

@@ -1,9 +1,12 @@
 // This v4.0 migration preview must remain exported indefinitely, like the migration helpers in
 // v4_0_role_assignments.ts: user scripts import it directly. It only reads the database.
-import { CUSTOMER_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
+import { CUSTOMER_ROLE_CODE, DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
-import { qualifiedTableName } from './v4_0_role_assignments';
+import { PermissionDefinition } from '../common/permission-definition';
+import { permissionAppliesAt } from '../common/permission-scopes';
+
+import { DefaultChannelAssignments, qualifiedTableName } from './v4_0_role_assignments';
 
 /**
  * @description
@@ -34,10 +37,16 @@ export interface RoleAssignmentMigrationPreview {
      * Users holding at least one Role other than the Customer role (Administrators and API
      * keys), except the Customers counted in `customersWithRoles`. Their permissions do not
      * change: every grant is copied, which {@link migrateRoleAssignmentData} verifies before
-     * it changes anything.
+     * it changes anything. The exception is `defaultChannelAssignments: 'global'` (the default),
+     * which widens the Users listed in `defaultChannelGrants`.
      */
     administrators: {
         userCount: number;
+        /**
+         * @description
+         * The number of Users holding a Role which carries the SuperAdmin permission. Each such
+         * Role becomes one global assignment.
+         */
         superAdminCount: number;
         /**
          * @description
@@ -99,13 +108,65 @@ export interface RoleAssignmentMigrationPreview {
     rolesWithoutChannels: Array<{ roleId: string; roleCode: string; holderCount: number }>;
     /**
      * @description
-     * Roles assigned to more than one Channel. v4 makes them shared Roles, owned by the
-     * default Channel: their existing grants stay valid, but from v4 they may be granted on
-     * any Channel by an actor who holds their permissions there, and only an actor holding
-     * `UpdateRole` on the default Channel may edit them. A Role assigned to exactly one
-     * Channel stays private to it.
+     * Roles assigned to more than one Channel. v4 makes them global Roles, with no owner:
+     * their existing grants stay valid, but from v4 they may be granted in any Store by an
+     * actor who holds their permissions there, and only an actor holding `UpdateRole`
+     * globally may edit them. A Role assigned to exactly one Channel other than the default
+     * Channel becomes owned by that Channel's Store.
      */
-    rolesBecomingShared: Array<{ roleId: string; roleCode: string; channelCodes: string[] }>;
+    rolesBecomingGlobal: Array<{ roleId: string; roleCode: string; channelCodes: string[] }>;
+    /**
+     * @description
+     * The grants on the default Channel, other than those of the SuperAdmin and Customer roles,
+     * and where `defaultChannelAssignments` puts them. In v3 the default Channel saw the data of
+     * every Channel. With `'global'` (the default) they become global assignments, which widens
+     * their holders to every other Store, including Stores created later. With `'store'` these
+     * grants stay in the default Channel's Store.
+     */
+    defaultChannelGrants: {
+        defaultChannelAssignments: DefaultChannelAssignments;
+        assignmentCount: number;
+        users: Array<{ userId: string; identifier: string; roleCodes: string[] }>;
+    };
+    /**
+     * @description
+     * Roles which become owned by a Store and hold permissions which apply only globally, such
+     * as `CreateChannel`. In a Store those permissions grant nothing. They are kept on the Role,
+     * because removing them would lose data silently, but the Role cannot be updated until they
+     * are removed.
+     */
+    storeRolesWithGlobalOnlyPermissions: Array<{
+        roleId: string;
+        roleCode: string;
+        channelCode: string;
+        permissions: string[];
+    }>;
+}
+
+/**
+ * @description
+ * Options of {@link previewRoleAssignmentMigration}.
+ *
+ * @docsCategory migration
+ * @docsPage previewRoleAssignmentMigration
+ * @since 4.0.0
+ */
+export interface RoleAssignmentMigrationPreviewOptions {
+    /**
+     * @description
+     * The `defaultChannelAssignments` option you will pass to {@link migrateRoleAssignmentData}.
+     *
+     * @default 'global'
+     */
+    defaultChannelAssignments?: DefaultChannelAssignments;
+    /**
+     * @description
+     * The `authOptions.customPermissions` of your config, so that custom permissions tagged as
+     * global-only are counted in `storeRolesWithGlobalOnlyPermissions`.
+     *
+     * @default []
+     */
+    customPermissions?: PermissionDefinition[];
 }
 
 /**
@@ -122,7 +183,8 @@ export interface RoleAssignmentMigrationPreview {
  * import { formatRoleAssignmentMigrationPreview, previewRoleAssignmentMigration } from '\@vendure/core';
  *
  * const queryRunner = dataSource.createQueryRunner();
- * const preview = await previewRoleAssignmentMigration(queryRunner);
+ * // Pass the defaultChannelAssignments option you will migrate with
+ * const preview = await previewRoleAssignmentMigration(queryRunner, { defaultChannelAssignments: 'global' });
  * console.log(formatRoleAssignmentMigrationPreview(preview));
  * await queryRunner.release();
  * ```
@@ -134,7 +196,9 @@ export interface RoleAssignmentMigrationPreview {
  */
 export async function previewRoleAssignmentMigration(
     queryRunner: QueryRunner,
+    options: RoleAssignmentMigrationPreviewOptions = {},
 ): Promise<RoleAssignmentMigrationPreview> {
+    const defaultChannelAssignments = options.defaultChannelAssignments ?? 'global';
     const hasLegacyTables =
         (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'user_roles_role'))) &&
         (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'role_channels_channel')));
@@ -157,12 +221,25 @@ export async function previewRoleAssignmentMigration(
          INNER JOIN ${table('user')} u0 ON u0.${esc('id')} = ur0.${esc('userId')}
          WHERE u0.${esc('deletedAt')} IS NULL)`;
     const customerRoleId = `(SELECT ${esc('id')} FROM ${table('role')} WHERE ${esc('code')} = '${CUSTOMER_ROLE_CODE}')`;
+    // The Roles carrying the SuperAdmin permission, which the migration grants globally. Read in
+    // code: Role.permissions is a comma-joined list, which a substring match would misread.
+    const roleRows: Array<{ id: string | number; code: string; permissions: string | null }> =
+        await queryRunner.query(
+            `SELECT ${esc('id')}, ${esc('code')}, ${esc('permissions')} FROM ${table('role')}`,
+        );
+    const superAdminRoleIds = roleRows
+        .filter(row => (row.permissions ?? '').split(',').includes('SuperAdmin'))
+        .map(row => toIdLiteral(row.id));
+    const isSuperAdminRole = (column: string) =>
+        superAdminRoleIds.length ? `${column} IN (${superAdminRoleIds.join(', ')})` : '1 = 0';
+    const defaultChannelRows: Array<{ id: string | number }> = await queryRunner.query(
+        `SELECT ${esc('id')} FROM ${table('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+    );
 
     // Counted from set sizes rather than per (customer, channel) pair: the Customer role
     // usually sits on every channel, so the pairs are |customers| x |channels|.
     const superAdminUserIds = `SELECT sa.${esc('userId')} FROM ${userRoles} sa
-         INNER JOIN ${table('role')} sar ON sar.${esc('id')} = sa.${esc('roleId')}
-         WHERE sar.${esc('code')} = '${SUPER_ADMIN_ROLE_CODE}'`;
+         WHERE ${isSuperAdminRole(`sa.${esc('roleId')}`)}`;
     // Customer role holders, minus SuperAdmins, who keep access everywhere
     const holderUserIds = `SELECT h.${esc('userId')} FROM ${userRoles} h
          WHERE h.${esc('roleId')} = ${customerRoleId}
@@ -195,13 +272,15 @@ export async function previewRoleAssignmentMigration(
              WHERE a.${esc('deletedAt')} IS NULL AND a.${esc('userId')} IS NOT NULL
          )
          AND cu2.${esc('userId')} NOT IN (${superAdminUserIds})`;
-    // The rows migrateRoleAssignmentData() writes for every Role except the Customer and
-    // SuperAdmin roles; the SuperAdmin role adds one default-channel row per holder
-    const copiedGrants = `SELECT ur.${esc('userId')} AS ${esc('userId')}, ur.${esc('roleId')} AS ${esc('roleId')}
+    // The rows migrateRoleAssignmentData() writes for every Role except the Customer role and
+    // the SuperAdmin roles, one per grant whichever defaultChannelAssignments option is used;
+    // a SuperAdmin role adds one global row per holder
+    const copiedGrants = `SELECT ur.${esc('userId')} AS ${esc('userId')}, ur.${esc('roleId')} AS ${esc('roleId')},
+                rc.${esc('channelId')} AS ${esc('channelId')}
          FROM ${userRoles} ur
          INNER JOIN ${table('role_channels_channel')} rc ON rc.${esc('roleId')} = ur.${esc('roleId')}
          INNER JOIN ${table('role')} r ON r.${esc('id')} = ur.${esc('roleId')}
-         WHERE r.${esc('code')} NOT IN ('${CUSTOMER_ROLE_CODE}', '${SUPER_ADMIN_ROLE_CODE}')`;
+         WHERE r.${esc('code')} <> '${CUSTOMER_ROLE_CODE}' AND NOT (${isSuperAdminRole(`ur.${esc('roleId')}`)})`;
 
     const channelRows: Array<{ id: string | number; code: string }> = await queryRunner.query(
         `SELECT ${esc('id')}, ${esc('code')} FROM ${table('channel')}`,
@@ -251,11 +330,10 @@ export async function previewRoleAssignmentMigration(
          WHERE r.${esc('code')} <> '${CUSTOMER_ROLE_CODE}'
          AND ur.${esc('userId')} NOT IN (${customerWithRolesUserIds})`,
     );
-    const superAdminRows: CountRow[] = await queryRunner.query(
-        `SELECT COUNT(DISTINCT ur.${esc('userId')}) AS ${esc('count')}
+    const superAdminRows: Array<{ users: string | number; count: string | number }> = await queryRunner.query(
+        `SELECT COUNT(DISTINCT ur.${esc('userId')}) AS ${esc('users')}, COUNT(*) AS ${esc('count')}
          FROM ${userRoles} ur
-         INNER JOIN ${table('role')} r ON r.${esc('id')} = ur.${esc('roleId')}
-         WHERE r.${esc('code')} = '${SUPER_ADMIN_ROLE_CODE}'`,
+         WHERE ${isSuperAdminRole(`ur.${esc('roleId')}`)}`,
     );
     const grantRows: CountRow[] = await queryRunner.query(
         `SELECT COUNT(*) AS ${esc('count')} FROM (${copiedGrants}) g
@@ -295,7 +373,7 @@ export async function previewRoleAssignmentMigration(
                     COUNT(*) AS ${esc('holderCount')}
              FROM ${table('role')} r
              INNER JOIN ${userRoles} ur ON ur.${esc('roleId')} = r.${esc('id')}
-             WHERE r.${esc('code')} NOT IN ('${CUSTOMER_ROLE_CODE}', '${SUPER_ADMIN_ROLE_CODE}')
+             WHERE r.${esc('code')} <> '${CUSTOMER_ROLE_CODE}' AND NOT (${isSuperAdminRole(`r.${esc('id')}`)})
              AND NOT EXISTS (
                  SELECT 1 FROM ${table('role_channels_channel')} rc WHERE rc.${esc('roleId')} = r.${esc('id')}
              )
@@ -312,24 +390,88 @@ export async function previewRoleAssignmentMigration(
              FROM ${table('role')} r
              INNER JOIN ${table('role_channels_channel')} rc ON rc.${esc('roleId')} = r.${esc('id')}
              INNER JOIN ${table('channel')} c ON c.${esc('id')} = rc.${esc('channelId')}
-             WHERE r.${esc('code')} NOT IN ('${CUSTOMER_ROLE_CODE}', '${SUPER_ADMIN_ROLE_CODE}')
+             WHERE r.${esc('code')} <> '${CUSTOMER_ROLE_CODE}' AND NOT (${isSuperAdminRole(`r.${esc('id')}`)})
              AND (
                  SELECT COUNT(*) FROM ${table('role_channels_channel')} rc2
                  WHERE rc2.${esc('roleId')} = r.${esc('id')}
              ) > 1`,
     );
-    const rolesBecomingShared = new Map<
+    const rolesBecomingGlobal = new Map<
         string,
         { roleId: string; roleCode: string; channelCodes: string[] }
     >();
     for (const row of multiChannelRoleRows) {
-        const entry = rolesBecomingShared.get(String(row.roleId)) ?? {
+        const entry = rolesBecomingGlobal.get(String(row.roleId)) ?? {
             roleId: String(row.roleId),
             roleCode: row.roleCode,
             channelCodes: [],
         };
         entry.channelCodes.push(row.channelCode);
-        rolesBecomingShared.set(entry.roleId, entry);
+        rolesBecomingGlobal.set(entry.roleId, entry);
+    }
+    // Roles owned by a Store which hold global-only permissions grant nothing with them there.
+    // A Role on exactly one Channel other than the default one becomes owned by its Store.
+    const roleChannelRows: Array<{
+        roleId: string | number;
+        channelId: string | number;
+        channelCode: string;
+    }> = await queryRunner.query(
+        `SELECT rc.${esc('roleId')} AS ${esc('roleId')}, c.${esc('id')} AS ${esc('channelId')},
+                    c.${esc('code')} AS ${esc('channelCode')}
+             FROM ${table('role_channels_channel')} rc
+             INNER JOIN ${table('channel')} c ON c.${esc('id')} = rc.${esc('channelId')}`,
+    );
+    const customPermissions = options.customPermissions ?? [];
+    const storeRolesWithGlobalOnlyPermissions = roleRows.flatMap(role => {
+        const channels = roleChannelRows.filter(row => String(row.roleId) === String(role.id));
+        if (
+            role.code === CUSTOMER_ROLE_CODE ||
+            channels.length !== 1 ||
+            channels[0].channelCode === DEFAULT_CHANNEL_CODE
+        ) {
+            return [];
+        }
+        const permissions = (role.permissions ?? '')
+            .split(',')
+            .filter(permission => permission && !permissionAppliesAt(permission, 'store', customPermissions));
+        return permissions.length
+            ? [
+                  {
+                      roleId: String(role.id),
+                      roleCode: role.code,
+                      channelCode: channels[0].channelCode,
+                      permissions,
+                  },
+              ]
+            : [];
+    });
+
+    const defaultChannelGrantRows: Array<{
+        userId: string | number;
+        identifier: string;
+        roleCode: string;
+    }> = defaultChannelRows.length
+        ? await queryRunner.query(
+              `SELECT g.${esc('userId')} AS ${esc('userId')}, u.${esc('identifier')} AS ${esc('identifier')},
+                      r.${esc('code')} AS ${esc('roleCode')}
+               FROM (${copiedGrants}) g
+               INNER JOIN ${table('user')} u ON u.${esc('id')} = g.${esc('userId')}
+               INNER JOIN ${table('role')} r ON r.${esc('id')} = g.${esc('roleId')}
+               WHERE g.${esc('channelId')} = ${toIdLiteral(defaultChannelRows[0].id)}`,
+          )
+        : [];
+    const defaultChannelUsers = new Map<
+        string,
+        { userId: string; identifier: string; roleCodes: string[] }
+    >();
+    for (const row of defaultChannelGrantRows) {
+        const entry = defaultChannelUsers.get(String(row.userId)) ?? {
+            userId: String(row.userId),
+            identifier: row.identifier,
+            roleCodes: [],
+        };
+        entry.roleCodes.push(row.roleCode);
+        defaultChannelUsers.set(entry.userId, entry);
     }
 
     const holderCount = Number(holderCountRows[0].count);
@@ -352,13 +494,9 @@ export async function previewRoleAssignmentMigration(
     // Role.permissions is a simple-array column: comma-joined permission names
     const customerRolePermissions = customerRoleRows[0]?.permissions?.split(',') ?? [];
 
-    const superAdminCount = Number(superAdminRows[0].count);
-    const roleCodes = new Map<string, string>(
-        (await queryRunner.query(`SELECT ${esc('id')}, ${esc('code')} FROM ${table('role')}`)).map(
-            (row: { id: string | number; code: string }) => [String(row.id), row.code],
-        ),
-    );
-    const adminAssignmentCount = Number(grantRows[0].count) + superAdminCount;
+    const superAdminCount = Number(superAdminRows[0].users);
+    const roleCodes = new Map<string, string>(roleRows.map(row => [String(row.id), row.code]));
+    const adminAssignmentCount = Number(grantRows[0].count) + Number(superAdminRows[0].count);
     const customerAssignmentCount = customerGrantRows.reduce((sum, row) => sum + Number(row.count), 0);
     return {
         migration: {
@@ -390,10 +528,18 @@ export async function previewRoleAssignmentMigration(
             roleCode: row.roleCode,
             holderCount: Number(row.holderCount),
         })),
-        rolesBecomingShared: [...rolesBecomingShared.values()].map(role => ({
+        rolesBecomingGlobal: [...rolesBecomingGlobal.values()].map(role => ({
             ...role,
             channelCodes: role.channelCodes.sort((a, b) => a.localeCompare(b)),
         })),
+        storeRolesWithGlobalOnlyPermissions,
+        defaultChannelGrants: {
+            defaultChannelAssignments,
+            assignmentCount: defaultChannelGrantRows.length,
+            users: [...defaultChannelUsers.values()]
+                .map(user => ({ ...user, roleCodes: user.roleCodes.sort((a, b) => a.localeCompare(b)) }))
+                .sort((a, b) => a.identifier.localeCompare(b.identifier)),
+        },
     };
 }
 
@@ -428,19 +574,64 @@ export function formatRoleAssignmentMigrationPreview(preview: RoleAssignmentMigr
         '   Time it on a copy of your production database before you plan the downtime.',
     ];
 
+    const widensDefaultChannelGrants =
+        preview.defaultChannelGrants.defaultChannelAssignments === 'global' &&
+        preview.defaultChannelGrants.users.length > 0;
     lines.push(
         '',
-        sectionHeader('Administrators and API keys', 'no change'),
+        sectionHeader('Administrators and API keys', widensDefaultChannelGrants ? 'review' : 'no change'),
         ...formatKeyValues([
             ['Users with admin roles', formatCount(preview.administrators.userCount)],
             ['of which SuperAdmins', formatCount(preview.administrators.superAdminCount)],
             ['Role assignments to be written', formatCount(preview.administrators.assignmentCount)],
         ]),
         '',
-        '   Every administrator and API key keeps exactly the permissions they have today, on',
-        '   the same channels. The migration checks this before it changes anything, and stops',
-        '   if a single grant does not match.',
+        '   Every grant on a channel becomes an assignment in the Store of that channel, and',
+        '   every SuperAdmin one global assignment. Every administrator and API key keeps exactly',
+        '   the permissions they have today, in the same Stores' +
+            (widensDefaultChannelGrants ? ', except those widened below.' : '.'),
+        '   The migration checks this before it changes anything, and stops if a single grant',
+        '   does not match.',
     );
+
+    if (preview.defaultChannelGrants.users.length) {
+        const isGlobal = preview.defaultChannelGrants.defaultChannelAssignments === 'global';
+        const shown = preview.defaultChannelGrants.users.slice(0, MAX_LISTED_USERS);
+        lines.push(
+            '',
+            sectionHeader('Grants on the default channel', 'review'),
+            ...formatKeyValues([
+                ['Users', formatCount(preview.defaultChannelGrants.users.length)],
+                ['Role assignments', formatCount(preview.defaultChannelGrants.assignmentCount)],
+                ['defaultChannelAssignments', `'${preview.defaultChannelGrants.defaultChannelAssignments}'`],
+            ]),
+            '',
+            '   In v3 the default channel saw the data of every channel. These users hold roles on',
+            ...(isGlobal
+                ? [
+                      '   it, which become global assignments: from v4 they hold these roles in every',
+                      '   Store, including Stores created later. This widens them to every Store their',
+                      "   roles were not granted in. To keep them in the default channel's Store only,",
+                      "   migrate with defaultChannelAssignments: 'store'. They then lose the operations",
+                      '   which apply only globally, such as editing global entities.',
+                  ]
+                : [
+                      "   it, which stay in the default channel's Store: they keep exactly the Stores",
+                      '   they have today, but lose the operations which apply only globally, such as',
+                      '   editing global entities. To make them global, so that they hold these roles in',
+                      '   every Store including Stores created later, migrate with',
+                      "   defaultChannelAssignments: 'global' (the default).",
+                  ]),
+            '',
+            ...formatTable(
+                ['User', 'Roles'],
+                shown.map(user => [user.identifier, user.roleCodes.join(', ')]),
+            ),
+            ...(preview.defaultChannelGrants.users.length > shown.length
+                ? [`   ... and ${formatCount(preview.defaultChannelGrants.users.length - shown.length)} more`]
+                : []),
+        );
+    }
 
     if (preview.customersWithRoles.userCount > 0) {
         const roles = [...preview.customersWithRoles.roles].sort((a, b) =>
@@ -535,16 +726,16 @@ export function formatRoleAssignmentMigrationPreview(preview: RoleAssignmentMigr
         );
     }
 
-    if (preview.rolesBecomingShared.length) {
-        const roles = [...preview.rolesBecomingShared].sort((a, b) => a.roleCode.localeCompare(b.roleCode));
+    if (preview.rolesBecomingGlobal.length) {
+        const roles = [...preview.rolesBecomingGlobal].sort((a, b) => a.roleCode.localeCompare(b.roleCode));
         lines.push(
             '',
-            sectionHeader('Roles becoming shared', 'review'),
-            '   These roles are assigned to more than one channel. v4 makes them shared roles,',
-            '   owned by the default channel. Every existing grant stays valid, but from v4 they',
-            '   can be granted on any channel by an administrator holding their permissions there,',
-            '   and only administrators with UpdateRole on the default channel can edit them. To',
-            '   keep a role private to each channel, create one role per channel after migrating.',
+            sectionHeader('Roles becoming global', 'review'),
+            '   These roles are assigned to more than one channel. v4 makes them global roles,',
+            '   with no owner. Every existing grant stays valid, but from v4 they can be granted',
+            '   in any Store by an administrator holding their permissions there, and only',
+            '   administrators with UpdateRole globally can edit them. To keep a role private to',
+            '   each Store, create one role per Store after migrating.',
             '',
             ...formatTable(
                 ['Role', 'Id', 'Channels'],
@@ -552,10 +743,31 @@ export function formatRoleAssignmentMigrationPreview(preview: RoleAssignmentMigr
             ),
         );
     }
+    if (preview.storeRolesWithGlobalOnlyPermissions.length) {
+        lines.push(
+            '',
+            sectionHeader('Store roles with global-only permissions', 'review'),
+            '   These roles become owned by the Store of their only channel, but hold permissions',
+            '   which apply only globally. In the Store those permissions grant nothing. They are',
+            '   kept on the role, but the role cannot be updated until they are removed.',
+            '',
+            ...formatTable(
+                ['Role', 'Id', 'Channel', 'Global-only permissions'],
+                preview.storeRolesWithGlobalOnlyPermissions.map(role => [
+                    role.roleCode,
+                    role.roleId,
+                    role.channelCode,
+                    role.permissions.join(', '),
+                ]),
+            ),
+        );
+    }
     return lines.join('\n');
 }
 
 const REPORT_WIDTH = 88;
+
+const MAX_LISTED_USERS = 50;
 
 /**
  * Throughput of migrateRoleAssignmentData() measured on postgres 15, from 100k to 5M rows.
@@ -605,6 +817,10 @@ function formatTable(headers: string[], rows: string[][]): string[] {
 
 function formatCount(count: number): string {
     return count.toLocaleString('en-US');
+}
+
+function toIdLiteral(id: string | number): string {
+    return typeof id === 'number' ? String(id) : `'${id.replace(/'/g, "''")}'`;
 }
 
 function compareIds(a: string, b: string): number {

@@ -244,7 +244,8 @@ msgstr "No fulfillments"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 
-#: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 msgid "Shared"
 msgstr "Shared"
 
@@ -598,6 +599,13 @@ msgstr "Choose your preferred display language and locale settings"
 msgid "Successfully removed {successCount} option groups from channel"
 msgstr "Successfully removed {successCount} option groups from channel"
 
+#. placeholder {0}: entry.scope.storeId
+#. placeholder {0}: owner.storeId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Store {0}"
+msgstr "Store {0}"
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Shipping method is not eligible for this order"
 msgstr "Shipping method is not eligible for this order"
@@ -671,6 +679,12 @@ msgstr "We couldn't load the stock levels"
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "City"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "All Stores"
+msgstr "All Stores"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
@@ -1821,6 +1835,10 @@ msgstr "is before"
 msgid "Tax country"
 msgstr "Tax country"
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned on every channel."
+msgstr "This is a shared role. It can be assigned on every channel."
+
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "This option combination is already used by \"{0}\""
@@ -2079,7 +2097,7 @@ msgid "Loading addresses..."
 msgstr "Loading addresses..."
 
 #. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: channelLabel(channel.code)
+#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} on {1}"
 msgstr "Remove {0} on {1}"
@@ -3326,6 +3344,13 @@ msgstr "Failed to create facet value"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "="
 msgstr "="
+
+#. placeholder {0}: entry.scope.sellerId
+#. placeholder {0}: owner.sellerId
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+msgid "Seller {0}"
+msgstr "Seller {0}"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to update product option"
@@ -5988,8 +6013,8 @@ msgstr "Move"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "All channels"
-msgstr "All channels"
+#~ msgid "All channels"
+#~ msgstr "All channels"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
@@ -7810,8 +7835,8 @@ msgid "Payment settled"
 msgstr "Payment settled"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
-msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
+#~ msgstr "This is a shared role, owned by the default channel. It can be assigned on every channel."
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"

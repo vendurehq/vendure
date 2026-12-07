@@ -1,0 +1,29 @@
+---
+title: "HoldsSomePermissionFor"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/permission-coverage.ts" sourceLine="174" packageName="@vendure/core" since="4.0.0" />
+
+Whether the source holds any permission at all for the target, such as an administrator who may
+see that a Store exists. The source is usually the session user of a [RequestContext](/reference/typescript-api/request/request-context#requestcontext):
+
+*Example*
+
+```ts
+const user = ctx.session?.user;
+const canSeeStore = !!user && holdsSomePermissionFor(user, { storeId });
+```
+
+```ts title="Signature"
+function holdsSomePermissionFor(source: ScopedPermissions, target: PermissionTarget): boolean
+```
+Parameters
+
+### source
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/auth/scoped-permissions#scopedpermissions'>ScopedPermissions</a>`} />
+
+### target
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>`} />
+

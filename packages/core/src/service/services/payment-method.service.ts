@@ -43,6 +43,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     getReadableOwners,
     getStoreIdOfChannel,
+    getStoreIdOfRead,
     isReadableOwned,
     isVisibleInStore,
 } from '../helpers/utils/owner-scope';
@@ -82,7 +83,7 @@ export class PaymentMethodService {
             .build(PaymentMethod, options, {
                 ctx,
                 relations: unique([...relations, 'markets']),
-                channelId: ctx.storeId,
+                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -101,7 +102,7 @@ export class PaymentMethodService {
         relations: RelationPaths<PaymentMethod> = [],
     ): Promise<PaymentMethod | undefined> {
         return this.connection
-            .findOneInChannel(ctx, PaymentMethod, paymentMethodId, ctx.storeId, {
+            .findOneInChannel(ctx, PaymentMethod, paymentMethodId, getStoreIdOfRead(ctx), {
                 relations: unique([...relations, 'markets']),
             })
             .then(paymentMethod => {
@@ -179,7 +180,7 @@ export class PaymentMethodService {
         // provides the previously-stored (encrypted) handler/checker values, which are needed to
         // preserve `secret` args that were not re-entered by the caller.
         const existing = await this.connection.getEntityOrThrow(ctx, PaymentMethod, input.id, {
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         await this.ownerAccessChecker.getEditableOrThrow(ctx, existing, [
             Permission.UpdateSettings,
@@ -243,7 +244,7 @@ export class PaymentMethodService {
     ): Promise<DeletionResponse> {
         const paymentMethod = await this.connection.getEntityOrThrow(ctx, PaymentMethod, paymentMethodId, {
             relations: ['channels'],
-            channelId: ctx.storeId,
+            channelId: getStoreIdOfRead(ctx),
         });
         // A method without an owner, like a global one, needs a global administrator
         await this.ownerAccessChecker.getEditableOrThrow(ctx, paymentMethod, [
@@ -337,10 +338,11 @@ export class PaymentMethodService {
         ctx: RequestContext,
         input: AssignPaymentMethodsToChannelInput,
     ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.UpdatePaymentMethod,
-            Permission.UpdateSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.UpdatePaymentMethod, Permission.UpdateSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -349,7 +351,7 @@ export class PaymentMethodService {
             ctx,
             PaymentMethod,
             input.paymentMethodIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
         for (const paymentMethod of paymentMethods) {
@@ -362,7 +364,7 @@ export class PaymentMethodService {
                 ctx,
                 PaymentMethod,
                 paymentMethods.map(method => method.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -372,10 +374,11 @@ export class PaymentMethodService {
         ctx: RequestContext,
         input: RemovePaymentMethodsFromChannelInput,
     ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOnChannel(ctx, input.channelId, [
-            Permission.DeletePaymentMethod,
-            Permission.DeleteSettings,
-        ]);
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
+            ctx,
+            { storeId: input.channelId },
+            [Permission.DeletePaymentMethod, Permission.DeleteSettings],
+        );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
@@ -388,7 +391,7 @@ export class PaymentMethodService {
             ctx,
             PaymentMethod,
             input.paymentMethodIds,
-            ctx.storeId,
+            getStoreIdOfRead(ctx),
             {},
         );
         for (const paymentMethod of paymentMethods) {
@@ -401,7 +404,7 @@ export class PaymentMethodService {
                 ctx,
                 PaymentMethod,
                 paymentMethods.map(method => method.id),
-                ctx.storeId,
+                getStoreIdOfRead(ctx),
                 {},
             )
             .then(methods => methods.map(method => this.translator.translate(method, ctx)));
@@ -419,10 +422,15 @@ export class PaymentMethodService {
 
     async getEligiblePaymentMethods(ctx: RequestContext, order: Order): Promise<PaymentMethodQuote[]> {
         // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
-        const paymentMethods = await this.connection.findInChannel(ctx, PaymentMethod, ctx.storeId, {
-            where: { enabled: true },
-            relations: { channels: true, markets: true },
-        });
+        const paymentMethods = await this.connection.findInChannel(
+            ctx,
+            PaymentMethod,
+            getStoreIdOfRead(ctx),
+            {
+                where: { enabled: true },
+                relations: { channels: true, markets: true },
+            },
+        );
         const results: PaymentMethodQuote[] = [];
         const paymentMethodsInChannel = this.offeredInContext(ctx, paymentMethods, order).map(p =>
             this.translator.translate(p, ctx),

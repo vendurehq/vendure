@@ -67,7 +67,7 @@ function build(overrides: Record<string, unknown> = {}) {
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
-        roleService: { userHasPermissionOnChannel: vi.fn(() => Promise.resolve(true)) },
+        roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},
         ...overrides,
@@ -125,7 +125,7 @@ describe('StoreReadinessService', () => {
     });
 
     it('skips channels the caller may not read, and refuses them when asked for by ID', async () => {
-        const denied = build({ roleService: { userHasPermissionOnChannel: () => Promise.resolve(false) } });
+        const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 

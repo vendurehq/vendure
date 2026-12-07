@@ -72,7 +72,15 @@ export function transformFindOptions(sourceFile: SourceFile, flags: FlagCollecto
             Node.isObjectLiteralExpression(initializer)
         ) {
             walkRelationObject(initializer, root.entity, (property, entity) =>
-                flags.add(property, messageForRemovedRelation(entity)),
+                flags.add(
+                    property,
+                    messageForRemovedRelation(
+                        entity,
+                        Node.isPropertyAssignment(property) || Node.isShorthandPropertyAssignment(property)
+                            ? property.getName()
+                            : undefined,
+                    ),
+                ),
             );
         }
     }

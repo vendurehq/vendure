@@ -46,6 +46,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 describe('ChannelAware Products and ProductVariants', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -115,7 +116,7 @@ describe('ChannelAware Products and ProductVariants', () => {
                 lastName: 'Two',
                 emailAddress: 'admin2@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: secondChannelAdminRole.id, channelId: 'T_2' }],
+                roleAssignments: [{ roleId: secondChannelAdminRole.id, scope: storeScope('T_2') }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -583,9 +584,12 @@ describe('ChannelAware Products and ProductVariants', () => {
             });
             assetId = createAssets[0].id;
 
-            // Create a product in the default channel
+            // Create a product in the default channel, owned by its Store: an administrator with
+            // a role in that Store only may add variants to it, while a global product's base
+            // data needs a global role assignment
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
+                    owner: { kind: OwnerKind.STORE, storeId: 'T_1' },
                     translations: [
                         {
                             languageCode: LanguageCode.en,
@@ -808,7 +812,10 @@ describe('ChannelAware Products and ProductVariants', () => {
                     lastName: 'Admin',
                     emailAddress: 'limited-admin@test.com',
                     password: 'test',
-                    roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_1'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
 
@@ -1066,7 +1073,10 @@ describe('ChannelAware Products and ProductVariants', () => {
                     lastName: 'Two',
                     emailAddress: 'deleter2@test.com',
                     password: 'test',
-                    roleAssignments: ['T_2'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_2'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
         });
