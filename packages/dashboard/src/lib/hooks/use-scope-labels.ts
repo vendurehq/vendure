@@ -1,10 +1,6 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
-import {
-    ScopeStoresResult,
-    scopeSellersDocument,
-    scopeStoresDocument,
-} from '@/vdb/graphql/scope-operations.js';
+import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -50,10 +46,10 @@ export function useScopeLabels(scopes: readonly RoleScope[]) {
         queryKey: ['scopeLabels', 'stores', storeIds],
         queryFn: () =>
             lookUp(storeIds, async chunk => {
-                const result = (await api.query(scopeStoresDocument, {
+                const result = await api.query(scopeStoreOptionsDocument, {
                     options: { take: chunk.length, filter: { id: { in: chunk } } },
-                })) as ScopeStoresResult;
-                return result.myChannels.items;
+                });
+                return result.stores.items;
             }),
         enabled: storeIds.length > 0,
         staleTime: 60_000,
