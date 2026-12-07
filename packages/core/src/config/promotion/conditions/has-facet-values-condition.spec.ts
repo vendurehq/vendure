@@ -10,6 +10,18 @@ import { createRequestContext } from '../../../testing/order-test-utils';
 
 import { hasFacetValues } from './has-facet-values-condition';
 
+vi.mock('../utils/kit-lines', async importOriginal => ({
+    ...(await importOriginal<typeof import('../utils/kit-lines')>()),
+    KitLines: class {
+        init() {
+            // The stub needs no services
+        }
+        getKitVariantId(_ctx: unknown, l: OrderLine) {
+            return Promise.resolve(l.groupId != null ? 'kit1' : null);
+        }
+    },
+}));
+
 /**
  * Unit tests for the `at_least_n_with_facets` promotion condition.
  *
@@ -24,8 +36,11 @@ import { hasFacetValues } from './has-facet-values-condition';
 
 const mockHasFacetValues = vi.fn<FacetValueChecker['hasFacetValues']>();
 
+const mockVariantHasFacetValues = vi.fn<FacetValueChecker['variantHasFacetValues']>();
+
 const mockFacetValueChecker = {
     hasFacetValues: mockHasFacetValues,
+    variantHasFacetValues: mockVariantHasFacetValues,
 } as unknown as FacetValueChecker;
 
 const mockInjector = {
@@ -45,6 +60,16 @@ function line(variantId: ID, quantity: number): OrderLine {
     return new OrderLine({
         productVariant: new ProductVariant({ id: variantId }),
         quantity,
+    });
+}
+
+/** A line of a kit: `units` of the component in each kit */
+function kitLine(variantId: ID, kits: number, units: number): OrderLine {
+    return new OrderLine({
+        productVariant: new ProductVariant({ id: variantId }),
+        quantity: kits * units,
+        groupId: 'g1',
+        groupQuantity: units,
     });
 }
 
@@ -130,6 +155,26 @@ describe('hasFacetValues', () => {
 
             expect(mockHasFacetValues).toHaveBeenCalledTimes(1);
             expect(mockHasFacetValues).toHaveBeenCalledWith(order.lines[0], ['f1', 'f2'], ctx);
+        });
+    });
+
+    describe('kits', () => {
+        it('counts the units of a kit when the kit has the facet values', async () => {
+            // 2 kits of 1 body + 2 batteries
+            const order = orderWith([kitLine('body', 2, 1), kitLine('battery', 2, 2)]);
+            mockHasFacetValues.mockResolvedValue(false);
+            mockVariantHasFacetValues.mockImplementation(async variantId => variantId === 'kit1');
+
+            expect(await check(order, buildArgs(2, ['f1']))).toBe(true);
+            expect(await check(order, buildArgs(3, ['f1']))).toBe(false);
+        });
+
+        it('still counts a component line of a kit which has the facet values', async () => {
+            const order = orderWith([kitLine('body', 1, 1), kitLine('battery', 1, 2)]);
+            mockHasFacetValues.mockImplementation(async (l: OrderLine) => l === order.lines[1]);
+            mockVariantHasFacetValues.mockResolvedValue(false);
+
+            expect(await check(order, buildArgs(2, ['f1']))).toBe(true);
         });
     });
 });
