@@ -118,6 +118,7 @@
     "product-id-or-slug-must-be-provided": "Either the Product id or slug must be provided",
     "product-id-slug-mismatch": "The provided id and slug refer to different Products",
     "buyer-price-quantity-must-be-positive": "The quantity for the buyer price must be a positive integer",
+    "buyer-visibility-nested-sku-filter": "A SKU filter combined with other conditions by OR cannot be used by a buyer who sees only some ProductVariants",
     "sku-already-in-use": "The SKU \"{ sku }\" is already used by another ProductVariant with the same owner",
     "slug-conflict-in-channel": "The target channel already uses these slugs: { slugs }. Change the slugs before assigning to this channel",
     "slug-taken-in-store": "The slug \"{ slug }\" is already used in these Stores: { stores }. Choose another slug",
