@@ -87,6 +87,44 @@ Seller detection:
 
 The preview runs outside your migration, so it can't call your `poolForChannel` function. Its pools, and the role assignments of those pools, are those without `poolForChannel`. Call `previewChannelsMigration` with `poolForChannel` to see the pools of your migration.
 
+### Patterns and items to review
+
+After the preview, the command prints a report. It reads only the v3 tables, as the preview does, and `--json` gives it as `report`. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
+
+- **Detected patterns** are suggestions only. The migration makes every Channel a Store, or a Seller, whatever the report finds. Each pattern lists the Channels it found, the signals it found them from, and a suggestion:
+  - *Regions of one brand* (mostly the same products and promotions, in another currency, language or tax zone): merge them into Markets of one Store.
+  - *Touchpoints* (the same products and prices with another token): merge them into SalesChannels of one Store.
+  - *B2B segments* (the default Channel's products at other prices, with Customers of their own): merge them into price lists for customer groups.
+  - *B2B segments with other products*: no automatic merge.
+  - *Tenants* (their own CustomerPool, or nothing in common with another Channel): they stay separate Stores.
+  - *Marketplace Sellers*: nothing to merge. The Seller detection converts them.
+- **To review** lists what the migration decides for you, so that you can check each decision:
+  - the Administrators with grants on the default Channel, and what `defaultChannelAssignments` does with them;
+  - the Store Roles with permissions which apply only globally;
+  - the StockLocations which several Stores use, with the owner the migration chooses;
+  - the Promotions, ShippingMethods and PaymentMethods which are copied to other Stores;
+  - the slug and SKU conflicts;
+  - the rows of `PoolScoped` plugin entities whose Channels are on two CustomerPools. The command can't call your `poolForChannel`, so it prints these as unknown. Call `buildChannelsMigrationReport` with your `poolForChannel` to list them.
+
+Three regional shops of one brand report like this:
+
+```text
+Detected patterns (suggestions only: the migration makes every Channel a Store or a Seller):
+  Regions of one brand: at, ch, de
+    at and de: 100% of the products in common; they differ in the default tax zone
+    ch and de: 50% of the products in common; they differ in currencies CHF/EUR and EUR, the default tax zone
+    Suggestion: Merge into Markets of one Store.
+To review:
+  Administrators with grants on the default Channel ('global': they get the same grants in every Store):
+    head-office@example.com: head-office
+  Promotions, ShippingMethods and PaymentMethods which are copied to other Stores:
+    Promotion welcome: kept in __default_channel__, copied to at, ch, de
+  Slug conflicts:
+    none
+```
+
+You make a suggested merge yourself, after the migration. The detection compares products, promotions, prices, currencies, languages, tax zones, CustomerPools and Customers. Its thresholds are a first guess, so treat a pattern as a hint, and check it against what you know of the shop. See [The migration report](/developer-guide/migrating-from-v3/database-migration#the-migration-report) for more detail.
+
 **Done when:** you have read the preview, and each Channel has the kind you expect.
 
 ## Seller detection
