@@ -78,6 +78,22 @@ export const scopeStoresDocument = graphql(
     [scopeStoreFragment],
 );
 
+/**
+ * Stores with their id and code only, for the scope pickers and scope labels, which list or name
+ * many Stores.
+ */
+export const scopeStoreOptionsDocument = graphql(`
+    query ScopeStoreOptions($options: StoreListOptions) {
+        stores(options: $options) {
+            items {
+                id
+                code
+            }
+            totalItems
+        }
+    }
+`);
+
 export const scopeSellersDocument = graphql(
     `
         query ScopeSellers($options: SellerListOptions) {

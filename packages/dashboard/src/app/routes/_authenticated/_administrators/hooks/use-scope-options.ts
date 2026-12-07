@@ -1,10 +1,6 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
-import {
-    ScopeStoresResult,
-    scopeSellersDocument,
-    scopeStoresDocument,
-} from '@/vdb/graphql/scope-operations.js';
+import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useGrantableRoles } from '@/vdb/hooks/use-grantable-roles.js';
 import { GrantRefusalReason, ScopeKindOption } from '@/vdb/utils/role-grants.js';
 import { useLingui } from '@lingui/react/macro';
@@ -85,7 +81,7 @@ export function useScopeOptions({ roleId, kind, search, forApiKey }: UseScopeOpt
                     items: sellers.items.map(s => ({ scope: sellerScope(s.id), label: s.name })),
                 };
             }
-            const { myChannels } = (await api.query(scopeStoresDocument, {
+            const { stores } = await api.query(scopeStoreOptionsDocument, {
                 options: {
                     ...options,
                     sort: { code: 'ASC' },
@@ -94,10 +90,10 @@ export function useScopeOptions({ roleId, kind, search, forApiKey }: UseScopeOpt
                         ...storeSearchFilter(term, defaultStoreLabel, DEFAULT_CHANNEL_CODE),
                     },
                 },
-            })) as ScopeStoresResult;
+            });
             return {
-                totalItems: myChannels.totalItems,
-                items: myChannels.items.map(s => ({
+                totalItems: stores.totalItems,
+                items: stores.items.map(s => ({
                     scope: storeScope(s.id),
                     label: s.code === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code,
                 })),
