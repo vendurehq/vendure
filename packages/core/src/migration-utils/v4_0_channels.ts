@@ -11,6 +11,7 @@ import {
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import { MigrationSql } from './migration-sql';
+import { defaultChannelJoinTableName } from './plugin-entity-channels';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
 import {
     CustomerPoolsMigrationOptions,
@@ -41,6 +42,12 @@ import {
     OutOfStockThresholdMigrationResult,
 } from './v4_0_out_of_stock_threshold';
 import { migratePaymentMethodOwners, PaymentMethodOwnersMigrationResult } from './v4_0_payment_method_owners';
+import {
+    migrateOwnedEntity,
+    migrateStoreAwareEntity,
+    migrateStoreRecordEntity,
+    PluginEntityMigrationResult,
+} from './v4_0_plugin_entities';
 import { migratePoolScopedEntity, PoolScopedEntityMigrationResult } from './v4_0_pool_scoped_entity';
 import {
     migratePromotionAndShippingOwners,
@@ -84,9 +91,9 @@ import { migrateTrackInventoryToChannels, TrackInventoryMigrationResult } from '
  *
  * - `PoolScoped`: the root of a pool, such as a buyer account. See {@link migratePoolScopedEntity}.
  * - `Child`: a row which belongs to another entity, and is scoped through it. It has nothing to migrate.
- * - `StoreAware`: assigned to Stores, as Products are.
- * - `StoreRecord`: belongs to exactly one Store, as an Order does.
- * - `Owned`: owned by a Store, a Seller or nobody (global), as Facets are.
+ * - `StoreAware`: assigned to Stores, as Products are. See {@link migrateStoreAwareEntity}.
+ * - `StoreRecord`: belongs to exactly one Store, as an Order does. See {@link migrateStoreRecordEntity}.
+ * - `Owned`: owned by a Store, a Seller or nobody (global), as Facets are. See {@link migrateOwnedEntity}.
  *
  * @docsCategory migration
  * @docsPage migrateChannelsFromV3
@@ -246,6 +253,19 @@ export interface ChannelsMigrationPreview {
 
 /**
  * @description
+ * The result of the migration of one plugin entity by {@link migrateChannelsFromV3}: that of
+ * {@link migratePoolScopedEntity} for a `PoolScoped` entity, that of {@link migrateStoreAwareEntity},
+ * {@link migrateStoreRecordEntity} or {@link migrateOwnedEntity} for the other shapes, and `null`
+ * for a `Child`, which has nothing to migrate.
+ *
+ * @docsCategory migration
+ * @docsPage migrateChannelsFromV3
+ * @since 4.0.0
+ */
+export type PluginEntityStepResult = PoolScopedEntityMigrationResult | PluginEntityMigrationResult | null;
+
+/**
+ * @description
  * The result of each step of {@link migrateChannelsFromV3}, by step. A step which did not run is
  * missing.
  *
@@ -270,7 +290,7 @@ export interface ChannelsMigrationStepResults {
     paymentMethodOwners: PaymentMethodOwnersMigrationResult;
     promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
     sellerChannels: SellerChannelConversionResult;
-    pluginEntities: Record<string, PoolScopedEntityMigrationResult | null>;
+    pluginEntities: Record<string, PluginEntityStepResult>;
 }
 
 /**
@@ -832,7 +852,8 @@ interface ResolvedPluginEntity {
     name: string;
     shape: PluginEntityShape;
     target: Type<any>;
-    tableName: string;
+    /** The name TypeORM gave the join table of the v3 `channels` relation, without the prefix. */
+    channelJoinTable: string;
 }
 
 /**
@@ -865,14 +886,12 @@ function resolvePluginEntities(
                     'this connection. Check that its plugin is in the config.',
             );
         }
-        // TODO(v4-channels P9-3): the data recipes of StoreAware, StoreRecord and Owned plugin entities.
-        if (shape !== 'PoolScoped' && shape !== 'Child') {
-            throw new Error(
-                `migrateChannelsFromV3: migrating ${shape} plugin entities, such as "${name}", is not ` +
-                    'supported yet.',
-            );
-        }
-        return { name, shape, target: metadata.target as Type<any>, tableName: metadata.tableName };
+        return {
+            name,
+            shape,
+            target: metadata.target as Type<any>,
+            channelJoinTable: defaultChannelJoinTableName(queryRunner, metadata),
+        };
     });
 }
 
@@ -883,17 +902,30 @@ function resolvePluginEntities(
 async function migratePluginEntities(
     queryRunner: QueryRunner,
     mapping: PluginEntityMapping,
-): Promise<Record<string, PoolScopedEntityMigrationResult | null>> {
-    const results: Record<string, PoolScopedEntityMigrationResult | null> = {};
+): Promise<Record<string, PluginEntityStepResult>> {
+    const results: Record<string, PluginEntityStepResult> = {};
     for (const entity of resolvePluginEntities(queryRunner, mapping)) {
-        results[entity.name] =
-            entity.shape === 'PoolScoped'
-                ? await migratePoolScopedEntity(queryRunner, entity.target, {
-                      // The name TypeORM gave the join table of the v3 channels relation
-                      channelJoinTable: `${entity.tableName}_channels_channel`,
-                      linkEntity: findStoreLinkEntity(entity.target),
-                  })
-                : null;
+        const options = { channelJoinTable: entity.channelJoinTable };
+        switch (entity.shape) {
+            case 'PoolScoped':
+                results[entity.name] = await migratePoolScopedEntity(queryRunner, entity.target, {
+                    ...options,
+                    linkEntity: findStoreLinkEntity(entity.target),
+                });
+                break;
+            case 'StoreAware':
+                results[entity.name] = await migrateStoreAwareEntity(queryRunner, entity.target, options);
+                break;
+            case 'StoreRecord':
+                results[entity.name] = await migrateStoreRecordEntity(queryRunner, entity.target, options);
+                break;
+            case 'Owned':
+                results[entity.name] = await migrateOwnedEntity(queryRunner, entity.target, options);
+                break;
+            case 'Child':
+                results[entity.name] = null;
+                break;
+        }
     }
     return results;
 }

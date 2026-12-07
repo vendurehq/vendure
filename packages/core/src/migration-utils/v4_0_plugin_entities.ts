@@ -2,6 +2,10 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import {
+    PURE_SELLER_KIND,
+    SELLER_CHANNEL_TABLE,
+} from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, MigrationSql } from './migration-sql';
 import {
@@ -94,8 +98,12 @@ export interface PluginEntityMigrationResult {
 
 interface EntityChannels {
     id: RawId;
-    /** The row's Channels which have a Store, with the Store, the default Channel's included. */
-    stores: Array<{ channelId: RawId; storeId: RawId }>;
+    /**
+     * The row's Channels which have a Store, with the Store, the default Channel's included. A
+     * pure Seller's Channel has the Store its SalesChannel moved to. A Channel which was converted
+     * to a Seller has the Seller.
+     */
+    stores: Array<{ channelId: RawId; storeId: RawId; sellerId?: RawId }>;
     /** The row's Channels which have no Store. */
     channelsWithoutStore: RawId[];
 }
@@ -117,8 +125,10 @@ interface PluginEntityContext {
  * the default Channel did.
  *
  * A row in a Channel without a Store is listed in the result's `conflicts`, and that assignment is
- * not copied. Call it after `migrateChannelsToStores()`. It can be run again: it copies only the
- * assignments which are missing. It leaves the v3 join table in place.
+ * not copied. The assignments to the Channel of a pure Seller (see `detectSellerChannels()`) are
+ * not copied either: the Seller sells in the marketplace's Stores through its Listings. Call it
+ * after `migrateChannelsToStores()`. It can be run again: it copies only the assignments which are
+ * missing. It leaves the v3 join table in place.
  *
  * @example
  * ```ts
@@ -145,11 +155,17 @@ export async function migrateStoreAwareEntity(
     }
     const { sql, joinTable, rootColumn } = context;
     const e = sql.esc;
-    // TODO(v4-channels P9-1): skip the Stores of Seller Channels once Seller detection moves their rows.
+    // A pure Seller sells in the marketplace's Stores through its Listings, so its Channel's
+    // assignments are not copied
+    const notAPureSeller = (await sql.hasTable(SELLER_CHANNEL_TABLE))
+        ? `AND NOT EXISTS (SELECT 1 FROM ${sql.tbl(SELLER_CHANNEL_TABLE)} sc
+               WHERE sc.${e('channelId')} = m.${e('channelId')} AND sc.${e('kind')} = '${PURE_SELLER_KIND}')`
+        : '';
     const migrated = await sql.run(
         `INSERT INTO ${stores.table} (${stores.entityId}, ${stores.storeId})
          SELECT m.${rootColumn}, m.${e('channelId')} FROM ${joinTable} m
          WHERE EXISTS (SELECT 1 FROM ${sql.tbl('store')} s WHERE s.${e('id')} = m.${e('channelId')})
+         ${notAPureSeller}
          AND NOT EXISTS (
              SELECT 1 FROM ${stores.table} t
              WHERE t.${stores.entityId} = m.${rootColumn} AND t.${stores.storeId} = m.${e('channelId')}
@@ -168,6 +184,8 @@ export async function migrateStoreAwareEntity(
  *
  * - The default Channel is ignored, as v3 gave every entity to it, unless it is the row's only
  *   Channel. Then the row goes to the default Channel's Store.
+ * - A row in the Channel of a pure Seller (see `detectSellerChannels()`) goes to the Store of the
+ *   marketplace, which the Seller's SalesChannel moved to.
  * - A row in several other Channels, in none, or in a Channel without a Store, is not given a
  *   Store. It is listed in the result's `conflicts`, without a guess.
  *
@@ -236,8 +254,9 @@ export async function migrateStoreRecordEntity(
  * @description
  * v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is {@link Owned} in
  * v4. It applies the rule of the catalog (see `migrateStoreCatalog()`): a row in exactly one
- * Channel other than the default Channel becomes owned by that Channel's Store. Every other row
- * stays global.
+ * Channel other than the default Channel becomes owned by that Channel's Store, or by its Seller
+ * when the Channel was converted to a Seller (see `detectSellerChannels()`). Every other row stays
+ * global.
  *
  * Only global rows are changed. A row in a Channel without a Store stays global, and is listed in
  * the result's `conflicts`. Call it after `migrateChannelsToStores()`. It can be run again: a row
@@ -280,6 +299,7 @@ export async function migrateOwnedEntity(
     );
     const conflicts: PluginEntityConflict[] = [];
     const idsByStore = new IdsByStore();
+    const idsBySeller = new IdsByStore();
     for (const channels of context.channelsOf.values()) {
         if (!globalRows.has(String(channels.id))) {
             continue;
@@ -290,21 +310,29 @@ export async function migrateOwnedEntity(
         }
         const others = otherStores(channels, defaultStoreId);
         if (others.length === 1) {
-            // TODO(v4-channels P9-1): Seller detection re-owns the rows of Seller Channels to their Seller.
-            idsByStore.add(others[0].storeId, channels.id);
+            // The row of a Seller's Channel goes to the Seller, as its Products do
+            const { sellerId, storeId } = others[0];
+            if (sellerId != null) {
+                idsBySeller.add(sellerId, channels.id);
+            } else {
+                idsByStore.add(storeId, channels.id);
+            }
         }
     }
-    const migrated = await idsByStore.update(
-        sql,
-        table,
-        ownerStore,
-        `${ownerStore} IS NULL AND ${ownerSeller} IS NULL`,
-    );
+    const stillGlobal = `${ownerStore} IS NULL AND ${ownerSeller} IS NULL`;
+    const migrated =
+        (await idsByStore.update(sql, table, ownerStore, stillGlobal)) +
+        (await idsBySeller.update(sql, table, ownerSeller, stillGlobal));
     return report(helper, entity, 'rows made owned by their Store', { migrated, conflicts });
 }
 
+/**
+ * The row's Channels other than the default Channel, with their Stores. The default Store has the
+ * default Channel's id. A pure Seller's Channel is kept even when its SalesChannel moved to the
+ * default Store.
+ */
 function otherStores(channels: EntityChannels, defaultStoreId: RawId) {
-    return channels.stores.filter(({ storeId }) => String(storeId) !== String(defaultStoreId));
+    return channels.stores.filter(({ channelId }) => String(channelId) !== String(defaultStoreId));
 }
 
 /**
@@ -357,14 +385,17 @@ async function readPluginEntity(
                 s.${e('id')} AS ${e('storeId')}
          FROM ${join.table} m LEFT JOIN ${sql.tbl('store')} s ON s.${e('id')} = m.${e('channelId')}`,
     );
+    const sellerChannels = await readSellerChannels(sql);
     const channelsOf = new Map<string, EntityChannels>();
     for (const { rootId, channelId, storeId } of memberships) {
         const key = String(rootId);
         const row = channelsOf.get(key) ?? { id: rootId, stores: [], channelsWithoutStore: [] };
-        if (storeId == null) {
+        const seller = sellerChannels.get(String(channelId));
+        const resolvedStoreId = seller?.marketplaceStoreId ?? storeId;
+        if (resolvedStoreId == null) {
             row.channelsWithoutStore.push(channelId);
         } else {
-            row.stores.push({ channelId, storeId });
+            row.stores.push({ channelId, storeId: resolvedStoreId, sellerId: seller?.sellerId });
         }
         channelsOf.set(key, row);
     }
@@ -376,6 +407,34 @@ async function readPluginEntity(
         rootColumn: join.rootColumn,
         channelsOf,
     };
+}
+
+/**
+ * The Channels which the v3 data migration converted to Sellers (see `detectSellerChannels()`),
+ * by Channel id, with their Seller. A pure Seller has no Store of its own, and has the Store its
+ * SalesChannel moved to. Empty before the conversion.
+ */
+async function readSellerChannels(
+    sql: MigrationSql,
+): Promise<Map<string, { sellerId: RawId; marketplaceStoreId?: RawId }>> {
+    const result = new Map<string, { sellerId: RawId; marketplaceStoreId?: RawId }>();
+    if (!(await sql.hasTable(SELLER_CHANNEL_TABLE))) {
+        return result;
+    }
+    const e = sql.esc;
+    const rows = await sql.rows<{ channelId: RawId; sellerId: RawId; kind: string; storeId: RawId | null }>(
+        `SELECT sc.${e('channelId')} AS ${e('channelId')}, sc.${e('sellerId')} AS ${e('sellerId')},
+                sc.${e('kind')} AS ${e('kind')}, s.${e('storeId')} AS ${e('storeId')}
+         FROM ${sql.tbl(SELLER_CHANNEL_TABLE)} sc
+         LEFT JOIN ${sql.tbl('sales_channel')} s ON s.${e('id')} = sc.${e('channelId')}`,
+    );
+    for (const row of rows) {
+        result.set(String(row.channelId), {
+            sellerId: row.sellerId,
+            marketplaceStoreId: row.kind === PURE_SELLER_KIND ? (row.storeId ?? undefined) : undefined,
+        });
+    }
+    return result;
 }
 
 /**
