@@ -62,7 +62,8 @@ export class PriceListValidityService implements OnModuleInit {
                 { enabled: true, validFrom: inWindow },
                 { enabled: true, validUntil: inWindow },
             ],
-            relations: { markets: true },
+            // With the targets, a search plugin can tell whether the list sets catalog prices
+            relations: { markets: true, targets: true },
             order: { id: 'ASC' },
         });
         const { started, ended } = getValidityChanges(lists, since, now);

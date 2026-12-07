@@ -876,6 +876,35 @@ export class ChannelService {
         }
     }
 
+    private findMarketCurrencies(ctx: RequestContext, storeId: ID): Promise<Market[]> {
+        return this.connection.getRepository(ctx, Market).find({
+            where: { storeId },
+            select: { id: true, storeId: true, code: true, currencyCode: true },
+            order: { id: 'ASC' },
+        });
+    }
+
+    /**
+     * The Store mirror creates a Market for each new currency of the Channel, and a change of the
+     * default currency moves the default Market to it. Both change which prices the Store's Markets
+     * show, so a MarketEvent is published for each, as MarketService does.
+     */
+    private async publishMirroredMarketChanges(ctx: RequestContext, before: Market[], after: Market[]) {
+        for (const market of after) {
+            const previous = before.find(m => idsAreEqual(m.id, market.id));
+            if (!previous) {
+                await this.eventBus.publish(new MarketEvent(ctx, market, 'created'));
+            } else if (previous.currencyCode !== market.currencyCode) {
+                await this.eventBus.publish(
+                    new MarketEvent(ctx, market, 'updated', {
+                        id: market.id,
+                        currencyCode: market.currencyCode,
+                    }),
+                );
+            }
+        }
+    }
+
     /**
      * The default Market of the Store, if it has Orders. The default currency of a Channel is the
      * currency of this Market, so when it changes, the Orders move to the Market of their currency.
@@ -1179,12 +1208,15 @@ export class ChannelService {
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
         // The Channel's currencies also decide its Store's base PriceLists. A pool change also
         // writes the mirror, so that a missing Store row exists before it is set.
+        let mirroredMarkets: { before: Market[]; after: Market[] } | undefined;
         if (
             customerPool ||
             storeMirrorInputFields.some(field => input[field] !== undefined) ||
             input.availableCurrencyCodes !== undefined
         ) {
+            const before = await this.findMarketCurrencies(ctx, updatedChannel.id);
             await writeStoreMirror(this.connection.getRepository(ctx, Channel).manager, [updatedChannel.id]);
+            mirroredMarkets = { before, after: await this.findMarketCurrencies(ctx, updatedChannel.id) };
         }
         if (defaultMarketWithOrders) {
             await this.moveOrdersToCurrencyMarket(ctx, defaultMarketWithOrders, originalDefaultCurrencyCode);
@@ -1202,6 +1234,9 @@ export class ChannelService {
         this.clearCache(ctx);
         for (const market of deletedMarkets) {
             await this.eventBus.publish(new MarketEvent(ctx, market, 'deleted', market.id));
+        }
+        if (mirroredMarkets) {
+            await this.publishMirroredMarketChanges(ctx, mirroredMarkets.before, mirroredMarkets.after);
         }
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent.
         await this.eventBus.publish(new ChannelEvent(ctx, channel, 'updated', input));
