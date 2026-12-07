@@ -171,6 +171,28 @@ class BootstrappedEvent extends VendureEvent {
 
 
 </div>
+## BuyerVisibilityChangeEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/buyer-visibility-change-event.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when `BuyerVisibilityService.invalidate()` clears cached buyer visibility:
+for some Customers, for a Store, or for everyone when neither is given. Vendure calls it when a
+Customer's groups or Store links change, and a plugin that implements a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)calls it when its own data changes.
+
+```ts title="Signature"
+class BuyerVisibilityChangeEvent extends VendureEvent {
+    constructor(ctx: RequestContext, customerIds: ID[] | undefined, storeId: ID | undefined)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## ChangeChannelEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="21" packageName="@vendure/core" since="1.4" />

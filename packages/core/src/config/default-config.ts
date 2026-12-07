@@ -155,6 +155,7 @@ export const defaultConfig: RuntimeVendureConfig = {
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
         buyerTargetStrategies: defaultBuyerTargetStrategies,
+        buyerVisibilityStrategies: [],
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         offerSelectionStrategy: new DefaultOfferSelectionStrategy(),

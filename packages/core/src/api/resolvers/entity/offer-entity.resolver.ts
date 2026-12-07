@@ -3,7 +3,10 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Seller } from '../../../entity/seller/seller.entity';
-import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
+import {
+    ApiPurchasableStatus,
+    toApiPurchasableStatus,
+} from '../../../service/helpers/utils/not-purchasable-reason';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -34,15 +37,8 @@ export class OfferEntityResolver {
     }
 
     @ResolveField()
-    purchasable(
-        @Ctx() ctx: RequestContext,
-        @Parent() offer: OfferResult,
-    ): { isPurchasable: boolean; reason: string | null } {
-        const { isPurchasable, reason } = offer.purchasable;
-        return {
-            isPurchasable,
-            reason: reason ? toApiNotPurchasableReason(ctx, reason) : null,
-        };
+    purchasable(@Ctx() ctx: RequestContext, @Parent() offer: OfferResult): ApiPurchasableStatus {
+        return toApiPurchasableStatus(ctx, offer.purchasable);
     }
 
     @ResolveField()

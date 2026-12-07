@@ -943,6 +943,8 @@ enum NotPurchasableReason {
   MARKET_EXCLUDED
   """The assortment of the request's SalesChannel does not offer the ProductVariant"""
   NOT_IN_SALES_CHANNEL
+  """A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"""
+  NOT_VISIBLE_TO_BUYER
   """The ProductVariant has a price in the active Channel, but not in the active currency"""
   PRICE_MISSING
   """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
