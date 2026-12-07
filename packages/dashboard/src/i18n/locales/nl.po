@@ -332,6 +332,7 @@ msgid "Seller"
 msgstr "Verkoper"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "SKU:"
 
@@ -580,6 +581,10 @@ msgstr "Nieuwe klantengroep"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "\"{0}\" aanmaken"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1405,6 +1410,11 @@ msgstr "Tabelinstellingen"
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Platform en Cloud verkennen"
+
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -3946,6 +3956,11 @@ msgstr "Testresultaten"
 msgid "Ordered list"
 msgstr "Genummerde lijst"
 
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Klant toevoegen"
@@ -4889,6 +4904,11 @@ msgstr "Niet ingesteld"
 msgid "Force remove"
 msgstr "Geforceerd verwijderen"
 
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 msgid "New Channel"
 msgstr "Nieuw kanaal"
@@ -5382,6 +5402,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Alle mogelijke bestelstatussen en hun overgangen. De huidige status is gemarkeerd."
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6768,6 +6792,11 @@ msgstr ""
 msgid "Fulfilling..."
 msgstr "Afhandelen..."
 
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Collecties zoeken..."
@@ -6813,6 +6842,10 @@ msgstr "Ik heb deze API Key opgeslagen"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
 msgstr "Configureer beschikbare talen voor uw winkel en kanalen"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -7360,6 +7393,12 @@ msgstr "Facet succesvol bijgewerkt"
 msgid "Strikethrough"
 msgstr "Doorhalen"
 
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
@@ -7494,6 +7533,10 @@ msgstr "Gebruiken als standaard verzendadres"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "Slug handmatig bewerken"
+
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."

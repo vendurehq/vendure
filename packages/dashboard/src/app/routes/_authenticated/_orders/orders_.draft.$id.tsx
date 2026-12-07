@@ -32,6 +32,7 @@ import { hasPricingStatus, OrderPricingStatus } from './components/order-pricing
 import {
     addItemToDraftOrderDocument,
     adjustDraftOrderLineDocument,
+    adjustDraftOrderLineGroupDocument,
     applyCouponCodeToDraftOrderDocument,
     deleteDraftOrderDocument,
     draftOrderEligibleShippingMethodsDocument,
@@ -163,6 +164,25 @@ function DraftOrderPage() {
         },
         onError: error => {
             toast.error(t`Failed to update order line: ${error.message}`);
+        },
+    });
+
+    const { mutate: adjustDraftOrderLineGroup } = useMutation({
+        mutationFn: api.mutate(adjustDraftOrderLineGroupDocument),
+        onSuccess: (result: ResultOf<typeof adjustDraftOrderLineGroupDocument>) => {
+            const order = result.adjustDraftOrderLineGroup;
+            switch (order.__typename) {
+                case 'Order':
+                    toast.success(t`Kit updated`);
+                    refreshOrderAndShippingMethods();
+                    break;
+                default:
+                    toast.error(order.message);
+                    break;
+            }
+        },
+        onError: error => {
+            toast.error(t`Failed to update kit: ${error.message}`);
         },
     });
 
@@ -479,6 +499,12 @@ function DraftOrderPage() {
                             removeDraftOrderLine({
                                 orderId: entity.id,
                                 orderLineId: e.lineId,
+                            })
+                        }
+                        onAdjustLineGroup={e =>
+                            adjustDraftOrderLineGroup({
+                                orderId: entity.id,
+                                input: { orderLineGroupId: e.groupId, quantity: e.quantity },
                             })
                         }
                         onApplyCouponCode={e =>

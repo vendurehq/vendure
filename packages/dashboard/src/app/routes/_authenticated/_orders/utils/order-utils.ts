@@ -232,8 +232,20 @@ export function computePendingOrder(
     }>,
     orderLineCustomFieldNames?: string[],
 ): Order {
+    // Adjust kits: each line of a kit changes with the kit
+    const groupQuantity = (groupId: string | undefined) =>
+        input.adjustOrderLineGroups?.find(g => g.orderLineGroupId === groupId)?.quantity;
+    const lineGroups = order.lineGroups?.map(group => {
+        const quantity = groupQuantity(group.id);
+        return quantity != null ? { ...group, quantity } : group;
+    });
+
     // Adjust lines
     const lines = order.lines.map(line => {
+        const kitQuantity = groupQuantity(line.group?.id);
+        if (kitQuantity != null) {
+            return { ...line, quantity: kitQuantity * (line.groupQuantity ?? 1), charges: [] };
+        }
         const adjust = input.adjustOrderLines?.find(l => l.orderLineId === line.id);
         const adjustCf = (adjust as WithCustomFields<typeof adjust>)?.customFields;
         const lineCf = (line as WithCustomFields<typeof line>).customFields;
@@ -278,6 +290,7 @@ export function computePendingOrder(
     return {
         ...order,
         lines: [...lines, ...(addedLines ?? [])],
+        lineGroups,
         couponCodes: input.couponCodes ?? [],
         shippingLines: shippingSelections
             ? shippingSelections

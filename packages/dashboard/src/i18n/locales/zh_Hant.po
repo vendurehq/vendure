@@ -332,6 +332,7 @@ msgid "Seller"
 msgstr "賣家"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "SKU:"
 
@@ -580,6 +581,10 @@ msgstr "新增客戶群組"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "建立「{0}」"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1401,6 +1406,11 @@ msgstr "表格設定"
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "探索 Platform & Cloud"
+
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -3952,6 +3962,11 @@ msgstr "測試結果"
 msgid "Ordered list"
 msgstr "編號清單"
 
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "新增客戶"
@@ -4898,6 +4913,11 @@ msgstr "未設定"
 msgid "Force remove"
 msgstr "強制移除"
 
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 msgid "New Channel"
 msgstr "新增通路"
@@ -5391,6 +5411,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "所有可能的訂單狀態及其轉換。目前狀態已醒目標示。"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6773,6 +6797,11 @@ msgstr ""
 msgid "Fulfilling..."
 msgstr "正在履行..."
 
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "搜尋集合..."
@@ -6818,6 +6847,10 @@ msgstr "我已儲存此 API Key"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
 msgstr "為您的商店和通路設定可用語言"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -7365,6 +7398,12 @@ msgstr "已成功更新屬性"
 msgid "Strikethrough"
 msgstr "刪除線"
 
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
@@ -7499,6 +7538,10 @@ msgstr "用作預設配送地址"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "手動編輯 slug"
+
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."

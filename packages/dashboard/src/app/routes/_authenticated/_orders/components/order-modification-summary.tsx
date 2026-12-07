@@ -78,6 +78,16 @@ export function OrderModificationSummary({
         })
         .filter(Boolean) as LineAdjustment[];
 
+    // Kits with a new quantity. A quantity of 0 removes the kit.
+    const adjustedKits = (modifyOrderInput.adjustOrderLineGroups ?? [])
+        .map(adj => {
+            const orig = originalOrder.lineGroups.find(group => group.id === adj.orderLineGroupId);
+            return orig
+                ? { id: orig.id, name: orig.name, oldQuantity: orig.quantity, newQuantity: adj.quantity }
+                : null;
+        })
+        .filter(kit => kit != null);
+
     // Added lines: from addItems
     const addedLines = (modifyOrderInput.addItems ?? [])
         .map(item => {
@@ -134,6 +144,7 @@ export function OrderModificationSummary({
 
     const hasNoModifications =
         adjustedLines.length === 0 &&
+        adjustedKits.length === 0 &&
         addedLines.length === 0 &&
         removedLines.length === 0 &&
         addedCouponCodes.length === 0 &&
@@ -193,6 +204,22 @@ export function OrderModificationSummary({
                                         <Trans>Custom fields changed</Trans>
                                     </span>
                                 )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {adjustedKits.length > 0 && (
+                <div className="mb-2">
+                    <div className="font-medium">
+                        <Trans>Adjusting {adjustedKits.length} kit(s)</Trans>
+                    </div>
+                    <ul className="list-disc ml-4">
+                        {adjustedKits.map(kit => (
+                            <li key={kit.id}>
+                                {kit.name}:{' '}
+                                <span className="text-muted-foreground">{kit.oldQuantity} → </span>
+                                {kit.newQuantity === 0 ? <Trans>removed</Trans> : kit.newQuantity}
                             </li>
                         ))}
                     </ul>

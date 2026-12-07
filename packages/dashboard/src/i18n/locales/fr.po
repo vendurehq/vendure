@@ -332,6 +332,7 @@ msgid "Seller"
 msgstr "Vendeur"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "Réf. :"
 
@@ -580,6 +581,10 @@ msgstr "Nouveau groupe de clients"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "Créer « {0} »"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1401,6 +1406,11 @@ msgstr "Paramètres du tableau"
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Découvrir Platform & Cloud"
+
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -3952,6 +3962,11 @@ msgstr "Résultats du Test"
 msgid "Ordered list"
 msgstr "Liste ordonnée"
 
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Ajouter un client"
@@ -4898,6 +4913,11 @@ msgstr "Non défini"
 msgid "Force remove"
 msgstr "Forcer la suppression"
 
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 msgid "New Channel"
 msgstr "Nouveau canal"
@@ -5391,6 +5411,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Tous les états de commande possibles et leurs transitions. L'état actuel est mis en surbrillance."
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6773,6 +6797,11 @@ msgstr ""
 msgid "Fulfilling..."
 msgstr "Exécution..."
 
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Rechercher des collections..."
@@ -6818,6 +6847,10 @@ msgstr "J'ai enregistré cet API Key"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
 msgstr "Configurez les langues disponibles pour votre boutique et vos canaux"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -7365,6 +7398,12 @@ msgstr "Facette mise à jour avec succès"
 msgid "Strikethrough"
 msgstr "Barré"
 
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
@@ -7499,6 +7538,10 @@ msgstr "Utiliser comme adresse de livraison par défaut"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "Modifier le slug manuellement"
+
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
