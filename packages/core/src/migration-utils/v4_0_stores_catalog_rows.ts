@@ -1,5 +1,10 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
+import {
+    PURE_SELLER_KIND,
+    SELLER_CHANNEL_TABLE,
+} from '../service/helpers/store-mirror/seller-channel-record';
+
 import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';
 import {
     hasRecordedStoreCatalogMigration,
@@ -131,6 +136,7 @@ export async function findRowsWithoutStore(
         `SELECT l.${esc('channelId')} AS ${esc('channelId')}, COUNT(*) AS ${esc('count')}
          FROM ${escTable(queryRunner, legacyTable)} l
          WHERE NOT EXISTS (SELECT 1 FROM ${store} s WHERE s.${esc('id')} = l.${esc('channelId')})
+         AND ${await notAPureSellerChannel(queryRunner, 'l')}
          GROUP BY l.${esc('channelId')}`,
     );
     return rows.map(row => ({ channelId: String(row.channelId), count: Number(row.count) }));
@@ -159,6 +165,7 @@ export async function findMissingRows(
              WHERE t.${entityId} = l.${entityId} AND t.${esc('storeId')} = l.${esc('channelId')}
          )
          AND NOT ${await redundantRow(queryRunner, config.table, config.legacyTable, 'l', 'channelId')}
+         AND ${await notAPureSellerChannel(queryRunner, 'l')}
          ORDER BY l.${esc('channelId')}, l.${entityId}`,
     );
     return rows.map(row => ({ entityId: String(row.entityId), channelId: String(row.channelId) }));
@@ -175,15 +182,25 @@ export async function findMissingVariantRows(
     if (!(await queryRunner.hasTable(qualifiedTableName(queryRunner, LEGACY_VARIANT_TABLE)))) {
         return [];
     }
+    // The conversion of Seller Channels turns shop Listings into Listings of the Seller whose
+    // Channel had the ProductVariant, and these apply the v3 assignment too
+    const ofItsSeller = (await queryRunner.hasTable(qualifiedTableName(queryRunner, SELLER_CHANNEL_TABLE)))
+        ? `OR EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} sc
+               INNER JOIN ${tbl(LEGACY_VARIANT_TABLE)} sa ON sa.${esc('channelId')} = sc.${esc('channelId')}
+               WHERE sc.${esc('sellerId')} = t.${esc('sellerId')}
+               AND sa.${esc('productVariantId')} = l.${esc('productVariantId')})`
+        : '';
     const rows: Array<{ entityId: string | number; channelId: string | number }> = await queryRunner.query(
         `SELECT l.${esc('productVariantId')} AS ${esc('entityId')}, l.${esc('channelId')} AS ${esc('channelId')}
          FROM ${tbl(LEGACY_VARIANT_TABLE)} l
          INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = l.${esc('productVariantId')}
          WHERE pv.${esc('deletedAt')} IS NULL
+         AND ${await notAPureSellerChannel(queryRunner, 'l')}
          AND NOT EXISTS (
              SELECT 1 FROM ${tbl('listing')} t
              WHERE t.${esc('productVariantId')} = l.${esc('productVariantId')}
-             AND t.${esc('storeId')} = l.${esc('channelId')} AND t.${esc('sellerId')} IS NULL
+             AND t.${esc('storeId')} = l.${esc('channelId')}
+             AND (t.${esc('sellerId')} IS NULL ${ofItsSeller})
          )
          AND NOT ${await redundantRow(queryRunner, 'listing', LEGACY_VARIANT_TABLE, 'l', 'channelId')}
          ORDER BY l.${esc('channelId')}, l.${esc('productVariantId')}`,
@@ -211,4 +228,18 @@ export async function copyLegacyCatalogAssignmentsOfChannels(
     const products = await copyLegacyRows(queryRunner, catalogAssignmentTables.product, channelIds);
     const collections = await copyLegacyRows(queryRunner, catalogAssignmentTables.collection, channelIds);
     return { products: products.copied, collections: collections.copied };
+}
+
+/**
+ * A condition which leaves out the v3 rows of the Channels which `migrateChannelsFromV3()`
+ * converted to pure Sellers: they have no Store, and the conversion gave their ProductVariants to
+ * the Seller's Listings.
+ */
+async function notAPureSellerChannel(queryRunner: QueryRunner, alias: string): Promise<string> {
+    const { esc, tbl } = new MigrationSql(queryRunner);
+    if (!(await queryRunner.hasTable(qualifiedTableName(queryRunner, SELLER_CHANNEL_TABLE)))) {
+        return '1 = 1';
+    }
+    return `NOT EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} sc
+        WHERE sc.${esc('channelId')} = ${alias}.${esc('channelId')} AND sc.${esc('kind')} = '${PURE_SELLER_KIND}')`;
 }
