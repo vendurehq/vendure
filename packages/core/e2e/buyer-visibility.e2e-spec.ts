@@ -1,4 +1,5 @@
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     BuyerVisibility,
     BuyerVisibilityService,
@@ -7,7 +8,7 @@ import {
     ProductVariant,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,16 +21,25 @@ import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql } from './graphql/graphql-shop';
 import {
     addCustomersToGroupDocument,
+    assignProductToChannelDocument,
+    attemptLoginDocument,
+    createAdministratorDocument,
+    createChannelDocument,
     createCustomerGroupDocument,
+    createRoleDocument,
     getCustomerListDocument,
+    removeCustomersFromGroupDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     getEligibleShippingMethodsDocument,
+    removeAllOrderLinesDocument,
+    removeItemFromOrderDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
+import { globalScope } from './utils/role-scope';
 
 const getPurchasableDocument = graphql(`
     query GetPurchasableForBuyerVisibility($id: ID!) {
@@ -737,6 +747,290 @@ describe('Buyer visibility', () => {
         it('leaves the Admin API unchanged', async () => {
             const { product } = await adminClient.query(adminProductDocument, { id: LAPTOP });
             expect(product?.variants.map(v => v.id)).toEqual(['T_1', 'T_2', 'T_3', 'T_4']);
+        });
+    });
+
+    describe('order paths and the Admin buyer', () => {
+        const adminBuyerDocument = adminGraphql(`
+            query AdminPurchasableForBuyer($id: ID!, $buyer: PurchasableBuyerInput) {
+                productVariant(id: $id) {
+                    purchasable(buyer: $buyer) {
+                        isPurchasable
+                        reason
+                        detail
+                    }
+                    offers {
+                        purchasable(buyer: $buyer) {
+                            reason
+                        }
+                    }
+                }
+            }
+        `);
+        const addItemDocument = graphql(`
+            mutation AddItemForBuyerVisibility($id: ID!) {
+                addItemToOrder(productVariantId: $id, quantity: 1) {
+                    ... on Order {
+                        id
+                    }
+                    ... on VariantNotPurchasableError {
+                        errorCode
+                        reason
+                    }
+                }
+            }
+        `);
+        const activeLinesDocument = graphql(`
+            query ActiveLinesForBuyerVisibility {
+                activeOrder {
+                    lines {
+                        id
+                        notPurchasableReason
+                        productVariant {
+                            id
+                        }
+                    }
+                }
+            }
+        `);
+        const createDraftDocument = adminGraphql(`
+            mutation CreateDraftForBuyerVisibility {
+                createDraftOrder {
+                    id
+                }
+            }
+        `);
+        const draftCustomerDocument = adminGraphql(`
+            mutation DraftCustomerForBuyerVisibility($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                    __typename
+                }
+            }
+        `);
+        const draftItemDocument = adminGraphql(`
+            mutation DraftItemForBuyerVisibility($orderId: ID!, $id: ID!) {
+                addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $id, quantity: 1 }) {
+                    __typename
+                    ... on VariantNotPurchasableError {
+                        reason
+                    }
+                }
+            }
+        `);
+
+        const orderReasonsDocument = adminGraphql(`
+            query OrderReasonsForBuyerVisibility($id: ID!) {
+                order(id: $id) {
+                    lines {
+                        notPurchasableReason
+                    }
+                }
+            }
+        `);
+        const modifyItemDocument = adminGraphql(`
+            mutation ModifyItemForBuyerVisibility($orderId: ID!, $id: ID!) {
+                modifyOrder(
+                    input: {
+                        orderId: $orderId
+                        dryRun: true
+                        addItems: [{ productVariantId: $id, quantity: 1 }]
+                    }
+                ) {
+                    ... on VariantNotPurchasableError {
+                        reason
+                    }
+                }
+            }
+        `);
+
+        async function activeLines() {
+            const { activeOrder } = await shopClient.query(activeLinesDocument);
+            return (activeOrder?.lines ?? []).map(l => [l.productVariant.id, l.notPurchasableReason]);
+        }
+
+        beforeAll(async () => {
+            await adminClient.query(removeCustomersFromGroupDocument, {
+                groupId: wholesaleGroupId,
+                customerIds: [companyA.id],
+            });
+            await adminClient.query(setCatalogDocument, {
+                input: {
+                    id: companyACatalogId,
+                    name: 'CA',
+                    targets: [groupTarget(companyAGroupId)],
+                    productVariantIds: ['T_1', 'T_2'],
+                },
+            });
+            await asCustomer(companyA);
+            await shopClient.query(removeAllOrderLinesDocument);
+            await asCustomer(other);
+            await shopClient.query(removeAllOrderLinesDocument);
+        });
+
+        it('checks a buyer given to the Admin API purchasable fields', async () => {
+            const { productVariant } = await adminClient.query(adminBuyerDocument, {
+                id: 'T_6',
+                buyer: { customerId: companyA.id },
+            });
+            expect(productVariant?.purchasable).toMatchObject({
+                isPurchasable: false,
+                reason: 'NOT_VISIBLE_TO_BUYER',
+                detail: expect.any(String),
+            });
+            expect(productVariant?.offers).toEqual([{ purchasable: { reason: 'NOT_VISIBLE_TO_BUYER' } }]);
+
+            const without = await adminClient.query(adminBuyerDocument, { id: 'T_6' });
+            expect(without.productVariant?.purchasable.isPurchasable).toBe(true);
+        });
+
+        it('rejects a buyer which is not a Customer', async () => {
+            await expect(
+                adminClient.query(adminBuyerDocument, { id: 'T_6', buyer: { customerId: 'T_999' } }),
+            ).rejects.toThrow('No Customer with the id');
+        });
+
+        it('passes the Company of the buyer to the strategies', async () => {
+            const { productVariant } = await adminClient.query(adminBuyerDocument, {
+                id: 'T_6',
+                buyer: { customerId: companyA.id, companyId: 'T_7' },
+            });
+            expect(productVariant?.purchasable.detail).toContain('(Company 7)');
+        });
+
+        it('needs ReadCustomer to check a buyer', async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: { code: 'catalog-reader', description: '', permissions: [Permission.ReadCatalog] },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'catalog@test.com',
+                    firstName: 'Catalog',
+                    lastName: 'Reader',
+                    password: 'test',
+                    roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
+                },
+            });
+            await adminClient.asUserWithCredentials('catalog@test.com', 'test');
+            try {
+                await expect(
+                    adminClient.query(adminBuyerDocument, { id: 'T_6', buyer: { customerId: companyA.id } }),
+                ).rejects.toThrow('You are not currently authorized');
+            } finally {
+                await adminClient.asSuperAdmin();
+            }
+        });
+
+        it('checks the lines of a draft order when it gets another Customer', async () => {
+            const { createDraftOrder } = await adminClient.query(createDraftDocument);
+            const orderId = createDraftOrder.id;
+            await adminClient.query(draftItemDocument, { orderId, id: 'T_6' });
+            await adminClient.query(draftCustomerDocument, { orderId, customerId: companyA.id });
+
+            const { order } = await adminClient.query(orderReasonsDocument, { id: orderId });
+            expect(order?.lines).toEqual([{ notPurchasableReason: 'NOT_VISIBLE_TO_BUYER' }]);
+
+            const { modifyOrder } = await adminClient.query(modifyItemDocument, { orderId, id: 'T_6' });
+            expect(modifyOrder).toEqual({ reason: 'NOT_VISIBLE_TO_BUYER' });
+        });
+
+        it("checks the catalogs of the draft order's Store, from another Channel", async () => {
+            const { createChannel } = await adminClient.query(createChannelDocument, {
+                input: {
+                    code: 'store-b',
+                    token: 'store-b-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    defaultCurrencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                },
+            });
+            await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: (createChannel as { id: string }).id, productIds: [LAPTOP] },
+            });
+            adminClient.setChannelToken('store-b-token');
+            await adminClient.query(setCatalogDocument, {
+                input: {
+                    name: 'CA in B',
+                    targets: [groupTarget(companyAGroupId)],
+                    productVariantIds: ['T_1'],
+                },
+            });
+            const { createDraftOrder } = await adminClient.query(createDraftDocument);
+            const orderId = createDraftOrder.id;
+            await adminClient.query(draftCustomerDocument, { orderId, customerId: companyA.id });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+            // T_2 is in the Company A catalog of the default Store, but not of Store B
+            const hidden = await adminClient.query(draftItemDocument, { orderId, id: 'T_2' });
+            expect(hidden.addItemToDraftOrder).toMatchObject({ reason: 'NOT_VISIBLE_TO_BUYER' });
+            const visible = await adminClient.query(draftItemDocument, { orderId, id: 'T_1' });
+            expect(visible.addItemToDraftOrder).toEqual({ __typename: 'Order' });
+        });
+
+        it('does not add a hidden variant in the Shop API or to a draft order', async () => {
+            await asCustomer(companyA);
+            const { addItemToOrder } = await shopClient.query(addItemDocument, { id: 'T_6' });
+            expect(addItemToOrder).toEqual({
+                errorCode: ErrorCode.VARIANT_NOT_PURCHASABLE_ERROR,
+                reason: 'UNAVAILABLE',
+            });
+
+            const { createDraftOrder } = await adminClient.query(createDraftDocument);
+            await adminClient.query(draftCustomerDocument, {
+                orderId: createDraftOrder.id,
+                customerId: companyA.id,
+            });
+            const { addItemToDraftOrder } = await adminClient.query(draftItemDocument, {
+                orderId: createDraftOrder.id,
+                id: 'T_6',
+            });
+            expect(addItemToDraftOrder).toEqual({
+                __typename: 'VariantNotPurchasableError',
+                reason: 'NOT_VISIBLE_TO_BUYER',
+            });
+            const visible = await adminClient.query(draftItemDocument, {
+                orderId: createDraftOrder.id,
+                id: 'T_1',
+            });
+            expect(visible.addItemToDraftOrder).toEqual({ __typename: 'Order' });
+        });
+
+        it('keeps a hidden guest line at login, and blocks the checkout until it is removed', async () => {
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemDocument, { id: 'T_6' });
+            await shopClient.query(attemptLoginDocument, { username: companyA.email, password: 'test' });
+
+            expect(await activeLines()).toEqual([['T_6', 'UNAVAILABLE']]);
+            await shopClient.query(addItemDocument, { id: 'T_1' });
+            await shopClient.query(setShippingAddressDocument, {
+                input: { streetLine1: '1 Test Street', countryCode: 'GB' },
+            });
+            const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+            const blocked = await shopClient.query(checkoutDocument, { state: 'ArrangingPayment' });
+            expect(blocked.transitionOrderToState).toMatchObject({
+                lines: [{ productVariantId: 'T_6', reason: 'UNAVAILABLE' }],
+            });
+
+            const { activeOrder } = await shopClient.query(activeLinesDocument);
+            const hidden = activeOrder?.lines.find(l => l.productVariant.id === 'T_6');
+            await shopClient.query(removeItemFromOrderDocument, { orderLineId: hidden?.id ?? '' });
+            const passed = await shopClient.query(checkoutDocument, { state: 'ArrangingPayment' });
+            expect(passed.transitionOrderToState).toMatchObject({ state: 'ArrangingPayment' });
+        });
+
+        it('records the reason on the active Order when the visibility of the buyer changes', async () => {
+            await asCustomer(other);
+            await shopClient.query(addItemDocument, { id: 'T_6' });
+            expect(await activeLines()).toEqual([['T_6', null]]);
+
+            await adminClient.query(addCustomersToGroupDocument, {
+                groupId: companyAGroupId,
+                customerIds: [other.id],
+            });
+
+            await pollUntil(async () => (await activeLines())[0]?.[1] === 'UNAVAILABLE');
         });
     });
 });

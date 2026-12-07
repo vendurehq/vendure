@@ -141,6 +141,7 @@ import { Store } from '../../entity/store/store.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
+import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { CouponCodeEvent } from '../../event-bus/events/coupon-code-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
@@ -289,6 +290,8 @@ export interface RepriceOrderInput {
     previous?: OrderPricingPrevious;
 }
 
+const CUSTOMER_IDS_PER_QUERY = 500;
+
 /**
  * @description
  * Contains methods relating to {@link Order} entities.
@@ -335,6 +338,11 @@ export class OrderService implements OnApplicationBootstrap {
 
     /** @internal */
     onApplicationBootstrap() {
+        this.eventBus.ofType(BuyerVisibilityChangeEvent).subscribe(event => {
+            void this.checkActiveOrdersOfCustomers(event).catch((e: Error) =>
+                Logger.error(e.message, undefined, e.stack),
+            );
+        });
         // Unassigning a ShippingMethod from a channel leaves a stale ShippingLine on
         // active orders in that channel, which can no longer use the method. The
         // handler blocks so the cleanup shares the removal's transaction and a failure
@@ -354,6 +362,43 @@ export class OrderService implements OnApplicationBootstrap {
                 }
             },
         });
+    }
+
+    /**
+     * Records the reasons of the lines in the active Orders of the Customers whose buyer visibility
+     * changed. Checkout checks again, so an Order missed here is still stopped there.
+     */
+    private async checkActiveOrdersOfCustomers(event: BuyerVisibilityChangeEvent) {
+        const { ctx, customerIds, storeId } = event;
+        if (!customerIds?.length) {
+            return;
+        }
+        const orders: Order[] = [];
+        // In chunks, as a database limits the parameters of a statement
+        for (let i = 0; i < customerIds.length; i += CUSTOMER_IDS_PER_QUERY) {
+            orders.push(
+                ...(await this.connection.getRepository(ctx, Order).find({
+                    where: {
+                        customerId: In(customerIds.slice(i, i + CUSTOMER_IDS_PER_QUERY)),
+                        active: true,
+                        ...(storeId != null ? { storeId } : {}),
+                    },
+                    relations: { lines: true },
+                })),
+            );
+        }
+        for (const order of orders) {
+            try {
+                await this.checkOrderLines(ctx, order);
+            } catch (e: unknown) {
+                const error = e instanceof Error ? e : new Error(String(e));
+                Logger.error(
+                    `Failed to check the lines of Order ${order.code}: ${error.message}`,
+                    undefined,
+                    error.stack,
+                );
+            }
+        }
     }
 
     /**
@@ -1212,6 +1257,8 @@ export class OrderService implements OnApplicationBootstrap {
             stockCtx,
             items.map(item => item.productVariantId),
         );
+        // Buyer visibility is that of the Order's Store, as at checkout
+        const visibilityCtx = await this.requestContextService.forOrderMarket(ctx, order);
         addItem: for (const item of items) {
             const { productVariantId, quantity, customFields } = item;
             const sellerId = item.sellerId ?? null;
@@ -1258,6 +1305,14 @@ export class OrderService implements OnApplicationBootstrap {
             const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
             if (gateReason) {
                 errorResults.push(this.toNotPurchasableResult(ctx, { productVariantId, reason: gateReason }));
+                continue;
+            }
+            // The Order's buyer, who in a draft order is not the active User, may not see it. The
+            // keys are resolved again, as an item added to an Order must not rest on cached ones
+            if (!(await this.isVisibleToOrderBuyer(visibilityCtx, order, variant.id))) {
+                errorResults.push(
+                    this.toNotPurchasableResult(ctx, { productVariantId, reason: 'NOT_VISIBLE_TO_BUYER' }),
+                );
                 continue;
             }
             // The other lines of the same offer draw on the same stock
@@ -1443,6 +1498,17 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
+     * Whether the buyer of the Order can see the variant. The keys are resolved again, as an item
+     * added to an Order must not rest on cached ones. `orderCtx` is in the Order's Store.
+     */
+    private isVisibleToOrderBuyer(orderCtx: RequestContext, order: Order, variantId: ID): Promise<boolean> {
+        return this.buyerVisibilityService.isVisibleToBuyer(orderCtx, variantId, {
+            buyer: this.buyerIdentityService.forCustomer(orderCtx, order.customerId),
+            fresh: true,
+        });
+    }
+
+    /**
      * The first line of a modification that cannot be bought. A variant that cannot be found is left
      * to the OrderModifier, which reports it.
      */
@@ -1452,12 +1518,16 @@ export class OrderService implements OnApplicationBootstrap {
         order: Order,
     ): Promise<UnpurchasableVariantError | undefined> {
         const newLines = [];
+        const visibilityCtx = await this.requestContextService.forOrderMarket(ctx, order);
         for (const item of input.addItems ?? []) {
             const sellerId = item.sellerId ?? null;
             const variant = await this.findVariantToAdd(ctx, item.productVariantId, sellerId);
             if (variant && sellerId != null && !(await this.isOfferListed(ctx, variant, sellerId))) {
                 // A Seller's offer needs the Seller's approved Listing in the Store
                 return new UnpurchasableVariantError(variant.id, 'NOT_LISTED');
+            }
+            if (variant && !(await this.isVisibleToOrderBuyer(visibilityCtx, order, variant.id))) {
+                return new UnpurchasableVariantError(variant.id, 'NOT_VISIBLE_TO_BUYER');
             }
             if (variant) {
                 newLines.push({
@@ -3245,6 +3315,10 @@ export class OrderService implements OnApplicationBootstrap {
         let updatedOrder = customerChanged
             ? await this.applyPriceAdjustmentsForNewCustomer(ctx, order)
             : order;
+        // The new Customer may not see some of the lines
+        if (customerChanged && (updatedOrder.active || updatedOrder.state === 'Draft')) {
+            await this.checkOrderLines(ctx, updatedOrder);
+        }
         // Check that any applied couponCodes are still valid now that
         // we know the Customer.
         // In ArrangingPayment the coupons were checked on the move there.
