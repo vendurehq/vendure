@@ -1,0 +1,591 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+
+import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
+import { idsAreEqual } from '../../../common/utils';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { AssetEvent } from '../../../event-bus/events/asset-event';
+import { CollectionModificationEvent } from '../../../event-bus/events/collection-modification-event';
+import { ListingEvent } from '../../../event-bus/events/listing-event';
+import { MarketEvent } from '../../../event-bus/events/market-event';
+import { MarketTaxSettingsEvent } from '../../../event-bus/events/market-tax-settings-event';
+import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
+import { PriceListEvent } from '../../../event-bus/events/price-list-event';
+import { PriceListValidityEvent } from '../../../event-bus/events/price-list-validity-event';
+import { ProductEvent } from '../../../event-bus/events/product-event';
+import { ProductStoreEvent } from '../../../event-bus/events/product-store-event';
+import { ProductVariantEvent } from '../../../event-bus/events/product-variant-event';
+import { StockMovementEvent } from '../../../event-bus/events/stock-movement-event';
+import { StoreStockSettingsEvent } from '../../../event-bus/events/store-stock-settings-event';
+
+/**
+ * @description
+ * A set of ProductVariants: the given variants, plus every variant of the given Products.
+ */
+export interface SearchVariantSelection {
+    productIds: ID[];
+    variantIds: ID[];
+}
+
+/**
+ * @description
+ * The price rows of one Market to write: those of the selected variants, or of every variant of
+ * the Market's Store (`'all'`). A price row holds the buy box, the lowest and highest offer, the
+ * listed status and the stock status of a variant in the Market.
+ */
+export interface SearchMarketScope {
+    marketId: ID;
+    storeId: ID;
+    variants: SearchVariantSelection | 'all';
+}
+
+/**
+ * @description
+ * The part of the search index which a change touches. The indexer writes only these rows:
+ *
+ * - `text`: the text rows of the variants (one per language), with their facets, collections and
+ *   assets. These rows are global, so a change writes them once, whatever the number of Stores.
+ * - `memberPrices`: the price rows of the variants in every Market of every Store they are a
+ *   member of. Used when the Stores are not known when the change is mapped, as for a new variant.
+ * - `markets`: the price rows of some variants, or of all of them, in the named Markets.
+ * - `stores`: the full rebuild of a Store: the price rows in each of its Markets, and the text rows
+ *   of its members.
+ * - `deleted`: every row of the variants.
+ * - `deletedMarketIds`: every price row of the Markets.
+ */
+export interface SearchIndexScope {
+    text: SearchVariantSelection & { assetIds: ID[] };
+    memberPrices: SearchVariantSelection;
+    markets: SearchMarketScope[];
+    stores: ID[];
+    deleted: SearchVariantSelection;
+    deletedMarketIds: ID[];
+}
+
+/**
+ * @description
+ * A Market as the scope mapper sees it. An empty `stockLocationIds` narrows nothing: every
+ * location of an offer serves the Market.
+ */
+export interface SearchScopeMarket {
+    id: ID;
+    storeId: ID;
+    currencyCode: CurrencyCode;
+    stockLocationIds: ID[];
+}
+
+/**
+ * @description
+ * A StockLocation as the scope mapper sees it: its owner, and the Stores it is assigned to.
+ */
+export interface SearchScopeStockLocation {
+    id: ID;
+    ownerStoreId: ID | null;
+    ownerSellerId: ID | null;
+    assignedStoreIds: ID[];
+}
+
+/**
+ * @description
+ * The data the {@link SearchIndexScopeMapper} reads. The database implementation is
+ * `DbSearchIndexScopeData`; unit tests use an in-memory one.
+ */
+export interface SearchIndexScopeData {
+    /** The Markets of the given Stores, or of all Stores when `storeIds` is undefined, optionally in one currency */
+    getMarkets(filter: { storeIds?: ID[]; currencyCode?: CurrencyCode }): Promise<SearchScopeMarket[]>;
+    /** The Stores in which the Seller has a Listing, whatever its status */
+    getSellerStoreIds(sellerIds: ID[]): Promise<ID[]>;
+    /** The StockLocations which the Sellers own */
+    getSellerStockLocationIds(sellerIds: ID[]): Promise<ID[]>;
+    /** The variants which have an entry in the list */
+    getPriceListVariantIds(priceListId: ID): Promise<ID[]>;
+    /** The owner Store of each given Product, `null` for a global one. Unknown Products are left out. */
+    getProductOwnerStoreIds(productIds: ID[]): Promise<Map<string, ID | null>>;
+    /** The Product of each given variant. Unknown variants are left out. */
+    getProductIdsOfVariants(variantIds: ID[]): Promise<Map<string, ID>>;
+    getStockLocations(stockLocationIds: ID[]): Promise<SearchScopeStockLocation[]>;
+}
+
+/**
+ * The PriceList settings which change the catalog prices that a list sets. A PriceListEvent which
+ * updates none of them, such as a new name, needs no reindex.
+ */
+const PRICE_LIST_PRICE_FIELDS = [
+    'enabled',
+    'marketIds',
+    'percentageAdjustment',
+    'pricesIncludeTax',
+    'priority',
+    'targets',
+    'validFrom',
+    'validUntil',
+] as const;
+
+/**
+ * The PriceList settings which can make a list set catalog prices, or stop it. A list which sets
+ * none now, and whose update changes none of these, set none before either.
+ */
+const PRICE_LIST_RELEVANCE_FIELDS = ['enabled', 'targets', 'validFrom', 'validUntil'] as const;
+
+/**
+ * The ProductVariant settings which change its price rows in every Store: the tax category changes
+ * the price with tax, and the others its stock status. Its prices themselves are price list entries.
+ */
+const VARIANT_PRICE_FIELDS = [
+    'taxCategoryId',
+    'trackInventory',
+    'outOfStockThreshold',
+    'useGlobalOutOfStockThreshold',
+    'stockOnHand',
+    'stockLevels',
+] as const;
+
+/**
+ * The Market settings, other than its tax settings and exclusions, which change its price rows. The
+ * tax settings are handled by the MarketTaxSettingsEvent, which is fired only when a value changes.
+ */
+const MARKET_PRICE_FIELDS = ['currencyCode', 'stockLocationIds'] as const;
+
+export function emptySearchIndexScope(): SearchIndexScope {
+    return {
+        text: { productIds: [], variantIds: [], assetIds: [] },
+        memberPrices: { productIds: [], variantIds: [] },
+        markets: [],
+        stores: [],
+        deleted: { productIds: [], variantIds: [] },
+        deletedMarketIds: [],
+    };
+}
+
+export function isEmptySearchIndexScope(scope: SearchIndexScope): boolean {
+    return (
+        isEmptySelection(scope.text) &&
+        scope.text.assetIds.length === 0 &&
+        isEmptySelection(scope.memberPrices) &&
+        scope.markets.length === 0 &&
+        scope.stores.length === 0 &&
+        isEmptySelection(scope.deleted) &&
+        scope.deletedMarketIds.length === 0
+    );
+}
+
+/**
+ * @description
+ * Merges scopes into one, so that a change which several events report, or several changes to the
+ * same rows, are indexed once. Price scopes are merged per Market, and `'all'` absorbs a selection.
+ */
+export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchIndexScope {
+    const result = emptySearchIndexScope();
+    const markets = new Map<string, SearchMarketScope>();
+    for (const scope of scopes) {
+        result.text = {
+            ...mergeSelections(result.text, scope.text),
+            assetIds: uniqueIds([...result.text.assetIds, ...scope.text.assetIds]),
+        };
+        result.memberPrices = mergeSelections(result.memberPrices, scope.memberPrices);
+        result.deleted = mergeSelections(result.deleted, scope.deleted);
+        result.stores = uniqueIds([...result.stores, ...scope.stores]);
+        result.deletedMarketIds = uniqueIds([...result.deletedMarketIds, ...scope.deletedMarketIds]);
+        for (const market of scope.markets) {
+            const key = String(market.marketId);
+            const existing = markets.get(key);
+            if (!existing) {
+                markets.set(key, { ...market });
+            } else if (existing.variants !== 'all') {
+                existing.variants =
+                    market.variants === 'all' ? 'all' : mergeSelections(existing.variants, market.variants);
+            }
+        }
+    }
+    const storeIds = new Set(result.stores.map(String));
+    const deletedMarketIds = new Set(result.deletedMarketIds.map(String));
+    // A full Store rebuild or a deleted Market covers the price rows of its Markets
+    result.markets = [...markets.values()].filter(
+        market => !storeIds.has(String(market.storeId)) && !deletedMarketIds.has(String(market.marketId)),
+    );
+    return result;
+}
+
+/**
+ * @description
+ * Maps each change which the search index follows to the rows it touches (see
+ * {@link SearchIndexScope}). The rules:
+ *
+ * - A global Product or variant: its text rows only. A Store-owned one: its text rows and its price
+ *   rows in its Store's Markets, because a Store-owned variant's enabled flag lists it there. A
+ *   variant's tax category or stock settings also change its price rows in every Store.
+ * - A new variant: its text rows, and its price rows in every Store it is a member of.
+ * - A `ProductStoreEvent` or `ListingEvent`: the price rows of the variants in the Store's Markets,
+ *   because the listed status, the buy box and the lowest and highest offer can change.
+ * - A price list change: the price rows in the Markets where the list applies. Those are the
+ *   Markets of its currency in its owner's reach: every Store for a global list, the owner Store,
+ *   or every Store in which the owner Seller has a Listing. Named Markets narrow them. Only a list
+ *   which sets catalog prices counts: public, enabled and valid now. An entry change touches the
+ *   entries' variants; a list change touches the list's variants, or every variant when the list
+ *   has a percentage adjustment, which applies to the variants that have no entry.
+ * - A `PriceListValidityEvent`: each started and ended list, by the same rule.
+ * - A Market exclusion: the named Products and variants in that Market. A new Market, or a change of
+ *   its currency or stock locations: all its price rows. A deleted Market: its price rows go.
+ * - A `StockMovementEvent`: the moved variants, in the Markets the movement's location serves.
+ * - Store stock settings, or a Market's tax settings: all price rows of the Store's or Market's
+ *   Markets.
+ * - A change of a Store's `globalCatalog`: the Store's full rebuild.
+ */
+export class SearchIndexScopeMapper {
+    constructor(private readonly data: SearchIndexScopeData) {}
+
+    async forProductEvent(event: ProductEvent): Promise<SearchIndexScope> {
+        const product = event.entity;
+        const selection = { productIds: [product.id], variantIds: [] };
+        if (event.type === 'deleted') {
+            return { ...emptySearchIndexScope(), deleted: selection };
+        }
+        return this.forCatalogChange(selection, product.ownerStoreId ?? null, event.type === 'created');
+    }
+
+    async forVariantEvent(event: ProductVariantEvent): Promise<SearchIndexScope> {
+        const variantIds = event.entity.map(variant => variant.id);
+        if (event.type === 'deleted') {
+            return { ...emptySearchIndexScope(), deleted: { productIds: [], variantIds } };
+        }
+        const productIds = await this.data.getProductIdsOfVariants(variantIds);
+        const owners = await this.data.getProductOwnerStoreIds(uniqueIds([...productIds.values()]));
+        const byOwner = new Map<string, { ownerStoreId: ID | null; variantIds: ID[] }>();
+        for (const variantId of variantIds) {
+            const productId = productIds.get(String(variantId));
+            const ownerStoreId = productId != null ? (owners.get(String(productId)) ?? null) : null;
+            const key = String(ownerStoreId);
+            const group = byOwner.get(key) ?? { ownerStoreId, variantIds: [] };
+            group.variantIds.push(variantId);
+            byOwner.set(key, group);
+        }
+        const pricesChanged = event.type === 'created' || variantPricesChanged(event.input);
+        const scopes = await Promise.all(
+            [...byOwner.values()].map(group =>
+                this.forCatalogChange(
+                    { productIds: [], variantIds: group.variantIds },
+                    group.ownerStoreId,
+                    pricesChanged,
+                ),
+            ),
+        );
+        return mergeSearchIndexScopes(...scopes);
+    }
+
+    forAssetEvent(event: AssetEvent): SearchIndexScope {
+        const scope = emptySearchIndexScope();
+        if (event.type === 'updated') {
+            scope.text.assetIds = [event.entity.id];
+        }
+        return scope;
+    }
+
+    forCollectionModificationEvent(event: CollectionModificationEvent): SearchIndexScope {
+        const scope = emptySearchIndexScope();
+        scope.text.variantIds = uniqueIds(event.productVariantIds);
+        return scope;
+    }
+
+    async forProductStoreEvent(event: ProductStoreEvent): Promise<SearchIndexScope> {
+        return this.inStoreMarkets([event.store.id], { productIds: [event.product.id], variantIds: [] });
+    }
+
+    async forListingEvent(event: ListingEvent): Promise<SearchIndexScope> {
+        if (event.variantCreated) {
+            // The ProductVariantEvent of type 'created' indexes the new variant in all its Stores
+            return emptySearchIndexScope();
+        }
+        return this.inStoreMarkets([event.store.id], {
+            productIds: [],
+            variantIds: [event.productVariant.id],
+        });
+    }
+
+    async forPriceListEntryEvent(event: PriceListEntryEvent, now = new Date()): Promise<SearchIndexScope> {
+        const { priceList, entries } = event;
+        if (!setsCatalogPrices(priceList, now) || entries.length === 0) {
+            return emptySearchIndexScope();
+        }
+        const markets = await this.getListMarkets(priceList, true);
+        return toMarketScopes(markets, {
+            productIds: [],
+            variantIds: uniqueIds(entries.map(entry => entry.productVariantId)),
+        });
+    }
+
+    async forPriceListEvent(event: PriceListEvent, now = new Date()): Promise<SearchIndexScope> {
+        const list = event.entity;
+        if (event.type === 'created' || event.type === 'deleted') {
+            if (!setsCatalogPrices(list, now)) {
+                return emptySearchIndexScope();
+            }
+            // A new list has no entries yet. A deleted list's entries are gone, so all its Markets'
+            // rows are rewritten unless it priced none.
+            if (event.type === 'created' && list.percentageAdjustment == null) {
+                return emptySearchIndexScope();
+            }
+            return toMarketScopes(await this.getListMarkets(list, true), 'all');
+        }
+        const input = (event.input ?? {}) as Record<string, unknown>;
+        const changed = (fields: readonly string[]) => fields.some(field => input[field] !== undefined);
+        if (!changed(PRICE_LIST_PRICE_FIELDS)) {
+            return emptySearchIndexScope();
+        }
+        if (!setsCatalogPrices(list, now) && !changed(PRICE_LIST_RELEVANCE_FIELDS)) {
+            return emptySearchIndexScope();
+        }
+        // The event holds only the new state: with new Markets, those the list applied in before
+        // are unknown, so every Market of its owner's reach in its currency is rewritten.
+        const markets = await this.getListMarkets(list, !changed(['marketIds']));
+        // A percentage adjustment, now or before, prices every variant which has no entry
+        const variants =
+            list.percentageAdjustment != null || changed(['percentageAdjustment'])
+                ? 'all'
+                : { productIds: [], variantIds: await this.data.getPriceListVariantIds(list.id) };
+        return toMarketScopes(markets, variants);
+    }
+
+    async forPriceListValidityEvent(event: PriceListValidityEvent): Promise<SearchIndexScope> {
+        const lists = uniqueById([...event.started, ...event.ended]);
+        const scopes = await Promise.all(
+            lists
+                // The validity changed, so whether the list is valid now is not checked
+                .filter(list => list.enabled && isPublic(list))
+                .map(async list => {
+                    const variants =
+                        list.percentageAdjustment != null
+                            ? 'all'
+                            : { productIds: [], variantIds: await this.data.getPriceListVariantIds(list.id) };
+                    return toMarketScopes(await this.getListMarkets(list, true), variants);
+                }),
+        );
+        return mergeSearchIndexScopes(...scopes);
+    }
+
+    forMarketEvent(event: MarketEvent): SearchIndexScope {
+        const market = event.entity;
+        if (event.type === 'deleted') {
+            return { ...emptySearchIndexScope(), deletedMarketIds: [market.id] };
+        }
+        if (event.type === 'created') {
+            return toMarketScopes([market], 'all');
+        }
+        const input = (event.input ?? {}) as Record<string, unknown>;
+        if ('marketId' in input) {
+            // addExclusions or removeExclusions
+            return toMarketScopes([market], {
+                productIds: (input.productIds as ID[] | undefined) ?? [],
+                variantIds: (input.productVariantIds as ID[] | undefined) ?? [],
+            });
+        }
+        if (MARKET_PRICE_FIELDS.some(field => input[field] !== undefined)) {
+            return toMarketScopes([market], 'all');
+        }
+        return emptySearchIndexScope();
+    }
+
+    forMarketTaxSettingsEvent(event: MarketTaxSettingsEvent): SearchIndexScope {
+        return toMarketScopes([event.market], 'all');
+    }
+
+    async forStoreStockSettingsEvent(event: StoreStockSettingsEvent): Promise<SearchIndexScope> {
+        return toMarketScopes(await this.data.getMarkets({ storeIds: [event.store.id] }), 'all');
+    }
+
+    /**
+     * @description
+     * A change of the Store's `globalCatalog`: which global Products it lists changes, so the
+     * Store is rebuilt.
+     */
+    forGlobalCatalogChange(storeId: ID): SearchIndexScope {
+        return { ...emptySearchIndexScope(), stores: [storeId] };
+    }
+
+    async forStockMovementEvent(event: StockMovementEvent): Promise<SearchIndexScope> {
+        const variantsByLocation = new Map<string, ID[]>();
+        for (const movement of event.stockMovements) {
+            const variantId = movement.productVariant?.id;
+            const locationId = movement.stockLocationId ?? movement.stockLocation?.id;
+            if (variantId == null || locationId == null) {
+                continue;
+            }
+            const key = String(locationId);
+            variantsByLocation.set(key, [...(variantsByLocation.get(key) ?? []), variantId]);
+        }
+        if (variantsByLocation.size === 0) {
+            return emptySearchIndexScope();
+        }
+        const locations = await this.data.getStockLocations([...variantsByLocation.keys()]);
+        const scopes = await Promise.all(
+            locations.map(async location =>
+                toMarketScopes(await this.getMarketsServedBy(location), {
+                    productIds: [],
+                    variantIds: uniqueIds(variantsByLocation.get(String(location.id)) ?? []),
+                }),
+            ),
+        );
+        return mergeSearchIndexScopes(...scopes);
+    }
+
+    /**
+     * The Markets in which a location's stock counts (see `StockLocationService.getOfferStockLocationIds`):
+     * a Store's location serves the Store's offers in each Market whose list is empty or names it. A
+     * Seller's location serves the Seller's offers in each Store the Seller sells in, in each Market
+     * whose list names it, or names none of the Seller's locations.
+     */
+    private async getMarketsServedBy(location: SearchScopeStockLocation): Promise<SearchScopeMarket[]> {
+        if (location.ownerSellerId == null) {
+            const shopStoreIds = uniqueIds([
+                ...(location.ownerStoreId != null ? [location.ownerStoreId] : []),
+                ...location.assignedStoreIds,
+            ]);
+            const shopMarkets = shopStoreIds.length
+                ? await this.data.getMarkets({ storeIds: shopStoreIds })
+                : [];
+            return shopMarkets.filter(
+                market =>
+                    market.stockLocationIds.length === 0 || includesId(market.stockLocationIds, location.id),
+            );
+        }
+        const [storeIds, sellerLocationIds] = await Promise.all([
+            this.data.getSellerStoreIds([location.ownerSellerId]),
+            this.data.getSellerStockLocationIds([location.ownerSellerId]),
+        ]);
+        const markets = storeIds.length ? await this.data.getMarkets({ storeIds }) : [];
+        return markets.filter(market => {
+            const named = market.stockLocationIds.filter(id => includesId(sellerLocationIds, id));
+            return named.length === 0 || includesId(named, location.id);
+        });
+    }
+
+    private async forCatalogChange(
+        selection: SearchVariantSelection,
+        ownerStoreId: ID | null,
+        pricesChanged: boolean,
+    ): Promise<SearchIndexScope> {
+        if (ownerStoreId != null) {
+            const storeScope = await this.inStoreMarkets([ownerStoreId], selection);
+            storeScope.text = { ...selection, assetIds: [] };
+            return storeScope;
+        }
+        const scope = emptySearchIndexScope();
+        scope.text = { ...selection, assetIds: [] };
+        if (pricesChanged) {
+            scope.memberPrices = selection;
+        }
+        return scope;
+    }
+
+    private async inStoreMarkets(
+        storeIds: ID[],
+        selection: SearchVariantSelection,
+    ): Promise<SearchIndexScope> {
+        return toMarketScopes(await this.data.getMarkets({ storeIds }), selection);
+    }
+
+    /**
+     * The Markets of the list's currency in its owner's reach, narrowed by its named Markets when
+     * `narrow` is set. Markets which were not loaded on the list narrow nothing.
+     */
+    private async getListMarkets(list: PriceList, narrow: boolean): Promise<SearchScopeMarket[]> {
+        const { currencyCode } = list;
+        let markets: SearchScopeMarket[];
+        if (list.ownerSellerId != null) {
+            const sellerStoreIds = await this.data.getSellerStoreIds([list.ownerSellerId]);
+            const storeIds =
+                list.ownerStoreId != null
+                    ? sellerStoreIds.filter(id => idsAreEqual(id, list.ownerStoreId))
+                    : sellerStoreIds;
+            markets = storeIds.length ? await this.data.getMarkets({ storeIds, currencyCode }) : [];
+        } else if (list.ownerStoreId != null) {
+            markets = await this.data.getMarkets({ storeIds: [list.ownerStoreId], currencyCode });
+        } else {
+            markets = await this.data.getMarkets({ currencyCode });
+        }
+        const named = list.markets ?? [];
+        if (!narrow || named.length === 0) {
+            return markets;
+        }
+        return markets.filter(market => named.some(m => idsAreEqual(m.id, market.id)));
+    }
+}
+
+/**
+ * Whether a variant update can change its price rows. An update with no input, which another
+ * service may publish, counts as one.
+ */
+function variantPricesChanged(input: unknown): boolean {
+    if (!Array.isArray(input) || input.some(item => item == null || typeof item !== 'object')) {
+        return true;
+    }
+    return input.some(item => VARIANT_PRICE_FIELDS.some(field => item[field] !== undefined));
+}
+
+/**
+ * Whether the list sets catalog prices now: public, enabled and in its validity window, from
+ * `validFrom` (included) to `validUntil` (excluded), as the price list resolver reads it. Targets
+ * which were not loaded count as public, so that no change is missed.
+ */
+function setsCatalogPrices(list: PriceList, now: Date): boolean {
+    if (!list.enabled || !isPublic(list)) {
+        return false;
+    }
+    const from = list.validFrom != null ? new Date(list.validFrom) : null;
+    const until = list.validUntil != null ? new Date(list.validUntil) : null;
+    return (from == null || from <= now) && (until == null || now < until);
+}
+
+function isPublic(list: PriceList): boolean {
+    return list.targets == null || list.targets.some(target => target.type === PUBLIC_BUYER_TARGET_TYPE);
+}
+
+function toMarketScopes(
+    markets: Array<Pick<SearchScopeMarket, 'id' | 'storeId'>>,
+    variants: SearchVariantSelection | 'all',
+): SearchIndexScope {
+    const scope = emptySearchIndexScope();
+    if (variants !== 'all' && isEmptySelection(variants)) {
+        return scope;
+    }
+    scope.markets = uniqueById(markets).map(market => ({
+        marketId: market.id,
+        storeId: market.storeId,
+        variants: variants === 'all' ? 'all' : { ...variants },
+    }));
+    return scope;
+}
+
+function isEmptySelection(selection: SearchVariantSelection): boolean {
+    return selection.productIds.length === 0 && selection.variantIds.length === 0;
+}
+
+function mergeSelections(a: SearchVariantSelection, b: SearchVariantSelection): SearchVariantSelection {
+    return {
+        productIds: uniqueIds([...a.productIds, ...b.productIds]),
+        variantIds: uniqueIds([...a.variantIds, ...b.variantIds]),
+    };
+}
+
+function includesId(ids: ID[], id: ID): boolean {
+    return ids.some(other => idsAreEqual(other, id));
+}
+
+function uniqueIds(ids: ID[]): ID[] {
+    return uniqueBy(ids, id => id);
+}
+
+function uniqueById<T extends { id: ID }>(items: T[]): T[] {
+    return uniqueBy(items, item => item.id);
+}
+
+function uniqueBy<T>(items: T[], keyOf: (item: T) => ID): T[] {
+    const seen = new Set<string>();
+    return items.filter(item => {
+        const key = String(keyOf(item));
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
+}
