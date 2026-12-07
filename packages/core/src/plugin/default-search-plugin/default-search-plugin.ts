@@ -7,12 +7,10 @@ import { Column, In, PrimaryColumn } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
-import { idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
-import { Region } from '../../entity/region/region.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
@@ -22,11 +20,11 @@ import { ProductEvent } from '../../event-bus/events/product-event';
 import { ProductStoreEvent } from '../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { StockMovementEvent } from '../../event-bus/events/stock-movement-event';
+import { StoreGlobalCatalogEvent } from '../../event-bus/events/store-global-catalog-event';
 import { StoreStockSettingsEvent } from '../../event-bus/events/store-stock-settings-event';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
-import { getStoreIdOfChannel } from '../../service/helpers/utils/owner-scope';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -36,6 +34,8 @@ import { BUFFER_SEARCH_INDEX_UPDATES, PLUGIN_INIT_OPTIONS } from './constants';
 import { SearchIndexItem } from './entities/search-index-item.entity';
 import { FulltextSearchService } from './fulltext-search.service';
 import { IndexerController } from './indexer/indexer.controller';
+import { SearchIndexScope, SearchIndexScopeMapper } from './indexer/search-index-scope';
+import { DbSearchIndexScopeData } from './indexer/search-index-scope-data';
 import { SearchIndexService } from './indexer/search-index.service';
 import { SearchJobBufferService } from './search-job-buffer/search-job-buffer.service';
 import { DefaultSearchPluginInitOptions } from './types';
@@ -111,44 +111,35 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
     private static indexColumnsAdded = false;
 
     /**
-     * A global TaxRate edited in one Channel changes the indexed prices of every
-     * Channel whose default tax Zone or tax country it targets, before or after the edit. The index
-     * holds prices with no Order, which get the zone rate of the default tax Zone, or the country
-     * rate of the tax country, and tax-inclusive prices are split at the same rates.
+     * Reindexes the Stores which the scope touches, in full.
      */
-    private async reindexChannelsAffectedBy(event: TaxRateEvent) {
-        const { ctx, entity: taxRate, previousTarget } = event;
-        const targets = [
-            { zoneId: taxRate.zone?.id ?? taxRate.zoneId, regionId: taxRate.region?.id ?? taxRate.regionId },
-            ...(previousTarget ? [previousTarget] : []),
-        ];
-        const zoneIds = targets.map(t => t.zoneId).filter((id): id is ID => id != null);
-        const regionIds = targets.map(t => t.regionId).filter((id): id is ID => id != null);
-        const countryCodes = regionIds.length
-            ? (await this.connection.getRepository(ctx, Region).find({ where: { id: In(regionIds) } })).map(
-                  r => r.code,
-              )
-            : [];
-        // The Stores with a Market whose default tax Zone or tax country the rate targets. A
-        // Store-owned rate applies in its Store only.
-        const markets = await this.connection.getRepository(ctx, Market).find({
-            where: taxRate.ownerStoreId != null ? { storeId: taxRate.ownerStoreId } : {},
-            select: { id: true, storeId: true, defaultTaxZoneId: true, taxCountryCode: true },
-        });
-        const storeIds = markets
-            .filter(
-                market =>
-                    zoneIds.some(id => idsAreEqual(market.defaultTaxZoneId, id)) ||
-                    (market.taxCountryCode != null && countryCodes.includes(market.taxCountryCode)),
-            )
-            .map(market => market.storeId);
-        const channels = await this.connection.getRepository(ctx, Channel).find();
-        for (const channel of channels) {
-            if (storeIds.some(storeId => idsAreEqual(getStoreIdOfChannel(channel.id), storeId))) {
-                // One Channel which can't be reindexed doesn't stop the others
-                await this.reindexChannel(ctx, channel, 'a TaxRate change');
-            }
+    private async reindexStoresIn(ctx: RequestContext, scope: SearchIndexScope, reason: string) {
+        // TODO(v4-channels P7-2): writes only the scope's rows once jobs are keyed by Store and Market.
+        const storeIds = [...scope.stores, ...scope.markets.map(market => market.storeId)];
+        if (storeIds.length === 0) {
+            return;
         }
+        // TODO(v4-channels P11-2): the Store has the Channel's id while Channel exists.
+        const channels = await this.connection
+            .getRepository(ctx, Channel)
+            .find({ where: { id: In(storeIds) } });
+        for (const channel of channels) {
+            // One Channel which can't be reindexed doesn't stop the others
+            await this.reindexChannel(ctx, channel, reason);
+        }
+    }
+
+    /**
+     * A TaxRate changes the indexed prices of the Markets whose default tax Zone or tax country it
+     * targets, before or after the edit.
+     */
+    private async reindexStoresAffectedBy(event: TaxRateEvent) {
+        const scope = await this.scopeMapper(event.ctx).forTaxRateEvent(event);
+        await this.reindexStoresIn(event.ctx, scope, 'a TaxRate change');
+    }
+
+    private scopeMapper(ctx: RequestContext) {
+        return new SearchIndexScopeMapper(new DbSearchIndexScopeData(this.connection, ctx));
     }
 
     /** Reindexes the Channel of the Market's Store. */
@@ -292,9 +283,28 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
             // TODO: should be able to remove owing to f0fd6625
             .pipe(delay(1))
             .subscribe(event =>
-                this.reindexChannelsAffectedBy(event).catch(e =>
+                this.reindexStoresAffectedBy(event).catch(e =>
                     Logger.error(
-                        `Could not reindex the Channels affected by a TaxRate change: ${e instanceof Error ? e.message : String(e)}`,
+                        `Could not reindex the Stores affected by a TaxRate change: ${e instanceof Error ? e.message : String(e)}`,
+                        'DefaultSearchPlugin',
+                        e instanceof Error ? e.stack : undefined,
+                    ),
+                ),
+            );
+
+        // A Store's globalCatalog decides which global Products it lists without a row
+        this.eventBus
+            .ofType(StoreGlobalCatalogEvent)
+            // See the TaxRateEvent subscription above.
+            .pipe(delay(1))
+            .subscribe(event =>
+                this.reindexStoresIn(
+                    event.ctx,
+                    this.scopeMapper(event.ctx).forStoreGlobalCatalogEvent(event),
+                    'a change of its global catalog',
+                ).catch(e =>
+                    Logger.error(
+                        `Could not reindex a Store after a change of its global catalog: ${e instanceof Error ? e.message : String(e)}`,
                         'DefaultSearchPlugin',
                         e instanceof Error ? e.stack : undefined,
                     ),

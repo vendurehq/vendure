@@ -21,12 +21,13 @@ import {
     RequestContextService,
     Store,
     StoreGlobalCatalog,
+    StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -1019,6 +1020,55 @@ describe('Store globalCatalog', () => {
             expect(
                 await searchIndexedProductIds({ collectionId: globalCollectionId }, LanguageCode.de),
             ).toEqual(['T_2']);
+        });
+    });
+
+    // The change lists or unlists every global Product at once, with no ProductStoreEvent
+    describe('changing globalCatalog', () => {
+        let switchChannelId: string;
+        const events: StoreGlobalCatalogEvent[] = [];
+
+        beforeAll(async () => {
+            switchChannelId = await createChannel('switch-store');
+            server.app
+                .get(EventBus)
+                .ofType(StoreGlobalCatalogEvent)
+                .subscribe(event => events.push(event));
+        });
+
+        async function setGlobalCatalog(globalCatalog: StoreGlobalCatalogInput) {
+            events.length = 0;
+            await adminClient.query(setGlobalCatalogDocument, { id: switchChannelId, globalCatalog });
+        }
+
+        it('to ALL publishes the change and reindexes the Store, so its global Products are found', async () => {
+            asChannel('switch-store');
+            expect(await searchProductIds('laptop')).not.toContain('T_1');
+            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await vi.waitFor(() => expect(events.length).toBe(1));
+            expect(String(events[0].store.id)).toBe(switchChannelId.replace(/^T_/, ''));
+            expect(events[0].store.globalCatalog).toBe(StoreGlobalCatalog.ALL);
+            expect(events[0].previous).toBe(StoreGlobalCatalog.SELECTED);
+            // The plugin adds the reindex job after the event, so awaitRunningJobs may run before it exists
+            await vi.waitFor(async () => expect(await searchProductIds('laptop')).toContain('T_1'), {
+                timeout: 10_000,
+            });
+        });
+
+        it('to the same value publishes nothing', async () => {
+            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(events).toEqual([]);
+        });
+
+        it('back to SELECTED takes them out of its search', async () => {
+            asChannel('switch-store');
+            await setGlobalCatalog(StoreGlobalCatalogInput.SELECTED);
+            await vi.waitFor(() => expect(events.length).toBe(1));
+            expect(events[0].previous).toBe(StoreGlobalCatalog.ALL);
+            await vi.waitFor(async () => expect(await searchProductIds('laptop')).not.toContain('T_1'), {
+                timeout: 10_000,
+            });
         });
     });
 });
