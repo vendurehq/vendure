@@ -190,14 +190,15 @@ export class PriceListService {
         if (owners) {
             applyOwnerFilter(qb, owners, 'entryPriceList');
         }
-        if (!options?.sort) {
+        if (!options?.sort || Object.keys(options.sort).length === 0) {
             // Base prices first, so a first page always holds them
             qb.orderBy('entryPriceList.isBase', 'DESC')
                 .addOrderBy('entryPriceList.currencyCode', 'ASC')
                 .addOrderBy('entryPriceList.priority', 'DESC')
-                .addOrderBy(`${qb.alias}.minQuantity`, 'ASC')
-                .addOrderBy(`${qb.alias}.id`, 'ASC');
+                .addOrderBy(`${qb.alias}.minQuantity`, 'ASC');
         }
+        // A stable order across pages, also for a sort the caller gives
+        qb.addOrderBy(`${qb.alias}.id`, 'ASC');
         return qb.getManyAndCount().then(([items, totalItems]) => ({ items, totalItems }));
     }
 
