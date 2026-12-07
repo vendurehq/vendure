@@ -90,4 +90,6 @@ export interface FixtureClients {
 export type LoadedFixture = TestEnvironment & {
     /** The id and token of every Channel of the fixture, keyed by code ({@link DEFAULT} included). */
     channels: Record<string, { id: string; token: string }>;
+    /** The secret of every API key of the fixture, keyed by name. */
+    apiKeys: Record<string, string>;
 };

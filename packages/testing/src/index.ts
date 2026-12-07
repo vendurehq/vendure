@@ -16,3 +16,4 @@ export * from './testing-logger';
 export * from './types';
 export * from './utils/await-running-jobs';
 export * from './utils/store-helpers';
+export * from './migration-rehearsal';
