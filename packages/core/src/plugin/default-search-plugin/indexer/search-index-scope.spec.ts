@@ -20,13 +20,23 @@ import {
  * Store 2: Market 21 (EUR, served only by Store location 32).
  * Store 3: Market 31 (EUR).
  * Seller 7 sells in Stores 1 and 2, and owns locations 44 and 45.
+ * Tax: Markets 11 and 21 default to tax Zone 5; Market 12 has tax country GB (Region 8); Market 31
+ * has neither.
  */
+const tax = (defaultTaxZoneId: ID | null, taxCountryCode: string | null) => ({
+    defaultTaxZoneId,
+    taxCountryCode,
+});
 const markets: SearchScopeMarket[] = [
-    { id: 11, storeId: 1, currencyCode: CurrencyCode.EUR, stockLocationIds: [45] },
-    { id: 12, storeId: 1, currencyCode: CurrencyCode.GBP, stockLocationIds: [] },
-    { id: 21, storeId: 2, currencyCode: CurrencyCode.EUR, stockLocationIds: [32] },
-    { id: 31, storeId: 3, currencyCode: CurrencyCode.EUR, stockLocationIds: [] },
+    { id: 11, storeId: 1, currencyCode: CurrencyCode.EUR, stockLocationIds: [45], ...tax(5, null) },
+    { id: 12, storeId: 1, currencyCode: CurrencyCode.GBP, stockLocationIds: [], ...tax(null, 'GB') },
+    { id: 21, storeId: 2, currencyCode: CurrencyCode.EUR, stockLocationIds: [32], ...tax(5, null) },
+    { id: 31, storeId: 3, currencyCode: CurrencyCode.EUR, stockLocationIds: [], ...tax(null, null) },
 ];
+const regionCodes = new Map<string, string>([
+    ['8', 'GB'],
+    ['9', 'FR'],
+]);
 const stockLocations: SearchScopeStockLocation[] = [
     { id: 31, ownerStoreId: 1, ownerSellerId: null, assignedStoreIds: [] },
     { id: 32, ownerStoreId: 2, ownerSellerId: null, assignedStoreIds: [] },
@@ -77,6 +87,9 @@ const data: SearchIndexScopeData = {
     },
     async getStockLocations(ids) {
         return stockLocations.filter(l => ids.some(id => idsAreEqual(id, l.id)));
+    },
+    async getRegionCodes(ids) {
+        return ids.map(id => regionCodes.get(String(id))).filter((code): code is string => code != null);
     },
 };
 
@@ -604,7 +617,50 @@ describe('SearchIndexScopeMapper', () => {
     });
 
     it('a globalCatalog change rebuilds the Store', () => {
-        expect(mapper.forGlobalCatalogChange(3).stores).toEqual([3]);
+        const scope = mapper.forStoreGlobalCatalogEvent({
+            ctx,
+            store: { id: 3 },
+            previous: 'SELECTED',
+        } as any);
+        expect(scope.stores).toEqual([3]);
+    });
+
+    describe('tax rates', () => {
+        const taxRateEvent = (entity: Record<string, unknown>, previousTarget?: Record<string, unknown>) =>
+            ({ ctx, type: 'updated', entity: { ownerStoreId: null, ...entity }, previousTarget }) as any;
+
+        it('a global rate of a Zone re-prices every Market which defaults to it', async () => {
+            const scope = await mapper.forTaxRateEvent(taxRateEvent({ zoneId: 5, regionId: null }));
+            expect(priceRows(scope)).toEqual([
+                [11, 'all'],
+                [21, 'all'],
+            ]);
+        });
+
+        it('a rate of a country re-prices the Markets with that tax country', async () => {
+            const scope = await mapper.forTaxRateEvent(taxRateEvent({ zone: { id: 6 }, region: { id: 8 } }));
+            expect(priceRows(scope)).toEqual([[12, 'all']]);
+        });
+
+        it('the target before the change counts too', async () => {
+            const scope = await mapper.forTaxRateEvent(
+                taxRateEvent({ zoneId: 6, regionId: 9 }, { zoneId: 5, regionId: null }),
+            );
+            expect(priceRows(scope)).toEqual([
+                [11, 'all'],
+                [21, 'all'],
+            ]);
+        });
+
+        it('a Store-owned rate re-prices only Markets of its Store', async () => {
+            const scope = await mapper.forTaxRateEvent(taxRateEvent({ zoneId: 5, ownerStoreId: 2 }));
+            expect(priceRows(scope)).toEqual([[21, 'all']]);
+        });
+
+        it('a rate which targets no Market default needs no reindex', async () => {
+            const scope = await mapper.forTaxRateEvent(taxRateEvent({ zoneId: 6, regionId: 9 }));
+            expect(isEmptySearchIndexScope(scope)).toBe(true);
+        });
     });
 });
 
