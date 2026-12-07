@@ -6,6 +6,11 @@ export const promotionListDocument = graphql(`
         promotions(options: $options) {
             items {
                 id
+                owner {
+                    kind
+                    storeId
+                    sellerId
+                }
                 createdAt
                 updatedAt
                 name

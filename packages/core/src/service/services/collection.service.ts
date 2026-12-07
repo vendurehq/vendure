@@ -11,6 +11,7 @@ import {
     MoveCollectionInput,
     Permission,
     PreviewCollectionVariantsInput,
+    ProductVariantFilterParameter,
     RemoveCollectionsFromChannelInput,
     UpdateCollectionInput,
 } from '@vendure/common/lib/generated-types';
@@ -765,11 +766,23 @@ export class CollectionService implements OnModuleInit {
             );
             applicableFilters.push(...parentFilters, ...ancestorFilters);
         }
+        const customPropertyMap: Record<string, string> = {};
+        for (const ownerKey of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (
+                this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                    options?.filter,
+                    ownerKey,
+                )
+            ) {
+                customPropertyMap[ownerKey] = `product.${ownerKey}`;
+            }
+        }
         let qb = this.listQueryBuilder.build(ProductVariant, options, {
             relations: relations ?? ['taxCategory'],
             channelId: getStoreIdOfRead(ctx),
             where: { deletedAt: IsNull() },
             ctx,
+            customPropertyMap,
             entityAlias: 'productVariant',
         });
 

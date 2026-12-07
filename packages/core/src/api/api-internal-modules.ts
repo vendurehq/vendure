@@ -59,6 +59,11 @@ import { ZoneResolver } from './resolvers/admin/zone.resolver';
 import { AdministratorEntityResolver } from './resolvers/entity/administrator-entity.resolver';
 import { AssetEntityResolver } from './resolvers/entity/asset-entity.resolver';
 import {
+    AssetAdminEntityResolver,
+    CollectionAdminEntityResolver,
+    FacetAdminEntityResolver,
+} from './resolvers/entity/catalog-owner-admin-entity.resolver';
+import {
     ChannelAdminEntityResolver,
     ChannelEntityResolver,
 } from './resolvers/entity/channel-entity.resolver';
@@ -253,6 +258,9 @@ export const adminEntityResolvers = [
     SellerAdminEntityResolver,
     ShippingMethodAdminEntityResolver,
     StockLocationAdminEntityResolver,
+    CollectionAdminEntityResolver,
+    FacetAdminEntityResolver,
+    AssetAdminEntityResolver,
 ];
 
 /**

@@ -226,6 +226,8 @@ export class ProductVariantService {
             relations.push('facetValues');
             customPropertyMap.facetValueId = 'facetValues.id';
         }
+        // A variant is owned by its Product
+        this.addProductOwnerFilterMap(options, customPropertyMap);
         return this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations,
@@ -403,6 +405,23 @@ export class ProductVariantService {
         });
     }
 
+    private addProductOwnerFilterMap(
+        options: ListQueryOptions<ProductVariant> | undefined,
+        customPropertyMap: Record<string, string> = {},
+    ): Record<string, string> {
+        for (const ownerKey of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (
+                this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                    options?.filter,
+                    ownerKey,
+                )
+            ) {
+                customPropertyMap[ownerKey] = `product.${ownerKey}`;
+            }
+        }
+        return customPropertyMap;
+    }
+
     private async buildProductVariantsQuery(
         ctx: RequestContext,
         options: ListQueryOptions<ProductVariant>,
@@ -417,6 +436,7 @@ export class ProductVariantService {
             orderBy: { id: 'ASC' },
             where: { deletedAt: IsNull() },
             ctx,
+            customPropertyMap: this.addProductOwnerFilterMap(options),
             ignoreQueryLimits,
         });
 
@@ -455,6 +475,7 @@ export class ProductVariantService {
                 // active Channel, so the ListQueryBuilder does not need to join it as well
                 channelId: isShop ? undefined : getStoreIdOfRead(ctx),
                 ctx,
+                customPropertyMap: this.addProductOwnerFilterMap(options),
                 // After any sort of the options: without one, the database may return the variants
                 // in any order, which depends on the query plan of the Store conditions
                 orderBy: options?.sort?.id ? undefined : { id: 'ASC' },
@@ -1467,6 +1488,10 @@ export class ProductVariantService {
         orderId?: ID,
     ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
+        // Without an active Store (for example a Seller-only context), there is no Store to buy in.
+        if (!ctx.store) {
+            return notPurchasable('NOT_LISTED');
+        }
         // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
         const listed =
             sellerId == null

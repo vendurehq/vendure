@@ -25,6 +25,8 @@ import {
     createAdministratorDocument,
     createAssetsDocument,
     createChannelDocument,
+    createProductDocument,
+    createProductVariantsDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -321,6 +323,64 @@ const assignCollectionsToChannelDocument = graphql(`
     mutation OwnershipAssignCollections($input: AssignCollectionsToChannelInput!) {
         assignCollectionsToChannel(input: $input) {
             id
+        }
+    }
+`);
+
+const ownerListsDocument = graphql(`
+    query OwnershipOwnerLists(
+        $facetOptions: FacetListOptions
+        $collectionOptions: CollectionListOptions
+        $assetOptions: AssetListOptions
+        $productOptions: ProductListOptions
+        $variantOptions: ProductVariantListOptions
+    ) {
+        facets(options: $facetOptions) {
+            items {
+                id
+                owner {
+                    kind
+                    storeId
+                }
+            }
+        }
+        collections(options: $collectionOptions) {
+            items {
+                id
+                owner {
+                    kind
+                    storeId
+                }
+            }
+        }
+        assets(options: $assetOptions) {
+            items {
+                id
+                owner {
+                    kind
+                    storeId
+                }
+            }
+        }
+        products(options: $productOptions) {
+            items {
+                id
+                owner {
+                    kind
+                    storeId
+                }
+            }
+        }
+        productVariants(options: $variantOptions) {
+            items {
+                id
+                product {
+                    owner {
+                        kind
+                        storeId
+                    }
+                }
+            }
         }
     }
 `);
@@ -1001,6 +1061,216 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 input: { id: createCollection.id, isPrivate: true },
             });
             expect(updateCollection.isPrivate).toBe(true);
+        });
+    });
+
+    describe('the owner field and owner filters of the lists', () => {
+        let facetId: string;
+        let collectionId: string;
+        let productId: string;
+        let variantId: string;
+
+        beforeAll(async () => {
+            await asSuperAdminIn(STORE_A_TOKEN);
+            const { createFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('owner-filter'),
+            });
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: collectionInput('owner-filter'),
+            });
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Owner filter',
+                            slug: 'owner-filter',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: createProduct.id,
+                        sku: 'OWNER-FILTER',
+                        price: 100,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Owner filter' }],
+                    },
+                ],
+            });
+            facetId = createFacet.id;
+            collectionId = createCollection.id;
+            productId = createProduct.id;
+            variantId = createProductVariants[0]!.id;
+        });
+
+        async function listOwners(filter: Record<string, unknown>) {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const options = { filter };
+            return adminClient.query(ownerListsDocument, {
+                facetOptions: options,
+                collectionOptions: options,
+                assetOptions: options,
+                productOptions: options,
+                variantOptions: options,
+            });
+        }
+
+        it("lists a Store's own rows, with their owner, in a global context", async () => {
+            const result = await listOwners({ ownerStoreId: { eq: storeAId } });
+            const storeA = { kind: 'STORE', storeId: storeAId };
+
+            expect(result.facets.items.map(i => i.id)).toContain(facetId);
+            expect(result.collections.items.map(i => i.id)).toContain(collectionId);
+            expect(result.products.items.map(i => i.id)).toContain(productId);
+            expect(result.productVariants.items.map(i => i.id)).toContain(variantId);
+            for (const item of [
+                ...result.facets.items,
+                ...result.collections.items,
+                ...result.assets.items,
+                ...result.products.items,
+            ]) {
+                expect(item.owner).toEqual(storeA);
+            }
+            for (const variant of result.productVariants.items) {
+                expect(variant.product.owner).toEqual(storeA);
+            }
+        });
+
+        it('lists the global rows only, with both owner columns null', async () => {
+            const result = await listOwners({
+                ownerStoreId: { isNull: true },
+                ownerSellerId: { isNull: true },
+            });
+            const global = { kind: 'GLOBAL', storeId: null };
+
+            expect(result.facets.items.map(i => i.id)).not.toContain(facetId);
+            expect(result.collections.items.map(i => i.id)).not.toContain(collectionId);
+            expect(result.products.items.map(i => i.id)).not.toContain(productId);
+            expect(result.productVariants.items.map(i => i.id)).not.toContain(variantId);
+            expect(result.products.items.length).toBeGreaterThan(0);
+            expect(result.productVariants.items.length).toBeGreaterThan(0);
+            for (const item of [
+                ...result.facets.items,
+                ...result.collections.items,
+                ...result.assets.items,
+                ...result.products.items,
+            ]) {
+                expect(item.owner).toEqual(global);
+            }
+            for (const variant of result.productVariants.items) {
+                expect(variant.product.owner).toEqual(global);
+            }
+        });
+
+        it('filters ProductVariants by ownerStoreId in productId and collection queries', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const variantsByProductDoc = graphql(`
+                query OwnershipVariantsByProduct($productId: ID, $options: ProductVariantListOptions) {
+                    productVariants(productId: $productId, options: $options) {
+                        items {
+                            id
+                        }
+                    }
+                }
+            `);
+            const { productVariants: byProductMatch } = await adminClient.query(variantsByProductDoc, {
+                productId,
+                options: { filter: { ownerStoreId: { eq: storeAId } } },
+            });
+            expect(byProductMatch.items.map(v => v.id)).toContain(variantId);
+
+            const { productVariants: byProductGlobal } = await adminClient.query(variantsByProductDoc, {
+                productId,
+                options: { filter: { ownerStoreId: { isNull: true } } },
+            });
+            expect(byProductGlobal.items).toHaveLength(0);
+
+            const collectionVariantsDoc = graphql(`
+                query OwnershipCollectionVariants($id: ID!, $options: ProductVariantListOptions) {
+                    collection(id: $id) {
+                        productVariants(options: $options) {
+                            items {
+                                id
+                            }
+                        }
+                    }
+                }
+            `);
+            const { collection } = await adminClient.query(collectionVariantsDoc, {
+                id: collectionId,
+                options: { filter: { ownerStoreId: { eq: storeAId } } },
+            });
+            expect(Array.isArray(collection?.productVariants.items)).toBe(true);
+        });
+
+        it('returns NOT_LISTED for ProductVariant.purchasable in a Seller-only context without a Store', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const createSellerDoc = graphql(`
+                mutation OwnershipCreateSeller($input: CreateSellerInput!) {
+                    createSeller(input: $input) {
+                        id
+                    }
+                }
+            `);
+            const { createSeller } = await adminClient.query(createSellerDoc, {
+                input: { name: 'Purchasable No-Store Seller' },
+            });
+            const variantPurchasableDoc = graphql(`
+                query OwnershipVariantPurchasable($id: ID!) {
+                    productVariant(id: $id) {
+                        id
+                        purchasable {
+                            isPurchasable
+                            reason
+                        }
+                    }
+                }
+            `);
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(createSeller.id);
+            try {
+                const { createProduct } = await adminClient.query(createProductDocument, {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Seller Purchasable Product',
+                                slug: 'seller-purchasable-product',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                const createSellerVariantDoc = graphql(`
+                    mutation OwnershipCreateSellerVariants($input: [CreateProductVariantInput!]!) {
+                        createProductVariants(input: $input) {
+                            id
+                        }
+                    }
+                `);
+                const { createProductVariants } = await adminClient.query(createSellerVariantDoc, {
+                    input: [
+                        {
+                            productId: createProduct.id,
+                            sku: 'SELLER-PURCH-1',
+                            translations: [{ languageCode: LanguageCode.en, name: 'Seller Purchasable' }],
+                        },
+                    ],
+                });
+                const { productVariant } = await adminClient.query(variantPurchasableDoc, {
+                    id: createProductVariants[0]!.id,
+                });
+                expect(productVariant?.purchasable).toEqual({
+                    isPurchasable: false,
+                    reason: 'NOT_LISTED',
+                });
+            } finally {
+                adminClient.setSellerHeader(undefined);
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
         });
     });
 });
