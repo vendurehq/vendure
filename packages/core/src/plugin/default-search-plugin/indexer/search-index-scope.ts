@@ -16,7 +16,9 @@ import { ProductEvent } from '../../../event-bus/events/product-event';
 import { ProductStoreEvent } from '../../../event-bus/events/product-store-event';
 import { ProductVariantEvent } from '../../../event-bus/events/product-variant-event';
 import { StockMovementEvent } from '../../../event-bus/events/stock-movement-event';
+import { StoreGlobalCatalogEvent } from '../../../event-bus/events/store-global-catalog-event';
 import { StoreStockSettingsEvent } from '../../../event-bus/events/store-stock-settings-event';
+import { TaxRateEvent } from '../../../event-bus/events/tax-rate-event';
 
 /**
  * @description
@@ -72,6 +74,8 @@ export interface SearchScopeMarket {
     storeId: ID;
     currencyCode: CurrencyCode;
     stockLocationIds: ID[];
+    defaultTaxZoneId: ID | null;
+    taxCountryCode: string | null;
 }
 
 /**
@@ -104,6 +108,8 @@ export interface SearchIndexScopeData {
     /** The Product of each given variant. Unknown variants are left out. */
     getProductIdsOfVariants(variantIds: ID[]): Promise<Map<string, ID>>;
     getStockLocations(stockLocationIds: ID[]): Promise<SearchScopeStockLocation[]>;
+    /** The country codes of the given Regions */
+    getRegionCodes(regionIds: ID[]): Promise<string[]>;
 }
 
 /**
@@ -229,6 +235,8 @@ export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchInd
  * - A `StockMovementEvent`: the moved variants, in the Markets the movement's location serves.
  * - Store stock settings, or a Market's tax settings: all price rows of the Store's or Market's
  *   Markets.
+ * - A TaxRate: all price rows of each Market whose default tax Zone or tax country it targets,
+ *   before or after the change, within its owner Store for a Store-owned rate.
  * - A change of a Store's `globalCatalog`: the Store's full rebuild.
  */
 export class SearchIndexScopeMapper {
@@ -394,11 +402,38 @@ export class SearchIndexScopeMapper {
 
     /**
      * @description
-     * A change of the Store's `globalCatalog`: which global Products it lists changes, so the
-     * Store is rebuilt.
+     * Which global Products the Store lists changes, so the Store is rebuilt.
      */
-    forGlobalCatalogChange(storeId: ID): SearchIndexScope {
-        return { ...emptySearchIndexScope(), stores: [storeId] };
+    forStoreGlobalCatalogEvent(event: StoreGlobalCatalogEvent): SearchIndexScope {
+        return { ...emptySearchIndexScope(), stores: [event.store.id] };
+    }
+
+    /**
+     * @description
+     * The index holds prices with no Order, which get the rate of the Market's default tax Zone,
+     * or of its tax country, and tax-inclusive prices are split at the same rates. So a rate which
+     * targets either, before or after the change, re-prices the Market.
+     */
+    async forTaxRateEvent(event: TaxRateEvent): Promise<SearchIndexScope> {
+        const { entity: taxRate, previousTarget } = event;
+        const targets = [
+            { zoneId: taxRate.zone?.id ?? taxRate.zoneId, regionId: taxRate.region?.id ?? taxRate.regionId },
+            ...(previousTarget ? [previousTarget] : []),
+        ];
+        const zoneIds = targets.map(t => t.zoneId).filter((id): id is ID => id != null);
+        const regionIds = targets.map(t => t.regionId).filter((id): id is ID => id != null);
+        const countryCodes = regionIds.length ? await this.data.getRegionCodes(regionIds) : [];
+        const markets = await this.data.getMarkets(
+            taxRate.ownerStoreId != null ? { storeIds: [taxRate.ownerStoreId] } : {},
+        );
+        return toMarketScopes(
+            markets.filter(
+                market =>
+                    zoneIds.some(id => idsAreEqual(market.defaultTaxZoneId, id)) ||
+                    (market.taxCountryCode != null && countryCodes.includes(market.taxCountryCode)),
+            ),
+            'all',
+        );
     }
 
     async forStockMovementEvent(event: StockMovementEvent): Promise<SearchIndexScope> {
