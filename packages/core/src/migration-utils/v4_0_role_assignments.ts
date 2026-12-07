@@ -13,6 +13,11 @@ import {
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
+import {
+    PURE_SELLER_KIND,
+    SELLER_CHANNEL_TABLE,
+} from '../service/helpers/store-mirror/seller-channel-record';
+
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
 
@@ -576,6 +581,11 @@ interface MappingRules {
     defaultChannelId: string | null;
     superAdminRoleIds: string[];
     defaultChannelAssignments: DefaultChannelAssignments;
+    /**
+     * The escaped table in which `migrateChannelsFromV3()` recorded the Channels it converted to
+     * Sellers, once it has. A grant on such a Channel is held by a Seller assignment.
+     */
+    sellerChannels: string | null;
 }
 
 async function loadMappingRules(
@@ -598,6 +608,9 @@ async function loadMappingRules(
             .filter(row => (row.permissions ?? '').split(',').includes('SuperAdmin'))
             .map(row => toIdLiteral(row.id)),
         defaultChannelAssignments,
+        sellerChannels: (await queryRunner.hasTable(qualifiedTableName(queryRunner, SELLER_CHANNEL_TABLE)))
+            ? escTable(queryRunner, qualifiedTableName(queryRunner, SELLER_CHANNEL_TABLE))
+            : null,
     };
 }
 
@@ -933,6 +946,12 @@ function getPendingGrantQueries(
              AND ${scope}
          )`;
     const globalScope = `ra.${esc('storeId')} IS NULL AND ra.${esc('sellerId')} IS NULL`;
+    // A pure Seller has no Store: the grants on its Channel are held for the Seller
+    const storeOrSellerScope = rules.sellerChannels
+        ? `(ra.${esc('storeId')} = rc.${esc('channelId')} OR ra.${esc('sellerId')} IN (
+                 SELECT sc.${esc('sellerId')} FROM ${rules.sellerChannels} sc
+                 WHERE sc.${esc('channelId')} = rc.${esc('channelId')} AND sc.${esc('kind')} = '${PURE_SELLER_KIND}'))`
+        : `ra.${esc('storeId')} = rc.${esc('channelId')}`;
     const isSuperAdminRole = rules.superAdminRoleIds.length
         ? `ur.${esc('roleId')} IN (${rules.superAdminRoleIds.join(', ')})`
         : '1 = 0';
@@ -946,15 +965,15 @@ function getPendingGrantQueries(
     const typedNull = `NULLIF(ur.${esc('roleId')}, ur.${esc('roleId')})`;
     const defaultToGlobal = rules.defaultChannelAssignments === 'global' && rules.defaultChannelId != null;
     const queries = [
-        // Seller channels are still Stores here. At Seller detection a "Seller + Store" channel's grants
-        // split into one Store row and one Seller row per grant (and a pure Seller's become Seller rows).
-        // TODO(v4-channels P9-1): split the grants of a "Seller + Store" channel into a Store row and a Seller row.
+        // Seller channels are still Stores here. The Seller conversion of migrateChannelsFromV3()
+        // then gives a "Seller + Store" channel's grants a Seller row each, next to the Store row,
+        // and moves a pure Seller's to the Seller.
         `SELECT ${idSelect}ur.${esc('userId')} AS ${esc('userId')}, ur.${esc('roleId')} AS ${esc('roleId')}, rc.${esc('channelId')} AS ${esc('storeId')}
              ${fromGrants}
              INNER JOIN ${escTable(queryRunner, sources.roleChannels)} rc ON rc.${esc('roleId')} = ur.${esc('roleId')}
              WHERE ${copiedRole}
              ${defaultToGlobal ? `AND rc.${esc('channelId')} <> ${String(rules.defaultChannelId)}` : ''}
-             AND ${notYetAssigned(`ra.${esc('storeId')} = rc.${esc('channelId')}`)}`,
+             AND ${notYetAssigned(storeOrSellerScope)}`,
         `SELECT ${idSelect}ur.${esc('userId')} AS ${esc('userId')}, ur.${esc('roleId')} AS ${esc('roleId')}, ${typedNull} AS ${esc('storeId')}
              ${fromGrants}
              WHERE ${isSuperAdminRole}
@@ -1006,6 +1025,25 @@ function getExtraGrantsQuery(
                      AND ur.${esc('roleId')} = ra.${esc('roleId')}
                      AND ${channelCondition}
                  )`;
+    // The Seller assignments which migrateChannelsFromV3() wrote for a grant on a Seller's Channel.
+    // For a Role which the Store of a "Seller + Store" owned, the assignment holds the Seller's
+    // copy of it, which has the Role's code.
+    const role = escTable(queryRunner, t.role);
+    const sellerGrant = rules.sellerChannels
+        ? `OR (NOT (${isSuperAdminRole}) AND ra.${esc('storeId')} IS NULL AND ra.${esc('sellerId')} IS NOT NULL
+                 AND EXISTS (
+                     SELECT 1 FROM ${escTable(queryRunner, sources.userRoles)} ur
+                     INNER JOIN ${escTable(queryRunner, sources.roleChannels)} rc ON rc.${esc('roleId')} = ur.${esc('roleId')}
+                     INNER JOIN ${rules.sellerChannels} sc ON sc.${esc('channelId')} = rc.${esc('channelId')}
+                         AND sc.${esc('sellerId')} = ra.${esc('sellerId')}
+                     WHERE ur.${esc('userId')} = ra.${esc('userId')}
+                     AND (ur.${esc('roleId')} = ra.${esc('roleId')} OR EXISTS (
+                         SELECT 1 FROM ${role} o INNER JOIN ${role} c ON c.${esc('code')} = o.${esc('code')}
+                         WHERE o.${esc('id')} = ur.${esc('roleId')} AND c.${esc('id')} = ra.${esc('roleId')}
+                         AND o.${esc('ownerStoreId')} = rc.${esc('channelId')}
+                         AND c.${esc('ownerSellerId')} = ra.${esc('sellerId')}))
+                 ))`
+        : '';
     const defaultGlobalGrant = defaultToGlobal
         ? `OR (NOT (${isSuperAdminRole}) AND ${isGlobal}
                  AND ${legacyGrant(`rc.${esc('channelId')} = ${String(rules.defaultChannelId)}`)})`
@@ -1020,6 +1058,7 @@ function getExtraGrantsQuery(
              (NOT (${isSuperAdminRole}) AND ra.${esc('sellerId')} IS NULL AND ra.${esc('storeId')} IS NOT NULL
                  ${defaultToGlobal ? `AND ra.${esc('storeId')} <> ${String(rules.defaultChannelId)}` : ''}
                  AND ${legacyGrant(`rc.${esc('channelId')} = ra.${esc('storeId')}`)})
+             ${sellerGrant}
              OR ((${isSuperAdminRole}) AND ${isGlobal}
                  AND EXISTS (
                      SELECT 1 FROM ${escTable(queryRunner, sources.userRoles)} ur

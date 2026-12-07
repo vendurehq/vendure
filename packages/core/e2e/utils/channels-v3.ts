@@ -81,7 +81,11 @@ async function deleteStoreMirrorRows(queryRunner: QueryRunner): Promise<void> {
     });
 }
 
-async function withoutForeignKeyChecks(queryRunner: QueryRunner, run: () => Promise<void>): Promise<void> {
+/** Runs `run` with the foreign key checks of the connection off. */
+export async function withoutForeignKeyChecks(
+    queryRunner: QueryRunner,
+    run: () => Promise<void>,
+): Promise<void> {
     const type = queryRunner.connection.options.type;
     const [off, on] =
         type === 'postgres'
