@@ -14,6 +14,7 @@ class SimpleGraphQLClient {
     setMarketCode(code: string | null) => ;
     setStoreHeader(storeId: string | undefined) => ;
     setSellerHeader(sellerId: string | undefined) => ;
+    getChannelToken() => string | null;
     setHeader(key: string, value: string | null) => ;
     getAuthToken() => string;
     query(query: DocumentNode | TypedDocumentNode<T, V>, variables?: V, queryParams?: QueryParams) => Promise<T>;
@@ -63,6 +64,11 @@ Sets the id of the Store which each subsequent Admin API request names in the St
 
 Sets the id of the Seller which each subsequent Admin API request names in the Seller header
 (`apiOptions.sellerHeaderKey`), or stops sending the header when passed `undefined`.
+### getChannelToken
+
+<MemberInfo kind="method" type={`() => string | null`}  since="4.0.0"  />
+
+Returns the SalesChannel token set by `SimpleGraphQLClient.setChannelToken`, if any.
 ### setHeader
 
 <MemberInfo kind="method" type={`(key: string, value: string | null) => `}  since="3.8.0"  />
