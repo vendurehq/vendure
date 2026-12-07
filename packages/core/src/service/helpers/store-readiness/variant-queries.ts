@@ -4,10 +4,14 @@ import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { restrictToChannel } from '../channel-assignment/store-catalog-membership';
+import {
+    restrictToChannel,
+    storeCatalogConditionOrThrow,
+} from '../channel-assignment/store-catalog-membership';
 import { storePriceListCondition } from '../price-list/store-price-lists';
 
 /**
@@ -63,13 +67,32 @@ export function joinPriceInCurrency(
     );
 }
 
-/** The number of variants assigned to the Channel, leaving out deleted ones. */
-export function countChannelVariants(
+/**
+ * The number of variants which the search index has an entry for in each Market of the Store,
+ * leaving out deleted ones: the members of the Store's catalog, and the variants which a Seller has
+ * an approved Listing for in the Store.
+ */
+export function countIndexedVariants(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channelId: ID,
+    storeId: ID,
 ): Promise<number> {
-    return variantsInChannel(ctx, connection, channelId).andWhere('variant.deletedAt IS NULL').getCount();
+    const qb = connection.getRepository(ctx, ProductVariant).createQueryBuilder('variant');
+    const member = storeCatalogConditionOrThrow(qb, ProductVariant, 'variant', storeId, 'member');
+    const sellerListing = qb
+        .subQuery()
+        .select('1')
+        .from(Listing, 'sellerListing')
+        .where('sellerListing.productVariantId = variant.id')
+        .andWhere('sellerListing.storeId = :sellerListingStoreId')
+        .andWhere('sellerListing.sellerId IS NOT NULL')
+        .andWhere('sellerListing.status = :sellerListingApproved')
+        .getQuery();
+    return qb
+        .setParameters({ sellerListingStoreId: storeId, sellerListingApproved: ListingStatus.APPROVED })
+        .where('variant.deletedAt IS NULL')
+        .andWhere(`(${member} OR EXISTS ${sellerListing})`)
+        .getCount();
 }
 
 /** The IDs of the tax categories that the Channel's variants use. */

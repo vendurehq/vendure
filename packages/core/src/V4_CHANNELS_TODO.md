@@ -40,5 +40,4 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P6-6:** each Store keeps one active order per customer, and its lines are re-checked on change.
 - **P7-2:** the search indexer is reworked for global data and Market prices.
 - **P7-3:** search filters by the SalesChannel assortment and `purchasable`, and prices by the buy box, with price filters, stats and offer ranges.
-- **P7-7:** the store check checks the search index per Market, and reports a stale index.
 - **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.
