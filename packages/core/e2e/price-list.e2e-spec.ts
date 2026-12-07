@@ -179,6 +179,45 @@ const storeMarketsDocument = graphql(`
     }
 `);
 
+const variantPriceListEntriesDocument = graphql(`
+    query VariantPriceListEntries($id: ID!, $options: PriceListEntryListOptions) {
+        productVariant(id: $id) {
+            id
+            product {
+                id
+            }
+            priceListEntries(options: $options) {
+                items {
+                    id
+                    type
+                    price
+                    percentage
+                    minQuantity
+                    priceList {
+                        id
+                        code
+                        currencyCode
+                        isBase
+                        owner {
+                            kind
+                            storeId
+                        }
+                    }
+                }
+                totalItems
+            }
+        }
+    }
+`);
+
+const assignProductsToStoreDocument = graphql(`
+    mutation AssignProductsToStore($input: AssignProductsToChannelInput!) {
+        assignProductsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
 const deletePriceListEntriesDocument = graphql(`
     mutation DeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
         deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
@@ -709,6 +748,79 @@ describe('PriceList', () => {
                     price: 850,
                     productVariant: { id: storeAVariantId, sku: 'A-TEE' },
                 });
+            });
+
+            it("lists a variant's entries in every list the context can read, with their lists", async () => {
+                await asStoreAAdmin();
+                const { productVariant } = await adminClient.query(variantPriceListEntriesDocument, {
+                    id: storeAVariantId,
+                });
+                const entries = productVariant!.priceListEntries.items;
+                // Store A's base list, then its sale, by minimum quantity
+                expect(productVariant!.priceListEntries.totalItems).toBe(3);
+                expect(entries.map(e => [e.priceList?.code, e.priceList?.isBase, e.minQuantity])).toEqual([
+                    ['base-usd', true, 1],
+                    ['summer', false, 1],
+                    ['summer', false, 10],
+                ]);
+                expect(
+                    entries
+                        .filter(e => e.priceList?.id === saleId)
+                        .map(e => [e.price, e.minQuantity])
+                        .sort((a, b) => a[1]! - b[1]!),
+                ).toEqual([
+                    [900, 1],
+                    [850, 10],
+                ]);
+                expect(entries.find(e => e.priceList?.id === saleId)?.priceList).toMatchObject({
+                    code: 'summer',
+                    currencyCode: CurrencyCode.USD,
+                    owner: { kind: 'STORE', storeId: storeAId },
+                });
+                expect(
+                    entries.every(
+                        e =>
+                            e.priceList?.owner?.kind === 'GLOBAL' || e.priceList?.owner?.storeId === storeAId,
+                    ),
+                ).toBe(true);
+
+                // List options apply
+                const { productVariant: tiers } = await adminClient.query(variantPriceListEntriesDocument, {
+                    id: storeAVariantId,
+                    options: { filter: { minQuantity: { eq: 10 } } },
+                });
+                expect(tiers!.priceListEntries.items.map(e => e.price)).toEqual([850]);
+
+                // A global context reads every list, so also Store A's discount on a global variant
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                const { productVariant: global } = await adminClient.query(variantPriceListEntriesDocument, {
+                    id: globalVariantId,
+                });
+                expect(global!.priceListEntries.items.find(e => e.priceList?.id === saleId)).toMatchObject({
+                    type: 'PERCENTAGE_DISCOUNT',
+                    percentage: 15,
+                });
+
+                // Store B's context can't read Store A's lists, so not their entries either
+                await adminClient.query(assignProductsToStoreDocument, {
+                    input: { channelId: storeBId, productIds: [global!.product.id] },
+                });
+                await asSuperAdminIn(STORE_B_TOKEN);
+                const { productVariant: inStoreB } = await adminClient.query(
+                    variantPriceListEntriesDocument,
+                    { id: globalVariantId },
+                );
+                const storeBEntries = inStoreB!.priceListEntries.items;
+                expect(storeBEntries.length).toBeGreaterThan(0);
+                expect(inStoreB!.priceListEntries.totalItems).toBe(storeBEntries.length);
+                expect(storeBEntries.some(e => e.priceList?.id === saleId)).toBe(false);
+                expect(
+                    storeBEntries.every(
+                        e =>
+                            e.priceList?.owner?.kind === 'GLOBAL' || e.priceList?.owner?.storeId === storeBId,
+                    ),
+                ).toBe(true);
+                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
             it('rejects invalid entries', async () => {

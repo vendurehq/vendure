@@ -43,5 +43,5 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P7-7:** the store check checks the search index per Market, and reports a stale index.
 - **P8-1:** buyer visibility applies to every Shop API read of products and variants.
 - **P9-6:** `mergeStores()` and `vendure store merge` get a price lists mode, which merges B2B segment Stores into price lists for customer groups.
-- **P10-6:** the Dashboard shows seller orders by Seller and the Listings of a Seller.
+- **P10-6:** the Dashboard shows seller orders by Seller and the Listings of a Seller, and a Seller's price list offers the Markets of the Stores it sells in.
 - **P11-2:** Channel, ChannelAware and the mirror are removed, and what still reads them moves to Store, Market or SalesChannel.
