@@ -19,6 +19,14 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
+export type ActiveImpersonation = {
+  __typename?: 'ActiveImpersonation';
+  /** The first and last name of the Administrator who is logged in as the Customer */
+  administratorName: Scalars['String']['output'];
+  /** The time at which the session ends */
+  expiresAt: Scalars['DateTime']['output'];
+};
+
 export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
 export type AddItemInput = {
@@ -1038,6 +1046,7 @@ export enum ErrorCode {
   INELIGIBLE_SHIPPING_METHOD_ERROR = 'INELIGIBLE_SHIPPING_METHOD_ERROR',
   INSUFFICIENT_STOCK_ERROR = 'INSUFFICIENT_STOCK_ERROR',
   INVALID_CREDENTIALS_ERROR = 'INVALID_CREDENTIALS_ERROR',
+  INVALID_IMPERSONATION_CODE_ERROR = 'INVALID_IMPERSONATION_CODE_ERROR',
   MISSING_PASSWORD_ERROR = 'MISSING_PASSWORD_ERROR',
   NATIVE_AUTH_STRATEGY_ERROR = 'NATIVE_AUTH_STRATEGY_ERROR',
   NEGATIVE_QUANTITY_ERROR = 'NEGATIVE_QUANTITY_ERROR',
@@ -1359,6 +1368,7 @@ export enum HistoryEntryType {
   ORDER_MODIFIED = 'ORDER_MODIFIED',
   ORDER_NOTE = 'ORDER_NOTE',
   ORDER_PAYMENT_TRANSITION = 'ORDER_PAYMENT_TRANSITION',
+  ORDER_PLACED_ON_BEHALF = 'ORDER_PLACED_ON_BEHALF',
   ORDER_REFUND_TRANSITION = 'ORDER_REFUND_TRANSITION',
   ORDER_SALES_CHANNEL_UPDATED = 'ORDER_SALES_CHANNEL_UPDATED',
   ORDER_STATE_TRANSITION = 'ORDER_STATE_TRANSITION'
@@ -1460,6 +1470,16 @@ export type IntStructFieldConfig = StructField & {
 export type InvalidCredentialsError = ErrorResult & {
   __typename?: 'InvalidCredentialsError';
   authenticationError: Scalars['String']['output'];
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+};
+
+/**
+ * Returned by `startImpersonationSession` when the code is unknown, has already been used, has expired,
+ * or was created for another Channel.
+ */
+export type InvalidImpersonationCodeError = ErrorResult & {
+  __typename?: 'InvalidImpersonationCodeError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
 };
@@ -1874,7 +1894,10 @@ export type Mutation = {
    * to 1 year.
    */
   login: NativeAuthenticationResult;
-  /** End the current authenticated session */
+  /**
+   * End the current authenticated session. In an impersonation session, only that session ends:
+   * the other sessions of the Customer stay logged in.
+   */
   logout: Success;
   /** Regenerate and send a verification token for a new Customer registration. Only applicable if `authOptions.requireVerification` is set to true. */
   refreshCustomerVerification: RefreshCustomerVerificationResult;
@@ -1951,6 +1974,12 @@ export type Mutation = {
    * pass `shippingMethods` instead of `shippingMethodId`. Exactly one of the two must be given.
    */
   setOrderShippingMethod: SetOrderShippingMethodResult;
+  /**
+   * Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
+   * for a session in which an Administrator is logged in as the Customer. The code can be used once.
+   * In the session, the Customer's password and email address cannot be changed.
+   */
+  startImpersonationSession: StartImpersonationSessionResult;
   /** Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates` */
   transitionOrderToState?: Maybe<TransitionOrderToStateResult>;
   /** Unsets the billing address for the active Order. Available since version 3.1.0 */
@@ -2097,6 +2126,11 @@ export type MutationSetOrderShippingAddressArgs = {
 export type MutationSetOrderShippingMethodArgs = {
   shippingMethodId?: InputMaybe<Array<Scalars['ID']['input']>>;
   shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
+};
+
+
+export type MutationStartImpersonationSessionArgs = {
+  code: Scalars['String']['input'];
 };
 
 
@@ -2904,6 +2938,8 @@ export enum Permission {
   DeleteTaxRate = 'DeleteTaxRate',
   /** Grants permission to delete Zone */
   DeleteZone = 'DeleteZone',
+  /** Grants permission to log in to the storefront as a Customer, and to list and end those sessions */
+  ImpersonateCustomer = 'ImpersonateCustomer',
   /** Owner means the user owns this entity, e.g. a Customer's own Order */
   Owner = 'Owner',
   /** Public means any unauthenticated user may perform the operation */
@@ -3405,6 +3441,11 @@ export type Query = {
   /** The active Customer */
   activeCustomer?: Maybe<Customer>;
   /**
+   * Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+   * in the current session. Null for every other session.
+   */
+  activeImpersonation?: Maybe<ActiveImpersonation>;
+  /**
    * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
    * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
    * query will once again return `null`.
@@ -3864,6 +3905,8 @@ export enum SortOrder {
   ASC = 'ASC',
   DESC = 'DESC'
 }
+
+export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError;
 
 export type StringCustomFieldConfig = CustomField & {
   __typename?: 'StringCustomFieldConfig';

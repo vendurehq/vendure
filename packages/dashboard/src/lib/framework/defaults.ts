@@ -116,6 +116,13 @@ export function registerDefaults() {
                         order: 200,
                         requiresPermission: ['ReadCustomerGroup'],
                     },
+                    {
+                        id: BUILT_IN_NAV_ITEM_IDS.CustomerImpersonationSessions,
+                        title: /* i18n*/ 'Impersonation sessions',
+                        url: '/customer-impersonation-sessions',
+                        order: 300,
+                        requiresPermission: ['ImpersonateCustomer'],
+                    },
                 ],
             },
             {

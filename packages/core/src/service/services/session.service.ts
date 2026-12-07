@@ -6,8 +6,10 @@ import { filter } from 'rxjs/operators';
 import {
     Brackets,
     EntitySubscriberInterface,
+    In,
     InsertEvent,
     IsNull,
+    LessThan,
     QueryRunner,
     RemoveEvent,
     TransactionCommitEvent,
@@ -17,8 +19,9 @@ import {
 
 import { ApiType } from '../../api/common/get-api-type';
 import { DeserializedCachedSession, RequestContext } from '../../api/common/request-context';
-import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import { IMPERSONATION_AUTH_STRATEGY_NAME, TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Instrument } from '../../common/instrument-decorator';
+import { idsAreEqual } from '../../common/utils';
 import { API_KEY_AUTH_STRATEGY_DEFAULT_DURATION_MS, API_KEY_AUTH_STRATEGY_NAME, Logger } from '../../config';
 import { ConfigService } from '../../config/config.service';
 import {
@@ -30,6 +33,7 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
 import { Channel } from '../../entity/channel/channel.entity';
+import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Order } from '../../entity/order/order.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
@@ -39,6 +43,7 @@ import { AuthenticatedSession } from '../../entity/session/authenticated-session
 import { Session } from '../../entity/session/session.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
+import { CustomerImpersonationEvent } from '../../event-bus/events/customer-impersonation-event';
 import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { RoleEvent } from '../../event-bus/events/role-event';
@@ -290,6 +295,52 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /**
      * @description
+     * Creates an impersonation session: an {@link AuthenticatedSession} of the Customer's User
+     * which records the Administrator who logged in as that User. The session belongs to the Shop
+     * API and ends at `expires`, which is never extended. It takes the User's existing active
+     * Order and does not merge the Order of the current anonymous session into it. With an
+     * `impersonationStoreId`, the AuthGuard accepts the session only in that Store.
+     *
+     * @since 4.0.0
+     */
+    async createImpersonationSession(
+        ctx: RequestContext,
+        user: User,
+        impersonatingAdministratorId: ID,
+        expires: Date,
+        impersonationStoreId: ID | null,
+    ): Promise<AuthenticatedSession> {
+        const activeOrder = await this.orderService.getActiveOrderForUser(ctx, user.id);
+        const session = await this.connection.getRepository(ctx, AuthenticatedSession).save(
+            new AuthenticatedSession({
+                token: await this.generateSessionToken(),
+                user,
+                activeOrder: activeOrder ?? null,
+                authenticationStrategy: IMPERSONATION_AUTH_STRATEGY_NAME,
+                impersonatingAdministratorId,
+                impersonationStoreId,
+                expires,
+                invalidated: false,
+                apiType: 'shop',
+            }),
+        );
+        await this.withTimeout(this.sessionCacheStrategy.set(await this.serializeSession(session)));
+        return session;
+    }
+
+    /**
+     * @description
+     * Deletes one session and removes it from the session cache.
+     *
+     * @since 4.0.0
+     */
+    async deleteSession(ctx: RequestContext, session: Session): Promise<void> {
+        await this.connection.getRepository(ctx, Session).delete({ id: session.id });
+        await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
+    }
+
+    /**
+     * @description
      * Create an {@link AnonymousSession} and caches it using the configured {@link SessionCacheStrategy},
      * and returns the cached session object.
      */
@@ -317,7 +368,8 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             !!serializedSession &&
             (serializedSession.cacheExpiry < new Date().getTime() / 1000 ||
                 this.hasOutdatedShape(serializedSession));
-        const expired = !!(serializedSession && serializedSession.expires < new Date());
+        // A custom SessionCacheStrategy may return `expires` as a string
+        const expired = !!(serializedSession && new Date(serializedSession.expires) < new Date());
         if (!serializedSession || stale || expired) {
             const session = await this.findSessionByToken(sessionToken);
             if (session) {
@@ -363,6 +415,12 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         if (this.isAuthenticatedSession(session)) {
             serializedSession.authenticationStrategy = session.authenticationStrategy;
             serializedSession.apiType = session.apiType ?? undefined;
+            if (session.impersonatingAdministratorId != null) {
+                serializedSession.impersonatingAdministratorId = session.impersonatingAdministratorId;
+            }
+            if (session.impersonationStoreId != null) {
+                serializedSession.impersonationStoreId = session.impersonationStoreId;
+            }
             const { user } = session;
             const { globalPermissions, storePermissions, sellerPermissions } =
                 await this.rolePermissionResolver.resolvePermissions(user.id);
@@ -607,12 +665,60 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .take(batchSize)
             .getMany();
         Logger.verbose(`Cleaning ${sessions.length} expired sessions`);
+        const expiredImpersonations = await this.getExpiredImpersonations(ctx, sessions);
         await this.connection.getRepository(ctx, Session).remove(sessions);
         for (const session of sessions) {
             await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
         }
         Logger.verbose(`Cleaned ${sessions.length} expired sessions`);
+        for (const impersonation of expiredImpersonations) {
+            await this.eventBus.publish(
+                new CustomerImpersonationEvent(ctx, 'ended', impersonation, 'expired'),
+            );
+        }
+        await this.connection
+            .getRepository(ctx, CustomerImpersonationCode)
+            .delete({ expiresAt: LessThan(new Date()) });
         return sessions.length;
+    }
+
+    /**
+     * The impersonation sessions among the given sessions which have expired, with the Customer of
+     * each, for the `ended` event.
+     */
+    private async getExpiredImpersonations(
+        ctx: RequestContext,
+        sessions: Session[],
+    ): Promise<Array<{ sessionId: ID; administratorId: ID; customerId: ID }>> {
+        const ids = sessions
+            .filter(
+                session =>
+                    (session as AuthenticatedSession).impersonatingAdministratorId != null &&
+                    session.expires < new Date(),
+            )
+            .map(session => session.id);
+        if (!ids.length) {
+            return [];
+        }
+        const impersonations = await this.connection
+            .getRepository(ctx, AuthenticatedSession)
+            .find({ where: { id: In(ids) }, relations: { user: true } });
+        const customers = await this.connection.getRepository(ctx, Customer).find({
+            where: { user: { id: In(impersonations.map(session => session.user.id)) } },
+            relations: { user: true },
+        });
+        return impersonations.flatMap(session => {
+            const customer = customers.find(c => idsAreEqual(c.user?.id, session.user.id));
+            return customer && session.impersonatingAdministratorId != null
+                ? [
+                      {
+                          sessionId: session.id,
+                          administratorId: session.impersonatingAdministratorId,
+                          customerId: customer.id,
+                      },
+                  ]
+                : [];
+        });
     }
     /**
      * If we are over half way to the current session's expiry date, then we update it.
@@ -621,6 +727,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * needing to run an update query on *every* request.
      */
     private async updateSessionExpiry(session: Session) {
+        if (this.isAuthenticatedSession(session) && session.impersonatingAdministratorId != null) {
+            // An impersonation session has a fixed time limit
+            return;
+        }
         const isApiKeySession =
             this.isAuthenticatedSession(session) &&
             session.authenticationStrategy === API_KEY_AUTH_STRATEGY_NAME;
