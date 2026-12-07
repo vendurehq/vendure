@@ -5,6 +5,26 @@ generated: true
 
 
 
+<a name="activeimpersonation"></a>
+
+## ActiveImpersonation
+
+<GraphQLDoc
+  type="type"
+  typeName="ActiveImpersonation"
+  typeLinks={{
+    String: '/reference/graphql-api/shop/object-types#string',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+  }}
+>
+{`type ActiveImpersonation {
+  """The first and last name of the Administrator who is logged in as the Customer"""
+  administratorName: String!
+  """The time at which the session ends"""
+  expiresAt: DateTime!
+}`}
+</GraphQLDoc>
+
 <a name="activeorderresult"></a>
 
 ## ActiveOrderResult
@@ -1692,6 +1712,28 @@ type InvalidCredentialsError {
   errorCode: ErrorCode!
   message: String!
   authenticationError: String!
+}`}
+</GraphQLDoc>
+
+<a name="invalidimpersonationcodeerror"></a>
+
+## InvalidImpersonationCodeError
+
+<GraphQLDoc
+  type="type"
+  typeName="InvalidImpersonationCodeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+  }}
+>
+{`"""
+Returned by \`startImpersonationSession\` when the code is unknown, has already been used, has expired,
+or was created for another Channel.
+"""
+type InvalidImpersonationCodeError {
+  errorCode: ErrorCode!
+  message: String!
 }`}
 </GraphQLDoc>
 
@@ -3936,6 +3978,21 @@ type ShippingOptionQuote {
 type SinglePrice {
   value: Money!
 }`}
+</GraphQLDoc>
+
+<a name="startimpersonationsessionresult"></a>
+
+## StartImpersonationSessionResult
+
+<GraphQLDoc
+  type="union"
+  typeName="StartImpersonationSessionResult"
+  typeLinks={{
+    CurrentUser: '/reference/graphql-api/shop/object-types#currentuser',
+    InvalidImpersonationCodeError: '/reference/graphql-api/shop/object-types#invalidimpersonationcodeerror',
+  }}
+>
+{`union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError`}
 </GraphQLDoc>
 
 <a name="string"></a>

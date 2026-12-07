@@ -1187,6 +1187,21 @@ type CouponCodeLimitError {
 {`union CreateChannelResult = Channel | LanguageNotAvailableError`}
 </GraphQLDoc>
 
+<a name="createcustomerimpersonationcoderesult"></a>
+
+## CreateCustomerImpersonationCodeResult
+
+<GraphQLDoc
+  type="union"
+  typeName="CreateCustomerImpersonationCodeResult"
+  typeLinks={{
+    CustomerImpersonationCode: '/reference/graphql-api/admin/object-types#customerimpersonationcode',
+    CustomerHasNoUserError: '/reference/graphql-api/admin/object-types#customerhasnousererror',
+  }}
+>
+{`union CreateCustomerImpersonationCodeResult = CustomerImpersonationCode | CustomerHasNoUserError`}
+</GraphQLDoc>
+
 <a name="createcustomerresult"></a>
 
 ## CreateCustomerResult
@@ -1513,6 +1528,91 @@ type CustomFields {
 >
 {`type CustomerGroupList {
   items: [CustomerGroup!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="customerhasnousererror"></a>
+
+## CustomerHasNoUserError
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerHasNoUserError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""Returned when the Customer has no User, i.e. is a guest Customer."""
+type CustomerHasNoUserError {
+  errorCode: ErrorCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationcode"></a>
+
+## CustomerImpersonationCode
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationCode"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+  }}
+>
+{`type CustomerImpersonationCode {
+  """The one-time code. It cannot be read again."""
+  code: String!
+  expiresAt: DateTime!
+  """
+  The storefront URL which exchanges the code, from \`authOptions.customerImpersonation.getStorefrontUrl\`.
+  Null if that function is not configured.
+  """
+  storefrontUrl: String
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsession"></a>
+
+## CustomerImpersonationSession
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationSession"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Customer: '/reference/graphql-api/admin/object-types#customer',
+    Administrator: '/reference/graphql-api/admin/object-types#administrator',
+  }}
+>
+{`type CustomerImpersonationSession {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  expiresAt: DateTime!
+  customer: Customer!
+  administrator: Administrator!
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsessionlist"></a>
+
+## CustomerImpersonationSessionList
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationSessionList"
+  typeLinks={{
+    CustomerImpersonationSession: '/reference/graphql-api/admin/object-types#customerimpersonationsession',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type CustomerImpersonationSessionList {
+  items: [CustomerImpersonationSession!]!
   totalItems: Int!
 }`}
 </GraphQLDoc>

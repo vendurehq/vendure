@@ -693,6 +693,28 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="createcustomerimpersonationcode"></a>
+
+## createCustomerImpersonationCode
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createCustomerImpersonationCode"
+  typeLinks={{
+    CreateCustomerImpersonationCodeResult: '/reference/graphql-api/admin/object-types#createcustomerimpersonationcoderesult',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Creates a one-time code with which the storefront logs in as the Customer. The code is valid
+for 60 seconds and can be exchanged once, with the \`startImpersonationSession\` mutation of the
+Shop API. The Customer must have a User: a guest Customer cannot be impersonated.
+"""
+type Mutation {
+  createCustomerImpersonationCode(customerId: ID!): CreateCustomerImpersonationCodeResult!
+}`}
+</GraphQLDoc>
+
 <a name="createcustomerpool"></a>
 
 ## createCustomerPool
@@ -2145,6 +2167,24 @@ Since v2.2.0.
 """
 type Mutation {
   duplicateEntity(input: DuplicateEntityInput!): DuplicateEntityResult!
+}`}
+</GraphQLDoc>
+
+<a name="endcustomerimpersonationsession"></a>
+
+## endCustomerImpersonationSession
+
+<GraphQLDoc
+  type="mutation"
+  typeName="endCustomerImpersonationSession"
+  typeLinks={{
+    Success: '/reference/graphql-api/admin/object-types#success',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""Ends a session in which an Administrator is logged in to the storefront as a Customer."""
+type Mutation {
+  endCustomerImpersonationSession(id: ID!): Success!
 }`}
 </GraphQLDoc>
 

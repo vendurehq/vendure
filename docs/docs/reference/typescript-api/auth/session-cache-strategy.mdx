@@ -4,7 +4,7 @@ generated: true
 ---
 ## SessionCacheStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="275" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="292" packageName="@vendure/core" />
 
 This strategy defines how sessions get cached. Since most requests will need the Session
 object for permissions data, it can become a bottleneck to go to the database and do a multi-join
@@ -360,6 +360,8 @@ type CachedSession = {
     user?: CachedSessionUser;
     activeChannelId?: ID;
     apiType?: ApiType;
+    impersonatingAdministratorId?: ID;
+    impersonationStoreId?: ID;
 }
 ```
 
@@ -414,6 +416,19 @@ option.
 The API on which this session was created. Used by the AuthGuard to reject a session which is
 replayed against the Admin API. Undefined for anonymous sessions and for sessions created
 before this field existed.
+### impersonatingAdministratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of the [Administrator](/reference/typescript-api/entities/administrator#administrator) who logged in as the session's User, if the session is
+an impersonation session.
+### impersonationStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The id of the [Store](/reference/typescript-api/entities/store#store) to which an impersonation session is bound. Not set for other
+sessions, and for an impersonation session which is valid in every Store of the
+Customer's pool.
 
 
 </div>

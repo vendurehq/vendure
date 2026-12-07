@@ -39,6 +39,26 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="activeimpersonation"></a>
+
+## activeImpersonation
+
+<GraphQLDoc
+  type="query"
+  typeName="activeImpersonation"
+  typeLinks={{
+    ActiveImpersonation: '/reference/graphql-api/shop/object-types#activeimpersonation',
+  }}
+>
+{`"""
+Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+in the current session. Null for every other session.
+"""
+type Query {
+  activeImpersonation: ActiveImpersonation
+}`}
+</GraphQLDoc>
+
 <a name="activeorder"></a>
 
 ## activeOrder

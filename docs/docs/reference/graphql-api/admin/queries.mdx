@@ -313,6 +313,27 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="customerimpersonationsessions"></a>
+
+## customerImpersonationSessions
+
+<GraphQLDoc
+  type="query"
+  typeName="customerImpersonationSessions"
+  typeLinks={{
+    CustomerImpersonationSessionList: '/reference/graphql-api/admin/object-types#customerimpersonationsessionlist',
+    CustomerImpersonationSessionListOptions: '/reference/graphql-api/admin/input-types#customerimpersonationsessionlistoptions',
+  }}
+>
+{`"""
+The active sessions in which an Administrator is logged in to the storefront as a Customer.
+Lists only the sessions of Customers which the active Administrator can see.
+"""
+type Query {
+  customerImpersonationSessions(options: CustomerImpersonationSessionListOptions): CustomerImpersonationSessionList!
+}`}
+</GraphQLDoc>
+
 <a name="customerpool"></a>
 
 ## customerPool
