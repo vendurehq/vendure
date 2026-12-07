@@ -13,6 +13,7 @@ import { Market } from '../../entity/market/market.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
 import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { withoutPureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
 import {
     checkChannelTaxCountry,
     checkMarketTaxCountry,
@@ -296,13 +297,19 @@ export class StoreReadinessService {
         const channels: Channel[] = [];
         for (const id of channelIds) {
             const channel = await this.channelService.findOne(ctx, id);
-            if (!channel) {
+            // A pure Seller's Channel has no Store to check
+            const [checkable] = channel
+                ? await withoutPureSellerChannels(this.connection.getRepository(ctx, Channel).manager, [
+                      channel,
+                  ])
+                : [];
+            if (!checkable) {
                 throw new EntityNotFoundError('Channel', id);
             }
-            if (!(await this.canRead(ctx, channel))) {
+            if (!(await this.canRead(ctx, checkable))) {
                 throw new ForbiddenError();
             }
-            channels.push(channel);
+            channels.push(checkable);
         }
         return channels;
     }

@@ -1,6 +1,7 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ChannelService,
+    ChannelsMigrationOptions,
     ChannelsMigrationResult,
     migrateChannelsFromV3,
     prepareChannelsMigration,
@@ -55,7 +56,16 @@ export function channelsMigrationSuite(
         [fixture: string]: (
             result: ChannelsMigrationResult,
             queryRunner: QueryRunner,
+            loaded: LoadedFixture,
         ) => void | Promise<void>;
+    } = {},
+    options: {
+        [fixture: string]: {
+            /** Passed to the preview and to each run of the migration. */
+            sellerChannels?: ChannelsMigrationOptions['sellerChannels'];
+            /** Changes the rewound v3 data before the preview. */
+            beforeMigrate?: (queryRunner: QueryRunner, loaded: LoadedFixture) => Promise<void>;
+        };
     } = {},
 ) {
     describe.each(fixtures)('$name', fixture => {
@@ -80,15 +90,27 @@ export function channelsMigrationSuite(
             'migrates the v3 data as the preview predicts',
             async () => {
                 await rewindChannelsToV3(queryRunner);
+                await options[fixture.name]?.beforeMigrate?.(queryRunner, loaded);
+                const sellerChannels = options[fixture.name]?.sellerChannels;
                 // The rewind deletes the Stores, so the pools come from the fixture, as from a project's options
                 const poolForChannel = fixturePools(fixture);
-                const preview = await previewChannelsMigration(queryRunner, { poolForChannel });
+                const preview = await previewChannelsMigration(queryRunner, {
+                    poolForChannel,
+                    sellerChannels,
+                });
 
                 await prepareChannelsMigration(queryRunner);
                 await runGeneratedV4Statements(queryRunner);
-                result = await migrateChannelsFromV3(queryRunner, { log: silent, poolForChannel });
-                await removeLegacyChannelTables(queryRunner, { log: silent });
+                result = await migrateChannelsFromV3(queryRunner, {
+                    log: silent,
+                    poolForChannel,
+                    sellerChannels,
+                });
+                const removal = await removeLegacyChannelTables(queryRunner, { log: silent });
                 migrated = true;
+                // Every v3 assignment and price was applied, so nothing is reported before the drop
+                expect(removal.catalogAssignments.notApplied).toEqual([]);
+                expect(removal.prices.notApplied).toEqual([]);
                 // The server caches the Store mirror of each token
                 loaded.server.app.get(ChannelService).clearStoreCaches();
 
@@ -115,7 +137,7 @@ export function channelsMigrationSuite(
                 ]) {
                     expect(await queryRunner.hasTable(table), table).toBe(false);
                 }
-                await expectations[fixture.name]?.(result, queryRunner);
+                await expectations[fixture.name]?.(result, queryRunner, loaded);
                 // A migration through all its steps takes longer than a test on a loaded MySQL or MariaDB
             },
             TEST_SETUP_TIMEOUT_MS,
@@ -135,6 +157,7 @@ export function channelsMigrationSuite(
                 const again = await migrateChannelsFromV3(queryRunner, {
                     log: silent,
                     poolForChannel: fixturePools(fixture),
+                    sellerChannels: options[fixture.name]?.sellerChannels,
                 });
                 await removeLegacyChannelTables(queryRunner, { log: silent });
 
