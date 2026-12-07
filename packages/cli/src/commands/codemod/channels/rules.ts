@@ -97,12 +97,10 @@ export const OWNED_ENTITIES = new Set([
     'StockLocation',
 ]);
 export interface RewriteNote {
-    prefix: string;
     message: string;
 }
 
 export const OWNER_FILTER_NOTE: RewriteNote = {
-    prefix: '// TODO(v4-channels P1-1):',
     message: 'a Store filter misses global and Seller-owned rows; use the owner filters',
 };
 /**
@@ -115,7 +113,6 @@ export function joinPathNote(joinPath: string, entityName: string): RewriteNote 
         ? 'use findInStore() or the ListQueryBuilder storeId option'
         : 'update the join with it';
     return {
-        prefix: '// TODO(v4-channels P1-6):',
         message: `the join on ${joinPath} changes with the entity's Store relation; ${fix}`,
     };
 }
@@ -162,7 +159,14 @@ const ROLE_SCOPE = new RegExp(
     'i',
 );
 /** The v3 permission checks which take a Channel id: v4 takes `{ storeId }`, the same id. */
-const CHANNEL_PERMISSION_CHECKS = /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
+export const CHANNEL_PERMISSION_CHECKS =
+    /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
+/** The flag of a query on a project entity, which the entity shape rewrites remove once they apply. */
+export const UNINFERRED_SCOPE =
+    'whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred';
+
+/** The checks of a RequestContext, whose plain id target is deprecated and read as a Store id. */
+export const CONTEXT_PERMISSION_CHECKS = new Set(['userHasPermissions', 'userHasAllPermissions']);
 const CONFIG_LANGUAGE_DEFAULT = /configService\.defaultLanguageCode|DEFAULT_LANGUAGE_CODE/;
 const GLOBAL_CHECK = /\bisGlobal\b|DEFAULT_CHANNEL_CODE/;
 
@@ -322,7 +326,9 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
 
 /**
  * `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` and its Any and All variants
- * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`: the Store of a Channel has the
+ * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`, and
+ * `ctx.userHasPermissions(permissions, ctx.channelId)` becomes
+ * `ctx.userHasPermissions(permissions, { storeId: ctx.storeId })`: the Store of a Channel has the
  * Channel's id, so the mapping is one to one. Undefined when the read is not the second argument
  * of such a call, so the other rules apply.
  */
@@ -336,7 +342,10 @@ function decidePermissionCheck(
         return undefined;
     }
     const method = callee.getName();
-    if (!CHANNEL_PERMISSION_CHECKS.test(method) || call.getArguments()[1] !== read.use) {
+    const isRoleServiceCheck = CHANNEL_PERMISSION_CHECKS.test(method);
+    const isContextCheck =
+        CONTEXT_PERMISSION_CHECKS.has(method) && isRequestContextType(callee.getExpression().getType());
+    if ((!isRoleServiceCheck && !isContextCheck) || call.getArguments()[1] !== read.use) {
         return undefined;
     }
     const base = access.getExpression();
@@ -353,7 +362,7 @@ function decidePermissionCheck(
         action: 'rewrite',
         intent: 'store',
         edits: [
-            rename(callee.getNameNode(), method.replace(/Channel$/, '')),
+            ...(isRoleServiceCheck ? [rename(callee.getNameNode(), method.replace(/Channel$/, ''))] : []),
             { start: read.use.getStart(), end: read.use.getEnd(), text: `{ storeId: ${baseText}.storeId }` },
         ],
         reason: 'the permission check takes the Store, which has the id of the Channel',
@@ -451,7 +460,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     if (entity) {
         return flag(
             'unknown',
-            `${entity.name}: whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred`,
+            `${entity.name}: ${UNINFERRED_SCOPE}`,
             `${Hints.storeId} if it becomes StoreAware`,
         );
     }
