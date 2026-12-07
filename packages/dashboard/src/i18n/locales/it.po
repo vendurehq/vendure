@@ -162,7 +162,7 @@ msgstr "Sei sicuro di voler eliminare {0} {entityName}?"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Soglia globale esaurimento scorte"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "Gestisci lingue"
@@ -232,7 +232,7 @@ msgstr "Elimina riga"
 msgid "Conditions"
 msgstr "Condizioni"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "Corrente"
@@ -310,6 +310,7 @@ msgstr "Dimensione del file"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "Venditori"
 
@@ -697,6 +698,8 @@ msgstr "Città"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -783,7 +786,7 @@ msgid "Search payment methods..."
 msgstr "Cerca metodi di pagamento..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1180,7 +1183,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "Contenuto:"
 
@@ -3367,10 +3370,10 @@ msgid "Manage global views"
 msgstr "Gestisci viste globali"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "Canale predefinito"
 
@@ -4495,6 +4498,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "Seleziona un paese"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Impossibile aggiornare il metodo di spedizione"
@@ -4605,7 +4613,6 @@ msgstr "Completa pagamento"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Canali"
 
@@ -4902,6 +4909,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "Nessun indirizzo di fatturazione"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5017,6 +5028,7 @@ msgid "API key rotated successfully"
 msgstr "Chiave API ruotata con successo"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5756,7 +5768,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Pagamento fallito"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "Aggiungi canale"
 
@@ -5917,6 +5929,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "Corsivo"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6089,8 +6105,8 @@ msgid "Query extension mismatch: "
 msgstr "Disallineamento estensione query: "
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6353,8 +6369,8 @@ msgid "State / Province"
 msgstr "Stato / Provincia"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7399,7 +7415,7 @@ msgstr "Sorgente"
 msgid "No actions available"
 msgstr "Nessuna azione disponibile"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -7903,10 +7919,9 @@ msgstr "Impossibile creare variante prodotto"
 msgid "Search..."
 msgstr "Cerca..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "Lingua: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "Lingua: {0}"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
@@ -7933,9 +7948,9 @@ msgid "Added coupon codes"
 msgstr "Codici coupon aggiunti"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "Attivo"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "Attivo"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -7945,6 +7960,7 @@ msgstr "Base imponibile"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "Carica altro"
 

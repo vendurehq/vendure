@@ -162,7 +162,7 @@ msgstr "هل أنت متأكد من حذف {0} {entityName}؟"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "حد نفاد المخزون العام"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "إدارة اللغات"
@@ -232,7 +232,7 @@ msgstr "حذف الصف"
 msgid "Conditions"
 msgstr "الشروط"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "الحالي"
@@ -310,6 +310,7 @@ msgstr "حجم الملف"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "البائعون"
 
@@ -697,6 +698,8 @@ msgstr "المدينة"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -783,7 +786,7 @@ msgid "Search payment methods..."
 msgstr "بحث في طرق الدفع..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1180,7 +1183,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "المحتوى:"
 
@@ -3367,10 +3370,10 @@ msgid "Manage global views"
 msgstr "إدارة العروض العامة"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-options.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "القناة الافتراضية"
 
@@ -4495,6 +4498,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "حدد بلدًا"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "فشل تحديث طريقة الشحن"
@@ -4605,7 +4613,6 @@ msgstr "تسوية الدفع"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "القنوات"
 
@@ -4902,6 +4909,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "لا يوجد عنوان فوترة"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5017,6 +5028,7 @@ msgid "API key rotated successfully"
 msgstr "تم تدوير مفتاح API بنجاح"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5756,7 +5768,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "فشل الدفع"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "إضافة قناة"
 
@@ -5917,6 +5929,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "مائل"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6089,8 +6105,8 @@ msgid "Query extension mismatch: "
 msgstr "عدم تطابق توسيع الاستعلام:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6353,8 +6369,8 @@ msgid "State / Province"
 msgstr "الولاية / المحافظة"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7399,7 +7415,7 @@ msgstr "المصدر"
 msgid "No actions available"
 msgstr "لا توجد إجراءات متاحة"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -7903,10 +7919,9 @@ msgstr "فشل إنشاء شكل المنتج"
 msgid "Search..."
 msgstr "بحث..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "اللغة: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "اللغة: {0}"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
@@ -7933,9 +7948,9 @@ msgid "Added coupon codes"
 msgstr "رموز قسائم مضافة"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "نشط"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "نشط"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -7945,6 +7960,7 @@ msgstr "أساس الضريبة"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "تحميل المزيد"
 
