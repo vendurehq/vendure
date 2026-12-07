@@ -85,3 +85,67 @@ export function hasAllowedPermissionInStore(
         inStore.includes(permission),
     );
 }
+
+/**
+ * The scope a permission check runs in, as the Dashboard's active scope names it.
+ */
+export interface PermissionCheckScope {
+    kind: PermissionScopeKind;
+    storeId?: string;
+    sellerId?: string;
+}
+
+function permissionsAtScope(scopes: UserScopes, scope: PermissionCheckScope | undefined): readonly string[] {
+    if (scope?.kind === 'STORE') {
+        return scopes.stores.find(entry => entry.storeId === scope.storeId)?.permissions ?? [];
+    }
+    if (scope?.kind === 'SELLER') {
+        return scopes.sellers?.find(entry => entry.sellerId === scope.sellerId)?.permissions ?? [];
+    }
+    return [];
+}
+
+/**
+ * The permissions the user holds in the scope: their global permissions, and in a Store or Seller
+ * scope also those of their assignments there. Without a scope, only the global permissions.
+ *
+ * @since 4.0.0
+ */
+export function getPermissionsInScope(
+    scopes: UserScopes | undefined,
+    scope: PermissionCheckScope | undefined,
+): Set<string> {
+    if (!scopes) {
+        return new Set();
+    }
+    return new Set([...scopes.global, ...permissionsAtScope(scopes, scope)]);
+}
+
+/**
+ * True if the user may perform an operation guarded by the permission list in the scope: a global
+ * assignment holds one of the permissions, or, in a Store or Seller scope, an assignment there holds
+ * one which {@link allowedPermissionsAt} keeps for that kind of scope. A global scope checks the
+ * global assignments only.
+ *
+ * @since 4.0.0
+ */
+export function hasAllowedPermissionInScope(
+    scopes: UserScopes | undefined,
+    scope: PermissionCheckScope | undefined,
+    allowList: readonly string[],
+    scopesByName: PermissionScopesByName,
+): boolean {
+    if (!scopes) {
+        return false;
+    }
+    if (allowList.some(permission => scopes.global.includes(permission))) {
+        return true;
+    }
+    if (!scope || scope.kind === 'GLOBAL') {
+        return false;
+    }
+    const held = permissionsAtScope(scopes, scope);
+    return allowedPermissionsAt(allowList, scope.kind, scopesByName).some(permission =>
+        held.includes(permission),
+    );
+}

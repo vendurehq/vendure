@@ -374,8 +374,8 @@ test.describe('Stored user settings on login', () => {
      * The e2e server has no DashboardPlugin, so the user settings store is emulated here. Each
      * request still goes to the server first, so that the server decides whether the session
      * may read the settings: without a valid session it answers FORBIDDEN, as with the plugin.
-     * The emulated stored value has no `activeChannelId`, so the Dashboard writes the settings
-     * back soon after the login, once it has set the active channel. `stores` holds one stored
+     * The emulated stored value has no `activeScope`, so the Dashboard writes the settings
+     * back soon after the login, once it has chosen the active scope. `stores` holds one stored
      * value per administrator, and `currentStore` names the one the current session reads and writes.
      */
     async function emulateUserSettingsStore(

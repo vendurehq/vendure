@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
 
+import { LS_KEY_ACTIVE_SCOPE } from '../../../src/lib/storage-keys.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+
 test.describe('Dashboard shell sidebar', () => {
     test('shows the platform sidebar-toggle shortcut', async ({ page }) => {
         await page.goto('/');
@@ -66,5 +69,39 @@ test.describe('Dashboard shell sidebar', () => {
         await firstName.focus();
         await page.keyboard.type('gp');
         await expect(page).toHaveURL(/\/profile$/);
+    });
+
+    test('keeps the active Store across a reload and sends it in the Store header', async ({
+        page,
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
+            await page.goto('/');
+            // The default scope is the first Store
+            await expect
+                .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
+                .toContain('"kind":"STORE"');
+
+            await page.evaluate(
+                ({ key, id }) => localStorage.setItem(key, JSON.stringify({ kind: 'STORE', storeId: id })),
+                { key: LS_KEY_ACTIVE_SCOPE, id: storeId },
+            );
+            const storeRequest = page.waitForRequest(
+                request =>
+                    request.url().includes('admin-api') && request.headers()['vendure-store'] === storeId,
+            );
+            await page.reload();
+            const request = await storeRequest;
+            expect(request.headers()['vendure-token']).toBeUndefined();
+            await expect(page.locator('[data-slot="sidebar"]')).toBeVisible();
+            // The scope is still covered, so it is kept rather than replaced by the first Store
+            await page.waitForLoadState('networkidle');
+            const stored = await page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE);
+            expect(JSON.parse(stored ?? '{}')).toEqual({ kind: 'STORE', storeId });
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });
