@@ -11,7 +11,7 @@ import {
     StoreLinkService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { IsNull, QueryRunner, Table } from 'typeorm';
@@ -25,11 +25,7 @@ import {
     BuyerAccountStore,
     PoolScopedEntityTestPlugin,
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
-import {
-    createAdministratorDocument,
-    createChannelDocument,
-    createRoleDocument,
-} from './graphql/shared-definitions';
+import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
 
 const buyerAccountNames = gql`
@@ -62,20 +58,18 @@ describe('Pool-scoped plugin entities with Store links', () => {
     const links = () => server.app.get(StoreLinkService);
     const decodeId = (id: string) => Number(id.replace('T_', ''));
 
-    async function createChannel(code: string, customerPoolId?: number) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: code,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-                customerPoolId: customerPoolId ? `T_${customerPoolId}` : undefined,
-            },
+    async function addStore(code: string, customerPoolId?: number) {
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+            customerPoolId: customerPoolId ? `T_${customerPoolId}` : undefined,
         });
-        return decodeId((channel as { id: string }).id);
+        return decodeId(storeId);
     }
 
     async function createAdmin(
@@ -177,9 +171,9 @@ describe('Pool-scoped plugin entities with Store links', () => {
                     .save(new CustomerPool({ code: 'other' }))
             ).id,
         );
-        firstStoreId = await createChannel('first');
-        secondStoreId = await createChannel('second');
-        otherStoreId = await createChannel('other', otherPoolId);
+        firstStoreId = await addStore('first');
+        secondStoreId = await addStore('second');
+        otherStoreId = await addStore('other', otherPoolId);
         await createAdmin(admins.store, [], firstStoreId);
         await createAdmin(admins.pool, ['ReadPoolBuyerAccounts' as Permission], firstStoreId);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
