@@ -1,0 +1,44 @@
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import type { RequestContext } from '../../../api/common/request-context';
+import type { ExchangeRateProvider } from './exchange-rate-provider';
+
+/**
+ * @description
+ * The rates of a {@link FixedExchangeRateProvider}, as `rates[from][to]`.
+ *
+ * @docsCategory products & stock
+ * @docsPage CurrencyConversionBuyerPriceLayer
+ * @since 4.0.0
+ */
+export type FixedExchangeRates = Partial<Record<CurrencyCode, Partial<Record<CurrencyCode, number>>>>;
+
+/**
+ * @description
+ * An {@link ExchangeRateProvider} with rates that are set in the config. It does not derive the
+ * inverse of a rate, and it throws for a rate that is not a positive number.
+ *
+ * @example
+ * ```ts
+ * // 1 EUR is 0.95 CHF
+ * new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } });
+ * ```
+ *
+ * @docsCategory products & stock
+ * @docsPage CurrencyConversionBuyerPriceLayer
+ * @since 4.0.0
+ */
+export class FixedExchangeRateProvider implements ExchangeRateProvider {
+    constructor(private readonly rates: FixedExchangeRates) {
+        for (const [from, targets] of Object.entries(rates)) {
+            for (const [to, rate] of Object.entries(targets)) {
+                if (!Number.isFinite(rate) || rate <= 0) {
+                    throw new Error(`The exchange rate from ${from} to ${to} must be a positive number`);
+                }
+            }
+        }
+    }
+
+    getRate(ctx: RequestContext, { from, to }: { from: CurrencyCode; to: CurrencyCode }): number | undefined {
+        return this.rates[from]?.[to];
+    }
+}

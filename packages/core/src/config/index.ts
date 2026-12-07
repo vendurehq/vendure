@@ -22,6 +22,7 @@ export * from './auth/password-validation-strategy';
 export * from './auth/verification-token-strategy';
 export * from './catalog/buyer-target-strategy';
 export * from './catalog/collection-filter';
+export * from './catalog/currency-conversion/index';
 export * from './catalog/default-buyer-target-strategies';
 export * from './catalog/default-collection-filters';
 export * from './catalog/default-offer-selection-strategy';
