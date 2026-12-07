@@ -44,15 +44,68 @@ The Shop API exposes a `search` query that accepts a [`SearchInput`](/reference/
 - **price range** — Filter by minimum and/or maximum price.
 - **Facet value aggregations** — The response includes counts of how many results match each facet value, enabling your storefront to render dynamic filter menus.
 
-## Search and channels
+## Search, Stores and Markets
 
-The search index is [channel-aware](/core-concepts/channels/). Each search index entry is scoped to a specific channel, so a search query made against the "UK" channel will only return products assigned to that channel, with prices in the channel's currency. This is handled transparently — the active channel is determined from the request context, and the search plugin filters accordingly.
+The search index is keyed by [Store and Market](/core-concepts/channels/). A search in a Store returns only the products that Store sells, with their prices in the Market of the request. A variant without a price in that Market is returned last, with a `null` price, and is left out of the price filters and the price range of the response. A Shop search also returns only the variants in the assortment of the request's SalesChannel. This is handled transparently: the Store, Market and SalesChannel come from the request context.
 
 ## Custom search implementations
 
 Because search is entirely plugin-based, you can replace the built-in plugins with a completely custom implementation backed by any search technology — Algolia, Typesense, Meilisearch, or any other service. As long as your plugin implements the expected GraphQL resolvers, the storefront experience remains the same.
 
 When building a custom search plugin, you are responsible for maintaining the search index (subscribing to catalog change events and updating your external index) and implementing the `search` resolver that returns results in the expected shape.
+
+### The search plugin contract
+
+The `@vendure/testing` package has a contract suite that every search plugin should pass: [`searchContractCases`](/reference/typescript-api/testing/search-plugin-contract#searchcontractcases), with the fixture that [`setUpSearchContractFixture`](/reference/typescript-api/testing/search-plugin-contract#setupsearchcontractfixture) creates. Each case is a plain async function that takes the test environment's clients and returns its failures, so it runs in any test runner:
+
+```ts
+import {
+    awaitRunningJobs,
+    createTestEnvironment,
+    SearchContractEnvironment,
+    SearchContractFixture,
+    searchContractCases,
+    setUpSearchContractFixture,
+} from '@vendure/testing';
+
+describe('search plugin contract', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(config);
+    const env: SearchContractEnvironment = {
+        adminClient,
+        shopClient,
+        // Resolves when the plugin has indexed the changes made so far
+        awaitIndexed: () => awaitRunningJobs(adminClient),
+    };
+    let fixture: SearchContractFixture;
+
+    beforeAll(async () => {
+        await server.init({ initialData, customerCount: 0 });
+        await adminClient.asSuperAdmin();
+        fixture = await setUpSearchContractFixture(env);
+    });
+
+    it.each(searchContractCases.map(c => [c.description, c]))('%s', async (_, contractCase) => {
+        expect(await contractCase.run(env, fixture)).toEqual([]);
+    });
+});
+```
+
+The cases check that:
+
+- filters run before grouping, so the total and every facet and collection count are exact **product** counts when the search groups by product;
+- a Store sees only its own products, at its Market's prices and in its currency, and not the variants its Market excludes;
+- variants without a price are sorted last and left out of the price filters and price stats;
+- the SalesChannel assortment and the `purchasable` filter apply;
+- the price is the buy-box price, and the result gives the range of the offers;
+- each language returns its own text.
+
+### The engine check
+
+Some engines count groups approximately, or can return a wrong result for a price range filter after grouped searches with facets. So each search plugin names its **engine check** in its documentation: the test that proves its grouped counts are exact and its range filters correct on the engine it uses. For the `DefaultSearchPlugin` it is the contract's `price-range-filter` case, since the SQL databases count and filter in one statement. A plugin for an external engine should run that case against the engine itself, and use an exact count where the engine's grouped count is an approximation.
+
+### Choosing a database for many Stores
+
+The `DefaultSearchPlugin` suits a shared catalogue on any database. With many Stores which share no products, a search on MySQL or MariaDB reads every Store's matches before the Store filter, because the FULLTEXT index can't be narrowed to a Store: about 314 ms p50 with 3,000 such Stores. A search on SQLite reads the index rows of every Store too. On Postgres the text index is narrowed to the Store that owns the catalogue. So for that case, use Postgres or an external search engine.
 
 ## Related topics
 
