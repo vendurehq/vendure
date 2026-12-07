@@ -137,8 +137,8 @@ export class ProductService {
             // For the Admin API `enabledInChannel` field of each item
             loadChannelAssignment: ctx.apiType === 'admin',
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
-            // `enabled: false`.
-            storeCatalogCondition: ctx.apiType === 'shop' ? 'listed' : 'member',
+            // `enabled: false`, unless a Seller sells one of its variants there.
+            storeCatalogCondition: ctx.apiType === 'shop' ? 'offered' : 'member',
         });
         if (ctx.apiType === 'shop') {
             // Nor a Product which the Market and SalesChannel hide: one with no variant they offer

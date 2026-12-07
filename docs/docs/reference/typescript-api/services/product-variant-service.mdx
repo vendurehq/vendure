@@ -72,8 +72,8 @@ Returns a [PaginatedList](/reference/typescript-api/common/paginated-list#pagina
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]>`}  since="4.0.0 - also the Channels of the Stores of which it is a member without a Listing."  />
 
 Returns the Channels of the Stores of which the ProductVariant is a member, with a
-[Listing](/reference/typescript-api/entities/listing#listing) or without one (see [Listing](/reference/typescript-api/entities/listing#listing)), also where it is paused. The variant must
-be in the active Store.
+[Listing](/reference/typescript-api/entities/listing#listing) or without one (see [Listing](/reference/typescript-api/entities/listing#listing)), also where it is paused, and of the
+Stores where a Seller has an `APPROVED` Listing of it. The variant must be in the active Store.
 ### getProductVariantPrices
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<BasePrice[]>`}  since="4.0.0 - the base prices, not the ProductVariantPrices of the Channel"  />
