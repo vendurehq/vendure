@@ -83,4 +83,92 @@ export const output = z.object({
         ),
     pools: z.array(z.string()),
     roleAssignments: nullableCount.describe('The role assignments written, before API keys are narrowed'),
+    report: z
+        .object({
+            patterns: z
+                .array(
+                    z.object({
+                        kind: z.enum([
+                            'regions',
+                            'touchpoints',
+                            'b2bSegments',
+                            'b2bSegmentsWithOtherProducts',
+                            'tenants',
+                            'marketplace',
+                        ]),
+                        channelCodes: z.array(z.string()),
+                        signals: z.array(z.string()),
+                        mergeInto: z.enum(['markets', 'salesChannels', 'priceLists']).nullable(),
+                        suggestion: z.string(),
+                    }),
+                )
+                .describe(
+                    'The detected patterns, with a suggestion each. The migration changes nothing for them',
+                ),
+            review: z
+                .object({
+                    defaultChannelAdmins: z
+                        .object({
+                            defaultChannelAssignments: z.enum(['global', 'store']),
+                            assignmentCount: z.number(),
+                            users: z.array(
+                                z.object({
+                                    userId: z.string(),
+                                    identifier: z.string(),
+                                    roleCodes: z.array(z.string()),
+                                }),
+                            ),
+                        })
+                        .nullable()
+                        .describe('The grants on the default Channel. Null when the v3 role tables are gone'),
+                    storeRolesWithGlobalOnlyPermissions: z
+                        .array(
+                            z.object({
+                                roleId: z.string(),
+                                roleCode: z.string(),
+                                channelCode: z.string(),
+                                permissions: z.array(z.string()),
+                            }),
+                        )
+                        .nullable(),
+                    sharedStockLocations: z.array(
+                        z.object({
+                            id: z.string(),
+                            name: z.string(),
+                            ownerChannelCode: z.string(),
+                            channelCodes: z.array(z.string()),
+                        }),
+                    ),
+                    methodCopies: z.array(
+                        z.object({
+                            entity: z.enum(['Promotion', 'ShippingMethod', 'PaymentMethod']),
+                            id: z.string(),
+                            name: z.string(),
+                            ownerChannelCode: z.string(),
+                            copyChannelCodes: z.array(z.string()),
+                        }),
+                    ),
+                    slugConflicts: z.array(
+                        z.object({
+                            entity: z.enum(['Product', 'Collection']),
+                            isGlobal: z.boolean(),
+                            channelCodes: z.array(z.string()),
+                            languageCode: z.string(),
+                            slug: z.string(),
+                            entityIds: z.array(z.string()),
+                        }),
+                    ),
+                    skuConflicts: z.array(
+                        z.object({ owner: z.string(), sku: z.string(), variantIds: z.array(z.string()) }),
+                    ),
+                    poolConflicts: z
+                        .array(z.object({ entity: z.string(), id: z.string(), pools: z.array(z.string()) }))
+                        .nullable()
+                        .describe(
+                            'Null without poolForChannel, which the command cannot pass: every Store is then on the default pool',
+                        ),
+                })
+                .describe('What to check before and after the migration'),
+        })
+        .describe('The report of the detected Channel patterns and the items to review'),
 });
