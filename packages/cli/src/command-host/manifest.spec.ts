@@ -69,6 +69,7 @@ describe('loadMergedManifest', () => {
             'migrate run',
             'seed',
             'store check',
+            'store merge',
         ]);
         expect(merged[0].source).toBe('@vendure/cli');
     });

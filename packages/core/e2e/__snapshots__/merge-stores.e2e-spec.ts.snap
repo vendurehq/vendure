@@ -1,0 +1,423 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`mergeStores > 'regions' > previews the merge without changing anything 1`] = `
+{
+  "applied": false,
+  "blocking": [],
+  "catalog": {
+    "exclusions": {
+      "marketProducts": 4,
+      "marketVariants": 0,
+      "salesChannelProducts": 0,
+      "salesChannelVariants": 0,
+    },
+    "globalCatalog": "ALL",
+    "rows": {
+      "changed": 0,
+      "duplicates": 1,
+      "moved": 7,
+      "written": 0,
+    },
+    "widenedCollections": [],
+  },
+  "customers": {
+    "duplicates": 0,
+    "moved": 1,
+  },
+  "markets": [
+    {
+      "code": "at",
+      "currencyCode": "EUR",
+      "from": "at",
+    },
+    {
+      "code": "ch",
+      "currencyCode": "CHF",
+      "from": "ch",
+    },
+    {
+      "code": "ch-eur",
+      "currencyCode": "EUR",
+      "from": "ch",
+    },
+  ],
+  "mode": "markets",
+  "notes": [
+    "Each SalesChannel is limited to the Markets of its old Store, so that no token sells in a Market it did not sell in. Clear the allowed Markets of a SalesChannel to let it sell in every Market of the merged Store.",
+    "The usage limits of a Promotion which replaces its duplicates only count the Orders which used it, not those which used a duplicate.",
+    "Restart the servers and workers, which cache the Stores and their SalesChannels.",
+  ],
+  "orders": {
+    "at": 0,
+    "ch": 1,
+  },
+  "paymentMethods": [
+    {
+      "action": "limited-to-markets",
+      "code": "de-payment",
+      "from": "de",
+      "markets": [
+        "de",
+      ],
+    },
+    {
+      "action": "limited-to-markets",
+      "code": "ch-payment",
+      "from": "ch",
+      "markets": [
+        "ch",
+        "ch-eur",
+      ],
+    },
+  ],
+  "priceLists": [
+    {
+      "action": "market-limited",
+      "code": "base-eur",
+      "currencyCode": "EUR",
+      "from": "at",
+      "markets": [
+        "at",
+      ],
+      "movedAs": "at-base-eur",
+    },
+    {
+      "action": "base",
+      "code": "base-chf",
+      "currencyCode": "CHF",
+      "from": "ch",
+    },
+    {
+      "action": "market-limited",
+      "code": "base-eur",
+      "currencyCode": "EUR",
+      "from": "ch",
+      "markets": [
+        "ch-eur",
+      ],
+      "movedAs": "ch-base-eur",
+    },
+  ],
+  "promotions": [
+    {
+      "couponCode": "WELCOME",
+      "name": "welcome",
+      "removed": 2,
+      "stores": [
+        "de",
+        "at",
+        "ch",
+      ],
+    },
+  ],
+  "removedStores": [
+    "at",
+    "ch",
+  ],
+  "roleAssignments": {
+    "duplicates": 2,
+    "moved": 1,
+    "widened": [
+      {
+        "from": "ch",
+        "role": "integration",
+        "user": "API key "integration"",
+      },
+    ],
+  },
+  "rowsChanged": {
+    "asset_channels_channel": 2,
+    "channel": 3,
+    "collection_store": 3,
+    "customer_store": 1,
+    "facet_channels_channel": 2,
+    "facet_value_channels_channel": 6,
+    "listing": 3,
+    "market": 3,
+    "market_excluded_products_product": 4,
+    "market_stock_locations_stock_location": 4,
+    "order": 1,
+    "order_channels_channel": 1,
+    "payment_method": 1,
+    "payment_method_channels_channel": 1,
+    "payment_method_markets_market": 3,
+    "price_list": 7,
+    "price_list_markets_market": 2,
+    "product": 1,
+    "product_option_channels_channel": 4,
+    "product_option_group_channels_channel": 2,
+    "product_store": 2,
+    "promotion": 4,
+    "promotion_channels_channel": 2,
+    "role": 1,
+    "role_assignment": 3,
+    "sales_channel": 2,
+    "sales_channel_allowed_markets_market": 4,
+    "session": 1,
+    "settings_store_entry": 6,
+    "shipping_method": 1,
+    "shipping_method_channels_channel": 1,
+    "stock_location_channels_channel": 2,
+    "store": 4,
+  },
+  "salesChannels": [
+    {
+      "allowedMarkets": [
+        "de",
+      ],
+      "code": "de",
+      "defaultMarket": "de",
+      "from": "de",
+      "token": "de-token",
+    },
+    {
+      "allowedMarkets": [
+        "at",
+      ],
+      "code": "at",
+      "defaultMarket": "at",
+      "from": "at",
+      "token": "at-token",
+    },
+    {
+      "allowedMarkets": [
+        "ch",
+        "ch-eur",
+      ],
+      "code": "ch",
+      "defaultMarket": "ch",
+      "from": "ch",
+      "token": "ch-token",
+    },
+  ],
+  "settings": {
+    "conflicts": [
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:3:channel:3",
+      },
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:3:channel:4",
+      },
+      {
+        "key": "fixture.theme",
+        "scope": "channel:3",
+      },
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:1:channel:3",
+      },
+      {
+        "key": "fixture.theme",
+        "scope": "channel:4",
+      },
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:1:channel:4",
+      },
+    ],
+    "moved": 0,
+  },
+  "shippingMethods": [
+    {
+      "action": "moved",
+      "code": "ch-shipping",
+      "from": "ch",
+    },
+  ],
+  "sources": [
+    "at",
+    "ch",
+  ],
+  "stockLocations": [
+    {
+      "locations": [
+        "EU Warehouse",
+      ],
+      "market": "de",
+    },
+    {
+      "locations": [
+        "EU Warehouse",
+      ],
+      "market": "at",
+    },
+    {
+      "locations": [
+        "Swiss Warehouse",
+      ],
+      "market": "ch",
+    },
+    {
+      "locations": [
+        "Swiss Warehouse",
+      ],
+      "market": "ch-eur",
+    },
+  ],
+  "storeSettingDifferences": [],
+  "target": "de",
+}
+`;
+
+exports[`mergeStores > 'touchpoints' > previews the merge without changing anything 1`] = `
+{
+  "applied": false,
+  "blocking": [],
+  "catalog": {
+    "exclusions": {
+      "marketProducts": 0,
+      "marketVariants": 0,
+      "salesChannelProducts": 0,
+      "salesChannelVariants": 0,
+    },
+    "globalCatalog": "SELECTED",
+    "rows": {
+      "changed": 0,
+      "duplicates": 9,
+      "moved": 0,
+      "written": 0,
+    },
+    "widenedCollections": [],
+  },
+  "customers": {
+    "duplicates": 1,
+    "moved": 0,
+  },
+  "markets": [
+    {
+      "code": "app",
+      "currencyCode": "USD",
+      "from": "app",
+      "mergedInto": "web",
+    },
+  ],
+  "mode": "salesChannels",
+  "notes": [
+    "The usage limits of a Promotion which replaces its duplicates only count the Orders which used it, not those which used a duplicate.",
+    "Restart the servers and workers, which cache the Stores and their SalesChannels.",
+  ],
+  "orders": {
+    "app": 1,
+  },
+  "paymentMethods": [
+    {
+      "action": "moved",
+      "code": "app-payment",
+      "from": "app",
+    },
+  ],
+  "priceLists": [
+    {
+      "action": "entries-merged",
+      "code": "base-usd",
+      "currencyCode": "USD",
+      "entries": 0,
+      "from": "app",
+    },
+  ],
+  "promotions": [
+    {
+      "couponCode": "WELCOME",
+      "name": "welcome",
+      "removed": 1,
+      "stores": [
+        "web",
+        "app",
+      ],
+    },
+  ],
+  "removedStores": [
+    "app",
+  ],
+  "roleAssignments": {
+    "duplicates": 1,
+    "moved": 1,
+    "widened": [
+      {
+        "from": "app",
+        "role": "integration",
+        "user": "API key "integration"",
+      },
+    ],
+  },
+  "rowsChanged": {
+    "asset_channels_channel": 1,
+    "channel": 1,
+    "collection_store": 2,
+    "customer_store": 1,
+    "facet_channels_channel": 1,
+    "facet_value_channels_channel": 3,
+    "listing": 4,
+    "market": 1,
+    "order": 2,
+    "order_channels_channel": 1,
+    "payment_method": 1,
+    "payment_method_channels_channel": 1,
+    "price_list": 1,
+    "price_list_entry": 4,
+    "price_list_target": 1,
+    "product_option_channels_channel": 2,
+    "product_option_group_channels_channel": 1,
+    "product_store": 3,
+    "promotion": 2,
+    "promotion_channels_channel": 1,
+    "role": 1,
+    "role_assignment": 2,
+    "sales_channel": 2,
+    "sales_channel_stock_locations_stock_location": 1,
+    "session": 1,
+    "settings_store_entry": 3,
+    "shipping_method": 1,
+    "shipping_method_channels_channel": 1,
+    "stock_location_channels_channel": 2,
+    "store": 3,
+  },
+  "salesChannels": [
+    {
+      "code": "app",
+      "defaultMarket": "web",
+      "from": "app",
+      "token": "app-token",
+    },
+  ],
+  "settings": {
+    "conflicts": [
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:3:channel:3",
+      },
+      {
+        "key": "fixture.theme",
+        "scope": "channel:3",
+      },
+      {
+        "key": "fixture.tableFilters",
+        "scope": "user:1:channel:3",
+      },
+    ],
+    "moved": 0,
+  },
+  "shippingMethods": [
+    {
+      "action": "moved",
+      "code": "app-shipping",
+      "from": "app",
+    },
+  ],
+  "sources": [
+    "app",
+  ],
+  "stockLocations": [
+    {
+      "locations": [
+        "Shared Warehouse",
+      ],
+      "salesChannel": "web",
+    },
+  ],
+  "storeSettingDifferences": [],
+  "target": "web",
+}
+`;
