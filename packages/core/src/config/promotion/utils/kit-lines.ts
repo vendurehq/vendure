@@ -4,8 +4,8 @@ import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
+import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 
 /**
  * @description
