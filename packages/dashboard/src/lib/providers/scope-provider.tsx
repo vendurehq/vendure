@@ -1,14 +1,14 @@
-import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import {
     activeScopeDocument,
     scopeMarketFragment,
     scopeSellerFragment,
-    scopeSellersDocument,
     scopeStoreFragment,
-    scopeStoresDocument,
 } from '@/vdb/graphql/scope.graphql.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import type { PagedListState } from '@/vdb/hooks/use-paged-list.js';
+import { useScopeSellerList, useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import {
     chooseDefaultScope,
@@ -24,9 +24,8 @@ import {
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
-import { uiConfig } from 'virtual:vendure-ui-config';
 
 /**
  * @description
@@ -60,28 +59,6 @@ type ActiveScopeResult = ResultOf<typeof activeScopeDocument>['activeScope'];
 
 /**
  * @description
- * A paged list of the Stores or Sellers the administrator can switch to, which loads one page at
- * a time and can be searched.
- *
- * @docsCategory hooks
- * @docsPage useScope
- * @since 4.0.0
- */
-export interface ScopeListState<T> {
-    /** The items of the pages loaded so far. */
-    items: T[];
-    totalItems: number;
-    hasNextPage: boolean;
-    fetchNextPage: () => void;
-    isLoading: boolean;
-    isFetchingNextPage: boolean;
-    /** Filters the list by the Store code or Seller name. */
-    searchTerm: string;
-    setSearchTerm: (term: string) => void;
-}
-
-/**
- * @description
  * The active scope of the Dashboard and the means to change it. See {@link useScope}.
  *
  * @docsCategory hooks
@@ -112,8 +89,10 @@ export interface ScopeContextValue {
     setScope: (scope: DashboardScope) => void;
     /** Picks a Market of the active Store by code, or the Store's default Market with undefined. */
     setMarket: (marketCode: string | undefined) => void;
-    stores: ScopeListState<ScopeStore>;
-    sellers: ScopeListState<ScopeSeller>;
+    /** The Stores the administrator covers, unfiltered. */
+    stores: PagedListState<ScopeStore>;
+    /** The Sellers the administrator covers, unfiltered. */
+    sellers: PagedListState<ScopeSeller>;
     isLoading: boolean;
     /** Reloads the role assignments, the lists and the active scope, for example after a Store was created. */
     refresh: () => void;
@@ -138,46 +117,6 @@ const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = [
     CHANNEL_ADAPTER_STORES_QUERY_KEY,
 ];
 
-const PAGE_SIZE = 25;
-
-type Page<T> = { items: T[]; totalItems: number };
-
-function usePagedList<T>(
-    queryKey: readonly unknown[],
-    fetchPage: (skip: number, searchTerm: string) => Promise<Page<T>>,
-    enabled: boolean,
-): ScopeListState<T> {
-    const [searchTerm, setSearchTerm] = React.useState('');
-    const query = useInfiniteQuery({
-        queryKey: [...queryKey, searchTerm],
-        queryFn: ({ pageParam }) => fetchPage(pageParam, searchTerm),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, pages) => {
-            const loaded = pages.reduce((sum, page) => sum + page.items.length, 0);
-            return loaded < lastPage.totalItems && lastPage.items.length ? loaded : undefined;
-        },
-        enabled,
-        retry: false,
-    });
-    const items = React.useMemo(() => query.data?.pages.flatMap(page => page.items) ?? [], [query.data]);
-    const { fetchNextPage, hasNextPage, isPending, isFetchingNextPage } = query;
-    const totalItems = query.data?.pages[0]?.totalItems ?? 0;
-    const loadNextPage = React.useCallback(() => void fetchNextPage(), [fetchNextPage]);
-    return React.useMemo(
-        () => ({
-            items,
-            totalItems,
-            hasNextPage,
-            fetchNextPage: loadNextPage,
-            isLoading: enabled && isPending,
-            isFetchingNextPage,
-            searchTerm,
-            setSearchTerm,
-        }),
-        [items, totalItems, hasNextPage, loadNextPage, enabled, isPending, isFetchingNextPage, searchTerm],
-    );
-}
-
 /**
  * @description
  * Holds the active scope of the Dashboard: global, a Store, or a Seller, with a Market of the
@@ -195,68 +134,10 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
     const coverage = React.useMemo(() => getScopeCoverage(scopes), [scopes]);
     const [scope, setScopeState] = React.useState<DashboardScope | undefined>(() => readStoredScope());
 
-    const stores = usePagedList<ScopeStore>(
-        ['scopeStores', isAuthenticated],
-        (skip, searchTerm) =>
-            api
-                // The Stores the admin covers don't depend on the scope, and a refused scope
-                // would fail the request
-                .query(
-                    scopeStoresDocument,
-                    {
-                        options: {
-                            skip,
-                            take: PAGE_SIZE,
-                            sort: { id: 'ASC' },
-                            filter: searchTerm ? { code: { contains: searchTerm } } : undefined,
-                        },
-                    },
-                    WITHOUT_SCOPE_HEADERS,
-                )
-                .then(result => result.stores),
-        isAuthenticated,
-    );
-
+    // The provider's lists are never searched: the first Store and Seller choose the default scope
+    const stores = useScopeStoreList(isAuthenticated);
     const sellerIds = coverage.sellerIds;
-    const sellers = usePagedList<ScopeSeller>(
-        ['scopeSellers', isAuthenticated, coverage.global, sellerIds.join(',')],
-        async (skip, searchTerm) => {
-            const nameFilter = searchTerm ? { name: { contains: searchTerm } } : undefined;
-            if (coverage.global) {
-                return api
-                    .query(
-                        scopeSellersDocument,
-                        { options: { skip, take: PAGE_SIZE, sort: { id: 'ASC' }, filter: nameFilter } },
-                        WITHOUT_SCOPE_HEADERS,
-                    )
-                    .then(result => result.sellers);
-            }
-            if (!sellerIds.length) {
-                return { items: [], totalItems: 0 };
-            }
-            // Read in the scope of the first Seller, where a Seller admin's assignments apply.
-            try {
-                const result = await api.query(
-                    scopeSellersDocument,
-                    {
-                        options: {
-                            skip,
-                            take: PAGE_SIZE,
-                            sort: { id: 'ASC' },
-                            filter: { id: { in: sellerIds }, ...nameFilter },
-                        },
-                    },
-                    { [uiConfig.api.sellerHeaderKey]: sellerIds[0] },
-                );
-                return result.sellers;
-            } catch {
-                // Without ReadSeller the names can't be read, so the ids stand in for them.
-                const items = sellerIds.map(id => ({ id, name: id }));
-                return { items: items.slice(skip, skip + PAGE_SIZE), totalItems: items.length };
-            }
-        },
-        isAuthenticated && (coverage.global || sellerIds.length > 0),
-    );
+    const sellers = useScopeSellerList(isAuthenticated, coverage);
 
     const scopeKey = getScopeKey(scope);
     const activeScopeQuery = useQuery({

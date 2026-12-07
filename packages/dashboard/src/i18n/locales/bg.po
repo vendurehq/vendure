@@ -162,7 +162,7 @@ msgstr "Сигурни ли сте, че искате да изтриете {0} 
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Глобален праг за изчерпване"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "Управление на езици"
@@ -232,7 +232,7 @@ msgstr "Изтриване на ред"
 msgid "Conditions"
 msgstr "Условия"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "Текущ"
@@ -311,6 +311,7 @@ msgstr "Размер на файла"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "Продавачи"
 
@@ -708,6 +709,8 @@ msgstr "Град"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -794,7 +797,7 @@ msgid "Search payment methods..."
 msgstr "Търсете начини на плащане..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1191,7 +1194,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "Съдържание:"
 
@@ -3413,10 +3416,10 @@ msgid "Manage global views"
 msgstr "Управлявайте глобалните изгледи"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "Канал по подразбиране"
 
@@ -4552,6 +4555,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "Изберете държава"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Неуспешно актуализиране на метода на доставка"
@@ -4662,7 +4670,6 @@ msgstr "Приклюи плащане"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Канали"
 
@@ -4960,6 +4967,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "Няма адрес за фактуриране"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5080,6 +5091,7 @@ msgid "API key rotated successfully"
 msgstr "Ротацията на API key е успешна"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5830,7 +5842,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Неуспешно плащане"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "Добави канал"
 
@@ -5994,6 +6006,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "Курсив"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6166,8 +6182,8 @@ msgid "Query extension mismatch: "
 msgstr "Несъответствие на разширението на заявката:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6432,8 +6448,8 @@ msgid "State / Province"
 msgstr "Област / провинция"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7494,7 +7510,7 @@ msgstr "Източник"
 msgid "No actions available"
 msgstr "Няма налични действия"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -8017,10 +8033,9 @@ msgstr "Неуспешно създаване на вариант на прод�
 msgid "Search..."
 msgstr "Търсене..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "Език: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "Език: {0}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "A Seller"
@@ -8051,9 +8066,9 @@ msgid "Added coupon codes"
 msgstr "Добавени кодове на купони"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "Активен"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "Активен"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -8063,6 +8078,7 @@ msgstr "Данъчна основа"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "Зареди още"
 
