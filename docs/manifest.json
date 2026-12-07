@@ -289,6 +289,12 @@
           "lastModified": "2026-12-07T07:58:31+01:00"
         },
         {
+          "title": "Customer Impersonation",
+          "slug": "customer-impersonation",
+          "file": "docs/guides/developer-guide/customer-impersonation/index.mdx",
+          "lastModified": "2026-12-07T11:22:22+01:00"
+        },
+        {
           "title": "Strategies & Configurable Operations",
           "slug": "strategies-configurable-operations",
           "file": "docs/guides/developer-guide/strategies-configurable-operations/index.mdx",
@@ -321,7 +327,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-07T07:58:31+01:00"
+              "lastModified": "2026-12-07T11:22:22+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -342,7 +348,7 @@
               "lastModified": "2026-12-07T08:24:20+01:00"
             }
           ],
-          "lastModified": "2026-12-07T09:12:23+01:00"
+          "lastModified": "2026-12-07T11:22:22+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -939,7 +945,7 @@
           "title": "Built-in Tool Reference",
           "slug": "built-in-tools",
           "file": "docs/guides/mcp-server/built-in-tools/index.mdx",
-          "lastModified": "2026-12-07T09:12:23+01:00"
+          "lastModified": "2026-12-07T11:22:22+01:00"
         },
         {
           "title": "OAuth Protocol Reference",
