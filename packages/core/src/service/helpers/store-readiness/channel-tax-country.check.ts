@@ -106,7 +106,7 @@ export async function checkChannelTaxCountry(
     if (!taxCountryCode) {
         return [];
     }
-    const target = { channelId: channel.id, dashboardUrl: '/channels' };
+    const target = { channelId: channel.id, dashboardUrl: '/markets' };
     const country = await connection.getRepository(ctx, Country).findOne({ where: { code: taxCountryCode } });
     if (!country) {
         return [
