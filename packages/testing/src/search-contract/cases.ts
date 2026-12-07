@@ -537,6 +537,67 @@ const buyBoxAndOffers: SearchContractCase = {
     },
 };
 
+const SHOP_CATALOG = gql`
+    query SearchContractShopCatalog($productId: ID!) {
+        product(id: $productId) {
+            id
+            variants {
+                sku
+            }
+        }
+        products(options: { take: 100 }) {
+            items {
+                id
+            }
+            totalItems
+        }
+    }
+`;
+
+const sellerOnlyOffers: SearchContractCase = {
+    id: 'seller-only-offers',
+    description:
+        "a variant that only a Seller sells in the Store is found, at the Seller's price, as the Shop API catalog shows it",
+    async run(env, f) {
+        const checks = new ContractChecks();
+        const where = { token: f.storeC.token };
+        const result = await search(env, where, { groupByProduct: false });
+        checks.equal(
+            'Store C skus',
+            result.items.map(i => i.sku),
+            ['LAMP'],
+        );
+        checks.equal('Store C totalItems', result.totalItems, 1);
+        checks.equal(
+            "the Lamp's price is the Seller's",
+            priceOf(bySku(result, 'LAMP')),
+            SEARCH_CONTRACT_CATALOG.prices.sellerLampInStoreC,
+        );
+        const { shopClient } = env;
+        const startToken = shopClient.getChannelToken();
+        shopClient.setChannelToken(f.storeC.token);
+        try {
+            const catalog = await shopClient.query<{
+                product: { id: string; variants: Array<{ sku: string }> } | null;
+                products: { items: Array<{ id: string }>; totalItems: number };
+            }>(SHOP_CATALOG, { productId: f.products.lamp.productId });
+            checks.equal(
+                'the Shop API product has the variants search finds',
+                catalog.product?.variants.map(v => v.sku),
+                result.items.map(i => i.sku),
+            );
+            checks.sameMembers(
+                'the Shop API products are the products search finds',
+                catalog.products.items.map(p => p.id),
+                result.items.map(i => i.productId),
+            );
+        } finally {
+            shopClient.setChannelToken(startToken);
+        }
+        return checks.failures;
+    },
+};
+
 const languages: SearchContractCase = {
     id: 'languages',
     description: 'each language returns its own text, and falls back to the default language',
@@ -611,5 +672,6 @@ export const searchContractCases: readonly SearchContractCase[] = [
     salesChannelAssortment,
     purchasable,
     buyBoxAndOffers,
+    sellerOnlyOffers,
     languages,
 ];

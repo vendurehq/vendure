@@ -307,6 +307,28 @@ const shopProductDocument = shopGraphql(`
     }
 `);
 
+const shopProductListDocument = shopGraphql(`
+    query MarketplaceShopProductList($options: ProductListOptions) {
+        products(options: $options) {
+            items {
+                id
+            }
+            totalItems
+        }
+    }
+`);
+
+const adminProductDocument = graphql(`
+    query MarketplaceAdminProduct($id: ID!) {
+        product(id: $id) {
+            id
+            variants {
+                id
+            }
+        }
+    }
+`);
+
 // The RFC's section 7 example "Marketplace with the shop's own stock", built by marketplace-fixture.ts.
 // Each later step of the Seller work adds a describe block here.
 /**
@@ -1053,6 +1075,49 @@ describe('Marketplace', () => {
             });
         });
 
+        it('a Seller sells its own Product in a Store through its approved Listing alone', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { createListing } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: toaster.variantId, storeId: m.megaMart.id, sellerId: m.acme.id },
+            });
+            const shopCatalog = async () => {
+                const { product } = await shopClient.query(shopOffersDocument, { id: toaster.productId });
+                const { products } = await shopClient.query(shopProductListDocument, {
+                    options: { filter: { id: { eq: toaster.productId } } },
+                });
+                return {
+                    variants: (product?.variants ?? []).map(v => ({
+                        id: v.id,
+                        offers: v.offers.map(o => [o.sellerId, o.priceWithTax]),
+                    })),
+                    listed: products.totalItems,
+                };
+            };
+            // A PENDING Listing sells nothing
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            expect(await shopCatalog()).toEqual({ variants: [], listed: 0 });
+
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(setListingStatusDocument, {
+                id: createListing.id,
+                status: ListingStatus.APPROVED,
+            });
+            asChannel(m.megaMart.token);
+            expect(await shopCatalog()).toEqual({
+                variants: [{ id: toaster.variantId, offers: [[m.acme.id, 4500]] }],
+                listed: 1,
+            });
+            // The Store's admins find it too, as they approve its Listings
+            const { product: adminProduct } = await adminClient.query(adminProductDocument, {
+                id: toaster.productId,
+            });
+            expect(adminProduct?.variants.map(v => v.id)).toEqual([toaster.variantId]);
+            // The shop has no Listing or price of its own
+            expect(await shopRowsInMegaMart(toaster.variantId)).toEqual({ listings: 0, prices: 0 });
+        });
+
         it('a Seller has no base list in a currency until it creates one', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
@@ -1716,6 +1781,15 @@ describe('Marketplace', () => {
             expect(await lineVariantPrices(m.outlet.token, requireItem(activeOrder).id)).toEqual([
                 MARKETPLACE_PRICES.acme,
             ]);
+            // The Shop API catalog shows the variant, with only the Seller's offer
+            const { product } = await shopClient.query(shopOffersDocument, { id: m.kettle.productId });
+            expect(
+                product?.variants.map(v => ({ id: v.id, sellers: v.offers.map(o => o.sellerId) })),
+            ).toEqual([{ id: m.kettle.variantId, sellers: [m.acme.id] }]);
+            const { products } = await shopClient.query(shopProductListDocument, {
+                options: { filter: { id: { eq: m.kettle.productId } } },
+            });
+            expect(products.totalItems).toBe(1);
             // The shop's own offer is still not on sale in the Outlet
             const { addItemToOrder: shopOffer } = await shopClient.query(addItemToOrderDocument, {
                 productVariantId: m.kettle.variantId,

@@ -33,6 +33,8 @@ const PENDING = new Set([
     'purchasable',
     // TODO(v4-channels P7-3): the buy-box price and SearchResult.offerPriceRange
     'buy-box-and-offers',
+    // TODO(v4-channels P7-2): the indexer indexes a variant in a Store where only a Seller lists it
+    'seller-only-offers',
 ]);
 
 describe('Search plugin contract: DefaultSearchPlugin', () => {

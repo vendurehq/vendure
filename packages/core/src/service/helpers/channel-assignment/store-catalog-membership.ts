@@ -7,7 +7,10 @@ import {
     getListedWhen,
     rowFilterSql,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { getOwnedEntities } from '../../../entity/owner/owner-registry';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Product } from '../../../entity/product/product.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 /**
@@ -17,15 +20,22 @@ import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
  *
  * - `member`: the entity is in the Store. It has a row in the Store, or the Store owns it, or it is
  *   global and the Store's `globalCatalog` is `ALL`. A ProductVariant follows the owner of its
- *   Product. The Admin API lists and finds members.
- * - `listed`: the entity is a member, and its row in the Store, if it has one, lists it. A member
- *   whose row has `enabled: false`, or a ProductVariant whose {@link Listing} is not `APPROVED`, is
- *   off sale in the Store.
+ *   Product. A ProductVariant with a Seller's `APPROVED` {@link Listing} in the Store is a member
+ *   too, and so is its Product, because a Seller sells in a Store through its Listings alone. The
+ *   Admin API lists and finds members.
+ * - `listed`: the shop sells the entity in the Store. It is a member without a Seller's Listing,
+ *   and its row in the Store, if it has one, lists it. A member whose row has `enabled: false`, or
+ *   a ProductVariant whose own {@link Listing} is not `APPROVED`, is off sale in the Store.
+ * - `offered`: the entity is `listed`, or a Seller sells it in the Store: a ProductVariant with a
+ *   Seller's `APPROVED` Listing there, or a Product with such a variant. The Shop API catalog
+ *   shows what is offered. Whether the shop's own offer is on sale is the `listed` condition.
+ * - `sellerOffered`: a Seller sells the entity in the Store, as for `offered`, whether or not the
+ *   shop does.
  *
  * @docsCategory service-helpers
  * @since 4.0.0
  */
-export type StoreCatalogCondition = 'member' | 'listed';
+export type StoreCatalogCondition = 'member' | 'listed' | 'offered' | 'sellerOffered';
 
 /**
  * `implicit`: the entity is a member of the Store even without a row there: the Store owns it, or
@@ -50,6 +60,11 @@ interface StoreCatalogAssignment {
      * ProductVariant, its Product and `productId`. Undefined if the entity has its own owner columns.
      */
     ownerVia?: { entity: Type<any>; idProperty: string };
+    /**
+     * How a Seller's `APPROVED` Listing in the Store puts the entity in the Store's catalog: a
+     * ProductVariant through its own Listings, a Product through those of its variants.
+     */
+    sellerOffers?: 'variant' | 'product';
 }
 
 const assignmentCache = new Map<Type<any>, StoreCatalogAssignment | null>();
@@ -82,6 +97,8 @@ function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignme
             listedProperty: listedWhen.property,
             listedValue: listedWhen.listed,
             ownerVia: options.ownerVia && { entity: ownerEntity, idProperty: options.ownerVia.idProperty },
+            sellerOffers:
+                entityType === ProductVariant ? 'variant' : entityType === Product ? 'product' : undefined,
         };
     }
 }
@@ -178,9 +195,10 @@ export function restrictToChannel(
  * Returns the ids of the Stores of which each of the entities is a member (`member`), or a member
  * without needing a row (`implicit`), keyed by entity id. Limited to the given Stores, if any.
  *
- * The Stores come from three simple queries, rather than from testing every Store against
- * {@link storeCatalogCondition}: the Stores of the entities' rows (for `member`), their owner Stores,
- * and, for global entities, the Stores whose `globalCatalog` is `ALL`. Together they are the
+ * The Stores come from simple queries, rather than from testing every Store against
+ * {@link storeCatalogCondition}: the Stores of the entities' rows and of the Sellers' `APPROVED`
+ * Listings (for `member`), their owner Stores, and, for global entities, the Stores whose
+ * `globalCatalog` is `ALL`. Together they are the
  * members that `buildCondition()` describes. The e2e suite `store-global-catalog` checks that the
  * two agree in each case: a row, the owner Store without a row, and a global entity without a row
  * in an `ALL` and in a `SELECTED` Store.
@@ -216,6 +234,9 @@ export async function getStoreIdsOf(
         for (const row of rows) {
             add(row[assignment.entityIdProperty], row.storeId);
         }
+        for (const offer of await getSellerOfferStores(manager, assignment, entityIds, storeIds)) {
+            add(offer.entityId, offer.storeId);
+        }
     }
     const entities = await getOwners(manager, entityType, assignment, entityIds);
     const global = entities.filter(e => e.ownerStoreId == null && e.ownerSellerId == null);
@@ -236,6 +257,42 @@ export async function getStoreIdsOf(
         }
     }
     return new Map([...result].map(([id, set]) => [id, [...set]]));
+}
+
+/**
+ * The Stores in which a Seller has an `APPROVED` Listing of each entity: of the ProductVariant, or
+ * of a variant of the Product. Empty for other entities.
+ */
+async function getSellerOfferStores(
+    manager: EntityManager,
+    assignment: StoreCatalogAssignment,
+    entityIds: ID[],
+    storeIds: ID[] | undefined,
+): Promise<Array<{ entityId: ID; storeId: ID }>> {
+    if (!assignment.sellerOffers) {
+        return [];
+    }
+    const qb = manager
+        .getRepository(Listing)
+        .createQueryBuilder('listing')
+        .select('listing.storeId', 'storeId')
+        .where('listing.sellerId IS NOT NULL')
+        .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED });
+    if (assignment.sellerOffers === 'variant') {
+        qb.addSelect('listing.productVariantId', 'entityId').andWhere(
+            'listing.productVariantId IN (:...entityIds)',
+            { entityIds },
+        );
+    } else {
+        qb.innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
+            .addSelect('variant.productId', 'entityId')
+            .andWhere('variant.productId IN (:...entityIds)', { entityIds })
+            .andWhere('variant.deletedAt IS NULL');
+    }
+    if (storeIds) {
+        qb.andWhere('listing.storeId IN (:...storeIds)', { storeIds });
+    }
+    return qb.getRawMany();
 }
 
 /**
@@ -320,14 +377,52 @@ function buildCondition(
             .getQuery()}`;
     }
 
+    const listed = `(${row(true)} OR (NOT ${row(false)} AND (${implicitMember})))`;
+    const sellerOffer = sellerOfferCondition(qb, assignment, alias, storeRef, n);
     switch (condition) {
         case 'implicit':
             return `(${implicitMember})`;
         case 'member':
-            return `(${row(false)} OR ${implicitMember})`;
+            return `(${row(false)} OR ${implicitMember}${sellerOffer ? ` OR ${sellerOffer}` : ''})`;
         case 'listed':
-            return `(${row(true)} OR (NOT ${row(false)} AND (${implicitMember})))`;
+            return listed;
+        case 'offered':
+            return sellerOffer ? `(${listed} OR ${sellerOffer})` : listed;
+        case 'sellerOffered':
+            return sellerOffer ?? '1 = 0';
     }
+}
+
+/**
+ * A condition that a Seller sells the entity at `alias` in the Store: a Seller's `APPROVED`
+ * Listing of the ProductVariant, or of a variant of the Product. Undefined for other entities.
+ */
+function sellerOfferCondition(
+    qb: SelectQueryBuilder<any>,
+    assignment: StoreCatalogAssignment,
+    alias: string,
+    storeRef: string,
+    n: number,
+): string | undefined {
+    if (!assignment.sellerOffers) {
+        return;
+    }
+    const listingAlias = `${alias}__sellerListing${n}`;
+    const approvedParam = `storeCatalog${n}Approved`;
+    qb.setParameter(approvedParam, ListingStatus.APPROVED);
+    const sub = qb.subQuery().select('1').from(Listing, listingAlias);
+    if (assignment.sellerOffers === 'variant') {
+        sub.where(`${listingAlias}.productVariantId = ${alias}.id`);
+    } else {
+        const variantAlias = `${alias}__sellerVariant${n}`;
+        sub.innerJoin(ProductVariant, variantAlias, `${variantAlias}.id = ${listingAlias}.productVariantId`)
+            .where(`${variantAlias}.productId = ${alias}.id`)
+            .andWhere(`${variantAlias}.deletedAt IS NULL`);
+    }
+    sub.andWhere(`${listingAlias}.storeId = ${storeRef}`)
+        .andWhere(`${listingAlias}.sellerId IS NOT NULL`)
+        .andWhere(`${listingAlias}.status = :${approvedParam}`);
+    return `EXISTS ${sub.getQuery()}`;
 }
 
 /**

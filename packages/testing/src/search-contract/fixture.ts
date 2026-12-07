@@ -23,7 +23,7 @@ import { SearchContractEnvironment, SearchContractFixture, SearchContractProduct
  * | Blender | BLENDER | red | (not listed) | (not listed) | 4000 | (none) |
  *
  * Store A's Collection holds the Kettle and the Toaster. Its ONLY SalesChannel sells the Kettle
- * and the Mug.
+ * and the Mug. Store C lists no product itself: the Seller sells the Lamp there, at 2100.
  *
  * @docsCategory testing
  * @docsPage Search plugin contract
@@ -42,6 +42,7 @@ export const SEARCH_CONTRACT_CATALOG = {
         gbp: { 'KETTLE-RED': 2500, 'KETTLE-BLUE': 2900, TOASTER: 4200 },
         blender: 4000,
         sellerKettleRed: 3300,
+        sellerLampInStoreC: 2100,
     },
     names: {
         en: {
@@ -475,12 +476,23 @@ async function createFixture(
     });
 
     adminClient.setChannelToken(startToken);
-    const seller = await createSellerOffer(adminClient, storeA.storeId, kettle.variantIds['KETTLE-RED']);
+    // Store C sells no global product itself: its catalog is the Seller's Lamp alone
+    const storeC = await createStore(adminClient, {
+        code: 'search-contract-c',
+        currencyCode: CurrencyCode.USD,
+    });
+    const seller = await createSellerOffer(adminClient, {
+        storeAId: storeA.storeId,
+        storeCId: storeC.storeId,
+        kettleRedId: kettle.variantIds['KETTLE-RED'],
+        lampId: lamp.variantIds.LAMP,
+    });
     await env.awaitIndexed();
 
     return {
         storeA: { storeId: storeA.storeId, token: storeA.token },
         storeB: { storeId: storeB.storeId, token: storeB.token },
+        storeC: { storeId: storeC.storeId, token: storeC.token },
         marketsA: {
             usd: { id: storeA.defaultMarketId, code: usdA, currencyCode: CurrencyCode.USD },
             gbp: { id: gbp.id, code: gbp.code, currencyCode: CurrencyCode.GBP },
@@ -571,12 +583,12 @@ async function createProduct(
 
 /**
  * A Seller with an approved Listing of the red Kettle in Store A, priced above the Store's own
- * offer, so the buy box stays the Store's whatever the offer selection strategy.
+ * offer, so the buy box stays the Store's whatever the offer selection strategy, and one of the
+ * Lamp in Store C, which sells nothing else.
  */
 async function createSellerOffer(
     adminClient: SimpleGraphQLClient,
-    storeAId: string,
-    kettleRedId: string,
+    ids: { storeAId: string; storeCId: string; kettleRedId: string; lampId: string },
 ): Promise<{ id: string; listingId: string }> {
     const { createSeller } = await adminClient.query(CREATE_SELLER, {
         input: { name: 'Search contract seller' },
@@ -585,11 +597,12 @@ async function createSellerOffer(
     const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
         input: { name: 'Search contract seller', owner },
     });
-    // The Seller's offer is in stock, so it counts whatever the offer selection strategy
+    // The Seller's offers are in stock, so they count whatever the offer selection strategy
     await adminClient.query(UPDATE_VARIANTS, {
-        input: [
-            { id: kettleRedId, stockLevels: [{ stockLocationId: createStockLocation.id, stockOnHand: 100 }] },
-        ],
+        input: [ids.kettleRedId, ids.lampId].map(id => ({
+            id,
+            stockLevels: [{ stockLocationId: createStockLocation.id, stockOnHand: 100 }],
+        })),
     });
     const { createPriceList } = await adminClient.query(CREATE_PRICE_LIST, {
         input: {
@@ -601,19 +614,22 @@ async function createSellerOffer(
             isBase: true,
         },
     });
+    const { prices } = SEARCH_CONTRACT_CATALOG;
     await adminClient.query(UPSERT_ENTRIES, {
         priceListId: createPriceList.id,
         entries: [
-            {
-                productVariantId: kettleRedId,
-                type: 'FIXED_PRICE',
-                price: SEARCH_CONTRACT_CATALOG.prices.sellerKettleRed,
-            },
+            { productVariantId: ids.kettleRedId, type: 'FIXED_PRICE', price: prices.sellerKettleRed },
+            { productVariantId: ids.lampId, type: 'FIXED_PRICE', price: prices.sellerLampInStoreC },
         ],
     });
-    const { createListing } = await adminClient.query(CREATE_LISTING, {
-        input: { productVariantId: kettleRedId, storeId: storeAId, sellerId: createSeller.id },
-    });
-    await adminClient.query(SET_LISTING_STATUS, { id: createListing.id, status: 'APPROVED' });
-    return { id: createSeller.id, listingId: createListing.id };
+    const approvedListing = async (productVariantId: string, storeId: string): Promise<string> => {
+        const { createListing } = await adminClient.query(CREATE_LISTING, {
+            input: { productVariantId, storeId, sellerId: createSeller.id },
+        });
+        await adminClient.query(SET_LISTING_STATUS, { id: createListing.id, status: 'APPROVED' });
+        return createListing.id;
+    };
+    const listingId = await approvedListing(ids.kettleRedId, ids.storeAId);
+    await approvedListing(ids.lampId, ids.storeCId);
+    return { id: createSeller.id, listingId };
 }

@@ -257,7 +257,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * Collection is listed when it is a member of the Store and its row there, if it has one, lists
      * it: see {@link ChannelAssignmentService.storeCatalogCondition}. Any other entity is listed when
      * it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and {@link ListingEvent}
-     * report it before and after a change.
+     * report it before and after a change. Pass another `condition` for the ids which meet it
+     * instead, such as `offered`, which a Seller's Listing meets too.
      *
      * @since 4.0.0
      */
@@ -266,6 +267,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType: AnyEntity,
         entityIds: ID[],
         storeId: ID,
+        condition: StoreCatalogCondition = 'listed',
     ): Promise<Set<string>> {
         if (!entityIds.length) {
             return new Set();
@@ -275,7 +277,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             .createQueryBuilder('entity')
             .select('entity.id', 'id')
             .where('entity.id IN (:...ids)', { ids: entityIds });
-        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, 'listed');
+        const listed = storeCatalogCondition(qb, entityType, 'entity', storeId, condition);
         if (!listed) {
             return new Set((await this.getAssignments(ctx, entityType, entityIds, storeId)).keys());
         }

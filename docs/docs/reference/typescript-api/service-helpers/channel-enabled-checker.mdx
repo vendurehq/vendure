@@ -117,6 +117,7 @@ export class MyCustomService {
 class ChannelEnabledChecker {
     constructor(channelAssignmentService: ChannelAssignmentService, connection: TransactionalConnection, requestContextCache: RequestContextCacheService)
     isEnabled(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
+    isOffered(ctx: RequestContext, entityType: ChannelEnabledEntityType, entity: { id: ID; enabled: boolean }) => Promise<boolean>;
     applyToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
     applyCatalogGatesToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
     getCatalogGateReason(ctx: RequestContext, variant: { id: ID }) => Promise<CatalogGateReason | undefined>;
@@ -141,6 +142,15 @@ global list. So an `ALL` Store sells a global variant without a Listing, at its 
 until the Store sets its own. A ProductVariant object which the [ProductPriceApplicator](/reference/typescript-api/service-helpers/product-price-applicator#productpriceapplicator)has already priced in the Store needs no price lookup. The row lookups of calls made in the
 same tick are batched into one query per entity type, and so are the price lookups and the
 lookups of the entities without a row.
+### isOffered
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entity: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; enabled: boolean }) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns whether the Shop API catalog shows the entity in the active Channel: the shop sells
+it, as `ChannelEnabledChecker.isEnabled` checks, or a Seller has an `APPROVED`
+[Listing](/reference/typescript-api/entities/listing#listing) of it in the Store (of the ProductVariant, or of a variant of the Product).
+The entity must be enabled globally. Whether the shop's own offer is on sale is
+`isEnabled()`.
 ### applyToQuery
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<T>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, alias: string = qb.alias) => Promise<void>`}   />
