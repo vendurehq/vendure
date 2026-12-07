@@ -59,6 +59,15 @@ export {
     migratePaymentMethodOwners,
 } from './v4_0_payment_method_owners';
 export {
+    PluginEntityConflict,
+    PluginEntityConflictReason,
+    PluginEntityMigrationOptions,
+    PluginEntityMigrationResult,
+    migrateOwnedEntity,
+    migrateStoreAwareEntity,
+    migrateStoreRecordEntity,
+} from './v4_0_plugin_entities';
+export {
     PoolScopedEntityMigrationOptions,
     PoolScopedEntityMigrationResult,
     migratePoolScopedEntity,
