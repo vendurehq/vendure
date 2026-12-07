@@ -1,15 +1,23 @@
-import type { ChannelsMigrationPreview } from '@vendure/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChannelsMigrationPreview, ChannelsMigrationReport } from '@vendure/core';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runCommandInHarness } from '../../../command-host/__tests__/command-harness.js';
 
 import { migrateChannelsDefinition } from './migrate-channels.command.js';
 import { previewFailed } from './migrate-channels.errors.js';
-import { formatChannelsMigrationPreview, POOL_NOTE } from './migrate-channels.render.js';
+import {
+    formatChannelsMigrationPreview,
+    formatChannelsMigrationReport,
+    POOL_NOTE,
+} from './migrate-channels.render.js';
 import { output } from './migrate-channels.schema.js';
 
 const previewChannelsMigrationOfDatabase = vi.hoisted(() => vi.fn());
 const projectConfig = vi.hoisted(() => ({ dbConnectionOptions: { type: 'sqljs' } }));
+const project = vi.hoisted(() => ({ dir: '' }));
 
 vi.mock('../migration-project.js', () => ({
     openMigrationProject: () => Promise.resolve({ config: projectConfig }),
@@ -62,27 +70,92 @@ const preview: ChannelsMigrationPreview = {
     roleAssignments: 5,
 };
 
+const report: ChannelsMigrationReport = {
+    patterns: [
+        {
+            kind: 'regions',
+            channelCodes: ['at', 'de'],
+            signals: ['at and de: 100% of the products in common; they differ in the default tax zone'],
+            mergeInto: 'markets',
+            suggestion: 'Merge into Markets of one Store.',
+        },
+    ],
+    review: {
+        defaultChannelAdmins: {
+            defaultChannelAssignments: 'global',
+            assignmentCount: 1,
+            users: [{ userId: '2', identifier: 'head-office@example.com', roleCodes: ['catalog'] }],
+        },
+        storeRolesWithGlobalOnlyPermissions: [],
+        sharedStockLocations: [
+            {
+                id: '2',
+                name: 'EU Warehouse',
+                ownerChannelCode: '__default_channel__',
+                channelCodes: ['at', 'de'],
+            },
+        ],
+        methodCopies: [
+            {
+                entity: 'Promotion',
+                id: '1',
+                name: 'welcome',
+                ownerChannelCode: 'de',
+                copyChannelCodes: ['at'],
+            },
+        ],
+        slugConflicts: [],
+        skuConflicts: [{ owner: 'global', sku: 'MUG', variantIds: ['1', '7'] }],
+        poolConflicts: [],
+    },
+};
+
+const previewWithReport = { ...preview, report };
+
 describe('vendure migrate channels', () => {
     beforeEach(() => {
         previewChannelsMigrationOfDatabase.mockReset();
+        // The command reads vendure-v4-entities.json from the directory it runs in
+        project.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-channels-'));
+        vi.spyOn(process, 'cwd').mockReturnValue(project.dir);
     });
 
-    it("returns the preview of the project's core, which matches the output schema", async () => {
-        previewChannelsMigrationOfDatabase.mockResolvedValue(preview);
+    afterEach(() => {
+        vi.restoreAllMocks();
+        fs.rmSync(project.dir, { recursive: true, force: true });
+    });
+
+    it("returns the preview and report of the project's core, which match the output schema", async () => {
+        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
         const { envelope, exitCode } = await runCommandInHarness(migrateChannelsDefinition, {
             defaultChannelAssignments: 'store',
         });
         expect(exitCode).toBe(0);
         expect(envelope.status).toBe('ok');
-        expect(output.parse(envelope.output)).toEqual(preview);
+        expect(output.parse(envelope.output)).toEqual(previewWithReport);
         expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
             defaultChannelAssignments: 'store',
             sellerChannels: undefined,
         });
     });
 
+    it("passes the project's plugin entity mapping to the report", async () => {
+        const entities = {
+            BuyerAccount: 'PoolScoped',
+            Brand: { shape: 'StoreAware', channelJoinTable: 'brands' },
+        };
+        fs.writeFileSync(path.join(project.dir, 'vendure-v4-entities.json'), JSON.stringify(entities));
+        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
+        await runCommandInHarness(migrateChannelsDefinition, {});
+        expect(previewChannelsMigrationOfDatabase).toHaveBeenCalledWith(projectConfig, {
+            defaultChannelAssignments: undefined,
+            sellerChannels: undefined,
+            entities,
+        });
+    });
+
     it('passes the overrides of Seller detection as sellerChannels', async () => {
-        previewChannelsMigrationOfDatabase.mockResolvedValue(preview);
+        previewChannelsMigrationOfDatabase.mockResolvedValue(previewWithReport);
         await runCommandInHarness(migrateChannelsDefinition, {
             seller: ['bobs-parts', 'carols-crafts'],
             sellerAndStore: ['alices-wares'],
@@ -152,6 +225,48 @@ describe('vendure migrate channels', () => {
             '  __default_channel__: USD (pool default)',
             '  uk: GBP, EUR (pool default)',
             POOL_NOTE,
+        ]);
+    });
+
+    it('renders the report as lists', () => {
+        expect(formatChannelsMigrationReport(report)).toEqual([
+            'Detected patterns (suggestions only: the migration makes every Channel a Store or a Seller):',
+            '  Regions of one brand: at, de',
+            '    at and de: 100% of the products in common; they differ in the default tax zone',
+            '    Suggestion: Merge into Markets of one Store.',
+            'To review:',
+            "  Administrators with grants on the default Channel ('global': they get the same grants in every Store):",
+            '    head-office@example.com: catalog',
+            '  Store Roles with permissions which apply only globally:',
+            '    none',
+            '  StockLocations which several Stores use (the owner can be changed):',
+            '    EU Warehouse: owned by __default_channel__, used by at, de',
+            '  Promotions, ShippingMethods and PaymentMethods which are copied to other Stores:',
+            '    Promotion welcome: kept in de, copied to at',
+            '  Slug conflicts:',
+            '    none',
+            '  SKU conflicts:',
+            '    "MUG" in global: variant ids 1, 7',
+            '  Plugin entity rows whose Channels are on two CustomerPools (left as they are):',
+            '    none',
+        ]);
+    });
+
+    it('says when the v3 role tables are gone and nothing was detected', () => {
+        const lines = formatChannelsMigrationReport({
+            patterns: [],
+            review: {
+                ...report.review,
+                defaultChannelAdmins: null,
+                storeRolesWithGlobalOnlyPermissions: null,
+            },
+        });
+        expect(lines.slice(0, 5)).toEqual([
+            'Detected patterns (suggestions only: the migration makes every Channel a Store or a Seller):',
+            '  none',
+            'To review:',
+            '  Administrators with grants on the default Channel:',
+            '    the v3 role tables are gone',
         ]);
     });
 });
