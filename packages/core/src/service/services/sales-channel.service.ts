@@ -301,7 +301,7 @@ export class SalesChannelService {
             };
         }
         const deleted = new SalesChannel(salesChannel);
-        await this.connection.getRepository(ctx, SalesChannel).delete(id);
+        await this.connection.bulkDelete(ctx, SalesChannel, { id });
         this.channelService.clearStoreCaches(ctx);
         await this.eventBus.publish(new SalesChannelEvent(ctx, deleted, 'deleted', id));
         return { result: DeletionResult.DELETED };

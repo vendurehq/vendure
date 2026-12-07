@@ -759,11 +759,12 @@ export class OrderService implements OnApplicationBootstrap {
             return;
         }
         // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.getRepository(ctx, Order).update(order.id, {
-            storeId: market.storeId,
-            marketId: market.id,
-            currencyCode: market.currencyCode,
-        });
+        await this.connection.bulkUpdate(
+            ctx,
+            Order,
+            { id: order.id },
+            { storeId: market.storeId, marketId: market.id, currencyCode: market.currencyCode },
+        );
         order.storeId = market.storeId;
         order.marketId = market.id;
         order.market = market;
@@ -917,11 +918,12 @@ export class OrderService implements OnApplicationBootstrap {
             return interceptorError;
         }
         // An Order of a v3 database without a Store gets the Market's, so that it is scoped to it
-        await this.connection.getRepository(ctx, Order).update(order.id, {
-            storeId: market.storeId,
-            marketId: market.id,
-            currencyCode: market.currencyCode,
-        });
+        await this.connection.bulkUpdate(
+            ctx,
+            Order,
+            { id: order.id },
+            { storeId: market.storeId, marketId: market.id, currencyCode: market.currencyCode },
+        );
         order.storeId = market.storeId;
         order.marketId = market.id;
         order.market = market;
@@ -1033,9 +1035,12 @@ export class OrderService implements OnApplicationBootstrap {
             }
         }
         for (const [reason, changedLines] of changed) {
-            await this.connection
-                .getRepository(ctx, OrderLine)
-                .update({ id: In(changedLines.map(line => line.id)) }, { notPurchasableReason: reason });
+            await this.connection.bulkUpdate(
+                ctx,
+                OrderLine,
+                { id: In(changedLines.map(line => line.id)) },
+                { notPurchasableReason: reason },
+            );
         }
         return linesToCheck.filter(line => line.notPurchasableReason != null);
     }
@@ -1066,9 +1071,12 @@ export class OrderService implements OnApplicationBootstrap {
             }
             const previousSalesChannelId = lockedOrder.salesChannelId ?? null;
             // TODO(v4-channels P6-6): provisional: the Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
-            await this.connection
-                .getRepository(txCtx, Order)
-                .update(lockedOrder.id, { salesChannelId: salesChannel.id });
+            await this.connection.bulkUpdate(
+                txCtx,
+                Order,
+                { id: lockedOrder.id },
+                { salesChannelId: salesChannel.id },
+            );
             lockedOrder.salesChannelId = salesChannel.id;
             lockedOrder.salesChannel = salesChannel;
             await this.historyService.createHistoryEntryForOrder({
@@ -1129,9 +1137,12 @@ export class OrderService implements OnApplicationBootstrap {
                 throw new EntityNotFoundError('StockLocation', stockLocationId);
             }
         }
-        await this.connection
-            .getRepository(ctx, Order)
-            .update(order.id, { collectAtStockLocationId: stockLocationId });
+        await this.connection.bulkUpdate(
+            ctx,
+            Order,
+            { id: order.id },
+            { collectAtStockLocationId: stockLocationId },
+        );
         return assertFound(this.findOne(ctx, order.id));
     }
 

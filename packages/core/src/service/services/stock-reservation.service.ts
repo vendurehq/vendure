@@ -301,9 +301,7 @@ export class StockReservationService {
         }
         const unwanted = [...existingByKey.values()];
         if (unwanted.length) {
-            await this.connection
-                .getRepository(ctx, StockReservation)
-                .delete({ id: In(unwanted.map(row => row.id)) });
+            await this.connection.bulkDelete(ctx, StockReservation, { id: In(unwanted.map(row => row.id)) });
         }
         const now = new Date();
         const needsCheck = (want: WantedReservation) =>
@@ -332,7 +330,7 @@ export class StockReservationService {
      * Releases every reservation of the Order.
      */
     async releaseOrderReservations(ctx: RequestContext, orderId: ID): Promise<void> {
-        await this.connection.getRepository(ctx, StockReservation).delete({ orderId });
+        await this.connection.bulkDelete(ctx, StockReservation, { orderId });
     }
 
     /**
@@ -344,7 +342,7 @@ export class StockReservationService {
         if (!ids.length) {
             return;
         }
-        await this.connection.getRepository(ctx, StockReservation).delete({ orderLineId: In(ids) });
+        await this.connection.bulkDelete(ctx, StockReservation, { orderLineId: In(ids) });
     }
 
     /**
@@ -360,7 +358,7 @@ export class StockReservationService {
     async holdStock(ctx: RequestContext, input: HoldStockInput): Promise<HeldStock[]> {
         return this.connection.withTransaction(ctx, async txCtx => {
             const repository = this.connection.getRepository(txCtx, StockReservation);
-            await repository.delete({ holder: input.holder });
+            await this.connection.bulkDelete(txCtx, StockReservation, { holder: input.holder });
             const lines = input.lines.map(line => ({ ...line, sellerId: line.sellerId ?? null }));
             await this.stockLevelService.lockStockLevelsForVariants(
                 txCtx,
@@ -409,7 +407,7 @@ export class StockReservationService {
      * Releases the hold with the given `holder`.
      */
     async releaseHold(ctx: RequestContext, holder: string): Promise<void> {
-        await this.connection.getRepository(ctx, StockReservation).delete({ holder });
+        await this.connection.bulkDelete(ctx, StockReservation, { holder });
     }
 
     /**
@@ -424,7 +422,7 @@ export class StockReservationService {
         if (!reservation) {
             return { result: DeletionResult.NOT_DELETED, message: `No StockReservation with the id ${id}` };
         }
-        await this.connection.getRepository(ctx, StockReservation).delete({ id: reservation.id });
+        await this.connection.bulkDelete(ctx, StockReservation, { id: reservation.id });
         return { result: DeletionResult.DELETED };
     }
 
@@ -468,7 +466,7 @@ export class StockReservationService {
             if (!expired.length) {
                 return deleted;
             }
-            await repository.delete({ id: In(expired.map(row => row.id)) });
+            await this.connection.bulkDelete(ctx, StockReservation, { id: In(expired.map(row => row.id)) });
             deleted += expired.length;
         }
     }
@@ -552,12 +550,17 @@ export class StockReservationService {
         const repository = this.connection.getRepository(ctx, StockReservation);
         if (quantity <= 0) {
             if (want.existing) {
-                await repository.delete({ id: want.existing.id });
+                await this.connection.bulkDelete(ctx, StockReservation, { id: want.existing.id });
             }
             return;
         }
         if (want.existing) {
-            await repository.update(want.existing.id, { quantity, expiresAt: want.expiresAt });
+            await this.connection.bulkUpdate(
+                ctx,
+                StockReservation,
+                { id: want.existing.id },
+                { quantity, expiresAt: want.expiresAt },
+            );
             return;
         }
         await repository.save(

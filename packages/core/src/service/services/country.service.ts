@@ -151,10 +151,13 @@ export class CountryService {
      * clears the cached Channels, Stores and Markets.
      */
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
+        await this.connection.bulkUpdate(
+            ctx,
+            Market,
+            { taxCountryCode: previousCode },
+            { taxCountryCode: code },
+        );
         const repository = this.connection.getRepository(ctx, Channel);
-        await repository.manager
-            .getRepository(Market)
-            .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
         if (!channels.length) {
             return;
