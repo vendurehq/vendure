@@ -166,7 +166,7 @@ msgstr "Opravdu chcete smazat {0} {entityName}?"
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Globální práh vyprodání"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "Spravovat jazyky"
@@ -241,7 +241,7 @@ msgstr "Smazat řádek"
 msgid "Conditions"
 msgstr "Podmínky"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "Aktuální"
@@ -321,6 +321,7 @@ msgstr "Velikost souboru"
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "Prodejci"
 
@@ -726,6 +727,8 @@ msgstr "Město"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
 msgstr ""
 
@@ -822,7 +825,7 @@ msgid "Search payment methods..."
 msgstr "Hledat způsoby platby..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -1233,7 +1236,7 @@ msgstr ""
 msgid "Same as in <0/>"
 msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "Obsah:"
 
@@ -3481,10 +3484,10 @@ msgid "Manage global views"
 msgstr "Spravovat globální pohledy"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "Výchozí kanál"
 
@@ -4645,6 +4648,11 @@ msgstr ""
 msgid "Select a country"
 msgstr "Vyberte zemi"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Nepodařilo se aktualizovat způsob dopravy"
@@ -4756,7 +4764,6 @@ msgstr "Vypořádat platbu"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
 msgid "Channels"
 msgstr "Kanály"
 
@@ -5069,6 +5076,10 @@ msgstr ""
 msgid "No billing address"
 msgstr "Žádná fakturační adresa"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
 msgid "An API key cannot hold the SuperAdmin role"
 msgstr ""
@@ -5192,6 +5203,7 @@ msgid "API key rotated successfully"
 msgstr "Rotace API key proběhla úspěšně"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
 
@@ -5964,7 +5976,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Platba selhala"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Add channel"
 msgstr "Přidat kanál"
 
@@ -6134,6 +6146,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Italic"
 msgstr "Kurzíva"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
@@ -6321,8 +6337,8 @@ msgid "Query extension mismatch: "
 msgstr "Nesoulad rozšíření dotazu:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6584,8 +6600,8 @@ msgid "State / Province"
 msgstr "Stát / Kraj"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -7662,7 +7678,7 @@ msgstr "Zdroj"
 msgid "No actions available"
 msgstr "Žádné akce k dispozici"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
@@ -8186,10 +8202,9 @@ msgstr ""
 msgid "Search..."
 msgstr "Hledat..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "Jazyk: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "Jazyk: {0}"
 
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "A Seller"
@@ -8229,9 +8244,9 @@ msgid "Added coupon codes"
 msgstr "Přidané kódy kupónů"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "Aktivní"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "Aktivní"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
@@ -8241,6 +8256,7 @@ msgstr "Základ daně"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Load more"
 msgstr "Načíst více"
 

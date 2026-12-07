@@ -7,6 +7,9 @@ import { VendureAdminClient } from './vendure-admin-client.js';
  * tests grant Roles at, through the Admin API. A Store is created as a Channel, which mirrors
  * it into a Store with the Channel's id.
  */
+/** The password of the administrators that {@link ScopeFixtures.createAdministrator} creates. */
+export const E2E_ADMIN_PASSWORD = 'test-password';
+
 export class ScopeFixtures {
     readonly storeIds: string[] = [];
     readonly sellerIds: string[] = [];
@@ -110,7 +113,7 @@ export class ScopeFixtures {
                     firstName: 'E2E',
                     lastName: name,
                     emailAddress: `${name}@test.com`,
-                    password: 'test-password',
+                    password: E2E_ADMIN_PASSWORD,
                     roleAssignments,
                 },
             },

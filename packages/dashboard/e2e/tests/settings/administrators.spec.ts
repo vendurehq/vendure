@@ -210,13 +210,12 @@ test.describe('Administrator role assignments at scale', () => {
         await expect(page.getByRole('option', { name: storeCodes[0] })).toHaveCount(0);
     });
 
-    test('filters the channel switcher', async ({ page }) => {
+    test('searches the scope switcher', async ({ page }) => {
         await page.goto(`/administrators/${administratorId}`);
-        const sidebar = page.locator('[data-slot="sidebar"]');
-        await sidebar.getByRole('button').first().click();
+        await page.getByTestId('scope-switcher').getByRole('button').first().click();
         const switcherMenu = page.locator('[data-slot="dropdown-menu-content"]');
         await expect(switcherMenu).toBeVisible();
-        await switcherMenu.getByRole('textbox', { name: 'Filter channels' }).fill(storeCodes[7]);
+        await switcherMenu.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(storeCodes[7]);
         await expect(switcherMenu.getByRole('menuitem', { name: storeCodes[7] })).toBeVisible();
         await expect(switcherMenu.getByRole('menuitem', { name: storeCodes[8] })).toHaveCount(0);
     });
