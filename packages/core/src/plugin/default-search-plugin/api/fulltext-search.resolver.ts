@@ -116,5 +116,6 @@ function includeOf(info: GraphQLResolveInfo): SearchStrategyInclude {
         totalItems: selected('totalItems'),
         facetValues: selected('facetValues'),
         collections: selected('collections'),
+        prices: selected('prices'),
     };
 }

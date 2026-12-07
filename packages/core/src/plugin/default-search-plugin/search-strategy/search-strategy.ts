@@ -1,4 +1,4 @@
-import { SearchResult } from '@vendure/common/lib/generated-types';
+import { PriceRange, SearchResult } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api';
@@ -18,6 +18,20 @@ export interface SearchStrategyInclude {
     totalItems?: boolean;
     facetValues?: boolean;
     collections?: boolean;
+    prices?: boolean;
+}
+
+/**
+ * @description
+ * The lowest and highest price of the results of a search, left out of which are the results
+ * without a price. A range is undefined when no result has a price.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export interface SearchStrategyPrices {
+    range?: PriceRange;
+    rangeWithTax?: PriceRange;
 }
 
 /**
@@ -49,6 +63,7 @@ export interface SearchStrategyResult {
     totalItems: number;
     facetValues: Map<ID, number>;
     collections: Map<ID, number>;
+    prices: SearchStrategyPrices;
 }
 
 /**
@@ -67,6 +82,11 @@ export interface SearchStrategyResult {
  * the variants which the Store has, and in a global context without a Market, every Product. These
  * have no price. The index knows which variants a Store has from their price rows, one per Market,
  * so a Store without a Market finds nothing, not even its Products without variants.
+ *
+ * A Shop search returns only the variants in the assortment of the request's SalesChannel. The
+ * price filters and the price range of the response leave out variants without a price, and
+ * without a Market they find nothing. `purchasable` is true when the variant is on sale in the
+ * Market, has a price and has stock; a grouped result is purchasable when one of its variants is.
  *
  * :::info
  *

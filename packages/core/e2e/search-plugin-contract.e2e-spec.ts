@@ -20,20 +20,7 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  * GraphQL validation error of a field that doesn't exist yet, so the cases are checked one by one
  * when their step lands. A test below checks that every id names a case.
  */
-const PENDING = new Set([
-    // TODO(v4-channels P7-3): SearchInput.priceRange leaves out unpriced variants
-    'unpriced-out-of-price-filters',
-    // TODO(v4-channels P7-3): SearchInput.priceRange filters on the buy-box price
-    'price-range-filter',
-    // TODO(v4-channels P7-3): SearchResponse.prices, without unpriced variants
-    'price-stats',
-    // TODO(v4-channels P7-3): the SalesChannel assortment filters the search
-    'sales-channel-assortment',
-    // TODO(v4-channels P7-3): SearchInput.purchasable and SearchResult.purchasable
-    'purchasable',
-    // TODO(v4-channels P7-3): the buy-box price and SearchResult.offerPriceRange
-    'buy-box-and-offers',
-]);
+const PENDING = new Set<string>([]);
 
 describe('Search plugin contract: DefaultSearchPlugin', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(

@@ -39,7 +39,6 @@ This file and every flag are removed in P11-2, together with Channel and the mir
 - **P6-3:** order lines carry their seller, and orders are split by seller.
 - **P6-6:** each Store keeps one active order per customer, and its lines are re-checked on change.
 - **P7-2:** the search indexer is reworked for global data and Market prices.
-- **P7-3:** search filters by the SalesChannel assortment and `purchasable`, and prices by the buy box, with price filters, stats and offer ranges.
 - **P7-7:** the store check checks the search index per Market, and reports a stale index.
 - **P8-1:** buyer visibility applies to every Shop API read of products and variants.
 - **P8-2:** buyer visibility applies to the search index and its counts.

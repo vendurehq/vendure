@@ -2,6 +2,7 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index } from 'typeorm';
 
+import { NotPurchasableReason } from '../../../common/error/errors';
 import { EntityId } from '../../../entity/entity-id.decorator';
 import { Money } from '../../../entity/money.decorator';
 
@@ -80,6 +81,13 @@ export class SearchPrice {
     /** The buy box has saleable stock in the Market's stock locations */
     @Column({ default: true })
     inStock: boolean;
+
+    /**
+     * Why the variant cannot be bought in the Market, or `null` when it can: `NOT_LISTED`,
+     * `MARKET_EXCLUDED`, or the reason of the buy box, `PRICE_MISSING` or `OUT_OF_STOCK`.
+     */
+    @Column('varchar', { length: 32, nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
 
     /** See SearchItem.indexedAt */
     @Column({ precision: 6 })
