@@ -11,8 +11,21 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { NotPurchasableReason } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { getReadableOwners } from '../../../service/helpers/utils/owner-scope';
+
+/**
+ * The reasons which the index records, from the closest to being purchasable. A grouped result
+ * gives the reason of its variant with the lowest rank. A disabled variant ranks after them all.
+ */
+export const NOT_PURCHASABLE_RANKS = [
+    'OUT_OF_STOCK',
+    'PRICE_MISSING',
+    'MARKET_EXCLUDED',
+    'NOT_LISTED',
+] as const;
 
 /**
  * @description
@@ -45,6 +58,13 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
               };
     };
     const storeIds = splitIds(raw.storeIds);
+    // Without a Market, nothing can be bought. A grouped result can be bought when a variant can.
+    const reason: NotPurchasableReason | null =
+        raw.purchasable == null
+            ? 'NOT_LISTED'
+            : toBoolean(raw.purchasable)
+              ? null
+              : (NOT_PURCHASABLE_RANKS[Number(raw.notPurchasableRank)] ?? 'NOT_LISTED');
     return {
         sku: raw.sku,
         slug: raw.slug,
@@ -66,10 +86,23 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         productAsset: assetOf('product'),
         productVariantAsset: assetOf('productVariant'),
         score: Number(raw.score) || 0,
+        purchasable: {
+            isPurchasable: reason == null,
+            reason: reason == null ? null : toApiNotPurchasableReason(ctx, reason),
+        },
+        offerPriceRange: rangeOf(raw.offerMinPrice, raw.offerMaxPrice),
+        offerPriceRangeWithTax: rangeOf(raw.offerMinPriceWithTax, raw.offerMaxPriceWithTax),
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         inStock: raw.inStock == null ? null : toBoolean(raw.inStock),
     } as SearchResult;
+}
+
+/**
+ * A price range from a minimum and maximum, or undefined when either is missing.
+ */
+export function rangeOf(min: unknown, max: unknown): PriceRange | undefined {
+    return min == null || max == null ? undefined : { min: Number(min), max: Number(max) };
 }
 
 /**

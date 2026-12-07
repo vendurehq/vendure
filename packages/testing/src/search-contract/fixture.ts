@@ -18,12 +18,12 @@ import { SearchContractEnvironment, SearchContractFixture, SearchContractProduct
  * | Kettle | KETTLE-BLUE | blue | 3500 | 2900 | 3500 | Vertrag Wasserkocher |
  * | Toaster | TOASTER | red | 5000, out of stock | 4200, out of stock | 5000, out of stock | (none) |
  * | Mug | MUG-SMALL | blue | 1000 | excluded from the Market | 1000 | Vertrag Becher |
- * | Mug | MUG-LARGE | blue | 1200 | excluded from the Market | 1200 | Vertrag Becher |
+ * | Mug | MUG-LARGE | blue | 1200, out of stock | excluded from the Market | 1200, out of stock | Vertrag Becher |
  * | Lamp | LAMP | (none) | 2000 | no price | 2000 | Vertrag Lampe |
  * | Blender | BLENDER | red | (not listed) | (not listed) | 4000 | (none) |
  *
  * Store A's Collection holds the Kettle and the Toaster. Its ONLY SalesChannel sells the Kettle
- * and the Mug.
+ * and the Mug, and its ALL_EXCEPT SalesChannel sells all but the Toaster.
  *
  * @docsCategory testing
  * @docsPage Search plugin contract
@@ -392,7 +392,7 @@ async function createFixture(
         optionGroup: { code: 'search-contract-mug-size', options: ['small', 'large'] },
         variants: [
             { sku: 'MUG-SMALL', facetValueIds: [blue], option: 'small' },
-            { sku: 'MUG-LARGE', facetValueIds: [blue], option: 'large' },
+            { sku: 'MUG-LARGE', facetValueIds: [blue], option: 'large', stockOnHand: 0 },
         ],
     });
     const lamp = await createProduct(adminClient, {
@@ -456,6 +456,14 @@ async function createFixture(
     await adminClient.query(ADD_TO_ASSORTMENT, {
         input: { salesChannelId: onlyChannel.id, productIds: [kettle.productId, mug.productId] },
     });
+    const exceptChannel = await createSalesChannel(adminClient, {
+        storeId: storeA.storeId,
+        code: 'search-contract-a-except',
+        assortment: 'ALL_EXCEPT',
+    });
+    await adminClient.query(ADD_TO_ASSORTMENT, {
+        input: { salesChannelId: exceptChannel.id, productIds: [toaster.productId] },
+    });
 
     adminClient.setChannelToken(storeB.token);
     await adminClient.query(UPDATE_VARIANTS, {
@@ -487,6 +495,7 @@ async function createFixture(
         },
         marketB: { id: storeB.defaultMarketId, code: usdB, currencyCode: CurrencyCode.USD },
         onlyChannelA: { id: onlyChannel.id, token: onlyChannel.token },
+        exceptChannelA: { id: exceptChannel.id, token: exceptChannel.token },
         products: { kettle, toaster, mug, lamp, blender },
         facetValues: { red, blue },
         collectionA: createCollection.id,
