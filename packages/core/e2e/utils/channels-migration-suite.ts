@@ -1,7 +1,9 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
+    buildChannelsMigrationReport,
     ChannelService,
     ChannelsMigrationOptions,
+    ChannelsMigrationReport,
     ChannelsMigrationResult,
     migrateChannelsFromV3,
     prepareChannelsMigration,
@@ -57,6 +59,7 @@ export function channelsMigrationSuite(
             result: ChannelsMigrationResult,
             queryRunner: QueryRunner,
             loaded: LoadedFixture,
+            report: ChannelsMigrationReport,
         ) => void | Promise<void>;
     } = {},
     options: {
@@ -72,6 +75,7 @@ export function channelsMigrationSuite(
         let loaded: LoadedFixture;
         let queryRunner: QueryRunner;
         let result: ChannelsMigrationResult;
+        let report: ChannelsMigrationReport;
         // Set once the migration finished, so that the tests which read its result don't run
         // next to a migration which timed out and is still running
         let migrated = false;
@@ -98,6 +102,8 @@ export function channelsMigrationSuite(
                     poolForChannel,
                     sellerChannels,
                 });
+                // The report reads the same v3 data, and writes nothing either
+                report = await buildChannelsMigrationReport(queryRunner, { poolForChannel, sellerChannels });
 
                 await prepareChannelsMigration(queryRunner);
                 await runGeneratedV4Statements(queryRunner);
@@ -125,6 +131,7 @@ export function channelsMigrationSuite(
                 expect(result.stepsRun).toEqual(Object.keys(result.steps));
                 expect(result.stepsSkipped).toEqual([]);
                 expect({ preview, stepsRun: result.stepsRun }).toMatchSnapshot();
+                expect(report).toMatchSnapshot();
                 for (const table of [
                     'user_roles_role',
                     'role_channels_channel',
@@ -137,7 +144,7 @@ export function channelsMigrationSuite(
                 ]) {
                     expect(await queryRunner.hasTable(table), table).toBe(false);
                 }
-                await expectations[fixture.name]?.(result, queryRunner, loaded);
+                await expectations[fixture.name]?.(result, queryRunner, loaded, report);
                 // A migration through all its steps takes longer than a test on a loaded MySQL or MariaDB
             },
             TEST_SETUP_TIMEOUT_MS,

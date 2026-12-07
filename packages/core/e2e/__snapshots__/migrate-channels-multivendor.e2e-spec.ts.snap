@@ -283,3 +283,80 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
   ],
 }
 `;
+
+exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "alices-wares",
+        "bobs-parts",
+      ],
+      "kind": "marketplace",
+      "mergeInto": null,
+      "signals": [
+        "bobs-parts: Seller",
+        "alices-wares: Seller + Store",
+      ],
+      "suggestion": "Nothing to merge: the migration converts them to Sellers (see the Seller detection).",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "operator@example.com",
+          "roleCodes": [
+            "operator",
+          ],
+          "userId": "4",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "alices-wares",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "connected-payment-method",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "alices-wares",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "alices-wares-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": [],
+    "sharedStockLocations": [],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [
+      {
+        "channelCode": "bobs-parts",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "bobs-parts-admin",
+        "roleId": "3",
+      },
+      {
+        "channelCode": "alices-wares",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "alices-wares-admin",
+        "roleId": "4",
+      },
+    ],
+  },
+}
+`;

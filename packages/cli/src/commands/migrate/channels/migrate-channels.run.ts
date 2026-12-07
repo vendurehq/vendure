@@ -2,13 +2,17 @@ import { CommandContext, fail, isErrorResult } from '@vendure/common/lib/command
 import type { SellerChannelKind } from '@vendure/core';
 
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
+import { readMappingFile } from '../../codemod/channels/mapping-file.js';
 import { openMigrationProject } from '../migration-project.js';
 
 import { previewFailed } from './migrate-channels.errors.js';
 
 /**
- * Previews the data migration of the v3 Channels with the project's own core. It only reads: the
- * migration itself runs from the generated migration, with `vendure migrate run`.
+ * Previews the data migration of the v3 Channels with the project's own core, with its report of
+ * the detected patterns and the items to review. It only reads: the migration itself runs from
+ * the generated migration, with `vendure migrate run`. The plugin entity mapping of
+ * `vendure-v4-entities.json`, if the project has one, tells the report which entities are
+ * `PoolScoped`.
  */
 export async function run(
     input: {
@@ -26,10 +30,13 @@ export async function run(
     }
     ctx.progress('Reading the v3 Channels');
     try {
+        // Where the generated migration reads it too: the directory the command runs in
+        const mapping = readMappingFile(ctx.cwd);
         return await withCoreRunningInCli(() =>
             requireProjectCore().previewChannelsMigrationOfDatabase(project.config, {
                 defaultChannelAssignments: input.defaultChannelAssignments,
                 sellerChannels: sellerChannelOverrides(input),
+                ...(mapping.exists ? { entities: mapping.raw } : {}),
             }),
         );
     } catch (e) {

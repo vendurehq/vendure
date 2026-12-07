@@ -733,7 +733,8 @@ export async function previewChannelsMigration(
 }
 
 /** The currencies of a Channel: its default currency, then the others it accepts, each once. */
-function channelCurrencies(defaultCurrencyCode: string, available: string | string[] | null): string[] {
+/** @internal */
+export function channelCurrencies(defaultCurrencyCode: string, available: string | string[] | null): string[] {
     // A simple-array column, which a raw query returns as a comma-separated string
     const list = Array.isArray(available) ? available : (available ?? '').split(',');
     return [...new Set([defaultCurrencyCode, ...list.filter(code => code)])];

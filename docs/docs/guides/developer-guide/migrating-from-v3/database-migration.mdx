@@ -49,6 +49,29 @@ The order pricing preview is the exception: it needs the columns that the schema
 Upgrade with `synchronize: false`, and run the previews before you migrate. See [With `synchronize: true`](#with-synchronize-true).
 </Callout>
 
+### The migration report
+
+`npx vendure migrate channels` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
+
+The report has two parts:
+
+- **Detected patterns.** Every Channel becomes a Store, or a Seller, whatever the report finds. For some patterns it suggests a merge, which you make yourself after the migration:
+  - Regions of one brand: mostly the same products and promotions, in another currency, language or tax zone. Merge them into Markets of one Store.
+  - Touchpoints: the same products and prices, with another token. Merge them into SalesChannels of one Store.
+  - B2B segments: the products of the default Channel at other prices, with Customers of their own. Merge them into price lists for customer groups in the default Channel's Store.
+  - B2B segments with other products: no automatic merge. Price lists and a buyer catalog plugin can replace them.
+  - Tenants: Channels on their own CustomerPool, or with no products or Customers in common with another Channel. They stay separate Stores.
+  - Marketplace Sellers: see [Seller channels](#seller-channels).
+- **Items to review.** These are:
+  - the Administrators with grants on the default Channel, and what `defaultChannelAssignments` does with them (see [Role assignments](/developer-guide/migrating-from-v3/role-assignments));
+  - Store Roles with permissions that apply only globally;
+  - the StockLocations which several Stores use, with the owner the migration chooses;
+  - the Promotions, ShippingMethods and PaymentMethods which are copied to other Stores;
+  - slug and SKU conflicts;
+  - the rows of `PoolScoped` plugin entities whose Channels are on two CustomerPools. For these, the report reads `vendure-v4-entities.json` from the directory the command runs in.
+
+The detection compares the products, promotions, prices, currencies, languages, tax zones, CustomerPools and Customers of the Channels. Its thresholds are a first guess, so treat a pattern as a hint and check it against what you know of the shop.
+
 ## Running the migration
 
 The role assignment migration has two steps:
