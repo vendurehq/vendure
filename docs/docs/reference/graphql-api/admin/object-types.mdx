@@ -3429,6 +3429,17 @@ type OrderLimitError {
   quantity: Int!
   """The quantity at the time the Order was placed"""
   orderPlacedQuantity: Int!
+  """
+  When the stock reservation of the line expires, or null when the line holds no active
+  reservation. Each change to the cart restarts the hold. Since 4.0.0
+  """
+  stockReservationExpiresAt: DateTime
+  """
+  The units of the line which an active stock reservation holds. It can be less than the quantity:
+  the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+  reservation. Since 4.0.0
+  """
+  stockReservedQuantity: Int
   taxRate: Float!
   """The total price of the line excluding tax and discounts."""
   linePrice: Money!
@@ -4593,6 +4604,7 @@ type PriceRange {
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     GlobalFlag: '/reference/graphql-api/admin/enums#globalflag',
     Int: '/reference/graphql-api/admin/object-types#int',
+    StockReservation: '/reference/graphql-api/admin/object-types#stockreservation',
     ProductVariantPrice: '/reference/graphql-api/admin/object-types#productvariantprice',
     StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
@@ -4638,6 +4650,13 @@ type PriceRange {
   stockOnHand: Int!
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: Int!
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: Int!
+  """The active stock reservations, soonest to expire first. Since 4.0.0"""
+  stockReservations: [StockReservation!]!
   outOfStockThreshold: Int!
   """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: Boolean!
@@ -6393,6 +6412,41 @@ type SinglePrice {
 {`type StockMovementList {
   items: [StockMovementItem!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="stockreservation"></a>
+
+## StockReservation
+
+<GraphQLDoc
+  type="type"
+  typeName="StockReservation"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+Units of a ProductVariant which are held for a limited time, so that they cannot be sold to someone
+else: for the line of an active Order, or for a hold made by a plugin. Since 4.0.0
+"""
+type StockReservation {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  productVariantId: ID!
+  """The Seller of the offer whose stock is reserved, or null for the shop's own offer"""
+  sellerId: ID
+  """The Order of the line which holds the reservation, or null for a hold made by a plugin"""
+  orderId: ID
+  orderLineId: ID
+  """The key of a hold made by a plugin, for example \`quote:42\`, or null for the reservation of an OrderLine"""
+  holder: String
+  quantity: Int!
+  expiresAt: DateTime!
 }`}
 </GraphQLDoc>
 
