@@ -36,6 +36,35 @@ export interface SearchStrategyPrices {
 
 /**
  * @description
+ * What the buyer of a search may see, from the {@link BuyerVisibilityService}. A search is either
+ * unrestricted, or restricted to the variants which every set allows: a variant passes a set when it
+ * has one of the set's keys. So the sets intersect, and a set without keys allows nothing.
+ *
+ * Each set comes from one {@link BuyerVisibilityStrategy}, named by its code. The SQL strategies
+ * join the strategy's membership table. An external engine indexes each variant's keys as a filter
+ * field, and ANDs the sets over that field. When documents are shared across Stores, the keys must
+ * be unique across Stores, or prefixed by the Store.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export type SearchVisibility = { unrestricted: true } | { unrestricted: false; sets: SearchVisibilitySet[] };
+
+/**
+ * @description
+ * The visibility keys of one {@link BuyerVisibilityStrategy}, as part of a {@link SearchVisibility}.
+ *
+ * @docsCategory DefaultSearchPlugin
+ * @since 4.0.0
+ */
+export interface SearchVisibilitySet {
+    /** The code of the BuyerVisibilityStrategy which gave the keys */
+    strategyCode: string;
+    keys: string[];
+}
+
+/**
+ * @description
  * The options of a call to `SearchStrategy.search()`.
  *
  * @docsCategory DefaultSearchPlugin
@@ -48,6 +77,16 @@ export interface SearchStrategyOptions {
      */
     enabledOnly: boolean;
     include: SearchStrategyInclude;
+    /**
+     * @description
+     * The buyer's visibility. The Shop API passes it for the active buyer; the Admin API passes
+     * none, and so searches unrestricted. It filters the variants before grouping and counting, so
+     * the total, the FacetValue and Collection counts and the price range cover only what the
+     * buyer may see.
+     *
+     * @since 4.0.0
+     */
+    visibility?: SearchVisibility;
 }
 
 /**
@@ -87,6 +126,8 @@ export interface SearchStrategyResult {
  * price filters and the price range of the response leave out variants without a price, and
  * without a Market they find nothing. `purchasable` is true when the variant is on sale in the
  * Market, has a price and has stock; a grouped result is purchasable when one of its variants is.
+ * With a restricted `visibility`, only the variants the buyer may see are found, so a grouped result
+ * and its counts cover only those variants.
  *
  * :::info
  *

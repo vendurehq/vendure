@@ -2,7 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common';
-import { UserInputError } from '../../../common/error/errors';
+import { InternalServerError, UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
@@ -15,7 +15,12 @@ import { SearchItem } from '../entities/search-item.entity';
 import { SearchPrice } from '../entities/search-price.entity';
 import { DefaultSearchPluginInitOptions, SearchInput } from '../types';
 
-import { SearchStrategy, SearchStrategyOptions, SearchStrategyResult } from './search-strategy';
+import {
+    SearchStrategy,
+    SearchStrategyOptions,
+    SearchStrategyResult,
+    SearchVisibility,
+} from './search-strategy';
 import {
     hasSortParameter,
     mapToSearchResult,
@@ -88,7 +93,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     async search(
         ctx: RequestContext,
         input: SearchInput,
-        { enabledOnly, include }: SearchStrategyOptions,
+        { enabledOnly, include, visibility }: SearchStrategyOptions,
     ): Promise<SearchStrategyResult> {
         const empty: SearchStrategyResult = {
             items: [],
@@ -206,6 +211,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 where.push(assortment);
             }
         }
+        where.push(...this.buyerVisibilityConditions(visibility, si, e, param));
         if (enabledOnly) {
             where.push(`${si('enabled')} = ${param(true)}`);
             if (hasPrices) {
@@ -445,6 +451,56 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         };
         const listed = `(${linked(['assortmentProducts', 'productId'])} OR ${linked(['assortmentVariants', 'productVariantId'])})`;
         return salesChannel.assortment === SalesChannelAssortment.ONLY ? listed : `NOT ${listed}`;
+    }
+
+    /**
+     * The conditions that the buyer may see the variant at `si`: for each set of the visibility, one
+     * EXISTS on the membership table of the set's {@link BuyerVisibilityStrategy}. They are in the
+     * hit, so the page, the total, the counts and the price range all leave out what is hidden. An
+     * unrestricted visibility adds none, and a set without keys hides every variant.
+     */
+    private buyerVisibilityConditions(
+        visibility: SearchVisibility | undefined,
+        si: (name: string) => string,
+        e: (name: string) => string,
+        param: (value: unknown) => string,
+    ): string[] {
+        if (!visibility || visibility.unrestricted) {
+            return [];
+        }
+        const strategies = this.configService.catalogOptions.buyerVisibilityStrategies;
+        const isPostgres = this.connection.rawConnection.options.type === 'postgres';
+        return visibility.sets.map(({ strategyCode, keys }, index) => {
+            if (!keys.length) {
+                return '1 = 0';
+            }
+            const strategy = strategies.find(s => s.code === strategyCode);
+            if (!strategy) {
+                throw new InternalServerError(`No BuyerVisibilityStrategy has the code "${strategyCode}"`);
+            }
+            const { entity, keyColumn, variantIdColumn } = strategy.getMembership();
+            const metadata = this.connection.rawConnection.getMetadata(entity);
+            const column = (name: string) => {
+                const found =
+                    metadata.findColumnWithPropertyPath(name) ??
+                    metadata.columns.find(c => c.databaseName === name);
+                if (!found) {
+                    throw new InternalServerError(`${metadata.name} has no column "${name}"`);
+                }
+                return found;
+            };
+            const alias = `bv${index}`;
+            const variantColumn = column(variantIdColumn);
+            // The index stores UUIDs as varchar, and Postgres compares a uuid only with a uuid
+            const variantRef =
+                variantColumn.type === 'uuid' && isPostgres
+                    ? `CAST(${alias}.${e(variantColumn.databaseName)} AS varchar)`
+                    : `${alias}.${e(variantColumn.databaseName)}`;
+            return (
+                `EXISTS (SELECT 1 FROM ${e(metadata.tableName)} ${alias} WHERE ${variantRef} = ${si('productVariantId')} ` +
+                `AND ${alias}.${e(column(keyColumn).databaseName)} IN ${param(keys)})`
+            );
+        });
     }
 
     /**
