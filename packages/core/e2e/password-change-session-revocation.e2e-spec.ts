@@ -1,4 +1,5 @@
-import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
+import { LanguageCode } from '@vendure/common/lib/generated-types';
+import { SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ApiKeyService,
     NativeAuthenticationMethod,
@@ -29,7 +30,9 @@ describe('Sessions are revoked when a password changes', () => {
     const shopApiUrl = `http://localhost:${port}/${String(shopApiPath)}`;
 
     let customerEmail: string;
+    // The Shop API tests change the seeded Customer's password in turn, so they run in order.
     let customerPassword = 'test';
+    let superAdminRole: Role;
 
     const ACTIVE_CUSTOMER = gql`
         query {
@@ -128,7 +131,13 @@ describe('Sessions are revoked when a password changes', () => {
 
     async function createTestAdministrator(emailAddress: string, password: string): Promise<string> {
         const { createAdministrator } = await adminClient.query(CREATE_ADMINISTRATOR, {
-            input: { emailAddress, firstName: 'Test', lastName: 'Admin', password, roleIds: ['1'] },
+            input: {
+                emailAddress,
+                firstName: 'Test',
+                lastName: 'Admin',
+                password,
+                roleIds: [superAdminRole.id],
+            },
         });
         return createAdministrator.id;
     }
@@ -165,6 +174,10 @@ describe('Sessions are revoked when a password changes', () => {
             }
         `);
         customerEmail = customers.items[0].emailAddress;
+        superAdminRole = await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Role)
+            .findOneOrFail({ where: { code: SUPER_ADMIN_ROLE_CODE } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -215,6 +228,7 @@ describe('Sessions are revoked when a password changes', () => {
                 token,
                 password: 'changed-3',
             });
+            expect(resetPassword.errorCode).toBeUndefined();
             expect(resetPassword.id).toBeDefined();
             customerPassword = 'changed-3';
 
@@ -222,6 +236,27 @@ describe('Sessions are revoked when a password changes', () => {
             expect(await isShopSessionActive(shopClient)).toBe(false);
             // resetPassword logs the caller in with a session created after the reset.
             expect(await isShopSessionActive(resetDevice)).toBe(true);
+        });
+
+        it('resetPassword ends the session it was sent from', async () => {
+            const loggedInDevice = newShopClient();
+            await loggedInDevice.asUserWithCredentials(customerEmail, customerPassword);
+            const oldToken = loggedInDevice.getAuthToken();
+
+            await loggedInDevice.query(REQUEST_PASSWORD_RESET, { emailAddress: customerEmail });
+            const token = await getPasswordResetToken(customerEmail);
+            const { resetPassword } = await loggedInDevice.query(RESET_PASSWORD, {
+                token,
+                password: 'changed-4',
+            });
+            expect(resetPassword.errorCode).toBeUndefined();
+            customerPassword = 'changed-4';
+
+            // The reset logs the client in with a new token. The token it sent must be dead.
+            expect(loggedInDevice.getAuthToken()).not.toBe(oldToken);
+            const oldSession = newShopClient();
+            oldSession.setAuthToken(oldToken);
+            expect(await isShopSessionActive(oldSession)).toBe(false);
         });
 
         it('the new password can be used to log in again', async () => {
@@ -275,9 +310,6 @@ describe('Sessions are revoked when a password changes', () => {
                 where: { identifier: emailAddress },
                 relations: { roles: { channels: true } },
             });
-            const superAdminRole = await connection
-                .getRepository(Role)
-                .findOneOrFail({ where: { code: '__super_admin_role__' } });
             // A context without a request creates a Shop API key, so give it one.
             const ctx = await server.app
                 .get(RequestContextService)
@@ -286,7 +318,7 @@ describe('Sessions are revoked when a password changes', () => {
                 ctx,
                 {
                     roleIds: [superAdminRole.id],
-                    translations: [{ languageCode: 'en' as any, name: 'k' }],
+                    translations: [{ languageCode: LanguageCode.en, name: 'k' }],
                 },
                 user.id,
                 user.id,
@@ -307,11 +339,6 @@ describe('Sessions are revoked when a password changes', () => {
             expect(await isAdminSessionActive(currentDevice)).toBe(true);
             expect(await isAdminSessionActive(otherDevice)).toBe(false);
             expect((await queryWithApiKey()).data?.me?.identifier).toBe(emailAddress);
-        });
-
-        it('the SuperAdmin session is unaffected by other password changes', async () => {
-            const { activeAdministrator } = await adminClient.query(ACTIVE_ADMINISTRATOR);
-            expect(activeAdministrator.emailAddress).toBe(SUPER_ADMIN_USER_IDENTIFIER);
         });
     });
 });

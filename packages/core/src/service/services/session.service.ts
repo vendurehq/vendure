@@ -5,6 +5,7 @@ import ms, { type StringValue } from 'ms';
 import {
     Brackets,
     EntitySubscriberInterface,
+    FindOptionsWhere,
     InsertEvent,
     Not,
     QueryRunner,
@@ -438,13 +439,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Deletes all existing sessions for the given user.
      */
     async deleteSessionsByUser(ctx: RequestContext, user: User): Promise<void> {
-        const userSessions = await this.connection
-            .getRepository(ctx, AuthenticatedSession)
-            .find({ where: { user: { id: user.id } } });
-        await this.connection.getRepository(ctx, AuthenticatedSession).remove(userSessions);
-        for (const session of userSessions) {
-            await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
-        }
+        await this.deleteAuthenticatedSessions(ctx, { user: { id: user.id } });
     }
 
     /**
@@ -461,20 +456,28 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         userId: ID,
         options: { exceptSessionToken?: string } = {},
     ): Promise<void> {
-        const sessions = await this.connection.getRepository(ctx, AuthenticatedSession).find({
-            where: {
-                user: { id: userId },
-                authenticationStrategy: Not(API_KEY_AUTH_STRATEGY_NAME),
-                ...(options.exceptSessionToken ? { token: Not(options.exceptSessionToken) } : {}),
-            },
+        await this.deleteAuthenticatedSessions(ctx, {
+            user: { id: userId },
+            authenticationStrategy: Not(API_KEY_AUTH_STRATEGY_NAME),
+            ...(options.exceptSessionToken ? { token: Not(options.exceptSessionToken) } : {}),
         });
-        await this.connection.getRepository(ctx, AuthenticatedSession).remove(sessions);
-        for (const session of sessions) {
-            await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
-            // A concurrent request could re-cache a session from the database before this
-            // transaction commits, so evict it again once the transaction ends.
-            this.deferSessionCacheInvalidation(ctx, session.token);
-        }
+    }
+
+    private async deleteAuthenticatedSessions(
+        ctx: RequestContext,
+        where: FindOptionsWhere<AuthenticatedSession>,
+    ): Promise<void> {
+        const repository = this.connection.getRepository(ctx, AuthenticatedSession);
+        const sessions = await repository.find({ where });
+        await repository.remove(sessions);
+        // Inside a transaction, a concurrent request could re-cache a session from the database
+        // before the deletion commits, so the cache entries are evicted once the transaction ends.
+        const tokensToEvictNow = sessions
+            .map(session => session.token)
+            .filter(token => !this.deferSessionCacheInvalidation(ctx, token));
+        await Promise.all(
+            tokensToEvictNow.map(token => this.withTimeout(this.sessionCacheStrategy.delete(token))),
+        );
     }
 
     /**

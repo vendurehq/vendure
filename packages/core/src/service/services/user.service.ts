@@ -668,24 +668,33 @@ export class UserService {
         await this.connection
             .getRepository(ctx, NativeAuthenticationMethod)
             .save(nativeAuthMethod, { reload: false });
-        await this.deleteSessionsAfterPasswordChange(ctx, userId);
+        await this.deleteSessionsAfterPasswordChange(ctx, userId, { keepCurrentSession: true });
         return true;
     }
 
     /**
      * @description
      * Logs the User out everywhere after their password has changed, so that a session obtained
-     * with the old password stops working. API-key sessions are kept. If the change was made by
-     * the User themselves, the session they made it from is kept as well.
+     * with the old password stops working. API-key sessions are kept.
+     *
+     * With `keepCurrentSession`, the session of the request is kept if it belongs to this User, so
+     * that a User who changed their own password stays logged in. A password reset should not keep
+     * it, because the reset is how a User recovers an account someone else may be using.
      *
      * `updatePassword()` and `resetPasswordByToken()` call this already. Call it after setting a
      * new password hash any other way.
      *
      * @since 3.8.3
      */
-    async deleteSessionsAfterPasswordChange(ctx: RequestContext, userId: ID): Promise<void> {
+    async deleteSessionsAfterPasswordChange(
+        ctx: RequestContext,
+        userId: ID,
+        options: { keepCurrentSession?: boolean } = {},
+    ): Promise<void> {
         const exceptSessionToken =
-            ctx.session && idsAreEqual(ctx.activeUserId, userId) ? ctx.session.token : undefined;
+            options.keepCurrentSession && ctx.session && idsAreEqual(ctx.activeUserId, userId)
+                ? ctx.session.token
+                : undefined;
         // Dynamic import to avoid the circular dependency of SessionService
         await this.moduleRef
             .get((await import('./session.service.js')).SessionService)

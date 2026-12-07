@@ -391,7 +391,9 @@ export class AdministratorService {
                 const nativeAuthMethod = user.getNativeAuthenticationMethod();
                 nativeAuthMethod.passwordHash = await this.passwordCipher.hash(input.password);
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
-                await this.userService.deleteSessionsAfterPasswordChange(ctx, user.id);
+                await this.userService.deleteSessionsAfterPasswordChange(ctx, user.id, {
+                    keepCurrentSession: true,
+                });
             }
         }
         if (input.roleIds) {
