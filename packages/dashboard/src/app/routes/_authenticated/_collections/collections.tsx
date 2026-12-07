@@ -3,6 +3,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -79,6 +80,7 @@ function isLoadMoreRow(row: CollectionOrLoadMore): row is LoadMoreRow {
 }
 
 function CollectionListPage() {
+    const owner = useOwnerColumn();
     const { t } = useLingui();
     const { formatNumber } = useLocalFormat();
     const queryClient = useQueryClient();
@@ -110,33 +112,32 @@ function CollectionListPage() {
     // Expanding a node with many children (common in deeply nested trees) would otherwise
     // fetch every descendant - and compute breadcrumbs for each - in a single unbounded
     // request.
-    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } = usePaginatedChildCollections<
-        Collection
-    >({
-        expandedIds:
-            expanded === true
-                ? []
-                : Object.entries(expanded)
-                      .filter(([, isExpanded]) => isExpanded)
-                      .map(([collectionId]) => collectionId),
-        pageSize: CHILDREN_PAGE_SIZE,
-        queryKeyPrefix: 'childCollections',
-        fetchChildren: async (parentId, take, skip) => {
-            const result = await api.query(collectionListDocument, {
-                options: {
-                    filter: {
-                        parentId: { eq: parentId },
+    const { accumulatedChildren, handleLoadMoreChildren, resetChildren } =
+        usePaginatedChildCollections<Collection>({
+            expandedIds:
+                expanded === true
+                    ? []
+                    : Object.entries(expanded)
+                          .filter(([, isExpanded]) => isExpanded)
+                          .map(([collectionId]) => collectionId),
+            pageSize: CHILDREN_PAGE_SIZE,
+            queryKeyPrefix: 'childCollections',
+            fetchChildren: async (parentId, take, skip) => {
+                const result = await api.query(collectionListDocument, {
+                    options: {
+                        filter: {
+                            parentId: { eq: parentId },
+                        },
+                        take,
+                        skip,
                     },
-                    take,
-                    skip,
-                },
-            });
-            return {
-                items: result.collections.items,
-                totalItems: result.collections.totalItems,
-            };
-        },
-    });
+                });
+                return {
+                    items: result.collections.items,
+                    totalItems: result.collections.totalItems,
+                };
+            },
+        });
 
     const addSubCollections = (data: Collection[]): CollectionOrLoadMore[] => {
         const allRows: CollectionOrLoadMore[] = [];
@@ -173,7 +174,12 @@ function CollectionListPage() {
         return allRows;
     };
 
-    const handleReorder = async (oldIndex: number, newIndex: number, item: Collection, allItems?: Collection[]) => {
+    const handleReorder = async (
+        oldIndex: number,
+        newIndex: number,
+        item: Collection,
+        allItems?: Collection[],
+    ) => {
         if (isLoadMoreRow(item as CollectionOrLoadMore)) {
             return;
         }
@@ -259,9 +265,12 @@ function CollectionListPage() {
     return (
         <ListPage
             pageId="collection-list"
+            facetedFilters={owner.facetedFilters}
+            additionalColumns={owner.additionalColumns}
             title={<Trans>Collections</Trans>}
             listQuery={collectionListDocument}
-            transformVariables={input => {
+            transformVariables={unfiltered => {
+                const input = owner.transformVariables(unfiltered);
                 const filterTerm = input.options?.filter?.name?.contains;
                 const isFiltering = !!filterTerm;
                 return {
@@ -272,6 +281,7 @@ function CollectionListPage() {
                 };
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     meta: {
                         // This column needs the following fields to always be available
@@ -437,6 +447,7 @@ function CollectionListPage() {
                 return options;
             }}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 id: false,
                 createdAt: false,
                 updatedAt: false,

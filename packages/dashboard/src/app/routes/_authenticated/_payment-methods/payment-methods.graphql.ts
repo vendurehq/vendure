@@ -4,6 +4,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const paymentMethodItemFragment = graphql(`
     fragment PaymentMethodItem on PaymentMethod {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         createdAt
         updatedAt
         name

@@ -1,6 +1,7 @@
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/index.js';
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { PageBreadcrumb } from '@/vdb/components/layout/generated-breadcrumbs.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
@@ -23,6 +24,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useJobQueuePolling } from '@/vdb/hooks/use-job-queue-polling.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
@@ -144,6 +146,8 @@ function CollectionDetailPage() {
             });
         },
     });
+    // Only the owner, or a global admin, may edit it
+    const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateCollection']);
 
     const shouldPreviewContents =
         form.getFieldState('inheritFilters').isDirty ||
@@ -166,6 +170,7 @@ function CollectionDetailPage() {
                     <Button
                         type="submit"
                         disabled={
+                            isReadOnly ||
                             !form.formState.isDirty ||
                             !form.formState.isValid ||
                             isPending ||
@@ -184,17 +189,22 @@ function CollectionDetailPage() {
                         label={<Trans>Private</Trans>}
                         description={<Trans>Private collections are not visible in the shop</Trans>}
                         render={({ field }) => (
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                            />
                         )}
                     />
                 </PageBlock>
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                         <TranslatableFormFieldWrapper
                             control={form.control}
@@ -207,6 +217,7 @@ function CollectionDetailPage() {
                                     entityName="Collection"
                                     entityId={entity?.id}
                                     {...field}
+                                    disabled={isReadOnly}
                                 />
                             )}
                         />
@@ -215,10 +226,15 @@ function CollectionDetailPage() {
                         control={form.control}
                         name="description"
                         label={<Trans>Description</Trans>}
-                        render={({ field }) => <RichTextInput {...field} />}
+                        render={({ field }) => <RichTextInput {...field} disabled={isReadOnly} />}
                     />
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Collection" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="Collection"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
                 <PageBlock column="main" blockId="filters" title={<Trans>Filters</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
@@ -231,18 +247,24 @@ function CollectionDetailPage() {
                             </Trans>
                         }
                         render={({ field }) => (
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                            />
                         )}
                     />
                     <FormFieldWrapper
                         control={form.control}
                         name="filters"
                         render={({ field }) => (
-                            <CollectionFiltersSelector
-                                value={field.value ?? []}
-                                onChange={field.onChange}
-                                onValidityChange={setFiltersArgsValid}
-                            />
+                            <fieldset disabled={isReadOnly} className="contents">
+                                <CollectionFiltersSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    onValidityChange={setFiltersArgsValid}
+                                />
+                            </fieldset>
                         )}
                     />
                 </PageBlock>
@@ -255,6 +277,7 @@ function CollectionDetailPage() {
                             assets={entity?.assets}
                             featuredAsset={entity?.featuredAsset}
                             compact={true}
+                            updatePermissions={!isReadOnly}
                             value={form.getValues()}
                             onChange={value => {
                                 form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {

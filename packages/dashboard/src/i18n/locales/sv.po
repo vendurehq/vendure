@@ -194,6 +194,10 @@ msgstr "Borttagen"
 #~ msgid "Remove from current channel"
 #~ msgstr "Ta bort från nuvarande kanal"
 
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Any Seller"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Deleted {selectionLength} assets"
 msgstr "Tog bort {selectionLength} tillgångar"
@@ -525,6 +529,10 @@ msgstr "Lagerplats skapad"
 msgid "Hide for now"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Shoppers can buy the variant in this Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Inga widgetar att lägga till"
@@ -581,6 +589,11 @@ msgstr "Kund skapad"
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "More"
 msgstr "Mer"
+
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Global"
+msgstr ""
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -834,6 +847,10 @@ msgstr "Ärv filter"
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Bästsäljare från de senaste {ORDER_SAMPLE_SIZE} beställningarna i {currencyCode} för den valda perioden"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price on request"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists.tsx
@@ -889,6 +906,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value"
 msgstr "Lägg till alternativvärde"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The price strategy gives no price for the buyer."
+msgstr ""
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
@@ -1631,6 +1652,10 @@ msgstr ""
 msgid "Width"
 msgstr "Bredd"
 
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "a global admin"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr ""
@@ -1715,6 +1740,10 @@ msgstr "Jobbkö"
 #: src/lib/framework/defaults.ts
 msgid "Assets"
 msgstr "Tillgångar"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this sales channel"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -2447,6 +2476,10 @@ msgstr "Återbetalning från denna metod"
 msgid "Postal Code"
 msgstr "Postnummer"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Out of stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
 #~ msgstr "Lägg till produktalternativ först"
@@ -2947,6 +2980,10 @@ msgstr "Tillgång uppdaterad"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Theme"
 msgstr "Tema"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The active Market excludes the variant or its product."
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select at least one available currency"
@@ -3644,6 +3681,8 @@ msgstr "Hantera globala vyer"
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
@@ -4022,6 +4061,10 @@ msgstr "Misslyckades att ta bort kund från grupp"
 msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligible shipping methods}}"
 msgstr "{0, plural, one {Hittade # lämplig fraktmetod} other {Hittade # lämpliga fraktmetoder}}"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of the active Market."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
 msgstr ""
@@ -4110,6 +4153,10 @@ msgstr "Var 30:e sekund"
 msgid "New country"
 msgstr "Nytt land"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not listed"
+msgstr ""
+
 #. placeholder {0}: entry.data.from
 #. placeholder {1}: entry.data.to
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
@@ -4168,6 +4215,10 @@ msgstr "Igår"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Är du säker på att du vill ta bort {0} {1} från denna zon?"
+
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "Read-only here: only {ownerLabel} can edit this base data."
+msgstr ""
 
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4395,6 +4446,10 @@ msgstr "Spåra"
 msgid "Create variant"
 msgstr "Skapa variant"
 
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+msgid "Pick a Store to see prices"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "Facet values for {facetName}"
 msgstr "Facettvärden för {facetName}"
@@ -4477,6 +4532,10 @@ msgstr "Är standardskattekategori"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
 msgstr "Slug är angiven"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Excluded in this Market"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
@@ -4711,6 +4770,10 @@ msgstr "Misslyckades att uppdatera produktvariant"
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Drag to reorder"
 msgstr "Dra för att ändra ordning"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not enabled in this Store, or has no price here."
+msgstr ""
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -5083,6 +5146,10 @@ msgstr "Välj datum och tid"
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price missing"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Add price"
@@ -5099,11 +5166,17 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
 msgid "Owner"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Use the channel's out-of-stock threshold"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant tracks its inventory and has no saleable stock."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -5235,6 +5308,10 @@ msgstr "Mätwidget"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "Sök valutor..."
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Pick a Store to see whether the variant can be bought"
+msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -6387,6 +6464,10 @@ msgstr "Rotera nyckel"
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Failed to create product variants"
 #~ msgstr "Det gick inte att skapa produktvarianter"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of the sales channel does not offer the variant."
+msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 msgid "Hide password"
@@ -7631,6 +7712,12 @@ msgstr "exkl. skatt:"
 msgid "Successfully added option value"
 msgstr "Alternativvärde tillagt"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Purchasable"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "top level"
 #~ msgstr "toppnivå"
@@ -8064,6 +8151,10 @@ msgstr "Lägg till ny adress"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Successfully updated facet"
 msgstr "Facett uppdaterad"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not purchasable"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
@@ -8645,6 +8736,7 @@ msgstr "Skattebas"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/lib/components/layout/scope-switcher.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
 msgid "Load more"
 msgstr "Ladda fler"
 

@@ -1,11 +1,14 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
+import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -31,6 +34,7 @@ import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchang
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -100,7 +104,9 @@ function ProductVariantDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const { activeChannel, channels } = useChannel();
-    const { isGlobal } = useScope();
+    const { isGlobal, scope } = useScope();
+    // The purchasable status exists per Store
+    const isGlobalScope = scope?.kind === 'GLOBAL';
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
@@ -202,6 +208,11 @@ function ProductVariantDetailPage() {
             );
         },
     });
+    // A variant is owned by its Product. Others may set its per-Store values: prices and stock.
+    const { isReadOnly, owner } = useEditableBaseData(entity?.product.owner, [
+        'UpdateCatalog',
+        'UpdateProduct',
+    ]);
 
     useEffect(() => {
         originalStockLevelsRef.current = entity?.stockLevels.map(stockLevel => ({
@@ -538,6 +549,7 @@ function ProductVariantDetailPage() {
                                     </label>
                                     <Switch
                                         id="variant-enabled-switch-input"
+                                        disabled={isReadOnly}
                                         checked={field.value}
                                         onCheckedChange={field.onChange}
                                     />
@@ -611,23 +623,29 @@ function ProductVariantDetailPage() {
                     </PageBlock>
                 )}
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Variant name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
 
                         <FormFieldWrapper
                             control={form.control}
                             name="sku"
                             label={<Trans>SKU</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="ProductVariant"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
                     <DetailFormGrid>
@@ -636,7 +654,9 @@ function ProductVariantDetailPage() {
                             name="taxCategoryId"
                             label={<Trans>Tax category</Trans>}
                             render={({ field }) => (
-                                <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                                <fieldset disabled={isReadOnly} className="contents">
+                                    <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                                </fieldset>
                             )}
                         />
                     </DetailFormGrid>
@@ -886,12 +906,27 @@ function ProductVariantDetailPage() {
                     />
                 </PageBlock>
 
+                {entity && (
+                    <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>
+                        {isGlobalScope ? (
+                            <PickAStorePrompt
+                                message={<Trans>Pick a Store to see whether the variant can be bought</Trans>}
+                            />
+                        ) : (
+                            <PurchasableStatus status={entity.purchasable} />
+                        )}
+                    </PageBlock>
+                )}
                 <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
                         render={({ field }) => (
-                            <AssignedFacetValues facetValues={entity?.facetValues ?? []} {...field} />
+                            <AssignedFacetValues
+                                facetValues={entity?.facetValues ?? []}
+                                canUpdate={!isReadOnly}
+                                {...field}
+                            />
                         )}
                     />
                 </PageBlock>
@@ -902,6 +937,7 @@ function ProductVariantDetailPage() {
                             assets={entity?.assets}
                             featuredAsset={entity?.featuredAsset}
                             compact={true}
+                            updatePermissions={!isReadOnly}
                             value={form.getValues()}
                             onChange={value => {
                                 form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {

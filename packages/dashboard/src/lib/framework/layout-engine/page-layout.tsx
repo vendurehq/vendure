@@ -936,10 +936,16 @@ export function CustomFieldsPageBlock({
     column,
     entityType,
     control,
+    baseDataReadOnly,
 }: Readonly<{
     column: 'main' | 'side';
     entityType: string;
     control: AnyFormControl;
+    /**
+     * When true, only the Store-scoped custom fields can be edited: see `useEditableBaseData`.
+     * Since 4.0.0
+     */
+    baseDataReadOnly?: boolean;
 }>) {
     const customFieldConfig = useCustomFieldConfig(entityType);
     const isServerConfigLoaded = useIsServerConfigLoaded();
@@ -965,7 +971,7 @@ export function CustomFieldsPageBlock({
     }
     return (
         <PageBlock column={column} blockId="custom-fields">
-            <CustomFieldsForm entityType={entityType} control={control} />
+            <CustomFieldsForm entityType={entityType} control={control} baseDataReadOnly={baseDataReadOnly} />
         </PageBlock>
     );
 }

@@ -6,6 +6,8 @@ import {
     selectAssignChannel,
     typePriceFactor,
 } from '../../utils/price-factor-fixture.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 async function navigateToLaptopProduct(page: Page) {
@@ -1169,6 +1171,46 @@ test.describe('Product detail assign to channel', () => {
             await expect.poll(fixture.priceInChannel).toBe(250);
         } finally {
             await fixture.cleanup();
+        }
+    });
+});
+
+// v4 Channel redesign: only the owner, or a global admin, edits the base data of a Product
+test.describe('read-only base data of a product', () => {
+    test('shows the base data of a global product read-only to a Store admin', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-readonly-${stamp}`;
+        const name = `E2E Global Product ${stamp}`;
+        try {
+            const storeId = await fixtures.createStore(storeCode);
+            const { productId } = await fixtures.createProduct(name);
+            await fixtures.gql(
+                `mutation ($input: AssignProductsToChannelInput!) { assignProductsToChannel(input: $input) { id } }`,
+                { input: { productIds: [productId], channelId: storeId } },
+            );
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-readonly-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/products/${productId}`);
+                await expect(page.getByTestId('base-data-owner-notice')).toContainText('a global admin');
+                const nameInput = page
+                    .locator('[data-slot="field"]')
+                    .filter({ hasText: 'Product name' })
+                    .getByRole('textbox');
+                await expect(nameInput).toHaveValue(name);
+                await expect(nameInput).toBeDisabled();
+                await expect(page.getByTestId('product-enabled-switch').getByRole('switch')).toBeDisabled();
+                await saveScreenshot(page, 'b2a-readonly-base-data');
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
         }
     });
 });

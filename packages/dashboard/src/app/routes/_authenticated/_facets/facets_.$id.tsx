@@ -1,4 +1,5 @@
 import { requireGeneratedCode, SlugInput } from '@/vdb/components/data-input/index.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
@@ -19,6 +20,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
@@ -91,6 +93,8 @@ function FacetDetailPage() {
             });
         },
     });
+    // Only the owner, or a global admin, may edit it
+    const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateFacet']);
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -99,7 +103,9 @@ function FacetDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            isReadOnly || !form.formState.isDirty || !form.formState.isValid || isPending
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
@@ -113,17 +119,22 @@ function FacetDetailPage() {
                         label={<Trans>Private</Trans>}
                         description={<Trans>Private facets are not visible in the shop</Trans>}
                         render={({ field }) => (
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                            />
                         )}
                     />
                 </PageBlock>
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                         <FormFieldWrapper
                             control={form.control}
@@ -136,12 +147,18 @@ function FacetDetailPage() {
                                     entityName="Facet"
                                     entityId={entity?.id}
                                     {...field}
+                                    disabled={isReadOnly}
                                 />
                             )}
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Facet" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="Facet"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
                 {entity && (
                     <PageBlock column="main" blockId="facet-values" layout="bare">
                         <FacetValuesTable facetId={entity?.id} title={<Trans>Facet values</Trans>} />

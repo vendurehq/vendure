@@ -226,6 +226,17 @@ export class ProductVariantService {
             relations.push('facetValues');
             customPropertyMap.facetValueId = 'facetValues.id';
         }
+        // A variant is owned by its Product
+        for (const ownerKey of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (
+                this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                    options?.filter,
+                    ownerKey,
+                )
+            ) {
+                customPropertyMap[ownerKey] = `product.${ownerKey}`;
+            }
+        }
         return this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations,

@@ -7,6 +7,8 @@ import {
     selectAssignChannel,
     typePriceFactor,
 } from '../../utils/price-factor-fixture.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 const productDetailConfig = {
@@ -1566,6 +1568,79 @@ test.describe('product variants list assign to channel', () => {
             await expect.poll(fixture.priceInChannel).toBe(2000);
         } finally {
             await fixture.cleanup();
+        }
+    });
+});
+
+// v4 Channel redesign: purchasable status per Store, and prices only in a Store
+test.describe('purchasable status of variants', () => {
+    test('shows why a variant cannot be bought, and asks for a Store in the global scope', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const name = `E2E Out Of Stock ${stamp}`;
+        try {
+            const { variantId } = await fixtures.createProduct(name, {
+                stockOnHand: 0,
+                trackInventory: true,
+            });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-purchasable-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/product-variants',
+                    title: 'Product Variants',
+                    newButtonLabel: 'New',
+                });
+                // The default scope is the first Store, the default Channel's
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(name);
+                const row = lp.getRows().filter({ hasText: name });
+                await expect(row.getByTestId('purchasable-status')).toHaveAttribute(
+                    'data-reason',
+                    'OUT_OF_STOCK',
+                );
+                await expect(row).toContainText('Out of stock');
+                await saveScreenshot(page, 'b2a-variant-list-purchasable-column');
+
+                await page.goto(`/product-variants/${variantId}`);
+                const status = page.getByTestId('purchasable-status');
+                await expect(status).toHaveAttribute('data-reason', 'OUT_OF_STOCK');
+                await expect(status).toContainText('no saleable stock');
+                await saveScreenshot(page, 'b2a-variant-purchasable');
+
+                await lp.goto();
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await lp.expectLoaded();
+                await lp.search(name);
+                const prompt = lp
+                    .getRows()
+                    .filter({ hasText: name })
+                    .getByTestId('pick-a-store-prompt')
+                    .first();
+                await expect(prompt).toHaveText('Pick a Store to see prices');
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toHaveCount(0);
+                await prompt.click();
+                const defaultStore = page.getByRole('menuitem', { name: 'Default channel' });
+                await expect(defaultStore).toBeVisible();
+                await saveScreenshot(page, 'b2a-pick-a-store-prompt');
+                await defaultStore.click();
+                await expect(
+                    lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
+                ).toBeVisible();
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
         }
     });
 });

@@ -4,9 +4,11 @@ import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
@@ -36,6 +38,9 @@ export function ProductVariantsTable({
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
+    // Prices and stock exist per Store
+    const isGlobalScope = useScope().scope?.kind === 'GLOBAL';
+    const pickAStore = () => <PickAStorePrompt />;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -97,20 +102,26 @@ export function ProductVariantsTable({
                     meta: {
                         dependencies: ['currencyCode'],
                     },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.price} currency={original.currencyCode} />
-                    ),
+                    cell: isGlobalScope
+                        ? pickAStore
+                        : ({ row: { original } }) => (
+                              <Money value={original.price} currency={original.currencyCode} />
+                          ),
                 },
                 priceWithTax: {
                     meta: {
                         dependencies: ['currencyCode'],
                     },
-                    cell: ({ row: { original } }) => (
-                        <Money value={original.priceWithTax} currency={original.currencyCode} />
-                    ),
+                    cell: isGlobalScope
+                        ? pickAStore
+                        : ({ row: { original } }) => (
+                              <Money value={original.priceWithTax} currency={original.currencyCode} />
+                          ),
                 },
                 stockLevels: {
-                    cell: ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
+                    cell: isGlobalScope
+                        ? pickAStore
+                        : ({ row: { original } }) => <StockLevelLabel stockLevels={original.stockLevels} />,
                 },
             }}
             page={page}
