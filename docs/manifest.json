@@ -43,9 +43,15 @@
               "slug": "order-pricing",
               "file": "docs/guides/core-concepts/pricing/order-pricing.mdx",
               "lastModified": "2026-12-07T08:24:20+01:00"
+            },
+            {
+              "title": "Buyer Visibility",
+              "slug": "buyer-visibility",
+              "file": "docs/guides/core-concepts/pricing/buyer-visibility.mdx",
+              "lastModified": "2026-12-07T23:31:52+01:00"
             }
           ],
-          "lastModified": "2026-12-06T22:38:06+01:00"
+          "lastModified": "2026-12-07T23:31:52+01:00"
         },
         {
           "title": "Products",
@@ -2407,6 +2413,12 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "PurchasableStatus",
+                  "slug": "purchasable-status",
+                  "file": "docs/reference/typescript-api/errors/purchasable-status.mdx",
+                  "lastModified": "2026-12-07T23:31:52+01:00"
+                },
+                {
                   "title": "Vendure Codes",
                   "slug": "vendure-codes",
                   "file": "docs/reference/typescript-api/errors/vendure-codes.mdx",
@@ -2436,7 +2448,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "EventBus",
@@ -3859,10 +3871,22 @@
                   "lastModified": "2026-12-07T10:24:16Z"
                 },
                 {
+                  "title": "BuyerVisibilityStrategy",
+                  "slug": "buyer-visibility-strategy",
+                  "file": "docs/reference/typescript-api/products-stock/buyer-visibility-strategy.mdx",
+                  "lastModified": "2026-12-07T23:31:52+01:00"
+                },
+                {
                   "title": "CatalogOptions",
                   "slug": "catalog-options",
                   "file": "docs/reference/typescript-api/products-stock/catalog-options.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
+                },
+                {
+                  "title": "CurrencyConversionBuyerPriceLayer",
+                  "slug": "currency-conversion-buyer-price-layer",
+                  "file": "docs/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer.mdx",
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "DefaultProductVariantPriceCalculationStrategy",
@@ -3892,7 +3916,7 @@
                   "title": "OfferSelectionStrategy",
                   "slug": "offer-selection-strategy",
                   "file": "docs/reference/typescript-api/products-stock/offer-selection-strategy.mdx",
-                  "lastModified": "2026-12-06T12:04:42Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "ProductVariantBuyerPriceStrategy",
@@ -4283,6 +4307,12 @@
                   "lastModified": "2026-12-05T09:34:25Z"
                 },
                 {
+                  "title": "BuyerVisibilityService",
+                  "slug": "buyer-visibility-service",
+                  "file": "docs/reference/typescript-api/services/buyer-visibility-service.mdx",
+                  "lastModified": "2026-12-07T23:31:52+01:00"
+                },
+                {
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
@@ -4298,7 +4328,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "CountryService",
@@ -4412,7 +4442,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "OrderTestingService",
@@ -4454,13 +4484,13 @@
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "PromotionService",
@@ -5668,7 +5698,7 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "Input Objects",
@@ -5692,7 +5722,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5724,13 +5754,13 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/shop/queries.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 },
                 {
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-07T23:31:52+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
