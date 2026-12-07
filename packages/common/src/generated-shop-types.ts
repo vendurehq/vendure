@@ -2983,6 +2983,8 @@ export enum Permission {
   DeleteTaxRate = 'DeleteTaxRate',
   /** Grants permission to delete Zone */
   DeleteZone = 'DeleteZone',
+  /** Grants permission to log in to the storefront as a Customer, and to list and end those sessions */
+  ImpersonateCustomer = 'ImpersonateCustomer',
   /** Owner means the user owns this entity, e.g. a Customer's own Order */
   Owner = 'Owner',
   /** Public means any unauthenticated user may perform the operation */
