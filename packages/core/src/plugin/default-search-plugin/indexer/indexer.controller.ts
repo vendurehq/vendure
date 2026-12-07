@@ -671,16 +671,14 @@ export class IndexerController {
                       : undefined;
                 const shown = buyBox ?? (offers.length ? undefined : shop);
                 const priced = offers.filter(offer => offer.price != null && offer.priceWithTax != null);
-                const inStock = !this.options.indexStockStatus || 0 < (shown ?? shop).saleableStock;
+                const isExcluded = excluded.has(String(variant.id));
+                const enabled = productListed && (shopSells || 0 < sellers.length) && !isExcluded;
                 return new SearchPrice({
                     marketId: market.id,
                     productId: variant.productId,
                     productVariantId: variant.id,
                     storeId,
-                    enabled:
-                        productListed &&
-                        (shopSells || 0 < sellers.length) &&
-                        !excluded.has(String(variant.id)),
+                    enabled,
                     currencyCode: market.currencyCode,
                     price: shown?.price ?? null,
                     priceWithTax: shown?.priceWithTax ?? null,
@@ -689,7 +687,12 @@ export class IndexerController {
                     minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
                     maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
                     sellerId: shown?.sellerId ?? null,
-                    inStock,
+                    inStock: 0 < (shown ?? shop).saleableStock,
+                    notPurchasableReason: enabled
+                        ? ((shown ?? offers[0] ?? shop).purchasable.reason ?? null)
+                        : isExcluded
+                          ? 'MARKET_EXCLUDED'
+                          : 'NOT_LISTED',
                 });
             }),
         );

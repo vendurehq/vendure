@@ -7,6 +7,17 @@ type SearchResponse {
     totalItems: Int!
     facetValues: [FacetValueResult!]!
     collections: [CollectionResult!]!
+    "The prices of the results. Since 4.0.0"
+    prices: SearchResponsePriceData!
+}
+
+"""
+The lowest and highest price of the results, after every filter. Results without a price are left
+out, and a range is null when no result has a price. Since 4.0.0
+"""
+type SearchResponsePriceData {
+    range: PriceRange
+    rangeWithTax: PriceRange
 }
 
 """
@@ -55,6 +66,18 @@ type SearchResult {
     collectionIds: [ID!]!
     "A relevance score for the result. Differs between database implementations"
     score: Float!
+    """
+    Whether the result can be bought in the Market of the request: its default offer is on sale there,
+    has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+    """
+    purchasable: PurchasableStatus!
+    """
+    The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+    those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+    """
+    offerPriceRange: PriceRange
+    "As offerPriceRange, with tax. Since 4.0.0"
+    offerPriceRangeWithTax: PriceRange
 }
 
 """

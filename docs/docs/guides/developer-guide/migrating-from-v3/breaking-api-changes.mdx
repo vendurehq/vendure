@@ -486,6 +486,13 @@ On Postgres, `search_item` has a `tsv` column, which the indexer writes. On star
 - **`SearchStrategy` has one method**, `search(ctx, input, { enabledOnly, include })`, which returns the page, the total and the FacetValue and Collection counts of a search, so that a strategy can compute them in one statement. It replaces `getSearchResults()`, `getTotalCount()`, `getFacetValueIds()` and `getCollectionIds()`. The built-in strategies extend the new `SqlSearchStrategy`. `getFieldsToSelect()`, `fieldsToSelect`, `applyLanguageConstraints()`, `createFacetIdCountMap()` and `createCollectionIdCountMap()` are removed, and `mapToSearchResult()` takes the RequestContext.
 - **`SearchIndexItem` is replaced** by `SearchItem`, `SearchItemFacet`, `SearchItemCollection` and `SearchPrice`. Code which reads `search_index_item` directly must read these instead.
 
+### Search by SalesChannel, purchasable and price
+
+- **A Shop API search returns only the assortment of the request's SalesChannel.** An `ONLY` SalesChannel finds the products and variants it names, and an `ALL_EXCEPT` one leaves them out. The total and the FacetValue and Collection counts agree with it. The Admin API search is not narrowed.
+- **New Shop and Admin API fields.** `SearchInput.priceRange` and `priceRangeWithTax` filter on the price of the default offer, and leave out variants without a price. `SearchInput.purchasable` keeps the results which can be bought, or those which cannot. `SearchResult.purchasable` (a `PurchasableStatus`, as on `ProductVariant`) is true when the default offer is on sale in the Market, has a price and has stock; a grouped result is purchasable when one of its variants is. `SearchResult.offerPriceRange` and `offerPriceRangeWithTax` span the prices of all offers of the variant, the shop's and the Sellers'. `SearchResponse.prices` has the `range` and `rangeWithTax` of the results with a price. These fields are part of the core schema, so a search plugin which added fields of the same name (for example `priceRange`, `PriceRangeInput` or `SearchResponse.prices`) must remove its own definitions, and can extend `SearchResponsePriceData` with more fields.
+- **`search_price` has a `notPurchasableReason` column**, and `inStock` always holds the stock of the default offer. The `indexStockStatus` option now only adds the `inStock` field and filter to the API. Rebuild the index after upgrading.
+- **`SearchStrategy.search()`** gets `include.prices` and returns `prices`.
+
 ## Collection filters run once, in their owner's context
 
 A Collection's filters match the same variants in every Store, and each Store's reads keep only the variants it sells. So the `apply-collection-filters` job applies a Collection's filters once, not once per Store.

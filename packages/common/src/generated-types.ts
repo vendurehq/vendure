@@ -6313,6 +6313,12 @@ export type PriceRange = {
   min: Scalars['Money']['output'];
 };
 
+/** A range of prices, both inclusive. Since 4.0.0 */
+export type PriceRangeInput = {
+  max: Scalars['Money']['input'];
+  min: Scalars['Money']['input'];
+};
+
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
@@ -8083,6 +8089,12 @@ export type SearchInput = {
   collectionSlugs?: InputMaybe<Array<Scalars['String']['input']>>;
   facetValueFilters?: InputMaybe<Array<FacetValueFilterInput>>;
   groupByProduct?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRange?: InputMaybe<PriceRangeInput>;
+  /** Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRangeWithTax?: InputMaybe<PriceRangeInput>;
+  /** Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0 */
+  purchasable?: InputMaybe<Scalars['Boolean']['input']>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<SearchResultSortParameter>;
   take?: InputMaybe<Scalars['Int']['input']>;
@@ -8099,7 +8111,19 @@ export type SearchResponse = {
   collections: Array<CollectionResult>;
   facetValues: Array<FacetValueResult>;
   items: Array<SearchResult>;
+  /** The prices of the results. Since 4.0.0 */
+  prices: SearchResponsePriceData;
   totalItems: Scalars['Int']['output'];
+};
+
+/**
+ * The lowest and highest price of the results, after every filter. Results without a price are left
+ * out, and a range is null when no result has a price. Since 4.0.0
+ */
+export type SearchResponsePriceData = {
+  __typename?: 'SearchResponsePriceData';
+  range?: Maybe<PriceRange>;
+  rangeWithTax?: Maybe<PriceRange>;
 };
 
 export type SearchResult = {
@@ -8117,6 +8141,13 @@ export type SearchResult = {
   enabled: Scalars['Boolean']['output'];
   facetIds: Array<Scalars['ID']['output']>;
   facetValueIds: Array<Scalars['ID']['output']>;
+  /**
+   * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   */
+  offerPriceRange?: Maybe<PriceRange>;
+  /** As offerPriceRange, with tax. Since 4.0.0 */
+  offerPriceRangeWithTax?: Maybe<PriceRange>;
   /** The price in the Market of the request, or null without one: see SearchResultPrice */
   price?: Maybe<SearchResultPrice>;
   /** The price with tax in the Market of the request, or null without one: see SearchResultPrice */
@@ -8127,6 +8158,11 @@ export type SearchResult = {
   productVariantAsset?: Maybe<SearchResultAsset>;
   productVariantId: Scalars['ID']['output'];
   productVariantName: Scalars['String']['output'];
+  /**
+   * Whether the result can be bought in the Market of the request: its default offer is on sale there,
+   * has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+   */
+  purchasable: PurchasableStatus;
   /** A relevance score for the result. Differs between database implementations */
   score: Scalars['Float']['output'];
   sku: Scalars['String']['output'];

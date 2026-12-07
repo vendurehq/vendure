@@ -6,6 +6,7 @@ import { UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService } from '../../../config/config.service';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
 import { CollectionService } from '../../../service/services/collection.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
@@ -15,7 +16,7 @@ import { SearchPrice } from '../entities/search-price.entity';
 import { DefaultSearchPluginInitOptions, SearchInput } from '../types';
 
 import { SearchStrategy, SearchStrategyOptions, SearchStrategyResult } from './search-strategy';
-import { hasSortParameter, mapToSearchResult, parseCountPairs } from './search-strategy-utils';
+import { hasSortParameter, mapToSearchResult, parseCountPairs, rangeOf } from './search-strategy-utils';
 
 /**
  * @description
@@ -88,6 +89,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             totalItems: 0,
             facetValues: new Map(),
             collections: new Map(),
+            prices: {},
         };
         const collectionFilter = await this.resolveCollectionFilter(ctx, input);
         if (!collectionFilter) {
@@ -108,6 +110,10 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         // A Seller searches its own Products, which have no price in a Store
         const market = ctx.isSellerContext ? undefined : ctx.market;
         const hasPrices = !!market;
+        // Without a Market, no result has a price or can be bought
+        if (!hasPrices && (input.priceRange || input.priceRangeWithTax || input.purchasable === true)) {
+            return empty;
+        }
 
         // The hit: one row per variant which passes every filter
         const where: string[] = [];
@@ -174,6 +180,25 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         if (input.inStock != null && hasPrices && !grouped) {
             where.push(`${sp('inStock')} = ${param(input.inStock)}`);
         }
+        // A variant can be bought when it is enabled, and its price row has no reason against it
+        const purchasable = `(${si('enabled')} AND ${sp('notPurchasableReason')} IS NULL)`;
+        if (input.purchasable != null && hasPrices) {
+            where.push(input.purchasable ? purchasable : `NOT ${purchasable}`);
+        }
+        for (const [column, range] of [
+            ['price', input.priceRange],
+            ['priceWithTax', input.priceRangeWithTax],
+        ] as const) {
+            if (range && hasPrices) {
+                where.push(`${sp(column)} BETWEEN ${param(range.min)} AND ${param(range.max)}`);
+            }
+        }
+        if (enabledOnly && hasPrices) {
+            const assortment = this.salesChannelAssortmentCondition(ctx, sp, e, param);
+            if (assortment) {
+                where.push(assortment);
+            }
+        }
         if (enabledOnly) {
             where.push(`${si('enabled')} = ${param(true)}`);
             if (hasPrices) {
@@ -198,16 +223,19 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             'productVariantPreview',
             'productVariantPreviewFocalPoint',
         ];
-        const priceColumns = [
-            'price',
-            'priceWithTax',
-            'minPrice',
-            'maxPrice',
-            'minPriceWithTax',
-            'maxPriceWithTax',
-            'currencyCode',
-            'inStock',
-        ];
+        // The columns of the price row, by their name in the hit
+        const priceColumns: Record<string, string> = {
+            price: sp('price'),
+            priceWithTax: sp('priceWithTax'),
+            offerMinPrice: sp('minPrice'),
+            offerMaxPrice: sp('maxPrice'),
+            offerMinPriceWithTax: sp('minPriceWithTax'),
+            offerMaxPriceWithTax: sp('maxPriceWithTax'),
+            currencyCode: sp('currencyCode'),
+            inStock: sp('inStock'),
+            purchasable,
+            notPurchasableReason: `CASE WHEN ${si('enabled')} THEN ${sp('notPurchasableReason')} ELSE ${param('NOT_LISTED')} END`,
+        };
         const hitColumns = [
             `${si('productId')} AS ${e('productId')}`,
             `${si('productVariantId')} AS ${e('productVariantId')}`,
@@ -216,7 +244,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             `${score} AS ${e('score')}`,
             ...(hasPrices
                 ? [
-                      ...priceColumns.map(c => `${sp(c)} AS ${e(c)}`),
+                      ...Object.entries(priceColumns).map(([name, column]) => `${column} AS ${e(name)}`),
                       `${sp('enabled')} AS ${e('priceEnabled')}`,
                   ]
                 : []),
@@ -241,8 +269,14 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                     `MAX(${h('price')}) AS ${e('maxPrice')}`,
                     `MIN(${h('priceWithTax')}) AS ${e('minPriceWithTax')}`,
                     `MAX(${h('priceWithTax')}) AS ${e('maxPriceWithTax')}`,
+                    `MIN(${h('offerMinPrice')}) AS ${e('offerMinPrice')}`,
+                    `MAX(${h('offerMaxPrice')}) AS ${e('offerMaxPrice')}`,
+                    `MIN(${h('offerMinPriceWithTax')}) AS ${e('offerMinPriceWithTax')}`,
+                    `MAX(${h('offerMaxPriceWithTax')}) AS ${e('offerMaxPriceWithTax')}`,
                     `MIN(${h('currencyCode')}) AS ${e('currencyCode')}`,
                     `${this.dialect.boolOr(h('inStock'))} AS ${e('inStock')}`,
+                    `${this.dialect.boolOr(h('purchasable'))} AS ${e('purchasable')}`,
+                    `MIN(${h('notPurchasableReason')}) AS ${e('notPurchasableReason')}`,
                 );
             }
             const having =
@@ -257,7 +291,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 ...textColumns.map(c => `${h(c)} AS ${e(c)}`),
                 `${h('score')} AS ${e('score')}`,
                 `${enabledOf} AS ${e('enabled')}`,
-                ...(hasPrices ? priceColumns.map(c => `${h(c)} AS ${e(c)}`) : []),
+                ...(hasPrices ? Object.keys(priceColumns).map(c => `${h(c)} AS ${e(c)}`) : []),
             ];
             results = `SELECT ${columns.join(', ')} FROM hit`;
         }
@@ -301,6 +335,19 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             `${include.facetValues ? countPairs(SearchItemFacet, 'facetValueId') : 'NULL'} AS ${e('facetValueCounts')}`,
             `${include.collections ? countPairs(SearchItemCollection, 'collectionId') : 'NULL'} AS ${e('collectionCounts')}`,
         ];
+        // The price range of the results, from the variants with a price
+        if (include.prices && hasPrices) {
+            const [min, max] = grouped ? ['minPrice', 'maxPrice'] : ['price', 'price'];
+            const [minWithTax, maxWithTax] = grouped
+                ? ['minPriceWithTax', 'maxPriceWithTax']
+                : ['priceWithTax', 'priceWithTax'];
+            stats.push(
+                `(SELECT MIN(${e(min)}) FROM results) AS ${e('rangeMin')}`,
+                `(SELECT MAX(${e(max)}) FROM results) AS ${e('rangeMax')}`,
+                `(SELECT MIN(${e(minWithTax)}) FROM results) AS ${e('rangeWithTaxMin')}`,
+                `(SELECT MAX(${e(maxWithTax)}) FROM results) AS ${e('rangeWithTaxMax')}`,
+            );
+        }
         const ctes = [`hit AS (${hit})`, `results AS (${results})`];
         let sql: string;
         if (include.items) {
@@ -337,7 +384,44 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             totalItems: Number(first.totalItems ?? 0),
             facetValues: parseCountPairs(first.facetValueCounts),
             collections: parseCountPairs(first.collectionCounts),
+            prices: {
+                range: rangeOf(first.rangeMin, first.rangeMax),
+                rangeWithTax: rangeOf(first.rangeWithTaxMin, first.rangeWithTaxMax),
+            },
         };
+    }
+
+    /**
+     * The condition that the variant at `sp` is in the assortment of the request's SalesChannel:
+     * named, or its Product named, by an `ONLY` SalesChannel, and not named by an `ALL_EXCEPT` one.
+     * It is part of the statement, so it costs no query of its own; with an empty `ALL_EXCEPT` list,
+     * its subqueries find no rows.
+     */
+    private salesChannelAssortmentCondition(
+        ctx: RequestContext,
+        sp: (name: string) => string,
+        e: (name: string) => string,
+        param: (value: unknown) => string,
+    ): string | undefined {
+        const salesChannel = ctx.salesChannel;
+        if (!salesChannel) {
+            return;
+        }
+        const metadata = this.connection.rawConnection.getMetadata(SalesChannel);
+        const owner = param(salesChannel.id);
+        const linked = ([property, column]: ['assortmentProducts' | 'assortmentVariants', string]) => {
+            const relation = metadata.findRelationWithPropertyPath(property);
+            const junction = relation?.junctionEntityMetadata;
+            if (!relation || !junction) {
+                throw new Error(`SalesChannel.${property} is not a many-to-many relation`);
+            }
+            return (
+                `EXISTS (SELECT 1 FROM ${e(junction.tableName)} sca WHERE sca.${e(relation.joinColumns[0].databaseName)} = ${owner} ` +
+                `AND sca.${e(relation.inverseJoinColumns[0].databaseName)} = ${sp(column)})`
+            );
+        };
+        const listed = `(${linked(['assortmentProducts', 'productId'])} OR ${linked(['assortmentVariants', 'productVariantId'])})`;
+        return salesChannel.assortment === SalesChannelAssortment.ONLY ? listed : `NOT ${listed}`;
     }
 
     /**

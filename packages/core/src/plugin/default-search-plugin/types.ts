@@ -17,8 +17,9 @@ export interface DefaultSearchPluginInitOptions {
      * @description
      * If set to `true`, the stock status of a ProductVariant (inStock: Boolean) will
      * be exposed in the `search` query results, and the `search` query can filter by it.
-     * The index records whether the default offer of each variant has saleable stock in the stock
-     * locations of each Market. The narrowing of a SalesChannel's stock locations is not applied in
+     * The index always records whether the default offer of each variant has saleable stock in the
+     * stock locations of each Market, as `purchasable` depends on it; this option only adds the field
+     * and the filter. The narrowing of a SalesChannel's stock locations is not applied in
      * the search: the add-to-cart and checkout checks still apply it. A result grouped by product
      * is in stock when one of its variants is. Without a Market, a result's `inStock` is `null`.
      *
