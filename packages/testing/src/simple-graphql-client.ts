@@ -119,6 +119,26 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
+     * Returns the Market code set by {@link SimpleGraphQLClient.setMarketCode}, if any.
+     *
+     * @since 4.0.0
+     */
+    getMarketCode(): string | null {
+        return this.headers[this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY] ?? null;
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannel token set by {@link SimpleGraphQLClient.setChannelToken}, if any.
+     *
+     * @since 4.0.0
+     */
+    getChannelToken(): string | null {
+        return this.channelToken;
+    }
+
+    /**
+     * @description
      * Sets an arbitrary header to be sent with each subsequent request, or removes it when passed
      * `null`. Useful for headers the server reads directly, such as `Accept-Language`.
      *

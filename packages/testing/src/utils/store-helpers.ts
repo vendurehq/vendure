@@ -64,6 +64,8 @@ export interface CreateMarketHelperInput {
     defaultTaxZoneId?: string;
     defaultShippingZoneId?: string;
     countryIds?: string[];
+    /** Defaults to the Store's stock locations */
+    stockLocationIds?: string[];
 }
 
 /**
