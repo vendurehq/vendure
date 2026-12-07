@@ -2,7 +2,7 @@
 title: "ListingService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Listing](/reference/typescript-api/entities/listing#listing) entities: the offers of Sellers on ProductVariants,
 per Store.
@@ -19,7 +19,7 @@ Part of the v4 Channel redesign: Store, Market and SalesChannel.
 
 ```ts title="Signature"
 class ListingService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService, slugValidator: SlugValidator)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Listing>, relations?: RelationPaths<Listing>) => Promise<PaginatedList<Listing>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Listing | undefined>;
     create(ctx: RequestContext, input: CreateListingInput) => Promise<Listing>;
@@ -61,6 +61,9 @@ Sets the status of a Seller's Listing. Approving it (from `PENDING`), and any ot
 or from `PENDING`, needs `ApproveListing` in its Store. Pausing an approved Listing and putting
 it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
 `enabledInChannel` instead.
+
+Approving is refused when the variant's Product is not yet in the Store and one of its slugs
+is taken there (`error.slug-conflict-in-channel`).
 
 Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
 Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the

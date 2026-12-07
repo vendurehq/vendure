@@ -6443,6 +6443,10 @@ export type PriceRangeInput = {
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
+  /**
+   * The Channels of the Stores which have the Product, including a Store where only a Seller sells
+   * one of its variants, through an approved Listing.
+   */
   channels: Array<Channel>;
   collections: Array<Collection>;
   createdAt: Scalars['DateTime']['output'];
@@ -6711,6 +6715,10 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
+  /**
+   * The Channels of the Stores which have the variant, including a Store where only a Seller sells
+   * it, through an approved Listing.
+   */
   channels: Array<Channel>;
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
