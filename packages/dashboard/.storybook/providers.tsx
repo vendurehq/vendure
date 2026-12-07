@@ -7,6 +7,7 @@ import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
 import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
+import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
 import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -45,7 +46,9 @@ export function CommonProviders({ children }: { children: React.ReactNode }) {
                     <DemoAuthProvider>
                         <I18nProvider>
                             <ThemeProvider defaultTheme="light">
-                                <ChannelProvider>{children}</ChannelProvider>
+                                <ScopeProvider>
+                                    <ChannelProvider>{children}</ChannelProvider>
+                                </ScopeProvider>
                             </ThemeProvider>
                         </I18nProvider>
                     </DemoAuthProvider>
@@ -143,7 +146,7 @@ function mockUserSettingsApi() {
         theme: 'system',
         displayUiExtensionPoints: false,
         mainNavExpanded: true,
-        activeChannelId: '1',
+        activeScope: { kind: 'STORE', storeId: '1' },
         devMode: false,
         hasSeenOnboarding: false,
         tableSettings: {},
@@ -151,7 +154,7 @@ function mockUserSettingsApi() {
 
     // Mock the query function to intercept GetSettingsStoreValue
     const originalQuery = api.query.bind(api);
-    api.query = ((document: any, variables?: any) => {
+    api.query = ((document: any, variables?: any, requestHeaders?: HeadersInit) => {
         // Intercept the user settings query and return mock data immediately
         if (
             document === getSettingsStoreValueDocument &&
@@ -160,7 +163,7 @@ function mockUserSettingsApi() {
             return Promise.resolve({ getSettingsStoreValue: mockUserSettings });
         }
         // Pass through all other queries to the original implementation
-        return originalQuery(document, variables);
+        return originalQuery(document, variables, requestHeaders);
     }) as typeof api.query;
 
     // Mock the mutate function to intercept SetSettingsStoreValue

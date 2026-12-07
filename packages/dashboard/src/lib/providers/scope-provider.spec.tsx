@@ -1,0 +1,185 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LS_KEY_ACTIVE_SCOPE } from '../storage-keys.js';
+import type { DashboardScope } from '../utils/scope.js';
+
+const apiQueryMock = vi.hoisted(() => vi.fn());
+const useAuthMock = vi.hoisted(() => vi.fn());
+const useUserSettingsMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/vdb/graphql/api.js', () => ({ api: { query: apiQueryMock }, WITHOUT_SCOPE_HEADERS: {} }));
+vi.mock('@/vdb/hooks/use-auth.js', () => ({ useAuth: useAuthMock }));
+vi.mock('@/vdb/hooks/use-user-settings.js', () => ({ useUserSettings: useUserSettingsMock }));
+
+import { useScope } from '../hooks/use-scope.js';
+
+import { ScopeContextValue, ScopeProvider } from './scope-provider.js';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const market = {
+    id: '1',
+    code: 'default',
+    currencyCode: 'USD',
+    defaultLanguageCode: 'en',
+    availableLanguageCodes: ['en'],
+    pricesIncludeTax: false,
+};
+const store = (id: string) => ({
+    id,
+    code: `store-${id}`,
+    defaultLanguageCode: 'en',
+    defaultMarket: market,
+    defaultSalesChannel: { id, token: `token-${id}` },
+});
+const globalAdmin = { global: ['ReadProduct'], stores: [], sellers: [] };
+
+function operationName(document: any): string {
+    return document?.definitions?.[0]?.name?.value ?? '';
+}
+
+function storedScope(): DashboardScope | undefined {
+    const raw = localStorage.getItem(LS_KEY_ACTIVE_SCOPE);
+    return raw ? JSON.parse(raw) : undefined;
+}
+
+describe('ScopeProvider', () => {
+    let container: HTMLDivElement;
+    let root: ReturnType<typeof createRoot>;
+    let queryClient: QueryClient;
+    let result: ScopeContextValue | undefined;
+    let settings: Record<string, unknown>;
+    const setActiveScope = vi.fn();
+    /** The ids of the Stores whose activeScope request fails, with the error it fails with. */
+    let failingStores: Record<string, unknown>;
+
+    beforeEach(() => {
+        container = document.createElement('div');
+        root = createRoot(container);
+        queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+        settings = {};
+        failingStores = {};
+        setActiveScope.mockReset();
+        useAuthMock.mockReturnValue({
+            scopes: globalAdmin,
+            isAuthenticated: true,
+            refreshCurrentUser: vi.fn(),
+        });
+        useUserSettingsMock.mockImplementation(() => ({ settings, settingsReady: true, setActiveScope }));
+        apiQueryMock.mockImplementation(async (document: any) => {
+            const name = operationName(document);
+            if (name === 'ScopeStores') {
+                return { stores: { items: [store('1'), store('2'), store('3')], totalItems: 3 } };
+            }
+            if (name === 'ScopeSellers') {
+                return { sellers: { items: [], totalItems: 0 } };
+            }
+            if (name === 'ActiveScope') {
+                const scope = storedScope();
+                if (scope?.storeId && failingStores[scope.storeId]) {
+                    throw failingStores[scope.storeId];
+                }
+                return {
+                    activeScope: {
+                        isGlobal: scope?.kind === 'GLOBAL',
+                        store: scope?.storeId ? store(scope.storeId) : null,
+                        market: null,
+                        salesChannel: null,
+                        seller: null,
+                    },
+                };
+            }
+            throw new Error(`Unexpected query ${name}`);
+        });
+    });
+
+    afterEach(() => {
+        act(() => root.unmount());
+        queryClient.clear();
+        localStorage.clear();
+    });
+
+    async function render() {
+        function Probe() {
+            result = useScope();
+            return null;
+        }
+        await act(async () => {
+            root.render(
+                <QueryClientProvider client={queryClient}>
+                    <ScopeProvider>
+                        <Probe />
+                    </ScopeProvider>
+                </QueryClientProvider>,
+            );
+        });
+    }
+
+    async function settleOn(storeId: string) {
+        await act(async () => {
+            await vi.waitFor(() => {
+                if (result?.scope?.storeId !== storeId || result.store?.id !== storeId) {
+                    throw new Error(`scope is ${JSON.stringify(result?.scope)}`);
+                }
+            });
+        });
+    }
+
+    it("chooses a global admin's first Store, not the global scope", async () => {
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
+    });
+
+    it('reads the active Channel saved by a Dashboard before 4.0.0 as a Store scope', async () => {
+        settings = { activeChannelId: '2' };
+        await render();
+        await settleOn('2');
+    });
+
+    it('prefers the scope saved in the user settings to the one the login wrote', async () => {
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '3' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '2' } };
+        await render();
+        await settleOn('2');
+    });
+
+    it('falls back to the first Store when the saved Store was deleted', async () => {
+        failingStores = { '9': { extensions: { code: 'ENTITY_NOT_FOUND' } } };
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '9' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '9' } };
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
+    });
+
+    it('keeps the scope after an error which is not a refusal', async () => {
+        failingStores = { '2': new TypeError('Failed to fetch') };
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '2' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '2' } };
+        await render();
+        await act(async () => {
+            await vi.waitFor(() => {
+                if (!queryClient.getQueryState(['activeScope', 'STORE:2::', true])?.error) {
+                    throw new Error('activeScope has not failed yet');
+                }
+            });
+        });
+        expect(result?.scope).toEqual({ kind: 'STORE', storeId: '2' });
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    it('refetches the queries only when the scope changes', async () => {
+        await render();
+        await settleOn('1');
+        const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+        act(() => result?.setScope({ kind: 'STORE', storeId: '1' }));
+        expect(invalidate).not.toHaveBeenCalled();
+        act(() => result?.setScope({ kind: 'STORE', storeId: '2' }));
+        expect(invalidate).toHaveBeenCalledTimes(1);
+    });
+});

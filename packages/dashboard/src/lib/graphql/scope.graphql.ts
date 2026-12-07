@@ -1,0 +1,93 @@
+import { graphql } from './graphql.js';
+
+/**
+ * The fields of a Market which pages read for prices, currencies and languages.
+ */
+export const scopeMarketFragment = graphql(`
+    fragment ScopeMarket on Market {
+        id
+        code
+        currencyCode
+        defaultLanguageCode
+        availableLanguageCodes
+        pricesIncludeTax
+    }
+`);
+
+export const scopeStoreFragment = graphql(
+    `
+        fragment ScopeStore on Store {
+            id
+            code
+            defaultLanguageCode
+            defaultMarket {
+                ...ScopeMarket
+            }
+            defaultSalesChannel {
+                id
+                token
+            }
+        }
+    `,
+    [scopeMarketFragment],
+);
+
+export const scopeSellerFragment = graphql(`
+    fragment ScopeSeller on Seller {
+        id
+        name
+    }
+`);
+
+export const activeScopeDocument = graphql(
+    `
+        query ActiveScope {
+            activeScope {
+                isGlobal
+                store {
+                    ...ScopeStore
+                }
+                market {
+                    ...ScopeMarket
+                }
+                salesChannel {
+                    id
+                    code
+                    token
+                }
+                seller {
+                    ...ScopeSeller
+                }
+            }
+        }
+    `,
+    [scopeStoreFragment, scopeMarketFragment, scopeSellerFragment],
+);
+
+export const scopeStoresDocument = graphql(
+    `
+        query ScopeStores($options: StoreListOptions) {
+            stores(options: $options) {
+                items {
+                    ...ScopeStore
+                }
+                totalItems
+            }
+        }
+    `,
+    [scopeStoreFragment],
+);
+
+export const scopeSellersDocument = graphql(
+    `
+        query ScopeSellers($options: SellerListOptions) {
+            sellers(options: $options) {
+                items {
+                    ...ScopeSeller
+                }
+                totalItems
+            }
+        }
+    `,
+    [scopeSellerFragment],
+);
