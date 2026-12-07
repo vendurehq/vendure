@@ -1,12 +1,18 @@
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { useRef, useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 
+import { useRoleAssignmentMutations } from '../hooks/use-role-assignment-mutations.js';
+import {
+    AssignmentScope,
+    RoleAssignmentValue,
+    toRoleAssignmentInputs,
+} from '../utils/role-assignment-scopes.js';
 import { EffectivePermissionsPanel } from './effective-permissions-panel.js';
-import { RoleAssignmentPair, RoleAssignmentsEditor } from './role-assignments-editor.js';
+import { RoleAssignmentsEditor } from './role-assignments-editor.js';
 import { RoleAssignmentRow, RoleAssignmentsTable } from './role-assignments-table.js';
 
 export interface RolesPageBlockProps {
@@ -15,7 +21,7 @@ export interface RolesPageBlockProps {
      * Set on creation: the form whose `roleAssignments` field collects the grants, which are
      * sent with the create mutation.
      */
-    createForm?: UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
+    createForm?: UseFormReturn<{ roleAssignments: RoleAssignmentValue[] }>;
     /**
      * Set once the User exists: its assignments, which are edited through their own mutations.
      */
@@ -42,23 +48,17 @@ export function RolesPageBlock({
     onChange,
     forApiKey,
 }: Readonly<RolesPageBlockProps>) {
-    const formAssignments = createForm?.watch('roleAssignments');
-    const { channels } = useChannel();
-    // A Store has the id of its Channel. A global assignment holds on every Channel, and a
-    // Seller assignment grants nothing on a Channel yet.
-    const permissionAssignments = (user?.roleAssignments ?? []).flatMap(assignment => {
-        if (assignment.scope.kind === 'GLOBAL') {
-            return channels.map(channel => ({ roleId: assignment.roleId, channelId: channel.id }));
-        }
-        return assignment.scope.kind === 'STORE' && assignment.scope.storeId
-            ? [{ roleId: assignment.roleId, channelId: assignment.scope.storeId }]
-            : [];
-    });
-    const [permissionsChannelId, setPermissionsChannelId] = useState<string | undefined>();
+    const formAssignments = toRoleAssignmentInputs(createForm?.watch('roleAssignments'));
+    const { hasPermissions } = usePermissions();
+    const mutations = useRoleAssignmentMutations(user?.id, onChange);
+    // The assign and remove mutations are guarded by UpdateAdministrator on the server, for
+    // API-key Users too
+    const canEdit = hasPermissions(['UpdateAdministrator']);
+    const [permissionsScope, setPermissionsScope] = useState<AssignmentScope | undefined>();
     const permissionsRef = useRef<HTMLDivElement>(null);
-    // A Channel clicked in the assignments table: show what the User can do there.
-    const showPermissionsOn = (channelId: string) => {
-        setPermissionsChannelId(channelId);
+    // A scope clicked in the assignments table: show what the User can do there
+    const showPermissionsAt = (scope: AssignmentScope) => {
+        setPermissionsScope(scope);
         permissionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     if (createForm) {
@@ -76,9 +76,13 @@ export function RolesPageBlock({
                     )}
                 />
                 <p className="text-xs text-muted-foreground mt-2">
-                    <Trans>Only roles you hold are shown.</Trans>
+                    <Trans>Only roles you can grant are shown.</Trans>
                 </p>
-                <EffectivePermissionsPanel assignments={formAssignments ?? []} />
+                <EffectivePermissionsPanel
+                    assignments={formAssignments}
+                    scope={permissionsScope}
+                    onScopeChange={setPermissionsScope}
+                />
             </PageBlock>
         );
     }
@@ -88,20 +92,22 @@ export function RolesPageBlock({
     return (
         <PageBlock column={column} blockId="roles" title={<Trans>Roles</Trans>}>
             <RoleAssignmentsTable
-                userId={user.id}
                 assignments={user.roleAssignments}
+                canEdit={canEdit}
                 forApiKey={forApiKey}
-                onChange={onChange}
-                onChannelSelect={showPermissionsOn}
+                busy={mutations.isPending}
+                onAdd={mutations.assign}
+                onRemove={mutations.remove}
+                onScopeSelect={showPermissionsAt}
             />
             <p className="text-xs text-muted-foreground mt-2">
                 <Trans>Changes save immediately.</Trans>
             </p>
             <div ref={permissionsRef} className="scroll-mt-4">
                 <EffectivePermissionsPanel
-                    assignments={permissionAssignments}
-                    channelId={permissionsChannelId}
-                    onChannelChange={setPermissionsChannelId}
+                    assignments={user.roleAssignments}
+                    scope={permissionsScope}
+                    onScopeChange={setPermissionsScope}
                 />
             </div>
         </PageBlock>
