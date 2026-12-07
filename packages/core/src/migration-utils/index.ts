@@ -1,4 +1,12 @@
 export {
+    StoreMergeBlocker,
+    StoreMergeMode,
+    StoreMergeOptions,
+    StoreMergePreview,
+    mergeStores,
+    previewStoreMerge,
+} from './store-merge';
+export {
     TranslationTableColumnNames,
     TranslationTableToDeduplicate,
     deduplicateTranslations,
