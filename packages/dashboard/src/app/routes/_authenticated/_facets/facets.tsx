@@ -10,10 +10,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import {
-    AssignFacetsToChannelBulkAction,
     DeleteFacetsBulkAction,
     DuplicateFacetsBulkAction,
-    RemoveFacetsFromChannelBulkAction,
 } from './components/facet-bulk-actions.js';
 import { FacetValuesSheet } from './components/facet-values-sheet.js';
 import { facetListDocument } from './facets.graphql.js';
@@ -110,14 +108,6 @@ function FacetListPage() {
             }}
             bulkActions={[
                 [
-                    {
-                        order: 100,
-                        component: AssignFacetsToChannelBulkAction,
-                    },
-                    {
-                        order: 200,
-                        component: RemoveFacetsFromChannelBulkAction,
-                    },
                     {
                         order: 300,
                         component: DuplicateFacetsBulkAction,

@@ -8,7 +8,6 @@ import { NoProductsIllustration } from '@/vdb/components/ui/illustrations.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannelAvailabilityList } from '@/vdb/hooks/use-channel-availability-list.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -18,10 +17,12 @@ import { useCallback } from 'react';
 import { toast } from 'sonner';
 import {
     AssignFacetValuesToProductsBulkAction,
-    AssignProductsToChannelBulkAction,
     DeleteProductsBulkAction,
     DuplicateProductsBulkAction,
-    RemoveProductsFromChannelBulkAction,
+    ListProductsInStoreBulkAction,
+    PauseProductsInStoreBulkAction,
+    ResumeProductsInStoreBulkAction,
+    UnlistProductsFromStoreBulkAction,
 } from './components/product-bulk-actions.js';
 import { productListDocument, reindexDocument } from './products.graphql.js';
 
@@ -33,7 +34,6 @@ export const Route = createFileRoute('/_authenticated/_products/products')({
 function ProductListPage() {
     const owner = useOwnerColumn();
     const { t } = useLingui();
-    const channelAvailability = useChannelAvailabilityList();
     const reindexMutation = useMutation({
         mutationFn: () => api.mutate(reindexDocument, {}),
         onSuccess: () => {
@@ -75,8 +75,6 @@ function ProductListPage() {
                 description: {
                     cell: RichTextDescriptionCell,
                 },
-                enabled: channelAvailability.statusColumn,
-                enabledInChannel: channelAvailability.enabledInChannelColumn,
             }}
             searchPlaceholder={t`Search products...`}
             onSearchTermChange={searchTerm => {
@@ -99,14 +97,10 @@ function ProductListPage() {
                     enableHiding: false,
                     enableColumnFilter: false,
                 },
-                [channelAvailability.filterId]: channelAvailability.filterColumn,
             }}
-            transformVariables={variables =>
-                owner.transformVariables(channelAvailability.transformVariables(variables))
-            }
+            transformVariables={owner.transformVariables}
             facetedFilters={{
                 ...owner.facetedFilters,
-                [channelAvailability.filterId]: channelAvailability.facetedFilter,
                 facetValueId: {
                     title: t`Facet values`,
                     component: FacetValueFacetedFilter,
@@ -131,8 +125,10 @@ function ProductListPage() {
             }
             bulkActions={[
                 [
-                    { component: AssignProductsToChannelBulkAction, order: 100 },
-                    { component: RemoveProductsFromChannelBulkAction, order: 200 },
+                    { component: ListProductsInStoreBulkAction, order: 100 },
+                    { component: PauseProductsInStoreBulkAction, order: 110 },
+                    { component: ResumeProductsInStoreBulkAction, order: 120 },
+                    { component: UnlistProductsFromStoreBulkAction, order: 130 },
                     { component: AssignFacetValuesToProductsBulkAction, order: 300 },
                     { component: DuplicateProductsBulkAction, order: 400 },
                 ],
