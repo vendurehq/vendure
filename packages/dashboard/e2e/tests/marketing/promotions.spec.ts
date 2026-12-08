@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 
 // Promotions require ConfigurableOperationMultiSelectors for conditions and actions.
 // We use the simplest built-in operations:
@@ -142,5 +143,126 @@ test.describe('Promotions CRUD', () => {
 
         await lp.bulkDelete('all');
         await lp.expectSuccessToast();
+    });
+});
+
+// v4 Channel redesign (B4): picking products in promotions across Global ("All Stores") and Seller scopes
+test.describe('Promotion product picker across scopes', () => {
+    test('picks a product variant in "All Stores" scope', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-promo-global-${stamp}`,
+                ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/promotions/new');
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await expect(page.getByRole('heading', { name: 'New promotion' })).toBeVisible({
+                    timeout: 10_000,
+                });
+
+                await page.getByRole('button', { name: 'Add condition' }).click();
+                await page.getByRole('menuitem', { name: /Buy at least.*of the specified products/i }).click();
+
+                // The "Product variants" chip popover opens automatically; click "+ Select productvariants"
+                await page.getByRole('button', { name: /Select productvariants/i }).click();
+                const searchInput = page.locator('[data-slot="command-input"]');
+                await expect(searchInput).toBeVisible({ timeout: 10_000 });
+                await searchInput.fill('Laptop');
+                const option = page.getByRole('option', { name: /Laptop/i }).first();
+                await expect(option).toBeVisible({ timeout: 10_000 });
+                await option.click();
+                await page.keyboard.press('Escape');
+                await page.keyboard.press('Escape');
+
+                await expect(page.getByRole('button', { name: 'Product variants' })).toContainText(/Laptop/i);
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+
+    test('picks a Seller-owned product variant in a Seller scope', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const sellerName = `E2E Promo Seller ${stamp}`;
+        const productName = `E2E Seller Promo Product ${stamp}`;
+        const variantName = `E2E Seller Promo Variant ${stamp}`;
+        try {
+            const sellerId = await fixtures.createSeller(sellerName);
+            const { createProduct } = await fixtures.gql(
+                `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
+                {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: 'en',
+                                name: productName,
+                                slug: `e2e-seller-promo-product-${stamp}`,
+                                description: '',
+                            },
+                        ],
+                    },
+                },
+                undefined,
+                { 'vendure-seller': sellerId },
+            );
+            await fixtures.gql(
+                `mutation ($input: [CreateProductVariantInput!]!) {
+                    createProductVariants(input: $input) { id }
+                }`,
+                {
+                    input: [
+                        {
+                            productId: createProduct.id,
+                            sku: `e2e-seller-promo-${stamp}`,
+                            translations: [{ languageCode: 'en', name: variantName }],
+                        },
+                    ],
+                },
+                undefined,
+                { 'vendure-seller': sellerId },
+            );
+
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-promo-seller-${stamp}`,
+                ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog'],
+                { kind: 'SELLER', sellerId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/promotions/new');
+                await expect(page.getByRole('heading', { name: 'New promotion' })).toBeVisible({
+                    timeout: 10_000,
+                });
+
+                await page.getByRole('button', { name: 'Add condition' }).click();
+                await page.getByRole('menuitem', { name: /Buy at least.*of the specified products/i }).click();
+
+                await page.getByRole('button', { name: /Select productvariants/i }).click();
+                const searchInput = page.locator('[data-slot="command-input"]');
+                await expect(searchInput).toBeVisible({ timeout: 10_000 });
+                await searchInput.fill(variantName);
+                const option = page.getByRole('option', { name: new RegExp(variantName) }).first();
+                await expect(option).toBeVisible({ timeout: 10_000 });
+                await option.click();
+                await page.keyboard.press('Escape');
+                await page.keyboard.press('Escape');
+
+                await expect(page.getByRole('button', { name: 'Product variants' })).toContainText(
+                    variantName,
+                );
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
+        }
     });
 });

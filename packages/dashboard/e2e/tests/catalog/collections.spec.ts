@@ -3,6 +3,8 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // #4388 — When navigating to a collection detail page and back, the previously
@@ -926,6 +928,55 @@ test.describe('list collections in Store', () => {
                 id: collectionId,
             });
             await client.deleteChannel(channel.id);
+        }
+    });
+});
+
+// v4 Channel redesign (B4): search-backed ProductMultiSelectorDialog in Global ("All Stores") scope
+test.describe('Collection product picker search across scopes', () => {
+    test('searches and picks a product in "All Stores" scope', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        try {
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-col-picker-global-${stamp}`,
+                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto('/collections/new');
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await expect(page.getByRole('button', { name: /All Stores/i })).toBeVisible({
+                    timeout: 10_000,
+                });
+                await expect(page.getByRole('heading', { name: 'New collection' })).toBeVisible({
+                    timeout: 10_000,
+                });
+
+                await page.getByRole('button', { name: /Add collection filter/i }).click();
+                await page.getByRole('menuitem', { name: 'Manually select products', exact: true }).click();
+
+                await page.getByRole('button', { name: /Select products/i }).click();
+                const dialog = page.getByRole('dialog', { name: 'Select Products' });
+                await expect(dialog).toBeVisible({ timeout: 10_000 });
+
+                const searchInput = dialog.getByPlaceholder('Search products...');
+                await searchInput.fill('Laptop');
+                const laptopRow = dialog.getByRole('checkbox').filter({ hasText: 'Laptop' }).first();
+                await expect(laptopRow).toBeVisible({ timeout: 10_000 });
+                await laptopRow.click();
+                await expect(dialog.getByRole('button', { name: /Select 1 Items/i })).toBeVisible();
+                await saveScreenshot(page, 'b4-product-picker-global');
+
+                await dialog.getByRole('button', { name: /Select 1 Items/i }).click();
+                await expect(dialog).toBeHidden();
+                await expect(page.getByText('1 items selected')).toBeVisible();
+            } finally {
+                await close();
+            }
+        } finally {
+            await fixtures.cleanUp();
         }
     });
 });
