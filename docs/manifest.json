@@ -123,7 +123,7 @@
           "title": "Inventory",
           "slug": "stock-control",
           "file": "docs/guides/core-concepts/stock-control/index.mdx",
-          "lastModified": "2026-12-07T09:12:23+01:00"
+          "lastModified": "2026-12-08T10:08:02+01:00"
         },
         {
           "title": "Currency",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-08T08:52:21+01:00"
+              "lastModified": "2026-12-08T10:08:02+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -360,7 +360,7 @@
               "lastModified": "2026-12-08T09:56:11+01:00"
             }
           ],
-          "lastModified": "2026-12-08T08:52:21+01:00"
+          "lastModified": "2026-12-08T10:08:02+01:00"
         },
         {
           "title": "Worker & Job Queue",
