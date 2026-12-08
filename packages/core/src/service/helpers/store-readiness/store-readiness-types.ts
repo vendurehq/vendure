@@ -37,7 +37,7 @@ export interface ChannelReadinessInput {
     newContext: () => Promise<RequestContext>;
     /** The Channel, with its default Zones loaded. */
     channel: Channel;
-    /** The Markets of the Channel's Store, with their stock locations. */
+    /** The Markets of the Channel's Store, with their stock locations, default tax Zone and countries. */
     markets: Market[];
     /** The Market which mirrors the Channel, so the Channel checks cover its tax settings. */
     defaultMarketId?: ID | null;

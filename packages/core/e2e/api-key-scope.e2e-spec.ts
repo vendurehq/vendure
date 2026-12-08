@@ -1,6 +1,6 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
-import { createTestEnvironment } from '@vendure/testing';
+import { CreatedStore, createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -8,7 +8,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
-import { assignRolesToUserDocument, createChannelDocument } from './graphql/shared-definitions';
+import { assignRolesToUserDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
 
@@ -27,9 +27,7 @@ describe('API-key scope', () => {
     const channelTokenHeader = String(config.apiOptions.channelTokenKey);
     const DEFAULT_TOKEN = 'e2e-default-channel';
 
-    let storeB: { id: string; token: string };
-    // The Store B channel as the query returns it
-    type CreatedChannel = { id: string; token: string };
+    let storeB: CreatedStore;
     let readerRoleId: string;
     let globalKey: { apiKey: string; entityId: string };
     let storeBKey: { apiKey: string; entityId: string };
@@ -78,18 +76,15 @@ describe('API-key scope', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'scope-b',
-                token: 'scope-b-token',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        storeB = await createStore(adminClient, {
+            code: 'scope-b',
+            token: 'scope-b-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        storeB = createChannel as CreatedChannel;
 
         const { createRole } = await adminClient.query(CREATE_ROLE, {
             input: {
@@ -104,7 +99,7 @@ describe('API-key scope', () => {
             input: keyInput('global key', [{ roleId: readerRoleId, scope: globalScope }]),
         }));
         ({ createApiKey: storeBKey } = await adminClient.query(CREATE_API_KEY, {
-            input: keyInput('store B key', [{ roleId: readerRoleId, scope: storeScope(storeB.id) }]),
+            input: keyInput('store B key', [{ roleId: readerRoleId, scope: storeScope(storeB.storeId) }]),
         }));
         const { createApiKey: empty } = await adminClient.query(CREATE_API_KEY, {
             input: keyInput('key without roles'),
@@ -124,7 +119,7 @@ describe('API-key scope', () => {
                 ...storeBAdmin,
                 firstName: 'B',
                 lastName: 'Admin',
-                roleAssignments: [{ roleId: storeBRole.id, scope: storeScope(storeB.id) }],
+                roleAssignments: [{ roleId: storeBRole.id, scope: storeScope(storeB.storeId) }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -162,7 +157,7 @@ describe('API-key scope', () => {
         await adminClient.asSuperAdmin();
         const { createSeller } = await adminClient.query(CREATE_SELLER, { input: { name: 'Key seller' } });
         const { createApiKey } = await adminClient.query(CREATE_API_KEY, {
-            input: keyInput('seller key', [{ roleId: readerRoleId, scope: storeScope(storeB.id) }]),
+            input: keyInput('seller key', [{ roleId: readerRoleId, scope: storeScope(storeB.storeId) }]),
         });
         const apiKey = await getApiKeyUser(createApiKey.entityId);
         const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
@@ -188,7 +183,7 @@ describe('API-key scope', () => {
         const apiKey = await getApiKeyUser(createApiKey.entityId);
 
         expect(apiKey.user.roleAssignments.map(a => a.scope)).toEqual([
-            { kind: 'STORE', storeId: storeB.id, sellerId: null },
+            { kind: 'STORE', storeId: storeB.storeId, sellerId: null },
         ]);
     });
 
@@ -259,7 +254,7 @@ describe('API-key scope', () => {
                     lastName: 'Admin',
                     roleAssignments: [
                         { roleId: readRole.id, scope: globalScope },
-                        { roleId: storeManageRole.id, scope: storeScope(storeB.id) },
+                        { roleId: storeManageRole.id, scope: storeScope(storeB.storeId) },
                     ],
                 },
             });

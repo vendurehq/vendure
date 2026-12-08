@@ -12,7 +12,7 @@ import {
     RequestContext,
     VendurePlugin,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,7 +23,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import {
     assignProductToChannelDocument,
     attemptLoginDocument,
-    createChannelDocument,
     createCustomerDocument,
     getCustomerListDocument,
     MeDocument,
@@ -166,23 +165,18 @@ describe('Customer pools', () => {
             poolIds[pool] = createCustomerPool.id;
         }
         for (const { code, token, pool } of [BRAND_A, BRAND_A2, BRAND_B]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    customerPoolId: poolIds[pool],
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                customerPoolId: poolIds[pool],
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            if (!('id' in createChannel)) {
-                throw new Error('channel not created');
-            }
             await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: createChannel.id, productIds: ['T_1'] },
+                input: { channelId: storeId, productIds: ['T_1'] },
             });
         }
     }, TEST_SETUP_TIMEOUT_MS);

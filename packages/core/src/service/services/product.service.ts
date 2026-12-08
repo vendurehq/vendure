@@ -4,15 +4,17 @@ import {
     CreateProductInput,
     DeletionResponse,
     DeletionResult,
+    LogicalOperator,
     Permission,
     ProductFilterParameter,
     RemoveOptionGroupFromProductResult,
     RemoveProductsFromChannelInput,
+    StringOperators,
     UpdateProductInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { FindOptionsUtils, In, IsNull } from 'typeorm';
+import { FindOptionsUtils, In, IsNull, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -56,6 +58,7 @@ import {
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
@@ -88,6 +91,7 @@ export class ProductService {
         private productOptionGroupService: ProductOptionGroupService,
         private roleService: RoleService,
         private channelEnabledChecker: ChannelEnabledChecker,
+        private buyerVisibilityService: BuyerVisibilityService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
     ) {}
@@ -133,12 +137,43 @@ export class ProductService {
             // For the Admin API `enabledInChannel` field of each item
             loadChannelAssignment: ctx.apiType === 'admin',
             // The Shop API leaves out a Product which is off sale in the Store, by a row with
-            // `enabled: false`.
-            storeCatalogCondition: ctx.apiType === 'shop' ? 'listed' : 'member',
+            // `enabled: false`, unless a Seller sells one of its variants there.
+            storeCatalogCondition: ctx.apiType === 'shop' ? 'offered' : 'member',
         });
         if (ctx.apiType === 'shop') {
             // Nor a Product which the Market and SalesChannel hide: one with no variant they offer
             await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+            // Nor a Product with no variant which the active buyer may see
+            await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
+            // A filter on the SKU (which a plugin can add to the Shop API filter) matches only the
+            // variants which the buyer may see, so it does not confirm a hidden SKU
+            const visibility = await this.buyerVisibilityService.getActiveBuyerVisibility(ctx);
+            if (hasSkuFilter && !visibility.unrestricted) {
+                const skuFilters = collectAndedSkuFilters(
+                    [options?.filter as ProductFilterParameter],
+                    options?.filterOperator ?? LogicalOperator.AND,
+                );
+                if (!skuFilters) {
+                    // Fail closed: a SKU filter combined by OR is not limited to visible variants
+                    throw new UserInputError('error.buyer-visibility-nested-sku-filter');
+                }
+                // The Products with a visible variant whose SKU matches
+                const variantQb = this.listQueryBuilder
+                    .build(
+                        ProductVariant,
+                        { filter: { _and: skuFilters.map(sku => ({ sku })) } },
+                        { ctx, ignoreQueryLimits: true },
+                    )
+                    .select('productvariant.productId')
+                    .orderBy()
+                    .andWhere('productvariant.deletedAt IS NULL');
+                this.buyerVisibilityService.applyVariantCondition(variantQb, variantQb.alias, visibility);
+                const { query, parameters } = prefixQueryParameters(variantQb, 'skuVisible_');
+                qb.andWhere(`${qb.alias}.id IN (${query})`).setParameters({
+                    ...qb.getParameters(),
+                    ...parameters,
+                });
+            }
         }
         return qb.getManyAndCount().then(async ([products, totalItems]) => {
             const items = products.map(product =>
@@ -683,4 +718,65 @@ export class ProductService {
             relations: ['optionGroups', 'variants', 'variants.options'],
         });
     }
+}
+
+/**
+ * The SKU operators of a Product filter which must all hold. The ListQueryBuilder combines all
+ * conditions of a group (the top level, or the elements of an `_and` or `_or` block) with the
+ * group's operator, and each operator of a field is a condition of its own. Returns `undefined` when a SKU operator is combined with other conditions
+ * by OR, which a buyer with restricted visibility cannot use.
+ */
+function collectAndedSkuFilters(
+    group: ProductFilterParameter[],
+    operator: LogicalOperator,
+): StringOperators[] | undefined {
+    const found: StringOperators[] = [];
+    let conditionCount = 0;
+    for (const filter of group) {
+        for (const [key, value] of Object.entries(filter ?? {})) {
+            if (value == null) {
+                continue;
+            }
+            // The ListQueryBuilder makes one condition of each operator of a field, and one
+            // group of each _and or _or block
+            conditionCount +=
+                key === '_and' || key === '_or'
+                    ? 1
+                    : Object.values(value as object).filter(operand => operand != null).length;
+            if (key === 'sku') {
+                found.push(value as StringOperators);
+            } else if (key === '_and' || key === '_or') {
+                const nested = collectAndedSkuFilters(
+                    value as ProductFilterParameter[],
+                    key === '_and' ? LogicalOperator.AND : LogicalOperator.OR,
+                );
+                if (!nested) {
+                    return undefined;
+                }
+                found.push(...nested);
+            }
+        }
+    }
+    if (operator === LogicalOperator.OR && conditionCount > 1 && found.length) {
+        return undefined;
+    }
+    return found;
+}
+
+/**
+ * The SQL of a query, for use as a subquery of another, with its parameters renamed so that
+ * they cannot clash with those of the outer query (the ListQueryBuilder names them arg1, arg2...).
+ */
+function prefixQueryParameters(
+    qb: SelectQueryBuilder<any>,
+    prefix: string,
+): { query: string; parameters: Record<string, unknown> } {
+    let query = qb.getQuery();
+    const parameters: Record<string, unknown> = {};
+    const names = Object.keys(qb.getParameters()).sort((a, b) => b.length - a.length);
+    for (const name of names) {
+        query = query.replace(new RegExp(`:(\\.\\.\\.)?${name}(?![\\w])`, 'g'), `:$1${prefix}${name}`);
+        parameters[prefix + name] = qb.getParameters()[name];
+    }
+    return { query, parameters };
 }

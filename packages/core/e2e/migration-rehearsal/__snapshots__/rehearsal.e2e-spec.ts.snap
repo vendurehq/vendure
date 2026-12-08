@@ -1,0 +1,32 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'b2b_segments' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:sales / education: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:sales / trade: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:sales / wholesale: "forbidden" -> 1 order(s)",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'regions' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "products owned by another Store leave the default Store: storefronts default / products / lamp: {"LAMP":{"currencyCode":"USD","defaultOffer":{"price":4000,"priceWithTax":4800,"sellerId":null},"price":4000,"priceWithTax":4800,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
+  "products owned by another Store leave the default Store: storefronts default / totalItems: 4 -> 3",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'single_shop' > behaves the same after migrateChannelsFromV3() 1`] = `[]`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'tenants' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:platform / acme: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:platform / globex: "forbidden" -> 1 order(s)",
+  "products owned by another Store leave the default Store: storefronts default / products / lamp: {"LAMP":{"currencyCode":"USD","defaultOffer":{"price":4000,"priceWithTax":4800,"sellerId":null},"price":4000,"priceWithTax":4800,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
+  "products owned by another Store leave the default Store: storefronts default / products / mug: {"MUG":{"currencyCode":"USD","defaultOffer":{"price":500,"priceWithTax":600,"sellerId":null},"price":500,"priceWithTax":600,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
+  "products owned by another Store leave the default Store: storefronts default / products / poster: {"POSTER":{"currencyCode":"USD","defaultOffer":{"price":2000,"priceWithTax":2400,"sellerId":null},"price":2000,"priceWithTax":2400,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
+  "products owned by another Store leave the default Store: storefronts default / products / tshirt: {"TSHIRT":{"currencyCode":"USD","defaultOffer":{"price":1000,"priceWithTax":1200,"sellerId":null},"price":1000,"priceWithTax":1200,"purchasable":{"isPurchasable":true,"reason":null}},"TSHIRT-L":{"currencyCode":"USD","defaultOffer":{"price":1200,"priceWithTax":1440,"sellerId":null},"price":1200,"priceWithTax":1440,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
+  "products owned by another Store leave the default Store: storefronts default / totalItems: 4 -> 0",
+]
+`;
+
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'touchpoints' > behaves the same after migrateChannelsFromV3() 1`] = `[]`;

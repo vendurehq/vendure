@@ -9,6 +9,7 @@ import { PriceList } from '../entity/price-list/price-list.entity';
 import { Store } from '../entity/store/store.entity';
 import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
 import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/store-mirror/base-price-lists';
+import { findPureSellerChannelIds } from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { runStartupDataMigration } from './v4_0_startup_migration';
@@ -251,7 +252,10 @@ export async function removeLegacyProductVariantPriceTable(
         );
     }
     const { groups, skipped, unassigned } = await assignPriceLists(queryRunner, { create: false });
-    const uncopied = [...skipped, ...unassigned];
+    // A pure Seller has no Store: its prices were copied before migrateChannelsFromV3() moved its
+    // Store's lists to the Seller
+    const pureSellers = await findPureSellerChannelIds(queryRunner.manager);
+    const uncopied = [...skipped, ...unassigned].filter(group => !pureSellers.has(String(group.channelId)));
     if (uncopied.length) {
         const count = uncopied.reduce((total, group) => total + group.count, 0);
         const channelIds = Array.from(new Set(uncopied.map(group => group.channelId))).sort((a, b) =>

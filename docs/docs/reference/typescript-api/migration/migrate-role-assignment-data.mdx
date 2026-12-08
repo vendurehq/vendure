@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateRoleAssignmentData
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="173" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="178" packageName="@vendure/core" since="4.0.0" />
 
 The first step of the role assignment migration. Populates the `role_assignment` table
 from the pre-v4 `user_roles_role` and `role_channels_channel` join tables. In v3 a User
@@ -122,7 +122,7 @@ Parameters
 
 ## DefaultChannelAssignments
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
 
 Where [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) puts the v3 grants on the default Channel:
 
@@ -142,7 +142,7 @@ type DefaultChannelAssignments = 'store' | 'global'
 ```
 ## RoleAssignmentMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_role_assignments.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
 
 Options of [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
 

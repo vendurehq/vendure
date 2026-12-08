@@ -1,0 +1,944 @@
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import { ID } from '@vendure/common/lib/shared-types';
+import { QueryRunner } from 'typeorm';
+
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
+
+import { MigrationSql } from './migration-sql';
+import { defaultChannelJoinTableName, readChannelJoinTable } from './plugin-entity-channels';
+import { channelCurrencies, ChannelsMigrationOptions, PluginEntityMapping } from './v4_0_channels';
+import { loadChannelPools } from './v4_0_customer_pools_plan';
+import {
+    previewRoleAssignmentMigration,
+    RoleAssignmentMigrationPreview,
+} from './v4_0_role_assignments_preview';
+import { detectSellerChannels, SellerChannelClassification } from './v4_0_seller_channels';
+import { findSlugConflicts, SlugConflict } from './v4_0_slug_conflicts';
+import { chooseStockLocationOwner } from './v4_0_stock_location_owners';
+
+/**
+ * The thresholds of the pattern detection. They are a first guess, to be tuned on real databases.
+ */
+const REGION_MIN_PRODUCT_OVERLAP = 0.5;
+const REGION_MIN_PROMOTION_OVERLAP = 0.5;
+/** Touchpoints offer the same products: every product of one is in the other. */
+const TOUCHPOINT_MIN_PRODUCT_OVERLAP = 1;
+/** A B2B segment with "the same products" as the default Channel has at least this share of them. */
+const B2B_MIN_PRODUCT_OVERLAP = 0.9;
+
+/**
+ * @description
+ * A pattern of v3 Channels which the report of `vendure migrate channels` detects:
+ *
+ * - `regions`: regions of one brand, with mostly the same products and promotions, which differ in
+ *   currency, language or tax zone. They can be merged into Markets of one Store.
+ * - `touchpoints`: the same products and prices, with another token. They can be merged into
+ *   SalesChannels of one Store.
+ * - `b2bSegments`: the products of the default Channel at other prices, for some Customers. They
+ *   can be merged into price lists for customer groups in the default Channel's Store.
+ * - `b2bSegmentsWithOtherProducts`: B2B segments with their own product subset. No automatic merge:
+ *   price lists and a buyer catalog plugin can replace them.
+ * - `tenants`: Channels on their own CustomerPool, or with products and Customers which no other
+ *   Channel shares. Nothing to merge: they stay separate Stores.
+ * - `marketplace`: the Seller Channels which the migration converts to Sellers.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export type ChannelPatternKind =
+    | 'regions'
+    | 'touchpoints'
+    | 'b2bSegments'
+    | 'b2bSegmentsWithOtherProducts'
+    | 'tenants'
+    | 'marketplace';
+
+/**
+ * @description
+ * A detected pattern of v3 Channels, with what the report suggests for it. The migration changes
+ * nothing for it: every Channel becomes a Store, or a Seller.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export interface ChannelPattern {
+    kind: ChannelPatternKind;
+    /** The codes of the Channels, sorted. */
+    channelCodes: string[];
+    /** What the detection found, one line each. */
+    signals: string[];
+    /** What to merge the Stores into, or `null` when the report suggests no merge. */
+    mergeInto: 'markets' | 'salesChannels' | 'priceLists' | null;
+    /** The next step, in words. */
+    suggestion: string;
+}
+
+/**
+ * @description
+ * A Promotion, ShippingMethod or PaymentMethod which several Stores used: the migration keeps it
+ * in one Store and copies it to each of the others.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export interface ChannelsMigrationMethodCopy {
+    entity: 'Promotion' | 'ShippingMethod' | 'PaymentMethod';
+    id: string;
+    /** The name, or the code of a method. */
+    name: string;
+    /**
+     * The Channel which keeps it. A ShippingMethod of a Seller Channel goes to the Seller, so that
+     * Channel is named `Seller of <code>`, here and in `copyChannelCodes`.
+     */
+    ownerChannelCode: string;
+    copyChannelCodes: string[];
+}
+
+/**
+ * @description
+ * The report of {@link buildChannelsMigrationReport}.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export interface ChannelsMigrationReport {
+    patterns: ChannelPattern[];
+    review: {
+        /**
+         * The Administrators with grants on the default Channel, which saw every Channel's data
+         * in v3, and where `defaultChannelAssignments` puts their grants.
+         */
+        defaultChannelAdmins: RoleAssignmentMigrationPreview['defaultChannelGrants'] | null;
+        /** Roles which become owned by a Store and hold permissions which apply only globally. */
+        storeRolesWithGlobalOnlyPermissions:
+            | RoleAssignmentMigrationPreview['storeRolesWithGlobalOnlyPermissions']
+            | null;
+        /**
+         * StockLocations which several Stores use, with the owner the migration chooses. An owner
+         * which is a Seller Channel is named `Seller of <code>`: its locations go to the Seller.
+         */
+        sharedStockLocations: Array<{
+            id: string;
+            name: string;
+            ownerChannelCode: string;
+            channelCodes: string[];
+        }>;
+        methodCopies: ChannelsMigrationMethodCopy[];
+        slugConflicts: SlugConflict[];
+        /**
+         * SKUs which variants of the same predicted owner share: a Product which is assigned to one
+         * Channel other than the default Channel becomes owned by its Store, the others are global.
+         * SKUs are compared exactly; MySQL and MariaDB may also find SKUs which differ in case.
+         */
+        skuConflicts: Array<{ owner: string; sku: string; variantIds: string[] }>;
+        /**
+         * Rows of `PoolScoped` plugin entities whose Channels have Stores in more than one pool:
+         * the migration leaves them as they are. Null without `poolForChannel`, which decides the
+         * pools: without it, every Store is on the default pool.
+         */
+        poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;
+    };
+}
+
+/**
+ * @description
+ * Options of {@link buildChannelsMigrationReport}: those of the migration that change what it
+ * reports.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @since 4.0.0
+ */
+export type ChannelsMigrationReportOptions = Pick<
+    ChannelsMigrationOptions,
+    'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels' | 'entities'
+>;
+
+/** @internal */
+export interface ReportChannel {
+    id: string;
+    code: string;
+    createdAt: number;
+    currencies: string[];
+    languages: string[];
+    taxZoneId: string | null;
+    pool: string;
+}
+
+/**
+ * @description
+ * Reports what to check before and after {@link migrateChannelsFromV3}, from the v3 tables, and
+ * suggests merges for the patterns it detects. It only reads, so it is safe to run against
+ * production before the v4 migration. `vendure migrate channels` prints it.
+ *
+ * - **Patterns:** regions, touchpoints, B2B segments, tenants and marketplace Sellers (see
+ *   {@link ChannelPatternKind}). The detection compares the products, promotions, prices,
+ *   currencies, languages, tax zones and Customers of the Channels. It is a suggestion: the
+ *   migration turns every Channel into a Store, or a Seller, whatever the report says.
+ * - **Review items:** the Administrators with grants on the default Channel, Store Roles with
+ *   global-only permissions, shared StockLocations and their owners, the Promotions, ShippingMethods
+ *   and PaymentMethods which are copied, slug and SKU conflicts, and `PoolScoped` plugin entity rows
+ *   whose Channels span two pools.
+ *
+ * Pass the options you will migrate with. Without `poolForChannel` every Store is on the default
+ * pool, so `poolConflicts` is null. Seller Channels are left out of the patterns other than
+ * `marketplace`. The shared locations and the copies count them, as the migration does, and name
+ * those which go to the Seller as `Seller of <code>`.
+ *
+ * @docsCategory migration
+ * @docsPage buildChannelsMigrationReport
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export async function buildChannelsMigrationReport(
+    queryRunner: QueryRunner,
+    options: ChannelsMigrationReportOptions = {},
+    known: { sellerChannels?: SellerChannelClassification[] } = {},
+): Promise<ChannelsMigrationReport> {
+    const sql = new MigrationSql(queryRunner);
+    if (!(await sql.hasTable('product_channels_channel'))) {
+        throw new Error(
+            'buildChannelsMigrationReport: the database has no v3 channel tables. Run it before the v4 migration.',
+        );
+    }
+    const sellerChannels =
+        known.sellerChannels ??
+        (await detectSellerChannels(queryRunner, { sellerChannels: options.sellerChannels }));
+    const channels = await readChannels(sql, queryRunner, options);
+    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+    if (!defaultChannel) {
+        throw new Error('buildChannelsMigrationReport: the database has no default Channel.');
+    }
+    const sellerIds = new Set(sellerChannels.filter(c => c.kind !== 'store').map(c => String(c.channelId)));
+    const roles = (await sql.hasTable('role_channels_channel'))
+        ? await previewRoleAssignmentMigration(queryRunner, {
+              defaultChannelAssignments: options.defaultChannelAssignments,
+          })
+        : undefined;
+    return {
+        patterns: [
+            // A Seller + Store sells the Seller's own products: no merge applies to it
+            ...(await detectPatterns(
+                sql,
+                channels.filter(c => !sellerIds.has(c.id)),
+                defaultChannel,
+            )),
+            ...marketplacePattern(sellerChannels),
+        ],
+        review: {
+            defaultChannelAdmins: roles ? await withApiKeyNames(sql, roles.defaultChannelGrants) : null,
+            storeRolesWithGlobalOnlyPermissions: roles
+                ? sortStoreRoles(roles.storeRolesWithGlobalOnlyPermissions)
+                : null,
+            // The migration chooses the owners and copies over every Channel, the Seller Channels
+            // too, before it converts those to Sellers
+            sharedStockLocations: await findSharedStockLocations(sql, channels, defaultChannel, sellerIds),
+            methodCopies: await findMethodCopies(sql, channels, defaultChannel, sellerIds),
+            slugConflicts: sortSlugConflicts(await findSlugConflicts(queryRunner)),
+            skuConflicts: await findPredictedSkuConflicts(sql, channels, defaultChannel, sellerChannels),
+            poolConflicts: options.poolForChannel
+                ? await findPoolConflicts(sql, queryRunner, options.entities, channels, defaultChannel)
+                : null,
+        },
+    };
+}
+
+async function readChannels(
+    sql: MigrationSql,
+    queryRunner: QueryRunner,
+    options: ChannelsMigrationReportOptions,
+): Promise<ReportChannel[]> {
+    const { esc, tbl } = sql;
+    const rows = await sql.rows<{
+        id: ID;
+        code: string;
+        createdAt: string | Date;
+        defaultCurrencyCode: string;
+        availableCurrencyCodes: string | string[] | null;
+        defaultLanguageCode: string;
+        availableLanguageCodes: string | string[] | null;
+        defaultTaxZoneId: ID | null;
+    }>(
+        `SELECT ${[
+            'id',
+            'code',
+            'createdAt',
+            'defaultCurrencyCode',
+            'availableCurrencyCodes',
+            'defaultLanguageCode',
+            'availableLanguageCodes',
+            'defaultTaxZoneId',
+        ]
+            .map(c => `${esc(c)} AS ${esc(c)}`)
+            .join(', ')}
+         FROM ${tbl('channel')}`,
+    );
+    const pools = options.poolForChannel
+        ? (await loadChannelPools(queryRunner, options.poolForChannel, true)).byChannel
+        : undefined;
+    return rows
+        .map(row => ({
+            id: String(row.id),
+            code: row.code,
+            createdAt: new Date(row.createdAt).getTime(),
+            currencies: channelCurrencies(row.defaultCurrencyCode, row.availableCurrencyCodes),
+            // The same rule as the currencies: the default first, then the others, each once
+            languages: channelCurrencies(row.defaultLanguageCode, row.availableLanguageCodes),
+            taxZoneId: row.defaultTaxZoneId == null ? null : String(row.defaultTaxZoneId),
+            pool: pools?.get(String(row.id)) ?? DEFAULT_CUSTOMER_POOL_CODE,
+        }))
+        .sort((a, b) => compareStrings(a.code, b.code) || compareIdsForLockOrder(a.id, b.id));
+}
+
+/** Code-point order: `localeCompare` and SQL collations order `_` and case differently across engines and locales. */
+const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const compareChannelsByAge = (a: ReportChannel, b: ReportChannel): number =>
+    a.createdAt - b.createdAt || compareIdsForLockOrder(a.id, b.id) || compareStrings(a.code, b.code);
+
+/** The rows of each Channel in a v3 join table, and the rows which each pair of Channels shares. */
+interface Overlaps {
+    count(channelId: string): number;
+    shared(a: string, b: string): number;
+    /** Shared rows / rows of either: 1 when both have none. */
+    jaccard(a: string, b: string): number;
+}
+
+async function readOverlaps(
+    sql: MigrationSql,
+    joinTable: string,
+    rootColumn: string,
+    rootTable: string,
+): Promise<Overlaps> {
+    const { esc, tbl } = sql;
+    const counts = new Map<string, number>();
+    const pairs = new Map<string, number>();
+    if (await sql.hasTable(joinTable)) {
+        const live = (await sql.columns(rootTable)).includes('deletedAt')
+            ? `INNER JOIN ${tbl(rootTable)} r ON r.${esc('id')} = a.${esc(rootColumn)} AND r.${esc('deletedAt')} IS NULL`
+            : '';
+        for (const row of await sql.rows<{ channelId: ID; n: unknown }>(
+            `SELECT a.${esc('channelId')} AS ${esc('channelId')}, COUNT(*) AS ${esc('n')}
+             FROM ${tbl(joinTable)} a ${live} GROUP BY a.${esc('channelId')}`,
+        )) {
+            counts.set(String(row.channelId), Number(row.n));
+        }
+        for (const row of await sql.rows<{ a: ID; b: ID; n: unknown }>(
+            `SELECT a.${esc('channelId')} AS ${esc('a')}, b.${esc('channelId')} AS ${esc('b')}, COUNT(*) AS ${esc('n')}
+             FROM ${tbl(joinTable)} a ${live}
+             INNER JOIN ${tbl(joinTable)} b ON b.${esc(rootColumn)} = a.${esc(rootColumn)}
+                 AND b.${esc('channelId')} <> a.${esc('channelId')}
+             GROUP BY a.${esc('channelId')}, b.${esc('channelId')}`,
+        )) {
+            pairs.set(`${String(row.a)}:${String(row.b)}`, Number(row.n));
+        }
+    }
+    const count = (id: string) => counts.get(id) ?? 0;
+    const shared = (a: string, b: string) => pairs.get(`${a}:${b}`) ?? 0;
+    return {
+        count,
+        shared,
+        jaccard: (a, b) => {
+            const union = count(a) + count(b) - shared(a, b);
+            return union === 0 ? 1 : shared(a, b) / union;
+        },
+    };
+}
+
+/** For each pair of Channels, the prices of the same variant in the same currency, and how many differ. */
+async function readPriceDifferences(
+    sql: MigrationSql,
+): Promise<(a: string, b: string) => { shared: number; differing: number }> {
+    const { esc, tbl } = sql;
+    const pairs = new Map<string, { shared: number; differing: number }>();
+    if (await sql.hasTable('product_variant_price')) {
+        for (const row of await sql.rows<{ a: ID; b: ID; shared: unknown; differing: unknown }>(
+            `SELECT a.${esc('channelId')} AS ${esc('a')}, b.${esc('channelId')} AS ${esc('b')},
+                 COUNT(*) AS ${esc('shared')},
+                 SUM(CASE WHEN a.${esc('price')} <> b.${esc('price')} THEN 1 ELSE 0 END) AS ${esc('differing')}
+             FROM ${tbl('product_variant_price')} a
+             INNER JOIN ${tbl('product_variant_price')} b ON b.${esc('variantId')} = a.${esc('variantId')}
+                 AND b.${esc('currencyCode')} = a.${esc('currencyCode')} AND b.${esc('channelId')} <> a.${esc('channelId')}
+             GROUP BY a.${esc('channelId')}, b.${esc('channelId')}`,
+        )) {
+            pairs.set(`${String(row.a)}:${String(row.b)}`, {
+                shared: Number(row.shared),
+                differing: Number(row.differing ?? 0),
+            });
+        }
+    }
+    return (a, b) => pairs.get(`${a}:${b}`) ?? { shared: 0, differing: 0 };
+}
+
+const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+async function detectPatterns(
+    sql: MigrationSql,
+    storeChannels: ReportChannel[],
+    defaultChannel: ReportChannel,
+): Promise<ChannelPattern[]> {
+    const products = await readOverlaps(sql, 'product_channels_channel', 'productId', 'product');
+    const promotions = await readOverlaps(sql, 'promotion_channels_channel', 'promotionId', 'promotion');
+    const customers = await readOverlaps(sql, 'customer_channels_channel', 'customerId', 'customer');
+    const prices = await readPriceDifferences(sql);
+    const others = storeChannels
+        .filter(c => c.id !== defaultChannel.id)
+        .sort((a, b) => compareStrings(a.code, b.code) || compareIdsForLockOrder(a.id, b.id));
+    const patterns: ChannelPattern[] = [];
+
+    // Tenants: on their own pool, or sharing neither products nor Customers with another Channel
+    const tenants = others.filter(
+        c =>
+            c.pool !== defaultChannel.pool ||
+            (others.length > 1 &&
+                others.every(
+                    o =>
+                        o.id === c.id ||
+                        (products.shared(c.id, o.id) === 0 && customers.shared(c.id, o.id) === 0),
+                )),
+    );
+    if (tenants.length) {
+        patterns.push({
+            kind: 'tenants',
+            channelCodes: codes(tenants),
+            signals: tenants
+                .map(c =>
+                    c.pool !== defaultChannel.pool
+                        ? `${c.code}: CustomerPool ${c.pool}`
+                        : `${c.code}: no products or Customers in common with another Channel`,
+                )
+                .sort(compareStrings),
+            mergeInto: null,
+            suggestion: 'Nothing to merge: they stay separate Stores.',
+        });
+    }
+    const candidates = others.filter(c => !tenants.includes(c));
+
+    // Regions and touchpoints: pairs of the other Channels, grouped
+    const regionPairs: Array<[ReportChannel, ReportChannel, string]> = [];
+    const touchpointPairs: Array<[ReportChannel, ReportChannel, string]> = [];
+    for (const [i, left] of candidates.entries()) {
+        for (const right of candidates.slice(i + 1)) {
+            const [a, b] = compareStrings(left.code, right.code) <= 0 ? [left, right] : [right, left];
+            const productOverlap = products.jaccard(a.id, b.id);
+            const differences = [
+                sameList(a.currencies, b.currencies)
+                    ? ''
+                    : `currencies ${a.currencies.join('/')} and ${b.currencies.join('/')}`,
+                sameList(a.languages, b.languages)
+                    ? ''
+                    : `languages ${a.languages.join('/')} and ${b.languages.join('/')}`,
+                a.taxZoneId === b.taxZoneId ? '' : 'the default tax zone',
+            ].filter(Boolean);
+            const price = prices(a.id, b.id);
+            if (
+                productOverlap >= TOUCHPOINT_MIN_PRODUCT_OVERLAP &&
+                !differences.length &&
+                price.shared > 0 &&
+                price.differing === 0
+            ) {
+                touchpointPairs.push([a, b, `${a.code} and ${b.code}: the same products and prices`]);
+            } else if (
+                productOverlap >= REGION_MIN_PRODUCT_OVERLAP &&
+                promotions.jaccard(a.id, b.id) >= REGION_MIN_PROMOTION_OVERLAP &&
+                differences.length
+            ) {
+                regionPairs.push([
+                    a,
+                    b,
+                    `${a.code} and ${b.code}: ${percent(productOverlap)} of the products in common; they differ in ${differences.join(', ')}`,
+                ]);
+            }
+        }
+    }
+    for (const group of groupPairs(touchpointPairs)) {
+        patterns.push({
+            kind: 'touchpoints',
+            channelCodes: group.codes,
+            signals: group.signals,
+            mergeInto: 'salesChannels',
+            suggestion: 'Merge into SalesChannels of one Store.',
+        });
+    }
+    for (const group of groupPairs(regionPairs)) {
+        patterns.push({
+            kind: 'regions',
+            channelCodes: group.codes,
+            signals: group.signals,
+            mergeInto: 'markets',
+            suggestion: 'Merge into Markets of one Store.',
+        });
+    }
+    // B2B segments, among the Channels in no group: the default Channel's currency and products,
+    // other prices, Customers of their own
+    const grouped = new Set([...touchpointPairs, ...regionPairs].flatMap(([a, b]) => [a.id, b.id]));
+    const segments: ReportChannel[] = [];
+    const segmentsWithOtherProducts: ReportChannel[] = [];
+    const segmentSignals: string[] = [];
+    const otherProductSignals: string[] = [];
+    for (const c of candidates.filter(channel => !grouped.has(channel.id))) {
+        const price = prices(c.id, defaultChannel.id);
+        if (
+            c.currencies[0] !== defaultChannel.currencies[0] ||
+            price.differing === 0 ||
+            customers.count(c.id) === 0
+        ) {
+            continue;
+        }
+        const overlap = products.jaccard(c.id, defaultChannel.id);
+        const sameProducts = overlap >= B2B_MIN_PRODUCT_OVERLAP;
+        (sameProducts ? segments : segmentsWithOtherProducts).push(c);
+        (sameProducts ? segmentSignals : otherProductSignals).push(
+            `${c.code}: ${percent(overlap)} of the default Channel's products, ${price.differing} of ${price.shared} prices differ, ${customers.count(c.id)} Customer(s)`,
+        );
+    }
+    if (segments.length) {
+        patterns.push({
+            kind: 'b2bSegments',
+            channelCodes: codes(segments),
+            signals: segmentSignals.sort(compareStrings),
+            mergeInto: 'priceLists',
+            suggestion: `Merge into price lists for customer groups in the Store of ${DEFAULT_CHANNEL_CODE}.`,
+        });
+    }
+    if (segmentsWithOtherProducts.length) {
+        patterns.push({
+            kind: 'b2bSegmentsWithOtherProducts',
+            channelCodes: codes(segmentsWithOtherProducts),
+            signals: otherProductSignals.sort(compareStrings),
+            mergeInto: null,
+            suggestion:
+                'No automatic merge: they sell other products. Price lists and a buyer catalog plugin can replace them.',
+        });
+    }
+
+    return patterns;
+}
+
+/**
+ * The grants on the default Channel, with an API key's name instead of the identifier of its
+ * User, which is generated.
+ */
+async function withApiKeyNames(
+    sql: MigrationSql,
+    grants: RoleAssignmentMigrationPreview['defaultChannelGrants'],
+): Promise<RoleAssignmentMigrationPreview['defaultChannelGrants']> {
+    const { esc, tbl } = sql;
+    const nameOf = new Map<string, string | null>();
+    if (grants.users.length && (await sql.hasTable('api_key'))) {
+        const translated = await sql.hasTable('api_key_translation');
+        const keys = await sql.rows<{ userId: ID; name: string | null }>(
+            translated
+                ? `SELECT k.${esc('userId')} AS ${esc('userId')}, t.${esc('name')} AS ${esc('name')}
+                   FROM ${tbl('api_key')} k LEFT JOIN ${tbl('api_key_translation')} t ON t.${esc('baseId')} = k.${esc('id')}`
+                : `SELECT ${esc('userId')} AS ${esc('userId')}, NULL AS ${esc('name')} FROM ${tbl('api_key')}`,
+        );
+        for (const k of keys) {
+            const userId = String(k.userId);
+            const current = nameOf.get(userId);
+            if (current === undefined) {
+                nameOf.set(userId, k.name);
+            } else if (k.name != null && (current == null || compareStrings(k.name, current) < 0)) {
+                nameOf.set(userId, k.name);
+            }
+        }
+    }
+    return {
+        ...grants,
+        users: grants.users
+            .map(user => ({
+                ...(nameOf.has(user.userId)
+                    ? { ...user, identifier: `API key "${nameOf.get(user.userId) ?? 'unnamed'}"` }
+                    : user),
+                roleCodes: [...user.roleCodes].sort(compareStrings),
+            }))
+            .sort(
+                (a, b) =>
+                    compareStrings(a.identifier, b.identifier) ||
+                    compareIdsForLockOrder(a.userId, b.userId),
+            ),
+    };
+}
+
+function sortStoreRoles(
+    roles: RoleAssignmentMigrationPreview['storeRolesWithGlobalOnlyPermissions'],
+): RoleAssignmentMigrationPreview['storeRolesWithGlobalOnlyPermissions'] {
+    return roles
+        .map(role => ({
+            ...role,
+            permissions: [...role.permissions].sort(compareStrings),
+        }))
+        .sort(
+            (a, b) =>
+                compareStrings(a.roleCode, b.roleCode) ||
+                compareStrings(a.channelCode, b.channelCode) ||
+                compareIdsForLockOrder(a.roleId, b.roleId),
+        );
+}
+
+function sortSlugConflicts(conflicts: SlugConflict[]): SlugConflict[] {
+    return conflicts
+        .map(conflict => ({
+            ...conflict,
+            channelCodes: [...conflict.channelCodes].sort(compareStrings),
+            entityIds: [...conflict.entityIds].sort(compareIdsForLockOrder),
+        }))
+        .sort(
+            (a, b) =>
+                compareStrings(a.entity, b.entity) ||
+                Number(b.isGlobal) - Number(a.isGlobal) ||
+                compareStrings(a.channelCodes.join('\u0000'), b.channelCodes.join('\u0000')) ||
+                compareStrings(a.languageCode, b.languageCode) ||
+                compareStrings(a.slug, b.slug) ||
+                compareStrings(a.entityIds.join('\u0000'), b.entityIds.join('\u0000')),
+        );
+}
+
+/**
+ * The connected groups of the pairs, each with the signals of its pairs.
+ *
+ * @internal
+ */
+export function groupPairs(
+    pairs: Array<[{ code: string }, { code: string }, string]>,
+): Array<{ codes: string[]; signals: string[] }> {
+    const groups: Array<{ members: Set<string>; signals: string[] }> = [];
+    for (const [a, b, signal] of pairs) {
+        const joined = groups.filter(g => g.members.has(a.code) || g.members.has(b.code));
+        const group = { members: new Set([a.code, b.code]), signals: [signal] };
+        for (const g of joined) {
+            g.members.forEach(m => group.members.add(m));
+            group.signals.unshift(...g.signals);
+            groups.splice(groups.indexOf(g), 1);
+        }
+        groups.push(group);
+    }
+    return groups
+        .map(g => ({
+            codes: [...g.members].sort(compareStrings),
+            signals: [...g.signals].sort(compareStrings),
+        }))
+        .sort((a, b) => compareStrings(a.codes[0], b.codes[0]));
+}
+
+function marketplacePattern(sellerChannels: SellerChannelClassification[]): ChannelPattern[] {
+    const sellers = sellerChannels
+        .filter(c => c.kind !== 'store')
+        .sort((a, b) => compareStrings(a.code, b.code) || compareIdsForLockOrder(a.channelId, b.channelId));
+    if (!sellers.length) {
+        return [];
+    }
+    return [
+        {
+            kind: 'marketplace',
+            channelCodes: sellers.map(c => c.code),
+            signals: sellers.map(
+                c =>
+                    `${c.code}: ${c.kind === 'seller' ? 'Seller' : 'Seller + Store'}${c.kind === c.detectedKind ? '' : ' (set by an override)'}`,
+            ),
+            mergeInto: null,
+            suggestion:
+                'Nothing to merge: the migration converts them to Sellers (see the Seller detection).',
+        },
+    ];
+}
+
+const codes = (channels: ReportChannel[]) => channels.map(c => c.code).sort(compareStrings);
+
+/** The rows of a v3 join table, with the Channels of each row, oldest Channel first. */
+async function readMemberships(
+    sql: MigrationSql,
+    joinTable: string,
+    rootColumn: string,
+    channels: ReportChannel[],
+): Promise<Map<string, ReportChannel[]>> {
+    const { esc, tbl } = sql;
+    const byId = new Map(channels.map(c => [c.id, c]));
+    const result = new Map<string, ReportChannel[]>();
+    if (!(await sql.hasTable(joinTable))) {
+        return result;
+    }
+    for (const row of await sql.rows<{ rootId: ID; channelId: ID }>(
+        `SELECT ${esc(rootColumn)} AS ${esc('rootId')}, ${esc('channelId')} AS ${esc('channelId')} FROM ${tbl(joinTable)}`,
+    )) {
+        const channel = byId.get(String(row.channelId));
+        if (channel) {
+            result.set(String(row.rootId), [...(result.get(String(row.rootId)) ?? []), channel]);
+        }
+    }
+    for (const list of result.values()) {
+        list.sort(compareChannelsByAge);
+    }
+    return result;
+}
+
+/** A Channel by its code, or as `Seller of <code>` where its rows go to the Seller. */
+const ownerLabel = (channel: ReportChannel, toSeller: boolean) =>
+    toSeller ? `Seller of ${channel.code}` : channel.code;
+
+async function findSharedStockLocations(
+    sql: MigrationSql,
+    channels: ReportChannel[],
+    defaultChannel: ReportChannel,
+    sellerIds: Set<string>,
+): Promise<ChannelsMigrationReport['review']['sharedStockLocations']> {
+    const memberships = await readMemberships(
+        sql,
+        'stock_location_channels_channel',
+        'stockLocationId',
+        channels,
+    );
+    return predictSharedStockLocations(
+        memberships,
+        await readNames(sql, 'stock_location', 'name'),
+        defaultChannel,
+        sellerIds,
+    );
+}
+
+/**
+ * The shared StockLocations, from the Channels of each location, oldest first, by location id.
+ *
+ * @internal
+ */
+export function predictSharedStockLocations(
+    memberships: Map<string, ReportChannel[]>,
+    names: Map<string, string>,
+    defaultChannel: ReportChannel,
+    sellerIds: Set<string>,
+): ChannelsMigrationReport['review']['sharedStockLocations'] {
+    const result: ChannelsMigrationReport['review']['sharedStockLocations'] = [];
+    for (const [id, locationChannels] of memberships) {
+        const ordered = [...locationChannels].sort(compareChannelsByAge);
+        const { owner, shared } = chooseStockLocationOwner(ordered, defaultChannel);
+        if (shared) {
+            result.push({
+                id,
+                name: names.get(id) ?? id,
+                // A Seller Channel's Store gives the locations it owns to the Seller
+                ownerChannelCode: ownerLabel(owner, sellerIds.has(owner.id)),
+                channelCodes: codes(ordered),
+            });
+        }
+    }
+    return result.sort((a, b) => compareStrings(a.name, b.name) || compareIdsForLockOrder(a.id, b.id));
+}
+
+const compareMethodCopies = (a: ChannelsMigrationMethodCopy, b: ChannelsMigrationMethodCopy) =>
+    compareStrings(a.entity, b.entity) ||
+    compareStrings(a.name, b.name) ||
+    compareIdsForLockOrder(a.id, b.id);
+
+async function findMethodCopies(
+    sql: MigrationSql,
+    channels: ReportChannel[],
+    defaultChannel: ReportChannel,
+    sellerIds: Set<string>,
+): Promise<ChannelsMigrationMethodCopy[]> {
+    const entities: Array<{
+        entity: ChannelsMigrationMethodCopy['entity'];
+        joinTable: string;
+        rootColumn: string;
+        names: () => Promise<Map<string, string>>;
+    }> = [
+        {
+            entity: 'Promotion',
+            joinTable: 'promotion_channels_channel',
+            rootColumn: 'promotionId',
+            names: () => readTranslatedNames(sql, 'promotion'),
+        },
+        {
+            entity: 'ShippingMethod',
+            joinTable: 'shipping_method_channels_channel',
+            rootColumn: 'shippingMethodId',
+            names: () => readNames(sql, 'shipping_method', 'code'),
+        },
+        {
+            entity: 'PaymentMethod',
+            joinTable: 'payment_method_channels_channel',
+            rootColumn: 'paymentMethodId',
+            names: () => readNames(sql, 'payment_method', 'code'),
+        },
+    ];
+    const result: ChannelsMigrationMethodCopy[] = [];
+    for (const { entity, joinTable, rootColumn, names } of entities) {
+        const memberships = await readMemberships(sql, joinTable, rootColumn, channels);
+        result.push(...predictMethodCopies(entity, memberships, await names(), defaultChannel, sellerIds));
+    }
+    return result.sort(compareMethodCopies);
+}
+
+/**
+ * The copies of the methods of one entity, from the Channels of each method, oldest first, by id.
+ *
+ * @internal
+ */
+export function predictMethodCopies(
+    entity: ChannelsMigrationMethodCopy['entity'],
+    memberships: Map<string, ReportChannel[]>,
+    nameOf: Map<string, string>,
+    defaultChannel: ReportChannel,
+    sellerIds: Set<string>,
+): ChannelsMigrationMethodCopy[] {
+    // The ShippingMethods of a Seller Channel's Store go to the Seller
+    const label = (c: ReportChannel) => ownerLabel(c, entity === 'ShippingMethod' && sellerIds.has(c.id));
+    const result: ChannelsMigrationMethodCopy[] = [];
+    for (const [id, methodChannels] of memberships) {
+        if (methodChannels.length < 2 || !nameOf.has(id)) {
+            continue;
+        }
+        const ordered = [...methodChannels].sort(compareChannelsByAge);
+        // The owner is the default Channel's Store if the default Channel had it, and otherwise the oldest
+        const owner = ordered.find(c => c.id === defaultChannel.id) ?? ordered[0];
+        result.push({
+            entity,
+            id,
+            name: nameOf.get(id) ?? id,
+            ownerChannelCode: label(owner),
+            copyChannelCodes: ordered
+                .filter(c => c !== owner)
+                .map(label)
+                .sort(compareStrings),
+        });
+    }
+    return result.sort(compareMethodCopies);
+}
+
+/** The value of a column of each row which is not deleted, by id. */
+async function readNames(sql: MigrationSql, table: string, column: string): Promise<Map<string, string>> {
+    const { esc, tbl } = sql;
+    const live = (await sql.columns(table)).includes('deletedAt') ? `WHERE ${esc('deletedAt')} IS NULL` : '';
+    const rows = await sql.rows<{ id: ID; name: string }>(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc(column)} AS ${esc('name')} FROM ${tbl(table)} ${live}`,
+    );
+    return new Map(rows.map(row => [String(row.id), row.name]));
+}
+
+/** The first name of each row which is not deleted, among its translations, by id. */
+async function readTranslatedNames(sql: MigrationSql, table: string): Promise<Map<string, string>> {
+    const { esc, tbl } = sql;
+    const live = (await sql.columns(table)).includes('deletedAt')
+        ? `WHERE r.${esc('deletedAt')} IS NULL`
+        : '';
+    const rows = await sql.rows<{ id: ID; name: string | null }>(
+        `SELECT r.${esc('id')} AS ${esc('id')}, t.${esc('name')} AS ${esc('name')}
+         FROM ${tbl(table)} r LEFT JOIN ${tbl(`${table}_translation`)} t ON t.${esc('baseId')} = r.${esc('id')}
+         ${live}`,
+    );
+    const names = new Map<string, string | null>();
+    for (const row of rows) {
+        const id = String(row.id);
+        const current = names.get(id);
+        if (current === undefined) {
+            names.set(id, row.name);
+        } else if (row.name != null && (current == null || compareStrings(row.name, current) < 0)) {
+            names.set(id, row.name);
+        }
+    }
+    return new Map([...names.entries()].map(([id, name]) => [id, name ?? id]));
+}
+
+/**
+ * The SKUs which variants of the same predicted owner share. The owner follows the migration's
+ * rule: a Product assigned to exactly one Channel other than the default Channel goes to its
+ * Store, or to its Seller for a Seller Channel, and every other Product is global.
+ */
+async function findPredictedSkuConflicts(
+    sql: MigrationSql,
+    channels: ReportChannel[],
+    defaultChannel: ReportChannel,
+    sellerChannels: SellerChannelClassification[],
+): Promise<ChannelsMigrationReport['review']['skuConflicts']> {
+    const { esc, tbl } = sql;
+    const others = channels.filter(c => c.id !== defaultChannel.id);
+    const memberships = await readMemberships(sql, 'product_channels_channel', 'productId', others);
+    const sellerKind = new Map(sellerChannels.map(c => [String(c.channelId), c.kind]));
+    const ownerOf = (productId: string) => {
+        const productChannels = memberships.get(productId) ?? [];
+        if (productChannels.length !== 1) {
+            return 'global';
+        }
+        const [channel] = productChannels;
+        return (sellerKind.get(channel.id) ?? 'store') === 'store'
+            ? `Store ${channel.code}`
+            : `Seller of ${channel.code}`;
+    };
+    const variants = await sql.rows<{ id: ID; sku: string; productId: ID }>(
+        `SELECT v.${esc('id')} AS ${esc('id')}, v.${esc('sku')} AS ${esc('sku')}, v.${esc('productId')} AS ${esc('productId')}
+         FROM ${tbl('product_variant')} v INNER JOIN ${tbl('product')} p ON p.${esc('id')} = v.${esc('productId')}
+         WHERE v.${esc('deletedAt')} IS NULL AND p.${esc('deletedAt')} IS NULL AND v.${esc('sku')} <> ''`,
+    );
+    const byKey = new Map<string, { owner: string; sku: string; variantIds: string[] }>();
+    for (const variant of variants) {
+        const owner = ownerOf(String(variant.productId));
+        const key = `${owner}\u0000${variant.sku}`;
+        const entry = byKey.get(key) ?? { owner, sku: variant.sku, variantIds: [] };
+        entry.variantIds.push(String(variant.id));
+        byKey.set(key, entry);
+    }
+    return [...byKey.values()]
+        .filter(entry => entry.variantIds.length > 1)
+        .map(entry => ({
+            ...entry,
+            variantIds: [...entry.variantIds].sort(compareIdsForLockOrder),
+        }))
+        .sort((a, b) => compareStrings(a.owner, b.owner) || compareStrings(a.sku, b.sku));
+}
+
+/**
+ * The rows of each `PoolScoped` plugin entity of the mapping whose Channels, other than the default
+ * Channel, are on more than one pool, as `migratePoolScopedEntity()` will find them.
+ */
+async function findPoolConflicts(
+    sql: MigrationSql,
+    queryRunner: QueryRunner,
+    entities: PluginEntityMapping | undefined,
+    channels: ReportChannel[],
+    defaultChannel: ReportChannel,
+): Promise<ChannelsMigrationReport['review']['poolConflicts']> {
+    const { esc } = sql;
+    const poolOf = new Map(channels.map(c => [c.id, c.pool]));
+    const result: ChannelsMigrationReport['review']['poolConflicts'] = [];
+    for (const [name, value] of Object.entries(entities ?? {})) {
+        const entry = typeof value === 'string' ? { shape: value } : value;
+        if (entry?.shape !== 'PoolScoped') {
+            continue;
+        }
+        const metadata = queryRunner.connection.entityMetadatas.find(m => m.name === name);
+        const joinTableName =
+            'channelJoinTable' in entry && entry.channelJoinTable
+                ? entry.channelJoinTable
+                : metadata && defaultChannelJoinTableName(queryRunner, metadata);
+        const join = joinTableName
+            ? await readChannelJoinTable(sql, 'buildChannelsMigrationReport', joinTableName)
+            : undefined;
+        if (!join) {
+            continue;
+        }
+        const pools = new Map<string, Set<string>>();
+        for (const row of await sql.rows<{ rootId: ID; channelId: ID }>(
+            `SELECT ${join.rootColumn} AS ${esc('rootId')}, ${esc('channelId')} AS ${esc('channelId')}
+             FROM ${join.table} WHERE ${esc('channelId')} <> :defaultChannelId`,
+            { defaultChannelId: defaultChannel.id },
+        )) {
+            const pool = poolOf.get(String(row.channelId));
+            if (pool) {
+                pools.set(String(row.rootId), (pools.get(String(row.rootId)) ?? new Set()).add(pool));
+            }
+        }
+        for (const [id, rowPools] of pools) {
+            if (rowPools.size > 1) {
+                result.push({ entity: name, id, pools: [...rowPools].sort(compareStrings) });
+            }
+        }
+    }
+    return result.sort(
+        (a, b) => compareStrings(a.entity, b.entity) || compareIdsForLockOrder(a.id, b.id),
+    );
+}

@@ -1,0 +1,19 @@
+---
+title: "SearchVisibility"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/search-strategy.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
+
+What the buyer of a search may see, from the [BuyerVisibilityService](/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice). A search is either
+unrestricted, or restricted to the variants which every set allows: a variant passes a set when it
+has one of the set's keys. So the sets intersect, and a set without keys allows nothing.
+
+Each set comes from one [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy), named by its code. The SQL strategies
+join the strategy's membership table. An external engine indexes each variant's keys as a filter
+field, and ANDs the sets over that field. When documents are shared across Stores, the keys must
+be unique across Stores, or prefixed by the Store.
+
+```ts title="Signature"
+type SearchVisibility = | Extract<BuyerVisibility, { unrestricted: true }>
+    | { unrestricted: false; sets: SearchVisibilitySet[] }
+```

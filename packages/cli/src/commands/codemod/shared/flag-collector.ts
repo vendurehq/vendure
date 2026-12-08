@@ -15,10 +15,16 @@ interface PendingFlag {
  */
 export class FlagCollector {
     private readonly pending = new Map<number, PendingFlag>();
+    private readonly messageOf = new Map<string, string>();
 
+    /**
+     * @param legacyPrefixes Prefixes an earlier version of the codemod wrote. A comment with one of
+     * them and the same message counts as already present, so a second run adds nothing.
+     */
     constructor(
         private readonly sourceFile: SourceFile,
         private readonly prefix: string,
+        private readonly legacyPrefixes: string[] = [],
     ) {}
 
     /**
@@ -27,6 +33,7 @@ export class FlagCollector {
      */
     add(node: Node, message: string, prefix = this.prefix) {
         const comment = `${prefix} ${message}`;
+        this.messageOf.set(comment, message);
         const text = this.sourceFile.getFullText();
         const lineStart = findCommentLineStart(node);
         const existing = this.pending.get(lineStart);
@@ -52,7 +59,7 @@ export class FlagCollector {
         const flags = [...this.pending.values()].sort((a, b) => a.lineStart - b.lineStart);
         for (const flag of flags) {
             const commentsAbove = getCommentLinesAbove(text, flag.lineStart);
-            const newMessages = flag.messages.filter(message => !commentsAbove.includes(message));
+            const newMessages = flag.messages.filter(comment => !this.isPresent(comment, commentsAbove));
             for (const message of newMessages) {
                 log.warn(`${filePath}:${flag.line} — ${message}`);
             }
@@ -69,7 +76,16 @@ export class FlagCollector {
             this.sourceFile.insertText(insertion.lineStart, insertion.text);
         }
         this.pending.clear();
+        this.messageOf.clear();
         return insertions.reduce((sum, insertion) => sum + insertion.count, 0);
+    }
+
+    private isPresent(comment: string, commentsAbove: string[]): boolean {
+        if (commentsAbove.includes(comment)) {
+            return true;
+        }
+        const message = this.messageOf.get(comment);
+        return this.legacyPrefixes.some(legacy => commentsAbove.includes(`${legacy} ${message}`));
     }
 }
 

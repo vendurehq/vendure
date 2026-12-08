@@ -1,0 +1,759 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_kept_store' > has the expected data in each Store 1`] = `
+{
+  "alices-wares": {
+    "admins": [
+      "alice",
+      "alice-support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+    ],
+    "prices": [
+      "POSTER USD 2400",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "poster",
+    ],
+    "promotions": [],
+    "seller": "Alice's Wares",
+    "settings": [
+      "fixture.tableFilters {"admin":"alice-support"}",
+      "fixture.tableFilters {"channel":"alices-wares"}",
+      "fixture.theme "alices-wares-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "bobs-parts": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [],
+    "prices": [],
+    "pricesIncludeTax": false,
+    "products": [],
+    "promotions": [],
+    "seller": "Bob's Parts",
+    "settings": [
+      "fixture.tableFilters {"channel":"bobs-parts"}",
+      "fixture.theme "bobs-parts-theme"",
+    ],
+    "shippingMethods": [
+      "bobs-parts-shipping",
+    ],
+    "stockLocations": [
+      "Bob's Parts Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "default": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+      "connected-payment-method",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"operator"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+      "bobs-parts-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+      "Bob's Parts Warehouse",
+      "Default Stock Location",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+}
+`;
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_kept_store' > migrates the v3 data as the preview predicts 1`] = `
+{
+  "preview": {
+    "after": {
+      "markets": 2,
+      "ordersByStore": {
+        "__default_channel__": 3,
+        "alices-wares": 2,
+      },
+      "salesChannels": 3,
+      "sellerListings": 5,
+      "stores": 2,
+    },
+    "before": {
+      "channels": 3,
+      "collectionAssignments": 5,
+      "customers": 1,
+      "orders": 5,
+      "prices": 9,
+      "productAssignments": 7,
+      "variantAssignments": 9,
+    },
+    "channels": [
+      {
+        "code": "__default_channel__",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "alices-wares",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "bobs-parts",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+    ],
+    "pools": [
+      "default",
+    ],
+    "roleAssignments": 6,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "bobs-parts",
+        "detectedKind": "seller",
+        "kind": "seller",
+        "sellerId": 2,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": true,
+          "sellerOrders": 1,
+          "storefrontOrders": 0,
+          "twoChannelShape": true,
+          "variants": 3,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "alices-wares",
+        "detectedKind": "seller-and-store",
+        "kind": "seller-and-store",
+        "sellerId": 3,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": true,
+          "sellerOrders": 2,
+          "storefrontOrders": 1,
+          "twoChannelShape": true,
+          "variants": 1,
+        },
+      },
+    ],
+  },
+  "stepsRun": [
+    "trackInventory",
+    "outOfStockThreshold",
+    "channelsToStores",
+    "customerPools",
+    "customerStoreLinks",
+    "roleAssignments",
+    "apiKeys",
+    "catalogAssignments",
+    "storeCatalog",
+    "orderLineSellers",
+    "ordersToStores",
+    "prices",
+    "stockLocationOwners",
+    "paymentMethodOwners",
+    "promotionAndShippingOwners",
+    "sellerChannels",
+    "pluginEntities",
+  ],
+}
+`;
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_kept_store' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "alices-wares",
+        "bobs-parts",
+      ],
+      "kind": "marketplace",
+      "mergeInto": null,
+      "signals": [
+        "alices-wares: Seller + Store",
+        "bobs-parts: Seller",
+      ],
+      "suggestion": "Nothing to merge: the migration converts them to Sellers (see the Seller detection).",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "operator@example.com",
+          "roleCodes": [
+            "operator",
+          ],
+          "userId": "4",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "alices-wares",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "connected-payment-method",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "Seller of alices-wares",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "alices-wares-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "Seller of bobs-parts",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "bobs-parts-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": null,
+    "sharedStockLocations": [],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [
+      {
+        "channelCode": "alices-wares",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "alices-wares-admin",
+        "roleId": "4",
+      },
+      {
+        "channelCode": "bobs-parts",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "bobs-parts-admin",
+        "roleId": "3",
+      },
+    ],
+  },
+}
+`;
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_overrides' > has the expected data in each Store 1`] = `
+{
+  "alices-wares": {
+    "admins": [
+      "alice",
+      "alice-support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+    ],
+    "prices": [
+      "POSTER USD 2400",
+    ],
+    "pricesIncludeTax": false,
+    "products": [],
+    "promotions": [],
+    "seller": "Alice's Wares",
+    "settings": [
+      "fixture.tableFilters {"admin":"alice-support"}",
+      "fixture.tableFilters {"channel":"alices-wares"}",
+      "fixture.theme "alices-wares-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "bobs-parts": {
+    "admins": [
+      "bob",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [],
+    "prices": [
+      "MUG USD 500",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [],
+    "seller": "Bob's Parts",
+    "settings": [
+      "fixture.tableFilters {"channel":"bobs-parts"}",
+      "fixture.theme "bobs-parts-theme"",
+    ],
+    "shippingMethods": [
+      "bobs-parts-shipping",
+    ],
+    "stockLocations": [
+      "Bob's Parts Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [],
+  },
+  "default": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Aggregate PaymentSettled USD",
+      "Aggregate PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+      "Seller PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "connected-payment-method",
+      "connected-payment-method",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"operator"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "alices-wares-shipping",
+      "bobs-parts-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Alice's Wares Warehouse",
+      "Bob's Parts Warehouse",
+      "Default Stock Location",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "POSTER",
+    ],
+  },
+}
+`;
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_overrides' > migrates the v3 data as the preview predicts 1`] = `
+{
+  "preview": {
+    "after": {
+      "markets": 3,
+      "ordersByStore": {
+        "__default_channel__": 3,
+        "alices-wares": 2,
+      },
+      "salesChannels": 3,
+      "sellerListings": 6,
+      "stores": 3,
+    },
+    "before": {
+      "channels": 3,
+      "collectionAssignments": 5,
+      "customers": 1,
+      "orders": 5,
+      "prices": 9,
+      "productAssignments": 7,
+      "variantAssignments": 9,
+    },
+    "channels": [
+      {
+        "code": "__default_channel__",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "alices-wares",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+      {
+        "code": "bobs-parts",
+        "currencies": [
+          "USD",
+        ],
+        "pool": "default",
+      },
+    ],
+    "pools": [
+      "default",
+    ],
+    "roleAssignments": 6,
+    "sellerChannels": [
+      {
+        "channelId": 2,
+        "code": "bobs-parts",
+        "detectedKind": "seller",
+        "kind": "seller-and-store",
+        "sellerId": 2,
+        "signals": {
+          "ownCustomers": 0,
+          "ownSeller": true,
+          "sellerOrders": 1,
+          "storefrontOrders": 0,
+          "twoChannelShape": true,
+          "variants": 3,
+        },
+      },
+      {
+        "channelId": 3,
+        "code": "alices-wares",
+        "detectedKind": "seller-and-store",
+        "kind": "store",
+        "sellerId": 3,
+        "signals": {
+          "ownCustomers": 1,
+          "ownSeller": true,
+          "sellerOrders": 2,
+          "storefrontOrders": 1,
+          "twoChannelShape": true,
+          "variants": 1,
+        },
+      },
+    ],
+  },
+  "stepsRun": [
+    "trackInventory",
+    "outOfStockThreshold",
+    "channelsToStores",
+    "customerPools",
+    "customerStoreLinks",
+    "roleAssignments",
+    "apiKeys",
+    "catalogAssignments",
+    "storeCatalog",
+    "orderLineSellers",
+    "ordersToStores",
+    "prices",
+    "stockLocationOwners",
+    "paymentMethodOwners",
+    "promotionAndShippingOwners",
+    "sellerChannels",
+    "pluginEntities",
+  ],
+}
+`;
+
+exports[`migrateChannelsFromV3() with Seller Channels which detection does not decide > 'multivendor_overrides' > migrates the v3 data as the preview predicts 2`] = `
+{
+  "patterns": [
+    {
+      "channelCodes": [
+        "alices-wares",
+      ],
+      "kind": "b2bSegmentsWithOtherProducts",
+      "mergeInto": null,
+      "signals": [
+        "alices-wares: 25% of the default Channel's products, 1 of 1 prices differ, 1 Customer(s)",
+      ],
+      "suggestion": "No automatic merge: they sell other products. Price lists and a buyer catalog plugin can replace them.",
+    },
+    {
+      "channelCodes": [
+        "bobs-parts",
+      ],
+      "kind": "marketplace",
+      "mergeInto": null,
+      "signals": [
+        "bobs-parts: Seller + Store (set by an override)",
+      ],
+      "suggestion": "Nothing to merge: the migration converts them to Sellers (see the Seller detection).",
+    },
+  ],
+  "review": {
+    "defaultChannelAdmins": {
+      "assignmentCount": 1,
+      "defaultChannelAssignments": "global",
+      "users": [
+        {
+          "identifier": "operator@example.com",
+          "roleCodes": [
+            "operator",
+          ],
+          "userId": "4",
+        },
+      ],
+    },
+    "methodCopies": [
+      {
+        "copyChannelCodes": [
+          "alices-wares",
+        ],
+        "entity": "PaymentMethod",
+        "id": "1",
+        "name": "connected-payment-method",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "alices-wares",
+        ],
+        "entity": "ShippingMethod",
+        "id": "5",
+        "name": "alices-wares-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+      {
+        "copyChannelCodes": [
+          "Seller of bobs-parts",
+        ],
+        "entity": "ShippingMethod",
+        "id": "4",
+        "name": "bobs-parts-shipping",
+        "ownerChannelCode": "__default_channel__",
+      },
+    ],
+    "poolConflicts": null,
+    "sharedStockLocations": [],
+    "skuConflicts": [],
+    "slugConflicts": [],
+    "storeRolesWithGlobalOnlyPermissions": [
+      {
+        "channelCode": "alices-wares",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "alices-wares-admin",
+        "roleId": "4",
+      },
+      {
+        "channelCode": "bobs-parts",
+        "permissions": [
+          "ReadCountry",
+        ],
+        "roleCode": "bobs-parts-admin",
+        "roleId": "3",
+      },
+    ],
+  },
+}
+`;

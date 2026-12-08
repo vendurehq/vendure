@@ -9,7 +9,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -134,11 +134,10 @@ describe('CustomerPool Admin API', () => {
         };
     }
 
-    async function createChannel(code: string, customerPoolId?: string): Promise<string> {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: channelInput(code, customerPoolId),
-        });
-        return (channel as { id: string }).id;
+    async function addStore(code: string, customerPoolId?: string): Promise<string> {
+        const { defaultCurrencyCode, ...input } = channelInput(code, customerPoolId);
+        const { storeId } = await createStore(adminClient, { ...input, currencyCode: defaultCurrencyCode });
+        return storeId;
     }
 
     /** The code of the pool of the Store which mirrors the Channel. */
@@ -218,9 +217,9 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('puts the Store of a new Channel on the given pool, and keeps it there', async () => {
-        pooledChannelId = await createChannel('pooled', poolId);
+        pooledChannelId = await addStore('pooled', poolId);
         expect(await storePoolCode(pooledChannelId)).toBe('wholesale');
-        const unpooledChannelId = await createChannel('unpooled');
+        const unpooledChannelId = await addStore('unpooled');
         expect(await storePoolCode(unpooledChannelId)).toBe('default');
 
         // Neither an update of mirrored fields nor a later mirror pass moves the Store
@@ -290,7 +289,7 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('refuses a pool change once the Store has a Customer', async () => {
-        customerChannelId = await createChannel('with-customer');
+        customerChannelId = await addStore('with-customer');
         await inChannel('with-customer', () =>
             adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Pat', lastName: 'Pool', emailAddress: 'pat@example.com' },
@@ -309,7 +308,7 @@ describe('CustomerPool Admin API', () => {
     });
 
     it('refuses a pool change once the Store has an Order', async () => {
-        orderChannelId = await createChannel('with-order');
+        orderChannelId = await addStore('with-order');
         await inChannel('with-order', () => adminClient.query(createDraftOrderDocument));
         await expect(
             adminClient.query(updateChannelDocument, {
@@ -407,7 +406,7 @@ describe('CustomerPool Admin API', () => {
         const { createCustomerPool } = await adminClient.query(createPoolDocument, {
             input: { code: 'orders' },
         });
-        await createChannel('orders-store', createCustomerPool.id);
+        await addStore('orders-store', createCustomerPool.id);
         const { createCustomer } = await inChannel('orders-store', () =>
             adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Ord', lastName: 'Er', emailAddress: 'order@example.com' },

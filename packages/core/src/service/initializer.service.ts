@@ -7,6 +7,7 @@ import { TransactionalConnection } from '../connection/transactional-connection'
 import { Administrator } from '../entity/administrator/administrator.entity';
 import { EventBus } from '../event-bus';
 import { InitializerEvent } from '../event-bus/events/initializer-event';
+import { withChannelsMigrationHint } from '../migration-utils/channels-migration-hint';
 import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
 import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
@@ -61,9 +62,9 @@ export class InitializerService {
 
     async onModuleInit() {
         await this.awaitDbSchemaGeneration();
-        await this.assertStockSettingsMigrated();
+        await withChannelsMigrationHint(() => this.assertStockSettingsMigrated());
         await this.assertOrderPricingSnapshotComplete();
-        await this.assertCustomerPoolsMigrated();
+        await withChannelsMigrationHint(() => this.assertCustomerPoolsMigrated());
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -75,12 +76,12 @@ export class InitializerService {
         await this.sellerService.initSellers();
         // Before initChannels(), which mirrors the default Channel when it creates it or changes
         // its token: that would hide a database on which the helper has never run.
-        await this.ensureStoreMirrorInSync();
+        await withChannelsMigrationHint(() => this.ensureStoreMirrorInSync());
         // After the Store mirror, since the copied rows refer to the Stores
-        await this.ensureRoleAssignmentDataMigrated();
-        await this.ensureCatalogAssignmentsMigrated();
+        await withChannelsMigrationHint(() => this.ensureRoleAssignmentDataMigrated());
+        await withChannelsMigrationHint(() => this.ensureCatalogAssignmentsMigrated());
         // After the Store mirror, which writes the base lists that the prices go to
-        await this.ensureProductVariantPricesMigrated();
+        await withChannelsMigrationHint(() => this.ensureProductVariantPricesMigrated());
         await this.warnAboutLegacyTables();
         await this.channelService.initChannels();
         await this.roleService.initRoles();

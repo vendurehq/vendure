@@ -228,6 +228,7 @@ A kit is not one OrderLine. When a customer adds a kit, Vendure creates an [`Ord
 - Adding the same kit again, with the same custom fields and Seller, adds kits to its group. The component lines never merge with other lines of the same variant.
 - The `adjustOrderLineGroup` mutation of the Shop API sets the number of kits. A quantity of 0 removes the group. In the Admin API, `adjustDraftOrderLineGroup` does the same for a Draft Order, and `ModifyOrderInput.adjustOrderLineGroups` for a placed Order.
 - A component line has `customerCanChangeQuantity: false`. `adjustOrderLine` on a component line returns an `OrderLineChangeNotAllowedError` in every API. `removeOrderLine` on a component line removes the whole group.
+- Buyer visibility applies to the kit, not to its components. A kit can contain a component which the buyer cannot see.
 - The components of a group are fixed when the group is created. A later change of the strategy does not change the groups which already exist.
 - When the Orders of a guest and a Customer merge, the merge strategy sees each group as one line of its kit.
 - A line which an `OrderPricingStrategy` adds through `afterPricing` cannot be a kit. Vendure skips it and logs a warning.

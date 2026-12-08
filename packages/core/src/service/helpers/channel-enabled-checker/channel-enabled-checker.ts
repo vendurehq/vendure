@@ -24,7 +24,11 @@ import {
     productPassesCatalogGatesCondition,
     variantPassesCatalogGatesCondition,
 } from './catalog-gates';
-import { getIdsPricedInStore, pricedInStoreCondition } from './variant-price-rule';
+import {
+    getIdsPricedInStore,
+    pricedInStoreCondition,
+    sellerPricedInStoreCondition,
+} from './variant-price-rule';
 
 /**
  * @description
@@ -169,6 +173,37 @@ export class ChannelEnabledChecker {
         return entity.enabled && (await this.isListedWithoutRow(ctx, entityType, entity.id));
     }
 
+    /**
+     * @description
+     * Returns whether the Shop API catalog shows the entity in the active Channel: the shop sells
+     * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
+     * {@link Listing} of it in the Store (of the ProductVariant, or of a variant of the Product).
+     * The entity must be enabled globally. Whether the shop's own offer is on sale is
+     * `isEnabled()`.
+     *
+     * @since 4.0.0
+     */
+    async isOffered(
+        ctx: RequestContext,
+        entityType: ChannelEnabledEntityType,
+        entity: { id: ID; enabled: boolean },
+    ): Promise<boolean> {
+        if (await this.isEnabled(ctx, entityType, entity)) {
+            return true;
+        }
+        if (!entity.enabled) {
+            return false;
+        }
+        const sellerOffered = await this.channelAssignmentService.getIdsListedInStore(
+            ctx,
+            entityType,
+            [entity.id],
+            ctx.storeId,
+            'sellerOffered',
+        );
+        return sellerOffered.has(String(entity.id));
+    }
+
     // Batched as hasPriceInStore() is: a global catalog in an ALL Store has no rows, so this is
     // the usual path for a list of entities.
     private isListedWithoutRow(
@@ -219,25 +254,30 @@ export class ChannelEnabledChecker {
         await this.applyCatalogGatesToQuery(ctx, qb, entityType, alias);
     }
 
-    // Enabled, and listed in the Store; a ProductVariant must also have a price there
+    // Enabled, and offered in the Store: by the shop, which must also have a price for a
+    // ProductVariant there, or by a Seller's APPROVED Listing, with the Seller's price for a
+    // ProductVariant
     private applyListedInStore(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         entityType: ChannelEnabledEntityType,
         alias: string,
     ): void {
-        const listedInStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
-            qb,
-            entityType,
-            alias,
-            ctx.storeId,
-            'listed',
-        );
+        const condition = (kind: 'listed' | 'offered') =>
+            this.channelAssignmentService.storeCatalogConditionOrThrow(
+                qb,
+                entityType,
+                alias,
+                ctx.storeId,
+                kind,
+            );
+        const offered =
+            entityType === ProductVariant
+                ? `((${condition('listed')} AND ${pricedInStoreCondition(qb, alias, ctx.storeId)}) OR ` +
+                  `${sellerPricedInStoreCondition(qb, alias, ctx.storeId)})`
+                : condition('offered');
         const param = `${alias}__enabledInStore`;
-        qb.andWhere(`(${alias}.enabled = :${param} AND ${listedInStore})`, { [param]: true });
-        if (entityType === ProductVariant) {
-            qb.andWhere(pricedInStoreCondition(qb, alias, ctx.storeId));
-        }
+        qb.andWhere(`(${alias}.enabled = :${param} AND ${offered})`, { [param]: true });
     }
 
     /**

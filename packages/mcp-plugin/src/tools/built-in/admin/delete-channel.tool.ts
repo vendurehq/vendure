@@ -73,6 +73,7 @@ export class DeleteChannelTool implements McpToolHandler<DeleteChannelToolInput>
         if (channel.code === DEFAULT_CHANNEL_CODE) {
             throw new UserInputError('The default channel cannot be deleted.');
         }
+        // TODO(v4-channels P11-2): the Channel tools go with Channel; this compares Channel ids.
         if (idsAreEqual(channel.id, ctx.channelId)) {
             throw new UserInputError(
                 `Channel "${channel.code}" is the active channel. Switch to another channel with set_active_channel first.`,

@@ -27,7 +27,7 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import { createStore, createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -336,40 +336,17 @@ describe('MCP built-in admin tools (direct mode)', () => {
         variantId = idStrategy.decodeId(variantGraphqlId);
         stockLocationId = idStrategy.decodeId(stockLocationGraphqlId);
 
-        const channelResult = await adminClient.query(
-            gql`
-                mutation CreateAdminToolChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: SECOND_CHANNEL_CODE,
-                    token: 'admin-tools-second-channel-token',
-                    defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: fixture.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zoneId,
-                    defaultTaxZoneId: zoneId,
-                },
-            },
-        );
-        if (!channelResult.createChannel.id) {
-            throw new Error(
-                `Could not create second channel: ${JSON.stringify(channelResult.createChannel)}`,
-            );
-        }
-        secondChannelToken = channelResult.createChannel.token;
-        secondChannelDbId = idStrategy.decodeId(channelResult.createChannel.id);
+        const secondStore = await createStore(adminClient, {
+            code: SECOND_CHANNEL_CODE,
+            token: 'admin-tools-second-channel-token',
+            defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
+            currencyCode: fixture.activeChannel.defaultCurrencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zoneId,
+            defaultTaxZoneId: zoneId,
+        });
+        secondChannelToken = secondStore.token;
+        secondChannelDbId = idStrategy.decodeId(secondStore.storeId);
 
         const adminApiUrl = `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
         // A limited administrator (ReadCustomer only) proves permission filtering and call-time rejection.

@@ -13,6 +13,7 @@ import { Market } from '../../entity/market/market.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
 import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
+import { withoutPureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
 import {
     checkChannelTaxCountry,
     checkMarketTaxCountry,
@@ -184,7 +185,12 @@ export class StoreReadinessService {
                     // One query for all Markets of the Store, which the Market checks share
                     markets = await this.connection.getRepository(channelCtx, Market).find({
                         where: { storeId: getStoreIdOfChannel(channel.id) },
-                        relations: { stockLocations: true },
+                        // The tax zone strategy reads the Zones and countries, as for the indexer
+                        relations: {
+                            stockLocations: true,
+                            defaultTaxZone: true,
+                            countries: true,
+                        },
                         order: { code: 'ASC' },
                     });
                     return [];
@@ -261,7 +267,11 @@ export class StoreReadinessService {
                     }),
                 channel,
             );
-            await run('search-index', () => checkSearchIndex(input, this.connection), channel);
+            await run(
+                'search-index',
+                () => checkSearchIndex(input, this.connection, this.configService.taxOptions.taxZoneStrategy),
+                channel,
+            );
         }
 
         return {
@@ -287,13 +297,19 @@ export class StoreReadinessService {
         const channels: Channel[] = [];
         for (const id of channelIds) {
             const channel = await this.channelService.findOne(ctx, id);
-            if (!channel) {
+            // A pure Seller's Channel has no Store to check
+            const [checkable] = channel
+                ? await withoutPureSellerChannels(this.connection.getRepository(ctx, Channel).manager, [
+                      channel,
+                  ])
+                : [];
+            if (!checkable) {
                 throw new EntityNotFoundError('Channel', id);
             }
-            if (!(await this.canRead(ctx, channel))) {
+            if (!(await this.canRead(ctx, checkable))) {
                 throw new ForbiddenError();
             }
-            channels.push(channel);
+            channels.push(checkable);
         }
         return channels;
     }

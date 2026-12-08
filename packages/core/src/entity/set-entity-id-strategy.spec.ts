@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { UuidIdStrategy } from '../config/entity/uuid-id-strategy';
-import { SearchIndexItem } from '../plugin/default-search-plugin/entities/search-index-item.entity';
+import { searchIndexEntities } from '../plugin/default-search-plugin/entities/search-index-entities';
 
 import { VendureEntity } from './base/base.entity';
 import { coreEntitiesMap } from './entities';
@@ -27,7 +27,7 @@ class PluginIdTestEntity extends VendureEntity {
 
 // Cast as in getAllEntities(): several core entities are abstract STI bases.
 const coreEntities = Object.values(coreEntitiesMap) as Array<Type<any>>;
-const entities = [...coreEntities, SearchIndexItem, PluginIdTestEntity];
+const entities = [...coreEntities, ...searchIndexEntities, PluginIdTestEntity] as Array<Type<any>>;
 
 /**
  * #2318: an @EntityId column without a relation fell back to `varchar` under the UUID strategy,
@@ -73,7 +73,7 @@ describe('setEntityIdStrategy()', () => {
     it('keeps varchar for columns with storeUuidAsVarchar, such as the search index', () => {
         const columns = columnTypes(options => !!options?.storeUuidAsVarchar);
         expect(columns.map(([name]) => name)).toEqual(
-            expect.arrayContaining(['SearchIndexItem.productVariantId', 'PluginIdTestEntity.varcharId']),
+            expect.arrayContaining(['SearchItem.productVariantId', 'PluginIdTestEntity.varcharId']),
         );
         expect(columns.filter(([, type]) => type !== 'varchar')).toEqual([]);
     });

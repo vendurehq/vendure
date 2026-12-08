@@ -1,4 +1,5 @@
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -7,44 +8,63 @@ const path = require('node:path');
  */
 const SLOT_COUNT = 14;
 /**
- * Slot 0 is for CI and for checkouts that do not know about slots yet. A local checkout claims
- * one of the slots from 1, so that it never clashes with a checkout on older code, which uses
- * the ports and database names of slot 0.
+ * Slot 0 is for CI and for checkouts that do not know about slots yet. A local run leases one of
+ * the slots from 1, so that it never clashes with a checkout on older code, which uses the ports
+ * and database names of slot 0.
  */
 const FIRST_LOCAL_SLOT = 1;
+/**
+ * The lease of slot n is a listening socket on 127.0.0.1, port LOCK_BASE_PORT + n. These ports
+ * are above the e2e port ranges of `e2e-ports.js` and below the ephemeral port range.
+ */
+const LOCK_BASE_PORT = 31200;
 const DEFAULT_SLOT_DIR = path.join(os.tmpdir(), 'vendure-e2e-slots');
-const CHECKOUT_ROOT = fs.realpathSync(path.join(__dirname, '..'));
 const LOCK_TIMEOUT_MS = 30_000;
-
-/** @type {number | undefined} */
-let cachedSlot;
+const WAIT_FOR_SLOT_MS = 15 * 60_000;
+const WAIT_INTERVAL_MS = 2000;
+/**
+ * The env var that marks E2E_SLOT as leased by a parent process of this run, as opposed to set by
+ * hand.
+ */
+const LEASED_ENV = 'E2E_SLOT_LEASED';
+/**
+ * The content of the slot file of a leased slot. Code from before leases (#6228) keeps a slot
+ * whose file holds the path of an existing folder, so it never takes a leased slot.
+ */
+const leaseMarker = slotDir => slotDir;
+/**
+ * A string that only the leasing version of this file contains. A checkout whose copy of this file
+ * contains it no longer uses the slot it claimed with older code.
+ */
+const LEASE_CODE_MARKER = 'vendure-e2e-slot-lease-v1';
 
 /**
- * Returns the e2e slot of this checkout. The e2e tests derive their server ports, database names
- * and Redis key prefixes from it, so that the e2e tests of several checkouts (for example git
- * worktrees) on one machine can run at the same time.
+ * Returns the e2e slot of this run. The e2e tests derive their server ports, database names and
+ * Redis key prefixes from it, so that the e2e tests of several runs on one machine (for example
+ * in several git worktrees, or several packages that Nx runs at once) never clash.
  *
- * - With `E2E_SLOT` set, the slot is that value.
- * - In GitHub Actions the slot is 0.
- * - Otherwise the checkout claims a slot in `os.tmpdir()/vendure-e2e-slots` on its first e2e run,
- *   and keeps it on later runs. A slot whose checkout no longer exists is free again.
+ * The slot comes from `E2E_SLOT`, which `leaseE2eSlot()` sets in the top-level process of the run,
+ * so that its workers and child processes all get the same slot. In GitHub Actions the slot is 0.
  *
  * @return {number}
  */
 function getE2eSlot() {
-    if (cachedSlot === undefined) {
-        cachedSlot = resolveSlot(process.env, DEFAULT_SLOT_DIR, CHECKOUT_ROOT);
+    const slot = slotFromEnv(process.env);
+    if (slot === undefined) {
+        throw new Error(
+            'No e2e slot is leased for this process. The e2e Vitest config (e2e-common/vitest.config.mts) ' +
+                'and the dashboard Playwright config lease one in their top-level process. ' +
+                'Run the tests through them, or set E2E_SLOT.',
+        );
     }
-    return cachedSlot;
+    return slot;
 }
 
 /**
  * @param {NodeJS.ProcessEnv} env
- * @param {string} slotDir
- * @param {string} checkoutRoot
- * @return {number}
+ * @return {number | undefined}
  */
-function resolveSlot(env, slotDir, checkoutRoot) {
+function slotFromEnv(env) {
     if (env.E2E_SLOT !== undefined && env.E2E_SLOT !== '') {
         const slot = Number(env.E2E_SLOT);
         if (!Number.isInteger(slot) || slot < 0 || slot >= SLOT_COUNT) {
@@ -57,98 +77,287 @@ function resolveSlot(env, slotDir, checkoutRoot) {
     if (env.GITHUB_ACTIONS === 'true') {
         return 0;
     }
-    return claimSlot(slotDir, checkoutRoot);
+    return undefined;
 }
 
+/** @type {Promise<number> | undefined} */
+let leasing;
+
 /**
- * Claims a slot for `checkoutRoot`, or returns the slot it already has.
+ * Leases an e2e slot for the run of this process, and sets `E2E_SLOT`, so that the workers and
+ * child processes that this process starts afterwards get the same slot. Call it in the top-level
+ * process of a run, before it starts any worker. The lease ends when the process exits, also when
+ * it crashes, because the kernel closes the socket that holds it.
  *
- * Each claimed slot is a file named after the slot number, which holds the path of its checkout.
- * A slot file is created with `link()`, which fails when the file exists, so two checkouts never
- * get the same slot. A lock makes the claim and the reclaim of stale slots one step, so that
- * concurrent first runs of one checkout (Nx runs several packages at once, and each Vitest worker
- * asks for the slot) all get the same slot.
+ * - With `E2E_SLOT` set, or in GitHub Actions, there is no lease. A slot set by hand is held when
+ *   it is free, so that no leased run gets it.
+ * - Otherwise the process waits until a slot is free. The Redis keys of the slot are deleted,
+ *   because they come from an earlier run, maybe of another checkout.
  *
- * @param {string} slotDir
- * @param {string} checkoutRoot
- * @return {number}
+ * @return {Promise<number>}
  */
-function claimSlot(slotDir, checkoutRoot) {
-    fs.mkdirSync(slotDir, { recursive: true });
-    const existing = findSlotOf(slotDir, checkoutRoot);
-    if (existing !== undefined) {
-        return existing;
+function leaseE2eSlot() {
+    if (!leasing) {
+        leasing = leaseForProcess();
     }
-    return withLock(slotDir, () => {
-        const claimed = findSlotOf(slotDir, checkoutRoot);
-        if (claimed !== undefined) {
-            return claimed;
-        }
-        const owners = readSlots(slotDir);
-        for (let slot = FIRST_LOCAL_SLOT; slot < SLOT_COUNT; slot++) {
-            const owner = owners.get(slot);
-            if (owner !== undefined && fs.existsSync(owner)) {
-                continue;
-            }
-            if (owner !== undefined) {
-                // The checkout of this slot was deleted.
-                fs.rmSync(path.join(slotDir, String(slot)), { force: true });
-            }
-            if (createSlotFile(slotDir, slot, checkoutRoot)) {
-                return slot;
+    return leasing;
+}
+
+/** @return {Promise<number>} */
+async function leaseForProcess() {
+    const fromEnv = slotFromEnv(process.env);
+    if (fromEnv !== undefined) {
+        if (fromEnv !== 0 && process.env[LEASED_ENV] !== String(fromEnv)) {
+            // Set by hand. Hold it if it is free, so that no leasing run gets it.
+            if (await listenOnLockPort(LOCK_BASE_PORT, fromEnv)) {
+                // The child processes of this run use the slot that this process holds.
+                process.env[LEASED_ENV] = String(fromEnv);
+            } else {
+                // eslint-disable-next-line no-console
+                console.warn(`E2E_SLOT=${fromEnv} is in use by another e2e run. The two runs may clash.`);
             }
         }
-        const inUse = [...readSlots(slotDir)].map(([slot, owner]) => `  ${slot}: ${owner}`).join('\n');
-        throw new Error(
-            `All e2e slots (${FIRST_LOCAL_SLOT} to ${SLOT_COUNT - 1}) are in use:\n${inUse}\n` +
-                `Delete the file of a slot in ${slotDir} whose checkout you no longer use, or set E2E_SLOT.`,
-        );
-    });
+        return fromEnv;
+    }
+    const lease = await acquireSlot({ wait: true, onWait: logWaiting });
+    process.env.E2E_SLOT = String(lease.slot);
+    process.env[LEASED_ENV] = String(lease.slot);
+    process.on('exit', () => lease.release());
+    await clearRedisKeys(lease.slot);
+    return lease.slot;
+}
+
+/** @param {string} inUse */
+function logWaiting(inUse) {
+    // eslint-disable-next-line no-console
+    console.log(`All e2e slots are in use. Waiting for a free one.\n${inUse}`);
+}
+
+/**
+ * @typedef {{ slot: number, release: () => void }} SlotLease
+ * @typedef {{
+ *     slotDir?: string,
+ *     lockBasePort?: number,
+ *     wait?: boolean,
+ *     waitMs?: number,
+ *     onWait?: (inUse: string) => void,
+ * }} AcquireOptions
+ */
+
+/**
+ * Leases a free slot. A slot is free when no process listens on its lock port, and no checkout on
+ * code from before leases has claimed it (see `isOldClaimLive()`).
+ *
+ * @param {AcquireOptions} [options]
+ * @return {Promise<SlotLease>}
+ */
+async function acquireSlot(options = {}) {
+    const slotDir = options.slotDir ?? DEFAULT_SLOT_DIR;
+    const lockBasePort = options.lockBasePort ?? LOCK_BASE_PORT;
+    const deadline = Date.now() + (options.waitMs ?? WAIT_FOR_SLOT_MS);
+    fs.mkdirSync(slotDir, { recursive: true });
+    let warned = false;
+    for (;;) {
+        const lease = await tryAcquireSlot(slotDir, lockBasePort);
+        if (lease) {
+            return lease;
+        }
+        const inUse = describeSlots(slotDir);
+        if (!options.wait || Date.now() > deadline) {
+            throw new Error(
+                `All e2e slots (${FIRST_LOCAL_SLOT} to ${SLOT_COUNT - 1}) are in use:\n${inUse}\n` +
+                    'Wait for a run to end, or set E2E_SLOT.',
+            );
+        }
+        if (!warned) {
+            options.onWait?.(inUse);
+            warned = true;
+        }
+        await new Promise(resolve => setTimeout(resolve, WAIT_INTERVAL_MS));
+    }
 }
 
 /**
  * @param {string} slotDir
- * @param {string} checkoutRoot
- * @return {number | undefined}
+ * @param {number} lockBasePort
+ * @return {Promise<SlotLease | undefined>}
  */
-function findSlotOf(slotDir, checkoutRoot) {
-    for (const [slot, owner] of readSlots(slotDir)) {
-        if (owner === checkoutRoot) {
-            return slot;
+async function tryAcquireSlot(slotDir, lockBasePort) {
+    for (let slot = FIRST_LOCAL_SLOT; slot < SLOT_COUNT; slot++) {
+        const server = await listenOnLockPort(lockBasePort, slot);
+        if (!server) {
+            continue;
         }
+        if (takeSlotFile(slotDir, slot)) {
+            return {
+                slot,
+                release: () => {
+                    releaseSlotFile(slotDir, slot);
+                    server.close();
+                },
+            };
+        }
+        server.close();
     }
     return undefined;
 }
 
 /**
- * @param {string} slotDir
- * @return {Map<number, string>} The checkout of each claimed slot, by slot, in slot order.
+ * Listens on the lock port of `slot`. The kernel closes the socket when the process exits, so a
+ * crashed run never keeps its slot. Child processes do not inherit the socket.
+ *
+ * @param {number} lockBasePort
+ * @param {number} slot
+ * @return {Promise<net.Server | undefined>} undefined when another process listens on the port.
  */
-function readSlots(slotDir) {
-    /** @type {Map<number, string>} */
-    const slots = new Map();
-    const names = fs
-        .readdirSync(slotDir)
-        .filter(name => /^\d+$/.test(name))
-        .sort((a, b) => Number(a) - Number(b));
-    for (const name of names) {
-        try {
-            slots.set(Number(name), fs.readFileSync(path.join(slotDir, name), 'utf8'));
-        } catch (e) {
-            // Deleted since readdir
+function listenOnLockPort(lockBasePort, slot) {
+    return new Promise((resolve, reject) => {
+        const server = net.createServer(socket => socket.destroy());
+        server.once('error', (/** @type {NodeJS.ErrnoException} */ e) => {
+            if (e.code === 'EADDRINUSE') {
+                resolve(undefined);
+            } else {
+                reject(e);
+            }
+        });
+        server.listen({ host: '127.0.0.1', port: lockBasePort + slot, exclusive: true }, () => {
+            // The lease must not keep the process alive.
+            server.unref();
+            resolve(server);
+        });
+    });
+}
+
+/**
+ * Marks `slot` as leased in its slot file, unless a checkout on code from before leases has
+ * claimed it. The caller holds the lock port of the slot, so no other leasing run uses the slot.
+ * Code from before leases takes the lock of `slotDir` when it changes slot files, so this does too.
+ *
+ * @param {string} slotDir
+ * @param {number} slot
+ * @return {boolean} false when an older checkout has claimed the slot.
+ */
+function takeSlotFile(slotDir, slot) {
+    return withLock(slotDir, () => {
+        const file = path.join(slotDir, String(slot));
+        const owner = readFile(file);
+        if (owner === leaseMarker(slotDir)) {
+            // Left behind by a run that crashed.
+            return true;
         }
-    }
-    return slots;
+        if (owner !== undefined && isOldClaimLive(owner)) {
+            return false;
+        }
+        writeFileAtomically(file, leaseMarker(slotDir));
+        return true;
+    });
 }
 
 /**
  * @param {string} slotDir
  * @param {number} slot
- * @param {string} checkoutRoot
- * @return {boolean} false when the slot file exists.
  */
-function createSlotFile(slotDir, slot, checkoutRoot) {
-    return createFileExclusively(path.join(slotDir, String(slot)), checkoutRoot);
+function releaseSlotFile(slotDir, slot) {
+    try {
+        withLock(slotDir, () => {
+            const file = path.join(slotDir, String(slot));
+            if (readFile(file) === leaseMarker(slotDir)) {
+                fs.rmSync(file, { force: true });
+            }
+        });
+    } catch (e) {
+        // A slot file left behind is taken again by the next leasing run.
+    }
+}
+
+/**
+ * Code from before leases claims a slot for a checkout and keeps it until the checkout folder is
+ * deleted. Its slot file holds the path of the checkout. That claim is still live when the folder
+ * exists and its code still claims slots that way.
+ *
+ * @param {string} owner
+ * @return {boolean}
+ */
+function isOldClaimLive(owner) {
+    if (!fs.existsSync(owner)) {
+        return false;
+    }
+    const ownerCode = readFile(path.join(owner, 'e2e-common', 'e2e-slot.js'));
+    return ownerCode === undefined || !ownerCode.includes(LEASE_CODE_MARKER);
+}
+
+/**
+ * @param {string} slotDir
+ * @return {string}
+ */
+function describeSlots(slotDir) {
+    const lines = [];
+    for (let slot = FIRST_LOCAL_SLOT; slot < SLOT_COUNT; slot++) {
+        const owner = readFile(path.join(slotDir, String(slot)));
+        if (owner === undefined || owner === leaseMarker(slotDir)) {
+            lines.push(`  ${slot}: an e2e run`);
+        } else {
+            lines.push(`  ${slot}: claimed by ${owner}, which runs code from before e2e slot leases`);
+        }
+    }
+    return lines.join('\n');
+}
+
+/**
+ * Deletes the Redis keys of `slot` (the keys that start with `s<slot>-`, see `withE2eSlot()`) on
+ * the local Redis server, when there is one.
+ *
+ * @param {number} slot
+ * @param {{ host?: string, port?: number }} [options]
+ * @return {Promise<number>} The number of deleted keys.
+ */
+function clearRedisKeys(slot, options = {}) {
+    const script =
+        "local cursor = '0' local n = 0 repeat " +
+        "local r = redis.call('SCAN', cursor, 'MATCH', ARGV[1], 'COUNT', 1000) cursor = r[1] " +
+        "for _, key in ipairs(r[2]) do redis.call('UNLINK', key) n = n + 1 end " +
+        "until cursor == '0' return n";
+    const args = ['EVAL', script, '0', `${withE2eSlot('', slot)}*`];
+    const command = `*${args.length}\r\n${args.map(arg => `$${Buffer.byteLength(arg)}\r\n${arg}\r\n`).join('')}`;
+    return new Promise(resolve => {
+        const socket = net.connect({ host: options.host ?? '127.0.0.1', port: options.port ?? 6379 });
+        let reply = '';
+        const done = (/** @type {number} */ count) => {
+            socket.destroy();
+            resolve(count);
+        };
+        socket.setTimeout(2000, () => done(0));
+        socket.on('error', () => done(0));
+        socket.on('connect', () => socket.write(command));
+        socket.on('data', data => {
+            reply += data.toString();
+            if (reply.endsWith('\r\n')) {
+                done(reply.startsWith(':') ? Number(reply.slice(1, -2)) : 0);
+            }
+        });
+    });
+}
+
+/**
+ * @param {string} file
+ * @return {string | undefined} undefined when the file is missing.
+ */
+function readFile(file) {
+    try {
+        return fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        return undefined;
+    }
+}
+
+/**
+ * @param {string} file
+ * @param {string} content
+ */
+function writeFileAtomically(file, content) {
+    const tempFile = uniqueName(file);
+    fs.writeFileSync(tempFile, content);
+    fs.renameSync(tempFile, file);
 }
 
 /**
@@ -177,8 +386,7 @@ function createFileExclusively(file, content) {
 }
 
 /**
- * A name next to `file` that no other process or thread uses. Vitest workers can be threads of one
- * process, so the pid alone is not enough.
+ * A name next to `file` that no other process or thread uses.
  *
  * @param {string} file
  * @return {string}
@@ -189,8 +397,9 @@ function uniqueName(file) {
 }
 
 /**
- * Runs `fn` while it holds the lock of `slotDir`. The lock file holds the pid of its holder. A lock
- * whose holder has exited is removed.
+ * Runs `fn` while it holds the lock of `slotDir`, which code from before leases also takes when it
+ * claims a slot. The lock file holds the pid of its holder, and is held only while slot files
+ * change. A lock whose holder has exited is removed.
  *
  * @template T
  * @param {string} slotDir
@@ -249,12 +458,8 @@ function removeStaleLock(lockFile, deadHolder) {
  * @return {number | undefined} undefined when the file is missing.
  */
 function readPid(file) {
-    try {
-        const pid = Number(fs.readFileSync(file, 'utf8'));
-        return Number.isInteger(pid) && pid > 0 ? pid : undefined;
-    } catch (e) {
-        return undefined;
-    }
+    const pid = Number(readFile(file));
+    return Number.isInteger(pid) && pid > 0 ? pid : undefined;
 }
 
 /**
@@ -276,8 +481,8 @@ function sleep(ms) {
 }
 
 /**
- * Returns `name` with the slot in front, for names that the e2e tests of several checkouts share,
- * such as Redis key prefixes. Slot 0 keeps the name as it is.
+ * Returns `name` with the slot in front, for names that the e2e tests of several runs share, such
+ * as Redis key prefixes. Slot 0 keeps the name as it is.
  *
  * @param {string} name
  * @param {number} [slot]
@@ -287,4 +492,14 @@ function withE2eSlot(name, slot = getE2eSlot()) {
     return slot === 0 ? name : `s${slot}-${name}`;
 }
 
-module.exports = { SLOT_COUNT, FIRST_LOCAL_SLOT, getE2eSlot, resolveSlot, claimSlot, withE2eSlot };
+module.exports = {
+    SLOT_COUNT,
+    FIRST_LOCAL_SLOT,
+    LOCK_BASE_PORT,
+    LEASE_CODE_MARKER,
+    getE2eSlot,
+    leaseE2eSlot,
+    acquireSlot,
+    clearRedisKeys,
+    withE2eSlot,
+};

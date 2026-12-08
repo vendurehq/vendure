@@ -6,7 +6,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -174,37 +174,23 @@ describe('MCP tool-call logging', () => {
                 }
             }
         `);
-        const created = await adminClient.query(
-            gql`
-                mutation CreateLoggingChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        __typename
-                        ... on Channel {
-                            token
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'logging-second-channel',
-                    token: 'logging-second-channel-token',
-                    defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zones.items[0].id,
-                    defaultTaxZoneId: zones.items[0].id,
-                },
-            },
-        );
-        expect(created.createChannel.token).toBeDefined();
+        const created = await createStore(adminClient, {
+            code: 'logging-second-channel',
+            token: 'logging-second-channel-token',
+            defaultLanguageCode: active.activeChannel.defaultLanguageCode,
+            currencyCode: active.activeChannel.defaultCurrencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zones.items[0].id,
+            defaultTaxZoneId: zones.items[0].id,
+        });
+        expect(created.token).toBeDefined();
 
         const result = await fetch(`${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`, {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
                 Authorization: `Bearer ${adminClient.getAuthToken()}`,
-                'vendure-token': created.createChannel.token,
+                'vendure-token': created.token,
             },
             body: JSON.stringify({
                 query: `query {
@@ -325,7 +311,9 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         expect(filtered.data?.mcpToolCallLogs ?? null).toBeNull();
 
         const nested = await adminGraphQL(limitedToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-            options: { filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] } },
+            options: {
+                filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] },
+            },
         });
         expect(nested.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
 

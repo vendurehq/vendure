@@ -47,7 +47,9 @@ export default defineConfig({
         command: `npm run build:lib && npx vite build --outDir e2e/.dist && npx vite preview --outDir e2e/.dist --port ${VITE_PORT}`,
         port: VITE_PORT,
         cwd: path.join(__dirname, '..'),
-        reuseExistingServer: !process.env.CI,
+        // The port comes from the e2e slot of the run, so a server on it may belong to the run of
+        // another checkout. Only a server on a port set by hand is reused.
+        reuseExistingServer: !process.env.CI && !!process.env.VITE_TEST_PORT,
         env: {
             VITE_ADMIN_API_PORT: String(VENDURE_PORT),
             VITE_ADMIN_API_HOST: 'http://localhost',

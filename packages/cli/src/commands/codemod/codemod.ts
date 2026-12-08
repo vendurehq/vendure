@@ -14,7 +14,7 @@ import { abortIfNonInteractive, withInteractiveTimeout } from '../../utilities/u
 const CODEMODS: Record<string, { description: string; run: (targetPath?: string) => Promise<void> }> = {
     channels: {
         description:
-            '(Experimental) Rewrite ctx.channel and ctx.channelId reads for the v4 Store and Market, and flag the rest',
+            'Rewrite channel reads, ChannelAware entities and the changed permission APIs for the v4 Store and Market, and flag the rest',
         run: async (targetPath?: string) => {
             const { channelsMigration } = await import('./channels/channels-migration.js');
             await channelsMigration(targetPath);

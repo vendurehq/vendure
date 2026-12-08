@@ -10,6 +10,36 @@ export {
     rescaleOrderLinePromotionAdjustments,
 } from './v3_8_orderline_promotion_rescale';
 export {
+    NarrowApiKeyRoleAssignmentsResult,
+    NarrowedApiKey,
+    narrowApiKeyRoleAssignments,
+} from './v4_0_api_key_scope';
+export {
+    ChannelsMigrationCounts,
+    ChannelsMigrationOptions,
+    ChannelsMigrationPreparationResult,
+    ChannelsMigrationPreview,
+    ChannelsMigrationResult,
+    ChannelsMigrationStepResults,
+    LegacyChannelTablesRemovalResult,
+    PluginEntityMapping,
+    PluginEntityMappingEntry,
+    PluginEntityShape,
+    PluginEntityStepResult,
+    migrateChannelsFromV3,
+    prepareChannelsMigration,
+    previewChannelsMigration,
+    removeLegacyChannelTables,
+} from './v4_0_channels';
+export {
+    ChannelPattern,
+    ChannelPatternKind,
+    ChannelsMigrationMethodCopy,
+    ChannelsMigrationReport,
+    ChannelsMigrationReportOptions,
+    buildChannelsMigrationReport,
+} from './v4_0_channels_report';
+export {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     CustomerSplit,
@@ -59,6 +89,15 @@ export {
     migratePaymentMethodOwners,
 } from './v4_0_payment_method_owners';
 export {
+    PluginEntityConflict,
+    PluginEntityConflictReason,
+    PluginEntityMigrationOptions,
+    PluginEntityMigrationResult,
+    migrateOwnedEntity,
+    migrateStoreAwareEntity,
+    migrateStoreRecordEntity,
+} from './v4_0_plugin_entities';
+export {
     PoolScopedEntityMigrationOptions,
     PoolScopedEntityMigrationResult,
     migratePoolScopedEntity,
@@ -68,11 +107,6 @@ export {
     PromotionOrShippingMethodCopy,
     migratePromotionAndShippingOwners,
 } from './v4_0_promotion_shipping_owners';
-export {
-    NarrowApiKeyRoleAssignmentsResult,
-    NarrowedApiKey,
-    narrowApiKeyRoleAssignments,
-} from './v4_0_api_key_scope';
 export {
     DefaultChannelAssignments,
     RoleAssignmentMigrationOptions,
@@ -85,6 +119,14 @@ export {
     formatRoleAssignmentMigrationPreview,
     previewRoleAssignmentMigration,
 } from './v4_0_role_assignments_preview';
+export {
+    SellerChannelClassification,
+    SellerChannelConversionResult,
+    SellerChannelDetectionOptions,
+    SellerChannelKind,
+    SellerChannelSignals,
+    detectSellerChannels,
+} from './v4_0_seller_channels';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {

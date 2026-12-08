@@ -1,7 +1,12 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { CollectionStore, Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    CreatedStore,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -9,20 +14,15 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { InitialData } from '../src/index';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
 import {
-    createChannelDocument,
     getAssetListDocument,
     getCollectionsDocument,
     getProductListDocument,
     getProductWithVariantsDocument,
 } from './graphql/shared-definitions';
 
-type ChannelFragment = FragmentOf<typeof channelFragment>;
-
 describe('populate() function', () => {
-    let channel2: ChannelFragment;
+    let channel2: CreatedStore;
     const CHANNEL_2_TOKEN = 'channel-2';
     const { server, adminClient } = createTestEnvironment({
         ...testConfig(),
@@ -70,20 +70,17 @@ describe('populate() function', () => {
      * Each bootstrap starts from the seeded data, so a Channel to populate is created in the
      * bootstrap of its block, before populate() looks its token up.
      */
-    async function createChannel2() {
+    async function createStore2() {
         await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'Channel 2',
-                token: CHANNEL_2_TOKEN,
-                defaultCurrencyCode: CurrencyCode.EUR,
-                defaultLanguageCode: LanguageCode.en,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_2',
-                pricesIncludeTax: true,
-            },
+        channel2 = await createStore(adminClient, {
+            code: 'Channel 2',
+            token: CHANNEL_2_TOKEN,
+            currencyCode: CurrencyCode.EUR,
+            defaultLanguageCode: LanguageCode.en,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_2',
+            pricesIncludeTax: true,
         });
-        channel2 = createChannel as ChannelFragment;
     }
 
     /**
@@ -189,7 +186,7 @@ describe('populate() function', () => {
             initialDataWithCollection('Collection 2'),
             path.join(__dirname, 'fixtures', 'product-import-channel.csv'),
             () => CHANNEL_2_TOKEN,
-            createChannel2,
+            createStore2,
         );
 
         it('populates products', async () => {

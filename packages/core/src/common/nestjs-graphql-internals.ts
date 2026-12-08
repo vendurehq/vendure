@@ -12,6 +12,7 @@
 // eslint-disable-next-line no-restricted-imports
 export {
     Args,
+    Info,
     Mutation,
     Parent,
     Query,

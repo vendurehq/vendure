@@ -1,7 +1,5 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    Channel,
     mergeConfig,
     migrateChannelsToStores,
     migrateProductVariantPricesToPriceLists,
@@ -11,133 +9,17 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { ensureProductVariantPricesMigrated } from '@vendure/core/dist/migration-utils/v4_0_stores_prices';
-import { DataSource, IsNull, QueryRunner, Table } from 'typeorm';
+import { BehaviourSnapshot, captureBehaviour } from '@vendure/testing';
+import { DataSource, IsNull, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { LoadedFixture, loadFixture, touchpoints, v3ChannelFixtures } from './fixtures/v3-channels';
-import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { addItemToOrderDocument, removeAllOrderLinesDocument } from './graphql/shop-definitions';
-import { inCurrencyMarket } from './utils/currency-market';
-
-const getShopPricesDocument = shopGraphql(`
-    query GetMigrationShopPrices {
-        products(options: { take: 100 }) {
-            items {
-                variants {
-                    sku
-                    price
-                    priceWithTax
-                    currencyCode
-                }
-            }
-        }
-    }
-`);
-
-const getVariantIdsDocument = shopGraphql(`
-    query GetMigrationVariantIds {
-        products(options: { take: 100 }) {
-            items {
-                slug
-                variants {
-                    id
-                }
-            }
-        }
-    }
-`);
+import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
+import { insertV3Rows, moveEntriesToV3Table, V3PriceRow } from './utils/prices-v3';
 
 const silentLog = { info: () => undefined, warn: () => undefined };
-
-interface V3PriceRow {
-    createdAt: Date;
-    updatedAt: Date;
-    price: number;
-    channelId: string;
-    currencyCode: CurrencyCode;
-    variantId: string;
-    customFieldsNote: string | null;
-}
-
-/**
- * Rewinds the prices to v3: a `product_variant_price` row for each price of each Channel, and no
- * PriceList entries or global default lists. Returns the rows and the number of deleted global lists.
- */
-async function moveEntriesToV3Table(
-    rawConnection: DataSource,
-): Promise<{ rows: V3PriceRow[]; globalLists: number }> {
-    const queryRunner = rawConnection.createQueryRunner();
-    try {
-        const dateType = rawConnection.options.type === 'postgres' ? 'timestamp' : 'datetime';
-        await queryRunner.createTable(
-            new Table({
-                name: 'product_variant_price',
-                columns: [
-                    {
-                        name: 'id',
-                        type: 'integer',
-                        isPrimary: true,
-                        isGenerated: true,
-                        generationStrategy: 'increment',
-                    },
-                    { name: 'createdAt', type: dateType },
-                    { name: 'updatedAt', type: dateType },
-                    { name: 'price', type: 'integer' },
-                    { name: 'channelId', type: 'integer', isNullable: true },
-                    { name: 'currencyCode', type: 'varchar' },
-                    { name: 'variantId', type: 'integer', isNullable: true },
-                    { name: 'customFieldsNote', type: 'varchar', length: '255', isNullable: true },
-                ],
-            }),
-        );
-    } finally {
-        await queryRunner.release();
-    }
-    const channels = await rawConnection.getRepository(Channel).find();
-    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE) as Channel;
-    const entries = await rawConnection.getRepository(PriceListEntry).find({
-        where: { minQuantity: 1, priceList: { ownerSellerId: IsNull() } },
-        relations: { priceList: true },
-    });
-    const rows: V3PriceRow[] = [];
-    for (const entry of entries) {
-        const list = entry.priceList;
-        const channelId =
-            list.ownerStoreId == null && list.code.startsWith('default-')
-                ? defaultChannel.id
-                : list.isBase
-                  ? list.ownerStoreId
-                  : undefined;
-        if (channelId != null) {
-            rows.push({
-                createdAt: entry.createdAt,
-                updatedAt: entry.updatedAt,
-                price: entry.price as number,
-                channelId: String(channelId),
-                currencyCode: list.currencyCode,
-                variantId: String(entry.productVariantId),
-                customFieldsNote: `v3 ${String(entry.productVariantId)}`,
-            });
-        }
-    }
-    await insertV3Rows(rawConnection, rows);
-    await rawConnection.getRepository(PriceListEntry).delete({ minQuantity: 1 });
-    const { affected } = await rawConnection
-        .getRepository(PriceList)
-        .delete({ ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false });
-    return { rows, globalLists: affected ?? 0 };
-}
-
-async function insertV3Rows(rawConnection: DataSource, rows: V3PriceRow[]) {
-    await rawConnection
-        .createQueryBuilder()
-        .insert()
-        .into('product_variant_price', Object.keys(rows[0]))
-        .values(rows)
-        .execute();
-}
 
 async function withQueryRunner<T>(rawConnection: DataSource, fn: (qr: QueryRunner) => Promise<T>) {
     const queryRunner = rawConnection.createQueryRunner();
@@ -162,7 +44,7 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
     describe.each(v3ChannelFixtures)('$name', fixture => {
         let loaded: LoadedFixture;
         let rawConnection: DataSource;
-        let pricesBefore: Record<string, string>;
+        let pricesBefore: BehaviourSnapshot;
         let v3: { rows: V3PriceRow[]; globalLists: number };
 
         beforeAll(async () => {
@@ -176,53 +58,17 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
             await loaded?.server.destroy();
         });
 
-        /** Each (Channel, currency, SKU) price in the Shop API, and each line price a buyer pays. */
-        async function capturePrices(): Promise<Record<string, string>> {
-            const { shopClient } = loaded;
-            const prices: Record<string, string> = {};
-            const channels = await rawConnection.getRepository(Channel).find();
-            for (const [code, { id, token }] of Object.entries(loaded.channels)) {
-                const channel = channels.find(c => String(c.id) === String(id).replace(/^T_/, ''));
-                for (const currencyCode of channel?.availableCurrencyCodes ?? []) {
-                    shopClient.setChannelToken(token);
-                    const { products } = await shopClient.query(
-                        getShopPricesDocument,
-                        {},
-                        currencyCode === channel?.defaultCurrencyCode
-                            ? {}
-                            : inCurrencyMarket(currencyCode, code),
-                    );
-                    for (const variant of products.items.flatMap(p => p.variants)) {
-                        prices[`${code} ${currencyCode} ${variant.sku}`] =
-                            `${variant.price}/${variant.priceWithTax} ${variant.currencyCode}`;
-                    }
-                }
-            }
-            // What a buyer of each fixture order pays in an order placed now
-            for (const order of fixture.orders ?? []) {
-                const { token } = loaded.channels[order.channel];
-                shopClient.setChannelToken(token);
-                await shopClient.asUserWithCredentials(order.emailAddress, 'test');
-                shopClient.setChannelToken(token);
-                const { products } = await shopClient.query(getVariantIdsDocument);
-                for (const product of products.items.filter(p => order.products.includes(p.slug as any))) {
-                    const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
-                        productVariantId: product.variants[0].id,
-                        quantity: 1,
-                    });
-                    if (!('lines' in addItemToOrder)) {
-                        throw new Error(JSON.stringify(addItemToOrder));
-                    }
-                    const line = addItemToOrder.lines.find(
-                        l => l.productVariant.id === product.variants[0].id,
-                    );
-                    prices[`${order.channel} ${order.emailAddress} ${product.slug}`] =
-                        `${line?.unitPrice}/${line?.unitPriceWithTax}`;
-                }
-                await shopClient.query(removeAllOrderLinesDocument);
-                await shopClient.asAnonymousUser();
-            }
-            return prices;
+        /**
+         * The prices of each token's storefront, in each of its currencies, and each line price a
+         * buyer of a fixture order pays: the `storefronts` and `buyerPays` probes of the migration
+         * rehearsal.
+         */
+        function capturePrices(): Promise<BehaviourSnapshot> {
+            return captureBehaviour(loaded, {
+                ...fixturePlan(fixture, loaded),
+                readScope: false,
+                probes: ['storefronts', 'buyerPays'],
+            });
         }
 
         it('copies every v3 price', async () => {
@@ -243,14 +89,24 @@ describe('migrateProductVariantPricesToPriceLists()', () => {
         // The phase-2 rehearsal of the upgrade: what a buyer pays does not change
         it('keeps every price a buyer sees and pays', async () => {
             // Every Channel shows prices, and every fixture order's buyer pays one
-            const keys = Object.keys(pricesBefore);
             for (const code of Object.keys(loaded.channels)) {
-                expect(keys.some(key => key.startsWith(`${code} `))).toBe(true);
+                const variants = Object.values(pricesBefore.storefronts?.[code]?.products ?? {}).flatMap(
+                    product => Object.values(product),
+                );
+                expect(
+                    variants.some(variant => variant.price != null),
+                    code,
+                ).toBe(true);
             }
             for (const order of fixture.orders ?? []) {
-                expect(keys.some(key => key.startsWith(`${order.channel} ${order.emailAddress} `))).toBe(
-                    true,
-                );
+                const pays = pricesBefore.buyerPays?.[`${order.channel} ${order.emailAddress}`];
+                const key = `${order.channel} ${order.emailAddress}`;
+                // A price for each line, not an error code or 'not listed', and a subtotal
+                expect(Object.keys(pays?.lines ?? {}).length, key).toBeGreaterThan(0);
+                for (const [slug, line] of Object.entries(pays?.lines ?? {})) {
+                    expect(line, `${key} ${slug}`).toMatch(/^\d+\/\d+$/);
+                }
+                expect(pays?.subTotal, key).toMatch(/^\d+\/\d+$/);
             }
             expect(await capturePrices()).toEqual(pricesBefore);
         });
