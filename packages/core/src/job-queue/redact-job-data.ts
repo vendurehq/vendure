@@ -105,7 +105,7 @@ function hasToJSON(value: unknown): value is { toJSON: () => unknown } {
  * top-level `ctx`, and this covers a context stored under any other key.
  */
 function withoutRequestCredentials(value: unknown): unknown {
-    if (!isObject(value) || !('_apiType' in value) || !('_channel' in value) || !('_languageCode' in value)) {
+    if (!isObject(value) || !('_apiType' in value) || !('_languageCode' in value)) {
         return value;
     }
     const { _req, ...rest } = value as Record<string, any>;

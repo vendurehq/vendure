@@ -56,17 +56,9 @@ export interface VendureFindManyOptions<T = any> extends Omit<FindManyOptions<T>
 export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<T> {
     /**
      * @description
-     * An optional channelId to limit results to entities assigned to the given Channel. Should
-     * only be used when getting entities that implement the {@link ChannelAware} interface.
-     *
-     * @deprecated Use `storeId` for an entity which is assigned to Stores.
-     */
-    channelId?: ID;
-    /**
-     * @description
      * Limits the result to an entity in the given Store, as
      * {@link TransactionalConnection}`.findOneInStore()` does. Only use it with {@link StoreAware}
-     * entities and {@link StoreRecord}s, and not together with `channelId` or `owners`.
+     * entities and {@link StoreRecord}s, and not together with `owners`.
      *
      * @since 4.0.0
      */
@@ -76,7 +68,7 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      * Limits the result to an {@link Owned} entity with one of the given owners, as
      * {@link TransactionalConnection}`.findOneOwnedBy()` does. An empty array finds nothing, so
      * the entity is reported as not found. Only use it with entities declared with
-     * {@link OwnerColumns}, and not together with `channelId` or `storeId`.
+     * {@link OwnerColumns}, and not together with `storeId`.
      *
      * Owner scoping is opt-in for each call: the owners are not derived from the active
      * RequestContext here. Deriving them from the scope of the active user's role belongs with

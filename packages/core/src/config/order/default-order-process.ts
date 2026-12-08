@@ -198,7 +198,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let eventBus: import('../../event-bus/index').EventBus;
     let stockMovementService: import('../../service/index').StockMovementService;
     let stockLevelService: import('../../service/index').StockLevelService;
-    let channelService: import('../../service/services/channel.service').ChannelService;
     let requestContextService: import('../../service/helpers/request-context/request-context.service').RequestContextService;
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
@@ -308,8 +307,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 m => m.ProductVariantService,
             );
             const OrderService = await import('../../service/index.js').then(m => m.OrderService);
-            const ChannelService = await import('../../service/index.js').then(m => m.ChannelService);
-            const RequestContextService = await import('../../service/index.js').then(
+            const RequestContextService = await import('../../service/helpers/request-context/request-context.service.js').then(
                 m => m.RequestContextService,
             );
             connection = injector.get(TransactionalConnection);
@@ -318,7 +316,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             eventBus = injector.get(EventBus);
             stockMovementService = injector.get(StockMovementService);
             stockLevelService = injector.get(StockLevelService);
-            channelService = injector.get(ChannelService);
             requestContextService = injector.get(RequestContextService);
             historyService = injector.get(HistoryService);
             orderSplitter = injector.get(OrderSplitter);

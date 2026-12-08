@@ -142,7 +142,9 @@ export type CachedSession = {
     activeOrderId?: ID;
     authenticationStrategy?: string;
     user?: CachedSessionUser;
-    activeChannelId?: ID;
+    activeStoreId?: ID;
+    activeMarketId?: ID;
+    activeSalesChannelId?: ID;
     /**
      * @description
      * The API on which this session was created. Used by the AuthGuard to reject a session which is

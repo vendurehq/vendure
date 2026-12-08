@@ -17,7 +17,6 @@ import {
     UserStorePermissions,
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
@@ -162,17 +161,12 @@ export class RolePermissionResolver {
                 select: { id: true },
             });
             storesInPool.forEach(store => addStorePermissions(store.id, CUSTOMER_PERMISSIONS));
-            // TODO(v4-channels P11-2): the default Store is found through its Channel, which has its id; the Channel lookup goes with the Channel.
-            const defaultChannel = await this.getRepository(ctx, Channel).findOne({
-                where: { code: DEFAULT_CHANNEL_CODE },
+            const defaultStore = await this.getRepository(ctx, Store).findOne({
+                where: { code: DEFAULT_CHANNEL_CODE, poolId: customer.poolId },
+                select: { id: true },
             });
-            if (
-                defaultChannel != null &&
-                (await this.getRepository(ctx, Store).exists({
-                    where: { id: defaultChannel.id, poolId: customer.poolId },
-                }))
-            ) {
-                addStorePermissions(defaultChannel.id, CUSTOMER_PERMISSIONS);
+            if (defaultStore != null) {
+                addStorePermissions(defaultStore.id, CUSTOMER_PERMISSIONS);
             }
         }
         const byId = (a: ID, b: ID) => (a < b ? -1 : 1);
@@ -203,18 +197,18 @@ export class RolePermissionResolver {
         if (!hasGlobal && resolved.storePermissions.length === 0) {
             return [];
         }
-        // While Channel still exists, each Store has the id of the Channel it mirrors
-        const channels = await this.getRepository(ctx, Channel).find(
-            hasGlobal ? {} : { where: { id: In(resolved.storePermissions.map(e => e.storeId)) } },
-        );
+        const stores = await this.getRepository(ctx, Store).find({
+            where: hasGlobal ? {} : { id: In(resolved.storePermissions.map(e => e.storeId)) },
+            relations: { defaultSalesChannel: true },
+        });
         const byStoreId = new Map(resolved.storePermissions.map(e => [String(e.storeId), e.permissions]));
-        return channels
-            .map(channel => ({
-                id: channel.id,
-                token: channel.token,
-                code: channel.code,
+        return stores
+            .map(store => ({
+                id: store.id,
+                token: store.defaultSalesChannel?.token ?? '',
+                code: store.code,
                 permissions: unique([
-                    ...(byStoreId.get(String(channel.id)) ?? []),
+                    ...(byStoreId.get(String(store.id)) ?? []),
                     ...resolved.globalPermissions,
                 ]),
             }))

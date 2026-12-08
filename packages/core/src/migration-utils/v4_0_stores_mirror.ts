@@ -1,22 +1,53 @@
 /* eslint-disable no-console */
-import { QueryRunner } from 'typeorm';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+import { EntityManager, EntityMetadata, QueryRunner } from 'typeorm';
 
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
+import { escapeTablePath } from '../connection/escape-table-path';
+import { isWriteConflict } from '../connection/is-write-conflict';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Market } from '../entity/market/market.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { Store } from '../entity/store/store.entity';
-import {
-    DeletedStoreMirrorOrphan,
-    findStoreMirrorDrift,
-    formatDeletedOrphans,
-    formatStoreMirrorDrift,
-    isStoreMirrorEmpty,
-    isWriteConflict,
-    StoreMirrorDrift,
-    writeStoreMirror,
-} from '../service/helpers/store-mirror/store-mirror';
+import { writeBaseLists } from '../service/helpers/price-list/base-price-lists';
 
-export { DeletedStoreMirrorOrphan, StoreMirrorDrift };
+import { MigrationSql, qualifiedTableName } from './migration-sql';
+import { withoutPureSellerChannels } from './v4_0_seller_channel_table';
+import { copyLegacyCatalogAssignmentsOfChannels } from './v4_0_stores_catalog_rows';
+
+/**
+ * @description
+ * A difference between a legacy v3 Channel and its migrated Store, Market or SalesChannel.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export interface StoreMirrorDrift {
+    entity: 'Store' | 'Market' | 'SalesChannel' | 'PriceList';
+    id: ID;
+    code: string;
+    kind: 'missing' | 'different' | 'orphaned';
+    field?: string;
+    expected?: unknown;
+    found?: unknown;
+    currencyCode?: string;
+}
+
+/**
+ * @description
+ * A Store or SalesChannel row that had no Channel and collided on code or token during migration.
+ *
+ * @since 4.0.0
+ * @docsCategory migration
+ */
+export interface DeletedStoreMirrorOrphan {
+    entity: 'Store' | 'SalesChannel';
+    id: ID;
+    field: 'code' | 'token';
+    value: string;
+    channelId: ID;
+}
 
 /**
  * @description
@@ -28,14 +59,9 @@ export { DeletedStoreMirrorOrphan, StoreMirrorDrift };
 export interface ChannelsToStoresMigrationResult {
     /** The number of Store, Market and SalesChannel rows inserted. */
     created: number;
-    /** The number of existing Store, Market and SalesChannel rows whose mirrored columns were set. */
+    /** The number of existing Store, Market and SalesChannel rows updated. */
     updated: number;
-    /**
-     * Rows without a Channel which held the code or token of a Channel, and were deleted so that
-     * the Channel's own rows could be written. They are also logged.
-     */
     deletedOrphans: DeletedStoreMirrorOrphan[];
-    /** The other rows whose Channel no longer exists. They are left in place. */
     orphaned: StoreMirrorDrift[];
     /**
      * The v3 Product and Collection assignments of the Channels whose Store was created, which
@@ -57,10 +83,6 @@ export interface ChannelsToStoresMigrationResult {
  * @since 4.0.0
  */
 export interface ChannelsToStoresMigrationOptions {
-    /**
-     * Receives the messages of the helper: what it wrote, and the rows without a Channel. By default
-     * they are written to the console.
-     */
     log?: { info: (message: string) => void; warn: (message: string) => void };
 }
 
@@ -69,50 +91,37 @@ const defaultLog: Required<ChannelsToStoresMigrationOptions>['log'] = {
     warn: message => console.log(`[v4 stores] ${message}`),
 };
 
+interface RawV3Channel {
+    id: ID;
+    code: string;
+    token: string;
+    defaultLanguageCode: LanguageCode;
+    availableLanguageCodes: string | LanguageCode[] | null;
+    defaultCurrencyCode: CurrencyCode;
+    availableCurrencyCodes: string | CurrencyCode[] | null;
+    pricesIncludeTax: boolean | number;
+    taxCountryCode?: string | null;
+    trackInventory?: boolean | number | null;
+    outOfStockThreshold?: number | null;
+    defaultTaxZoneId?: ID | null;
+    defaultShippingZoneId?: ID | null;
+}
+
 /**
  * @description
  * v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
  *
- * In v4, a Channel's jobs are split between a Store (the order book, team and merchandising), a
- * Market (the region, currency, languages and tax settings) and a SalesChannel (the storefront
- * token). Until the Channel entity is removed, Vendure keeps one Store, one Market and one
- * SalesChannel per Channel, each with the Channel's primary key, and every Store on one default
- * CustomerPool. This helper writes those rows for the Channels of an existing database. It
- * inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
- * Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
- * rows without a Channel are logged and left in place.
- *
- * Each Store also gets a base {@link PriceList} for each currency of its Channel (the default
- * currency and the available ones): public, owned by the Store, with priority 0 and the Channel's
- * `pricesIncludeTax`. The Channel's prices are moved into these lists by a later helper.
+ * Reads the legacy v3 `channel` table via raw SQL and writes one {@link Store}, default
+ * {@link Market} (plus one Market per extra available currency), default {@link SalesChannel},
+ * and base {@link PriceList}s for each non-pure-Seller Channel, preserving the Channel primary key
+ * as the Store id.
  *
  * When it creates the Store of a Channel and the v3 `product_channels_channel` and
  * `collection_channels_channel` tables exist, it copies that Channel's rows of those tables to
- * `product_store` and `collection_store`. Vendure does the same whenever it writes a missing Store
- * later, on startup or when a Channel is saved, so the assignments of a Channel which a v3 server
- * creates during a rolling deployment are copied too.
+ * `product_store` and `collection_store`.
  *
- * Call it from your v4 migration, after the generated statements, which create the tables, and
- * after the other data-migration helpers, which set Channel values that it copies (such as
- * `trackInventory`).
- *
- * Vendure v4 refuses to start until it has run, unless `synchronize` is enabled. Writing the rows
- * of every Channel for the first time belongs in a migration that you review and run once, not in
- * every server and worker as it boots. After that, Vendure writes any rows which are missing or
- * differ from their Channel on startup, and logs a warning. The helper can be run again: it only
- * writes what differs.
- *
- * @example
- * ```ts
- * import { migrateChannelsToStores } from '\@vendure/core';
- *
- * export class V4Migration implements MigrationInterface {
- *     public async up(queryRunner: QueryRunner): Promise<any> {
- *         // ... the generated statements
- *         await migrateChannelsToStores(queryRunner);
- *     }
- * }
- * ```
+ * Safe to run on an already-migrated database (no-op when the `channel` table no longer exists or
+ * every Channel already has its Store, Market and SalesChannel).
  *
  * @docsCategory migration
  * @since 4.0.0
@@ -122,38 +131,251 @@ export async function migrateChannelsToStores(
     options: ChannelsToStoresMigrationOptions = {},
 ): Promise<ChannelsToStoresMigrationResult> {
     const log = options.log ?? defaultLog;
-    const { created, updated, deletedOrphans, catalogAssignmentsCopied, basePriceLists } =
-        await writeStoreMirror(queryRunner.manager, undefined, { warn: log.warn, info: log.info });
-    const orphaned = (await findStoreMirrorDrift(queryRunner.manager)).filter(d => d.kind === 'orphaned');
-    log.info(`Wrote ${created} and updated ${updated} Store, Market and SalesChannel row(s).`);
-    if (basePriceLists.created || basePriceLists.updated) {
-        log.info(
-            `Created ${basePriceLists.created} and updated ${basePriceLists.updated} base PriceList(s) of the Stores.`,
+    const sql = new MigrationSql(queryRunner);
+    const result: ChannelsToStoresMigrationResult = {
+        created: 0,
+        updated: 0,
+        deletedOrphans: [],
+        orphaned: [],
+        catalogAssignmentsCopied: { products: 0, collections: 0 },
+        basePriceLists: { created: 0, updated: 0 },
+    };
+
+    if (!(await sql.hasTable('channel'))) {
+        return result;
+    }
+
+    const channels = await loadV3Channels(queryRunner);
+    if (!channels.length) {
+        return result;
+    }
+
+    const { manager } = queryRunner;
+    const defaultPool = await getOrCreateDefaultPool(manager);
+
+    const existingStores = await manager.getRepository(Store).find();
+    const storeById = new Map(existingStores.map(s => [String(s.id), s]));
+    const existingMarkets = await manager.getRepository(Market).find();
+    const existingSalesChannels = await manager.getRepository(SalesChannel).find();
+
+    const marketsByStore = new Map<string, Market[]>();
+    for (const m of existingMarkets) {
+        const list = marketsByStore.get(String(m.storeId)) ?? [];
+        list.push(m);
+        marketsByStore.set(String(m.storeId), list);
+    }
+    const salesChannelsByStore = new Map<string, SalesChannel[]>();
+    for (const sc of existingSalesChannels) {
+        const list = salesChannelsByStore.get(String(sc.storeId)) ?? [];
+        list.push(sc);
+        salesChannelsByStore.set(String(sc.storeId), list);
+    }
+
+    const usedMarketIds = new Set(existingMarkets.map(m => String(m.id)));
+    const usedSalesChannelIds = new Set(existingSalesChannels.map(sc => String(sc.id)));
+    const createdStoreIds: string[] = [];
+    const storesToInsert: Array<Record<string, unknown>> = [];
+
+    for (const channel of channels) {
+        const key = String(channel.id);
+        const existing = storeById.get(key);
+        const values = {
+            code: channel.code,
+            defaultLanguageCode: channel.defaultLanguageCode,
+            trackInventory: channel.trackInventory == null ? true : Boolean(channel.trackInventory),
+            outOfStockThreshold: Number(channel.outOfStockThreshold ?? 0),
+        };
+        if (existing) {
+            const changed =
+                existing.code !== values.code ||
+                existing.defaultLanguageCode !== values.defaultLanguageCode ||
+                Boolean(existing.trackInventory) !== values.trackInventory ||
+                Number(existing.outOfStockThreshold) !== values.outOfStockThreshold;
+            if (changed) {
+                await manager.getRepository(Store).update(existing.id, values);
+                result.updated++;
+            }
+        } else {
+            storesToInsert.push({
+                id: channel.id,
+                poolId: defaultPool.id,
+                ...values,
+            });
+            createdStoreIds.push(key);
+        }
+    }
+
+    if (storesToInsert.length) {
+        await insertWithIds(manager, Store, storesToInsert);
+        result.created += storesToInsert.length;
+        result.catalogAssignmentsCopied = await copyLegacyCatalogAssignmentsOfChannels(
+            queryRunner,
+            createdStoreIds,
         );
     }
-    if (orphaned.length) {
-        log.warn(`These rows have no Channel and were left in place:\n${formatStoreMirrorDrift(orphaned)}`);
+
+    // Reload stores to get current defaultMarketId / defaultSalesChannelId
+    const allStores = await manager.getRepository(Store).find();
+    const refreshedStoreById = new Map(allStores.map(s => [String(s.id), s]));
+
+    // Ensure default Market and extra currency Markets for every Channel
+    const defaultMarketIdByStore = new Map<string, ID>();
+    for (const channel of channels) {
+        const storeId = String(channel.id);
+        const store = refreshedStoreById.get(storeId);
+        const storeMarkets = marketsByStore.get(storeId) ?? [];
+        const availableLanguages = parseCodeList<LanguageCode>(
+            channel.availableLanguageCodes,
+            channel.defaultLanguageCode,
+        );
+        const defaultMarketValues = {
+            storeId: channel.id,
+            code: channel.code,
+            currencyCode: channel.defaultCurrencyCode,
+            defaultLanguageCode: channel.defaultLanguageCode,
+            availableLanguageCodes: availableLanguages,
+            pricesIncludeTax: Boolean(channel.pricesIncludeTax),
+            taxCountryCode: channel.taxCountryCode ?? null,
+            defaultTaxZoneId: channel.defaultTaxZoneId ?? null,
+            defaultShippingZoneId: channel.defaultShippingZoneId ?? null,
+        };
+
+        let defaultMarket =
+            (store?.defaultMarketId != null
+                ? storeMarkets.find(m => String(m.id) === String(store.defaultMarketId))
+                : undefined) ??
+            storeMarkets.find(m => String(m.id) === storeId) ??
+            storeMarkets.find(m => m.code === channel.code);
+
+        if (defaultMarket) {
+            await manager.getRepository(Market).update(defaultMarket.id, defaultMarketValues);
+            result.updated++;
+        } else if (!usedMarketIds.has(storeId)) {
+            await insertWithIds(manager, Market, [{ id: channel.id, ...defaultMarketValues }]);
+            usedMarketIds.add(storeId);
+            defaultMarket = new Market({ id: channel.id, ...defaultMarketValues });
+            storeMarkets.push(defaultMarket);
+            marketsByStore.set(storeId, storeMarkets);
+            result.created++;
+        } else {
+            defaultMarket = await manager.getRepository(Market).save(new Market(defaultMarketValues));
+            usedMarketIds.add(String(defaultMarket.id));
+            storeMarkets.push(defaultMarket);
+            marketsByStore.set(storeId, storeMarkets);
+            result.created++;
+        }
+
+        defaultMarketIdByStore.set(storeId, defaultMarket.id);
+        if (!store?.defaultMarketId || String(store.defaultMarketId) !== String(defaultMarket.id)) {
+            await manager.getRepository(Store).update(channel.id, { defaultMarketId: defaultMarket.id });
+            if (!createdStoreIds.includes(storeId)) {
+                result.updated++;
+            }
+        }
+
+        // Extra currency Markets
+        const availableCurrencies = parseCodeList<CurrencyCode>(
+            channel.availableCurrencyCodes,
+            channel.defaultCurrencyCode,
+        );
+        const existingCurrencies = new Set(storeMarkets.map(m => m.currencyCode));
+        const usedCodes = new Set(storeMarkets.map(m => m.code));
+        for (const currencyCode of availableCurrencies) {
+            if (existingCurrencies.has(currencyCode)) {
+                continue;
+            }
+            const code = uniqueMarketCode(channel.code, currencyCode, usedCodes);
+            usedCodes.add(code);
+            existingCurrencies.add(currencyCode);
+            const extraMarket = await manager.getRepository(Market).save(
+                new Market({
+                    ...defaultMarketValues,
+                    code,
+                    currencyCode,
+                }),
+            );
+            storeMarkets.push(extraMarket);
+            result.created++;
+        }
     }
-    return { created, updated, deletedOrphans, orphaned, catalogAssignmentsCopied, basePriceLists };
+
+    // Ensure default SalesChannel for every Channel
+    for (const channel of channels) {
+        const storeId = String(channel.id);
+        const store = refreshedStoreById.get(storeId);
+        const storeSalesChannels = salesChannelsByStore.get(storeId) ?? [];
+        const defaultMarketId = defaultMarketIdByStore.get(storeId) ?? null;
+        const scValues = {
+            storeId: channel.id,
+            code: channel.code,
+            token: channel.token,
+            defaultMarketId,
+        };
+
+        let defaultSc =
+            (store?.defaultSalesChannelId != null
+                ? storeSalesChannels.find(sc => String(sc.id) === String(store.defaultSalesChannelId))
+                : undefined) ??
+            storeSalesChannels.find(sc => String(sc.id) === storeId) ??
+            storeSalesChannels.find(sc => sc.token === channel.token);
+
+        if (defaultSc) {
+            await manager.getRepository(SalesChannel).update(defaultSc.id, {
+                code: scValues.code,
+                token: scValues.token,
+            });
+            result.updated++;
+        } else if (!usedSalesChannelIds.has(storeId)) {
+            await insertWithIds(manager, SalesChannel, [{ id: channel.id, ...scValues }]);
+            usedSalesChannelIds.add(storeId);
+            defaultSc = new SalesChannel({ id: channel.id, ...scValues });
+            storeSalesChannels.push(defaultSc);
+            salesChannelsByStore.set(storeId, storeSalesChannels);
+            result.created++;
+        } else {
+            defaultSc = await manager.getRepository(SalesChannel).save(new SalesChannel(scValues));
+            usedSalesChannelIds.add(String(defaultSc.id));
+            storeSalesChannels.push(defaultSc);
+            salesChannelsByStore.set(storeId, storeSalesChannels);
+            result.created++;
+        }
+
+        if (!store?.defaultSalesChannelId || String(store.defaultSalesChannelId) !== String(defaultSc.id)) {
+            await manager.getRepository(Store).update(channel.id, { defaultSalesChannelId: defaultSc.id });
+            if (!createdStoreIds.includes(storeId)) {
+                result.updated++;
+            }
+        }
+    }
+
+    // Write base PriceLists for each migrated Store
+    result.basePriceLists = await writeBaseLists(
+        manager,
+        channels.map(c => c.id),
+    );
+
+    log.info(`Wrote ${result.created} and updated ${result.updated} Store, Market and SalesChannel row(s).`);
+    if (result.basePriceLists.created || result.basePriceLists.updated) {
+        log.info(
+            `Created ${result.basePriceLists.created} and updated ${result.basePriceLists.updated} base PriceList(s) of the Stores.`,
+        );
+    }
+    const { products, collections } = result.catalogAssignmentsCopied;
+    if (products || collections) {
+        log.info(
+            `Copied ${products} Product and ${collections} Collection assignment(s) from the v3 tables to the new Stores of their Channels.`,
+        );
+    }
+
+    return result;
 }
 
 /**
- * Checks that every Channel has its Store, Market and SalesChannel, with the Channel's values.
+ * Startup check: ensures the Store, CustomerPool, Market and SalesChannel tables exist, and if a
+ * legacy v3 `channel` table is still present with no migrated Stores yet, either throws a clear
+ * migration error or (when `synchronize` is enabled) runs `migrateChannelsToStores()`.
  *
- * - If no Store exists yet, the helper has never run. Without `synchronize` that is an error,
- *   which names the helper to call: mirroring every Channel for the first time belongs in a
- *   reviewed migration, not in every server and worker as it boots. With `synchronize` there is
- *   no migration to call it from, so the rows are written here instead.
- * - Missing or different rows of individual Channels are written, and logged as a warning which
- *   lists the Channels. A Channel whose Store is created gets its v3 Product and Collection
- *   assignments copied, while the v3 tables exist. They are expected during a rolling deployment, where v3 servers still
- *   write Channels, and when code writes a Channel without the ChannelService.
- * - Rows without a Channel are logged. Those which hold the code or token of a Channel being
- *   written are deleted, and listed in a second warning once the transaction has committed.
- *
- * The rows are written in one transaction. The server and the worker may start at the same time
- * and both write the same rows: the one which loses gets a unique violation or a write conflict,
- * re-checks, and writes again only if the other has not written everything.
+ * On a clean v4 database (no `channel` table), returns immediately once the core tables exist.
  *
  * @internal
  */
@@ -170,72 +392,131 @@ export async function ensureStoreMirrorInSync(
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',
         );
     }
-    const manager = queryRunner.manager;
-    const drift = await findStoreMirrorDrift(manager);
-    const orphaned = drift.filter(d => d.kind === 'orphaned');
-    const outOfSync = drift.filter(d => d.kind !== 'orphaned');
-    if (orphaned.length) {
-        options.warn(
-            `These Store, Market or SalesChannel rows have no Channel:\n${formatStoreMirrorDrift(orphaned)}`,
-        );
-    }
-    if (!outOfSync.length) {
+    const channelTable = qualifiedTableName(queryRunner, 'channel');
+    if (!(await queryRunner.hasTable(channelTable))) {
         return;
     }
-    if ((await isStoreMirrorEmpty(manager)) && !options.synchronize) {
+    const channels = await loadV3Channels(queryRunner);
+    if (!channels.length) {
+        return;
+    }
+    const storeCount = await queryRunner.manager.getRepository(Store).count({ select: { id: true } });
+    if (storeCount === 0 && !options.synchronize) {
         throw new Error(
             'No Stores, Markets or SalesChannels have been written for the Channels yet. Call ' +
                 'migrateChannelsToStores() from a migration. See ' +
                 'https://docs.vendure.io/current/framework/developer-guide/migrating-from-v3/database-migration#stores-markets-and-saleschannels',
         );
     }
-    const channelIds = unique(outOfSync.map(d => String(d.id)));
-    // The warning about deleted orphans is held back until the transaction has committed, so that
-    // a rolled-back attempt reports nothing.
-    let deletedOrphans: DeletedStoreMirrorOrphan[] = [];
-    let copied = { products: 0, collections: 0 };
-    const write = async () => {
-        const result = await queryRunner.connection.transaction(transactionManager =>
-            writeStoreMirror(transactionManager, undefined, { warn: () => undefined, info: () => undefined }),
-        );
-        deletedOrphans = result.deletedOrphans;
-        copied = result.catalogAssignmentsCopied;
-    };
-    try {
-        await write();
-    } catch (e) {
-        if (!isWriteConflict(e)) {
-            throw e;
-        }
-        // Another process wrote the same rows first. Its rows are committed now, so writing again
-        // only fills in what it did not write, if anything.
-        const remaining = (await findStoreMirrorDrift(manager)).filter(d => d.kind !== 'orphaned');
-        if (remaining.length) {
-            try {
-                await write();
-            } catch (retryError) {
-                const stillOutOfSync = (await findStoreMirrorDrift(manager)).filter(
-                    d => d.kind !== 'orphaned',
-                );
-                const failedIds = unique(stillOutOfSync.map(d => String(d.id)));
-                throw new Error(
-                    `Could not write the Store, Market or SalesChannel of Channel(s) ${failedIds.join(', ')}: ` +
-                        `${retryError instanceof Error ? retryError.message : String(retryError)}\n` +
-                        formatStoreMirrorDrift(stillOutOfSync),
-                );
+    if (storeCount === 0 && options.synchronize) {
+        try {
+            await migrateChannelsToStores(queryRunner, {
+                log: {
+                    info: () => undefined,
+                    warn: options.warn,
+                },
+            });
+        } catch (e) {
+            if (!isWriteConflict(e)) {
+                throw e;
             }
         }
     }
-    if (deletedOrphans.length) {
-        options.warn(formatDeletedOrphans(deletedOrphans));
+}
+
+async function loadV3Channels(queryRunner: QueryRunner): Promise<RawV3Channel[]> {
+    const sql = new MigrationSql(queryRunner);
+    const { esc, tbl } = sql;
+    const table = await queryRunner.getTable(qualifiedTableName(queryRunner, 'channel'));
+    const columnNames = new Set(table?.columns.map(c => c.name) ?? []);
+    const optionalCols = [
+        'taxCountryCode',
+        'trackInventory',
+        'outOfStockThreshold',
+        'defaultTaxZoneId',
+        'defaultShippingZoneId',
+    ].filter(c => columnNames.has(c));
+    const selectCols = [
+        'id',
+        'code',
+        'token',
+        'defaultLanguageCode',
+        'availableLanguageCodes',
+        'defaultCurrencyCode',
+        'availableCurrencyCodes',
+        'pricesIncludeTax',
+        ...optionalCols,
+    ]
+        .map(c => `${esc(c)} AS ${esc(c)}`)
+        .join(', ');
+    const rows = await sql.rows<RawV3Channel>(
+        `SELECT ${selectCols} FROM ${tbl('channel')} ORDER BY ${esc('id')} ASC`,
+    );
+    return withoutPureSellerChannels(queryRunner.manager, rows);
+}
+
+function parseCodeList<T extends string>(raw: string | T[] | null | undefined, fallback: T): T[] {
+    if (Array.isArray(raw)) {
+        const cleaned = raw.filter(Boolean);
+        return cleaned.length ? cleaned : [fallback];
     }
-    options.warn(
-        `Wrote the Store, Market or SalesChannel of Channel(s) ${channelIds.join(', ')}, which were ` +
-            `missing or differed from the Channel:\n${formatStoreMirrorDrift(outOfSync)}` +
-            (copied.products || copied.collections
-                ? `\nCopied ${copied.products} Product and ${copied.collections} Collection assignment(s) ` +
-                  'of those Channels from the v3 tables to their new Stores.'
-                : ''),
+    if (typeof raw === 'string' && raw.length > 0) {
+        const cleaned = raw.split(',').filter(Boolean) as T[];
+        return cleaned.length ? cleaned : [fallback];
+    }
+    return [fallback];
+}
+
+function uniqueMarketCode(channelCode: string, currencyCode: string, used: Set<string>): string {
+    const base = `${channelCode}-${currencyCode.toLowerCase()}`;
+    if (!used.has(base)) {
+        return base;
+    }
+    let i = 2;
+    while (used.has(`${base}-${i}`)) {
+        i++;
+    }
+    return `${base}-${i}`;
+}
+
+async function getOrCreateDefaultPool(manager: EntityManager): Promise<CustomerPool> {
+    const repository = manager.getRepository(CustomerPool);
+    const existing = await repository.findOne({ where: { code: DEFAULT_CUSTOMER_POOL_CODE } });
+    if (existing) {
+        return existing;
+    }
+    return repository.save(new CustomerPool({ code: DEFAULT_CUSTOMER_POOL_CODE }));
+}
+
+async function insertWithIds(
+    manager: EntityManager,
+    entity: typeof Store | typeof Market | typeof SalesChannel,
+    rows: Array<Record<string, unknown>>,
+): Promise<void> {
+    const metadata = manager.connection.getMetadata(entity);
+    const columns = Object.keys(rows[0]);
+    await manager
+        .createQueryBuilder()
+        .insert()
+        .into(entity, columns)
+        .values(rows)
+        .updateEntity(false)
+        .execute();
+    await advancePostgresSequence(manager, metadata);
+}
+
+async function advancePostgresSequence(manager: EntityManager, metadata: EntityMetadata): Promise<void> {
+    const primary = metadata.primaryColumns[0];
+    if (manager.connection.options.type !== 'postgres' || primary?.generationStrategy !== 'increment') {
+        return;
+    }
+    const driver = manager.connection.driver;
+    const table = escapeTablePath(driver, metadata.tablePath);
+    const id = driver.escape(primary.databaseName);
+    await manager.query(
+        `SELECT setval(seq, GREATEST((SELECT MAX(${id}) FROM ${table}), COALESCE(pg_sequence_last_value(seq::regclass), 1)))
+         FROM (SELECT pg_get_serial_sequence($1, $2) AS seq) s WHERE seq IS NOT NULL`,
+        [table, primary.databaseName],
     );
 }
 
@@ -248,8 +529,4 @@ async function findMissingTables(queryRunner: QueryRunner): Promise<string[]> {
         }
     }
     return missing;
-}
-
-function unique<T>(values: T[]): T[] {
-    return Array.from(new Set(values));
 }

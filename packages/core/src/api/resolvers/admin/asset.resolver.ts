@@ -1,6 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
-    MutationAssignAssetsToChannelArgs,
     MutationCreateAssetsArgs,
     MutationDeleteAssetArgs,
     MutationDeleteAssetsArgs,
@@ -97,15 +96,5 @@ export class AssetResolver {
             force || undefined,
             deleteFromAllChannels || undefined,
         );
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateAsset)
-    async assignAssetsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() { input }: MutationAssignAssetsToChannelArgs,
-    ) {
-        return this.assetService.assignToChannel(ctx, input);
     }
 }

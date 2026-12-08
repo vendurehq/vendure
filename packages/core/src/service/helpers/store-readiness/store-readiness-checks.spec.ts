@@ -155,7 +155,7 @@ describe('checkDefaultZones', () => {
         expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: 1, dashboardUrl: '/markets' });
         expect(findings[0].fixes).toEqual([
             expect.objectContaining({
-                path: ['admin_update_channel'],
+                path: ['admin_update_store'],
                 input: { id: 1, input: { defaultTaxZoneId: 'z1' } },
             }),
         ]);
@@ -437,7 +437,7 @@ describe('checkTaxInclusiveRates', () => {
             taxCategoryId: 'tc2',
             dashboardUrl: '/tax-rates',
             fixes: [
-                { path: ['admin_update_channel'], input: { id: 1, input: {} } },
+                { path: ['admin_update_store'], input: { id: 1, input: {} } },
                 {
                     path: ['admin_create_tax_rate'],
                     input: {
@@ -467,7 +467,7 @@ describe('checkTaxInclusiveRates', () => {
             taxRateService: taxRateService([], ['FR']),
             taxZoneStrategy: byAddress,
         });
-        expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_update_channel', 'admin_create_tax_rate']);
+        expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_update_store', 'admin_create_tax_rate']);
         expect(finding.fixes[0].input).toEqual({ id: 1, input: { taxCountryCode: 'FR' } });
     });
 
@@ -478,7 +478,7 @@ describe('checkTaxInclusiveRates', () => {
             taxZoneStrategy: byAddress,
         });
         expect(finding.fixes[0]).toMatchObject({
-            path: ['admin_update_channel'],
+            path: ['admin_update_store'],
             input: { id: 1, input: {} },
         });
         expect(finding.fixes[0].description).toContain('normally your own');
@@ -667,7 +667,7 @@ describe('checkChannelTaxCountry', () => {
         expect(findings[0]).toMatchObject({
             code: 'store.channel.tax-country-unknown',
             severity: 'ERROR',
-            fixes: [{ path: ['admin_update_channel'], input: { id: 1, input: { taxCountryCode: null } } }],
+            fixes: [{ path: ['admin_update_store'], input: { id: 1, input: { taxCountryCode: null } } }],
         });
     });
 });
@@ -761,10 +761,10 @@ describe('checkPrices', () => {
         } as any;
     }
 
-    it('reports each channel currency in which some variants have no price', async () => {
+    it('reports each market currency in which some variants have no price', async () => {
         const findings = await checkPrices(
-            input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection([{ id: 1, code: 'main' }], { EUR: 2 }),
+            input({ channel: channel({ defaultCurrencyCode: CurrencyCode.EUR }) }),
+            connection([{ id: 1, code: 'main', currencyCode: CurrencyCode.EUR } as any], { EUR: 2 }),
             {} as any,
         );
         expect(findings).toEqual([
@@ -784,10 +784,10 @@ describe('checkPrices', () => {
         ]);
     });
 
-    it("warns of each Seller's approved Listings without a price in a channel currency", async () => {
+    it("warns of each Seller's approved Listings without a price in a market currency", async () => {
         const findings = await checkPrices(
-            input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection([{ id: 1, code: 'main' }], {}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
+            input({ channel: channel({ defaultCurrencyCode: CurrencyCode.EUR }) }),
+            connection([{ id: 1, code: 'main', currencyCode: CurrencyCode.EUR } as any], {}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
             {} as any,
         );
         expect(findings).toEqual([
@@ -1037,10 +1037,10 @@ describe('checkShipping', () => {
             services({ methods: 0, variant: { id: 'v1' } }),
         );
         expect(other.fixes.map(fix => fix.path[0])).toEqual([
-            'admin_set_active_channel',
+            'admin_set_active_store',
             'admin_list_shipping_options',
         ]);
-        expect(other.fixes[0].input).toEqual({ channelToken: 'default-token' });
+        expect(other.fixes[0].input).toEqual({ id: 1 });
         const [same] = await checkShipping(input(), services({ methods: 0, variant: { id: 'v1' } }));
         expect(same.fixes.map(fix => fix.path[0])).toEqual(['admin_list_shipping_options']);
     });

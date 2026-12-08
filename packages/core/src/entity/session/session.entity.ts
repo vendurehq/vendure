@@ -3,10 +3,12 @@ import { Column, Entity, Index, ManyToOne, TableInheritance } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomSessionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
+import { Market } from '../market/market.entity';
 import { Order } from '../order/order.entity';
+import { SalesChannel } from '../sales-channel/sales-channel.entity';
+import { Store } from '../store/store.entity';
 
 /**
  * @description
@@ -34,12 +36,24 @@ export abstract class Session extends VendureEntity implements HasCustomFields {
     @ManyToOne(type => Order)
     activeOrder: Order | null;
 
-    @EntityId({ nullable: true })
-    activeChannelId?: ID;
-
     @Index()
-    @ManyToOne(type => Channel)
-    activeChannel: Channel | null;
+    @EntityId({ nullable: true })
+    activeStoreId?: ID;
+
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'SET NULL' })
+    activeStore?: Store | null;
+
+    @EntityId({ nullable: true })
+    activeMarketId?: ID;
+
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'SET NULL' })
+    activeMarket?: Market | null;
+
+    @EntityId({ nullable: true })
+    activeSalesChannelId?: ID;
+
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    activeSalesChannel?: SalesChannel | null;
 
     @Column(type => CustomSessionFields)
     customFields: CustomSessionFields;

@@ -1,7 +1,6 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { OrderTestingService } from '../../services/order-testing.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
@@ -14,11 +13,12 @@ import {
     inChannel,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 import { findSampleVariant } from './variant-queries';
 
-export const noShippingMethod = defineError<{ channel: Channel }>({
+export const noShippingMethod = defineError<{ channel: StoreReadinessTarget }>({
     code: 'store.channel.no-shipping-method',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) => `Channel "${channel.code}" has no shipping method, so no order can ship.`,
@@ -33,7 +33,7 @@ export const noShippingMethod = defineError<{ channel: Channel }>({
     ],
 });
 
-export const noSellableVariant = defineError<{ channel: Channel }>({
+export const noSellableVariant = defineError<{ channel: StoreReadinessTarget }>({
     code: 'store.channel.no-sellable-variant',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) =>
@@ -41,7 +41,7 @@ export const noSellableVariant = defineError<{ channel: Channel }>({
         'so nothing can be ordered and shipping could not be checked.',
 });
 
-export const noEligibleShippingMethod = defineError<{ channel: Channel; zone: Zone; countryCode: string }>({
+export const noEligibleShippingMethod = defineError<{ channel: StoreReadinessTarget; zone: Zone; countryCode: string }>({
     code: 'store.shipping.no-eligible-method',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, zone, countryCode }) =>

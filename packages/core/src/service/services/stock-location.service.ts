@@ -28,7 +28,9 @@ import { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { EventBus, StockLocationEvent } from '../../event-bus/index';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -36,12 +38,12 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfChannel, getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
+import { StoreService } from './store.service';
 
 /**
  * @description
@@ -55,7 +57,7 @@ export class StockLocationService {
     constructor(
         private requestContextService: RequestContextService,
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private roleService: RoleService,
         private listQueryBuilder: ListQueryBuilder,
         private configService: ConfigService,
@@ -63,6 +65,7 @@ export class StockLocationService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     async initStockLocations() {
@@ -119,8 +122,8 @@ export class StockLocationService {
             .getRepository(ctx, StockLocation)
             .createQueryBuilder('stockLocation')
             .select('stockLocation.id')
-            .leftJoin('stockLocation.channels', 'channel')
-            .where('channel.id = :storeId OR stockLocation.ownerStoreId = :storeId', { storeId })
+            .leftJoin('stockLocation.stores', 'store')
+            .where('store.id = :storeId OR stockLocation.ownerStoreId = :storeId', { storeId })
             .getMany();
         return locations.map(location => location.id);
     }
@@ -150,7 +153,7 @@ export class StockLocationService {
      * and a Seller context reads only its own, in any Store.
      */
     async findOne(ctx: RequestContext, stockLocationId: ID): Promise<StockLocation | undefined> {
-        const inStore = await this.connection.findOneInChannel(
+        const inStore = await this.connection.findOneInStore(
             ctx,
             StockLocation,
             stockLocationId,
@@ -262,10 +265,7 @@ export class StockLocationService {
                   STORE_OR_SELLER_OWNED,
               )
             : {
-                  // TODO(v4-channels P11-2): the default Channel's Store, until a global context names one.
-                  ownerStoreId:
-                      ctx.store?.id ??
-                      getStoreIdOfChannel((await this.channelService.getDefaultChannel(ctx)).id),
+                  ownerStoreId: ctx.storeId,
                   ownerSellerId: null,
               };
         const stockLocation = await this.connection.getRepository(ctx, StockLocation).save(
@@ -277,22 +277,17 @@ export class StockLocationService {
             }),
         );
         if (owner.ownerStoreId != null) {
-            if (input.owner) {
-                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                await this.channelService.assignToChannels(ctx, StockLocation, stockLocation.id, [
-                    owner.ownerStoreId,
-                ]);
-            } else {
-                await this.channelService.assignToCurrentChannel(stockLocation, ctx);
-                await this.connection.getRepository(ctx, StockLocation).save(stockLocation);
-            }
+            await this.channelAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [
+                owner.ownerStoreId,
+            ]);
         }
-        // Once assigned to the Channel, so that its channel assignment row exists
+        // Once assigned to the Store, so that its assignment row exists
         await this.customFieldRelationService.updateStoreScopedFields(
             ctx,
             StockLocation,
             input.customFields,
             stockLocation,
+            owner.ownerStoreId ?? undefined,
         );
         await this.eventBus.publish(new StockLocationEvent(ctx, stockLocation, 'created', input));
         return stockLocation;
@@ -335,7 +330,7 @@ export class StockLocationService {
                 StockLocation,
                 input.transferToLocationId,
                 {
-                    channelId: getStoreIdOfRead(ctx),
+                    storeId: getStoreIdOfRead(ctx),
                 },
             );
             await this.assertCanEdit(ctx, target, Permission.UpdateStockLocation);
@@ -413,21 +408,22 @@ export class StockLocationService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const stockLocations = await this.connection.findByIdsInChannel(
+        // Source entities must be visible in the active Store (GHSA-422x-jq57-j238).
+        const stockLocations = await this.connection.findByIdsInStore(
             ctx,
             StockLocation,
             input.stockLocationIds,
             getStoreIdOfRead(ctx),
             {},
         );
+        await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.UpdateStockLocation);
-            await this.channelService.assignToChannels(ctx, StockLocation, stockLocation.id, [
+            await this.channelAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [
                 input.channelId,
             ]);
         }
-        return this.connection.findByIdsInChannel(
+        return this.connection.findByIdsInStore(
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
@@ -438,8 +434,8 @@ export class StockLocationService {
 
     /**
      * @description
-     * Removes multiple StockLocations from the specified Channel. Requires the `DeleteStockLocation`
-     * permission on the target channel. StockLocations cannot be removed from the default channel.
+     * Removes multiple StockLocations from the specified Store. Requires the `DeleteStockLocation`
+     * permission on the target Store.
      */
     async removeStockLocationsFromChannel(
         ctx: RequestContext,
@@ -453,12 +449,8 @@ export class StockLocationService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const stockLocations = await this.connection.findByIdsInChannel(
+        // Source entities must be visible in the active Store (GHSA-422x-jq57-j238).
+        const stockLocations = await this.connection.findByIdsInStore(
             ctx,
             StockLocation,
             input.stockLocationIds,
@@ -466,7 +458,7 @@ export class StockLocationService {
             {},
         );
         // The owner Store keeps its locations: it finds and edits them through this assignment
-        const removedStoreId = getStoreIdOfChannel(input.channelId);
+        const removedStoreId = input.channelId;
         if (
             stockLocations.some(
                 location =>
@@ -477,11 +469,11 @@ export class StockLocationService {
         }
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.DeleteStockLocation);
-            await this.channelService.removeFromChannels(ctx, StockLocation, stockLocation.id, [
+            await this.channelAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
                 input.channelId,
             ]);
         }
-        return this.connection.findByIdsInChannel(
+        return this.connection.findByIdsInStore(
             ctx,
             StockLocation,
             stockLocations.map(location => location.id),
@@ -510,18 +502,18 @@ export class StockLocationService {
         // the active Channel so that e.g. a numeric `stockOnHand` supplied on variant create/update is
         // recorded against a location that is actually visible in that Channel, rather than the global
         // default location (which would leave the entered stock invisible in a non-default channel).
-        const channelStockLocation = await this.connection
+        const storeStockLocation = await this.connection
             .getRepository(ctx, StockLocation)
             .createQueryBuilder('stockLocation')
-            .innerJoin('stockLocation.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.storeId })
+            .innerJoin('stockLocation.stores', 'store')
+            .where('store.id = :storeId', { storeId: ctx.storeId })
             // One which the Store owns first: it may not edit the stock of the others.
-            .orderBy('CASE WHEN stockLocation.ownerStoreId = :channelId THEN 0 ELSE 1 END', 'ASC')
+            .orderBy('CASE WHEN stockLocation.ownerStoreId = :storeId THEN 0 ELSE 1 END', 'ASC')
             .addOrderBy('stockLocation.createdAt', 'ASC')
             .addOrderBy('stockLocation.id', 'ASC')
             .getOne();
-        if (channelStockLocation) {
-            return channelStockLocation;
+        if (storeStockLocation) {
+            return storeStockLocation;
         }
         // Fallback for data where the active Channel has no associated StockLocation.
         return this.connection
@@ -630,13 +622,14 @@ export class StockLocationService {
     }
 
     private async ensureDefaultStockLocationExists() {
+        const defaultStore = await this.storeService.getDefaultStore();
         const ctx = await this.requestContextService.create({
             apiType: 'admin',
-            channelOrToken: await this.channelService.getDefaultChannel(),
+            store: defaultStore,
         });
         const stockLocations = await this.connection.getRepository(ctx, StockLocation).find({
             relations: {
-                channels: true,
+                stores: true,
             },
         });
         if (stockLocations.length === 0) {
@@ -644,18 +637,22 @@ export class StockLocationService {
                 new StockLocation({
                     name: 'Default Stock Location',
                     description: 'The default stock location',
-                    ownerStoreId: getStoreIdOfChannel((await this.channelService.getDefaultChannel()).id),
+                    ownerStoreId: defaultStore.id,
                 }),
             );
-            defaultStockLocation.channels = [];
-            stockLocations.push(defaultStockLocation);
-            await this.connection.getRepository(ctx, StockLocation).save(defaultStockLocation);
+            await this.channelAssignmentService.insertRows(ctx, StockLocation, defaultStockLocation.id, [
+                defaultStore.id,
+            ]);
+            return;
         }
-        const defaultChannel = await this.channelService.getDefaultChannel();
         for (const stockLocation of stockLocations) {
-            if (!stockLocation.channels.find(c => c.id === defaultChannel.id)) {
-                await this.channelService.assignToChannels(ctx, StockLocation, stockLocation.id, [
-                    defaultChannel.id,
+            const ownerStoreId = stockLocation.ownerStoreId;
+            if (
+                ownerStoreId != null &&
+                !stockLocation.stores.some(s => idsAreEqual(s.id, ownerStoreId))
+            ) {
+                await this.channelAssignmentService.insertRows(ctx, StockLocation, stockLocation.id, [
+                    ownerStoreId,
                 ]);
             }
         }

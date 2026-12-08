@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { Channel } from '../../entity/channel/channel.entity';
+import { Store } from '../../entity/store/store.entity';
 import { ResolvedUserPermissions } from '../helpers/role-permission-resolver/role-permission-resolver';
 
 import { RoleService } from './role.service';
@@ -28,7 +28,7 @@ function createRoleService(resolvePermissions: () => Promise<ResolvedUserPermiss
 function createAdminContext(userId: string): RequestContext {
     return new RequestContext({
         apiType: 'admin',
-        channel: new Channel({ id: 1, code: 'store-channel' }),
+        store: new Store({ id: 1, code: 'store-channel' }),
         isAuthorized: true,
         authorizedAsOwnerOnly: false,
         session: { user: { id: userId } } as any,

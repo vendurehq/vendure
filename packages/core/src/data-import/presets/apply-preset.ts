@@ -3,21 +3,22 @@ import { INestApplicationContext } from '@nestjs/common';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import {
-    Channel,
     Country,
     PaymentMethod,
     Product,
     ShippingMethod,
+    Store,
     TaxCategory,
     TaxRate,
     Zone,
 } from '../../entity';
 import { SeedSentinelService } from '../../service/helpers/seed-sentinel/seed-sentinel.service';
-import { ChannelService } from '../../service/services/channel.service';
 import { CountryService } from '../../service/services/country.service';
+import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { StockLocationService } from '../../service/services/stock-location.service';
+import { StoreService } from '../../service/services/store.service';
 import { TaxCategoryService } from '../../service/services/tax-category.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -64,7 +65,8 @@ export async function applyPreset(
     const sentinels = app.get(SeedSentinelService);
     const services: PresetServices = {
         configService: app.get(ConfigService),
-        channelService: app.get(ChannelService),
+        storeService: app.get(StoreService),
+        marketService: app.get(MarketService),
         zoneService: app.get(ZoneService),
         countryService: app.get(CountryService),
         taxCategoryService: app.get(TaxCategoryService),
@@ -81,7 +83,7 @@ export async function applyPreset(
         const countries = await connection.getRepository(txCtx, Country).count();
         const zones = await connection.getRepository(txCtx, Zone).count();
         const taxRates = await connection.getRepository(txCtx, TaxRate).count();
-        const channels = await connection.getRepository(txCtx, Channel).count();
+        const channels = await connection.getRepository(txCtx, Store).count();
         const taxCategories = await connection.getRepository(txCtx, TaxCategory).count();
         const shippingMethods = await connection.getRepository(txCtx, ShippingMethod).count();
         const paymentMethods = await connection.getRepository(txCtx, PaymentMethod).count();

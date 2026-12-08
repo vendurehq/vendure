@@ -2,11 +2,9 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { StockLocationService } from '../../services/stock-location.service';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
 import { isInStockLocationList } from '../utils/stock-location-list';
 
 import {
@@ -15,10 +13,11 @@ import {
     inChannel,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 
-export const noStockLocation = defineError<{ channel: Channel }>({
+export const noStockLocation = defineError<{ channel: StoreReadinessTarget }>({
     code: 'store.channel.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) =>
@@ -51,8 +50,7 @@ export async function checkStockLocations(
     return [{ ...finding, fixes: inChannel(input, finding.fixes) }];
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
-export const noMarketStockLocation = defineError<{ channel: Channel; market: Market }>({
+export const noMarketStockLocation = defineError<{ channel: StoreReadinessTarget; market: Market }>({
     code: 'store.market.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, market }) =>
@@ -75,7 +73,7 @@ export async function checkMarketStockLocations(
     }
     const storeLocationIds = await stockLocationService.getStoreStockLocationIds(
         ctx,
-        getStoreIdOfChannel(channel.id),
+        channel.id,
     );
     if (storeLocationIds.length === 0) {
         return [];
@@ -97,9 +95,8 @@ export async function checkMarketStockLocations(
         );
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_sales_channel tool.
 export const noSalesChannelStockLocation = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     salesChannel: SalesChannel;
     market: Market;
 }>({
@@ -123,7 +120,7 @@ export async function checkSalesChannelStockLocations(
         stockLocationService,
     }: { connection: TransactionalConnection; stockLocationService: StockLocationService },
 ): Promise<StoreReadinessFinding[]> {
-    const storeId = getStoreIdOfChannel(channel.id);
+    const storeId = channel.id;
     const salesChannels = await connection.getRepository(ctx, SalesChannel).find({
         where: { storeId },
         relations: { stockLocations: true, allowedMarkets: true },

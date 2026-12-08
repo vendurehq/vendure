@@ -453,7 +453,6 @@ export type CustomFields = {
     Administrator?: CustomFieldConfig[];
     ApiKey?: CustomFieldConfig[];
     Asset?: CustomFieldConfig[];
-    Channel?: CustomFieldConfig[];
     Collection?: CustomFieldConfig[];
     Customer?: CustomFieldConfig[];
     CustomerGroup?: CustomFieldConfig[];

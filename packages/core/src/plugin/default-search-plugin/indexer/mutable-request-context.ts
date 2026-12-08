@@ -1,5 +1,4 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 
 import {
     RequestContext,
@@ -7,7 +6,6 @@ import {
     SerializedRequestContext,
 } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
@@ -15,39 +13,30 @@ import { Store } from '../../../entity/store/store.entity';
 /**
  * @description
  * This is used during search index creation to allow us to use a single
- * RequestContext, but mutate the Channel. In this way, we can take
- * full advantage of the RequestContextCacheService, and _massively_ cut
- * down on the number of DB calls being made during indexing.
- *
- * The Store, Market and SalesChannel follow the Channel: `setChannel()` takes the Channel's
- * mirror as its `scope`. Without one, the context keeps its own scope while the Channel is the
- * original one, and builds the scope from the columns of any other Channel, as the
- * RequestContext constructor does. Like `RequestContext.copy()`, the context is global for
- * another Channel only if that Channel is the default Channel.
+ * RequestContext, but mutate the active Store, Market and SalesChannel scope. In this way, we can
+ * take full advantage of the RequestContextCacheService, and _massively_ cut down on the number of
+ * DB calls being made during indexing.
  */
 export class MutableRequestContext extends RequestContext {
     constructor(options: ConstructorParameters<typeof RequestContext>[0]) {
         super(options);
     }
-    private mutatedChannel: Channel | undefined;
     private mutatedScope: RequestContextScope | undefined;
+    private mutatedIsGlobal: boolean | undefined;
 
-    setChannel(channel: Channel, scope?: RequestContextScope) {
-        const sameChannel = idsAreEqual(channel.id, super.channel?.id);
-        this.mutatedChannel = channel;
-        // As in copy(): a global context without a Store stays without one in its own Channel
-        this.mutatedScope =
-            !scope && sameChannel
-                ? undefined
-                : RequestContext.scopeOf(channel, scope, sameChannel && super.isGlobal && !super.store);
-    }
-
-    get channel(): Channel {
-        return this.mutatedChannel ?? super.channel;
-    }
-
-    get channelId(): ID {
-        return this.mutatedChannel?.id ?? super.channelId;
+    setScope(scope: RequestContextScope, options?: { isGlobal?: boolean }) {
+        const sameStore =
+            scope.store?.id != null &&
+            super.store?.id != null &&
+            idsAreEqual(scope.store.id, super.store.id);
+        this.mutatedScope = scope;
+        this.mutatedIsGlobal = super.seller
+            ? false
+            : options?.isGlobal !== undefined
+              ? options.isGlobal
+              : sameStore
+                ? super.isGlobal
+                : !scope.store;
     }
 
     get currencyCode(): CurrencyCode | undefined {
@@ -67,23 +56,20 @@ export class MutableRequestContext extends RequestContext {
     }
 
     /**
-     * A copy re-scoped to a `channel` is scoped to it, not to a Channel set with `setChannel()`
+     * A copy re-scoped to a `scope` is scoped to it, not to a scope set with `setScope()`
      * on this context, which would otherwise override it.
      */
     copy(...args: Parameters<RequestContext['copy']>): RequestContext {
         const copy = super.copy(...args) as MutableRequestContext;
         if (args[0]) {
-            copy.mutatedChannel = undefined;
             copy.mutatedScope = undefined;
+            copy.mutatedIsGlobal = undefined;
         }
         return copy;
     }
 
     get isGlobal(): boolean {
-        if (!this.mutatedChannel || idsAreEqual(this.mutatedChannel.id, super.channel?.id)) {
-            return super.isGlobal;
-        }
-        return RequestContext.isDefaultChannel(this.mutatedChannel);
+        return this.mutatedIsGlobal !== undefined ? this.mutatedIsGlobal : super.isGlobal;
     }
 
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {

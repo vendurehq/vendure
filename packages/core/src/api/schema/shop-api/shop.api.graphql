@@ -1,6 +1,4 @@
 type Query {
-    "The active Channel"
-    activeChannel: Channel!
     "The active Store. Since 4.0.0"
     activeStore: Store!
     "The active Market. Since 4.0.0"

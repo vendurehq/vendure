@@ -2,27 +2,27 @@ import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { Channel } from '../../entity/channel/channel.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { ensureConfigLoaded } from '../config-helpers';
 
 /**
  * Unit tests for MultiChannelStockLocationStrategy.forAllocation().
  */
 
-const channel1 = new Channel({ id: 1, trackInventory: true, outOfStockThreshold: 0 });
+const store1 = new Store({ id: 1, trackInventory: true, outOfStockThreshold: 0 });
 
-function contextForChannel(channel: Channel): RequestContext {
+function contextForStore(store: Store): RequestContext {
     return new RequestContext({
         apiType: 'shop',
-        channel,
+        store,
         authorizedAsOwnerOnly: false,
         isAuthorized: true,
         session: {} as any,
-    } as any);
+    });
 }
 
 let ctxChannel1: RequestContext;
@@ -44,7 +44,7 @@ describe('MultiChannelStockLocationStrategy', () => {
     });
 
     beforeEach(async () => {
-        ctxChannel1 = contextForChannel(channel1);
+        ctxChannel1 = contextForStore(store1);
         // Dynamic import to avoid vitest circular dependency issue
         const { MultiChannelStockLocationStrategy } =
             await import('./multi-channel-stock-location-strategy.js');

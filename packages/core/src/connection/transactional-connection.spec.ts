@@ -1,9 +1,8 @@
 import {
+    Column,
     DataSource,
     Entity,
-    JoinTable,
     Logger,
-    ManyToMany,
     ManyToOne,
     OneToMany,
     PrimaryGeneratedColumn,
@@ -12,18 +11,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../api/common/request-context';
 import { TRANSACTION_ISOLATION_LEVEL_KEY, TRANSACTION_MANAGER_KEY } from '../common/constants';
+import { registerStoreRecordEntity } from '../entity/store-record/store-record-registry';
 
 import { TransactionalConnection } from './transactional-connection';
 import { FindOptionsRelationsInput } from './types';
 
-@Entity()
-class TestChannel {
-    @PrimaryGeneratedColumn()
-    id: number;
-}
-
 /**
- * A self-referencing, channel-aware entity. `joinTreeRelationsDynamically` joins
+ * A self-referencing, store-scoped entity. `joinTreeRelationsDynamically` joins
  * self-referencing relations manually, which is the behaviour these tests cover.
  */
 @Entity()
@@ -31,16 +25,16 @@ class TestNode {
     @PrimaryGeneratedColumn()
     id: number;
 
+    @Column()
+    storeId: number;
+
     @ManyToOne(() => TestNode, node => node.children, { nullable: true })
     parent: TestNode | null;
 
     @OneToMany(() => TestNode, node => node.parent)
     children: TestNode[];
-
-    @ManyToMany(() => TestChannel)
-    @JoinTable()
-    channels: TestChannel[];
 }
+registerStoreRecordEntity(TestNode);
 
 describe('TransactionalConnection', () => {
     let executedQueries: string[] = [];
@@ -60,7 +54,7 @@ describe('TransactionalConnection', () => {
     beforeAll(async () => {
         dataSource = new DataSource({
             type: 'sqljs',
-            entities: [TestNode, TestChannel],
+            entities: [TestNode],
             synchronize: true,
             logger: queryLogger,
         });
@@ -73,10 +67,10 @@ describe('TransactionalConnection', () => {
         await dataSource.destroy();
     });
 
-    describe('findByIdsInChannel', () => {
+    describe('findByIdsInStore', () => {
         async function collectQueriesFor(relations: FindOptionsRelationsInput<TestNode>): Promise<string[]> {
             executedQueries = [];
-            await connection.findByIdsInChannel(ctx, TestNode as any, [1], 1, { relations });
+            await connection.findByIdsInStore(ctx, TestNode as any, [1], 1, { relations });
             return executedQueries;
         }
 

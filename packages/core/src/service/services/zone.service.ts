@@ -20,7 +20,7 @@ import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel, TaxRate } from '../../entity';
+import { TaxRate } from '../../entity';
 import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Zone } from '../../entity/zone/zone.entity';
@@ -171,23 +171,6 @@ export class ZoneService {
             Permission.DeleteZone,
         ]);
         const deletedZone = new Zone(zone);
-        const channelsUsingZone = await this.connection
-            .getRepository(ctx, Channel)
-            .createQueryBuilder('channel')
-            .where('channel.defaultTaxZone = :id', { id })
-            .orWhere('channel.defaultShippingZone = :id', { id })
-            .getMany();
-
-        if (0 < channelsUsingZone.length) {
-            return {
-                result: DeletionResult.NOT_DELETED,
-                message: ctx.translate('message.zone-used-in-channels', {
-                    channelCodes: channelsUsingZone.map(t => t.code).join(', '),
-                }),
-            };
-        }
-
-        // Further Markets of a Store have zones of their own
         const marketsUsingZone = await this.connection
             .getRepository(ctx, Market)
             .createQueryBuilder('market')

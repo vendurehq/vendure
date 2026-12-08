@@ -208,7 +208,6 @@ export class StoreListingService {
         ]);
         for (const store of stores) {
             const { members, others } = await this.splitByMembership(ctx, Product, input.productIds, store);
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
             const channelId = store.id;
             if (input.status === StoreListingStatus.NOT_LISTED) {
                 if (members.length) {
@@ -253,7 +252,6 @@ export class StoreListingService {
                 input.productVariantIds,
                 store,
             );
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
             const channelId = store.id;
             if (input.status === StoreListingStatus.NOT_LISTED) {
                 if (members.length) {
@@ -297,7 +295,6 @@ export class StoreListingService {
                 : [Permission.DeleteCatalog, Permission.DeleteCollection],
         );
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
             const channelInput = { collectionIds: input.collectionIds, channelId: store.id };
             if (input.listed) {
                 await this.collectionService.assignCollectionsToChannel(ctx, channelInput);
@@ -320,7 +317,6 @@ export class StoreListingService {
         const stores = await this.getStores(ctx, input.storeIds, [Permission.UpdateStockLocation]);
         let result: StockLocation[] = [];
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
             result = await this.stockLocationService.assignStockLocationsToChannel(ctx, {
                 stockLocationIds: input.stockLocationIds,
                 channelId: store.id,
@@ -341,7 +337,6 @@ export class StoreListingService {
         const stores = await this.getStores(ctx, input.storeIds, [Permission.DeleteStockLocation]);
         let result: StockLocation[] = [];
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
             result = await this.stockLocationService.removeStockLocationsFromChannel(ctx, {
                 stockLocationIds: input.stockLocationIds,
                 channelId: store.id,
@@ -560,7 +555,7 @@ export class StoreListingService {
         ids: ID[],
     ): Promise<ID[]> {
         // Visible in the context, as the reads and the Channel mutations require
-        const found = await this.connection.findByIdsInChannel(
+        const found = await this.connection.findByIdsInStore(
             ctx,
             entityType as typeof Product,
             unique(ids),

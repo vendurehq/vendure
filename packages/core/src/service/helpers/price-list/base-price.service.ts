@@ -6,6 +6,7 @@ import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ForbiddenError, UserInputError } from '../../../common/error/errors';
+import { isWriteConflict } from '../../../connection/is-write-conflict';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -16,8 +17,8 @@ import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { canActForSeller } from '../seller-access/seller-access';
-import { newGlobalDefaultPriceList } from '../store-mirror/base-price-lists';
-import { isWriteConflict } from '../store-mirror/store-mirror';
+
+import { newGlobalDefaultPriceList } from './base-price-lists';
 
 import {
     GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,

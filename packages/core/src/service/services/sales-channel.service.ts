@@ -39,8 +39,8 @@ import {
 } from '../helpers/utils/sales-channel-values';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
-import { ChannelService } from './channel.service';
 import { StockLocationService } from './stock-location.service';
+import { StoreService } from './store.service';
 
 const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
 
@@ -65,7 +65,7 @@ export class SalesChannelService {
     constructor(
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
@@ -190,7 +190,7 @@ export class SalesChannelService {
             this.connection.getRepository(ctx, SalesChannel).save(salesChannel),
         );
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, saved);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         const result = await assertFound(this.findOne(ctx, saved.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'created', input));
         return result;
@@ -217,9 +217,6 @@ export class SalesChannelService {
             token: token !== salesChannel.token ? token : undefined,
         };
         if (changed.code || changed.token) {
-            if (await this.isDefault(ctx, salesChannel)) {
-                throw new UserInputError('error.sales-channel-default-follows-channel');
-            }
             await assertSalesChannelValuesFree(this.connection, ctx, changed);
         }
         const assortmentChanged = input.assortment != null && input.assortment !== salesChannel.assortment;
@@ -239,7 +236,7 @@ export class SalesChannelService {
             await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
         }
         await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         const result = await assertFound(this.findOne(ctx, salesChannel.id));
         await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
         return result;
@@ -319,7 +316,7 @@ export class SalesChannelService {
         }
         const deleted = new SalesChannel(salesChannel);
         await this.connection.getRepository(ctx, SalesChannel).delete(id);
-        this.channelService.clearStoreCaches(ctx);
+        this.storeService.clearStoreCaches(ctx);
         await this.eventBus.publish(new SalesChannelEvent(ctx, deleted, 'deleted', id));
         return { result: DeletionResult.DELETED };
     }

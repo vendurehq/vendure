@@ -155,10 +155,10 @@ async function readImplicitSlugRows(
     const tbl = (name: string) => escTable(queryRunner, qualifiedTableName(queryRunner, name));
     const notDeleted = softDelete ? `AND b.${esc('deletedAt')} IS NULL` : '';
     const [query, parameters] = queryRunner.connection.driver.escapeQueryWithParameters(
-        `SELECT b.${esc('id')} AS ${esc('id')}, c.${esc('id')} AS ${esc('channelId')},
+        `SELECT b.${esc('id')} AS ${esc('id')}, s.${esc('id')} AS ${esc('channelId')},
                 b.${esc('ownerStoreId')} AS ${esc('ownerStoreId')},
                 b.${esc('ownerSellerId')} AS ${esc('ownerSellerId')},
-                c.${esc('code')} AS ${esc('channelCode')},
+                s.${esc('code')} AS ${esc('channelCode')},
                 t.${esc('languageCode')} AS ${esc('languageCode')}, t.${esc('slug')} AS ${esc('slug')}
          FROM ${tbl(`${base}_translation`)} t
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
@@ -166,11 +166,9 @@ async function readImplicitSlugRows(
          INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('ownerStoreId')}
              OR (b.${esc('ownerStoreId')} IS NULL AND b.${esc('ownerSellerId')} IS NULL
                  AND s.${esc('globalCatalog')} = :all)
-         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = s.${esc('id')}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
         { all: 'ALL' },
     );
-    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists, so the join to channel gives its code.
     return queryRunner.query(query, parameters);
 }
 

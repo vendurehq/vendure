@@ -5,11 +5,11 @@ import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { ensureConfigLoaded } from '../config-helpers';
 
 import { DefaultStockLocationStrategy } from './default-stock-location-strategy';
@@ -65,21 +65,21 @@ describe('DefaultStockLocationStrategy', () => {
     function contextWithChannel(trackInventory: boolean, outOfStockThreshold = 0): RequestContext {
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: 1, trackInventory, outOfStockThreshold }),
+            store: new Store({ id: 1, trackInventory, outOfStockThreshold }),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
-        } as any);
+        });
     }
 
     beforeEach(() => {
         ctx = new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: 1, trackInventory: true, outOfStockThreshold: 0 }),
+            store: new Store({ id: 1, trackInventory: true, outOfStockThreshold: 0 }),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
-        } as any);
+        });
         strategy = new DefaultStockLocationStrategy();
     });
 

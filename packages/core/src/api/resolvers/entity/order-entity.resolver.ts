@@ -4,12 +4,12 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { holdsSomePermissionFor } from '../../../common/permission-coverage';
-import { assertFound, idsAreEqual } from '../../../common/utils';
+import { assertFound } from '../../../common/utils';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
-import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SellerService } from '../../../service/services/seller.service';
@@ -128,7 +128,7 @@ export class OrderEntityResolver {
 export class OrderAdminEntityResolver {
     constructor(
         private orderService: OrderService,
-        private channelService: ChannelService,
+        private connection: TransactionalConnection,
         private sellerService: SellerService,
         private translator: TranslatorService,
     ) {}
@@ -150,17 +150,13 @@ export class OrderAdminEntityResolver {
         if (order.market) {
             return order.market;
         }
-        if (order.marketId == null || order.storeId == null) {
+        if (order.marketId == null) {
             return null;
         }
-        const markets = await this.channelService.getStoreMarkets(ctx, order.storeId);
-        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
-    }
-
-    @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        return channels.filter(channel => this.holdsPermissionsInChannel(ctx, channel.id));
+        const market = await this.connection
+            .getRepository(ctx, Market)
+            .findOne({ where: { id: order.marketId } });
+        return market ?? null;
     }
 
     @ResolveField()
@@ -179,29 +175,31 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
-        // Only return seller orders on those channels to which the active user has access.
-        return sellerOrders.filter(sellerOrder =>
-            sellerOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id)),
-        );
+        // Only return seller orders in scopes to which the active user has access.
+        return sellerOrders.filter(sellerOrder => this.holdsPermissionsForOrder(ctx, sellerOrder));
     }
 
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // Only return the aggregate order if the active user has permissions on one of its channels
-        return aggregateOrder &&
-            aggregateOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id))
+        // Only return the aggregate order if the active user has permissions on its Store
+        return aggregateOrder && this.holdsPermissionsForOrder(ctx, aggregateOrder)
             ? aggregateOrder
             : undefined;
     }
 
     /**
-     * Whether the active user holds any permission in the Store of the Channel, which has the
-     * Channel's id. A global role assignment covers every Store.
+     * Whether the active user holds any permission covering the Order's Store or Seller.
+     * A global role assignment covers every Store and Seller.
      */
-    private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
-        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
+    private holdsPermissionsForOrder(ctx: RequestContext, order: Order): boolean {
         const user = ctx.session?.user;
-        return !!user && holdsSomePermissionFor(user, { storeId: channelId });
+        if (!user) {
+            return false;
+        }
+        return holdsSomePermissionFor(user, {
+            storeId: order.storeId ?? undefined,
+            sellerId: order.sellerId ?? undefined,
+        });
     }
 }

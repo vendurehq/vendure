@@ -4,7 +4,6 @@ import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomZoneFields } from '../custom-entity-fields';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { Country } from '../region/country.entity';
@@ -43,12 +42,6 @@ export class Zone extends VendureEntity implements HasCustomFields, Owned {
 
     @Column(type => CustomZoneFields)
     customFields: CustomZoneFields;
-
-    @OneToMany(type => Channel, country => country.defaultShippingZone)
-    defaultShippingZoneChannels: Channel[];
-
-    @OneToMany(type => Channel, country => country.defaultTaxZone)
-    defaultTaxZoneChannels: Channel[];
 
     @OneToMany(type => TaxRate, taxRate => taxRate.zone)
     taxRates: TaxRate[];

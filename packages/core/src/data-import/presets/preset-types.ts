@@ -2,11 +2,12 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { ConfigService } from '../../config/config.service';
-import { ChannelService } from '../../service/services/channel.service';
 import { CountryService } from '../../service/services/country.service';
+import { MarketService } from '../../service/services/market.service';
 import { PaymentMethodService } from '../../service/services/payment-method.service';
 import { ShippingMethodService } from '../../service/services/shipping-method.service';
 import { StockLocationService } from '../../service/services/stock-location.service';
+import { StoreService } from '../../service/services/store.service';
 import { TaxCategoryService } from '../../service/services/tax-category.service';
 import { TaxRateService } from '../../service/services/tax-rate.service';
 import { ZoneService } from '../../service/services/zone.service';
@@ -34,7 +35,8 @@ export interface PresetOptionDefinition {
  */
 export interface PresetServices {
     configService: ConfigService;
-    channelService: ChannelService;
+    storeService: StoreService;
+    marketService: MarketService;
     zoneService: ZoneService;
     countryService: CountryService;
     taxCategoryService: TaxCategoryService;

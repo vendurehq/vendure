@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
-    mirrorScopeOf,
     MockTaxRateService,
     taxCategoryStandard,
     zoneDefault,
@@ -100,28 +101,31 @@ describe('ProductPriceApplicator', () => {
         return applicator;
     }
 
-    it('applies correct tax zone per channel with MutableRequestContext', async () => {
+    function scopeFor(id: string, defaultTaxZone: typeof zoneDefault) {
+        return {
+            store: new Store({ id, code: id }),
+            market: new Market({
+                id,
+                storeId: id,
+                code: id,
+                defaultTaxZone,
+                defaultTaxZoneId: defaultTaxZone.id,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+            }),
+            salesChannel: new SalesChannel({ id, storeId: id, code: id, token: id }),
+        };
+    }
+
+    it('applies correct tax zone per store with MutableRequestContext', async () => {
         const applicator = createApplicator();
 
-        const channelA = new Channel({
-            id: 'channel-a',
-            code: 'channel-a',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
-        const channelB = new Channel({
-            id: 'channel-b',
-            code: 'channel-b',
-            defaultTaxZone: zoneOther,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
+        const scopeA = scopeFor('channel-a', zoneDefault);
+        const scopeB = scopeFor('channel-b', zoneOther);
 
         const ctx = new MutableRequestContext({
             apiType: 'admin',
-            channel: channelA,
-            ...mirrorScopeOf(channelA),
+            ...scopeA,
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -133,42 +137,30 @@ describe('ProductPriceApplicator', () => {
                 taxCategory: taxCategoryStandard,
             });
 
-        // Apply price with channel A (zoneDefault = 20% standard tax)
-        ctx.setChannel(channelA, mirrorScopeOf(channelA));
+        // Apply price with store A (zoneDefault = 20% standard tax)
+        ctx.setScope(scopeA);
         const variantA = createVariant();
         await applicator.applyChannelPriceAndTax(variantA, ctx);
         expect(variantA.taxRateApplied.value).toBe(20);
 
-        // Switch to channel B (zoneOther = 15% standard tax)
-        ctx.setChannel(channelB, mirrorScopeOf(channelB));
+        // Switch to store B (zoneOther = 15% standard tax)
+        ctx.setScope(scopeB);
         const variantB = createVariant();
         await applicator.applyChannelPriceAndTax(variantB, ctx);
 
-        // Without the fix, this would return 20 (channel A's cached tax zone)
+        // Without the fix, this would return 20 (store A's cached tax zone)
         expect(variantB.taxRateApplied.value).toBe(15);
 
-        // Switch back to channel A to verify its cache entry is intact
-        ctx.setChannel(channelA, mirrorScopeOf(channelA));
+        // Switch back to store A to verify its cache entry is intact
+        ctx.setScope(scopeA);
         const variantA2 = createVariant();
         await applicator.applyChannelPriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
     });
 
     describe('resolving the catalog prices of the active Store', () => {
-        const channelA = new Channel({
-            id: 'channel-a',
-            code: 'channel-a',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
-        const channelB = new Channel({
-            id: 'channel-b',
-            code: 'channel-b',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
+        const scopeA = scopeFor('channel-a', zoneDefault);
+        const scopeB = scopeFor('channel-b', zoneDefault);
         const stored = [
             { variantId: 'v1', storeId: 'channel-a', price: 1000 },
             { variantId: 'v1', storeId: 'channel-b', price: 2000 },
@@ -177,8 +169,7 @@ describe('ProductPriceApplicator', () => {
         const createCtx = () =>
             new MutableRequestContext({
                 apiType: 'admin',
-                channel: channelA,
-                ...mirrorScopeOf(channelA),
+                ...scopeA,
                 authorizedAsOwnerOnly: false,
                 isAuthorized: true,
                 session: {} as any,
@@ -279,10 +270,10 @@ describe('ProductPriceApplicator', () => {
 
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
-            ctx.setChannel(channelB, mirrorScopeOf(channelB));
+            ctx.setScope(scopeB);
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(2000);
-            ctx.setChannel(channelA, mirrorScopeOf(channelA));
+            ctx.setScope(scopeA);
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
 

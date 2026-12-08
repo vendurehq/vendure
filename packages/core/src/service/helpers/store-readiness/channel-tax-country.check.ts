@@ -2,7 +2,6 @@ import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
@@ -14,11 +13,12 @@ import {
     countryMembers,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 
 interface TaxCountryDetails {
-    channel: Channel;
+    channel: StoreReadinessTarget;
     taxCountryCode: string;
 }
 
@@ -37,7 +37,7 @@ export const taxCountryUnknown = defineError<TaxCountryDetails>({
             : '.'),
     fix: ({ channel }) => [
         {
-            path: adminToolPath('update_channel'),
+            path: adminToolPath('update_store'),
             input: { id: channel.id, input: { taxCountryCode: null } },
             description:
                 'Clear the tax country, or set "taxCountryCode" to the code of the country whose rate ' +
@@ -67,8 +67,7 @@ export const taxCountryOutsideDefaultZone = defineError<TaxCountryOutsideZoneDet
     ],
 });
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
-export const noMarketTaxCountry = defineError<{ channel: Channel; market: Market }>({
+export const noMarketTaxCountry = defineError<{ channel: StoreReadinessTarget; market: Market }>({
     code: 'store.market.no-tax-country',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, market }) =>

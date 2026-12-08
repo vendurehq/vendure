@@ -1,6 +1,5 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 
@@ -11,11 +10,12 @@ import {
     ChannelReadinessInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 
 interface DefaultZoneDetails {
-    channel: Channel;
+    channel: StoreReadinessTarget;
     /** A Zone the fix can suggest, when the Channel ships anywhere. */
     candidate?: Zone;
 }
@@ -26,7 +26,7 @@ function setZoneFix(field: 'defaultTaxZoneId' | 'defaultShippingZoneId', details
     }
     return [
         {
-            path: adminToolPath('update_channel'),
+            path: adminToolPath('update_store'),
             input: { id: details.channel.id, input: { [field]: details.candidate.id } },
             description: `Use the zone "${details.candidate.name}", or another zone from ${adminToolName('list_zones')}.`,
         },
@@ -48,8 +48,7 @@ export const noDefaultShippingZone = defineError<DefaultZoneDetails>({
     fix: details => setZoneFix('defaultShippingZoneId', details),
 });
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
-export const noMarketDefaultTaxZone = defineError<{ channel: Channel; market: Market }>({
+export const noMarketDefaultTaxZone = defineError<{ channel: StoreReadinessTarget; market: Market }>({
     code: 'store.market.no-default-tax-zone',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, market }) =>

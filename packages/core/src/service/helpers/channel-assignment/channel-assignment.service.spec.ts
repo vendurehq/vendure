@@ -27,23 +27,23 @@ import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 
 import { validateChannelAssignmentMetadata } from './channel-assignment.service';
 
-@Entity('channel')
-class TestChannel {
+@Entity('store')
+class TestStore {
     @PrimaryGeneratedColumn() id: number;
 }
 
-// A ChannelAware entity whose junction is not synchronized, with a matching assignment entity
+// A StoreAware entity whose junction is not synchronized, with a matching assignment entity
 @Entity('thing')
 class Thing {
     @PrimaryGeneratedColumn() id: number;
-    @ManyToMany(() => TestChannel)
+    @ManyToMany(() => TestStore)
     @JoinTable({ synchronize: false })
-    channels: TestChannel[];
+    stores: TestStore[];
 }
-@Entity('thing_channels_channel')
-class ThingChannel {
+@Entity('thing_stores_store')
+class ThingStore {
     @PrimaryColumn() thingId: number;
-    @PrimaryColumn() channelId: number;
+    @PrimaryColumn() storeId: number;
     @Column({ nullable: true }) flag: boolean;
 }
 
@@ -51,14 +51,14 @@ class ThingChannel {
 @Entity('synced_thing')
 class SyncedThing {
     @PrimaryGeneratedColumn() id: number;
-    @ManyToMany(() => TestChannel)
+    @ManyToMany(() => TestStore)
     @JoinTable()
-    channels: TestChannel[];
+    stores: TestStore[];
 }
-@Entity('synced_thing_channels_channel')
-class SyncedThingChannel {
+@Entity('synced_thing_stores_store')
+class SyncedThingStore {
     @PrimaryColumn() syncedThingId: number;
-    @PrimaryColumn() channelId: number;
+    @PrimaryColumn() storeId: number;
     @Column({ nullable: true }) flag: boolean;
 }
 
@@ -66,58 +66,58 @@ class SyncedThingChannel {
 @Entity('orphan_thing')
 class OrphanThing {
     @PrimaryGeneratedColumn() id: number;
-    @ManyToMany(() => TestChannel)
+    @ManyToMany(() => TestStore)
     @JoinTable({ synchronize: false })
-    channels: TestChannel[];
+    stores: TestStore[];
 }
 
 // An assignment entity whose key columns don't match the junction (e.g. another naming strategy)
 @Entity('mismatched_thing')
 class MismatchedThing {
     @PrimaryGeneratedColumn() id: number;
-    @ManyToMany(() => TestChannel)
+    @ManyToMany(() => TestStore)
     @JoinTable({ synchronize: false })
-    channels: TestChannel[];
+    stores: TestStore[];
 }
-@Entity('mismatched_thing_channels_channel')
-class MismatchedThingChannel {
+@Entity('mismatched_thing_stores_store')
+class MismatchedThingStore {
     @PrimaryColumn() mismatched_thing_id: number;
-    @PrimaryColumn() channelId: number;
+    @PrimaryColumn() storeId: number;
 }
 
 // An assignment entity declaring a relation outside of its custom fields
 @Entity('related_thing')
 class RelatedThing {
     @PrimaryGeneratedColumn() id: number;
-    @ManyToMany(() => TestChannel)
+    @ManyToMany(() => TestStore)
     @JoinTable({ synchronize: false })
-    channels: TestChannel[];
+    stores: TestStore[];
 }
-@Entity('related_thing_channels_channel')
-class RelatedThingChannel {
+@Entity('related_thing_stores_store')
+class RelatedThingStore {
     @PrimaryColumn() relatedThingId: number;
-    @PrimaryColumn() channelId: number;
-    @ManyToOne(() => TestChannel) featuredChannel: TestChannel;
+    @PrimaryColumn() storeId: number;
+    @ManyToOne(() => TestStore) featuredStore: TestStore;
 }
 
 const registryEntry = (entity: () => any, entityProperty: string, tableName: string) =>
     ({ entity, entityProperty, tableName }) as ChannelAssignmentEntityOptions;
 
 const registry = new Map<any, ChannelAssignmentEntityOptions>([
-    [ThingChannel, registryEntry(() => Thing, 'thing', 'thing_channels_channel')],
-    [SyncedThingChannel, registryEntry(() => SyncedThing, 'syncedThing', 'synced_thing_channels_channel')],
+    [ThingStore, registryEntry(() => Thing, 'thing', 'thing_stores_store')],
+    [SyncedThingStore, registryEntry(() => SyncedThing, 'syncedThing', 'synced_thing_stores_store')],
     [
-        MismatchedThingChannel,
-        registryEntry(() => MismatchedThing, 'mismatchedThing', 'mismatched_thing_channels_channel'),
+        MismatchedThingStore,
+        registryEntry(() => MismatchedThing, 'mismatchedThing', 'mismatched_thing_stores_store'),
     ],
     [
-        RelatedThingChannel,
-        registryEntry(() => RelatedThing, 'relatedThing', 'related_thing_channels_channel'),
+        RelatedThingStore,
+        registryEntry(() => RelatedThing, 'relatedThing', 'related_thing_stores_store'),
     ],
 ]);
 
 async function metadataFor(entities: Array<new () => any>) {
-    const dataSource = new DataSource({ type: 'sqljs', entities: [TestChannel, ...entities] });
+    const dataSource = new DataSource({ type: 'sqljs', entities: [TestStore, ...entities] });
     await dataSource.initialize();
     const { entityMetadatas } = dataSource;
     await dataSource.destroy();
@@ -187,54 +187,54 @@ describe('validateChannelAssignmentMetadata() with the core entities', () => {
 
         // The first mismatching entity is reported, which depends on the order the entities load in
         expect(() => validateChannelAssignmentMetadata(entityMetadatas)).toThrow(
-            /"(\w+)_store" of \w+ .* primary columns (\w+)Id, storeId; found "\1_store" with \2_id, store_id/,
+            /"(\w+)_store" of \w+ .* primary columns \w+Id, storeId; found "\1_store" with \w+_id, store_id/,
         );
     });
 });
 
 describe('validateChannelAssignmentMetadata()', () => {
     it('accepts an unsynchronized junction owned by a matching assignment entity', async () => {
-        const metadatas = await metadataFor([Thing, ThingChannel]);
+        const metadatas = await metadataFor([Thing, ThingStore]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).not.toThrow();
     });
 
-    it('accepts a ChannelAware entity without an assignment entity, on a synchronized junction', async () => {
+    it('accepts a StoreAware entity without an assignment entity, on a synchronized junction', async () => {
         const metadatas = await metadataFor([SyncedThing]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).not.toThrow();
     });
 
     it('rejects an assignment entity on a junction which TypeORM synchronizes', async () => {
-        const metadatas = await metadataFor([SyncedThing, SyncedThingChannel]);
+        const metadatas = await metadataFor([SyncedThing, SyncedThingStore]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /SyncedThingChannel maps the "synced_thing_channels_channel" table, so .* must use `@JoinTable\(\{ synchronize: false \}\)`/,
+            /SyncedThingStore maps the "synced_thing_stores_store" table, so .* must use `@JoinTable\(\{ synchronize: false \}\)`/,
         );
     });
 
     it('rejects an unregistered entity on a junction which TypeORM synchronizes', async () => {
-        const metadatas = await metadataFor([SyncedThing, SyncedThingChannel]);
+        const metadatas = await metadataFor([SyncedThing, SyncedThingStore]);
         expect(() => validateChannelAssignmentMetadata(metadatas, new Map())).toThrow(
-            /SyncedThingChannel maps the "synced_thing_channels_channel" table/,
+            /SyncedThingStore maps the "synced_thing_stores_store" table/,
         );
     });
 
     it('rejects an unsynchronized junction without an assignment entity', async () => {
         const metadatas = await metadataFor([OrphanThing]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /"orphan_thing_channels_channel" of OrphanThing must be owned by an assignment entity/,
+            /"orphan_thing_stores_store" of OrphanThing must be owned by an assignment entity/,
         );
     });
 
     it('rejects an assignment entity whose key columns do not match the junction', async () => {
-        const metadatas = await metadataFor([MismatchedThing, MismatchedThingChannel]);
+        const metadatas = await metadataFor([MismatchedThing, MismatchedThingStore]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /found "mismatched_thing_channels_channel" with channelId, mismatched_thing_id/,
+            /found "mismatched_thing_stores_store" with mismatched_thing_id, storeId/,
         );
     });
 
     it('rejects a relation declared directly on an assignment entity', async () => {
-        const metadatas = await metadataFor([RelatedThing, RelatedThingChannel]);
+        const metadatas = await metadataFor([RelatedThing, RelatedThingStore]);
         expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /RelatedThingChannel declares the relation\(s\) "featuredChannel"/,
+            /RelatedThingStore declares the relation\(s\) "featuredStore"/,
         );
     });
 });

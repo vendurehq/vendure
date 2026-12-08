@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { TelemetryConfig, TelemetryFeatures } from '../telemetry.types';
 
 /**
@@ -26,7 +26,7 @@ export class FeaturesCollector {
 
         // Run all DB queries in parallel — they are independent
         const [multiChannel, sellerCount, multiStockLocation, apiKeysEnabled] = await Promise.all([
-            this.safeCount(dbReady, Channel, count => count > 1),
+            this.safeCount(dbReady, Store, count => count > 1),
             this.safeCount(dbReady, Seller, count => count),
             this.safeCount(dbReady, StockLocation, count => count > 1),
             this.safeCount(dbReady, ApiKey, count => count > 0),

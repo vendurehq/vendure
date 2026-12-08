@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignFacetsToChannelInput,
     CreateFacetInput,
     DeletionResponse,
     DeletionResult,
     LanguageCode,
     Permission,
-    RemoveFacetFromChannelResult,
-    RemoveFacetsFromChannelInput,
     UpdateFacetInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -15,22 +12,15 @@ import { IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import {
-    EntityNotFoundError,
-    ErrorResultUnion,
-    FacetInUseError,
-    ForbiddenError,
-    Instrument,
-    UserInputError,
-} from '../../common';
+import { EntityNotFoundError, Instrument } from '../../common';
 import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
+import { toTypeOrmFindOptions } from '../../connection/to-typeorm-find-options';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { EntityOwner, VendureFindOneOptions } from '../../connection/types';
-import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { FacetTranslation } from '../../entity/facet/facet-translation.entity';
 import { Facet } from '../../entity/facet/facet.entity';
 import { EventBus } from '../../event-bus';
@@ -40,17 +30,10 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    getReadableOwners,
-    getStoreIdOfRead,
-    isReadableOwned,
-    isVisibleInStore,
-} from '../helpers/utils/owner-scope';
+import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
-import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
-import { RoleService } from './role.service';
 
 /**
  * @description
@@ -67,11 +50,9 @@ export class FacetService {
         private translatableSaver: TranslatableSaver,
         private listQueryBuilder: ListQueryBuilder,
         private configService: ConfigService,
-        private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private translator: TranslatorService,
-        private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
@@ -82,9 +63,8 @@ export class FacetService {
     ): Promise<PaginatedList<Translated<Facet>>> {
         return this.listQueryBuilder
             .build(Facet, options, {
-                relations: relations ?? ['values', 'values.facet', 'channels'],
+                relations: relations ?? ['values', 'values.facet'],
                 ctx,
-                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -103,12 +83,12 @@ export class FacetService {
         relations?: RelationPaths<Facet>,
     ): Promise<Translated<Facet> | undefined> {
         return this.findOneReadable(ctx, facetId, {
-            relations: relations ?? ['values', 'values.facet', 'channels'],
+            relations: relations ?? ['values', 'values.facet'],
         }).then(facet => (facet && this.translateWithReadableValues(ctx, facet)) ?? undefined);
     }
 
     /**
-     * A Facet of the active Channel which the context may read: a global one, or one of the
+     * A Facet which the context may read: a global one, or one of the
      * Store of the context. A global context reads every owner.
      */
     private async findOneReadable(
@@ -116,13 +96,15 @@ export class FacetService {
         facetId: ID,
         options: VendureFindOneOptions<Facet> = {},
     ): Promise<Facet | undefined> {
-        const facet = await this.connection.findOneInChannel(
-            ctx,
-            Facet,
-            facetId,
-            getStoreIdOfRead(ctx),
-            options,
-        );
+        const owners = getReadableOwners(ctx);
+        if (owners) {
+            return this.connection.findOneOwnedBy(ctx, Facet, facetId, owners, options);
+        }
+        const findOptions = toTypeOrmFindOptions<Facet, VendureFindOneOptions<Facet>>(options);
+        const facet = await this.connection.getRepository(ctx, Facet).findOne({
+            ...findOptions,
+            where: { ...(findOptions.where || {}), id: facetId },
+        });
         return facet && isReadableOwned(ctx, facet) ? facet : undefined;
     }
 
@@ -210,7 +192,6 @@ export class FacetService {
             beforeSave: async f => {
                 Object.assign(f, owner);
                 f.code = await this.ensureUniqueCode(ctx, f.code, f);
-                await this.channelService.assignToCurrentChannel(f, ctx);
             },
         });
         const facetWithRelations = await this.customFieldRelationService.updateRelations(
@@ -321,121 +302,5 @@ export class FacetService {
         } while (conflict);
 
         return candidate;
-    }
-
-    /**
-     * @description
-     * Assigns Facets to the specified Channel
-     */
-    async assignFacetsToChannel(
-        ctx: RequestContext,
-        input: AssignFacetsToChannelInput,
-    ): Promise<Array<Translated<Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateFacet, Permission.UpdateCatalog],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const facetsToAssign = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
-                relations: { values: true },
-            })
-            .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
-        // Only the values which the target Channel's Store can see: the global ones and its own. A
-        // value of another Store would be hidden there anyway.
-        // TODO(v4-channels P11-2): the target Channel's Store has the Channel's id while Channel exists.
-        const valuesToAssign = facetsToAssign.flatMap(facet =>
-            facet.values.filter(value => isVisibleInStore(value, input.channelId)),
-        );
-
-        await Promise.all<any>([
-            ...facetsToAssign.map(async facet => {
-                return this.channelService.assignToChannels(ctx, Facet, facet.id, [input.channelId]);
-            }),
-            ...valuesToAssign.map(async value =>
-                this.channelService.assignToChannels(ctx, FacetValue, value.id, [input.channelId]),
-            ),
-        ]);
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                Facet,
-                facetsToAssign.map(f => f.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
-    }
-
-    /**
-     * @description
-     * Remove Facets from the specified Channel
-     */
-    async removeFacetsFromChannel(
-        ctx: RequestContext,
-        input: RemoveFacetsFromChannelInput,
-    ): Promise<Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteFacet, Permission.DeleteCatalog],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const facetsToRemove = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
-                relations: { values: true },
-            })
-            .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
-
-        // Every value of a removed Facet leaves the Channel, whoever owns it: a value whose Facet is
-        // not in the Channel would be an orphan there. The in-use check counts them all.
-        const results: Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>> = [];
-
-        for (const facet of facetsToRemove) {
-            let productCount = 0;
-            let variantCount = 0;
-            if (facet.values.length) {
-                const counts = await this.facetValueService.checkFacetValueUsage(
-                    ctx,
-                    facet.values.map(fv => fv.id),
-                    input.channelId,
-                );
-                productCount = counts.productCount;
-                variantCount = counts.variantCount;
-
-                const isInUse = !!(productCount || variantCount);
-                const both = !!(productCount && variantCount) ? 'both' : 'single';
-                const i18nVars = { products: productCount, variants: variantCount, both };
-                let result: Translated<Facet> | undefined;
-
-                if (!isInUse || input.force) {
-                    await this.channelService.removeFromChannels(ctx, Facet, facet.id, [input.channelId]);
-                    await Promise.all(
-                        facet.values.map(fv =>
-                            this.channelService.removeFromChannels(ctx, FacetValue, fv.id, [input.channelId]),
-                        ),
-                    );
-                    result = await this.findOne(ctx, facet.id);
-                    if (result) {
-                        results.push(result);
-                    }
-                } else {
-                    results.push(new FacetInUseError({ facetCode: facet.code, productCount, variantCount }));
-                }
-            }
-        }
-
-        return results;
     }
 }

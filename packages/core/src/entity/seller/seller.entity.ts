@@ -1,7 +1,6 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { Column, Entity, OneToMany } from 'typeorm';
 
-import { Channel } from '..';
 import { SoftDeletable } from '../../common/types/common-types';
 import { Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -54,7 +53,4 @@ export class Seller extends VendureEntity implements SoftDeletable, HasCustomFie
 
     @Column(type => CustomSellerFields)
     customFields: CustomSellerFields;
-
-    @OneToMany(type => Channel, channel => channel.seller)
-    channels: Channel[];
 }

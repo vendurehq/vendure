@@ -21,7 +21,7 @@ import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../helpers/store-mirror/store-mirror';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../../common/constants';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
 

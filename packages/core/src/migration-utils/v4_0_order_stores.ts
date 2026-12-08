@@ -4,7 +4,6 @@ import { QueryRunner } from 'typeorm';
 
 import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
 import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
@@ -87,7 +86,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
     const stores = await sql.rows<{ id: ID; defaultMarketId: ID | null }>(
         `SELECT ${esc('id')}, ${esc('defaultMarketId')} FROM ${tbl('store')}`,
     );
-    if (!defaultChannel || !stores.some(s => idsAreEqual(s.id, getStoreIdOfChannel(defaultChannel.id)))) {
+    if (!defaultChannel || !stores.some(s => idsAreEqual(s.id, defaultChannel.id))) {
         throw new Error(
             'The default Channel has no Store. Call migrateChannelsToStores() before migrateOrdersToStores().',
         );
@@ -148,7 +147,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
                 defaultChannel.id,
                 sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
             );
-            const storeId = getStoreIdOfChannel(channelId);
+            const storeId = channelId;
             const marketId = marketOf(storeId, order.currencyCode);
             const salesChannelId = salesChannels.find(s => idsAreEqual(s.storeId, storeId))?.id ?? null;
             if (marketId == null) {
@@ -165,7 +164,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
                 migrated++;
             }
             const key = `${String(storeId)}:${String(marketId)}:${String(salesChannelId)}`;
-            const group = groups.get(key) ?? { storeId, marketId, salesChannelId, ids: [] };
+            const group = groups.get(key) ?? { storeId, marketId, salesChannelId, ids: [] as ID[] };
             group.ids.push(order.id);
             groups.set(key, group);
         }
@@ -328,7 +327,7 @@ async function migrateSellerOrdersToAggregateScope(sql: MigrationSql): Promise<n
         const groups = new Map<string, { storeId: ID; marketId: ID; salesChannelId: ID | null; ids: ID[] }>();
         for (const { id, storeId, marketId, salesChannelId } of orders) {
             const key = `${String(storeId)}:${String(marketId)}:${String(salesChannelId)}`;
-            const group = groups.get(key) ?? { storeId, marketId, salesChannelId, ids: [] };
+            const group = groups.get(key) ?? { storeId, marketId, salesChannelId, ids: [] as ID[] };
             group.ids.push(id);
             groups.set(key, group);
         }

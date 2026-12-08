@@ -4,7 +4,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../../entity/store/store.entity';
 
@@ -58,10 +57,7 @@ export async function assertSalesChannelValuesFree(
     }
     if (token) {
         const holders = await repository.find({ where: { token }, select: { id: true, storeId: true } });
-        const channelHolders = options.exceptStoreDefaults
-            ? []
-            : await connection.getRepository(ctx, Channel).find({ where: { token }, select: { id: true } });
-        if (channelHolders.length || (await isTaken(holders))) {
+        if (await isTaken(holders)) {
             throw new UserInputError('error.sales-channel-token-taken', { token });
         }
     }

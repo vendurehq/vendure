@@ -38,9 +38,11 @@ export class JobEntityResolver {
             const session = ctx._session as Record<string, any> | undefined;
             copy.ctx = {
                 ...pick(ctx, ['_apiType', '_languageCode', '_authorizedAsOwnerOnly', '_isAuthorized']),
-                // Only the identifying fields: the full Channel can carry custom fields which
-                // are restricted by permission or internal.
-                _channel: ctx._channel ? pick(ctx._channel, ['id', 'code', 'token']) : {},
+                // Only the identifying fields: the full Store/Market/SalesChannel can carry custom fields
+                // which are restricted by permission or internal, and SalesChannel carries its token.
+                ...(ctx._store ? { _store: pick(ctx._store, ['id', 'code']) } : {}),
+                ...(ctx._market ? { _market: pick(ctx._market, ['id', 'code', 'currencyCode']) } : {}),
+                ...(ctx._salesChannel ? { _salesChannel: pick(ctx._salesChannel, ['id', 'code']) } : {}),
                 _session: session
                     ? {
                           ...omit(session, ['token']),
@@ -69,7 +71,6 @@ export class JobEntityResolver {
         return (
             typeof input === 'object' &&
             input.hasOwnProperty('_apiType') &&
-            input.hasOwnProperty('_channel') &&
             input.hasOwnProperty('_languageCode')
         );
     }

@@ -2,11 +2,6 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import {
-    isPureSellerChannelSql,
-    PURE_SELLER_KIND,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, MigrationSql } from './migration-sql';
 import {
@@ -15,6 +10,11 @@ import {
     findDefaultStore,
     readChannelJoinTable,
 } from './plugin-entity-channels';
+import {
+    isPureSellerChannelSql,
+    PURE_SELLER_KIND,
+    SELLER_CHANNEL_TABLE,
+} from './v4_0_seller_channel_table';
 
 type RawId = string | number;
 

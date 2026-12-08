@@ -8,10 +8,7 @@ import {
     IsNull,
     SelectQueryBuilder,
 } from 'typeorm';
-import type {
-    ChannelAssignment,
-    StoreAssignment,
-} from '../../../entity/channel-assignment/channel-assignment';
+import type { StoreAssignment } from '../../../entity/channel-assignment/channel-assignment';
 import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -40,8 +37,9 @@ import {
     registerChannelCustomFieldsStore,
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { EventBus } from '../../../event-bus/event-bus';
+import { StoreAssignmentEvent } from '../../../event-bus/events/store-assignment-event';
 
 import {
     getStoreIdsOf,
@@ -53,24 +51,21 @@ import {
 } from './store-catalog-membership';
 
 /**
- * Describes how a ChannelAware entity's channel assignment rows are stored.
+ * Describes how an entity's Store assignment rows are stored.
  */
 export interface ChannelAssignmentMetadata {
-    /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
+    /** The Store assignment entity, such as `ProductStore` or `Listing` */
     target: Type<AnyAssignment>;
     /** The relation to the owning entity, e.g. `product` */
     entityProperty: string;
     /** The property holding the owning entity's id, e.g. `productId` */
     entityIdProperty: string;
-    /**
-     * The property holding the id of the row's Channel (`channelId`), or of its Store (`storeId`)
-     * for a {@link StoreAssignment}.
-     */
-    scopeIdProperty: 'channelId' | 'storeId';
-    /** The ChannelAware entity, e.g. `Product` */
+    /** The property holding the id of the row's Store (`storeId`). */
+    scopeIdProperty: 'storeId';
+    /** The assigned entity, e.g. `Product` */
     entityType: Type<any>;
     /**
-     * The top-level properties holding per-channel data, e.g. `['enabled']`. Columns in an
+     * The top-level properties holding per-Store data, e.g. `['enabled']`. Columns in an
      * embedded (such as `customFields`) are grouped under the embedded's property.
      */
     dataProperties: string[];
@@ -78,11 +73,11 @@ export interface ChannelAssignmentMetadata {
     dataRelations: string[];
     /**
      * The `unique` Store-scoped custom fields, e.g. `['channelSku']`. They are unique within each
-     * Channel, so they are not copied to a newly assigned Channel.
+     * Store, so they are not copied to a newly assigned Store.
      */
     uniqueCustomFields: string[];
     /**
-     * How the rows are stored: in the junction table of the entity's `channels` relation, or in a
+     * How the rows are stored: in the junction table of the entity's `stores` relation, or in a
      * table of their own, such as {@link Listing}.
      */
     storage: 'junction' | 'entity';
@@ -101,13 +96,13 @@ export interface ChannelAssignmentMetadata {
 type AnyEntity = Type<any>;
 
 /**
- * A row of a channel assignment entity or of a Store assignment entity.
+ * A row of a Store assignment entity.
  */
-export type AnyAssignment = ChannelAssignment | StoreAssignment;
+export type AnyAssignment = StoreAssignment;
 
 export type { StoreCatalogCondition, StoreMembershipOptions } from './store-catalog-membership';
 
-type AssignmentKeys = 'channelId' | 'channel' | 'storeId' | 'store';
+type AssignmentKeys = 'storeId' | 'store';
 
 export { LOADED_CHANNEL_ASSIGNMENT_PROPERTY };
 
@@ -143,6 +138,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         private connection: TransactionalConnection,
         private requestContextCache: RequestContextCacheService,
         private configService: ConfigService,
+        private eventBus: EventBus,
     ) {}
 
     /**
@@ -186,11 +182,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityOrId: ID | { id: ID },
-        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
-        channelId: ID = ctx.channelId,
+        storeId: ID | undefined = ctx.store?.id,
     ): Promise<T | undefined> {
+        const scopeId = requireChannelId(storeId);
         if (typeof entityOrId === 'object') {
-            const loaded = this.getLoadedAssignment<T>(entityType, entityOrId, channelId);
+            const loaded = this.getLoadedAssignment<T>(entityType, entityOrId, scopeId);
             if (loaded) {
                 return Promise.resolve(loaded);
             }
@@ -199,9 +195,9 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return this.loadBatched(
             ctx,
             `ChannelAssignmentService.${entityType.name}`,
-            channelId,
+            scopeId,
             entityId,
-            ids => this.getAssignments<T>(ctx, entityType, ids, channelId),
+            ids => this.getAssignments<T>(ctx, entityType, ids, scopeId),
         );
     }
 
@@ -238,16 +234,15 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
-        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
-        channelId: ID = ctx.channelId,
+        storeId: ID | undefined = ctx.store?.id,
     ): Promise<Map<string, T>> {
         const meta = this.getMetadataOrThrow(entityType);
         if (!entityIds.length) {
             return new Map();
         }
-        requireChannelId(channelId);
+        const scopeId = requireChannelId(storeId);
         const rows = await this.connection.getRepository(ctx, meta.target).find({
-            where: rowWhere(meta, In(entityIds), channelId),
+            where: rowWhere(meta, In(entityIds), scopeId),
         });
         return new Map(rows.map((row: any) => [String(row[meta.entityIdProperty]), row as T]));
     }
@@ -460,29 +455,28 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Returns the Channels of the Stores of which each of the given Products, Collections or
+     * Returns the Stores of which each of the given Products, Collections or
      * ProductVariants is a member, keyed by entity id. It does not check that the entities are in
      * the active Store.
      *
      * @since 4.0.0
      */
-    async getChannelsOfMembers(
+    async getStoresOfMembers(
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
-        relations?: FindOptionsRelations<Channel>,
+        relations?: FindOptionsRelations<Store>,
         options?: StoreMembershipOptions,
-    ): Promise<Map<string, Channel[]>> {
+    ): Promise<Map<string, Store[]>> {
         const storeIds = await this.getStoreIdsOfMembers(ctx, entityType, entityIds, undefined, options);
         const allIds = [...new Set([...storeIds.values()].flat())];
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const channels = allIds.length
-            ? await this.connection.getRepository(ctx, Channel).find({ where: { id: In(allIds) }, relations })
+        const stores = allIds.length
+            ? await this.connection.getRepository(ctx, Store).find({ where: { id: In(allIds) }, relations })
             : [];
         return new Map(
             [...storeIds].map(([entityId, ids]) => [
                 entityId,
-                channels.filter(channel => ids.includes(String(channel.id))),
+                stores.filter(store => ids.includes(String(store.id))),
             ]),
         );
     }
@@ -632,19 +626,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         return rows.map((row: any) => row[meta.scopeIdProperty] as ID);
     }
 
-    // The many-to-many channels relation of an entity whose assignments are a junction table
-    private channelsRelation(ctx: RequestContext, entityType: AnyEntity, entityId: ID) {
-        return this.connection
-            .getRepository(ctx, entityType)
-            .createQueryBuilder()
-            .relation('channels')
-            .of(entityId);
-    }
-
     /**
      * @description
-     * Returns whether any entity matching `entityWhere` has an assignment row in the given Channel,
-     * or Store, e.g. whether any variant of a Product has a shop {@link Listing} in a Store.
+     * Returns whether any entity matching `entityWhere` has an assignment row in the given Store,
+     * e.g. whether any variant of a Product has a shop {@link Listing} in a Store.
      * Members without a row are not counted.
      *
      * @internal
@@ -665,9 +650,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Inserts the assignment rows of the entity in the given Channels, or Stores, with the column
-     * defaults. A row which exists already is left as it is. It does not publish any event:
-     * `ChannelService.assignToChannels()` assigns an entity and publishes the event.
+     * Inserts the assignment rows of the entity in the given Stores, with the column
+     * defaults. A row which exists already is left as it is.
      *
      * @internal
      */
@@ -676,10 +660,6 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         const meta = this.getMetadataOrThrow(entityType);
-        if (meta.storage === 'junction') {
-            await this.channelsRelation(ctx, entityType, entityId).add(scopeIds);
-            return;
-        }
         await this.connection
             .getRepository(ctx, meta.target)
             .createQueryBuilder()
@@ -700,8 +680,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
 
     /**
      * @description
-     * Deletes the assignment rows of the entity in the given Channels, or Stores. It does not publish
-     * any event: `ChannelService.removeFromChannels()` removes an entity and publishes the event.
+     * Deletes the assignment rows of the entity in the given Stores.
      *
      * @internal
      */
@@ -710,23 +689,109 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         const meta = this.getMetadataOrThrow(entityType);
-        if (meta.storage === 'junction') {
-            await this.channelsRelation(ctx, entityType, entityId).remove(scopeIds);
-            return;
-        }
         await this.connection.getRepository(ctx, meta.target).delete(rowWhere(meta, entityId, In(scopeIds)));
     }
 
     /**
      * @description
-     * Returns the Store which an assignment input names by a Channel id, such as the target of
-     * `assignProductsToChannel`.
+     * Assigns a catalog entity (Product, ProductVariant or Collection) to the given Stores, copying
+     * per-Store data from an existing assignment when present and publishing a {@link StoreAssignmentEvent}.
+     *
+     * @internal
+     */
+    async assignToStores<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        entityId: ID,
+        storeIds: ID[],
+        assignmentData?: Record<string, unknown>,
+    ): Promise<T> {
+        const hasAssignmentData = !!assignmentData && Object.keys(assignmentData).length > 0;
+        if (hasAssignmentData) {
+            this.assertWritable(entityType, assignmentData);
+        }
+        const entity = await this.connection.getEntityOrThrow(ctx, entityType, entityId, {
+            loadEagerRelations: false,
+            relationLoadStrategy: 'query',
+        });
+        const assignedStoreIds = await this.getScopeIdsOfRows(ctx, entityType, entityId);
+        const newStoreIds = storeIds.filter(
+            id => !assignedStoreIds.some(assigned => idsAreEqual(assigned, id)),
+        );
+        if (!newStoreIds.length) {
+            if (hasAssignmentData) {
+                await this.update(ctx, entityType, [entityId], storeIds, assignmentData);
+            }
+            return entity;
+        }
+        await this.insertRows(ctx, entityType, entity.id, newStoreIds);
+        const sourceStoreId =
+            ctx.store && assignedStoreIds.some(id => idsAreEqual(id, ctx.store!.id))
+                ? ctx.store.id
+                : assignedStoreIds[0];
+        if (sourceStoreId != null) {
+            await this.copyAssignment(ctx, entityType, entityId, sourceStoreId, newStoreIds);
+        }
+        if (hasAssignmentData) {
+            await this.update(ctx, entityType, [entityId], storeIds, assignmentData);
+        }
+        await this.eventBus.publish(new StoreAssignmentEvent(ctx, entity, entityType, newStoreIds, 'assigned'));
+        return entity;
+    }
+
+    /**
+     * @description
+     * Removes a catalog entity from the given Stores. For Stores where the entity has implicit
+     * membership (owner Store or `globalCatalog: ALL`), writes an off-sale row instead of deleting.
+     *
+     * @internal
+     */
+    async removeFromStores<T extends VendureEntity>(
+        ctx: RequestContext,
+        entityType: Type<T>,
+        entityId: ID,
+        storeIds: ID[],
+    ): Promise<T | undefined> {
+        const entity = await this.connection.getRepository(ctx, entityType).findOne({
+            loadEagerRelations: false,
+            relationLoadStrategy: 'query',
+            where: { id: entityId } as FindOptionsWhere<T>,
+        });
+        if (!entity) {
+            return;
+        }
+        const assignedStoreIds = await this.getScopeIdsOfRows(ctx, entityType, entityId);
+        const implicitStoreIds =
+            (await this.getStoreIdsWithImplicitMembership(ctx, entityType, [entityId], storeIds)).get(
+                String(entityId),
+            ) ?? [];
+        if (implicitStoreIds.length) {
+            const { property, offSale } = this.getMetadataOrThrow(entityType).listedWhen;
+            await this.update(ctx, entityType, [entityId], implicitStoreIds, { [property]: offSale });
+        }
+        const existingStoreIds = storeIds.filter(
+            id =>
+                assignedStoreIds.some(assigned => idsAreEqual(assigned, id)) &&
+                !implicitStoreIds.some(implicit => idsAreEqual(implicit, id)),
+        );
+        if (!existingStoreIds.length) {
+            return implicitStoreIds.length ? entity : undefined;
+        }
+        await this.deleteRows(ctx, entityType, entity.id, existingStoreIds);
+        await this.eventBus.publish(
+            new StoreAssignmentEvent(ctx, entity, entityType, existingStoreIds, 'removed'),
+        );
+        return entity;
+    }
+
+    /**
+     * @description
+     * Returns the Store with the given id, throwing if it does not exist.
      *
      * @since 4.0.0
      */
-    getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        return this.connection.getEntityOrThrow(ctx, Store, channelId);
+    getStoreOfChannel(ctx: RequestContext, storeId: ID): Promise<Store> {
+        return this.connection.getEntityOrThrow(ctx, Store, storeId);
     }
 
     /**
@@ -939,7 +1004,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     ): Promise<Record<string, unknown> | undefined> {
         const meta = this.getMetadataOrThrow(entityType);
         const scopeId = options.channelId ?? getAssignmentScopeId(ctx, meta.scopeIdProperty);
-        if (scopeId == null && ctx.channelId != null) {
+        if (scopeId == null && ctx.isGlobal) {
             // A global context without a Store reads no Store-scoped values, as entity reads do
             return undefined;
         }
@@ -1005,7 +1070,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      */
     async applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void> {
         const fieldsByType = this.getStoreScopedFieldsByType();
-        if (ctx.channelId == null || !fieldsByType.size || result == null || typeof result !== 'object') {
+        if (!fieldsByType.size || result == null || typeof result !== 'object') {
             return;
         }
         const found = new Map<AnyEntity, Map<string, any[]>>();
@@ -1218,9 +1283,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         entityType?: AnyEntity,
     ): Promise<void> {
         const fieldsByType = this.getStoreScopedFieldsByType();
-        // A context without a Channel (e.g. RequestContext.empty(), as the FastImporter saves with)
-        // writes its values with an explicit Store id, through updateStoreScopedFields()
-        if (ctx.channelId == null || !fieldsByType.size || result == null) {
+        if (!fieldsByType.size || result == null) {
             return;
         }
         // Entities, or plain objects with an id saved with the repository of `entityType`
@@ -1269,7 +1332,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * so that a save without a Store writes neither the entity nor its values.
      */
     assertChannelCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: AnyEntity): void {
-        if (ctx.channelId == null || input == null || !this.getStoreScopedFieldsByType().size) {
+        if (input == null || !this.getStoreScopedFieldsByType().size) {
             return;
         }
         for (const entity of Array.isArray(input) ? input : [input]) {
@@ -1622,7 +1685,7 @@ export function validateChannelAssignmentMetadata(
     registry: Map<Type<any>, RegisteredAssignmentEntityOptions> = getChannelAssignmentEntities(),
 ) {
     for (const metadata of entityMetadatas) {
-        const relation = metadata.findRelationWithPropertyPath('channels');
+        const relation = metadata.findRelationWithPropertyPath('stores');
         const junction = relation?.junctionEntityMetadata;
         if (!relation?.isOwning || !junction) {
             continue;
@@ -1635,22 +1698,22 @@ export function validateChannelAssignmentMetadata(
             if (assignment || onSameTable) {
                 throw new InternalServerError(
                     `${(assignment ?? onSameTable)?.name ?? ''} maps the "${junction.tableName}" table, so the ` +
-                        `"channels" relation of ${metadata.name} must use \`@JoinTable({ synchronize: false })\`. ` +
+                        `"stores" relation of ${metadata.name} must use \`@JoinTable({ synchronize: false })\`. ` +
                         'Otherwise schema sync drops its extra columns.',
                 );
             }
             continue;
         }
-        const expected = junction.columns.map(c => c.databaseName).sort();
-        const actual = assignment?.primaryColumns.map(c => c.databaseName).sort();
+        const expected = junction.columns.map(c => c.databaseName).sort((a, b) => a.localeCompare(b));
+        const actual = assignment?.primaryColumns.map(c => c.databaseName).sort((a, b) => a.localeCompare(b));
         if (
             !assignment ||
             assignment.tableName !== junction.tableName ||
             JSON.stringify(expected) !== JSON.stringify(actual)
         ) {
             throw new InternalServerError(
-                `The "channels" junction table "${junction.tableName}" of ${metadata.name} must be owned ` +
-                    'by an assignment entity declared with @ChannelAssignmentEntity or @StoreAssignmentEntity, ' +
+                `The "stores" junction table "${junction.tableName}" of ${metadata.name} must be owned ` +
+                    'by an assignment entity declared with @StoreAssignmentEntity, ' +
                     `with the primary columns ${expected.join(', ')}` +
                     (assignment ? `; found "${assignment.tableName}" with ${actual?.join(', ') ?? ''}` : ''),
             );

@@ -13,9 +13,8 @@ import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { readsSellerRowsOnly } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
-import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
+import { getReadableOwners } from '../utils/owner-scope';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
 
 /**
@@ -32,7 +31,6 @@ export class EntityDuplicatorService {
         private configService: ConfigService,
         private configArgService: ConfigArgService,
         private connection: TransactionalConnection,
-        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     /**
@@ -99,11 +97,11 @@ export class EntityDuplicatorService {
     }
 
     /**
-     * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
-     * in the active Store, except in a global admin context. If it is ChannelAware, then the source
-     * entity must belong to the active Channel. Without this check, an Administrator with a Channel-scoped role could copy
-     * an entity out of a Channel they have no access to. The built-in duplicators also scope their
-     * own lookups, but a custom duplicator cannot be relied on to do so.
+     * If the entity being duplicated is Store-scoped (StoreAware, StoreRecord, or Store catalog
+     * assignment), then the source entity must be in the active Store, except in a global admin
+     * context. If it is Owned, then the source entity must be readable by the active context.
+     * Without this check, an Administrator with a Store-scoped role could copy an entity out of a
+     * Store they have no access to.
      */
     private async assertSourceEntityIsInScope(ctx: RequestContext, entityName: string, id: ID) {
         const metadata = this.connection.rawConnection.entityMetadatas.find(m => m.name === entityName);
@@ -111,28 +109,24 @@ export class EntityDuplicatorService {
             return;
         }
         const storeScope = getStoreScope(metadata);
-        if (storeScope === 'storeAware' || storeScope === 'storeRecord') {
+        if (storeScope) {
             await this.assertSourceEntityIsInStore(ctx, metadata.target as Type<any>, entityName, id);
             return;
         }
-        if (!isChannelAwareMetadata(metadata)) {
-            return;
-        }
-        // Any other ChannelAware entity, including Product and Collection, whose rows are keyed by
-        // Store: each Store has the id of its Channel
-        const qb = this.connection
-            .getRepository(ctx, metadata.target)
-            .createQueryBuilder('entity')
-            .where('entity.id = :id', { id });
-        this.channelAssignmentService.restrictToChannel(
-            qb,
-            metadata.target as Type<any>,
-            'entity',
-            ctx.store?.id ?? ctx.channelId,
-        );
-        const existsInChannel = await qb.getExists();
-        if (!existsInChannel) {
-            throw new EntityNotFoundError(entityName, id);
+        if (metadata.findColumnWithPropertyName('ownerStoreId')) {
+            const owners = getReadableOwners(ctx);
+            if (owners) {
+                const found = await this.connection.findOneOwnedBy(
+                    ctx,
+                    metadata.target as Type<any>,
+                    id,
+                    owners,
+                    { select: ['id'], loadEagerRelations: false },
+                );
+                if (!found) {
+                    throw new EntityNotFoundError(entityName, id);
+                }
+            }
         }
     }
 

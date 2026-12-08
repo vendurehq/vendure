@@ -55,38 +55,39 @@ export async function populate<T extends INestApplicationContext>(
     bootstrapFn: () => Promise<T | undefined>,
     initialDataPathOrObject: string | object,
     productsCsvPath?: string,
-    channelOrToken?: string | import('@vendure/core').Channel,
+    storeOrToken?: string | import('@vendure/core').Store,
 ): Promise<T> {
     const app = await bootstrapFn();
     if (!app) {
         throw new Error('Could not bootstrap the Vendure app');
     }
-    let channel: import('@vendure/core').Channel | undefined;
-    const { ChannelService, Channel, Logger } = await import('@vendure/core');
-    if (typeof channelOrToken === 'string') {
-        channel = await app.get(ChannelService).getChannelFromToken(channelOrToken);
-        if (!channel) {
+    let store: import('@vendure/core').Store | undefined;
+    const { StoreService, Store, Logger } = await import('@vendure/core');
+    if (typeof storeOrToken === 'string') {
+        const resolved = await app.get(StoreService).getSalesChannelFromToken(undefined, storeOrToken);
+        store = resolved?.store;
+        if (!store) {
             Logger.warn(
-                `Warning: channel with token "${channelOrToken}" was not found. Using default Channel instead.`,
+                `Warning: Store with sales channel token "${storeOrToken}" was not found. Using default scope instead.`,
                 loggerCtx,
             );
         }
-    } else if (channelOrToken instanceof Channel) {
-        channel = channelOrToken;
+    } else if (storeOrToken instanceof Store) {
+        store = storeOrToken;
     }
     const initialData: import('@vendure/core').InitialData =
         typeof initialDataPathOrObject === 'string'
             ? require(initialDataPathOrObject)
             : initialDataPathOrObject;
 
-    await populateInitialData(app, initialData, channel);
+    await populateInitialData(app, initialData, store);
 
     if (productsCsvPath) {
         const importResult = await importProductsFromCsv(
             app,
             productsCsvPath,
             initialData.defaultLanguage,
-            channel,
+            store,
         );
         if (importResult.errors && importResult.errors.length) {
             const errorFile = path.join(process.cwd(), 'vendure-import-error.log');
@@ -99,7 +100,7 @@ export async function populate<T extends INestApplicationContext>(
 
         Logger.info(`Imported ${importResult.imported} products`, loggerCtx);
 
-        await populateCollections(app, initialData, channel);
+        await populateCollections(app, initialData, store);
     }
 
     Logger.info('Done!', loggerCtx);
@@ -109,12 +110,12 @@ export async function populate<T extends INestApplicationContext>(
 export async function populateInitialData(
     app: INestApplicationContext,
     initialData: import('@vendure/core').InitialData,
-    channel?: import('@vendure/core').Channel,
+    store?: import('@vendure/core').Store,
 ) {
     const { Populator, Logger } = await import('@vendure/core');
     const populator = app.get(Populator);
     try {
-        await populator.populateInitialData(initialData, channel);
+        await populator.populateInitialData(initialData, store);
         Logger.info('Populated initial data', loggerCtx);
     } catch (err: any) {
         Logger.error(err.message, loggerCtx);
@@ -124,13 +125,13 @@ export async function populateInitialData(
 export async function populateCollections(
     app: INestApplicationContext,
     initialData: import('@vendure/core').InitialData,
-    channel?: import('@vendure/core').Channel,
+    store?: import('@vendure/core').Store,
 ) {
     const { Populator, Logger } = await import('@vendure/core');
     const populator = app.get(Populator);
     try {
         if (initialData.collections.length) {
-            await populator.populateCollections(initialData, channel);
+            await populator.populateCollections(initialData, store);
             Logger.info(`Created ${initialData.collections.length} Collections`, loggerCtx);
         }
     } catch (err: any) {
@@ -142,7 +143,7 @@ export async function importProductsFromCsv(
     app: INestApplicationContext,
     productsCsvPath: string,
     languageCode: import('@vendure/core').LanguageCode,
-    channel?: import('@vendure/core').Channel,
+    store?: import('@vendure/core').Store,
 ): Promise<import('@vendure/core').ImportProgress> {
     const { Importer, RequestContextService } = await import('@vendure/core');
     const importer = app.get(Importer);
@@ -151,7 +152,7 @@ export async function importProductsFromCsv(
     const ctx = await requestContextService.create({
         apiType: 'admin',
         languageCode,
-        channelOrToken: channel,
+        store,
     });
     return lastValueFrom(importer.parseAndImport(productData, ctx, true));
 }

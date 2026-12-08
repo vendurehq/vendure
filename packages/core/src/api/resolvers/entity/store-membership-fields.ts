@@ -3,7 +3,6 @@ import DataLoader from 'dataloader';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { idsAreEqual } from '../../../common/utils';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { RequestContext } from '../../common/request-context';
 
@@ -43,40 +42,6 @@ export function resolveEnabledInStore(
                 }),
         )
         .load(entity.id);
-}
-
-/**
- * Resolves the Admin API `channels` field of a Product or ProductVariant: the Channels of the
- * Stores of which it is a member. In a Store context, only the active Channel, if it is one of them.
- * The entities of one request are read together.
- */
-export async function resolveChannelsOfMember(
-    ctx: RequestContext,
-    requestContextCache: RequestContextCacheService,
-    channelAssignmentService: ChannelAssignmentService,
-    entityType: Type<any>,
-    cacheKey: string,
-    entityId: ID,
-): Promise<Channel[]> {
-    const channels = await requestContextCache
-        .get(
-            ctx,
-            cacheKey,
-            () =>
-                new DataLoader<ID, Channel[]>(async ids => {
-                    const channelsById = await channelAssignmentService.getChannelsOfMembers(
-                        ctx,
-                        entityType,
-                        [...ids],
-                    );
-                    return ids.map(id => channelsById.get(String(id)) ?? []);
-                }),
-        )
-        .load(entityId);
-    // TODO(v4-channels P11-2): the entity's rows point at Stores; the field lists the Channels of those Stores until Channel is removed.
-    return channels.filter(channel =>
-        ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
-    );
 }
 
 /**

@@ -35,8 +35,10 @@ import {
     StructCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
 import { getMoneyPrecision } from '../../../config/entity/money-strategy';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { GlobalSettings } from '../../../entity/global-settings/global-settings.entity';
-import { ChannelService } from '../../../service/services/channel.service';
+import { Market } from '../../../entity/market/market.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { GlobalSettingsService } from '../../../service/services/global-settings.service';
 import { OrderService } from '../../../service/services/order.service';
@@ -56,7 +58,7 @@ export class GlobalSettingsResolver {
     constructor(
         private configService: ConfigService,
         private globalSettingsService: GlobalSettingsService,
-        private channelService: ChannelService,
+        private connection: TransactionalConnection,
         private orderService: OrderService,
         private customerPoolService: CustomerPoolService,
     ) {}
@@ -94,13 +96,24 @@ export class GlobalSettingsResolver {
         @Args() args: MutationUpdateGlobalSettingsArgs,
     ): Promise<ErrorResultUnion<UpdateGlobalSettingsResult, GlobalSettings>> {
         // This validation is performed here in the resolver rather than at the service
-        // layer to avoid a circular dependency [ChannelService <> GlobalSettingsService]
+        // layer to avoid a circular dependency with Store/Market services
         const { availableLanguages } = args.input;
         if (availableLanguages) {
-            const channels = await this.channelService.findAll(ctx);
-            const unavailableDefaults = channels.items.filter(
-                c => !availableLanguages.includes(c.defaultLanguageCode),
-            );
+            const [stores, markets] = await Promise.all([
+                this.connection.getRepository(ctx, Store).find(),
+                this.connection.getRepository(ctx, Market).find(),
+            ]);
+            const unavailableDefaults = [
+                ...stores.filter(s => !availableLanguages.includes(s.defaultLanguageCode)),
+                ...markets.filter(
+                    m =>
+                        !availableLanguages.includes(m.defaultLanguageCode) &&
+                        !stores.some(
+                            s =>
+                                s.code === m.code && s.defaultLanguageCode === m.defaultLanguageCode,
+                        ),
+                ),
+            ];
             if (unavailableDefaults.length) {
                 return new ChannelDefaultLanguageError({
                     language: unavailableDefaults.map(c => c.defaultLanguageCode).join(', '),
@@ -133,7 +146,7 @@ export class GlobalSettingsResolver {
                 });
         }
 
-        return exposedCustomFieldConfig as GraphQLCustomFields;
+        return exposedCustomFieldConfig as unknown as GraphQLCustomFields;
     }
 
     private generateEntityCustomFieldConfig(info: GraphQLResolveInfo): EntityCustomFields[] {

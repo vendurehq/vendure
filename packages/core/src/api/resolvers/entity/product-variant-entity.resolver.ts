@@ -10,9 +10,8 @@ import { GraphQLResolveInfo } from 'graphql';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
 import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
-import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
+import { Asset, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
@@ -38,7 +37,6 @@ import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 import {
-    resolveChannelsOfMember,
     resolveEnabledInStore,
     resolveStoreIdsOfMember,
 } from './store-membership-fields';
@@ -194,22 +192,12 @@ export class ProductVariantEntityResolver {
             return [];
         }
         let facetValues: Array<Translated<FacetValue>>;
-        if (productVariant.facetValues?.[0]?.channels) {
-            // Loaded with the variant, with all their Channels.
-            // A Store sees the global FacetValues and its own, even on a global variant.
-            facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(
-                fv => {
-                    const storeId = ctx.store?.id;
-                    return (
-                        (ctx.isGlobal && storeId == null
-                            ? true
-                            : storeId != null && fv.channels.some(c => idsAreEqual(c.id, storeId))) &&
-                        isReadableOwned(ctx, fv)
-                    );
-                },
+        if (productVariant.facetValues?.[0]?.facet) {
+            // Loaded with the variant; filter to FacetValues readable in the active scope.
+            facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(fv =>
+                isReadableOwned(ctx, fv),
             );
         } else {
-            // Already limited to the active Channel.
             facetValues = await this.productVariantService.getFacetValuesForVariant(ctx, productVariant.id);
         }
         return facetValues.filter(fv => !(apiType === 'shop' && fv.facet.isPrivate));
@@ -316,18 +304,6 @@ export class ProductVariantAdminEntityResolver {
             this.channelAssignmentService,
             ProductVariant,
             CacheKey.ProductVariantStoreIdsLoader,
-            productVariant.id,
-        );
-    }
-
-    @ResolveField()
-    channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
-        return resolveChannelsOfMember(
-            ctx,
-            this.requestContextCache,
-            this.channelAssignmentService,
-            ProductVariant,
-            CacheKey.ProductVariantChannelsLoader,
             productVariant.id,
         );
     }

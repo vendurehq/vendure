@@ -1,12 +1,12 @@
 import { ConfigurableOperation } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
+import { Column, Entity, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
-import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
+import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
@@ -18,11 +18,6 @@ import {
 } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomShippingMethodFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
@@ -52,7 +47,7 @@ import { ShippingMethodTranslation } from './shipping-method-translation.entity'
 @Entity()
 export class ShippingMethod
     extends VendureEntity
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
+    implements SoftDeletable, HasCustomFields, Translatable, Owned
 {
     private readonly allCheckers: { [code: string]: ShippingEligibilityChecker } = {};
     private readonly allCalculators: { [code: string]: ShippingCalculator } = {};
@@ -96,32 +91,11 @@ export class ShippingMethod
     @Column({ default: false })
     availableToSellers: boolean;
 
-    @ManyToMany(type => Channel, channel => channel.shippingMethods)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
-
     @OneToMany(type => ShippingMethodTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<ShippingMethod>>;
 
     @Column(type => CustomShippingMethodFields)
     customFields: CustomShippingMethodFields;
-
-    /**
-     * @description
-     * Returns the values of the ShippingMethod's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A ShippingMethod loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
-     * for when to use this method, and its options.
-     *
-     * @since 4.0.0
-     */
-    getChannelCustomFields(
-        ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomShippingMethodFields>,
-    ): Promise<Partial<CustomShippingMethodFields> | undefined> {
-        return readChannelCustomFields(ctx, ShippingMethod, this, options);
-    }
 
     /**
      * @description

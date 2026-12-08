@@ -7,12 +7,14 @@ import { In } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
+import { readsSellerRowsOnly } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { FulfillmentState } from '../fulfillment-state-machine/fulfillment-state';
 import { PaymentState } from '../payment-state-machine/payment-state';
+import { getStoreIdOfRead } from './owner-scope';
 
 /**
  * Returns true if the Order total is covered by Payments in the specified state.
@@ -153,18 +155,22 @@ export async function getOrdersFromLines(
     const orders = new Map<ID, Order>();
     const lines = await connection.getRepository(ctx, OrderLine).find({
         where: { id: In(orderLinesInput.map(l => l.orderLineId)) },
-        relations: { order: { channels: true } },
+        relations: { order: true },
         order: { id: 'ASC' },
     });
+    const storeId = getStoreIdOfRead(ctx);
     for (const line of lines) {
         const inputLine = orderLinesInput.find(l => idsAreEqual(l.orderLineId, line.id));
         if (!inputLine) {
             continue;
         }
         const order = line.order;
-        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.storeId))) {
+        const allowed = readsSellerRowsOnly(ctx)
+            ? order.sellerId != null && idsAreEqual(order.sellerId, ctx.sellerId)
+            : storeId == null || (order.storeId != null && idsAreEqual(order.storeId, storeId));
+        if (!allowed) {
             // Name the line, not the Order: the caller supplied the line id, and naming the Order
-            // would confirm that an Order with that id exists in another Channel.
+            // would confirm that an Order with that id exists in another Store.
             throw new EntityNotFoundError('OrderLine', line.id);
         }
         if (!orders.has(order.id)) {
@@ -175,13 +181,13 @@ export async function getOrdersFromLines(
 }
 
 /**
- * Payment, Refund, Fulfillment and OrderHistoryEntry are not ChannelAware, so the parent Order is
- * the only Channel boundary they have. Any operation which looks one of them up by id must check
- * that the parent Order is visible in the active Channel before it mutates state or calls out to a
- * payment gateway, otherwise a Channel-scoped administrator can act on another Channel's data.
+ * Payment, Refund, Fulfillment and OrderHistoryEntry are not Store-scoped directly, so the parent
+ * Order is the only Store boundary they have. Any operation which looks one of them up by id must
+ * check that the parent Order is visible in the active context before it mutates state or calls
+ * out to a payment gateway, otherwise a Store-scoped administrator can act on another Store's data.
  *
  * The error names the child entity rather than the Order, so that it cannot be used to work out
- * which Order ids exist in other Channels.
+ * which Order ids exist in other Stores.
  */
 export async function assertOrderIsInChannel(
     ctx: RequestContext,
@@ -190,14 +196,20 @@ export async function assertOrderIsInChannel(
     childEntityName: string,
     childEntityId: ID,
 ): Promise<void> {
-    const orderIsInChannel = await connection
+    const qb = connection
         .getRepository(ctx, Order)
         .createQueryBuilder('order')
-        .innerJoin('order.channels', 'channel')
-        .where('order.id = :orderId', { orderId })
-        .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
-        .getExists();
-    if (!orderIsInChannel) {
+        .where('order.id = :orderId', { orderId });
+    if (readsSellerRowsOnly(ctx)) {
+        qb.andWhere('order.sellerId = :sellerId', { sellerId: ctx.sellerId });
+    } else {
+        const storeId = getStoreIdOfRead(ctx);
+        if (storeId != null) {
+            qb.andWhere('order.storeId = :storeId', { storeId });
+        }
+    }
+    const orderIsInScope = await qb.getExists();
+    if (!orderIsInScope) {
         throw new EntityNotFoundError(childEntityName, childEntityId);
     }
 }

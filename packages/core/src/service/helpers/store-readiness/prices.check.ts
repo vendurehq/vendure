@@ -5,7 +5,6 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -20,12 +19,13 @@ import {
     ChannelReadinessInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 import { storeListsInCurrency, variantsInChannel } from './variant-queries';
 
 export const missingPrices = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     marketCode: string;
     currencyCode: CurrencyCode;
     missing: number;
@@ -38,7 +38,7 @@ export const missingPrices = defineError<{
 });
 
 export const sellerListingsMissingPrices = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     sellerName: string;
     currencyCode: CurrencyCode;
     missing: number;
@@ -51,14 +51,14 @@ export const sellerListingsMissingPrices = defineError<{
         `in that currency.`,
 });
 
-export const noMarkets = defineError<{ channel: Channel }>({
+export const noMarkets = defineError<{ channel: StoreReadinessTarget }>({
     code: 'store.channel.no-market',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) =>
         `Channel "${channel.code}" has no market, so none of its product variants have a price.`,
 });
 
-export const pricesRiseWithQuantity = defineError<{ channel: Channel; variants: number; atLeast: boolean }>({
+export const pricesRiseWithQuantity = defineError<{ channel: StoreReadinessTarget; variants: number; atLeast: boolean }>({
     code: 'store.channel.price-rises-with-quantity',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, variants, atLeast }) =>
@@ -94,7 +94,6 @@ export async function checkPrices(
     connection: TransactionalConnection,
     priceListResolver: PriceListResolver,
 ): Promise<StoreReadinessFinding[]> {
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const storeId = channel.id;
     const markets = await connection
         .getRepository(ctx, Market)
@@ -103,8 +102,9 @@ export async function checkPrices(
     if (markets.length === 0) {
         return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { channel }, { channelId: channel.id })];
     }
-    // TODO(v4-channels P3-1): a Market's only currency is its currencyCode.
-    const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
+    const currencies = new Set(
+        markets.map(m => m.currencyCode ?? channel.defaultCurrencyCode),
+    );
     const findings: StoreReadinessFinding[] = [];
     const rising = new Set<string>();
     let sampled = false;
@@ -150,7 +150,7 @@ export async function checkPrices(
 async function checkSellerListingPrices(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channel: Channel,
+    channel: StoreReadinessTarget,
     currencies: Set<CurrencyCode>,
 ): Promise<StoreReadinessFinding[]> {
     const findings: StoreReadinessFinding[] = [];

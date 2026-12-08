@@ -1,7 +1,6 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { ConfigService } from '../../../config/config.service';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { PaymentMethodService } from '../../services/payment-method.service';
 
 import {
@@ -10,10 +9,11 @@ import {
     inChannel,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 
-export const noEnabledPaymentMethod = defineError<{ channel: Channel; handlerCode?: string }>({
+export const noEnabledPaymentMethod = defineError<{ channel: StoreReadinessTarget; handlerCode?: string }>({
     code: 'store.channel.no-payment-method',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, handlerCode }) =>

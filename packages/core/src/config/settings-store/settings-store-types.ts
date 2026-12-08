@@ -14,12 +14,12 @@ import { Injector } from '../../common/injector';
  * // User-specific scoping
  * const userScope: SettingsStoreScopeFunction = ({ ctx }) => ctx.activeUserId || '';
  *
- * // Channel-specific scoping
- * const channelScope: SettingsStoreScopeFunction = ({ ctx }) => ctx.channelId || '';
+ * // Store-specific scoping
+ * const storeScope: SettingsStoreScopeFunction = ({ ctx }) => ctx.store?.id ? String(ctx.store.id) : '';
  *
- * // User and channel scoping
- * const userAndChannelScope: SettingsStoreScopeFunction = ({ ctx }) =>
- *   `${ctx.activeUserId || ''}:${ctx.channelId || ''}`;
+ * // User and store scoping
+ * const userAndStoreScope: SettingsStoreScopeFunction = ({ ctx }) =>
+ *   `${ctx.activeUserId || ''}:${ctx.store?.id || ''}`;
  * ```
  *
  * @docsCategory SettingsStore
@@ -158,11 +158,11 @@ export type SettingsStoreFields = {
  *       },
  *       {
  *         name: 'currency',
- *         scope: SettingsStoreScopes.channel, // Channel-specific
+ *         scope: SettingsStoreScopes.store, // Store-specific
  *       },
  *       {
  *         name: 'tableFilters',
- *         scope: SettingsStoreScopes.userAndChannel, // User-specific per channel
+ *         scope: SettingsStoreScopes.userAndStore, // User-specific per store
  *       }
  *     ]
  *   }
@@ -221,21 +221,6 @@ export const SettingsStoreScopes = {
         }
         return `user:${ctx.activeUserId}:store:${ctx.store.id}`;
     },
-
-    /**
-     * @description
-     * Channel-specific scoping - separate values per channel.
-     */
-    // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
-    channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
-
-    /**
-     * @description
-     * User and channel specific scoping - separate values per user per channel.
-     */
-    userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
-        // TODO(v4-channels P11-2): remove legacy userAndChannel scope after cutover.
-        `user:${ctx.activeUserId || ''}:channel:${ctx.channelId || ''}`,
 };
 
 /**

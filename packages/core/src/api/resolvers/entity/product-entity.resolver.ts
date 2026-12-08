@@ -7,7 +7,6 @@ import { RequestContextCacheService } from '../../../cache/request-context-cache
 import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
@@ -30,7 +29,6 @@ import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
 import {
-    resolveChannelsOfMember,
     resolveEnabledInStore,
     resolveStoreIdsOfMember,
 } from './store-membership-fields';
@@ -125,7 +123,7 @@ export class ProductEntityResolver {
         if (product.facetValues?.length === 0) {
             return [];
         }
-        const filteredFacetValues = product.facetValues?.[0]?.channels
+        const filteredFacetValues = product.facetValues?.length
             ? await this.facetValueService.findByIds(
                   ctx,
                   product.facetValues.map(facetValue => facetValue.id),
@@ -182,18 +180,6 @@ export class ProductAdminEntityResolver {
             this.channelAssignmentService,
             Product,
             CacheKey.ProductStoreIdsLoader,
-            product.id,
-        );
-    }
-
-    @ResolveField()
-    channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
-        return resolveChannelsOfMember(
-            ctx,
-            this.requestContextCache,
-            this.channelAssignmentService,
-            Product,
-            CacheKey.ProductChannelsLoader,
             product.id,
         );
     }

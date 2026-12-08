@@ -17,19 +17,17 @@ import { assertFound } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Address } from '../../entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { RegionTranslation } from '../../entity/region/region-translation.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { EventBus } from '../../event-bus';
-import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { writeStoreMirror } from '../helpers/store-mirror/store-mirror';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 
+import { StoreService } from './store.service';
 import { TaxRateService } from './tax-rate.service';
 
 /**
@@ -48,6 +46,7 @@ export class CountryService {
         private eventBus: EventBus,
         private translator: TranslatorService,
         private taxRateService: TaxRateService,
+        private storeService: StoreService,
     ) {}
 
     findAll(
@@ -150,18 +149,11 @@ export class CountryService {
      * clears the cached Channels, Stores and Markets.
      */
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
-        const repository = this.connection.getRepository(ctx, Channel);
-        await repository.manager
-            .getRepository(Market)
+        const result = await this.connection
+            .getRepository(ctx, Market)
             .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
-        const channels = await repository.find({ where: { taxCountryCode: previousCode } });
-        for (const channel of channels) {
-            channel.taxCountryCode = code;
-            await repository.update(channel.id, { taxCountryCode: code });
-            await writeStoreMirror(repository.manager, [channel.id]);
-            await this.eventBus.publish(
-                new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
-            );
+        if (result.affected && result.affected > 0) {
+            this.storeService.clearStoreCaches(ctx);
         }
     }
 
@@ -193,14 +185,14 @@ export class CountryService {
                 }),
             };
         }
-        const channelsUsingCountry = await this.connection
-            .getRepository(ctx, Channel)
+        const marketsUsingCountry = await this.connection
+            .getRepository(ctx, Market)
             .find({ where: { taxCountryCode: country.code }, order: { id: 'ASC' } });
-        if (0 < channelsUsingCountry.length) {
+        if (0 < marketsUsingCountry.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.country-used-as-channel-tax-country', {
-                    channelCodes: channelsUsingCountry.map(c => c.code).join(', '),
+                    channelCodes: marketsUsingCountry.map(m => m.code).join(', '),
                 }),
             };
         } else {

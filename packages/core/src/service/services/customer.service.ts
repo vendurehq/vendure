@@ -190,17 +190,17 @@ export class CustomerService {
             .where('user.id = :userId', { userId })
             .andWhere('customer.deletedAt is null');
         if (filterOnChannel) {
-            if (ctx.store == null && ctx.channelId == null) {
-                // e.g. `RequestContext.empty()`: no Customer is a member of a Store with no id.
+            if (ctx.store == null && !ctx.isGlobal) {
                 return undefined;
             }
             if (!ctx.isGlobal) {
                 query = joinLinkedToStore(query, 'customer', ctx.storeId);
             }
             // A Customer only acts on a Store of its own pool.
-            query = query.andWhere('customer.poolId = :poolId', {
-                poolId: await getActivePoolId(ctx, this.connection),
-            });
+            const poolId = ctx.store ? await getActivePoolId(ctx, this.connection) : undefined;
+            if (poolId != null) {
+                query = query.andWhere('customer.poolId = :poolId', { poolId });
+            }
         }
         return query.getOne().then(result => result ?? undefined);
     }

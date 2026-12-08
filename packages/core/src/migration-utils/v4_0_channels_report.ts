@@ -2,7 +2,7 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
 import { MigrationSql } from './migration-sql';

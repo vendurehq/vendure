@@ -43,7 +43,6 @@ export const collectionDuplicator = new EntityDuplicator({
             relations: {
                 featuredAsset: true,
                 assets: true,
-                channels: true,
             },
         });
         const translations: CreateCollectionTranslationInput[] = collection.translations.map(translation => {

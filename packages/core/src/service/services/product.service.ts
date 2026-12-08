@@ -28,10 +28,8 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
-import { ProductOption } from '../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Product } from '../../entity/product/product.entity';
@@ -55,11 +53,9 @@ import {
     getStoreIdOfRead,
     isOwnedBySameOwnerOrGlobal,
 } from '../helpers/utils/owner-scope';
-import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
 import { ProductVariantService } from './product-variant.service';
@@ -74,11 +70,10 @@ import { RoleService } from './role.service';
 @Injectable()
 @Instrument()
 export class ProductService {
-    private readonly relations = ['featuredAsset', 'assets', 'channels', 'facetValues', 'facetValues.facet'];
+    private readonly relations = ['featuredAsset', 'assets', 'facetValues', 'facetValues.facet'];
 
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private assetService: AssetService,
         private productVariantService: ProductVariantService,
         private facetValueService: FacetValueService,
@@ -243,23 +238,23 @@ export class ProductService {
 
     /**
      * @description
-     * Returns all Channels to which the Product is assigned: those of the Stores it is a member of.
+     * Returns all Stores of which the Product is a member.
      * A global Product is a member of every Store whose `globalCatalog` is `ALL`, also without a row.
      */
-    async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        await this.connection.getEntityOrThrow(ctx, Product, productId, { channelId: getStoreIdOfRead(ctx) });
-        return (await this.getChannelsOfProducts(ctx, [productId])).get(String(productId)) ?? [];
+    async getProductStores(ctx: RequestContext, productId: ID): Promise<Store[]> {
+        await this.connection.getEntityOrThrow(ctx, Product, productId, { storeId: getStoreIdOfRead(ctx) });
+        return (await this.getStoresOfProducts(ctx, [productId])).get(String(productId)) ?? [];
     }
 
     /**
      * @description
-     * Like `getProductChannels()`, for several Products at once, keyed by Product id. It does not
+     * Like `getProductStores()`, for several Products at once, keyed by Product id. It does not
      * check that the Products are in the active Store.
      *
      * @since 4.0.0
      */
-    getChannelsOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Channel[]>> {
-        return this.channelAssignmentService.getChannelsOfMembers(ctx, Product, productIds);
+    getStoresOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Store[]>> {
+        return this.channelAssignmentService.getStoresOfMembers(ctx, Product, productIds);
     }
 
     getFacetValuesForProduct(ctx: RequestContext, productId: ID): Promise<Array<Translated<FacetValue>>> {
@@ -310,18 +305,23 @@ export class ProductService {
             translationType: ProductTranslation,
             beforeSave: async p => {
                 Object.assign(p, owner);
-                if (heldInNoStore) {
-                    p.channels = [];
-                } else {
-                    await this.channelService.assignToCurrentChannel(p, ctx);
-                    assignToOwnerStoreChannel(p, owner.ownerStoreId);
-                }
                 if (input.facetValueIds) {
                     p.facetValues = await this.facetValueService.findByIds(ctx, input.facetValueIds);
                 }
                 await this.assetService.updateFeaturedAsset(ctx, p, input);
             },
         });
+        if (!heldInNoStore) {
+            const initialStoreIds =
+                owner.ownerStoreId != null
+                    ? [owner.ownerStoreId]
+                    : ctx.store != null
+                      ? [ctx.store.id]
+                      : [];
+            if (initialStoreIds.length) {
+                await this.channelAssignmentService.insertRows(ctx, Product, product.id, initialStoreIds);
+            }
+        }
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
         if (!heldInNoStore) {
@@ -339,8 +339,8 @@ export class ProductService {
 
     async update(ctx: RequestContext, input: UpdateProductInput): Promise<Translated<Product>> {
         const product = await this.connection.getEntityOrThrow(ctx, Product, input.id, {
-            channelId: getStoreIdOfRead(ctx),
-            relations: ['facetValues', 'facetValues.channels', 'assets'],
+            storeId: getStoreIdOfRead(ctx),
+            relations: ['facetValues', 'assets'],
         });
         // An update replaces only the FacetValues the context sees, and keeps the others
         const hiddenFacetValues = getFacetValuesHiddenFromContext(ctx, product.facetValues);
@@ -388,7 +388,7 @@ export class ProductService {
         const product = await this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: getStoreIdOfRead(ctx),
+            storeId: getStoreIdOfRead(ctx),
             relations: ['variants', 'optionGroups'],
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, product, [
@@ -438,14 +438,14 @@ export class ProductService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.connection.findByIdsInChannel(
+        // Source entities must be visible in the active Store (GHSA-422x-jq57-j238).
+        const productsWithVariants = await this.connection.findByIdsInStore(
             ctx,
             Product,
             input.productIds,
             getStoreIdOfRead(ctx),
             {
-                relations: { variants: true, assets: true, optionGroups: { options: true } },
+                relations: { variants: true, assets: true },
                 relationLoadStrategy: 'query',
                 loadEagerRelations: false,
             },
@@ -469,7 +469,9 @@ export class ProductService {
             store.id,
         );
         await Promise.all(
-            productIds.map(id => this.channelService.assignToChannels(ctx, Product, id, [input.channelId])),
+            productIds.map(id =>
+                this.channelAssignmentService.assignToStores(ctx, Product, id, [input.channelId]),
+            ),
         );
         // Assigning a Product which was removed from a Store that lists it without a row puts it back
         // on sale there (see ChannelAssignmentService.relistInStore). An explicit `enabledInChannel`
@@ -490,29 +492,6 @@ export class ProductService {
             priceFactor: input.priceFactor,
             enabledInChannel: input.enabledInChannel,
         });
-        const assetIds: ID[] = unique(
-            ([] as ID[]).concat(...productsWithVariants.map(p => p.assets.map(a => a.assetId))),
-        );
-        await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
-        // Also assign option groups and options to the target channel.
-        // deletedAt is a normal column, so the relations above include soft-deleted
-        // rows. assignToChannels throws on those.
-        const allOptionGroups = productsWithVariants
-            .flatMap(p => p.optionGroups)
-            .filter(group => !group.deletedAt);
-        const allOptions = allOptionGroups
-            .flatMap(group => group.options)
-            .filter(option => !option.deletedAt);
-        const uniqueGroupIds = unique(allOptionGroups.map(g => g.id));
-        const uniqueOptionIds = unique(allOptions.map(o => o.id));
-        await Promise.all([
-            ...uniqueGroupIds.map(id =>
-                this.channelService.assignToChannels(ctx, ProductOptionGroup, id, [input.channelId]),
-            ),
-            ...uniqueOptionIds.map(id =>
-                this.channelService.assignToChannels(ctx, ProductOption, id, [input.channelId]),
-            ),
-        ]);
         await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
             ctx,
@@ -532,14 +511,14 @@ export class ProductService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const productsWithVariants = await this.connection.findByIdsInChannel(
+        // Source entities must be visible in the active Store (GHSA-422x-jq57-j238).
+        const productsWithVariants = await this.connection.findByIdsInStore(
             ctx,
             Product,
             input.productIds,
             getStoreIdOfRead(ctx),
             {
-                relations: { variants: true, optionGroups: { options: true } },
+                relations: { variants: true },
                 relationLoadStrategy: 'query',
                 loadEagerRelations: false,
             },
@@ -557,50 +536,18 @@ export class ProductService {
             productIds,
             store.id,
         );
-        // The variants travel with their Product, which was loaded in the active Channel above, so they
-        // are passed as entities. Passing ids would re-scope them to the active Channel and leave a
-        // variant which is no longer in it behind in the target Channel with no Product.
+        // The variants travel with their Product, which was loaded in the active Store above, so they
+        // are passed as entities. Passing ids would re-scope them to the active Store and leave a
+        // variant which is no longer in it behind in the target Store with no Product.
         await this.productVariantService.removeVariantsFromChannel(
             ctx,
             productsWithVariants.flatMap(p => p.variants),
             input.channelId,
         );
-        // Remove option groups from the channel, but only if not used by other products in that channel
-        const removingProductIds = productsWithVariants.map(p => p.id);
-        const allGroups = productsWithVariants.flatMap(p => p.optionGroups);
-        const uniqueGroups = allGroups.filter(
-            (g, i, arr) => arr.findIndex(x => idsAreEqual(x.id, g.id)) === i,
-        );
-        for (const optionGroup of uniqueGroups) {
-            const otherProductsQb = this.connection
-                .getRepository(ctx, Product)
-                .createQueryBuilder('product')
-                .innerJoin('product.optionGroups', 'og', 'og.id = :ogId', { ogId: optionGroup.id })
-                .where('product.deletedAt IS NULL')
-                .andWhere('product.id NOT IN (:...removingIds)', { removingIds: removingProductIds });
-            const inStore = this.channelAssignmentService.storeCatalogConditionOrThrow(
-                otherProductsQb,
-                Product,
-                'product',
-                store.id,
-                'member',
-            );
-            const otherProductCount = await otherProductsQb.andWhere(inStore).getCount();
-            if (otherProductCount === 0) {
-                await this.channelService.removeFromChannels(ctx, ProductOptionGroup, optionGroup.id, [
-                    input.channelId,
-                ]);
-                await Promise.all(
-                    optionGroup.options.map(option =>
-                        this.channelService.removeFromChannels(ctx, ProductOption, option.id, [
-                            input.channelId,
-                        ]),
-                    ),
-                );
-            }
-        }
         await Promise.all(
-            productIds.map(id => this.channelService.removeFromChannels(ctx, Product, id, [input.channelId])),
+            productIds.map(id =>
+                this.channelAssignmentService.removeFromStores(ctx, Product, id, [input.channelId]),
+            ),
         );
         await this.publishProductStoreEvents(ctx, store, productIds, await listingChanges());
         return this.findByIds(
@@ -627,8 +574,8 @@ export class ProductService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const products = await this.connection.findByIdsInChannel(
+        // Source entities must be visible in the active Store (GHSA-422x-jq57-j238).
+        const products = await this.connection.findByIdsInStore(
             ctx,
             Product,
             productIds,
@@ -639,7 +586,6 @@ export class ProductService {
             return;
         }
         const ids = unique(products.map(p => p.id));
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
         const store = await this.channelAssignmentService.getStoreOfChannel(ctx, storeId);
         const listingChanges = await this.channelAssignmentService.trackStoreListing(
             ctx,
@@ -681,14 +627,9 @@ export class ProductService {
             Permission.UpdateCatalog,
             Permission.UpdateProduct,
         ]);
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
-        const optionGroup = await this.connection.findOneInChannel(
-            ctx,
-            ProductOptionGroup,
-            optionGroupId,
-            getStoreIdOfRead(ctx),
-            {},
-        );
+        const optionGroup = await this.connection.getRepository(ctx, ProductOptionGroup).findOne({
+            where: { id: optionGroupId, deletedAt: IsNull() },
+        });
         if (!optionGroup || !(await isOptionGroupReadable(ctx, this.connection, optionGroup))) {
             throw new EntityNotFoundError('ProductOptionGroup', optionGroupId);
         }
@@ -761,7 +702,7 @@ export class ProductService {
         return this.connection.getEntityOrThrow(ctx, Product, productId, {
             relationLoadStrategy: 'query',
             loadEagerRelations: false,
-            channelId: getStoreIdOfRead(ctx),
+            storeId: getStoreIdOfRead(ctx),
             where: { deletedAt: IsNull() },
             relations: ['optionGroups', 'variants', 'variants.options'],
         });

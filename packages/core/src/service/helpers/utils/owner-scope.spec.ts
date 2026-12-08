@@ -2,27 +2,21 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 
 import {
     canEditOwned,
-    getAdminReadChannelId,
     getReadableOwners,
     getStoreIdOfRead,
     isReadableOwned,
 } from './owner-scope';
 
-const channel = new Channel({ id: '1', code: '__default_channel__', defaultLanguageCode: LanguageCode.en });
-const channelA = new Channel({ id: '2', code: 'store-a', defaultLanguageCode: LanguageCode.en });
-// A Store has the id of the Channel it mirrors
-const storeA = new Store({ id: '2', code: 'store-a' });
+const storeA = new Store({ id: '2', code: 'store-a', defaultLanguageCode: LanguageCode.en });
 
 function context(options: { seller?: boolean; store?: Store; isGlobal?: boolean }) {
     return new RequestContext({
         apiType: 'admin',
-        channel: options.store ? channelA : channel,
         ...(options.store ? { store: options.store } : {}),
         ...(options.seller ? { seller: new Seller({ id: '7', name: 'Seller 7' }) } : {}),
         isGlobal: options.isGlobal,
@@ -57,7 +51,6 @@ describe('owner scope in a Seller context', () => {
     it('gives the scoped helpers no Store without one, rather than the default Store', () => {
         expect(getStoreIdOfRead(context({ seller: true }))).toBeUndefined();
         expect(getStoreIdOfRead(context({ seller: true, store: storeA }))).toBe('2');
-        expect(getAdminReadChannelId(context({ seller: true }))).toBeUndefined();
     });
 
     it('keeps the Store and global owners outside a Seller context', () => {

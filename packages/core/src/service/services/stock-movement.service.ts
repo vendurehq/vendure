@@ -36,7 +36,6 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
-import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
@@ -59,7 +58,6 @@ export class StockMovementService {
     constructor(
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private stockLevelService: StockLevelService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,

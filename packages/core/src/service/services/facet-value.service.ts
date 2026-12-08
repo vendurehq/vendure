@@ -11,6 +11,7 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -41,12 +42,9 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     getDefaultCreateOwner,
     getReadableOwners,
-    getStoreIdOfRead,
     isReadableOwned,
 } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
-
-import { ChannelService } from './channel.service';
 
 /**
  * @description
@@ -62,7 +60,6 @@ export class FacetValueService {
         private translatableSaver: TranslatableSaver,
         private configService: ConfigService,
         private customFieldRelationService: CustomFieldRelationService,
-        private channelService: ChannelService,
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
@@ -101,7 +98,6 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -129,16 +125,18 @@ export class FacetValueService {
             );
     }
 
-    findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
+    async findByIds(ctx: RequestContext, ids: ID[]): Promise<Array<Translated<FacetValue>>> {
+        if (ids.length === 0) {
+            return [];
+        }
         // A Store sees the global FacetValues and its own, even on a global Product.
-        const facetValues = this.connection.findByIdsInChannel(ctx, FacetValue, ids, getStoreIdOfRead(ctx), {
-            relations: ['facet'],
+        const facetValues = await this.connection.getRepository(ctx, FacetValue).find({
+            where: { id: In(ids) },
+            relations: { facet: true },
         });
-        return facetValues.then(values =>
-            values
-                .filter(facetValue => isReadableOwned(ctx, facetValue))
-                .map(facetValue => this.translator.translate(facetValue, ctx, ['facet'])),
-        );
+        return facetValues
+            .filter(facetValue => isReadableOwned(ctx, facetValue))
+            .map(facetValue => this.translator.translate(facetValue, ctx, ['facet']));
     }
 
     /**
@@ -239,7 +237,6 @@ export class FacetValueService {
             .build(FacetValue, options, {
                 ctx,
                 relations: relations ?? ['facet'],
-                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
                 entityAlias: 'facetValue',
             })
@@ -276,16 +273,8 @@ export class FacetValueService {
                 fv.facet = facet;
                 // A Store may add its own values to a global Facet
                 Object.assign(fv, owner);
-                await this.channelService.assignToCurrentChannel(fv, ctx);
             },
         });
-        if (ctx.isGlobal && facetValue.ownerStoreId != null) {
-            // A value created in a global context under a Store's Facet is used in that Store.
-            // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists; drop this with the Channel tables.
-            await this.channelService.assignToChannels(ctx, FacetValue, facetValue.id, [
-                facetValue.ownerStoreId,
-            ]);
-        }
         const facetValueWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,
             FacetValue,
@@ -362,7 +351,7 @@ export class FacetValueService {
      * Store of the context. A global context reads every owner.
      */
     private async getReadableOrThrow(ctx: RequestContext, id: ID): Promise<FacetValue> {
-        const facetValue = await this.connection.findOneInChannel(ctx, FacetValue, id, getStoreIdOfRead(ctx));
+        const facetValue = await this.connection.getRepository(ctx, FacetValue).findOne({ where: { id } });
         if (!facetValue || !isReadableOwned(ctx, facetValue)) {
             throw new EntityNotFoundError('FacetValue', id);
         }
@@ -393,22 +382,13 @@ export class FacetValueService {
             .andWhere('variant.deletedAt IS NULL');
 
         if (channelId) {
-            consumingProductsQb
-                .leftJoin('product.channels', 'product_channel')
-                .leftJoin('facetValues.channels', 'channel')
-                .andWhere('product_channel.id = :channelId')
-                .andWhere('channel.id = :channelId')
-                .setParameter('channelId', channelId);
+            this.channelAssignmentService.restrictToChannel(consumingProductsQb, Product, 'product', channelId);
             this.channelAssignmentService.restrictToChannel(
                 consumingVariantsQb,
                 ProductVariant,
                 'variant',
                 channelId,
             );
-            consumingVariantsQb
-                .leftJoin('facetValues.channels', 'channel')
-                .andWhere('channel.id = :channelId')
-                .setParameter('channelId', channelId);
         }
 
         return {

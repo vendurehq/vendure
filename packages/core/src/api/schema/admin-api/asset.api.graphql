@@ -14,8 +14,6 @@ type Mutation {
     deleteAsset(input: DeleteAssetInput!): DeletionResponse!
     "Delete multiple Assets"
     deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
-    "Assign assets to channel"
-    assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
 }
 
 type MimeTypeError implements ErrorResult {
@@ -68,9 +66,4 @@ input UpdateAssetInput {
     focalPoint: CoordinateInput
     tags: [String!]
     translations: [AssetTranslationInput!]
-}
-
-input AssignAssetsToChannelInput {
-    assetIds: [ID!]!
-    channelId: ID!
 }

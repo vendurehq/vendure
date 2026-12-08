@@ -263,7 +263,7 @@ export class V3OrderLine {
      *
      * @example
      * ```ts
-     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
      * return -unitPrice * (args.discount / 100);
      * ```
      *
