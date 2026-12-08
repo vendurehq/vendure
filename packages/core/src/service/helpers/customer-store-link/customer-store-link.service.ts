@@ -38,8 +38,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
         // TODO(v4-channels P5-2): provisional: a link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
         this.eventBus.ofType(OrderPlacedEvent).subscribe(event => {
             const customerId = event.order.customerId ?? event.order.customer?.id;
-            // TODO(v4-channels P3-2): link to the order's Store (order.storeId) once orders record it; the context's Store is the order's Channel under the shim.
-            const storeId = event.ctx.store?.id;
+            const storeId = event.order.storeId ?? event.ctx.store?.id;
             if (customerId != null && storeId != null) {
                 this.linkToStore(event.ctx, customerId, storeId).catch((e: any) =>
                     Logger.error(

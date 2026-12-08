@@ -167,7 +167,6 @@ async function checkSellerListingPrices(
             .andWhere(sellerPriceListCondition(qb, 'priceList', 'listing.sellerId'))
             .andWhere('priceList.currencyCode = :priceCurrencyCode')
             .getQuery();
-        // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
         const rows = await qb
             .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
             .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')

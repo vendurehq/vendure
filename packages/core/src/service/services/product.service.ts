@@ -218,7 +218,17 @@ export class ProductService {
         qb.andWhere('product.deletedAt IS NULL').andWhere('product.id IN (:...ids)', { ids: productIds });
         if (readsSellerRowsOnly(ctx)) {
             restrictToSellerRows(qb, ctx);
-        } else {
+        } else if (ctx.store) {
+            qb.andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    qb,
+                    Product,
+                    'product',
+                    ctx.store.id,
+                    'member',
+                ),
+            );
+        } else if (!(ctx.isGlobal && ctx.apiType !== 'shop')) {
             qb.andWhere(
                 this.channelAssignmentService.storeCatalogConditionOrThrow(
                     qb,

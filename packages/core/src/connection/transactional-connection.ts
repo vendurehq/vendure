@@ -607,14 +607,15 @@ export class TransactionalConnection {
         if (readsSellerRowsOnly(ctx)) {
             return this.findOneOfSeller(ctx, entity, id, options);
         }
-        const inStoreId = scopeIdOf(storeId);
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
         qb.andWhere('entity.id = :id', { id });
-        if (scope === 'storeAssignment') {
-            restrictToChannel(qb, entity, 'entity', inStoreId);
+        if (storeId == null && ctx.isGlobal && ctx.apiType !== 'shop') {
+            // A global admin context without a Store reads across all Stores
+        } else if (scope === 'storeAssignment') {
+            restrictToChannel(qb, entity, 'entity', scopeIdOf(storeId));
         } else {
-            restrictToStore(qb, scope, 'entity', inStoreId);
+            restrictToStore(qb, scope, 'entity', scopeIdOf(storeId));
         }
         return (await qb.getOne()) ?? undefined;
     }
@@ -636,13 +637,14 @@ export class TransactionalConnection {
         if (readsSellerRowsOnly(ctx)) {
             return this.findOfSeller(ctx, entity, options);
         }
-        const inStoreId = scopeIdOf(storeId);
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        if (scope === 'storeAssignment') {
-            restrictToChannel(qb, entity, 'entity', inStoreId);
+        if (storeId == null && ctx.isGlobal && ctx.apiType !== 'shop') {
+            // A global admin context without a Store reads across all Stores
+        } else if (scope === 'storeAssignment') {
+            restrictToChannel(qb, entity, 'entity', scopeIdOf(storeId));
         } else {
-            restrictToStore(qb, scope, 'entity', inStoreId);
+            restrictToStore(qb, scope, 'entity', scopeIdOf(storeId));
         }
         return await qb.getMany();
     }
@@ -669,6 +671,8 @@ export class TransactionalConnection {
         qb.andWhere('entity.id IN (:...ids)', { ids });
         if (readsSellerRowsOnly(ctx)) {
             restrictToSellerRows(qb, ctx);
+        } else if (storeId == null && ctx.isGlobal && ctx.apiType !== 'shop') {
+            // A global admin context without a Store reads across all Stores
         } else if (scope === 'storeAssignment') {
             restrictToChannel(qb, entity, 'entity', scopeIdOf(storeId));
         } else {

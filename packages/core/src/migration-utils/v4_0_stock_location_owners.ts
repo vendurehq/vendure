@@ -122,7 +122,6 @@ export async function migrateStockLocationOwners(
     if (hasLegacyJoin && hasStoreJoin) {
         const storeRows = await sql.rows<{ id: ID }>(`SELECT ${esc('id')} AS ${esc('id')} FROM ${tbl('store')}`);
         const validStoreIds = new Set(storeRows.map(s => String(s.id)));
-        const now = new Date();
         for (const link of legacyLinks) {
             if (pureSellerChannelIds.has(String(link.channelId))) {
                 continue;
@@ -134,8 +133,8 @@ export async function migrateStockLocationOwners(
             const key = `${String(link.stockLocationId)}:${String(storeId)}`;
             if (!existingStoreLinks.has(key)) {
                 await sql.run(
-                    `INSERT INTO ${tbl('stock_location_store')} (${esc('createdAt')}, ${esc('updatedAt')}, ${esc('stockLocationId')}, ${esc('storeId')}) VALUES (:now, :now, :stockLocationId, :storeId)`,
-                    { now, stockLocationId: link.stockLocationId, storeId },
+                    `INSERT INTO ${tbl('stock_location_store')} (${esc('stockLocationId')}, ${esc('storeId')}) VALUES (:stockLocationId, :storeId)`,
+                    { stockLocationId: link.stockLocationId, storeId },
                 );
                 existingStoreLinks.add(key);
             }
@@ -156,10 +155,9 @@ export async function migrateStockLocationOwners(
         const ownerStoreId = owner.id;
         await repository.update(location.id, { ownerStoreId });
         if (hasStoreJoin && !existingStoreLinks.has(`${String(location.id)}:${String(ownerStoreId)}`)) {
-            const now = new Date();
             await sql.run(
-                `INSERT INTO ${tbl('stock_location_store')} (${esc('createdAt')}, ${esc('updatedAt')}, ${esc('stockLocationId')}, ${esc('storeId')}) VALUES (:now, :now, :stockLocationId, :storeId)`,
-                { now, stockLocationId: location.id, storeId: ownerStoreId },
+                `INSERT INTO ${tbl('stock_location_store')} (${esc('stockLocationId')}, ${esc('storeId')}) VALUES (:stockLocationId, :storeId)`,
+                { stockLocationId: location.id, storeId: ownerStoreId },
             );
             existingStoreLinks.add(`${String(location.id)}:${String(ownerStoreId)}`);
         }

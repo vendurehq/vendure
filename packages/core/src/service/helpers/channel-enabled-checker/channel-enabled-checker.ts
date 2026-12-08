@@ -444,7 +444,6 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
         channelId?: ID,
     ): Promise<void> {
         if (input.enabledInChannel == null) {

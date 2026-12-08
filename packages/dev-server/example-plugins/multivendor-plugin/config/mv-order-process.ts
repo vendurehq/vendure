@@ -1,8 +1,6 @@
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    Channel,
-    ChannelService,
     idsAreEqual,
     Order,
     orderItemsAreDelivered,
@@ -13,20 +11,22 @@ import {
     OrderService,
     RequestContext,
     RequestContextService,
+    Store,
+    StoreService,
     TransactionalConnection,
     User,
 } from '@vendure/core';
 
 let connection: TransactionalConnection;
 let orderService: OrderService;
-let channelService: ChannelService;
+let storeService: StoreService;
 let requestContextService: RequestContextService;
 
 export const multivendorOrderProcess: OrderProcess<any> = {
     init(injector) {
         connection = injector.get(TransactionalConnection);
         orderService = injector.get(OrderService);
-        channelService = injector.get(ChannelService);
+        storeService = injector.get(StoreService);
         requestContextService = injector.get(RequestContextService);
     },
 
@@ -76,19 +76,15 @@ export const multivendorOrderProcess: OrderProcess<any> = {
             const aggregateOrder = await orderService.getAggregateOrder(ctx, order);
             if (aggregateOrder) {
                 // A context of the aggregate Order's Store, which also holds the seller Orders.
-                // The current context may be that of the Seller's legacy Channel, in which the
-                // Seller's admin works (see the MultivendorService), and which can't update the
-                // aggregate Order.
-                // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists.
-                const storeChannel =
+                const store =
                     aggregateOrder.storeId != null
                         ? await connection
-                              .getRepository(ctx, Channel)
+                              .getRepository(ctx, Store)
                               .findOneOrFail({ where: { id: aggregateOrder.storeId } })
-                        : await channelService.getDefaultChannel(ctx);
+                        : await storeService.getDefaultStore(ctx);
                 const storeCtx = await requestContextService.create({
                     apiType: 'admin',
-                    channelOrToken: storeChannel,
+                    store,
                     req: ctx.req,
                     languageCode: ctx.languageCode,
                     user: ctx.activeUserId ? new User({ id: ctx.activeUserId }) : undefined,

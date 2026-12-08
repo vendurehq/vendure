@@ -4,13 +4,10 @@ import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     AdministratorService,
-    Channel,
-    ChannelService,
     ConfigService,
     CurrencyCode,
     defaultShippingCalculator,
     InternalServerError,
-    isGraphQlErrorResult,
     ListingEvent,
     ListingService,
     ListingStatus,
@@ -28,6 +25,7 @@ import {
     SellerService,
     ShippingMethodService,
     StockLocationService,
+    StoreService,
     TaxSetting,
     TransactionalConnection,
     User,
@@ -42,7 +40,7 @@ export class MultivendorService {
         private administratorService: AdministratorService,
         private sellerService: SellerService,
         private roleService: RoleService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private shippingMethodService: ShippingMethodService,
         private configService: ConfigService,
         private stockLocationService: StockLocationService,
@@ -60,7 +58,8 @@ export class MultivendorService {
      */
     async registerNewSeller(ctx: RequestContext, input: RegisterSellerInput): Promise<Seller> {
         const superAdminCtx = await this.getSuperAdminContext(ctx);
-        const defaultChannel = await this.channelService.getDefaultChannel(superAdminCtx);
+        const defaultStore = await this.storeService.getDefaultStore(superAdminCtx);
+        const defaultMarket = await this.storeService.getDefaultMarket(superAdminCtx, defaultStore);
         const seller = await this.sellerService.create(superAdminCtx, {
             name: input.shopName,
             customFields: {
@@ -76,8 +75,8 @@ export class MultivendorService {
         await this.createSellerBaseList(
             superAdminCtx,
             seller.id,
-            defaultChannel.defaultCurrencyCode,
-            defaultChannel.pricesIncludeTax,
+            defaultMarket?.currencyCode ?? ctx.requireCurrencyCode(),
+            defaultMarket?.pricesIncludeTax ?? false,
         );
         await this.createSellerListings(superAdminCtx, seller.id, ctx.storeId, input.productVariantIds ?? []);
         return seller;
@@ -112,15 +111,9 @@ export class MultivendorService {
         }
         const sellerId = event.seller.id;
         // A context of the Listing's Store, without a User, which may write the Seller's lists
-        const storeChannel = await this.connection.rawConnection
-            .getRepository(Channel)
-            .findOne({ where: { id: event.store.id }, relations: { defaultTaxZone: true } });
-        if (!storeChannel) {
-            return;
-        }
         const ctx = await this.requestContextService.create({
             apiType: 'admin',
-            channelOrToken: storeChannel,
+            store: event.store,
         });
         const variant = await this.connection.getRepository(ctx, ProductVariant).findOne({
             where: { id: event.productVariant.id },
@@ -252,22 +245,7 @@ export class MultivendorService {
      * An Administrator for the Seller, who signs in to the Dashboard to manage the Seller's shop.
      */
     private async createSellerAdministrator(ctx: RequestContext, input: RegisterSellerInput, seller: Seller) {
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
         const shopCode = normalizeString(input.shopName, '-');
-        // TODO(v4-channels P6-7): a Seller-scoped role replaces this legacy seller Channel when the plugin moves to Seller and Listing.
-        const channel = await this.channelService.create(ctx, {
-            code: shopCode,
-            sellerId: seller.id,
-            token: `${shopCode}-token`,
-            defaultCurrencyCode: defaultChannel.defaultCurrencyCode,
-            defaultLanguageCode: defaultChannel.defaultLanguageCode,
-            pricesIncludeTax: defaultChannel.pricesIncludeTax,
-            defaultShippingZoneId: defaultChannel.defaultShippingZone.id,
-            defaultTaxZoneId: defaultChannel.defaultTaxZone.id,
-        });
-        if (isGraphQlErrorResult(channel)) {
-            throw new InternalServerError(channel.message);
-        }
         const role = await this.roleService.create(ctx, {
             code: `${shopCode}-admin`,
             description: `Administrator of ${input.shopName}`,
@@ -276,19 +254,12 @@ export class MultivendorService {
                 Permission.UpdateCatalog,
                 Permission.ReadCatalog,
                 Permission.DeleteCatalog,
-                Permission.CreateOrder,
                 Permission.ReadOrder,
                 Permission.UpdateOrder,
-                Permission.DeleteOrder,
-                Permission.ReadCustomer,
-                Permission.ReadPaymentMethod,
                 Permission.ReadShippingMethod,
                 Permission.ReadPromotion,
                 Permission.ReadCountry,
                 Permission.ReadZone,
-                Permission.CreateCustomer,
-                Permission.UpdateCustomer,
-                Permission.DeleteCustomer,
                 Permission.CreateTag,
                 Permission.ReadTag,
                 Permission.UpdateTag,
@@ -300,8 +271,7 @@ export class MultivendorService {
             lastName: input.seller.lastName,
             emailAddress: input.seller.emailAddress,
             password: input.seller.password,
-            // A Store has the id of its Channel
-            roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.STORE, storeId: channel.id } }],
+            roleAssignments: [{ roleId: role.id, scope: { kind: OwnerKind.SELLER, sellerId: seller.id } }],
         });
     }
 

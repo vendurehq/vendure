@@ -907,7 +907,17 @@ export class StoreService {
 
         const deletedStore = new Store(store);
         const orders = await this.deleteUnplacedOrders(ctx, id);
-        await this.connection.getRepository(ctx, Session).delete({ activeStoreId: id });
+        await this.connection
+            .getRepository(ctx, Session)
+            .createQueryBuilder()
+            .update(Session)
+            .set({
+                activeStoreId: null as any,
+                activeMarketId: null as any,
+                activeSalesChannelId: null as any,
+            })
+            .where('activeStoreId = :id', { id })
+            .execute();
         await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
 
@@ -1128,6 +1138,16 @@ export class StoreService {
             cache.delete(cache.keys().next().value as string);
         }
         cache.set(key, value);
+    }
+
+    /**
+     * Clears the in-process Store, Market and SalesChannel caches. Used by tests and migration
+     * rehearsals after modifying Store rows directly in SQL.
+     *
+     * @internal
+     */
+    clearCaches() {
+        this.clearCache();
     }
 
     private clearCache(ctx?: RequestContext) {
