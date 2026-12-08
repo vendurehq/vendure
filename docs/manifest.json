@@ -327,7 +327,7 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-08T08:52:21+01:00"
+              "lastModified": "2026-12-08T09:56:11+01:00"
             },
             {
               "title": "Breaking API Changes",
@@ -357,7 +357,7 @@
               "title": "Channels",
               "slug": "channels",
               "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
-              "lastModified": "2026-12-08T08:52:21+01:00"
+              "lastModified": "2026-12-08T09:56:11+01:00"
             }
           ],
           "lastModified": "2026-12-08T08:52:21+01:00"
