@@ -32,6 +32,8 @@ export interface DashboardUserRole {
      * The scopes this role is granted on (`GLOBAL`, `STORE`, or `SELLER`). Note that
      * `DashboardUserContext.roles` is NOT filtered by the active `scope`; check this
      * yourself if you need scope-specific role logic.
+     *
+     * @since 4.0.0
      */
     scopes: DashboardRoleScope[];
 }
@@ -110,13 +112,29 @@ export interface DashboardUserContext {
      * ```
      */
     roles: DashboardUserRole[];
-    /** The active dashboard scope (`GLOBAL`, `STORE`, or `SELLER`), or undefined until chosen. */
+    /**
+     * The active dashboard scope (`GLOBAL`, `STORE`, or `SELLER`), or undefined until chosen.
+     *
+     * @since 4.0.0
+     */
     scope: DashboardScope | undefined;
-    /** The Store of the active scope, as resolved by the server. */
+    /**
+     * The Store of the active scope, as resolved by the server.
+     *
+     * @since 4.0.0
+     */
     store: ScopeStore | undefined;
-    /** The Market of the active scope: the picked Market or the Store's default Market. */
+    /**
+     * The Market of the active scope: the picked Market or the Store's default Market.
+     *
+     * @since 4.0.0
+     */
     market: ScopeMarket | undefined;
-    /** The Seller of a Seller scope. */
+    /**
+     * The Seller of a Seller scope.
+     *
+     * @since 4.0.0
+     */
     seller: ScopeSeller | undefined;
     /**
      * Whether the administrator holds ANY of the given permissions in the active
@@ -145,9 +163,13 @@ export interface BuildDashboardUserContextInput {
               user: { id: string; identifier: string; roles: readonly DashboardUserRole[] };
           }
         | undefined;
+    /** @since 4.0.0 */
     scope?: DashboardScope;
+    /** @since 4.0.0 */
     store?: ScopeStore;
+    /** @since 4.0.0 */
     market?: ScopeMarket;
+    /** @since 4.0.0 */
     seller?: ScopeSeller;
     customFields?: Record<string, unknown>;
     hasPermissions: (permissions: string[]) => boolean;

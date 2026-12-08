@@ -1,5 +1,22 @@
-import { ScopeContext } from '@/vdb/providers/scope-provider.js';
+import {
+    ScopeContext,
+    type ScopeContextValue,
+    type ScopeMarket,
+    type ScopeSeller,
+    type ScopeStore,
+} from '@/vdb/providers/scope-provider.js';
+import type { DashboardScope, DashboardScopeKind, ScopeCoverage } from '@/vdb/utils/scope.js';
 import * as React from 'react';
+
+export type {
+    DashboardScope,
+    DashboardScopeKind,
+    ScopeContextValue,
+    ScopeCoverage,
+    ScopeMarket,
+    ScopeSeller,
+    ScopeStore,
+};
 
 /**
  * @description

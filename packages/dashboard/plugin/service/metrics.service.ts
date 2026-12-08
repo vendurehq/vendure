@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { OrderType } from '@vendure/common/lib/generated-types';
 import { getDatabaseType, Logger, Order, RequestContext, TransactionalConnection } from '@vendure/core';
 import { addDays, differenceInCalendarDays, endOfDay, format, startOfDay } from 'date-fns';
 
@@ -27,6 +28,12 @@ type RawMetricData = {
     orderCount: string | number;
     orderTotal: string | number;
     averageOrderValue: string | number;
+};
+
+type DayAggregate = {
+    orderCount: number;
+    orderTotal: number;
+    averageOrderValue: number;
 };
 
 @Injectable()
@@ -75,10 +82,16 @@ export class MetricsService {
     }
 
     async loadData(ctx: RequestContext, startDate: Date, endDate: Date): Promise<Map<string, MetricData>> {
-        const orderRepo = this.connection.getRepository(ctx, Order);
-
         const nrOfDays = differenceInCalendarDays(endDate, startDate) + 1;
+        const hasSellerScope = ctx.seller?.id != null;
+        const hasStoreScope = ctx.store?.id != null;
 
+        // Fail closed if a non-global context has neither a Seller nor a Store (e.g. RequestContext.empty())
+        if (!hasSellerScope && !hasStoreScope && !ctx.isGlobal) {
+            return this.buildDateSeries(startDate, nrOfDays, new Map());
+        }
+
+        const orderRepo = this.connection.getRepository(ctx, Order);
         const dateExpression = this.getDateExpression();
         const qb = orderRepo
             .createQueryBuilder('order')
@@ -89,13 +102,18 @@ export class MetricsService {
             .where('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
             .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() });
 
-        if (ctx.seller?.id != null) {
-            qb.andWhere('order.sellerId = :sellerId', { sellerId: ctx.seller.id });
-            if (ctx.store?.id != null) {
-                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store.id });
+        if (hasSellerScope) {
+            qb.andWhere('order.sellerId = :sellerId', { sellerId: ctx.seller!.id });
+            if (hasStoreScope) {
+                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store!.id });
             }
-        } else if (ctx.store?.id != null) {
-            qb.andWhere('order.storeId = :storeId', { storeId: ctx.store.id });
+        } else {
+            // Split Seller sub-orders share storeId with their parent Aggregate order; exclude them
+            // in Store and Global scopes so multi-vendor orders are not double-counted.
+            qb.andWhere('order.type != :sellerOrderType', { sellerOrderType: OrderType.Seller });
+            if (hasStoreScope) {
+                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store!.id });
+            }
         }
 
         const rows: RawMetricData[] = await qb
@@ -108,8 +126,7 @@ export class MetricsService {
             loggerCtx,
         );
 
-        const dataPerDay = new Map<string, MetricData>();
-        const metricsByDate = new Map(
+        const metricsByDate = new Map<string, DayAggregate>(
             rows.map(row => [
                 row.date,
                 {
@@ -120,11 +137,18 @@ export class MetricsService {
             ]),
         );
 
-        // Create a map entry for each day in the range
+        return this.buildDateSeries(startDate, nrOfDays, metricsByDate);
+    }
+
+    private buildDateSeries(
+        startDate: Date,
+        nrOfDays: number,
+        metricsByDate: ReadonlyMap<string, DayAggregate>,
+    ): Map<string, MetricData> {
+        const dataPerDay = new Map<string, MetricData>();
         for (let i = 0; i < nrOfDays; i++) {
             const currentDate = addDays(startDate, i);
             const dateKey = format(currentDate, 'yyyy-MM-dd');
-
             const data = metricsByDate.get(dateKey);
 
             dataPerDay.set(dateKey, {
@@ -134,18 +158,24 @@ export class MetricsService {
                 averageOrderValue: data?.averageOrderValue ?? 0,
             });
         }
-
         return dataPerDay;
     }
 
-    private describeScope(ctx: RequestContext): string {
+    describeScope(ctx: RequestContext): string {
+        const storeLabel =
+            ctx.store?.code ?? (ctx.store?.id != null ? String(ctx.store.id) : undefined);
         if (ctx.seller?.id != null) {
-            return `seller ${String(ctx.seller.id)}`;
+            return storeLabel
+                ? `seller ${String(ctx.seller.id)} in store ${storeLabel}`
+                : `seller ${String(ctx.seller.id)}`;
         }
-        if (ctx.store?.code) {
-            return `store ${ctx.store.code}`;
+        if (storeLabel) {
+            return `store ${storeLabel}`;
         }
-        return 'global scope';
+        if (ctx.isGlobal) {
+            return 'global scope';
+        }
+        return 'unscoped context';
     }
 
     private getDateExpression(): string {

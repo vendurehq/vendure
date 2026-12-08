@@ -5,7 +5,6 @@ import {
 } from '@/vdb/graphql/settings-store-operations.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
-import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
 import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
@@ -46,9 +45,7 @@ export function CommonProviders({ children }: { children: React.ReactNode }) {
                     <DemoAuthProvider>
                         <I18nProvider>
                             <ThemeProvider defaultTheme="light">
-                                <ScopeProvider>
-                                    <ChannelProvider>{children}</ChannelProvider>
-                                </ScopeProvider>
+                                <ScopeProvider>{children}</ScopeProvider>
                             </ThemeProvider>
                         </I18nProvider>
                     </DemoAuthProvider>

@@ -27,7 +27,7 @@ const taxRatesDocument = graphql(`
 interface VariantPriceDetailProps {
     priceIncludesTax: boolean;
     price: number | undefined;
-    currencyCode: string;
+    currencyCode: string | undefined;
     taxCategoryId: string | undefined;
 }
 

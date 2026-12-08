@@ -475,15 +475,26 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => (
-            <EntityLabel
-                title={item.code}
-                subtitle={`${item.defaultLanguageCode} • ${item.defaultMarket?.currencyCode} • ${item.defaultMarket?.pricesIncludeTax ? 'Inc. Tax' : 'Ex. Tax'}`}
-                placeholderLetter="ST"
-                rounded
-                tooltipText={`${item.code} (${item.defaultLanguageCode}, ${item.defaultMarket?.currencyCode})`}
-            />
-        ),
+        label: (item: any) => {
+            const currencyCode = item.defaultMarket?.currencyCode;
+            const taxLabel =
+                item.defaultMarket != null
+                    ? item.defaultMarket.pricesIncludeTax
+                        ? 'Inc. Tax'
+                        : 'Ex. Tax'
+                    : undefined;
+            const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
+            const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
+            return (
+                <EntityLabel
+                    title={item.code}
+                    subtitle={subtitle}
+                    placeholderLetter="ST"
+                    rounded
+                    tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
+                />
+            );
+        },
     }),
 
     CustomerGroup: createRelationSelectorConfig({

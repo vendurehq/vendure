@@ -223,7 +223,7 @@ function ProductVariantDetailPage() {
         return Array.from(new Set(codes));
     }, [markets, market?.currencyCode]);
     const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
-    const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? '';
+    const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const [prices, taxCategoryId, stockLevels, trackInventory, useGlobalOutOfStockThreshold] = form.watch([
         'prices',
         'taxCategoryId',
@@ -690,7 +690,11 @@ function ProductVariantDetailPage() {
                                         )}
                                     </div>
                                     <VariantPriceDetail
-                                        priceIncludesTax={market?.pricesIncludeTax ?? false}
+                                        priceIncludesTax={
+                                            market?.pricesIncludeTax ??
+                                            store?.defaultMarket?.pricesIncludeTax ??
+                                            false
+                                        }
                                         price={price.price}
                                         currencyCode={price.currencyCode ?? defaultCurrencyCode}
                                         taxCategoryId={taxCategoryId}
