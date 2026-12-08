@@ -314,20 +314,29 @@ export class PromotionService {
      * Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
      * own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
      */
+    async findEnabledPromotionByCouponCode(
+        ctx: RequestContext,
+        couponCode: string,
+    ): Promise<Promotion | undefined> {
+        const storeId = ctx.store?.id;
+        if (!storeId) {
+            return undefined;
+        }
+        const matches = await this.couponCodeQuery(ctx, couponCode, { storeIds: [storeId] })
+            .andWhere('promotion.enabled = :enabled', { enabled: true })
+            .getMany();
+        // Only a Seller approved in the Store after its code was taken can share it: the Store's own
+        // Promotion is preferred then
+        return matches.find(p => p.ownerSellerId == null) ?? matches[0];
+    }
+
     async validateCouponCode(
         ctx: RequestContext,
         couponCode: string,
         customerId?: ID,
         excludeOrderId?: ID,
     ): Promise<JustErrorResults<ApplyCouponCodeResult> | Promotion> {
-        const matches = ctx.storeId
-            ? await this.couponCodeQuery(ctx, couponCode, { storeIds: [ctx.storeId] })
-                  .andWhere('promotion.enabled = :enabled', { enabled: true })
-                  .getMany()
-            : [];
-        // Only a Seller approved in the Store after its code was taken can share it: the Store's own
-        // Promotion is preferred then
-        const promotion = matches.find(p => p.ownerSellerId == null) ?? matches[0];
+        const promotion = await this.findEnabledPromotionByCouponCode(ctx, couponCode);
         if (!promotion) {
             return new CouponCodeInvalidError({ couponCode });
         }

@@ -166,9 +166,17 @@ export class RequestContextService {
                     : (await this.storeService.getStoreSalesChannels(config.ctx, scope.store.id)).find(s =>
                           idsAreEqual(s.id, salesChannel),
                       );
-            if (sc) {
-                scope = await this.scopeOfSalesChannel(config.ctx, scope, sc);
+            if (!sc) {
+                throw new EntityNotFoundError('SalesChannel', salesChannel as ID);
             }
+            if (sc.storeId != null && !idsAreEqual(sc.storeId, scope.store.id)) {
+                throw new UserInputError('error.sales-channel-not-in-store', {
+                    header: this.configService.apiOptions.salesChannelTokenKey,
+                    storeHeader: this.configService.apiOptions.storeHeaderKey,
+                    storeId: String(scope.store.id),
+                });
+            }
+            scope = await this.scopeOfSalesChannel(config.ctx, scope, sc);
         }
         if (market != null && scope.store) {
             const resolvedMarket =
@@ -177,9 +185,16 @@ export class RequestContextService {
                     : (await this.storeService.getStoreMarkets(config.ctx, scope.store.id)).find(m =>
                           idsAreEqual(m.id, market),
                       );
-            if (resolvedMarket) {
-                scope = { ...scope, market: resolvedMarket };
+            if (!resolvedMarket) {
+                throw new EntityNotFoundError('Market', market as ID);
             }
+            if (resolvedMarket.storeId != null && !idsAreEqual(resolvedMarket.storeId, scope.store.id)) {
+                throw new UserInputError('error.market-not-in-store', {
+                    marketId: String(resolvedMarket.id),
+                    storeCode: scope.store.code,
+                });
+            }
+            scope = { ...scope, market: resolvedMarket };
         }
 
         let session: CachedSession | undefined;
@@ -239,7 +254,9 @@ export class RequestContextService {
         session?: CachedSession,
     ): Promise<RequestContext> {
         const apiType = getApiType(info);
-        const scopeUser = apiType === 'admin' ? session?.user : undefined;
+        const isPublicOnly =
+            requiredPermissions?.length === 1 && requiredPermissions[0] === Permission.Public;
+        const scopeUser = apiType === 'admin' && !isPublicOnly ? session?.user : undefined;
         const seller = scopeUser && (await this.resolveSellerOfRequest(req, scopeUser));
         const { scope, isGlobal } = await this.resolveRequestScope(req, apiType, scopeUser, seller);
         scope.market = await this.resolveMarket(req, apiType, scope);
@@ -514,9 +531,9 @@ export class RequestContextService {
     private async requireStoreScope(storeId: ID, ctx?: RequestContext): Promise<RequestContextScope> {
         const scope = await this.storeService.getStoreScope(ctx, storeId);
         if (!scope.store || !scope.market || !scope.salesChannel) {
-            throw new InternalServerError('error.store-mirror-not-found', {
-                channelCode: scope.store?.code ?? String(storeId),
-                channelId: String(storeId),
+            throw new InternalServerError('error.store-scope-not-found', {
+                storeCode: scope.store?.code ?? String(storeId),
+                storeId: String(storeId),
             });
         }
         return { ...scope };
@@ -580,7 +597,13 @@ export class RequestContextService {
             if (!storeScope.store) {
                 throw new EntityNotFoundError('Store', storeId);
             }
-            const scope = await this.requireStoreScope(storeId);
+            if (!storeScope.market || !storeScope.salesChannel) {
+                throw new InternalServerError('error.store-scope-not-found', {
+                    storeCode: storeScope.store.code,
+                    storeId: String(storeId),
+                });
+            }
+            const scope: RequestContextScope = { ...storeScope };
             const salesChannelToken = this.getQueryOrHeader(req, salesChannelTokenKey);
             if (salesChannelToken) {
                 const ofToken = await this.storeService.getSalesChannelFromToken(
@@ -608,8 +631,12 @@ export class RequestContextService {
             if (!ofToken) {
                 throw new ChannelNotFoundError(token);
             }
-            if (seller && user) {
-                await this.assertSellerSellsIn(seller.id, ofToken.store.id);
+            if (user) {
+                if (seller) {
+                    await this.assertSellerSellsIn(seller.id, ofToken.store.id);
+                } else {
+                    this.assertCovers(user, { storeId: ofToken.store.id });
+                }
             }
             const baseScope = await this.requireStoreScope(ofToken.store.id);
             const scope = await this.scopeOfSalesChannel(undefined, baseScope, ofToken.salesChannel);
@@ -624,7 +651,6 @@ export class RequestContextService {
             const onlySc = await this.storeService.getOnlySalesChannel();
             if (!onlySc) {
                 throw new UserInputError('error.sales-channel-token-required', {
-                    storeCode: '',
                     header: salesChannelTokenKey,
                 });
             }

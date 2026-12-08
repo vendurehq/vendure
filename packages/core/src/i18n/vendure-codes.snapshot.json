@@ -280,7 +280,7 @@
         "core.store-has-no-default-market",
         "core.store-has-no-default-sales-channel",
         "core.store-link-other-pool",
-        "core.store-mirror-not-found",
+        "core.store-scope-not-found",
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",
         "core.target-customer-not-assigned-to-order-channels",

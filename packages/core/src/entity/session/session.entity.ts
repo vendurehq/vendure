@@ -38,19 +38,19 @@ export abstract class Session extends VendureEntity implements HasCustomFields {
 
     @Index()
     @EntityId({ nullable: true })
-    activeStoreId?: ID;
+    activeStoreId?: ID | null;
 
     @ManyToOne(type => Store, { nullable: true, onDelete: 'SET NULL' })
     activeStore?: Store | null;
 
     @EntityId({ nullable: true })
-    activeMarketId?: ID;
+    activeMarketId?: ID | null;
 
     @ManyToOne(type => Market, { nullable: true, onDelete: 'SET NULL' })
     activeMarket?: Market | null;
 
     @EntityId({ nullable: true })
-    activeSalesChannelId?: ID;
+    activeSalesChannelId?: ID | null;
 
     @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
     activeSalesChannel?: SalesChannel | null;

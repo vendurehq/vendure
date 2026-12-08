@@ -42,7 +42,6 @@ export class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
         return groups.map(group => group.id);
     }
 
-    // TODO(v4-channels P5-1): Customer groups have no CustomerPool yet, so any group is in reach of any Store.
     hasTarget(ctx: RequestContext, targetId: ID) {
         return this.connection.getRepository(ctx, CustomerGroup).exists({ where: { id: targetId } });
     }

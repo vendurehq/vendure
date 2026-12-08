@@ -5,8 +5,6 @@ import { Zone } from '../../../entity/zone/zone.entity';
 
 import {
     additionalMarkets,
-    adminToolName,
-    adminToolPath,
     ChannelReadinessInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
@@ -20,32 +18,17 @@ interface DefaultZoneDetails {
     candidate?: Zone;
 }
 
-function setZoneFix(field: 'defaultTaxZoneId' | 'defaultShippingZoneId', details: DefaultZoneDetails) {
-    if (!details.candidate) {
-        return [];
-    }
-    return [
-        {
-            path: adminToolPath('update_store'),
-            input: { id: details.channel.id, input: { [field]: details.candidate.id } },
-            description: `Use the zone "${details.candidate.name}", or another zone from ${adminToolName('list_zones')}.`,
-        },
-    ];
-}
-
 export const noDefaultTaxZone = defineError<DefaultZoneDetails>({
     code: 'store.channel.no-default-tax-zone',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) =>
         `Channel "${channel.code}" has no default tax zone, so tax cannot be calculated before an order has an address.`,
-    fix: details => setZoneFix('defaultTaxZoneId', details),
 });
 
 export const noDefaultShippingZone = defineError<DefaultZoneDetails>({
     code: 'store.channel.no-default-shipping-zone',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel }) => `Channel "${channel.code}" has no default shipping zone.`,
-    fix: details => setZoneFix('defaultShippingZoneId', details),
 });
 
 export const noMarketDefaultTaxZone = defineError<{ channel: StoreReadinessTarget; market: Market }>({

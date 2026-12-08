@@ -44,7 +44,7 @@ export interface ChannelReadinessInput {
     /** A context for the Channel being checked. */
     ctx: RequestContext;
     /** The Store of the caller's request, whose tool calls a fix makes. */
-    callerStoreId: ID;
+    callerStoreId?: ID;
     /**
      * A new context for the Channel. Core caches the active tax zone per context, so each sample order
      * is priced with a context of its own.
@@ -102,7 +102,10 @@ export function adminToolPath(tool: (typeof STORE_READINESS_FIX_TOOLS)[number]):
  * finding is about another Channel, the fixes start by switching to it.
  */
 export function inChannel(input: ChannelReadinessInput, fixes: StoreReadinessFix[]): StoreReadinessFix[] {
-    if (fixes.length === 0 || idsAreEqual(input.callerStoreId, input.channel.id)) {
+    if (
+        fixes.length === 0 ||
+        (input.callerStoreId != null && idsAreEqual(input.callerStoreId, input.channel.id))
+    ) {
         return fixes;
     }
     return [

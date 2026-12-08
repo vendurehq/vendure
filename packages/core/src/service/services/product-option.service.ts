@@ -94,7 +94,7 @@ export class ProductOptionService {
         id: ID,
         relations?: RelationPaths<ProductOption>,
     ): Promise<Translated<ProductOption> | undefined> {
-        return this.findOneInChannel(ctx, id, relations ?? ['group']).then(async option => {
+        return this.findOneById(ctx, id, relations ?? ['group']).then(async option => {
             if (!option || option.deletedAt || !(await this.groupIsReadable(ctx, option))) {
                 return undefined;
             }
@@ -209,7 +209,7 @@ export class ProductOptionService {
         };
     }
 
-    private async findOneInChannel(
+    private async findOneById(
         ctx: RequestContext,
         id: ID,
         relations: RelationPaths<ProductOption>,
@@ -252,7 +252,7 @@ export class ProductOptionService {
      * Loads an option, with its group and translations, which can be read in the context.
      */
     private async getReadableOptionOrThrow(ctx: RequestContext, id: ID): Promise<ProductOption> {
-        const option = await this.findOneInChannel(ctx, id, ['group', 'translations']);
+        const option = await this.findOneById(ctx, id, ['group', 'translations']);
         if (!option || !option.group || !(await isOptionGroupReadable(ctx, this.connection, option.group))) {
             throw new EntityNotFoundError('ProductOption', id);
         }

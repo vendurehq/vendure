@@ -90,6 +90,7 @@ import { StockMovementService } from './stock-movement.service';
 import { StockReservationService } from './stock-reservation.service';
 import { StoreService } from './store.service';
 import { TaxCategoryService } from './tax-category.service';
+import { TaxRateService } from './tax-rate.service';
 
 /**
  * @description
@@ -186,6 +187,7 @@ export class ProductVariantService {
         private connection: TransactionalConnection,
         private configService: ConfigService,
         private taxCategoryService: TaxCategoryService,
+        private taxRateService: TaxRateService,
         private facetValueService: FacetValueService,
         private assetService: AssetService,
         private translatableSaver: TranslatableSaver,
@@ -330,6 +332,8 @@ export class ProductVariantService {
             ctx.store?.id,
             ctx.market?.id,
             ctx.salesChannel?.id,
+            ctx.isGlobal,
+            ctx.seller?.id,
             ctx.apiType,
             scope?.storeId,
             scope?.marketId,
@@ -455,6 +459,7 @@ export class ProductVariantService {
         } else if (ctx.store) {
             this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.store.id);
         } else if (!ctx.isGlobal) {
+            // Note: ctx.apiType !== 'shop' is already guaranteed by the first branch above
             this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.storeId);
         }
         return qb;
@@ -1485,7 +1490,7 @@ export class ProductVariantService {
     private getShopListingLoader(ctx: RequestContext): DataLoader<ID, ID | null> {
         return this.requestCache.get(
             ctx,
-            'ProductVariantService.shopListingIds',
+            `ProductVariantService.shopListingIds(${ctx.store?.id ?? ''})`,
             () =>
                 new DataLoader<ID, ID | null>(
                     async ids => {
@@ -1798,8 +1803,8 @@ export class ProductVariantService {
                 const price =
                     index === 0
                         ? ((market.pricesIncludeTax ? variant.priceWithTax : variant.price) ??
-                          this.basePriceInTaxBasis(ctx, variant, prices, market, true))
-                        : this.basePriceInTaxBasis(ctx, variant, prices, market, false);
+                          (await this.basePriceInTaxBasis(ctx, variant, prices, market, true)))
+                        : await this.basePriceInTaxBasis(ctx, variant, prices, market, false);
                 // A variant with no price here is assigned without a price, not with a price of 0
                 if (price != null) {
                     await this.basePriceService.setPrice(
@@ -1840,15 +1845,15 @@ export class ProductVariantService {
     /**
      * The base price of the variant in the target Market's currency, or with `orFirst` else its
      * first base price, converted to the target's tax basis with the variant's tax rate in the
-     * context.
+     * context (or, when the context has no Market, the target Market's applicable tax rate).
      */
-    private basePriceInTaxBasis(
+    private async basePriceInTaxBasis(
         ctx: RequestContext,
         variant: ProductVariant,
         prices: BasePrice[],
-        target: Pick<Market, 'currencyCode' | 'pricesIncludeTax'>,
+        target: Pick<Market, 'currencyCode' | 'pricesIncludeTax' | 'defaultTaxZoneId' | 'taxCountryCode'>,
         orFirst: boolean,
-    ): number | undefined {
+    ): Promise<number | undefined> {
         const base =
             prices.find(p => p.currencyCode === target.currencyCode) ?? (orFirst ? prices[0] : undefined);
         if (!base) {
@@ -1859,10 +1864,22 @@ export class ProductVariantService {
         if (includesTax === target.pricesIncludeTax) {
             return base.price;
         }
+        let taxRate = variant.taxRateApplied;
+        if (!taxRate) {
+            const taxCategoryId = variant.taxCategoryId ?? variant.taxCategory?.id;
+            if (taxCategoryId != null && target.defaultTaxZoneId != null) {
+                taxRate = await this.taxRateService.getApplicableTaxRate(
+                    ctx,
+                    { countryCode: target.taxCountryCode ?? undefined, zone: target.defaultTaxZoneId },
+                    taxCategoryId,
+                );
+            }
+        }
+        if (!taxRate) {
+            return base.price;
+        }
         return roundMoney(
-            includesTax
-                ? variant.taxRateApplied.netPriceOf(base.price)
-                : variant.taxRateApplied.grossPriceOf(base.price),
+            includesTax ? taxRate.netPriceOf(base.price) : taxRate.grossPriceOf(base.price),
         );
     }
 

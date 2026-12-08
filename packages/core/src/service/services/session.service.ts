@@ -410,9 +410,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             token: session.token,
             expires: session.expires,
             activeOrderId: session.activeOrderId,
-            activeStoreId: session.activeStoreId,
-            activeMarketId: session.activeMarketId,
-            activeSalesChannelId: session.activeSalesChannelId,
+            activeStoreId: session.activeStoreId ?? undefined,
+            activeMarketId: session.activeMarketId ?? undefined,
+            activeSalesChannelId: session.activeSalesChannelId ?? undefined,
         };
         if (this.isAuthenticatedSession(session)) {
             serializedSession.authenticationStrategy = session.authenticationStrategy;
@@ -553,9 +553,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             relations: findOptionsArrayToObject<Session>(['user']),
         });
         if (session) {
-            session.activeStoreId = scope.storeId;
-            session.activeMarketId = scope.marketId;
-            session.activeSalesChannelId = scope.salesChannelId;
+            session.activeStoreId = scope.storeId ?? null;
+            session.activeMarketId = scope.marketId ?? null;
+            session.activeSalesChannelId = scope.salesChannelId ?? null;
             await this.connection.rawConnection.getRepository(Session).save(session, { reload: false });
             const updatedSerializedSession = await this.serializeSession(session);
             await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));

@@ -204,7 +204,7 @@ export class StoreReadinessService {
             );
             const input: ChannelReadinessInput = {
                 ctx: channelCtx,
-                callerStoreId: ctx.store ? getStoreIdOfContext(ctx) : storeEntity.id,
+                callerStoreId: ctx.store?.id,
                 newContext: () => this.createStoreContext(ctx, storeEntity),
                 channel,
                 allZones: channelZones,

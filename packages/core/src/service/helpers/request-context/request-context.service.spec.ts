@@ -234,7 +234,17 @@ describe('RequestContextService', () => {
             const { store, market } = fullScope();
             const { service } = createService({ store, market });
             await expect(service.create({ apiType: 'admin' })).rejects.toThrow(
-                'error.store-mirror-not-found',
+                'error.store-scope-not-found',
+            );
+        });
+
+        it('throws when an explicit market or salesChannel ID does not belong to the Store', async () => {
+            const { service } = createService(fullScope());
+            await expect(service.create({ apiType: 'admin', market: '999' })).rejects.toThrow(
+                'error.entity-with-id-not-found',
+            );
+            await expect(service.create({ apiType: 'admin', salesChannel: '999' })).rejects.toThrow(
+                'error.entity-with-id-not-found',
             );
         });
     });
@@ -460,7 +470,7 @@ describe('RequestContextService', () => {
 
         it('throws when the Store scope is missing', async () => {
             const { service } = createService({});
-            await expect(service.deserialize(serialized())).rejects.toThrow('error.store-mirror-not-found');
+            await expect(service.deserialize(serialized())).rejects.toThrow('error.store-scope-not-found');
         });
 
         it('returns an instance of the given context type', async () => {
@@ -767,6 +777,25 @@ describe('RequestContextService', () => {
             expect(ctx.sellerId).toBe('7');
             expect(ctx.storeId).toBe('2');
             expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('rejects an Admin API request using a SalesChannel token for a Store the admin does not cover', async () => {
+            const { service } = createService(fullScope(), 2);
+            const storeBAdmin = session({
+                storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }],
+            });
+            await expect(
+                service.fromRequest(request({ vsc: 'token-1' }), adminInfo, [], storeBAdmin),
+            ).rejects.toThrow('error.forbidden');
+            await expect(
+                service.fromRequest(request({ vt: 'token-1' }), adminInfo, [], storeBAdmin),
+            ).rejects.toThrow('error.forbidden');
+            // An admin who covers Store 1 can use Store 1's SalesChannel token
+            const storeAAdmin = session({
+                storePermissions: [{ storeId: '1', permissions: [Permission.ReadOrder] }],
+            });
+            const ctx = await service.fromRequest(request({ vsc: 'token-1' }), adminInfo, [], storeAAdmin);
+            expect(ctx.storeId).toBe('1');
         });
 
         it('does not give an admin with a Store assignment a Seller without the header', async () => {

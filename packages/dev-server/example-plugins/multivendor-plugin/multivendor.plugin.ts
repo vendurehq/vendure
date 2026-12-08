@@ -9,6 +9,7 @@ import {
     PaymentMethodService,
     PluginCommonModule,
     RequestContextService,
+    StoreService,
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
@@ -200,6 +201,7 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
         private connection: TransactionalConnection,
         private requestContextService: RequestContextService,
         private paymentMethodService: PaymentMethodService,
+        private storeService: StoreService,
         private eventBus: EventBus,
         private multivendorService: MultivendorService,
     ) {}
@@ -229,7 +231,10 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
             },
         });
         if (!paymentMethod) {
-            const ctx = await this.requestContextService.create({ apiType: 'admin' });
+            const ctx = await this.requestContextService.create({
+                apiType: 'admin',
+                store: await this.storeService.getDefaultStore(),
+            });
             await this.paymentMethodService.create(ctx, {
                 code: CONNECTED_PAYMENT_METHOD_CODE,
                 enabled: true,

@@ -2806,14 +2806,8 @@ export class OrderService implements OnApplicationBootstrap {
         // support the lock; it serializes writes in the engine instead.
         const promotionIds: ID[] = [];
         for (const couponCode of order.couponCodes) {
-            const promotion = await this.connection.getRepository(ctx, Promotion).findOne({
-                where: {
-                    couponCode,
-                    enabled: true,
-                    deletedAt: IsNull(),
-                },
-            });
-            if (promotion) {
+            const promotion = await this.promotionService.findEnabledPromotionByCouponCode(ctx, couponCode);
+            if (promotion && !promotionIds.some(id => idsAreEqual(id, promotion.id))) {
                 promotionIds.push(promotion.id);
             }
         }

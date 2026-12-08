@@ -46,7 +46,6 @@ import type { Store } from '../store/store.entity';
  * @docsCategory entities
  * @since 4.0.0
  */
-// TODO(v4-channels P5-3): provisional: StoreLink is a public base class; otherwise only the visibility helper and the migration recipe are public.
 export abstract class StoreLink {
     constructor(input?: DeepPartial<StoreLink>) {
         if (input) {

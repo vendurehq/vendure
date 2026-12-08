@@ -35,15 +35,6 @@ export const taxCountryUnknown = defineError<TaxCountryDetails>({
         (channel.pricesIncludeTax
             ? `, and its tax-inclusive prices are split at the default tax zone's zone rate.`
             : '.'),
-    fix: ({ channel }) => [
-        {
-            path: adminToolPath('update_store'),
-            input: { id: channel.id, input: { taxCountryCode: null } },
-            description:
-                'Clear the tax country, or set "taxCountryCode" to the code of the country whose rate ' +
-                'the entered prices include.',
-        },
-    ],
 });
 
 export const taxCountryOutsideDefaultZone = defineError<TaxCountryOutsideZoneDetails>({

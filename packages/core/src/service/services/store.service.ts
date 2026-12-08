@@ -21,6 +21,7 @@ import {
     InternalServerError,
     UserInputError,
 } from '../../common/error/errors';
+import { generatePublicId } from '../../common/generate-public-id';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
@@ -232,7 +233,7 @@ export class StoreService {
             new SalesChannel({
                 storeId: store.id,
                 code: DEFAULT_CHANNEL_CODE,
-                token: defaultChannelToken,
+                token: defaultChannelToken || generatePublicId(),
                 defaultMarketId: market.id,
                 assortment: SalesChannelAssortment.ALL_EXCEPT,
             }),
@@ -912,11 +913,11 @@ export class StoreService {
             .createQueryBuilder()
             .update(Session)
             .set({
-                activeStoreId: null as any,
-                activeMarketId: null as any,
-                activeSalesChannelId: null as any,
+                activeStoreId: null,
+                activeMarketId: null,
+                activeSalesChannelId: null,
             })
-            .where('activeStoreId = :id', { id })
+            .where({ activeStoreId: id })
             .execute();
         await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
@@ -929,7 +930,9 @@ export class StoreService {
         await storeRepo.update(id, { defaultMarketId: null, defaultSalesChannelId: null });
         await manager.getRepository(SalesChannel).delete({ storeId: id });
         await manager.getRepository(Market).delete({ storeId: id });
-        await storeRepo.delete(id);
+        store.defaultMarketId = null;
+        store.defaultSalesChannelId = null;
+        await storeRepo.remove(store);
 
         this.clearCache(ctx);
         for (const order of orders) {

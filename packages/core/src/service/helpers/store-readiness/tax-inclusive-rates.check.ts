@@ -56,7 +56,7 @@ export const inclusiveRateUnknown = defineError<InclusiveRateUnknownDetails>({
                 : '')
         );
     },
-    fix: ({ channel, zone, taxCategory, candidateTaxCountryCode }) => [
+    fix: ({ channel, zone, taxCategory }) => [
         ...(channel.taxCountryCode
             ? [
                   {
@@ -73,24 +73,7 @@ export const inclusiveRateUnknown = defineError<InclusiveRateUnknownDetails>({
                           `that the entered prices include as "value".`,
                   },
               ]
-            : [
-                  {
-                      path: adminToolPath('update_store'),
-                      // A country is only filled in when it is the one country of the zone with a
-                      // rate: otherwise the merchant chooses, as the rate splits every price.
-                      input: {
-                          id: channel.id,
-                          input: candidateTaxCountryCode ? { taxCountryCode: candidateTaxCountryCode } : {},
-                      },
-                      description: candidateTaxCountryCode
-                          ? `Set the tax country to ${candidateTaxCountryCode}, the only country of the zone ` +
-                            `"${zone.name}" with a rate for "${taxCategory.name}", if the entered prices ` +
-                            `include its rate.`
-                          : `Set "taxCountryCode" to the country whose rate the entered prices include, ` +
-                            `normally your own. It should be in the zone "${zone.name}" and have a country ` +
-                            `rate for "${taxCategory.name}".`,
-                  },
-              ]),
+            : []),
         {
             path: adminToolPath('create_tax_rate'),
             input: {

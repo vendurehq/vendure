@@ -110,7 +110,6 @@ export class ProductEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() product: Product,
     ): Promise<Array<Translated<ProductOptionGroup>>> {
-        // TODO(v4-channels P8-1): in the Shop API, the options of variants the buyer may not see are still listed.
         return this.productOptionGroupService.getOptionGroupsByProductId(ctx, product.id);
     }
 

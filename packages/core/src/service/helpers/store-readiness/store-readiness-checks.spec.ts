@@ -144,7 +144,7 @@ describe('store readiness codes', () => {
 });
 
 describe('checkDefaultZones', () => {
-    it('reports both missing default zones, suggesting a zone the channel ships to', () => {
+    it('reports both missing default zones without emitting Market fields on update_store', () => {
         const findings = checkDefaultZones(
             input({ channel: channel({ defaultTaxZone: null, defaultShippingZone: null }) }),
         );
@@ -153,12 +153,8 @@ describe('checkDefaultZones', () => {
             'store.channel.no-default-shipping-zone',
         ]);
         expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: 1, dashboardUrl: '/markets' });
-        expect(findings[0].fixes).toEqual([
-            expect.objectContaining({
-                path: ['admin_update_store'],
-                input: { id: 1, input: { defaultTaxZoneId: 'z1' } },
-            }),
-        ]);
+        expect(findings[0].fixes).toEqual([]);
+        expect(findings[1].fixes).toEqual([]);
     });
 
     it('gives no fix when the channel ships nowhere, and reports nothing when both are set', () => {
@@ -437,7 +433,6 @@ describe('checkTaxInclusiveRates', () => {
             taxCategoryId: 'tc2',
             dashboardUrl: '/tax-rates',
             fixes: [
-                { path: ['admin_update_store'], input: { id: 1, input: {} } },
                 {
                     path: ['admin_create_tax_rate'],
                     input: {
@@ -461,37 +456,13 @@ describe('checkTaxInclusiveRates', () => {
         );
     });
 
-    it('suggests a country of the default zone with a country rate as the tax country', async () => {
+    it('offers create_tax_rate without emitting update_store when tax country is unset', async () => {
         const [finding] = await checkTaxInclusiveRates(inclusiveInput(), {
             connection: connection(['tc1']),
             taxRateService: taxRateService([], ['FR']),
             taxZoneStrategy: byAddress,
         });
-        expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_update_store', 'admin_create_tax_rate']);
-        expect(finding.fixes[0].input).toEqual({ id: 1, input: { taxCountryCode: 'FR' } });
-    });
-
-    it('leaves the tax country to the merchant when several countries of the zone have a rate', async () => {
-        const [finding] = await checkTaxInclusiveRates(inclusiveInput(), {
-            connection: connection(['tc1']),
-            taxRateService: taxRateService([], ['BE', 'FR']),
-            taxZoneStrategy: byAddress,
-        });
-        expect(finding.fixes[0]).toMatchObject({
-            path: ['admin_update_store'],
-            input: { id: 1, input: {} },
-        });
-        expect(finding.fixes[0].description).toContain('normally your own');
-    });
-
-    it('ignores a disabled country when it suggests a tax country', async () => {
-        // NL is disabled, so FR is the only candidate
-        const [finding] = await checkTaxInclusiveRates(inclusiveInput(), {
-            connection: connection(['tc1']),
-            taxRateService: taxRateService([], ['FR', 'NL']),
-            taxZoneStrategy: byAddress,
-        });
-        expect(finding.fixes[0].input).toEqual({ id: 1, input: { taxCountryCode: 'FR' } });
+        expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_create_tax_rate']);
     });
 
     it('leaves a tax country that is not a country to checkChannelTaxCountry', async () => {
@@ -667,7 +638,7 @@ describe('checkChannelTaxCountry', () => {
         expect(findings[0]).toMatchObject({
             code: 'store.channel.tax-country-unknown',
             severity: 'ERROR',
-            fixes: [{ path: ['admin_update_store'], input: { id: 1, input: { taxCountryCode: null } } }],
+            fixes: [],
         });
     });
 });
@@ -1041,6 +1012,15 @@ describe('checkShipping', () => {
             'admin_list_shipping_options',
         ]);
         expect(other.fixes[0].input).toEqual({ id: 1 });
+        const [globalCaller] = await checkShipping(
+            input({ callerStoreId: undefined }),
+            services({ methods: 0, variant: { id: 'v1' } }),
+        );
+        expect(globalCaller.fixes.map(fix => fix.path[0])).toEqual([
+            'admin_set_active_store',
+            'admin_list_shipping_options',
+        ]);
+        expect(globalCaller.fixes[0].input).toEqual({ id: 1 });
         const [same] = await checkShipping(input(), services({ methods: 0, variant: { id: 'v1' } }));
         expect(same.fixes.map(fix => fix.path[0])).toEqual(['admin_list_shipping_options']);
     });

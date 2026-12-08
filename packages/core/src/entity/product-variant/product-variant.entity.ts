@@ -74,7 +74,6 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
     const ofList = (alias: string) =>
         `${alias}.productVariantId = ${qb.alias}.id AND ${alias}.minQuantity = :lqbPriceMinQuantity`;
     const currencyCode = ctx?.currencyCode;
-    const baseCurrencyFilter = currencyCode ? ` AND ${list}.currencyCode = :lqbPriceCurrencyCode` : '';
     const listOfPrice = qb
         .subQuery()
         .select(`${list}.id`)
@@ -86,13 +85,14 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
             `(${list}.ownerStoreId IS NULL AND ${list}.ownerSellerId IS NULL AND ` +
                 `${list}.code = :lqbPriceDefaultCode AND ${product}.ownerStoreId IS NULL AND ` +
                 `${product}.ownerSellerId IS NULL)` +
-                (ctx?.isGlobal || storeId != null
+                (currencyCode && (ctx?.isGlobal || storeId != null)
                     ? ` OR (${list}.isBase = :lqbPriceIsBase AND ${list}.ownerStoreId = ${baseListStore}` +
-                      `${baseCurrencyFilter})`
+                      ` AND ${list}.currencyCode = :lqbPriceCurrencyCode)`
                     : ''),
         )
         // The Store's base price wins over the global default price
         .orderBy(`${list}.isBase`, 'DESC')
+        .addOrderBy(`${list}.id`, 'ASC')
         .limit(1)
         .getQuery();
     qb.leftJoinAndSelect(
