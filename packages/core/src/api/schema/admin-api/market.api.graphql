@@ -27,30 +27,7 @@ type Mutation {
     removeMarketExclusions(input: MarketExclusionsInput!): Market!
 }
 
-"""
-A region which a Store sells into, with exactly one currency. See the Market entity.
-
-@since 4.0.0
-"""
-type Market implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    storeId: ID!
-    "Identifies the Market within its Store, for example in the Market header of a request"
-    code: String!
-    "True for the Store's default Market, the Market of requests which name none"
-    isDefault: Boolean!
-    currencyCode: CurrencyCode!
-    defaultLanguageCode: LanguageCode!
-    availableLanguageCodes: [LanguageCode!]!
-    pricesIncludeTax: Boolean!
-    "The code of the country whose tax rate the Market's tax-inclusive prices include"
-    taxCountryCode: String
-    defaultTaxZone: Zone
-    defaultShippingZone: Zone
-    "The countries the Market sells into. Empty means every country"
-    countries: [Country!]!
+extend type Market {
     "The stock locations the Market is narrowed to. Empty means all of the Store's"
     stockLocations: [StockLocation!]!
     "The Products which are not sold in the Market, with all their variants"

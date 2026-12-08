@@ -1,0 +1,24 @@
+"""
+A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+entity.
+
+@since 4.0.0
+"""
+type Store implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    "A unique code which identifies the Store, for example in the Store header of a request"
+    code: String!
+    "The language of the Store's admin contexts, which have no Market"
+    defaultLanguageCode: LanguageCode!
+    "Whether inventory is tracked for the variants whose trackInventory is INHERIT"
+    trackInventory: Boolean!
+    "The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"
+    outOfStockThreshold: Int!
+    "The Market of requests which name none"
+    defaultMarket: Market!
+    "The SalesChannel of admin requests in the Store"
+    defaultSalesChannel: SalesChannel!
+}

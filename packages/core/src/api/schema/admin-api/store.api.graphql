@@ -31,33 +31,11 @@ type Mutation {
     deleteStore(id: ID!): DeletionResponse!
 }
 
-"""
-A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
-through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
-entity.
-
-@since 4.0.0
-"""
-type Store implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    "A unique code which identifies the Store, for example in the Store header of a request"
-    code: String!
+extend type Store {
     "The CustomerPool which the Store's customers come from"
     pool: CustomerPool!
-    "The language of the Store's admin contexts, which have no Market"
-    defaultLanguageCode: LanguageCode!
     "Which globally owned products and collections the Store sells"
     globalCatalog: StoreGlobalCatalog!
-    "Whether inventory is tracked for the variants whose trackInventory is INHERIT"
-    trackInventory: Boolean!
-    "The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"
-    outOfStockThreshold: Int!
-    "The Market of requests which name none"
-    defaultMarket: Market!
-    "The SalesChannel of admin requests in the Store"
-    defaultSalesChannel: SalesChannel!
     markets(options: MarketListOptions): MarketList!
     "Needs the ReadSettings or ReadSalesChannel permission"
     salesChannels(options: SalesChannelListOptions): SalesChannelList!
