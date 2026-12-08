@@ -1,4 +1,4 @@
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import gql from 'graphql-tag';
 
 import { SimpleGraphQLClient } from '../simple-graphql-client';
@@ -25,17 +25,16 @@ export interface CreateStoreHelperInput {
     defaultTaxZoneId?: string;
     /** Defaults to the first Zone */
     defaultShippingZoneId?: string;
-    /** Defaults to `[currencyCode]` */
+    /** Extra currencies beyond `currencyCode` get an additional Market each (`<code>-<currency>`) */
     availableCurrencyCodes?: CurrencyCode[];
     /** Defaults to `[defaultLanguageCode]` */
     availableLanguageCodes?: LanguageCode[];
-    /**
-     * The Seller of the Store's Channel. Defaults to the default Seller.
-     * TODO(v4-channels P11-2): remove with `CreateChannelInput.sellerId`.
-     */
-    sellerId?: string;
     /** Defaults to the default CustomerPool */
+    poolId?: string;
+    /** Alias for `poolId` */
     customerPoolId?: string;
+    /** Defaults to `SELECTED` */
+    globalCatalog?: StoreGlobalCatalog | 'ALL' | 'SELECTED';
     taxCountryCode?: string;
     trackInventory?: boolean;
     outOfStockThreshold?: number;
@@ -116,15 +115,15 @@ const CREATE_SALES_CHANNEL = gql`
     }
 `;
 
-const CREATE_CHANNEL = gql`
-    mutation CreateStoreHelper($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
+const CREATE_STORE = gql`
+    mutation CreateStoreHelper($input: CreateStoreInput!) {
+        createStore(input: $input) {
+            id
+            defaultMarket {
                 id
-                token
             }
-            ... on ErrorResult {
-                message
+            defaultSalesChannel {
+                token
             }
         }
     }
@@ -135,17 +134,6 @@ const ZONES = gql`
         zones(options: { take: 1, sort: { id: ASC } }) {
             items {
                 id
-            }
-        }
-    }
-`;
-
-const DEFAULT_MARKET = gql`
-    query StoreHelperMarkets($storeId: ID) {
-        markets(storeId: $storeId) {
-            items {
-                id
-                isDefault
             }
         }
     }
@@ -162,9 +150,9 @@ const CREATE_MARKET = gql`
 
 /**
  * @description
- * Creates a Store, with its default Market and its SalesChannel, through the Admin API of the
- * client, which must be logged in as an administrator who may create Channels. While Channel
- * still exists, a Store is created by creating a Channel.
+ * Creates a Store, with its default Market and its default SalesChannel, through the Admin API of
+ * the client, which must be logged in as an administrator who may create Stores in a global
+ * context.
  *
  * @example
  * ```ts
@@ -189,33 +177,64 @@ export async function createStore(
             throw new Error('createStore() needs a Zone for the default tax and shipping zones');
         }
     }
-    const { code, token, currencyCode: inputCurrencyCode, ...rest } = input;
+    const {
+        code,
+        token,
+        currencyCode: inputCurrencyCode,
+        availableCurrencyCodes,
+        poolId,
+        customerPoolId,
+        customFields,
+        ...rest
+    } = input;
     const currencyCode = inputCurrencyCode ?? CurrencyCode.USD;
-    const { createChannel } = await adminClient.query<{
-        createChannel: { id: string; token: string } | { message: string };
-    }>(CREATE_CHANNEL, {
+    const defaultLanguageCode = input.defaultLanguageCode ?? LanguageCode.en;
+    const pricesIncludeTax = input.pricesIncludeTax ?? false;
+    const defaultTaxZoneId = input.defaultTaxZoneId ?? firstZoneId!;
+    const defaultShippingZoneId = input.defaultShippingZoneId ?? firstZoneId!;
+    const resolvedPoolId = poolId ?? customerPoolId;
+
+    const { createStore: created } = await adminClient.query<{
+        createStore: {
+            id: string;
+            defaultMarket: { id: string };
+            defaultSalesChannel: { token: string };
+        };
+    }>(CREATE_STORE, {
         input: {
             ...rest,
             code,
             token: token ?? `${code}-token`,
-            defaultLanguageCode: input.defaultLanguageCode ?? LanguageCode.en,
-            defaultCurrencyCode: currencyCode,
-            pricesIncludeTax: input.pricesIncludeTax ?? false,
-            defaultTaxZoneId: input.defaultTaxZoneId ?? firstZoneId,
-            defaultShippingZoneId: input.defaultShippingZoneId ?? firstZoneId,
+            defaultLanguageCode,
+            currencyCode,
+            pricesIncludeTax,
+            defaultTaxZoneId,
+            defaultShippingZoneId,
+            ...(resolvedPoolId !== undefined ? { poolId: resolvedPoolId } : {}),
+            ...(customFields !== undefined ? { customFields } : {}),
         },
     });
-    if (!('id' in createChannel)) {
-        throw new Error(`createStore() failed: ${createChannel.message}`);
+
+    const extraCurrencies = [...new Set(availableCurrencyCodes ?? [])].filter(c => c !== currencyCode);
+    for (const extraCurrency of extraCurrencies) {
+        await createMarket(adminClient, {
+            storeId: created.id,
+            code: `${code}-${extraCurrency.toLowerCase()}`,
+            currencyCode: extraCurrency,
+            defaultLanguageCode,
+            availableLanguageCodes: input.availableLanguageCodes,
+            pricesIncludeTax,
+            taxCountryCode: input.taxCountryCode,
+            defaultTaxZoneId,
+            defaultShippingZoneId,
+        });
     }
-    const { markets } = await adminClient.query<{
-        markets: { items: Array<{ id: string; isDefault: boolean }> };
-    }>(DEFAULT_MARKET, { storeId: createChannel.id });
-    const defaultMarket = markets.items.find(market => market.isDefault);
-    if (!defaultMarket) {
-        throw new Error(`createStore() found no default Market for the Store ${createChannel.id}`);
-    }
-    return { storeId: createChannel.id, token: createChannel.token, defaultMarketId: defaultMarket.id };
+
+    return {
+        storeId: created.id,
+        token: created.defaultSalesChannel.token,
+        defaultMarketId: created.defaultMarket.id,
+    };
 }
 
 /**

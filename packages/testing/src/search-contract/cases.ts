@@ -32,6 +32,7 @@ interface SearchResult {
 /** Where a search is made: the Shop API with a SalesChannel token, in a Market and a language */
 interface Where {
     token: string;
+    storeId?: string;
     marketCode?: string;
     languageCode?: string;
     /** Search the Admin API instead, in the token's Store */
@@ -95,8 +96,14 @@ async function search(
 ): Promise<SearchResult> {
     const client = where.admin ? env.adminClient : env.shopClient;
     const startToken = client.getChannelToken();
+    const startStoreHeader = client.getStoreHeader();
     const startMarketCode = client.getMarketCode();
-    client.setChannelToken(where.token);
+    if (where.admin && where.storeId) {
+        client.setChannelToken(null);
+        client.setStoreHeader(where.storeId);
+    } else {
+        client.setChannelToken(where.token);
+    }
     client.setMarketCode(where.marketCode ?? null);
     try {
         const result = await client.query<{ search: SearchResult }>(
@@ -107,19 +114,26 @@ async function search(
         return result.search;
     } finally {
         client.setMarketCode(startMarketCode);
+        client.setStoreHeader(startStoreHeader);
         client.setChannelToken(startToken);
     }
 }
 
 const storeAUsd = (f: SearchContractFixture): Where => ({
     token: f.storeA.token,
+    storeId: f.storeA.storeId,
     marketCode: f.marketsA.usd.code,
 });
 const storeAGbp = (f: SearchContractFixture): Where => ({
     token: f.storeA.token,
+    storeId: f.storeA.storeId,
     marketCode: f.marketsA.gbp.code,
 });
-const storeB = (f: SearchContractFixture): Where => ({ token: f.storeB.token, marketCode: f.marketB.code });
+const storeB = (f: SearchContractFixture): Where => ({
+    token: f.storeB.token,
+    storeId: f.storeB.storeId,
+    marketCode: f.marketB.code,
+});
 
 function productIds(f: SearchContractFixture, ...names: Array<keyof SearchContractFixture['products']>) {
     return names.map(name => f.products[name].productId);
@@ -299,12 +313,16 @@ const storeIsolation: SearchContractCase = {
 
         for (const [label, where] of [
             ['Shop', storeAUsd(f)],
-            ['Admin', { token: f.storeA.token, admin: true }],
+            ['Admin', { token: f.storeA.token, storeId: f.storeA.storeId, admin: true }],
         ] as const) {
             const blender = await search(env, where, { term: 'Blender' });
             checks.equal(`${label} search of Store A finds no product of Store B`, blender.totalItems, 0);
         }
-        const adminB = await search(env, { token: f.storeB.token, admin: true }, { term: 'Blender' });
+        const adminB = await search(
+            env,
+            { token: f.storeB.token, storeId: f.storeB.storeId, admin: true },
+            { term: 'Blender' },
+        );
         checks.equal('Admin search of Store B finds its own product', adminB.totalItems, 1);
         return checks.failures;
     },

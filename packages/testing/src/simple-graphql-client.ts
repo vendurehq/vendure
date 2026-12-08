@@ -24,8 +24,16 @@ const LOGIN = gql`
             ... on CurrentUser {
                 id
                 identifier
-                channels {
-                    token
+                scopes {
+                    global
+                    stores {
+                        storeId
+                        permissions
+                    }
+                    sellers {
+                        sellerId
+                        permissions
+                    }
                 }
             }
             ... on ErrorResult {
@@ -125,6 +133,26 @@ export class SimpleGraphQLClient {
      */
     getMarketCode(): string | null {
         return this.headers[this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY] ?? null;
+    }
+
+    /**
+     * @description
+     * Returns the Store id set by {@link SimpleGraphQLClient.setStoreHeader}, if any.
+     *
+     * @since 4.0.0
+     */
+    getStoreHeader(): string | undefined {
+        return this.headers[this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY];
+    }
+
+    /**
+     * @description
+     * Returns the Seller id set by {@link SimpleGraphQLClient.setSellerHeader}, if any.
+     *
+     * @since 4.0.0
+     */
+    getSellerHeader(): string | undefined {
+        return this.headers[this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY];
     }
 
     /**
@@ -231,9 +259,6 @@ export class SimpleGraphQLClient {
             `);
         }
         const result = await this.query(LOGIN, { username, password });
-        if (result.login.channels?.length === 1) {
-            this.setChannelToken(result.login.channels[0].token);
-        }
         return result.login;
     }
 
