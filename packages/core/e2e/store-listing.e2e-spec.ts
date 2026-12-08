@@ -16,7 +16,11 @@ import {
     StockLocationChannel,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createStore as createStoreHelper,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -26,7 +30,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -195,18 +198,16 @@ describe('Store listing API', () => {
     }
 
     async function createStore(code: string) {
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: code,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStoreHelper(adminClient, {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        return (createChannel as { id: string }).id;
+        return storeId;
     }
 
     async function listingsByCode(options?: { storeCode?: string; skip?: number; take?: number }) {
