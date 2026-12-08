@@ -9,7 +9,7 @@
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { DataSource, QueryRunner, TableColumn } from 'typeorm';
+import { DataSource, QueryRunner, Table, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -51,6 +51,30 @@ describe('v4.0 trackInventory migration helpers', () => {
         );
         await queryRunner.dropColumn(table('stock_level'), 'trackInventory');
         await queryRunner.dropColumn(table('stock_movement'), 'tracked');
+
+        // Seed legacy v3 `channel` table (v4.0 migration helper reads/updates `channel`)
+        const boolType = rawConnection.options.type === 'postgres' ? 'boolean' : 'tinyint';
+        if (!(await queryRunner.hasTable(table('channel')))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: table('channel'),
+                    columns: [
+                        { name: 'id', type: 'integer', isPrimary: true, isGenerated: true, generationStrategy: 'increment' },
+                        { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'defaultLanguageCode', type: 'varchar', length: '255' },
+                        { name: 'defaultCurrencyCode', type: 'varchar', length: '255' },
+                        { name: 'pricesIncludeTax', type: boolType },
+                        { name: 'trackInventory', type: boolType, default: boolType === 'boolean' ? 'true' : '1' },
+                        { name: 'outOfStockThreshold', type: 'integer', default: '0' },
+                    ],
+                }),
+            );
+            await queryRunner.query(
+                `INSERT INTO ${esc(table('channel'))} (${['code', 'token', 'defaultLanguageCode', 'defaultCurrencyCode', 'pricesIncludeTax', 'trackInventory', 'outOfStockThreshold'].map(esc).join(', ')})
+                 VALUES ('__default_channel__', 'e2e-default-channel', 'en', 'USD', FALSE, TRUE, 0)`,
+            );
+        }
 
         // Pre-v4 data: inventory not tracked by default. Channel.trackInventory was ignored, so
         // its values are whatever was stored: the default (true) or a value set via the API.

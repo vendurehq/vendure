@@ -15,7 +15,7 @@ import {
     rewindCatalogAssignmentsToV3Tables,
 } from './utils/catalog-assignments-v3';
 
-// OSS-1000 — before v4 the slug check only looked at the active channel and assigning to a
+// Before v4 the slug check only looked at the active channel and assigning to a
 // channel did not check slugs, so existing data can hold per-channel duplicates. There is no
 // pre-v4 schema to start from (the schema does not change), so the duplicates are written
 // directly to the join tables, the way a v3 assignProductsToChannel would have written them.
@@ -164,12 +164,12 @@ describe('findSlugConflicts()', () => {
         const summary = conflicts.map(
             c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.length}`,
         );
-        expect(summary.sort()).toEqual(
+        expect(summary.sort((a, b) => a.localeCompare(b))).toEqual(
             [
                 'Collection:mig-b:col:2',
                 `Product:${DEFAULT_CHANNEL_CODE}:solo-default:2`,
                 'Product:mig-b:dup:2',
-            ].sort(),
+            ].sort((a, b) => a.localeCompare(b)),
         );
         expect(formatSlugConflicts(conflicts)).toContain('3 slug conflict(s) found');
 
@@ -194,7 +194,7 @@ describe('findSlugConflicts()', () => {
     // A Store with globalCatalog ALL holds every global entity, also without a row
     it('reports a clash between an owned entity and a global one which an ALL Store lists', async () => {
         const ds = connection();
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setChannelToken(null);
         await adminClient.query(createProduct, { input: { translations: translations('listed-in-all') } });
         adminClient.setChannelToken(C_TOKEN);
         const { createProduct: inC } = await adminClient.query(createProduct, {
@@ -229,7 +229,7 @@ describe('findSlugConflicts()', () => {
             const summarize = (conflicts: Awaited<ReturnType<typeof findSlugConflicts>>) =>
                 conflicts
                     .map(c => `${c.entity}:${c.channelCodes.join()}:${c.slug}:${c.entityIds.join(',')}`)
-                    .sort();
+                    .sort((a, b) => a.localeCompare(b));
             const inV4Tables = summarize(await findSlugConflicts(queryRunner));
             expect(inV4Tables.length).toBe(3);
             await rewindCatalogAssignmentsToV3Tables(queryRunner);
@@ -246,7 +246,7 @@ describe('findSlugConflicts()', () => {
     // The #2843 pattern: a copy of a global product in another Channel has the original's slug.
     // The two never meet in one Channel, but global entities must be unique among themselves.
     it('reports global entities which share a slug across Channels', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setChannelToken(null);
         const { createProduct: original } = await adminClient.query(createProduct, {
             input: { translations: translations('copied') },
         });

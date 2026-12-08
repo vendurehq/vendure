@@ -1,7 +1,7 @@
 import { migrateChannelsToStores, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { QueryRunner } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -38,6 +38,93 @@ describe('migrateProductOptionGroupData()', () => {
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
+
+        // Seed legacy v3 `channel` and option channel join tables (v3.6 migration reads them)
+        const boolType = rawConnection.options.type === 'postgres' ? 'boolean' : 'tinyint';
+        const dateType = rawConnection.options.type === 'postgres' ? 'timestamp' : 'datetime';
+        if (!(await queryRunner.hasTable('channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'channel',
+                    columns: [
+                        { name: 'id', type: 'integer', isPrimary: true, isGenerated: true, generationStrategy: 'increment' },
+                        { name: 'createdAt', type: dateType, isNullable: true },
+                        { name: 'updatedAt', type: dateType, isNullable: true },
+                        { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'description', type: 'varchar', length: '255', default: "''" },
+                        { name: 'defaultLanguageCode', type: 'varchar', length: '255' },
+                        { name: 'availableLanguageCodes', type: 'text', isNullable: true },
+                        { name: 'defaultCurrencyCode', type: 'varchar', length: '255' },
+                        { name: 'availableCurrencyCodes', type: 'text', isNullable: true },
+                        { name: 'pricesIncludeTax', type: boolType },
+                        { name: 'taxCountryCode', type: 'varchar', length: '255', isNullable: true },
+                        { name: 'trackInventory', type: boolType, default: boolType === 'boolean' ? 'true' : '1' },
+                        { name: 'outOfStockThreshold', type: 'integer', default: '0' },
+                        { name: 'defaultTaxZoneId', type: 'integer', isNullable: true },
+                        { name: 'defaultShippingZoneId', type: 'integer', isNullable: true },
+                        { name: 'sellerId', type: 'integer', isNullable: true },
+                    ],
+                }),
+            );
+            const [defaultStore]: Array<{ id: number; defaultLanguageCode: string }> = await queryRunner.query(
+                `SELECT ${esc('id')}, ${esc('defaultLanguageCode')} FROM ${esc('store')} WHERE ${esc('code')} = '__default_channel__'`,
+            );
+            await queryRunner.manager
+                .createQueryBuilder()
+                .insert()
+                .into('channel', [
+                    'id',
+                    'code',
+                    'token',
+                    'defaultLanguageCode',
+                    'defaultCurrencyCode',
+                    'pricesIncludeTax',
+                    'trackInventory',
+                    'outOfStockThreshold',
+                ])
+                .values({
+                    id: defaultStore.id,
+                    code: '__default_channel__',
+                    token: 'e2e-default-channel',
+                    defaultLanguageCode: defaultStore.defaultLanguageCode,
+                    defaultCurrencyCode: 'USD',
+                    pricesIncludeTax: false,
+                    trackInventory: true,
+                    outOfStockThreshold: 0,
+                })
+                .execute();
+        }
+        if (!(await queryRunner.hasTable('product_option_group_channels_channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'product_option_group_channels_channel',
+                    columns: [
+                        { name: 'productOptionGroupId', type: 'integer', isPrimary: true },
+                        { name: 'channelId', type: 'integer', isPrimary: true },
+                    ],
+                }),
+            );
+            await queryRunner.query(
+                `INSERT INTO ${esc('product_option_group_channels_channel')} (${esc('productOptionGroupId')}, ${esc('channelId')})
+                 SELECT ${esc('id')}, (SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__') FROM ${esc('product_option_group')}`,
+            );
+        }
+        if (!(await queryRunner.hasTable('product_option_channels_channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'product_option_channels_channel',
+                    columns: [
+                        { name: 'productOptionId', type: 'integer', isPrimary: true },
+                        { name: 'channelId', type: 'integer', isPrimary: true },
+                    ],
+                }),
+            );
+            await queryRunner.query(
+                `INSERT INTO ${esc('product_option_channels_channel')} (${esc('productOptionId')}, ${esc('channelId')})
+                 SELECT ${esc('id')}, (SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__') FROM ${esc('product_option')}`,
+            );
+        }
 
         // Get the default channel ID
         const channels: Array<{ id: number }> = await queryRunner.query(

@@ -15,7 +15,7 @@ import {
     probeVisibleOrders,
 } from '@vendure/testing';
 import path from 'path';
-import { QueryRunner } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -148,6 +148,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         // channel-b with an authenticated request there.
         const { customers } = await adminClient.query(getCustomerEmailsDocument);
         customerEmails = customers.items.map(c => c.emailAddress);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customerEmails[1], 'test');
         shopClient.setChannelToken(channelB.token);
         await shopClient.query(shopMeDocument);
@@ -155,6 +156,31 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
 
         triplesBefore = await getTriples();
         permissionsBefore = await snapshotPermissions();
+        if (!(await queryRunner.hasTable('channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'channel',
+                    columns: [
+                        { name: 'id', type: 'integer', isPrimary: true, isGenerated: true, generationStrategy: 'increment' },
+                        { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                    ],
+                }),
+            );
+            const storeRows: Array<{ id: number; code: string; token: string }> = await queryRunner.query(
+                `SELECT s.${esc('id')} AS ${esc('id')}, s.${esc('code')} AS ${esc('code')}, sc.${esc('token')} AS ${esc('token')}
+                 FROM ${esc('store')} s
+                 INNER JOIN ${esc('sales_channel')} sc ON sc.${esc('id')} = s.${esc('defaultSalesChannelId')}`,
+            );
+            if (storeRows.length) {
+                await queryRunner.manager
+                    .createQueryBuilder()
+                    .insert()
+                    .into('channel', ['id', 'code', 'token'])
+                    .values(storeRows)
+                    .execute();
+            }
+        }
         legacyRowCounts = await createLegacyTables(queryRunner);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -212,7 +238,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             } else {
                 await adminClient.asUserWithCredentials(identifier, 'test');
             }
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setChannelToken(null);
             const { me } = await adminClient.query(MeDocument);
             snapshot[identifier] = byChannel(me?.channels ?? []);
         }
@@ -234,7 +260,9 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
      */
     async function probeApiKeyPermissions(): Promise<Record<string, string[]>> {
         const channels: Array<{ code: string; token: string }> = await queryRunner.query(
-            `SELECT ${esc('code')}, ${esc('token')} FROM ${esc('channel')}`,
+            `SELECT s.${esc('code')} AS ${esc('code')}, sc.${esc('token')} AS ${esc('token')}
+             FROM ${esc('store')} s
+             INNER JOIN ${esc('sales_channel')} sc ON sc.${esc('id')} = s.${esc('defaultSalesChannelId')}`,
         );
         const probes = [
             { permission: Permission.ReadCatalog, query: '{ products { totalItems } }' },
@@ -459,12 +487,13 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         expect(defaultChannel?.permissions).toEqual(
             expect.arrayContaining([Permission.CreateRole, Permission.UpdateRole, Permission.DeleteRole]),
         );
+        adminClient.setChannelToken(null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(createRoleDocument, {
                     input: { code: 'global-from-store-admin', description: '', permissions: [] },
                 }),
-            'Active user does not have sufficient permissions',
+            'You are not currently authorized to perform this action',
         )();
 
         adminClient.setChannelToken(channelB.token);

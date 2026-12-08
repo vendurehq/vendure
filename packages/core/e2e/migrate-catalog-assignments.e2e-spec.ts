@@ -15,7 +15,7 @@ import {
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { QueryRunner } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -143,6 +143,69 @@ describe('migrateCatalogAssignmentsToStores()', () => {
             `UPDATE ${esc('product_store')} SET ${esc('enabled')} = FALSE
              WHERE ${esc('productId')} = 1 AND ${esc('storeId')} = ${storeB()}`,
         );
+
+        // Seed legacy v3 `channel` table from existing Stores so v3->v4 catalog migration helpers can query it
+        const boolType = rawConnection.options.type === 'postgres' ? 'boolean' : 'tinyint';
+        const dateType = rawConnection.options.type === 'postgres' ? 'timestamp' : 'datetime';
+        if (!(await queryRunner.hasTable('channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'channel',
+                    columns: [
+                        { name: 'id', type: 'integer', isPrimary: true, isGenerated: true, generationStrategy: 'increment' },
+                        { name: 'createdAt', type: dateType, isNullable: true },
+                        { name: 'updatedAt', type: dateType, isNullable: true },
+                        { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'description', type: 'varchar', length: '255', default: "''" },
+                        { name: 'defaultLanguageCode', type: 'varchar', length: '255' },
+                        { name: 'availableLanguageCodes', type: 'text', isNullable: true },
+                        { name: 'defaultCurrencyCode', type: 'varchar', length: '255' },
+                        { name: 'availableCurrencyCodes', type: 'text', isNullable: true },
+                        { name: 'pricesIncludeTax', type: boolType },
+                        { name: 'taxCountryCode', type: 'varchar', length: '255', isNullable: true },
+                        { name: 'trackInventory', type: boolType, default: boolType === 'boolean' ? 'true' : '1' },
+                        { name: 'outOfStockThreshold', type: 'integer', default: '0' },
+                        { name: 'defaultTaxZoneId', type: 'integer', isNullable: true },
+                        { name: 'defaultShippingZoneId', type: 'integer', isNullable: true },
+                        { name: 'sellerId', type: 'integer', isNullable: true },
+                    ],
+                }),
+            );
+            const stores: Array<{ id: number; code: string; defaultLanguageCode: string }> =
+                await queryRunner.query(
+                    `SELECT ${esc('id')}, ${esc('code')}, ${esc('defaultLanguageCode')} FROM ${esc('store')} ORDER BY ${esc('id')} ASC`,
+                );
+            for (const s of stores) {
+                const [sc]: Array<{ token: string }> = await queryRunner.query(
+                    `SELECT ${esc('token')} FROM ${esc('sales_channel')} WHERE ${esc('storeId')} = ${s.id} LIMIT 1`,
+                );
+                await queryRunner.manager
+                    .createQueryBuilder()
+                    .insert()
+                    .into('channel', [
+                        'id',
+                        'code',
+                        'token',
+                        'defaultLanguageCode',
+                        'defaultCurrencyCode',
+                        'pricesIncludeTax',
+                        'trackInventory',
+                        'outOfStockThreshold',
+                    ])
+                    .values({
+                        id: s.id,
+                        code: s.code,
+                        token: sc?.token ?? `${s.code}-token`,
+                        defaultLanguageCode: s.defaultLanguageCode,
+                        defaultCurrencyCode: 'USD',
+                        pricesIncludeTax: true,
+                        trackInventory: true,
+                        outOfStockThreshold: 0,
+                    })
+                    .execute();
+            }
+        }
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterEach(async () => {
@@ -342,9 +405,9 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         expect(await readProductRows()).toEqual(productRows);
     });
 
-    // A v3 server creates a Channel during a rolling deployment, and assigns to it. The next v4
-    // startup writes the Channel's Store, and copies its v3 rows with it.
-    it('the startup check copies the v3 rows of a Channel whose Store it writes', async () => {
+    // When migrateChannelsToStores() writes a Store for a new v3 Channel, it copies that Channel's
+    // v3 catalog rows with it.
+    it('migrateChannelsToStores() copies the v3 rows of a Channel whose Store it writes', async () => {
         const productRows = await readProductRows();
         const collectionRows = await readCollectionRows();
         await rewindToV3Tables();
@@ -355,9 +418,8 @@ describe('migrateCatalogAssignmentsToStores()', () => {
             `INSERT INTO ${esc('collection_channels_channel')} (${esc('collectionId')}, ${esc('channelId')})
              VALUES (${collectionId.replace('T_', '')}, ${channelEId})`,
         );
-        const warnings: string[] = [];
 
-        await ensureStoreMirrorInSync(queryRunner, { synchronize: false, warn: m => warnings.push(m) });
+        await migrateChannelsToStores(queryRunner);
 
         const sortRows = (rows: Row[]) =>
             rows.sort((a, b) => `${a.entityId}-${a.storeId}`.localeCompare(`${b.entityId}-${b.storeId}`));
@@ -366,9 +428,6 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         );
         expect(await readCollectionRows()).toEqual(
             sortRows([...collectionRows, { entityId: collectionId.replace('T_', ''), storeId: channelEId }]),
-        );
-        expect(warnings.join('\n')).toContain(
-            'Copied 1 Product and 1 Collection assignment(s) of those Channels from the v3 tables',
         );
         expect(await removeLegacyCatalogAssignmentTables(queryRunner)).toEqual({
             products: 0,

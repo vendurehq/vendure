@@ -620,10 +620,13 @@ async function createV3LegacyTables(
                     unique.push([l, r]);
                 }
             }
-            for (const [leftId, channelId] of unique) {
-                await queryRunner.query(
-                    `INSERT INTO ${esc(name)} (${esc(leftCol)}, ${esc('channelId')}) VALUES (${Number(leftId)}, ${Number(channelId)})`,
-                );
+            if (unique.length) {
+                await queryRunner.manager
+                    .createQueryBuilder()
+                    .insert()
+                    .into(name, [leftCol, 'channelId'])
+                    .values(unique.map(([leftId, channelId]) => ({ [leftCol]: leftId, channelId })))
+                    .execute();
             }
         };
         const allIds = async (table: string, where = ''): Promise<ID[]> => {
@@ -732,19 +735,36 @@ async function createV3LegacyTables(
             if (!productIds.length) {
                 continue;
             }
-            const idList = productIds.map(Number).join(', ');
-            const prodAssets: Array<{ assetId: ID }> = await queryRunner.query(
-                `SELECT ${esc('assetId')} AS ${esc('assetId')} FROM ${esc('product_asset')} WHERE ${esc('productId')} IN (${idList})
-                 UNION
-                 SELECT ${esc('featuredAssetId')} AS ${esc('assetId')} FROM ${esc('product')} WHERE ${esc('id')} IN (${idList}) AND ${esc('featuredAssetId')} IS NOT NULL
-                 UNION
-                 SELECT pva.${esc('assetId')} AS ${esc('assetId')} FROM ${esc('product_variant_asset')} pva
-                 INNER JOIN ${esc('product_variant')} pv ON pv.${esc('id')} = pva.${esc('productVariantId')}
-                 WHERE pv.${esc('productId')} IN (${idList})
-                 UNION
-                 SELECT ${esc('featuredAssetId')} AS ${esc('assetId')} FROM ${esc('product_variant')} WHERE ${esc('productId')} IN (${idList}) AND ${esc('featuredAssetId')} IS NOT NULL`,
-            );
-            for (const row of prodAssets) {
+            const prodAssets1 = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`pa.${esc('assetId')}`, 'assetId')
+                .from('product_asset', 'pa')
+                .where(`pa.${esc('productId')} IN (:...ids)`, { ids: productIds })
+                .getRawMany<{ assetId: ID }>();
+            const prodAssets2 = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`p.${esc('featuredAssetId')}`, 'assetId')
+                .from('product', 'p')
+                .where(`p.${esc('id')} IN (:...ids) AND p.${esc('featuredAssetId')} IS NOT NULL`, {
+                    ids: productIds,
+                })
+                .getRawMany<{ assetId: ID }>();
+            const prodAssets3 = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`pva.${esc('assetId')}`, 'assetId')
+                .from('product_variant_asset', 'pva')
+                .innerJoin('product_variant', 'pv', `pv.${esc('id')} = pva.${esc('productVariantId')}`)
+                .where(`pv.${esc('productId')} IN (:...ids)`, { ids: productIds })
+                .getRawMany<{ assetId: ID }>();
+            const prodAssets4 = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`pv.${esc('featuredAssetId')}`, 'assetId')
+                .from('product_variant', 'pv')
+                .where(`pv.${esc('productId')} IN (:...ids) AND pv.${esc('featuredAssetId')} IS NOT NULL`, {
+                    ids: productIds,
+                })
+                .getRawMany<{ assetId: ID }>();
+            for (const row of [...prodAssets1, ...prodAssets2, ...prodAssets3, ...prodAssets4]) {
                 assetPairs.push([row.assetId, channelId]);
             }
         }
@@ -758,12 +778,12 @@ async function createV3LegacyTables(
             if (!productIds.length) {
                 continue;
             }
-            const idList = productIds.map(Number).join(', ');
-            const groups: Array<{ groupId: ID }> = await queryRunner.query(
-                `SELECT ${esc('productOptionGroupId')} AS ${esc('groupId')}
-                 FROM ${esc('product_option_groups_product_option_group')}
-                 WHERE ${esc('productId')} IN (${idList})`,
-            );
+            const groups = await queryRunner.manager
+                .createQueryBuilder()
+                .select(`pog.${esc('productOptionGroupId')}`, 'groupId')
+                .from('product_option_groups_product_option_group', 'pog')
+                .where(`pog.${esc('productId')} IN (:...ids)`, { ids: productIds })
+                .getRawMany<{ groupId: ID }>();
             for (const row of groups) {
                 optionGroupPairs.push([row.groupId, channelId]);
             }
@@ -799,7 +819,7 @@ async function createLegacyChannelTable(
                 { name: 'availableCurrencyCodes', type: 'text', isNullable: true },
                 { name: 'pricesIncludeTax', type: boolType },
                 { name: 'taxCountryCode', type: 'varchar', length: '255', isNullable: true },
-                { name: 'trackInventory', type: boolType, default: '1' },
+                { name: 'trackInventory', type: boolType, default: boolType === 'boolean' ? 'true' : '1' },
                 { name: 'outOfStockThreshold', type: 'integer', default: '0' },
                 { name: 'defaultTaxZoneId', type: idType, isNullable: true },
                 { name: 'defaultShippingZoneId', type: idType, isNullable: true },
@@ -928,20 +948,23 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
                     (sellerId != null && String(c.sellerId) === String(sellerId)),
             )
             .map(c => c.id);
+    const defaultChannelId = channels.find(c => c.code === DEFAULT_CHANNEL_CODE)?.id;
     const sellerLocations = await manager.find(StockLocation, { where: { ownerSellerId: Not(IsNull()) } });
     for (const location of sellerLocations) {
         const sellerChannelIds = channelIdsOfSeller(location.ownerSellerId);
         await manager
             .createQueryBuilder()
             .update(StockLocation)
-            .set({ ownerSellerId: null, ownerStoreId: 1 })
+            .set({ ownerSellerId: null, ownerStoreId: defaultChannelId ?? null })
             .where({ id: location.id })
             .execute();
-        for (const channelId of sellerChannelIds) {
-            await raw.query(
-                `INSERT INTO ${esc('stock_location_channels_channel')} (${esc('stockLocationId')}, ${esc('channelId')})
-                 VALUES (${Number(location.id)}, ${Number(channelId)})`,
-            );
+        if (sellerChannelIds.length) {
+            await manager
+                .createQueryBuilder()
+                .insert()
+                .into('stock_location_channels_channel', ['stockLocationId', 'channelId'])
+                .values(sellerChannelIds.map(channelId => ({ stockLocationId: location.id, channelId })))
+                .execute();
         }
     }
     // v3 had no owners of shipping methods (see above), and no availableToSellers
@@ -954,11 +977,13 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
             .set({ ownerSellerId: null, ownerStoreId: null, availableToSellers: false })
             .where({ id: method.id })
             .execute();
-        for (const channelId of sellerChannelIds) {
-            await raw.query(
-                `INSERT INTO ${esc('shipping_method_channels_channel')} (${esc('shippingMethodId')}, ${esc('channelId')})
-                 VALUES (${Number(method.id)}, ${Number(channelId)})`,
-            );
+        if (sellerChannelIds.length) {
+            await manager
+                .createQueryBuilder()
+                .insert()
+                .into('shipping_method_channels_channel', ['shippingMethodId', 'channelId'])
+                .values(sellerChannelIds.map(channelId => ({ shippingMethodId: method.id, channelId })))
+                .execute();
         }
     }
 }

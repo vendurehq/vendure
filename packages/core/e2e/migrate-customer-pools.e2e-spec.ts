@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    Channel,
     Customer,
     CustomerGroup,
     CustomerPool,
     CustomerPoolsMigrationResult,
     CustomerSplit,
     CustomerStore,
+    LegacyChannelRow,
     migrateCustomersToPools,
     Store,
 } from '@vendure/core';
@@ -131,7 +131,7 @@ describe('migrateCustomersToPools', () => {
                     customFields: {
                         Customer: [
                             // A list relation custom field, stored in a join table
-                            { name: 'favouriteChannels', type: 'relation', entity: Channel, list: true },
+                            { name: 'favouriteChannels', type: 'relation', entity: Store, list: true },
                             // Stored on the Customer's membership row of each Channel
                             { name: 'loyaltyTier', type: 'string', scope: 'store' },
                             // JSON columns, which the copy must keep as they are
@@ -172,7 +172,7 @@ describe('migrateCustomersToPools', () => {
                 ],
             };
             // One pool per Channel
-            const poolForChannel = (channel: Channel) =>
+            const poolForChannel = (channel: LegacyChannelRow) =>
                 channel.code === DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
             let loaded: LoadedFixture;
             let runner: CustomerPoolsMigrationRunner;
@@ -221,7 +221,27 @@ describe('migrateCustomersToPools', () => {
                 for (const code of [DEFAULT, 'web']) {
                     shopClient.setChannelToken(loaded.channels[code].token);
                     await shopClient.asUserWithCredentials('eve@example.com', 'test');
+                    shopClient.setChannelToken(loaded.channels[code].token);
                     await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                }
+                // Sync any orders created after loadFixture() into the legacy order_channels_channel table
+                const esc = (name: string) => ds.driver.escape(name);
+                const defaultChId = id(DEFAULT);
+                const extraOrders: Array<{ id: number; storeId: number | null }> = await ds.query(
+                    `SELECT o.${esc('id')} AS ${esc('id')}, o.${esc('storeId')} AS ${esc('storeId')}
+                     FROM ${esc('order')} o
+                     WHERE NOT EXISTS (SELECT 1 FROM ${esc('order_channels_channel')} oc WHERE oc.${esc('orderId')} = o.${esc('id')})`,
+                );
+                for (const o of extraOrders) {
+                    const chIds = [...new Set([String(defaultChId), ...(o.storeId != null ? [String(o.storeId)] : [])])];
+                    for (const channelId of chIds) {
+                        await ds
+                            .createQueryBuilder()
+                            .insert()
+                            .into('order_channels_channel', ['orderId', 'channelId'])
+                            .values({ orderId: o.id, channelId })
+                            .execute();
+                    }
                 }
                 // A pending password reset of Ann
                 shopClient.setChannelToken(loaded.channels.web.token);
@@ -658,7 +678,9 @@ describe('migrateCustomersToPools', () => {
                     loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                     return customers.items.map((c: any) => ({
                         tier: c.customFields.loyaltyTier,
-                        favourites: c.customFields.favouriteChannels.map((ch: Channel) => ch.code).sort(),
+                        favourites: c.customFields.favouriteChannels
+                            .map((ch: Store) => ch.code)
+                            .sort((a: string, b: string) => a.localeCompare(b)),
                         profile: c.customFields.profile,
                         badges: c.customFields.badges,
                     }));

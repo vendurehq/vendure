@@ -1,7 +1,7 @@
 import { TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { QueryRunner } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -36,6 +36,66 @@ describe('migrateAssetTranslationData()', () => {
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
+
+        // Seed legacy v3 `channel` and `asset_channels_channel` tables (v3.6 migration reads from them)
+        const boolType = rawConnection.options.type === 'postgres' ? 'boolean' : 'tinyint';
+        if (!(await queryRunner.hasTable('channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'channel',
+                    columns: [
+                        { name: 'id', type: 'integer', isPrimary: true, isGenerated: true, generationStrategy: 'increment' },
+                        { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                        { name: 'defaultLanguageCode', type: 'varchar', length: '255' },
+                        { name: 'defaultCurrencyCode', type: 'varchar', length: '255' },
+                        { name: 'pricesIncludeTax', type: boolType },
+                        { name: 'trackInventory', type: boolType, default: boolType === 'boolean' ? 'true' : '1' },
+                        { name: 'outOfStockThreshold', type: 'integer', default: '0' },
+                    ],
+                }),
+            );
+            const stores: Array<{ id: number; code: string; defaultLanguageCode: string }> = await queryRunner.query(
+                `SELECT ${esc('id')}, ${esc('code')}, ${esc('defaultLanguageCode')} FROM ${esc('store')}`,
+            );
+            for (const s of stores) {
+                await queryRunner.manager
+                    .createQueryBuilder()
+                    .insert()
+                    .into('channel', [
+                        'id',
+                        'code',
+                        'token',
+                        'defaultLanguageCode',
+                        'defaultCurrencyCode',
+                        'pricesIncludeTax',
+                        'trackInventory',
+                        'outOfStockThreshold',
+                    ])
+                    .values({
+                        id: s.id,
+                        code: s.code,
+                        token: s.code === '__default_channel__' ? 'e2e-default-channel' : `${s.code}-token`,
+                        defaultLanguageCode: s.defaultLanguageCode,
+                        defaultCurrencyCode: 'USD',
+                        pricesIncludeTax: false,
+                        trackInventory: true,
+                        outOfStockThreshold: 0,
+                    })
+                    .execute();
+            }
+        }
+        if (!(await queryRunner.hasTable('asset_channels_channel'))) {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'asset_channels_channel',
+                    columns: [
+                        { name: 'assetId', type: 'integer', isPrimary: true },
+                        { name: 'channelId', type: 'integer', isPrimary: true },
+                    ],
+                }),
+            );
+        }
 
         // Get the default language code from the default channel
         const channels: Array<{ defaultLanguageCode: string }> = await queryRunner.query(

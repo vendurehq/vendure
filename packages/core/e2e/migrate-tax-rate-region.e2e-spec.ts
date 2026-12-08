@@ -88,7 +88,7 @@ describe('v4.0 TaxRate region migration', () => {
         // ...and order and channel without taxCountryCode.
         await withoutSqliteForeignKeys(async () => {
             await queryRunner.dropColumn('order', 'taxCountryCode');
-            await queryRunner.dropColumn('channel', 'taxCountryCode');
+            await queryRunner.dropColumn('market', 'taxCountryCode');
         });
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -105,7 +105,7 @@ describe('v4.0 TaxRate region migration', () => {
             .map(q => q.query)
             .filter(q => q.includes('taxCountryCode'));
         expect(taxCountryCodeQueries.some(q => q.includes('order'))).toBe(true);
-        expect(taxCountryCodeQueries.some(q => q.includes('channel'))).toBe(true);
+        expect(taxCountryCodeQueries.some(q => q.includes('market'))).toBe(true);
     });
 
     it('the generated schema migration applies and leaves no further diff', async () => {
@@ -129,8 +129,8 @@ describe('v4.0 TaxRate region migration', () => {
         expect(regionIds).toEqual([]);
     });
 
-    it('existing channels have no tax country', async () => {
-        const rows: any[] = await queryRunner.query(`SELECT ${esc('taxCountryCode')} FROM ${esc('channel')}`);
+    it('existing markets have no tax country', async () => {
+        const rows: any[] = await queryRunner.query(`SELECT ${esc('taxCountryCode')} FROM ${esc('market')}`);
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.every(r => r.taxCountryCode == null)).toBe(true);
     });

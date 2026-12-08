@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    Channel,
     Customer,
     CustomerStore,
     migrateCustomerStoreLinks,
     Order,
     removeLegacyCustomerChannelTable,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
 import { DataSource, QueryRunner, Table } from 'typeorm';
@@ -42,7 +42,7 @@ describe('v3 multi-channel fixtures', () => {
             const links = await ds.getRepository(CustomerStore).find();
             const customers = await ds.getRepository(Customer).find({ withDeleted: true });
             const defaultChannel = await ds
-                .getRepository(Channel)
+                .getRepository(Store)
                 .findOneByOrFail({ code: DEFAULT_CHANNEL_CODE });
             const isDefault = (l: { storeId: unknown }) => String(l.storeId) === String(defaultChannel.id);
             // The v3 memberships: every link, and every Customer in the default Channel
@@ -94,14 +94,14 @@ describe('v3 multi-channel fixtures', () => {
             const storefront = await withQueryRunner(qr =>
                 migrateCustomerStoreLinks(qr, { defaultChannelIsStorefront: true }),
             );
-            const orders = await ds.getRepository(Order).find({ relations: { channels: true } });
+            const orders = await ds.getRepository(Order).find();
             const shoppedInDefaultOnly = new Set(
                 orders
                     .filter(
                         o =>
                             o.orderPlacedAt &&
                             o.customerId != null &&
-                            o.channels.every(c => c.id === defaultChannel.id),
+                            String(o.storeId) === String(defaultChannel.id),
                     )
                     .map(o => String(o.customerId)),
             );

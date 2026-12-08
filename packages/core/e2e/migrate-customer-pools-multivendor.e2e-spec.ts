@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { Channel, Customer, Order, Store } from '@vendure/core';
+import { Customer, LegacyChannelRow, Order, Store } from '@vendure/core';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -56,7 +56,7 @@ describe('migrateCustomersToPools on a marketplace', () => {
 
     // One customer base per Seller: the marketplace and each Seller's own storefront
     describe('split by Seller', () => {
-        const poolForChannel = (channel: Channel) => `seller-${channel.seller!.name}`;
+        const poolForChannel = (channel: LegacyChannelRow) => `seller-${channel.seller!.name}`;
         beforeAll(() => load('mv_seller'), TEST_SETUP_TIMEOUT_MS);
         afterAll(destroy);
 
