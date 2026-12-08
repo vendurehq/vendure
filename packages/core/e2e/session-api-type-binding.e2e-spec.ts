@@ -668,7 +668,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         const SHOP_ONLY_ADMIN_EMAIL = 'shop-only-sso-admin@test.com';
         const ROLE_ONLY_EMAIL = 'role-only-sso@test.com';
         const ADMIN_ME_QUERY = '{ me { identifier } }';
-        const AUTHENTICATED_ONLY_QUERY = '{ activeChannel { code } globalSettings { availableLanguages } }';
+        const AUTHENTICATED_ONLY_QUERY = '{ activeScope { store { code } } globalSettings { availableLanguages } }';
 
         function adminAuthenticateQuery(field: string, email: string) {
             return `mutation { authenticate(input: { ${field}: { email: "${email}" } }) { ... on CurrentUser { identifier } ... on ErrorResult { errorCode } } }`;
@@ -717,7 +717,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                     { Authorization: `Bearer ${customerToken}` },
                     AUTHENTICATED_ONLY_QUERY,
                 );
-                expectForbiddenWithNullData(result, 'activeChannel');
+                expectForbiddenWithNullData(result, 'activeScope');
                 expect(result.data?.globalSettings ?? null).toBeNull();
             });
         });

@@ -1,6 +1,8 @@
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
+import { EventBus, mergeConfig, StoreEvent } from '@vendure/core';
 import { createMarket, createStore, createTestEnvironment } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -183,11 +185,6 @@ const shopActiveEnvironmentDocument = shopGraphql(`
                 code
                 currencyCode
             }
-            defaultSalesChannel {
-                id
-                code
-                token
-            }
         }
         activeMarket {
             id
@@ -205,6 +202,15 @@ const shopActiveEnvironmentDocument = shopGraphql(`
             defaultShippingZone {
                 id
                 name
+            }
+            countries {
+                id
+                code
+                name
+                translations {
+                    languageCode
+                    name
+                }
             }
         }
         activeSalesChannel {
@@ -226,7 +232,16 @@ const shopActiveEnvironmentDocument = shopGraphql(`
 `);
 
 describe('Store Admin API', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            customFields: {
+                Store: [
+                    { name: 'publicTag', type: 'string', public: true },
+                    { name: 'internalNote', type: 'string', public: false },
+                ],
+            },
+        }),
+    );
 
     let zoneId: string;
     let storeA: { storeId: string; token: string };
@@ -648,7 +663,6 @@ describe('Store Admin API', () => {
                 code: 'store-b',
                 defaultLanguageCode: LanguageCode.en,
                 defaultMarket: { code: 'store-b', currencyCode: CurrencyCode.EUR },
-                defaultSalesChannel: { token: storeB.token },
             });
             expect(defaultEnv.activeMarket).toMatchObject({
                 storeId: storeB.storeId,
@@ -659,6 +673,7 @@ describe('Store Admin API', () => {
                 pricesIncludeTax: false,
                 defaultTaxZone: { id: zoneId },
                 defaultShippingZone: { id: zoneId },
+                countries: [],
             });
             expect(defaultEnv.activeSalesChannel).toMatchObject({
                 storeId: storeB.storeId,
@@ -681,22 +696,307 @@ describe('Store Admin API', () => {
             expect(chEnv.activeSalesChannel.token).toBe(storeB.token);
         });
 
+        it('translates activeMarket.countries across languages without poisoning cached Country instances', async () => {
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateGlobalSettingsInput!) {
+                        updateGlobalSettings(input: $input) {
+                            ... on GlobalSettings {
+                                id
+                                availableLanguages
+                            }
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        availableLanguages: [LanguageCode.en, LanguageCode.de],
+                    },
+                },
+            );
+            // Find an existing country, add a German translation, and attach it to Market "ch"
+            const { countries } = await adminClient.query(gql`
+                query {
+                    countries(options: { take: 1 }) {
+                        items {
+                            id
+                            code
+                            name
+                        }
+                    }
+                }
+            `);
+            const country = countries.items[0];
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateCountryInput!) {
+                        updateCountry(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        id: country.id,
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'Testland EN' },
+                            { languageCode: LanguageCode.de, name: 'Testland DE' },
+                        ],
+                    },
+                },
+            );
+            const { markets: storeBMarkets } = await adminClient.query(
+                gql`
+                    query ($storeId: ID!) {
+                        markets(storeId: $storeId) {
+                            items {
+                                id
+                                code
+                            }
+                        }
+                    }
+                `,
+                { storeId: storeB.storeId },
+            );
+            const chMarket = storeBMarkets.items.find((m: { id: string; code: string }) => m.code === 'ch')!;
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateMarketInput!) {
+                        updateMarket(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        id: chMarket.id,
+                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+                        countryIds: [country.id],
+                    },
+                },
+            );
+
+            shopClient.setChannelToken(storeB.token);
+            shopClient.setMarketCode('ch');
+
+            const enRes = await shopClient.query(
+                shopActiveEnvironmentDocument,
+                {},
+                { languageCode: LanguageCode.en },
+            );
+            expect(enRes.activeMarket.countries).toHaveLength(1);
+            expect(enRes.activeMarket.countries[0].name).toBe('Testland EN');
+            expect(enRes.activeMarket.countries[0].translations).toEqual(
+                expect.arrayContaining([
+                    { languageCode: LanguageCode.en, name: 'Testland EN' },
+                    { languageCode: LanguageCode.de, name: 'Testland DE' },
+                ]),
+            );
+
+            const deRes = await shopClient.query(
+                shopActiveEnvironmentDocument,
+                {},
+                { languageCode: LanguageCode.de },
+            );
+            expect(deRes.activeMarket.countries[0].name).toBe('Testland DE');
+
+            // Query in EN again to confirm the cached Country was not mutated to DE
+            const enResAgain = await shopClient.query(
+                shopActiveEnvironmentDocument,
+                {},
+                { languageCode: LanguageCode.en },
+            );
+            expect(enResAgain.activeMarket.countries[0].name).toBe('Testland EN');
+        });
+
+        it('exposes public Store custom fields in Shop API and hides private ones', async () => {
+            await adminClient.query(
+                gql`
+                    mutation ($input: UpdateStoreInput!) {
+                        updateStore(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        id: storeB.storeId,
+                        customFields: {
+                            publicTag: 'flagship',
+                            internalNote: 'secret-note',
+                        },
+                    },
+                },
+            );
+
+            shopClient.setChannelToken(storeB.token);
+            const res = await shopClient.query(gql`
+                query {
+                    activeStore {
+                        id
+                        customFields {
+                            publicTag
+                        }
+                    }
+                }
+            `);
+            expect(res.activeStore.customFields.publicTag).toBe('flagship');
+
+            await expect(
+                shopClient.query(gql`
+                    query {
+                        activeStore {
+                            id
+                            customFields {
+                                internalNote
+                            }
+                        }
+                    }
+                `),
+            ).rejects.toThrow('Cannot query field "internalNote"');
+        });
+
         it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
             shopClient.setChannelToken(storeB.token);
-            await expect(
-                shopClient.query(
-                    shopGraphql(`
-                        query InvalidShopStoreFields {
-                            activeStore {
+            const forbiddenQueries: Array<[string, string]> = [
+                ['query { activeStore { pool { id } } }', 'Cannot query field "pool" on type "Store"'],
+                [
+                    'query { activeStore { globalCatalog } }',
+                    'Cannot query field "globalCatalog" on type "Store"',
+                ],
+                [
+                    'query { activeStore { defaultSalesChannel { token } } }',
+                    'Cannot query field "defaultSalesChannel" on type "Store"',
+                ],
+                [
+                    'query { activeStore { markets { totalItems } } }',
+                    'Cannot query field "markets" on type "Store"',
+                ],
+                [
+                    'query { activeStore { salesChannels { totalItems } } }',
+                    'Cannot query field "salesChannels" on type "Store"',
+                ],
+                [
+                    'query { activeMarket { stockLocations { id } } }',
+                    'Cannot query field "stockLocations" on type "Market"',
+                ],
+                [
+                    'query { activeMarket { excludedProductIds } }',
+                    'Cannot query field "excludedProductIds" on type "Market"',
+                ],
+                [
+                    'query { activeMarket { excludedVariantIds } }',
+                    'Cannot query field "excludedVariantIds" on type "Market"',
+                ],
+                [
+                    'query { activeSalesChannel { assortment } }',
+                    'Cannot query field "assortment" on type "SalesChannel"',
+                ],
+                [
+                    'query { activeSalesChannel { assortmentProductIds } }',
+                    'Cannot query field "assortmentProductIds" on type "SalesChannel"',
+                ],
+                [
+                    'query { activeSalesChannel { assortmentVariantIds } }',
+                    'Cannot query field "assortmentVariantIds" on type "SalesChannel"',
+                ],
+                [
+                    'query { activeSalesChannel { stockLocations { id } } }',
+                    'Cannot query field "stockLocations" on type "SalesChannel"',
+                ],
+            ];
+            for (const [query, expectedError] of forbiddenQueries) {
+                await expect(shopClient.query(gql(query))).rejects.toThrow(expectedError);
+            }
+        });
+    });
+
+    describe('StoreEvent lifecycle', () => {
+        it('publishes StoreEvent on create, update (after customFields), and delete (only when DELETED)', async () => {
+            const events: StoreEvent[] = [];
+            const sub = server.app
+                .get(EventBus)
+                .ofType(StoreEvent)
+                .subscribe(event => events.push(event));
+            try {
+                const { createStore: created } = await adminClient.query(
+                    gql`
+                        mutation ($input: CreateStoreInput!) {
+                            createStore(input: $input) {
                                 id
-                                pool {
-                                    id
+                                code
+                                customFields {
+                                    publicTag
                                 }
                             }
                         }
-                    ` as any),
-                ),
-            ).rejects.toThrow('Cannot query field "pool" on type "Store"');
+                    `,
+                    {
+                        input: {
+                            code: 'event-store',
+                            token: 'event-store-token',
+                            defaultLanguageCode: LanguageCode.en,
+                            currencyCode: CurrencyCode.USD,
+                            pricesIncludeTax: false,
+                            defaultTaxZoneId: zoneId,
+                            defaultShippingZoneId: zoneId,
+                            customFields: { publicTag: 'created-tag' },
+                        },
+                    },
+                );
+                await new Promise(resolve => setTimeout(resolve, 50));
+                expect(events).toHaveLength(1);
+                expect(events[0].type).toBe('created');
+                expect(events[0].entity.code).toBe('event-store');
+                expect((events[0].entity.customFields as any).publicTag).toBe('created-tag');
+
+                events.length = 0;
+                await adminClient.query(
+                    gql`
+                        mutation ($input: UpdateStoreInput!) {
+                            updateStore(input: $input) {
+                                id
+                            }
+                        }
+                    `,
+                    {
+                        input: {
+                            id: created.id,
+                            outOfStockThreshold: 7,
+                            customFields: { publicTag: 'updated-tag' },
+                        },
+                    },
+                );
+                await new Promise(resolve => setTimeout(resolve, 50));
+                expect(events).toHaveLength(1);
+                expect(events[0].type).toBe('updated');
+                expect(events[0].entity.outOfStockThreshold).toBe(7);
+                expect((events[0].entity.customFields as any).publicTag).toBe('updated-tag');
+
+                // Deleting Store 1 fails with NOT_DELETED and must NOT publish StoreEvent
+                events.length = 0;
+                const { stores } = await adminClient.query(storesDocument, {
+                    options: { sort: { id: 'ASC' }, take: 1 },
+                });
+                const { deleteStore: refused } = await adminClient.query(deleteStoreDocument, {
+                    id: stores.items[0].id,
+                });
+                expect(refused.result).toBe(DeletionResult.NOT_DELETED);
+                await new Promise(resolve => setTimeout(resolve, 50));
+                expect(events).toHaveLength(0);
+
+                // Deleting the created Store succeeds and publishes StoreEvent 'deleted'
+                const { deleteStore: deleted } = await adminClient.query(deleteStoreDocument, {
+                    id: created.id,
+                });
+                expect(deleted.result).toBe(DeletionResult.DELETED);
+                await new Promise(resolve => setTimeout(resolve, 50));
+                expect(events).toHaveLength(1);
+                expect(events[0].type).toBe('deleted');
+                expect(events[0].entity.code).toBe('event-store');
+            } finally {
+                sub.unsubscribe();
+            }
         });
     });
 });

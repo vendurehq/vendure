@@ -1281,29 +1281,45 @@ describe('Role resolver', () => {
                 createdChannelId = created.id;
             });
 
-            it('a global UpdateStore holder can update a Channel', async () => {
+            const updateStoreMutationDocument = graphql(`
+                mutation UpdateStoreForRolePermissionTest($input: UpdateStoreInput!) {
+                    updateStore(input: $input) {
+                        id
+                        outOfStockThreshold
+                    }
+                }
+            `);
+
+            const deleteStoreMutationDocument = graphql(`
+                mutation DeleteStoreForRolePermissionTest($id: ID!) {
+                    deleteStore(id: $id) {
+                        result
+                    }
+                }
+            `);
+
+            it('a global UpdateStore holder can update a Store', async () => {
                 await loginAsGlobalHolder(Permission.UpdateStore, 'updater');
-                const { updateChannel } = await adminClient.query(updateChannelDocument, {
-                    input: { id: createdChannelId, pricesIncludeTax: false },
+                const { updateStore } = await adminClient.query(updateStoreMutationDocument, {
+                    input: { id: createdChannelId, outOfStockThreshold: 5 },
                 });
-                channelGuard.assertSuccess(updateChannel);
-                expect(updateChannel.pricesIncludeTax).toBe(false);
+                expect(updateStore.outOfStockThreshold).toBe(5);
             });
 
-            it('a global DeleteStore holder can delete a Channel', async () => {
+            it('a global DeleteStore holder can delete a Store', async () => {
                 await loginAsGlobalHolder(Permission.DeleteStore, 'deleter');
-                const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                const { deleteStore } = await adminClient.query(deleteStoreMutationDocument, {
                     id: createdChannelId,
                 });
-                expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+                expect(deleteStore.result).toBe(DeletionResult.DELETED);
             });
 
             it(
-                'a CreateStore holder cannot update a Channel',
+                'a CreateStore holder cannot update a Store',
                 assertThrowsWithMessage(async () => {
                     await loginAsGlobalHolder(Permission.CreateStore, 'creator-two');
-                    await adminClient.query(updateChannelDocument, {
-                        input: { id: tagChannel.storeId, pricesIncludeTax: false },
+                    await adminClient.query(updateStoreMutationDocument, {
+                        input: { id: tagChannel.storeId, outOfStockThreshold: 5 },
                     });
                 }, 'You are not currently authorized to perform this action'),
             );
