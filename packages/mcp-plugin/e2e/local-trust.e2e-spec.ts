@@ -328,7 +328,7 @@ describe('Local trust on a dev server the CLI started', () => {
             expect(switched.body.result.structuredContent).toEqual({
                 store: { id: store.id, code: store.code, token: store.token },
                 channelToken: store.token,
-                channelTokenHeader: 'vendure-token',
+                channelTokenHeader: 'vendure-sales-channel-token',
             });
         });
 

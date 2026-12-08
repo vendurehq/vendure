@@ -12,7 +12,9 @@ const serializer = {
         token: store.defaultSalesChannel?.token ?? null,
     }),
 } as any;
-const configService = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
+const configService = {
+    apiOptions: { salesChannelTokenKey: 'x-sales-channel', channelTokenKey: 'x-shop-channel' },
+} as any;
 
 function ctxWithStoreAccess(storeId: number) {
     return {
@@ -58,6 +60,36 @@ describe('SetActiveStoreTool', () => {
         expect(result).toEqual({
             store: { id: 2, code: 'store-2', token: 'st-2' },
             channelToken: 'st-2',
+            channelTokenHeader: 'x-sales-channel',
+        });
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it('falls back to channelTokenKey under local trust when salesChannelTokenKey is unset', async () => {
+        const { update } = build();
+        const fallbackConfig = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
+        const fallbackTool = new SetActiveStoreTool(
+            {
+                getRepository: (_ctx: unknown, entity: unknown) => {
+                    if (entity === SalesChannel) {
+                        return {
+                            findOne: () => Promise.resolve({ token: 'st-2', store: storeFixture }),
+                        };
+                    }
+                    return { update };
+                },
+            } as any,
+            serializer,
+            fallbackConfig,
+        );
+
+        const result = await fallbackTool.execute(ctxWithStoreAccess(2), { token: 'st-2' }, {
+            localTrust: true,
+        } as any);
+
+        expect(result).toEqual({
+            store: { id: 2, code: 'store-2', token: 'st-2' },
+            channelToken: 'st-2',
             channelTokenHeader: 'x-shop-channel',
         });
         expect(update).not.toHaveBeenCalled();
@@ -96,6 +128,16 @@ describe('SetActiveStoreTool', () => {
         await expect(
             tool.execute(ctxWithStoreAccess(1), { token: 'st-2' }, { grant: { id: 9 } } as any),
         ).rejects.toBeInstanceOf(ForbiddenError);
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an inaccessible store id before querying the database (no existence oracle)', async () => {
+        const { tool, update, findOneStore } = build({ foundStore: null });
+
+        await expect(
+            tool.execute(ctxWithStoreAccess(1), { id: 9999 }, { grant: { id: 9 } } as any),
+        ).rejects.toBeInstanceOf(ForbiddenError);
+        expect(findOneStore).not.toHaveBeenCalled();
         expect(update).not.toHaveBeenCalled();
     });
 

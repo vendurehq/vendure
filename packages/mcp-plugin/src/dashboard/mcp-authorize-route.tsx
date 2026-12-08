@@ -273,13 +273,19 @@ function ConsentDetails({
                 </Badge>
                 <span className="text-sm text-muted-foreground">{scope.grant}</span>
             </div>
-            {info.toolset === 'admin' && store ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>The client will act on this store:</Trans>{' '}
-                    <span className="font-medium text-foreground">
-                        <ChannelCodeLabel code={store.code} />
-                    </span>
-                </p>
+            {info.toolset === 'admin' ? (
+                store ? (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act on this store:</Trans>{' '}
+                        <span className="font-medium text-foreground">
+                            <ChannelCodeLabel code={store.code} />
+                        </span>
+                    </p>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act across all stores (global scope).</Trans>
+                    </p>
+                )
             ) : null}
         </ConsentShell>
     );
