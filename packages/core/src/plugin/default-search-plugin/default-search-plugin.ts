@@ -1,7 +1,7 @@
 import { OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { SearchReindexResponse } from '@vendure/common/lib/generated-types';
-import { Type } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { Observable, Subject } from 'rxjs';
 import { bufferTime, delay, filter } from 'rxjs/operators';
 import { Column, Index, IsNull } from 'typeorm';
@@ -30,6 +30,7 @@ import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { VendureEvent } from '../../event-bus/vendure-event';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ProcessContext } from '../../process-context/process-context';
+import { StockLevelService } from '../../service/services/stock-level.service';
 import { PluginCommonModule } from '../plugin-common.module';
 import { VendurePlugin } from '../vendure-plugin';
 
@@ -42,6 +43,7 @@ import { SearchPrice } from './entities/search-price.entity';
 import { FulltextSearchService } from './fulltext-search.service';
 import { IndexerController } from './indexer/indexer.controller';
 import {
+    emptySearchIndexScope,
     isEmptySearchIndexScope,
     mergeSearchIndexScopes,
     SearchIndexScope,
@@ -219,7 +221,29 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         private jobQueueService: JobQueueService,
         private moduleRef: ModuleRef,
         private processContext: ProcessContext,
+        private stockLevelService: StockLevelService,
     ) {}
+
+    /**
+     * The stock of a kit is the stock of its components, so a change of a component also writes
+     * the price rows of the kits which use it. See `VariantComponentStrategy.getVariantsUsingComponents()`.
+     */
+    private async withKitsUsing(
+        ctx: RequestContext,
+        scope: SearchIndexScope | Promise<SearchIndexScope>,
+        componentVariantIds: ID[],
+    ): Promise<SearchIndexScope> {
+        const kitIds = componentVariantIds.length
+            ? await this.stockLevelService.getVariantsUsingComponents(ctx, componentVariantIds)
+            : [];
+        if (!kitIds.length) {
+            return scope;
+        }
+        return mergeSearchIndexScopes(await scope, {
+            ...emptySearchIndexScope(),
+            memberPrices: { productIds: [], variantIds: kitIds },
+        });
+    }
 
     static init(options: DefaultSearchPluginInitOptions): Type<DefaultSearchPlugin> {
         this.options = this.withDefaults(options);
@@ -247,11 +271,31 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         ) => this.indexScopeOf(this.eventBus.ofType(type), toScope, change, delayed);
 
         on(ProductEvent, (m, e) => m.forProductEvent(e), 'a Product change');
-        on(ProductVariantEvent, (m, e) => m.forVariantEvent(e), 'a ProductVariant change');
+        on(
+            ProductVariantEvent,
+            (m, e) =>
+                this.withKitsUsing(
+                    e.ctx,
+                    m.forVariantEvent(e),
+                    e.type === 'deleted' ? [] : e.entity.map(v => v.id),
+                ),
+            'a ProductVariant change',
+        );
         on(ProductStoreEvent, (m, e) => m.forProductStoreEvent(e), 'a Product listing change');
         // A PAUSED variant stays in the index of the Store, as a disabled item
         on(ListingEvent, (m, e) => m.forListingEvent(e), 'a Listing change');
-        on(StockMovementEvent, (m, e) => m.forStockMovementEvent(e), 'a stock movement');
+        on(
+            StockMovementEvent,
+            (m, e) =>
+                this.withKitsUsing(
+                    e.ctx,
+                    m.forStockMovementEvent(e),
+                    e.stockMovements.flatMap(movement =>
+                        movement.productVariant ? [movement.productVariant.id] : [],
+                    ),
+                ),
+            'a stock movement',
+        );
         on(PriceListEvent, (m, e) => m.forPriceListEvent(e), 'a PriceList change');
         on(PriceListEntryEvent, (m, e) => m.forPriceListEntryEvent(e), 'a PriceList entry change');
         on(PriceListValidityEvent, (m, e) => m.forPriceListValidityEvent(e), 'a PriceList validity change');

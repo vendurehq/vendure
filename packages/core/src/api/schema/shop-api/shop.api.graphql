@@ -130,12 +130,14 @@ type Mutation {
     addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
     "Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items."
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
-    "Remove an OrderLine from the Order"
+    "Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup."
     removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
     "Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`)"
     removeAllOrderLines: RemoveOrderItemsResult!
     "Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
+    "Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0"
+    adjustOrderLineGroup(orderLineGroupId: ID!, quantity: Int!): UpdateOrderItemsResult!
     "Applies the given coupon code to the active Order"
     applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the active Order"

@@ -36,6 +36,7 @@ import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buye
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
@@ -1150,6 +1151,15 @@ export interface CatalogOptions {
      * @default DefaultStockDisplayStrategy
      */
     stockDisplayStrategy?: StockDisplayStrategy;
+    /**
+     * @description
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
+     *
+     * @default DefaultVariantComponentStrategy
+     * @since 4.0.0
+     */
+    variantComponentStrategy?: VariantComponentStrategy;
     /**
      * @description
      * Defines the strategy used to determine which StockLocation should be used when performing

@@ -157,6 +157,7 @@
         "core.order-line-change-not-allowed-error",
         "core.order-lines-not-purchasable-error",
         "core.order-modification-cannot-add-to-and-adjust-line",
+        "core.order-modification-cannot-adjust-group-line",
         "core.order-modification-cannot-adjust-line-twice",
         "core.order-modification-error",
         "core.order-modification-state-error",

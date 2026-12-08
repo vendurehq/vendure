@@ -296,6 +296,14 @@ In v3 an `OrderSellerStrategy` decided the seller of each line, after the line w
 
 Search your code for `sellerChannel`, `setOrderLineSellerChannel` and `SplitOrderContents`. The data of existing orders is migrated by `prepareOrderLineSellers` and `migrateOrderLineSellers` (see [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers)).
 
+## Kits in Orders
+
+A ProductVariant can be a kit which is made of other ProductVariants. A kit in an Order is an `OrderLineGroup`, with one OrderLine for each component. See [Bundles and kits](/core-concepts/stock-control/#bundles-and-kits). Nothing changes until you configure a `VariantComponentStrategy`.
+
+- **The database schema changes.** The generated v4 migration adds the `order_line_group` table and the nullable `groupId` and `groupQuantity` columns of `order_line`. No data migration is needed.
+- **`Order.lineGroups`, `OrderLine.group` and `OrderLine.groupQuantity` are new fields** of the Shop and Admin APIs. The new mutations are `adjustOrderLineGroup` in the Shop API and `adjustDraftOrderLineGroup` in the Admin API. `ModifyOrderInput` has the new `adjustOrderLineGroups` field.
+- **Plugins which read `order.lines` see the component lines of a kit.** A line with a `groupId` is changed with its group, not by itself.
+
 ## Promotions and shipping methods of Sellers
 
 A Promotion or ShippingMethod is owned by a Store or a Seller. A Seller's own Promotions and ShippingMethods apply to the Seller's lines on the Aggregate Order, so the customer sees them at checkout. In v3 a seller Channel's Promotion applied only to the seller Order.

@@ -12,11 +12,14 @@ import {
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
+import { InternalServerError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
+import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { AvailableStock } from '../../config/catalog/stock-location-strategy';
 import { getStockSettings } from '../../config/catalog/stock-settings';
 import { resolveTrackInventory } from '../../config/catalog/track-inventory';
+import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -129,6 +132,119 @@ export class StockLevelService {
         private requestCache: RequestContextCacheService,
         private globalSettingsService: GlobalSettingsService,
     ) {}
+
+    /**
+     * @description
+     * Returns the components of the ProductVariant, as the configured
+     * {@link VariantComponentStrategy} gives them. Components with the same ProductVariant are
+     * merged. A ProductVariant which is not a kit returns itself with quantity 1. The result is
+     * cached for the duration of the request.
+     *
+     * @since 4.0.0
+     */
+    async getVariantComponents(
+        ctx: RequestContext,
+        productVariant: ID | ProductVariant,
+    ): Promise<VariantComponent[]> {
+        const id = typeof productVariant === 'object' ? productVariant.id : productVariant;
+        if (this.hasDefaultComponentStrategy()) {
+            // The default needs no ProductVariant to be loaded
+            return [{ productVariantId: id, quantity: 1 }];
+        }
+        return this.requestCache.get(ctx, `StockLevelService.variantComponents:${String(id)}`, async () => {
+            const variant =
+                typeof productVariant === 'object'
+                    ? productVariant
+                    : await this.connection.getRepository(ctx, ProductVariant).findOne({
+                          where: { id },
+                          loadEagerRelations: false,
+                      });
+            if (!variant) {
+                // Not for the strategy to judge: the caller reports the unknown id
+                return [{ productVariantId: id, quantity: 1 }];
+            }
+            const { variantComponentStrategy } = this.configService.catalogOptions;
+            const components: VariantComponent[] = [];
+            for (const component of await variantComponentStrategy.getComponents(ctx, variant)) {
+                if (!Number.isInteger(component.quantity) || component.quantity < 1) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} a component ` +
+                            `with the quantity ${component.quantity}, which is not a positive integer`,
+                    );
+                }
+                const existing = components.find(c =>
+                    idsAreEqual(c.productVariantId, component.productVariantId),
+                );
+                if (existing) {
+                    existing.quantity += component.quantity;
+                } else {
+                    components.push({
+                        productVariantId: component.productVariantId,
+                        quantity: component.quantity,
+                    });
+                }
+            }
+            if (!components.length) {
+                throw new InternalServerError(
+                    `The VariantComponentStrategy gave ProductVariant ${String(id)} no components`,
+                );
+            }
+            if (isOwnComponent(id, components)) {
+                return components;
+            }
+            for (const component of components) {
+                if (idsAreEqual(component.productVariantId, id)) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} itself as a component`,
+                    );
+                }
+                const nested = await this.getVariantComponents(ctx, component.productVariantId);
+                if (!isOwnComponent(component.productVariantId, nested)) {
+                    throw new InternalServerError(
+                        `The VariantComponentStrategy gave ProductVariant ${String(id)} the component ` +
+                            `${String(component.productVariantId)}, which has components itself`,
+                    );
+                }
+            }
+            return components;
+        });
+    }
+
+    /**
+     * @description
+     * Returns `true` when the ProductVariant is a kit: it has components other than itself (see
+     * {@link VariantComponentStrategy}).
+     *
+     * @since 4.0.0
+     */
+    async isKit(ctx: RequestContext, productVariant: ID | ProductVariant): Promise<boolean> {
+        const id = typeof productVariant === 'object' ? productVariant.id : productVariant;
+        return !isOwnComponent(id, await this.getVariantComponents(ctx, productVariant));
+    }
+
+    /**
+     * @description
+     * Returns the ids of the kits which contain any of the given ProductVariants, as the
+     * `getVariantsUsingComponents` method of the {@link VariantComponentStrategy} gives them.
+     * Returns an empty list when the strategy does not have that method.
+     *
+     * @since 4.0.0
+     */
+    async getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]): Promise<ID[]> {
+        const { variantComponentStrategy } = this.configService.catalogOptions;
+        const ids = unique(componentVariantIds);
+        if (!ids.length || typeof variantComponentStrategy.getVariantsUsingComponents !== 'function') {
+            return [];
+        }
+        return unique(await variantComponentStrategy.getVariantsUsingComponents(ctx, ids));
+    }
+
+    private hasDefaultComponentStrategy(): boolean {
+        const { variantComponentStrategy } = this.configService.catalogOptions;
+        return (
+            variantComponentStrategy.getComponents === DefaultVariantComponentStrategy.prototype.getComponents
+        );
+    }
 
     /**
      * @description
@@ -507,6 +623,8 @@ export class StockLevelService {
      * Two such transactions then take their locks in the same order, so they cannot deadlock, and
      * later stock writes in the transaction meet rows it already holds.
      *
+     * A kit (see {@link VariantComponentStrategy}) locks the StockLevels of its components.
+     *
      * Variants which do not track inventory are skipped by default: nothing is checked or counted
      * for them, so locking them would only serialize their checkouts. Pass
      * `{ includeUntrackedVariants: true }` when the transaction derives what it writes from the
@@ -524,6 +642,14 @@ export class StockLevelService {
         const ids = unique(productVariantIds);
         if (!ids.length) {
             return;
+        }
+        // A kit has no stock of its own: its components are locked
+        for (const id of [...ids]) {
+            for (const component of await this.getVariantComponents(ctx, id)) {
+                if (!ids.some(i => idsAreEqual(i, component.productVariantId))) {
+                    ids.push(component.productVariantId);
+                }
+            }
         }
         const idsToLock = options?.includeUntrackedVariants ? ids : await this.getTrackedVariantIds(ctx, ids);
         for (const productVariantId of [...idsToLock].sort(compareIdsForLockOrder)) {
@@ -649,4 +775,12 @@ export class StockLevelService {
             });
         }
     }
+}
+
+function isOwnComponent(productVariantId: ID, components: VariantComponent[]): boolean {
+    return (
+        components.length === 1 &&
+        idsAreEqual(components[0].productVariantId, productVariantId) &&
+        components[0].quantity === 1
+    );
 }

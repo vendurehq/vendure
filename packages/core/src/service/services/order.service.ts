@@ -124,6 +124,7 @@ import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
 import { Market } from '../../entity/market/market.entity';
+import { OrderLineGroup } from '../../entity/order-line-group/order-line-group.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
@@ -154,7 +155,7 @@ import { CustomFieldRelationService } from '../helpers/custom-field-relation/cus
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OrderMerger } from '../helpers/order-merger/order-merger';
-import { OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
+import { KitComponent, OrderModifier, StrategyLineShortfall } from '../helpers/order-modifier/order-modifier';
 import { CANCELLATION_ORDER_RELATIONS } from '../helpers/order-pricing/order-cancellation';
 import { storeOrderPriceSnapshot } from '../helpers/order-pricing/order-price-snapshot';
 import {
@@ -178,6 +179,7 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { couponCodesMatch } from '../helpers/utils/coupon-codes-match';
 import { isForeignKeyViolationError } from '../helpers/utils/db-errors';
 import { toApiNotPurchasableReason } from '../helpers/utils/not-purchasable-reason';
+import { withOtherLinesOfGroups } from '../helpers/utils/order-line-price-entries';
 import {
     assertOrderIsInChannel,
     getOrdersFromLines,
@@ -927,14 +929,17 @@ export class OrderService implements OnApplicationBootstrap {
         // The lines are checked as the Order would be in the new Market
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
         const unpurchasable: Array<{ line: OrderLine; error: UnpurchasableVariantError }> = [];
+        // A line of a kit is checked as its kit
+        const groups = await this.getGroupsOfLines(ctx, order.lines);
         for (const line of order.lines.filter(l => l.quantity > 0)) {
+            const group = line.groupId != null ? groups.get(String(line.groupId)) : undefined;
             const error = await this.findUnpurchasableLine(
                 ctx,
                 order,
                 [
                     {
-                        variant: line.productVariant,
-                        quantity: line.quantity,
+                        variant: group?.productVariant ?? line.productVariant,
+                        quantity: group?.quantity ?? line.quantity,
                         customFields: line.customFields,
                         sellerId: line.sellerId ?? null,
                     },
@@ -1005,7 +1010,7 @@ export class OrderService implements OnApplicationBootstrap {
      * Market and SalesChannel, a price for the buyer, and stock. The check runs in the Store, Market
      * and SalesChannel the Order records, for the Customer of the Order. All the customer's lines
      * are checked, or only the given `lines`; the lines that the {@link OrderPricingStrategy} owns
-     * never are.
+     * never are. A line of an {@link OrderLineGroup} is checked as the ProductVariant of its kit.
      *
      * A line that fails stays in the Order with its price, and its `notPurchasableReason` records
      * why. A line that passes has its reason cleared. Nothing is removed. Returns the checked lines
@@ -1036,10 +1041,13 @@ export class OrderService implements OnApplicationBootstrap {
         if (linesToCheck.length) {
             const orderCtx = await this.requestContextService.forOrderMarket(ctx, order);
             const buyer = this.buyerIdentityService.forCustomer(orderCtx, order.customerId);
+            const groups = await this.getGroupsOfLines(orderCtx, linesToCheck);
+            const checkedVariantIdOf = (line: OrderLine) =>
+                (line.groupId != null && groups.get(String(line.groupId))?.productVariantId) ||
+                line.productVariantId;
             // A variant that is deleted, or for the shop's own offer not in the Order's Store, is not
             // found, and is NOT_LISTED. A Seller's offer is listed by the Seller's Listing instead.
-            const variantIdsOf = (offerLines: OrderLine[]) =>
-                unique(offerLines.map(line => line.productVariantId));
+            const variantIdsOf = (offerLines: OrderLine[]) => unique(offerLines.map(checkedVariantIdOf));
             const relations = { product: true, taxCategory: true };
             const shopVariants = await this.connection.findByIdsInChannel(
                 orderCtx,
@@ -1064,7 +1072,7 @@ export class OrderService implements OnApplicationBootstrap {
             for (const line of linesToCheck) {
                 const sellerId = line.sellerId ?? null;
                 const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
-                    idsAreEqual(v.id, line.productVariantId),
+                    idsAreEqual(v.id, checkedVariantIdOf(line)),
                 );
                 const status = variant
                     ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, {
@@ -1134,6 +1142,24 @@ export class OrderService implements OnApplicationBootstrap {
             await this.checkOrderLines(txCtx, lockedOrder);
             return lockedOrder;
         });
+    }
+
+    /**
+     * The {@link OrderLineGroup}s of the given lines by id, each with the ProductVariant of its kit
+     * and the variant's Product and TaxCategory.
+     */
+    private async getGroupsOfLines(
+        ctx: RequestContext,
+        lines: OrderLine[],
+    ): Promise<Map<string, OrderLineGroup>> {
+        const groupIds = unique(lines.filter(line => line.groupId != null).map(line => String(line.groupId)));
+        const groups = groupIds.length
+            ? await this.connection.getRepository(ctx, OrderLineGroup).find({
+                  where: { id: In(groupIds) },
+                  relations: { productVariant: { product: true, taxCategory: true } },
+              })
+            : [];
+        return new Map(groups.map(group => [String(group.id), group]));
     }
 
     /**
@@ -1239,6 +1265,10 @@ export class OrderService implements OnApplicationBootstrap {
      * Seller's own StockLocations. The same variant from two Sellers, or from a Seller and the shop,
      * is two OrderLines.
      *
+     * An item whose ProductVariant is a kit (see {@link VariantComponentStrategy}) adds units to the
+     * {@link OrderLineGroup} of the kit with the same custom fields and Seller, or creates the group
+     * with one OrderLine for each component. The order limits count the units of the components.
+     *
      * @since 3.1.0
      */
     async addItemsToOrder(
@@ -1259,7 +1289,7 @@ export class OrderService implements OnApplicationBootstrap {
         );
         // Buyer visibility is that of the Order's Store, as at checkout
         const visibilityCtx = await this.requestContextService.forOrderMarket(ctx, order);
-        addItem: for (const item of items) {
+        for (const item of items) {
             const { productVariantId, quantity, customFields } = item;
             const sellerId = item.sellerId ?? null;
             const existingOrderLine = await this.orderModifier.getExistingOrderLine(
@@ -1315,6 +1345,14 @@ export class OrderService implements OnApplicationBootstrap {
                 );
                 continue;
             }
+            if (await this.stockLevelService.isKit(ctx, variant)) {
+                const kitResult = await this.addKitToOrder(ctx, stockCtx, order, item, variant);
+                updatedOrderLines.push(...kitResult.lines);
+                if (kitResult.error) {
+                    errorResults.push(kitResult.error);
+                }
+                continue;
+            }
             // The other lines of the same offer draw on the same stock
             const existingQuantityInOtherLines = summate(
                 order.lines.filter(
@@ -1349,19 +1387,16 @@ export class OrderService implements OnApplicationBootstrap {
                 errorResults.push(this.toNotPurchasableResult(ctx, unpurchasable));
                 continue;
             }
-            const { orderInterceptors } = this.configService.orderOptions;
-            for (const interceptor of orderInterceptors) {
-                if (interceptor.willAddItemToOrder) {
-                    const error = await interceptor.willAddItemToOrder(ctx, order, {
-                        productVariant: variant,
-                        quantity: correctedQuantity,
-                        customFields,
-                    });
-                    if (error) {
-                        errorResults.push(new OrderInterceptorError({ interceptorError: error }));
-                        continue addItem;
-                    }
-                }
+            const interceptorError = await this.interceptItemAdd(
+                ctx,
+                order,
+                variant,
+                correctedQuantity,
+                customFields,
+            );
+            if (interceptorError) {
+                errorResults.push(interceptorError);
+                continue;
             }
             const orderLine = await this.orderModifier.getOrCreateOrderLine(
                 ctx,
@@ -1408,6 +1443,145 @@ export class OrderService implements OnApplicationBootstrap {
             order: updatedOrder,
             errorResults,
         };
+    }
+
+    /**
+     * Asks the OrderInterceptors whether the units of the variant may be added, and returns the
+     * first refusal.
+     */
+    private async interceptItemAdd(
+        ctx: RequestContext,
+        order: Order,
+        productVariant: ProductVariant,
+        quantity: number,
+        customFields: { [key: string]: any } | undefined,
+    ): Promise<OrderInterceptorError | undefined> {
+        const { orderInterceptors } = this.configService.orderOptions;
+        for (const interceptor of orderInterceptors) {
+            if (interceptor.willAddItemToOrder) {
+                const error = await interceptor.willAddItemToOrder(ctx, order, {
+                    productVariant,
+                    quantity,
+                    customFields,
+                });
+                if (error) {
+                    return new OrderInterceptorError({ interceptorError: error });
+                }
+            }
+        }
+    }
+
+    /**
+     * The `addItemsToOrder()` step for a kit, after the checks of the kit's listing. Returns the
+     * lines that changed, and the error of the item if there is one.
+     */
+    private async addKitToOrder(
+        ctx: RequestContext,
+        stockCtx: RequestContext,
+        order: Order,
+        item: AddItemsInput[number],
+        kit: ProductVariant,
+    ): Promise<{ lines: OrderLine[]; error?: JustErrorResults<UpdateOrderItemsResult> }> {
+        const { quantity, customFields } = item;
+        const sellerId = item.sellerId ?? null;
+        const group = await this.orderModifier.getExistingOrderLineGroup(
+            ctx,
+            order,
+            kit.id,
+            customFields,
+            sellerId,
+        );
+        let components: KitComponent[];
+        try {
+            components = group
+                ? this.orderModifier.getGroupComponents(group)
+                : await this.orderModifier.getKitComponents(ctx, order, kit, sellerId);
+        } catch (e: unknown) {
+            // To a shopper, a kit with a component that the Shop API does not return is unavailable
+            if (e instanceof EntityNotFoundError && ctx.apiType === 'shop') {
+                return {
+                    lines: [],
+                    error: this.toNotPurchasableResult(ctx, {
+                        productVariantId: kit.id,
+                        reason: 'NOT_LISTED',
+                    }),
+                };
+            }
+            throw e;
+        }
+        const currentQuantity = group?.quantity ?? 0;
+        const limitError = this.assertKitNotOverLimits(order, components, currentQuantity, quantity);
+        if (limitError) {
+            return { lines: [], error: limitError };
+        }
+        const targetQuantity = await this.orderModifier.constrainKitQuantityToSaleable(
+            stockCtx,
+            order,
+            components,
+            currentQuantity + quantity,
+            sellerId,
+            group?.lines,
+        );
+        const addedQuantity = Math.max(targetQuantity - currentQuantity, 0);
+        if (addedQuantity === 0) {
+            return { lines: [], error: new InsufficientStockError({ order, quantityAvailable: 0 }) };
+        }
+        // A group already in the Order keeps its price, so only a new group needs a buyer price
+        const unpurchasable = group
+            ? undefined
+            : await this.findUnpurchasableLine(ctx, order, [
+                  { variant: kit, quantity: addedQuantity, customFields, sellerId },
+              ]);
+        if (unpurchasable) {
+            return { lines: [], error: this.toNotPurchasableResult(ctx, unpurchasable) };
+        }
+        const interceptorError = await this.interceptItemAdd(ctx, order, kit, addedQuantity, customFields);
+        if (interceptorError) {
+            return { lines: [], error: interceptorError };
+        }
+        const kitGroup =
+            group ??
+            (await this.orderModifier.createOrderLineGroup(
+                ctx,
+                order,
+                kit,
+                components,
+                customFields,
+                sellerId,
+            ));
+        const lines = await this.orderModifier.setOrderLineGroupQuantity(
+            ctx,
+            order,
+            kitGroup,
+            currentQuantity + addedQuantity,
+        );
+        return {
+            lines,
+            error:
+                addedQuantity < quantity
+                    ? new InsufficientStockError({ order, quantityAvailable: addedQuantity })
+                    : undefined,
+        };
+    }
+
+    /**
+     * Returns an error if a kit with these components, at `currentQuantity` units, would exceed
+     * an order limit with `quantityToAdd` more units. The limits count the units of the components.
+     */
+    private assertKitNotOverLimits(
+        order: Order,
+        components: KitComponent[],
+        currentQuantity: number,
+        quantityToAdd: number,
+    ) {
+        const largestComponent = Math.max(...components.map(c => c.quantity));
+        return (
+            this.assertNotOverOrderItemsLimit(order, quantityToAdd * summate(components, 'quantity')) ||
+            this.assertNotOverOrderLineItemsLimit(
+                undefined,
+                (currentQuantity + quantityToAdd) * largestComponent,
+            )
+        );
     }
 
     /**
@@ -1654,6 +1828,9 @@ export class OrderService implements OnApplicationBootstrap {
      * `OrderLineChangeNotAllowedError`. These lines belong to the {@link OrderPricingStrategy}, and
      * its {@link OrderPricingLineToAdd} sets what the customer may do with them.
      *
+     * A quantity change on a line of an {@link OrderLineGroup} returns an
+     * `OrderLineChangeNotAllowedError` in every API: use `adjustOrderLineGroup()` instead.
+     *
      * @since 3.1.0
      */
     async adjustOrderLines(
@@ -1790,6 +1967,93 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * @description
+     * Sets the units of the kit of an {@link OrderLineGroup}, and the quantity of each line of the
+     * group to match. A quantity of 0 removes the group with its lines. The units are limited to
+     * what the saleable stock of the components allows, with an `InsufficientStockError`; when no
+     * unit is left, the group is removed. The order limits count the units of the components.
+     *
+     * @since 4.0.0
+     */
+    async adjustOrderLineGroup(
+        ctx: RequestContext,
+        orderId: ID,
+        orderLineGroupId: ID,
+        quantity: number,
+        relations?: RelationPaths<Order>,
+    ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
+        const order = await this.getOrderOrThrow(ctx, orderId);
+        const group = await this.orderModifier.getOrderLineGroupOrThrow(ctx, order, orderLineGroupId);
+        if (quantity === 0) {
+            return this.removeItemsFromOrder(
+                ctx,
+                orderId,
+                group.lines.map(line => line.id),
+            );
+        }
+        const components = this.orderModifier.getGroupComponents(group);
+        const validationError =
+            this.assertAddingItemsState(order) ||
+            this.assertQuantityIsPositive(quantity) ||
+            this.assertKitNotOverLimits(order, components, group.quantity, quantity - group.quantity);
+        if (validationError) {
+            return validationError;
+        }
+        const { orderInterceptors } = this.configService.orderOptions;
+        for (const orderLine of group.lines) {
+            for (const interceptor of orderInterceptors) {
+                if (interceptor.willAdjustOrderLine) {
+                    const error = await interceptor.willAdjustOrderLine(ctx, order, {
+                        orderLine,
+                        quantity: quantity * (orderLine.groupQuantity ?? 1),
+                    });
+                    if (error) {
+                        return new OrderInterceptorError({ interceptorError: error });
+                    }
+                }
+            }
+        }
+        const stockCtx = await this.getStockContextForOrderEdit(ctx, order.id);
+        // The saleable stock check below and the reservations which follow it share one lock
+        await this.stockReservationService.lockStockForOrderEdit(
+            stockCtx,
+            group.lines.map(line => line.productVariantId),
+        );
+        const correctedQuantity = await this.orderModifier.constrainKitQuantityToSaleable(
+            stockCtx,
+            order,
+            components,
+            quantity,
+            group.sellerId ?? null,
+            group.lines,
+        );
+        let updatedOrder: Order;
+        if (correctedQuantity === 0) {
+            updatedOrder = await this.removeLinesAndReprice(ctx, order, group.lines, {
+                reason: 'cart',
+                relations,
+            });
+        } else {
+            const lines = await this.orderModifier.setOrderLineGroupQuantity(
+                ctx,
+                order,
+                group,
+                correctedQuantity,
+            );
+            // Adjusting a line does not check the catalog, so each adjusted line is checked again
+            await this.checkOrderLines(ctx, order, { lines });
+            updatedOrder = await this.repriceOrder(ctx, order, {
+                reason: 'cart',
+                changedLines: lines,
+                relations,
+            });
+        }
+        return correctedQuantity < quantity
+            ? new InsufficientStockError({ quantityAvailable: correctedQuantity, order: updatedOrder })
+            : updatedOrder;
+    }
+
+    /**
+     * @description
      * Removes the specified OrderLine from the Order.
      *
      * If you need to remove multiple OrderLines, use `removeItemsFromOrder()` instead.
@@ -1818,6 +2082,8 @@ export class OrderService implements OnApplicationBootstrap {
      * {@link OrderPricingStrategy}, and its {@link OrderPricingLineToAdd} sets what the customer may
      * do with them.
      *
+     * Removing a line of an {@link OrderLineGroup} removes the group with all its lines.
+     *
      * @since 3.1.0
      */
     async removeItemsFromOrder(
@@ -1830,8 +2096,9 @@ export class OrderService implements OnApplicationBootstrap {
         if (validationError) {
             return validationError;
         }
-        const orderLinesToDelete = orderLineIds.map(orderLineId =>
-            this.getOrderLineOrThrow(order, orderLineId),
+        const orderLinesToDelete = withOtherLinesOfGroups(
+            order,
+            orderLineIds.map(orderLineId => this.getOrderLineOrThrow(order, orderLineId)),
         );
         // Checked before any interceptor runs, so a refused call has no side effects.
         const locked = orderLinesToDelete.find(orderLine => !this.customerMayRemove(ctx, orderLine));
@@ -1868,14 +2135,16 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * Removes the given lines from the Order, prices it and deletes the lines.
+     * Removes the given lines from the Order, prices it and deletes the lines. A line of an
+     * {@link OrderLineGroup} goes with the other lines and the group.
      */
     private async removeLinesAndReprice(
         ctx: RequestContext,
         order: Order,
-        orderLinesToDelete: OrderLine[],
+        linesToDelete: OrderLine[],
         input: RepriceOrderInput,
     ): Promise<Order> {
+        const orderLinesToDelete = withOtherLinesOfGroups(order, linesToDelete);
         order.lines = order.lines.filter(line => !orderLinesToDelete.some(l => idsAreEqual(line.id, l.id)));
         recordRefusedLines(order, orderLinesToDelete);
         // Persist the orderLine removal before applying price adjustments
@@ -1889,6 +2158,7 @@ export class OrderService implements OnApplicationBootstrap {
             await this.connection.getRepository(ctx, OrderLine).remove(orderLine);
             await this.eventBus.publish(new OrderLineEvent(ctx, order, deletedOrderLine, 'deleted'));
         }
+        await this.orderModifier.deleteEmptyOrderLineGroups(ctx, order, orderLinesToDelete);
         return updatedOrder;
     }
 
@@ -1911,7 +2181,10 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         // The lines that the customer may not remove stay. The next pricing run decides about them.
-        const orderLinesToDelete = order.lines.filter(line => this.customerMayRemove(ctx, line));
+        const orderLinesToDelete = withOtherLinesOfGroups(
+            order,
+            order.lines.filter(line => this.customerMayRemove(ctx, line)),
+        );
         const { orderInterceptors } = this.configService.orderOptions;
         for (const orderLine of orderLinesToDelete) {
             for (const interceptor of orderInterceptors) {
@@ -1927,6 +2200,7 @@ export class OrderService implements OnApplicationBootstrap {
         recordRefusedLines(order, orderLinesToDelete);
         await this.connection.getRepository(ctx, OrderLine).remove(orderLinesToDelete);
         order.lines = order.lines.filter(line => !orderLinesToDelete.includes(line));
+        await this.orderModifier.deleteEmptyOrderLineGroups(ctx, order, orderLinesToDelete);
         const updatedOrder = await this.repriceOrder(ctx, order, { reason: 'cart' });
         return updatedOrder;
     }
@@ -2875,6 +3149,34 @@ export class OrderService implements OnApplicationBootstrap {
      * @description
      * Returns an array of all Surcharges associated with the Order.
      */
+    /**
+     * @description
+     * Returns the kits of the Order (see {@link VariantComponentStrategy}), with their lines.
+     *
+     * @since 4.0.0
+     */
+    async getOrderLineGroups(ctx: RequestContext, orderId: ID): Promise<OrderLineGroup[]> {
+        return this.connection.getRepository(ctx, OrderLineGroup).find({
+            where: { orderId },
+            relations: { lines: true },
+            order: { id: 'ASC' },
+        });
+    }
+
+    /**
+     * @description
+     * Returns the OrderLineGroup with the given id, with its lines.
+     *
+     * @since 4.0.0
+     */
+    async getOrderLineGroup(ctx: RequestContext, orderLineGroupId: ID): Promise<OrderLineGroup | undefined> {
+        const group = await this.connection.getRepository(ctx, OrderLineGroup).findOne({
+            where: { id: orderLineGroupId },
+            relations: { lines: true },
+        });
+        return group ?? undefined;
+    }
+
     async getOrderSurcharges(ctx: RequestContext, orderId: ID): Promise<Surcharge[]> {
         const order = await this.connection.getEntityOrThrow(ctx, Order, orderId, {
             channelId: getStoreIdOfRead(ctx),
@@ -3465,6 +3767,12 @@ export class OrderService implements OnApplicationBootstrap {
                     }
                 }
 
+                // The merge sees the lines of each kit as one line of the kit
+                for (const o of [freshGuestOrder, existingOrder]) {
+                    if (o) {
+                        o.lineGroups = await this.getOrderLineGroups(txCtx, o.id);
+                    }
+                }
                 const mergeResult = await this.orderMerger.merge(txCtx, freshGuestOrder, existingOrder);
                 const { orderToDelete, linesToInsert, linesToDelete, linesToModify } = mergeResult;
                 let { order } = mergeResult;
@@ -3535,7 +3843,13 @@ export class OrderService implements OnApplicationBootstrap {
                             guestOrderLineId != null
                                 ? freshGuestOrder?.lines.find(l => idsAreEqual(l.id, guestOrderLineId))
                                 : undefined;
-                        if ((notPurchasable || outOfStock) && freshGuestOrder && guestLine) {
+                        // A kit is not kept: its lines are its components, not the kit itself
+                        if (
+                            (notPurchasable || outOfStock) &&
+                            freshGuestOrder &&
+                            guestLine &&
+                            guestLine.groupId == null
+                        ) {
                             // A guest line which the Customer can't buy, for example one with no
                             // price for the Customer or one which the Market or SalesChannel hides,
                             // is kept, and the check of the lines below gives its reason
@@ -3550,8 +3864,29 @@ export class OrderService implements OnApplicationBootstrap {
                 }
                 if (order && linesToModify) {
                     const orderId = order.id;
-                    const result = await this.adjustOrderLines(txCtx, orderId, linesToModify);
+                    const groupIdOf = (orderLineId: ID) =>
+                        order?.lines.find(l => idsAreEqual(l.id, orderLineId))?.groupId ?? undefined;
+                    const result = await this.adjustOrderLines(
+                        txCtx,
+                        orderId,
+                        linesToModify.filter(l => groupIdOf(l.orderLineId) == null),
+                    );
                     order = result.order;
+                    // A line of a kit stands for the units of the kit
+                    for (const line of linesToModify) {
+                        const groupId = groupIdOf(line.orderLineId);
+                        if (groupId != null) {
+                            const groupResult = await this.adjustOrderLineGroup(
+                                txCtx,
+                                orderId,
+                                groupId,
+                                line.quantity,
+                            );
+                            if (!isGraphQlErrorResult(groupResult)) {
+                                order = groupResult;
+                            }
+                        }
+                    }
                 }
                 if (order && linesToDelete) {
                     const orderId = order.id;
@@ -3752,15 +4087,16 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * Returns error if the Shop API sets a quantity that the line doesn't allow. A quantity of 0 is
-     * a removal.
+     * a removal. The quantity of a line of an {@link OrderLineGroup} changes only with the units of
+     * its kit, in every API: see `adjustOrderLineGroup()`.
      */
     private assertCustomerMayChangeQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number) {
         const allowed =
-            quantity === 0
-                ? this.customerMayRemove(ctx, orderLine)
-                : quantity === orderLine.quantity ||
-                  ctx.apiType !== 'shop' ||
-                  orderLine.customerCanChangeQuantity !== false;
+            quantity === orderLine.quantity ||
+            (orderLine.groupId == null &&
+                (quantity === 0
+                    ? this.customerMayRemove(ctx, orderLine)
+                    : ctx.apiType !== 'shop' || orderLine.customerCanChangeQuantity !== false));
         if (!allowed) {
             return new OrderLineChangeNotAllowedError({ orderLineId: orderLine.id as string });
         }

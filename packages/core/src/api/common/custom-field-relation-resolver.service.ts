@@ -356,6 +356,8 @@ export class CustomFieldRelationResolverService {
 export const ORDER_RECORD_ENTITIES = new Set([
     'Order',
     'OrderLine',
+    // The kits of an Order
+    'OrderLineGroup',
     'OrderModification',
     'ShippingLine',
     'Surcharge',

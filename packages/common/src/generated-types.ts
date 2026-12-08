@@ -3428,6 +3428,8 @@ export type MissingPasswordError = ErrorResult & {
 
 export type ModifyOrderInput = {
   addItems?: InputMaybe<Array<AddItemInput>>;
+  /** Sets the quantity of kits. A lower quantity cancels units of each line of the group. Since 4.0.0 */
+  adjustOrderLineGroups?: InputMaybe<Array<OrderLineGroupInput>>;
   adjustOrderLines?: InputMaybe<Array<OrderLineInput>>;
   couponCodes?: InputMaybe<Array<Scalars['String']['input']>>;
   dryRun: Scalars['Boolean']['input'];
@@ -3515,6 +3517,8 @@ export type Mutation = {
   addToSalesChannelAssortment: SalesChannel;
   /** Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available. */
   adjustDraftOrderLine: UpdateOrderItemsResult;
+  /** Sets the quantity of a kit in a draft Order. A quantity of 0 removes the group. Since 4.0.0 */
+  adjustDraftOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the draft Order */
   applyCouponCodeToDraftOrder: ApplyCouponCodeResult;
   /** Assign assets to channel */
@@ -3786,7 +3790,7 @@ export type Mutation = {
   removeCouponCodeFromDraftOrder?: Maybe<Order>;
   /** Remove Customers from a CustomerGroup */
   removeCustomersFromGroup: CustomerGroup;
-  /** Remove an OrderLine from the draft Order */
+  /** Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup. */
   removeDraftOrderLine: RemoveOrderItemsResult;
   /** Removes Facets from the specified Channel */
   removeFacetsFromChannel: Array<RemoveFacetFromChannelResult>;
@@ -4055,6 +4059,12 @@ export type MutationAddToSalesChannelAssortmentArgs = {
 
 export type MutationAdjustDraftOrderLineArgs = {
   input: AdjustDraftOrderLineInput;
+  orderId: Scalars['ID']['input'];
+};
+
+
+export type MutationAdjustDraftOrderLineGroupArgs = {
+  input: OrderLineGroupInput;
   orderId: Scalars['ID']['input'];
 };
 
@@ -5221,6 +5231,8 @@ export type Order = Node & {
   fulfillments?: Maybe<Array<Fulfillment>>;
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
+  /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
+  lineGroups: Array<OrderLineGroup>;
   lines: Array<OrderLine>;
   /** The Market whose prices, currency and taxes the Order has. Since 4.0.0 */
   market?: Maybe<Market>;
@@ -5419,6 +5431,10 @@ export type OrderLine = Node & {
   discounts: Array<Discount>;
   featuredAsset?: Maybe<Asset>;
   fulfillmentLines?: Maybe<Array<FulfillmentLine>>;
+  /** The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0 */
+  group?: Maybe<OrderLineGroup>;
+  /** For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0 */
+  groupQuantity?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   /** The total price of the line excluding tax and discounts. */
   linePrice: Scalars['Money']['output'];
@@ -5496,6 +5512,42 @@ export type OrderLineChangeNotAllowedError = ErrorResult & {
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
   orderLineId: Scalars['ID']['output'];
+};
+
+/**
+ * A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+ * featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+ * of the lines. Since 4.0.0
+ */
+export type OrderLineGroup = Node & {
+  __typename?: 'OrderLineGroup';
+  createdAt: Scalars['DateTime']['output'];
+  discountedLinePrice: Scalars['Money']['output'];
+  discountedLinePriceWithTax: Scalars['Money']['output'];
+  featuredAsset?: Maybe<Asset>;
+  id: Scalars['ID']['output'];
+  linePrice: Scalars['Money']['output'];
+  linePriceWithTax: Scalars['Money']['output'];
+  lines: Array<OrderLine>;
+  name: Scalars['String']['output'];
+  productVariant: ProductVariant;
+  proratedLinePrice: Scalars['Money']['output'];
+  proratedLinePriceWithTax: Scalars['Money']['output'];
+  /** The units of the kit */
+  quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the kit is, or null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  sku: Scalars['String']['output'];
+  /** The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity` */
+  unitPrice: Scalars['Money']['output'];
+  /** The price of one kit, including tax but excluding discounts */
+  unitPriceWithTax: Scalars['Money']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+export type OrderLineGroupInput = {
+  orderLineGroupId: Scalars['ID']['input'];
+  quantity: Scalars['Int']['input'];
 };
 
 export type OrderLineInput = {

@@ -17,7 +17,15 @@ describe('DefaultSearchPlugin indexScopeOf()', () => {
 
     function setup() {
         const updateScope = vi.fn();
-        plugin = new DefaultSearchPlugin({} as any, {} as any, { updateScope } as any, {} as any, {} as any);
+        plugin = new DefaultSearchPlugin(
+            {} as any,
+            {} as any,
+            { updateScope } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+        );
         // The mapper reads the database, which this test does without
         vi.spyOn(plugin as any, 'scopeMapper').mockReturnValue({});
         (plugin as any).writeScopes();
