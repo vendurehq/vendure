@@ -963,7 +963,7 @@ function readEntityMapping(): Record<string, unknown> | undefined {
 /** The `entities` option of the generated `migrateChannelsFromV3()` call, one entity per line. */
 function formatEntityMapping(mapping: Record<string, unknown>): string {
     const entries = Object.keys(mapping)
-        .sort()
+        .sort((a, b) => a.localeCompare(b))
         .map(name => `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},`);
     return [
         `, {`,
