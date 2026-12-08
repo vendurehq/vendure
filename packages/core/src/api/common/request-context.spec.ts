@@ -6,7 +6,6 @@ import {
     CachedSession,
     CachedSessionUser,
 } from '../../config/session-cache/session-cache-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
@@ -55,9 +54,9 @@ describe('RequestContext', () => {
             expect(result.apiType).toBe(original.apiType);
         });
 
-        it('channelId', () => {
+        it('storeId', () => {
             const result = RequestContext.deserialize(serializedCtx);
-            expect(result.channelId).toBe(original.channelId);
+            expect(result.storeId).toBe(original.storeId);
         });
 
         it('languageCode', () => {
@@ -91,9 +90,10 @@ describe('RequestContext', () => {
             expect(result.authorizedAsOwnerOnly).toBe(original.authorizedAsOwnerOnly);
         });
 
-        it('channel', () => {
+        it('store', () => {
             const result = RequestContext.deserialize(serializedCtx);
-            expect(result.channel).toEqual(original.channel);
+            expect(result.store?.id).toEqual(original.store?.id);
+            expect(result.store?.code).toEqual(original.store?.code);
         });
 
         it('session (without token)', () => {
@@ -129,24 +129,22 @@ describe('RequestContext', () => {
         // The serialized shape is an allowlist, so that a field added to RequestContext in
         // future is not persisted into job data without a deliberate decision.
         it('serializes only the allowlisted fields', () => {
-            // A context built from a Channel alone has no Market or SalesChannel, so they are given here
             const market = new Market({
                 id: '5',
-                storeId: original.channelId,
+                storeId: original.storeId,
                 code: 'eu',
                 currencyCode: CurrencyCode.EUR,
             });
-            const salesChannel = new SalesChannel({ id: '6', storeId: original.channelId, code: 'web' });
-            const withMarket = original.copy(original.channel, {
+            const salesChannel = new SalesChannel({ id: '6', storeId: original.storeId, code: 'web' });
+            const withMarket = original.copy({
                 store: original.store,
                 market,
                 salesChannel,
             });
-            expect(Object.keys(withMarket.serialize()).sort()).toEqual([
+            expect(Object.keys(withMarket.serialize()).sort((a, b) => a.localeCompare(b))).toEqual([
                 '_acceptedLanguageCodes',
                 '_apiType',
                 '_authorizedAsOwnerOnly',
-                '_channel',
                 '_currencyCode',
                 '_isAuthorized',
                 '_isGlobal',
@@ -167,7 +165,7 @@ describe('RequestContext', () => {
                 id: '1234',
                 token: '2d37187e9e8fc47807fe4f58ca',
                 activeOrderId: '123',
-                activeChannelId: '995859',
+                activeStoreId: '995859',
                 authenticationStrategy: 'native',
                 refreshToken: 'not-a-cached-session-field',
                 user: {
@@ -183,9 +181,9 @@ describe('RequestContext', () => {
             };
             const serialized = createRequestContext(undefined, session).serialize();
 
-            expect(Object.keys(serialized._session).sort()).toEqual([
-                'activeChannelId',
+            expect(Object.keys(serialized._session).sort((a, b) => a.localeCompare(b))).toEqual([
                 'activeOrderId',
+                'activeStoreId',
                 'authenticationStrategy',
                 'cacheExpiry',
                 'expires',
@@ -293,7 +291,6 @@ describe('RequestContext', () => {
                     storePermissions: [{ storeId: '995859', permissions: [] }],
                     sellerPermissions: [],
                 });
-                expect(result.channelId).toBe('995859');
                 expect(result.languageCode).toBe(LanguageCode.en);
             });
         }
@@ -362,13 +359,13 @@ describe('RequestContext', () => {
             const copy = original.copy();
 
             expect(copy.apiType).toEqual(original.apiType);
-            expect(copy.channelId).toEqual(original.channelId);
+            expect(copy.storeId).toEqual(original.storeId);
             expect(copy.languageCode).toEqual(original.languageCode);
             expect(copy.acceptedLanguageCodes).toEqual(original.acceptedLanguageCodes);
             expect(copy.activeUserId).toEqual(original.activeUserId);
             expect(copy.serialize()._isAuthorized).toEqual(original.serialize()._isAuthorized);
             expect(copy.authorizedAsOwnerOnly).toEqual(original.authorizedAsOwnerOnly);
-            expect(copy.channel).toEqual(original.channel);
+            expect(copy.store).toEqual(original.store);
             expect(copy.session).toEqual(original.session);
         });
 
@@ -382,10 +379,10 @@ describe('RequestContext', () => {
 
         it('mutating deep property affects both', () => {
             const copy = original.copy();
-            copy.channel.code = 'changed';
+            copy.store!.code = 'changed';
 
-            expect(copy.channel.code).toBe('changed');
-            expect(original.channel.code).toBe('changed');
+            expect(copy.store!.code).toBe('changed');
+            expect(original.store!.code).toBe('changed');
         });
     });
 
@@ -625,7 +622,6 @@ describe('RequestContext', () => {
             );
             return new RequestContext({
                 apiType: 'admin',
-                channel: base.channel,
                 ...(store ? { store } : {}),
                 seller: seller(),
                 session: base.session,
@@ -668,7 +664,6 @@ describe('RequestContext', () => {
             ]);
             const ctx = new RequestContext({
                 apiType: 'admin',
-                channel: base.channel,
                 seller: seller(),
                 session: base.session,
                 isAuthorized: true,
@@ -714,16 +709,16 @@ describe('RequestContext', () => {
             const ctx = sellerContext();
             const plain = ctx.copy();
             expect(plain.sellerId).toBe('77');
-            const sameChannel = ctx.copy(ctx.channel, {});
-            expect(sameChannel.sellerId).toBe('77');
-            expect(sameChannel.store).toBeUndefined();
-            expect(sameChannel.isGlobal).toBe(false);
-            const other = new Channel({
+            const sameScope = ctx.copy({});
+            expect(sameScope.sellerId).toBe('77');
+            expect(sameScope.store).toBeUndefined();
+            expect(sameScope.isGlobal).toBe(false);
+            const other = new Store({
                 id: OTHER_CHANNEL_ID,
                 code: 'other',
                 defaultLanguageCode: LanguageCode.de,
             });
-            const otherCopy = ctx.copy(other);
+            const otherCopy = ctx.copy({ store: other });
             expect(otherCopy.sellerId).toBe('77');
             expect(otherCopy.storeId).toBe(OTHER_CHANNEL_ID);
             expect(otherCopy.isGlobal).toBe(false);
@@ -731,11 +726,6 @@ describe('RequestContext', () => {
     });
 
     function createRequestContext(req?: any, sessionOverride?: CachedSession) {
-        const activeOrder = new Order({
-            id: '55555',
-            active: true,
-            code: 'ADAWDJAWD',
-        });
         const session: CachedSession = sessionOverride ?? {
             cacheExpiry: Number.MAX_SAFE_INTEGER,
             expires: new Date(),
@@ -756,21 +746,34 @@ describe('RequestContext', () => {
             id: '62626',
             name: 'Europe',
         });
-        const channel = new Channel({
-            token: 'oiajwodij09au3r',
+        const store = new Store({
             id: '995859',
             code: '__default_channel__',
-            defaultCurrencyCode: CurrencyCode.EUR,
+            defaultLanguageCode: LanguageCode.en,
+        });
+        const market = new Market({
+            id: '995859',
+            storeId: '995859',
+            code: '__default_channel__',
+            currencyCode: CurrencyCode.EUR,
             pricesIncludeTax: true,
             defaultLanguageCode: LanguageCode.en,
             defaultShippingZone: zone,
             defaultTaxZone: zone,
         });
+        const salesChannel = new SalesChannel({
+            id: '995859',
+            storeId: '995859',
+            code: '__default_channel__',
+            token: 'oiajwodij09au3r',
+        });
         return new RequestContext({
             apiType: 'admin',
             languageCode: LanguageCode.en,
             acceptedLanguageCodes: [LanguageCode.ja, LanguageCode.de],
-            channel,
+            store,
+            market,
+            salesChannel,
             session,
             req: req ?? {},
             isAuthorized: true,
@@ -792,15 +795,26 @@ describe('RequestContext', () => {
             id: '62626',
             name: 'Europe',
         });
-        const channel = new Channel({
-            token: 'oiajwodij09au3r',
+        const store = new Store({
             id: '995859',
             code: '__default_channel__',
-            defaultCurrencyCode: CurrencyCode.EUR,
+            defaultLanguageCode: LanguageCode.en,
+        });
+        const market = new Market({
+            id: '995859',
+            storeId: '995859',
+            code: '__default_channel__',
+            currencyCode: CurrencyCode.EUR,
             pricesIncludeTax: true,
             defaultLanguageCode: LanguageCode.en,
             defaultShippingZone: zone,
             defaultTaxZone: zone,
+        });
+        const salesChannel = new SalesChannel({
+            id: '995859',
+            storeId: '995859',
+            code: '__default_channel__',
+            token: 'oiajwodij09au3r',
         });
         const session: CachedSession | undefined = withSession
             ? {
@@ -815,7 +829,7 @@ describe('RequestContext', () => {
                       verified: true,
                       shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
                       storePermissions: [
-                          { storeId: channel.id, permissions },
+                          { storeId: store.id, permissions },
                           ...(permissionsOnOtherChannel
                               ? [{ storeId: OTHER_CHANNEL_ID, permissions: permissionsOnOtherChannel }]
                               : []),
@@ -828,7 +842,7 @@ describe('RequestContext', () => {
         return new RequestContext({
             apiType: 'admin',
             languageCode: LanguageCode.en,
-            channel,
+            ...(isGlobal ? {} : { store, market, salesChannel }),
             isGlobal,
             session,
             isAuthorized: true,

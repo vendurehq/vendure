@@ -15,12 +15,15 @@ describe('JobEntityResolver', () => {
             _languageCode: 'en',
             _isAuthorized: false,
             _authorizedAsOwnerOnly: false,
-            _channel: {
+            _store: {
+                id: 1,
+                code: '__default_channel__',
+                customFields: { internalNotes: 'channel-secret' },
+            },
+            _salesChannel: {
                 id: 1,
                 code: '__default_channel__',
                 token: 'channel-token',
-                customFields: { internalNotes: 'channel-secret' },
-                defaultTaxZone: { id: 1, name: 'Europe' },
             },
             _session: {
                 id: 1,
@@ -102,10 +105,11 @@ describe('JobEntityResolver', () => {
             expect(data.attachments).toEqual([{ filename: 'invoice.pdf', contentType: 'application/pdf' }]);
         });
 
-        it('prunes ctx._channel to id, code and token', async () => {
+        it('prunes ctx._store and ctx._salesChannel to identifying fields without token or customFields', async () => {
             const data = await resolver.data(sendEmailJob());
 
-            expect(data.ctx._channel).toEqual({ id: 1, code: '__default_channel__', token: 'channel-token' });
+            expect(data.ctx._store).toEqual({ id: 1, code: '__default_channel__' });
+            expect(data.ctx._salesChannel).toEqual({ id: 1, code: '__default_channel__' });
             expect(data.ctx._session.token).toBeUndefined();
             expect(data.ctx._req).toBeUndefined();
         });

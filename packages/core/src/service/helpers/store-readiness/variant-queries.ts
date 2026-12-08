@@ -14,10 +14,9 @@ import {
 import { storePriceListCondition } from '../price-list/store-price-lists';
 
 /**
- * A query of the variants which the Store of the Channel lists, with or without a Listing, at the
+ * A query of the variants which the Store lists, with or without a Listing, at the
  * alias `variant`.
  */
-// TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
 export function variantsInChannel(
     ctx: RequestContext,
     connection: TransactionalConnection,
@@ -110,7 +109,6 @@ export async function findSampleVariant(
     channelId: ID,
     currencyCode: CurrencyCode,
 ): Promise<ProductVariant | undefined> {
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const variant = await joinPriceInCurrency(
         variantsInChannel(ctx, connection, channelId).innerJoin('variant.product', 'product'),
         channelId,

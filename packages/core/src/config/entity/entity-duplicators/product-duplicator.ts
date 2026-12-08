@@ -106,7 +106,6 @@ export const productDuplicator = new EntityDuplicator({
             relations: {
                 featuredAsset: true,
                 assets: true,
-                channels: true,
                 facetValues: {
                     facet: true,
                 },

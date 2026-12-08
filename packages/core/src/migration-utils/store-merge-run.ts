@@ -15,13 +15,12 @@ import { ShippingMethodTranslation } from '../entity/shipping-method/shipping-me
 import { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { StockLocation } from '../entity/stock-location/stock-location.entity';
 import { StoreGlobalCatalog } from '../entity/store/store.entity';
-import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-channel-record';
-import { findStoreMirrorDrift } from '../service/helpers/store-mirror/store-mirror';
 
 import { escTable, MigrationSql } from './migration-sql';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
 import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
 import { findTableReferences, lastSegment, TableReference } from './table-references';
+import { SELLER_CHANNEL_TABLE } from './v4_0_seller_channel_table';
 import { findSkuConflicts } from './v4_0_sku_conflicts';
 import { findSlugConflicts } from './v4_0_slug_conflicts';
 
@@ -153,7 +152,6 @@ export class StoreMergeRun {
     private catalogBefore!: CatalogSnapshot;
     private stockOf = new Map<string, string[]>();
     private conflictsBefore = new Set<string>();
-    private driftBefore = new Set<string>();
 
     constructor(
         readonly queryRunner: QueryRunner,
@@ -338,9 +336,12 @@ export class StoreMergeRun {
         ).sort((a, b) =>
             `${lastSegment(a.table)}.${a.column}`.localeCompare(`${lastSegment(b.table)}.${b.column}`),
         );
-        // The Store's stock locations are those assigned to its Channel
-        const { table, owner, inverse } = this.junction(StockLocation, 'channels');
-        const stock = { table, owner: inverse, inverse: owner };
+        // The Store's stock locations are those assigned to it in stock_location_store
+        const stock = {
+            table: this.sql.qualified('stock_location_store'),
+            owner: 'storeId',
+            inverse: 'stockLocationId',
+        };
         for (const store of this.stores) {
             this.stockOf.set(norm(store.id), await this.junctionValues(stock, store.id));
         }
@@ -366,14 +367,6 @@ export class StoreMergeRun {
         for (const conflict of await this.findConflicts()) {
             this.conflictsBefore.add(conflict);
         }
-        for (const drift of await this.findDrift()) {
-            this.driftBefore.add(drift);
-        }
-    }
-
-    /** The differences between the Channels and their Stores, which the startup check refuses. */
-    private async findDrift(): Promise<string[]> {
-        return (await findStoreMirrorDrift(this.queryRunner.manager)).map(d => JSON.stringify(d));
     }
 
     /** salesChannels mode: each source Market's counterpart, the target's Market of its currency, with the same settings. */
@@ -511,26 +504,20 @@ export class StoreMergeRun {
 
     private async planPromotions(): Promise<PromotionGroup[]> {
         const { esc, tbl } = this.sql;
-        const junction = this.junction(Promotion, 'channels');
-        const links = await this.sql.rows<{ id: ID; storeId: ID }>(
-            `SELECT ${esc(junction.owner)} AS ${esc('id')}, ${esc(junction.inverse)} AS ${esc('storeId')}
-             FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)`,
+        const rows = await this.sql.rows<Record<string, unknown>>(
+            `SELECT ${this.cols('p', [...PROMOTION_COLUMNS, 'ownerStoreId'])}
+             FROM ${tbl('promotion')} p
+             WHERE p.${esc('deletedAt')} IS NULL AND p.${esc('ownerSellerId')} IS NULL AND p.${esc('ownerStoreId')} IN (:...ids)
+             ORDER BY p.${esc('id')}`,
             { ids: this.allIds },
         );
-        const ids = [...new Set(links.map(l => norm(l.id)))];
+        const ids = rows.map(r => norm(r.id));
         if (!ids.length) {
             return [];
         }
-        const rows = await this.sql.rows<Record<string, unknown>>(
-            `SELECT ${this.cols('p', PROMOTION_COLUMNS)}
-             FROM ${tbl('promotion')} p WHERE p.${esc('deletedAt')} IS NULL AND p.${esc('id')} IN (:...ids) ORDER BY p.${esc('id')}`,
-            { ids },
-        );
         const names = await this.translatedNames(PromotionTranslation, ids);
         const promotions: PromotionRow[] = rows.map(r => {
-            const stores = this.storeCodesOf(
-                links.filter(l => norm(l.id) === norm(r.id)).map(l => l.storeId),
-            );
+            const stores = this.storeCodesOf(r.ownerStoreId != null ? [r.ownerStoreId as ID] : []);
             const fingerprint = JSON.stringify([
                 r.conditions,
                 r.actions,
@@ -588,19 +575,12 @@ export class StoreMergeRun {
         const { esc } = this.sql;
         const metadata = this.queryRunner.connection.getMetadata(entity);
         const table = escTable(this.queryRunner, metadata.tablePath);
-        const junction = this.junction(entity, 'channels');
-        const links = await this.sql.rows<{ id: ID; storeId: ID }>(
-            `SELECT ${esc(junction.owner)} AS ${esc('id')}, ${esc(junction.inverse)} AS ${esc('storeId')}
-             FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)`,
-            { ids: this.allIds },
-        );
         const softDelete = metadata.findColumnWithPropertyName('deletedAt')
             ? `m.${esc('deletedAt')} IS NULL AND `
             : '';
         const rows = await this.sql.rows<Record<string, unknown>>(
             `SELECT ${this.cols('m', ['id', 'code', 'ownerStoreId', ...columns])} FROM ${table} m
-             WHERE ${softDelete}m.${esc('ownerSellerId')} IS NULL AND (m.${esc('ownerStoreId')} IN (:...ids) OR m.${esc('id')} IN (
-                 SELECT ${esc(junction.owner)} FROM ${escTable(this.queryRunner, junction.table)} WHERE ${esc(junction.inverse)} IN (:...ids)))
+             WHERE ${softDelete}m.${esc('ownerSellerId')} IS NULL AND m.${esc('ownerStoreId')} IN (:...ids)
              ORDER BY m.${esc('id')}`,
             { ids: this.allIds },
         );
@@ -609,7 +589,7 @@ export class StoreMergeRun {
             rows.map(r => norm(r.id)),
         );
         return rows.map(r => {
-            const storeIds = links.filter(l => norm(l.id) === norm(r.id)).map(l => l.storeId);
+            const storeIds: ID[] = [];
             if (this.isMerged(r.ownerStoreId)) {
                 storeIds.push(r.ownerStoreId as ID);
             }
@@ -685,13 +665,6 @@ export class StoreMergeRun {
     }
 
     private async checkConflictsAfter(): Promise<void> {
-        const drift = (await this.findDrift()).filter(d => !this.driftBefore.has(d));
-        if (drift.length) {
-            // A bug of the merge, not of the data: the startup check would refuse the database
-            throw new Error(
-                `mergeStores: the merge leaves the Store mirror inconsistent: ${drift.join('; ')}`,
-            );
-        }
         for (const conflict of await this.findConflicts()) {
             if (!this.conflictsBefore.has(conflict)) {
                 const [kind, ...rest] = conflict.split(':');
@@ -1140,7 +1113,6 @@ export class StoreMergeRun {
         const { esc, tbl } = this.sql;
         const kept = [
             lastSegment(this.queryRunner.connection.getMetadata(PromotionTranslation).tablePath),
-            lastSegment(this.junction(Promotion, 'channels').table),
         ];
         const references = (await findTableReferences(this.sql, ['promotion']))
             .filter(r => !kept.includes(lastSegment(r.table)))
@@ -1596,7 +1568,7 @@ export class StoreMergeRun {
                 }
             }
         }
-        if (this.options.mode === 'markets') {
+        if (this.options.mode === 'markets' && (await this.sql.hasTable('channel'))) {
             const [channel] = await this.sql.rows<{ availableCurrencyCodes: string | null }>(
                 `SELECT ${esc('availableCurrencyCodes')} AS ${esc('availableCurrencyCodes')} FROM ${tbl('channel')} WHERE ${esc('id')} = :id`,
                 { id: this.targetId },
@@ -1640,9 +1612,11 @@ export class StoreMergeRun {
                 );
             }
         }
-        await this.exec('channel', `DELETE FROM ${tbl('channel')} WHERE ${esc('id')} IN (:...ids)`, {
-            ids: this.sourceIds,
-        });
+        if (await this.sql.hasTable('channel')) {
+            await this.exec('channel', `DELETE FROM ${tbl('channel')} WHERE ${esc('id')} IN (:...ids)`, {
+                ids: this.sourceIds,
+            });
+        }
         await this.exec('store', `DELETE FROM ${tbl('store')} WHERE ${esc('id')} IN (:...ids)`, {
             ids: this.sourceIds,
         });

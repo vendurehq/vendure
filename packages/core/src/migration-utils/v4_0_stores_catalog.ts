@@ -1,7 +1,7 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
+import { isWriteConflict } from '../connection/is-write-conflict';
 
 import { qualifiedTableName } from './migration-sql';
 import {

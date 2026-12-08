@@ -122,15 +122,14 @@ export class DbSearchIndexScopeData implements SearchIndexScopeData {
         }
         const locations = await this.connection.getRepository(this.ctx, StockLocation).find({
             where: { id: In(stockLocationIds) },
-            relations: { channels: true },
-            select: { id: true, ownerStoreId: true, ownerSellerId: true, channels: { id: true } },
+            relations: { stores: true },
+            select: { id: true, ownerStoreId: true, ownerSellerId: true, stores: { id: true } },
         });
         return locations.map(location => ({
             id: location.id,
             ownerStoreId: location.ownerStoreId ?? null,
             ownerSellerId: location.ownerSellerId ?? null,
-            // TODO(v4-channels P11-2): a location is assigned to a Store through its Channel, which has the Store's id.
-            assignedStoreIds: (location.channels ?? []).map(channel => channel.id),
+            assignedStoreIds: (location.stores ?? []).map(store => store.id),
         }));
     }
 }

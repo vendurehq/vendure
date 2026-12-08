@@ -22,7 +22,6 @@ import { ProductOptionGroup } from '../../../entity/product-option-group/product
 import { Product } from '../../../entity/product/product.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../../../service/services/channel.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
 import { TaxCategoryService } from '../../../service/services/tax-category.service';
@@ -80,7 +79,6 @@ export class Importer {
     constructor(
         private configService: ConfigService,
         private importParser: ImportParser,
-        private channelService: ChannelService,
         private facetService: FacetService,
         private facetValueService: FacetValueService,
         private taxCategoryService: TaxCategoryService,
@@ -170,16 +168,11 @@ export class Importer {
         if (ctxOrLanguageCode instanceof RequestContext) {
             return ctxOrLanguageCode;
         } else {
-            const channel = await this.channelService.getDefaultChannel();
-            const ctx = new RequestContext({
+            return this.requestContextService.create({
                 apiType: 'admin',
-                isAuthorized: true,
-                authorizedAsOwnerOnly: false,
-                channel,
                 languageCode: ctxOrLanguageCode,
+                isGlobal: true,
             });
-            // With the full Store, Market and SalesChannel, in the language of the import
-            return this.requestContextService.forChannel(ctx, channel, { keepCurrencyAndLanguage: true });
         }
     }
 
@@ -192,7 +185,6 @@ export class Importer {
         rows: ParsedProductWithVariants[],
         onProgress: OnProgressFn,
     ): Promise<string[]> {
-        // TODO(v4-channels P11-2): imports run one at a time, because they share the context of the FastImporterService; drop this once it takes the context per call.
         const run = this.importQueue.then(() => this.importProductsInContext(ctx, rows, onProgress));
         this.importQueue = run.catch(() => undefined);
         return run;
@@ -497,7 +489,6 @@ export class Importer {
                 );
                 if (existing) {
                     facetEntity = existing;
-                    await this.assignToImportChannel(ctx, Facet, facetEntity.id);
                 } else {
                     facetEntity = await this.facetService.create(ctx, {
                         isPrivate: false,
@@ -522,7 +513,6 @@ export class Importer {
                 const existing = facetEntity.values.find(v => v.name === valueName);
                 if (existing) {
                     facetValueEntity = existing;
-                    await this.assignToImportChannel(ctx, FacetValue, facetValueEntity.id);
                 } else {
                     facetValueEntity = await this.facetValueService.create(ctx, facetEntity, {
                         code: normalizeString(valueName, '-'),
@@ -745,22 +735,6 @@ export class Importer {
             return `The SKU "${variant.sku}" was imported by an earlier row of the file, so the row is not imported`;
         }
         return undefined;
-    }
-
-    /**
-     * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
-     * so that the Store sees it. A shared import assigns nothing: it writes no Store rows.
-     */
-    private async assignToImportChannel<T extends Facet | FacetValue>(
-        ctx: RequestContext,
-        entityType: Type<T>,
-        id: ID,
-    ) {
-        if (ctx.isGlobal) {
-            return;
-        }
-        // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
-        await this.channelService.assignToChannels(ctx, entityType, id, [ctx.storeId]);
     }
 
     /**

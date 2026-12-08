@@ -11,7 +11,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { getStoreIdOfRead, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
+import { getReadableOwners, isReadableOwned } from '../../../service/helpers/utils/owner-scope';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
 import { EntityDuplicator } from '../entity-duplicator';
@@ -50,8 +50,7 @@ export const facetDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const facet = await connection.getEntityOrThrow(ctx, Facet, id, {
-            // TODO(v4-channels P11-2): the Channel rows are a filter kept next to the owner; it goes with Channel.
-            channelId: getStoreIdOfRead(ctx),
+            owners: getReadableOwners(ctx),
         });
         // Only a Facet the context may read can be copied. The copy belongs to the context.
         if (!isReadableOwned(ctx, facet)) {
@@ -73,14 +72,9 @@ export const facetDuplicator = new EntityDuplicator({
 
         const duplicatedFacet = await facetService.create(ctx, facetInput);
         if (args.includeFacetValues) {
-            // A Facet can be assigned to a channel without all of its FacetValues being
-            // assigned too, so the values are scoped to the active channel as well as
-            // to the parent Facet.
             const facetValues = await connection.getRepository(ctx, FacetValue).find({
                 where: {
                     facet: { id: facet.id },
-                    // TODO(v4-channels P11-2): the Channel rows are a filter kept next to the owner; it goes with Channel.
-                    channels: { id: ctx.storeId },
                 },
             });
             for (const value of facetValues.filter(fv => isReadableOwned(ctx, fv))) {

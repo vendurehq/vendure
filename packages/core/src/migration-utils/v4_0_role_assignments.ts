@@ -13,13 +13,9 @@ import {
 } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table } from 'typeorm';
 
-import {
-    PURE_SELLER_KIND,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
-
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
+import { PURE_SELLER_KIND, SELLER_CHANNEL_TABLE } from './v4_0_seller_channel_table';
 
 // Imported from here by other helpers
 export { escTable, qualifiedTableName };

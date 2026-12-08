@@ -12,7 +12,7 @@ describe('FeaturesCollector', () => {
 
     beforeEach(() => {
         mockRepositories = {
-            Channel: { count: vi.fn().mockResolvedValue(1) },
+            Store: { count: vi.fn().mockResolvedValue(1) },
             Seller: { count: vi.fn().mockResolvedValue(1) },
             StockLocation: { count: vi.fn().mockResolvedValue(1) },
             ApiKey: { count: vi.fn().mockResolvedValue(0) },
@@ -43,7 +43,7 @@ describe('FeaturesCollector', () => {
         });
 
         it('returns true when Channel count is > 1', async () => {
-            mockRepositories.Channel.count.mockResolvedValue(3);
+            mockRepositories.Store.count.mockResolvedValue(3);
 
             const result = await collector.collect(baseConfig);
 
@@ -230,7 +230,7 @@ describe('FeaturesCollector', () => {
 
     describe('independence', () => {
         it('one DB query failing does not affect other fields', async () => {
-            mockRepositories.Channel.count.mockRejectedValue(new Error('Channel query failed'));
+            mockRepositories.Store.count.mockRejectedValue(new Error('Store query failed'));
 
             const result = await collector.collect(baseConfig);
 
@@ -332,7 +332,7 @@ describe('FeaturesCollector', () => {
         });
 
         it('Channel count is exactly 0 — boundary', async () => {
-            mockRepositories.Channel.count.mockResolvedValue(0);
+            mockRepositories.Store.count.mockResolvedValue(0);
 
             const result = await collector.collect(baseConfig);
 

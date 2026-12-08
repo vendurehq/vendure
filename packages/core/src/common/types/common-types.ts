@@ -2,44 +2,12 @@ import { LogicalOperator } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 
 import { VendureEntity } from '../../entity/base/base.entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import type { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
-import type { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
 import { Tag } from '../../entity/tag/tag.entity';
 
 import { LocaleString } from './locale-types';
-
-/**
- * @description
- * Entities which can be assigned to Channels should implement this interface.
- *
- * @deprecated Channel is being replaced by Store, Market and SalesChannel. An entity which is
- * assigned to Stores implements {@link StoreAware}, and order-book data which belongs to one Store
- * implements {@link StoreRecord}. Entities which one Store or Seller edits implement {@link Owned}.
- *
- * @docsCategory entities
- * @docsPage interfaces
- */
-export interface ChannelAware {
-    channels: Channel[];
-}
-
-/**
- * @description
- * An entity which is in Channels: a {@link ChannelAware} entity, or a {@link ProductVariant}, which a
- * Store lists through its {@link Listing}s instead of a `channels` relation. It is the type that
- * `ChannelService.assignToChannels()`, `ChannelService.removeFromChannels()`,
- * `TransactionalConnection.findOneInChannel()` and `findInChannel()`, and `ChangeChannelEvent` take.
- *
- * @deprecated Goes with Channel, as {@link ChannelAware} does.
- *
- * @docsCategory entities
- * @docsPage interfaces
- * @since 4.0.0
- */
-export type StoreListed = (ChannelAware | ProductVariant) & VendureEntity;
 
 /**
  * @description
@@ -58,11 +26,6 @@ export type StoreListed = (ChannelAware | ProductVariant) & VendureEntity;
  * Read them with {@link TransactionalConnection}`.findOneInStore()` and `findInStore()`, or the
  * `storeId` option of the {@link ListQueryBuilder}, and assign them with the
  * {@link StoreAssignmentService}, which publishes a {@link StoreAssignmentEvent}.
- *
- * Product and Collection are also assigned to Stores. While Channel still exists, they keep their
- * `channels` relation, whose rows are keyed by Store (see {@link StoreAssignment}). The read
- * methods above accept them. Assign them with `ProductService.assignProductsToChannel()` and
- * `CollectionService.assignCollectionsToChannel()`, which also update their related data.
  *
  * @docsCategory entities
  * @docsPage interfaces

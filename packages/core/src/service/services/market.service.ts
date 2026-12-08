@@ -6,7 +6,6 @@ import {
     DeletionResult,
     LanguageCode,
     MarketExclusionsInput,
-    UpdateChannelInput,
     UpdateMarketInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -15,7 +14,6 @@ import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { isGraphQlErrorResult } from '../../common/error/error-result';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
@@ -34,7 +32,7 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { removeMarketsFromPriceLists } from '../helpers/store-mirror/base-price-lists';
+import { relabelBasePriceLists, removeMarketsFromPriceLists } from '../helpers/price-list/base-price-lists';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     addCatalogLinks,
@@ -46,26 +44,11 @@ import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
-import { ChannelService } from './channel.service';
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
+import { StoreService } from './store.service';
 
 const MARKET_EXCLUSIONS: CatalogLinkPair = ['excludedProducts', 'excludedVariants'];
-
-/**
- * The Market fields which mirror a Channel field, by the name of the Channel input field. A
- * Store's default Market is the Market of its Channel, so an update of these goes through the
- * Channel.
- */
-const channelFields = {
-    currencyCode: 'defaultCurrencyCode',
-    defaultLanguageCode: 'defaultLanguageCode',
-    availableLanguageCodes: 'availableLanguageCodes',
-    pricesIncludeTax: 'pricesIncludeTax',
-    taxCountryCode: 'taxCountryCode',
-    defaultTaxZoneId: 'defaultTaxZoneId',
-    defaultShippingZoneId: 'defaultShippingZoneId',
-} as const satisfies Partial<Record<keyof UpdateMarketInput, keyof UpdateChannelInput>>;
 
 /** The fields of UpdateMarketInput whose columns can't be null. */
 const requiredFields = [
@@ -94,11 +77,6 @@ function withoutNulls<T extends object>(input: T, fields: ReadonlyArray<keyof T>
  * only. A global context reads and writes the Markets of any Store, and names the Store when it
  * creates one.
  *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, each Store's default
- * Market is the Market of its Channel: it is created and deleted with the Channel, and its
- * settings are the Channel's. Updating them here updates the Channel, with the
- * {@link ChannelService}, so its permission checks and events apply.
- *
  * @docsCategory services
  * @since 4.0.0
  */
@@ -107,7 +85,7 @@ export class MarketService {
     constructor(
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private globalSettingsService: GlobalSettingsService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
@@ -115,11 +93,6 @@ export class MarketService {
         private translator: TranslatorService,
     ) {}
 
-    /**
-     * @description
-     * Returns the Markets of a Store: the given Store in a global context, and otherwise the
-     * context's Store.
-     */
     async findAll(
         ctx: RequestContext,
         storeId?: ID | null,
@@ -130,14 +103,6 @@ export class MarketService {
         return this.findAllOfStore(ctx, id, options, relations);
     }
 
-    /**
-     * @description
-     * Returns the Markets of the given Store. Unlike findAll(), it does not check that the context
-     * can read the Store's rows, so the caller checks that the active user covers the Store, as the
-     * Store type's fields do.
-     *
-     * @since 4.0.0
-     */
     findAllOfStore(
         ctx: RequestContext,
         storeId: ID,
@@ -154,11 +119,6 @@ export class MarketService {
             .then(([items, totalItems]) => ({ items, totalItems }));
     }
 
-    /**
-     * @description
-     * Returns the Market with its zones, if the context can read it: a Market of the context's
-     * Store, or any Market in a global context.
-     */
     async findOne(ctx: RequestContext, id: ID): Promise<Market | undefined> {
         const market = await this.connection.getRepository(ctx, Market).findOne({
             where: { id },
@@ -167,10 +127,6 @@ export class MarketService {
         return market && canAccessStore(ctx, market.storeId) ? market : undefined;
     }
 
-    /**
-     * @description
-     * True if the Market is its Store's default Market.
-     */
     async isDefault(ctx: RequestContext, market: Market): Promise<boolean> {
         const store = await this.connection
             .getRepository(ctx, Store)
@@ -178,10 +134,6 @@ export class MarketService {
         return store?.defaultMarketId != null && idsAreEqual(store.defaultMarketId, market.id);
     }
 
-    /**
-     * @description
-     * Returns the countries the Market sells into. None means every country.
-     */
     async getCountries(ctx: RequestContext, market: Market): Promise<Array<Translated<Country>>> {
         let countries = market.countries;
         if (!countries) {
@@ -194,20 +146,10 @@ export class MarketService {
         return countries.map(country => this.translator.translate(country, ctx));
     }
 
-    /**
-     * @description
-     * Returns the StockLocations which the Market is narrowed to. None means all of the Store's.
-     */
     getStockLocations(ctx: RequestContext, market: Market): Promise<StockLocation[]> {
         return this.stockLocationService.getStockLocationList(ctx, Market, market.id);
     }
 
-    /**
-     * @description
-     * Returns the ids of the Products and ProductVariants which are not sold in the Market.
-     *
-     * @since 4.0.0
-     */
     getExclusions(
         ctx: RequestContext,
         market: Market,
@@ -215,14 +157,6 @@ export class MarketService {
         return getCatalogLinkIds(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS);
     }
 
-    /**
-     * @description
-     * Stops selling Products and ProductVariants of the Store's catalog in the Market. A Product
-     * stands for all its variants, including new ones. The Shop API does not return them to
-     * requests in the Market, and their purchasable status there is `MARKET_EXCLUDED`.
-     *
-     * @since 4.0.0
-     */
     async addExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
         await addCatalogLinks(this.connection, ctx, Market, market, MARKET_EXCLUSIONS, input);
@@ -230,13 +164,6 @@ export class MarketService {
         return market;
     }
 
-    /**
-     * @description
-     * Sells excluded Products and ProductVariants in the Market again. Ids which are not excluded
-     * are ignored.
-     *
-     * @since 4.0.0
-     */
     async removeExclusions(ctx: RequestContext, input: MarketExclusionsInput): Promise<Market> {
         const market = await this.getAccessibleOrThrow(ctx, input.marketId);
         await removeCatalogLinks(this.connection, ctx, Market, market.id, MARKET_EXCLUSIONS, input);
@@ -244,11 +171,6 @@ export class MarketService {
         return market;
     }
 
-    /**
-     * @description
-     * Creates a Market in a Store: the given Store in a global context, and otherwise the
-     * context's Store. Its code must be unused in the Store.
-     */
     async create(ctx: RequestContext, input: CreateMarketInput): Promise<Market> {
         const storeId = await resolveStoreOfInput(
             this.connection,
@@ -266,36 +188,25 @@ export class MarketService {
             availableLanguageCodes: unique([defaultLanguageCode, ...(input.availableLanguageCodes ?? [])]),
             pricesIncludeTax: input.pricesIncludeTax,
             taxCountryCode:
-                (await this.channelService.validTaxCountryCode(ctx, input.taxCountryCode)) ?? null,
+                (await this.storeService.validTaxCountryCode(ctx, input.taxCountryCode)) ?? null,
             customFields: input.customFields,
         });
         await this.assertLanguagesAvailable(ctx, market.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, market, input);
         const saved = await this.connection.getRepository(ctx, Market).save(market);
         await this.customFieldRelationService.updateRelations(ctx, Market, input, saved);
-        await this.channelService.syncStoreWithMarkets(ctx, storeId);
+        await this.storeService.syncStoreWithMarkets(ctx, storeId);
         await this.eventBus.publish(new MarketEvent(ctx, saved, 'created', input));
         return assertFound(this.findOne(ctx, saved.id));
     }
 
-    /**
-     * @description
-     * Returns a Market of the Store in the given currency: the Store's default Market if it has the
-     * currency, else the first such Market by id. A Store without one gets a new Market in that
-     * currency, with the settings and countries of its default Market, as a Channel gets one for
-     * each of its currencies.
-     *
-     * A seller Order needs it: it records a Market of the seller's Store, and keeps the currency
-     * the customer paid in.
-     *
-     * @internal
-     */
+    /** @internal */
     async findOrCreateForCurrency(
         ctx: RequestContext,
         storeId: ID,
         currencyCode: CurrencyCode,
     ): Promise<Market> {
-        const markets = await this.channelService.getStoreMarkets(ctx, storeId);
+        const markets = await this.storeService.getStoreMarkets(ctx, storeId);
         const store = await this.connection
             .getRepository(ctx, Store)
             .findOne({ where: { id: storeId }, select: { id: true, defaultMarketId: true } });
@@ -332,11 +243,10 @@ export class MarketService {
                 countries: defaultMarket.countries,
             }),
         );
-        await this.channelService.syncStoreWithMarkets(ctx, storeId);
+        await this.storeService.syncStoreWithMarkets(ctx, storeId);
         await this.eventBus.publish(new MarketEvent(ctx, saved, 'created'));
         Logger.info(`Created the Market "${code}" in the currency ${currencyCode} for a seller Order`);
-        // With its zones and countries, as the context of a request has its Market
-        const created = (await this.channelService.getStoreMarkets(ctx, storeId)).find(m =>
+        const created = (await this.storeService.getStoreMarkets(ctx, storeId)).find(m =>
             idsAreEqual(m.id, saved.id),
         );
         return created ?? saved;
@@ -344,11 +254,8 @@ export class MarketService {
 
     /**
      * @description
-     * Updates a Market. The settings of a Store's default Market are its Channel's, so they are
-     * written with {@link ChannelService}`.update()`, which needs the `UpdateChannel` permission
-     * on the Channel. The default Market's code is its Channel's code, and can't be changed here.
-     * `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-     * A Market with Orders can't change its currency.
+     * Updates a Market. `null` for a field which can't be empty, such as the code or currency,
+     * leaves it unchanged. A Market with Orders can't change its currency.
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
@@ -357,51 +264,49 @@ export class MarketService {
         const originalTaxSettings = marketTaxSettingsOf(market);
         const isDefault = await this.isDefault(ctx, market);
         if (input.code != null && input.code !== market.code) {
-            if (isDefault) {
-                throw new UserInputError('error.market-default-code-follows-channel');
-            }
             await this.assertCodeFree(ctx, market.storeId, input.code);
         }
-        if (isDefault) {
-            await this.updateChannelOfDefaultMarket(ctx, market, input);
-            // The Channel's update has written the mirrored fields to this Market
-            const updated = await this.getAccessibleOrThrow(ctx, market.id);
-            await this.setZonesAndCountries(ctx, updated, { countryIds: input.countryIds });
-            if (input.customFields) {
-                patchEntity(updated, { customFields: input.customFields });
-            }
-            await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
-        } else {
-            const { countryIds, defaultTaxZoneId, defaultShippingZoneId, taxCountryCode, ...rest } = input;
-            if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
-                await this.assertCurrencyRemovable(ctx, market);
-            }
-            const updated = patchEntity(market, rest);
-            if (taxCountryCode !== undefined) {
-                updated.taxCountryCode =
-                    (await this.channelService.validTaxCountryCode(ctx, taxCountryCode)) ?? null;
-            }
-            updated.availableLanguageCodes = unique([
-                updated.defaultLanguageCode,
-                ...(updated.availableLanguageCodes ?? []),
-            ]);
-            await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
-            await this.setZonesAndCountries(ctx, updated, input);
-            if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
-                // A list in the old currency which names the Market must not widen to every Market
-                await removeMarketsFromPriceLists(this.connection.getRepository(ctx, Market).manager, {
-                    currencyChanged: [{ marketId: market.id, currencyCode: input.currencyCode }],
+        const { countryIds, defaultTaxZoneId, defaultShippingZoneId, taxCountryCode, ...rest } = input;
+        if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
+            await this.assertCurrencyRemovable(ctx, market);
+        }
+        const updated = patchEntity(market, rest);
+        if (taxCountryCode !== undefined) {
+            updated.taxCountryCode =
+                (await this.storeService.validTaxCountryCode(ctx, taxCountryCode)) ?? null;
+        }
+        updated.availableLanguageCodes = unique([
+            updated.defaultLanguageCode,
+            ...(updated.availableLanguageCodes ?? []),
+        ]);
+        await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
+        await this.setZonesAndCountries(ctx, updated, input);
+        const manager = this.connection.getRepository(ctx, Market).manager;
+        if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
+            if (isDefault) {
+                await relabelBasePriceLists(manager, {
+                    storeId: market.storeId,
+                    oldCurrencyCode: originalCurrencyCode,
+                    newCurrencyCode: input.currencyCode,
                 });
             }
-            await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
+            // A list in the old currency which names the Market must not widen to every Market
+            await removeMarketsFromPriceLists(manager, {
+                currencyChanged: [{ marketId: market.id, currencyCode: input.currencyCode }],
+            });
+        }
+        await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
+        if (isDefault && input.defaultLanguageCode != null) {
+            await this.connection
+                .getRepository(ctx, Store)
+                .update(market.storeId, { defaultLanguageCode: input.defaultLanguageCode });
         }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
-        await this.channelService.syncStoreWithMarkets(ctx, market.storeId);
+        await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
         const result = await assertFound(this.findOne(ctx, market.id));
         await this.eventBus.publish(new MarketEvent(ctx, result, 'updated', rawInput));
-        // The Channel's update publishes it for the default Market
         const changed = changedMarketTaxSettings(originalTaxSettings, marketTaxSettingsOf(result));
-        if (!isDefault && changed.length) {
+        if (changed.length) {
             await this.eventBus.publish(
                 new MarketTaxSettingsEvent(ctx, result, changed, originalTaxSettings),
             );
@@ -409,11 +314,6 @@ export class MarketService {
         return result;
     }
 
-    /**
-     * @description
-     * Deletes a Market. A Store's default Market, a Market which is the default or an allowed
-     * Market of a SalesChannel, and a Market with Orders can't be deleted.
-     */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const market = await this.getAccessibleOrThrow(ctx, id);
         if (await this.isDefault(ctx, market)) {
@@ -422,7 +322,6 @@ export class MarketService {
                 message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
             };
         }
-        // Removing a SalesChannel's only allowed Market would allow it every Market
         const salesChannels = await this.connection
             .getRepository(ctx, SalesChannel)
             .createQueryBuilder('salesChannel')
@@ -440,7 +339,6 @@ export class MarketService {
                 }),
             };
         }
-        // Deleting the Market would drop the restriction, and offer the method everywhere
         const paymentMethods = await this.connection
             .getRepository(ctx, PaymentMethod)
             .find({ where: { markets: { id } }, select: { id: true, code: true } });
@@ -463,55 +361,18 @@ export class MarketService {
         const manager = this.connection.getRepository(ctx, Market).manager;
         await removeMarketsFromPriceLists(manager, { deleted: [id] });
         await this.connection.getRepository(ctx, Market).delete(id);
-        await this.channelService.syncStoreWithMarkets(ctx, market.storeId);
+        await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
         await this.eventBus.publish(new MarketEvent(ctx, deletedMarket, 'deleted', id));
         return { result: DeletionResult.DELETED };
     }
 
     private async hasOrders(ctx: RequestContext, market: Market): Promise<boolean> {
-        return (await this.channelService.marketsWithOrders(ctx, [market])).length > 0;
+        return (await this.storeService.marketsWithOrders(ctx, [market])).length > 0;
     }
 
     private async assertCurrencyRemovable(ctx: RequestContext, market: Market): Promise<void> {
         if (await this.hasOrders(ctx, market)) {
             throw new UserInputError('error.market-with-orders-currency-change', { code: market.code });
-        }
-    }
-
-    /**
-     * The settings of a Store's default Market are written to the Channel, which writes them to
-     * the Market through the Store mirror.
-     */
-    private async updateChannelOfDefaultMarket(
-        ctx: RequestContext,
-        market: Market,
-        input: UpdateMarketInput,
-    ): Promise<void> {
-        const channelInput: UpdateChannelInput = { id: market.storeId };
-        let changes = false;
-        for (const [marketField, channelField] of Object.entries(channelFields)) {
-            const value = input[marketField as keyof typeof channelFields];
-            if (value !== undefined) {
-                (channelInput as Record<string, unknown>)[channelField] = value;
-                changes = true;
-            }
-        }
-        if (!changes) {
-            return;
-        }
-        if (input.currencyCode != null && input.currencyCode !== market.currencyCode) {
-            // The Store's currencies are its Markets': the old one goes unless another Market has it
-            const others = (await this.channelService.getStoreMarkets(ctx, market.storeId)).filter(
-                m => !idsAreEqual(m.id, market.id),
-            );
-            channelInput.availableCurrencyCodes = unique([
-                input.currencyCode,
-                ...others.map(m => m.currencyCode),
-            ]);
-        }
-        const result = await this.channelService.update(ctx, channelInput);
-        if (isGraphQlErrorResult(result)) {
-            throw new UserInputError(result.message);
         }
     }
 

@@ -43,6 +43,14 @@ extend type Store {
     salesChannels(options: SalesChannelListOptions): SalesChannelList!
 }
 
+"Which global Products and Collections, those without an owner, a Store sells. Since 4.0.0"
+enum StoreGlobalCatalog {
+    "Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."
+    ALL
+    "Only those with a row in the Store, as Channels did in v3."
+    SELECTED
+}
+
 type StoreList implements PaginatedList {
     items: [Store!]!
     totalItems: Int!
@@ -52,8 +60,8 @@ input StoreListOptions
 
 """
 The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
-request names one. While Channel exists, a context in the default Store is global, so a global
-scope also has the default Store, its default Market and its default SalesChannel.
+request names one. A global context has no Store, Market or SalesChannel unless the installation
+has a single Store.
 
 @since 4.0.0
 """

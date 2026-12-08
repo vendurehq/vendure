@@ -2,7 +2,7 @@ import { LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { Store } from '../../entity/store/store.entity';
 import { OrderPricingRun } from '../helpers/order-pricing/order-pricing-runner';
@@ -14,8 +14,8 @@ describe('OrderService pricing reasons', () => {
     function createContext() {
         return new RequestContext({
             apiType: 'admin',
-            channel: new Channel({ id: 1, pricesIncludeTax: false }),
             store: new Store({ id: 1 }),
+            market: new Market({ id: 1, storeId: 1, pricesIncludeTax: false }),
             authorizedAsOwnerOnly: false,
             languageCode: LanguageCode.en,
             isAuthorized: true,

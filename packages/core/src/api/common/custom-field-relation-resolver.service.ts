@@ -266,12 +266,10 @@ export class CustomFieldRelationResolverService {
                 }
             }
         } else if (scope.channelAware) {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                fieldDef.entity,
-                qb.alias,
-                ctx.store?.id ?? ctx.channelId,
-            );
+            const storeId = getReadStoreId(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, storeId);
+            }
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {
@@ -370,7 +368,6 @@ export const ORDER_RECORD_ENTITIES = new Set([
     'Refund',
     'Fulfillment',
     'OrderHistoryEntry',
-    'OrderChannel',
     'StockReservation',
     // The lines of fulfillments, refunds, cancellations and modifications
     'OrderLineReference',

@@ -1,11 +1,7 @@
 import { QueryResult, QueryRunner } from 'typeorm';
 
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
-
 import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';
+import { isPureSellerChannelSql, SELLER_CHANNEL_TABLE } from './v4_0_seller_channel_table';
 import {
     hasRecordedStoreCatalogMigration,
     LEGACY_VARIANT_TABLE,

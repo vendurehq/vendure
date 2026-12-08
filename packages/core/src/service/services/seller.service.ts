@@ -20,7 +20,7 @@ import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
+import { Listing } from '../../entity/listing/listing.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
 import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
@@ -103,13 +103,13 @@ export class SellerService {
                         });
                     }
                     if (visible.storeIds.length) {
-                        // A Store has the id of its Channel, which names the Seller
                         visibleQb.orWhere(
                             `${qb.alias}.id IN ${qb
                                 .subQuery()
-                                .select('visibleChannel.sellerId')
-                                .from(Channel, 'visibleChannel')
-                                .where('visibleChannel.id IN (:...visibleStoreIds)')
+                                .select('visibleListing.sellerId')
+                                .from(Listing, 'visibleListing')
+                                .where('visibleListing.storeId IN (:...visibleStoreIds)')
+                                .andWhere('visibleListing.sellerId IS NOT NULL')
                                 .getQuery()}`,
                             { visibleStoreIds: visible.storeIds },
                         );

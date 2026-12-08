@@ -424,19 +424,18 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         this.joinCalculatedColumnRelations(qb, entity, options, extendedOptions.ctx);
 
         const { customPropertyMap: providedCustomPropertyMap } = extendedOptions;
-        // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
-        // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
-        // the rows of the active Store (or Channel) without restricting the list to it. A global
+        // A list scoped to a Store joins the assignment rows of that Store. A list which is not,
+        // but filters or sorts by a per-Store column (e.g. a Store-scoped custom field), joins
+        // the rows of the active Store without restricting the list to it. A global
         // context without a Store joins no row, as its reads of Store-scoped fields give null.
         const contextScopeId =
             extendedOptions.channelId == null
                 ? this.getContextScopeId(entity, extendedOptions.ctx)
                 : undefined;
         const withoutStore = contextScopeId === null;
-        const assignmentChannelId =
-            extendedOptions.channelId ?? (withoutStore ? extendedOptions.ctx?.channelId : contextScopeId);
+        const assignmentChannelId = extendedOptions.channelId ?? contextScopeId ?? undefined;
         const channelAssignmentJoin =
-            assignmentChannelId != null
+            assignmentChannelId != null || withoutStore
                 ? this.getChannelAssignmentJoin(qb, entity, options, providedCustomPropertyMap, {
                       // Only a list restricted to the Store's members knows that a missing row is a
                       // member's, which reads the defaults
@@ -518,7 +517,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
             });
-        } else if (usesAssignmentRow(channelAssignmentJoin) && assignmentChannelId != null) {
+        } else if (usesAssignmentRow(channelAssignmentJoin) && (assignmentChannelId != null || withoutStore)) {
             this.leftJoinChannelAssignment(
                 qb,
                 assignmentChannelId,
@@ -955,7 +954,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
                 `${entity.name} is not scoped to Stores, so it cannot be listed with storeId`,
             );
         }
-        if (scope === 'storeAssignment') {
+        if (scope === 'storeAssignment' || this.channelAssignmentService.getMetadata(entity)) {
             return { extendedOptions: { ...extendedOptions, channelId: storeId } };
         }
         return { extendedOptions, restrict: qb => restrictToStore(qb, scope, qb.alias, storeId) };
@@ -978,9 +977,10 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         options: { loadChannelAssignment: boolean; storeCatalogCondition: StoreCatalogCondition },
     ) {
         if (!channelAssignmentJoin) {
-            qb.innerJoin(`${qb.alias}.channels`, 'lqb__channel', 'lqb__channel.id = :channelId', {
-                channelId,
-            });
+            const scope = getStoreScope(this.connection.rawConnection.getMetadata(entity));
+            if (scope && scope !== 'storeAssignment') {
+                restrictToStore(qb, scope, qb.alias, channelId);
+            }
             return;
         }
         const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
@@ -1029,24 +1029,23 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      */
     private leftJoinChannelAssignment(
         qb: SelectQueryBuilder<any>,
-        channelId: ID,
+        channelId: ID | undefined,
         channelAssignmentJoin: ChannelAssignmentJoin,
         sortParams: Record<string, unknown>,
         matchesNoRow: boolean,
     ) {
         const { target, ownerColumn, scopeColumn, columns, rowFilter } = channelAssignmentJoin;
-        const condition =
-            `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
-            `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId${rowFilter}` +
-            (matchesNoRow ? ' AND 1 = 0' : '');
+        const condition = matchesNoRow
+            ? `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id AND 1 = 0`
+            : `${CHANNEL_ASSIGNMENT_ALIAS}.${ownerColumn} = ${qb.alias}.id ` +
+              `AND ${CHANNEL_ASSIGNMENT_ALIAS}.${scopeColumn} = :assignmentChannelId${rowFilter}`;
+        const params = matchesNoRow ? {} : { assignmentChannelId: channelId };
         // Selected only when sorting on one of its columns, as in joinChannel()
         const sortsOnAssignment = Array.from(columns.keys()).some(property => sortParams[property]);
         if (sortsOnAssignment) {
-            qb.leftJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, {
-                assignmentChannelId: channelId,
-            });
+            qb.leftJoinAndSelect(target, CHANNEL_ASSIGNMENT_ALIAS, condition, params);
         } else {
-            qb.leftJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, { assignmentChannelId: channelId });
+            qb.leftJoin(target, CHANNEL_ASSIGNMENT_ALIAS, condition, params);
         }
     }
 
@@ -1188,11 +1187,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * `undefined` without a context Channel, and `null` in a global context without a Store.
      */
     private getContextScopeId(entity: Type<any>, ctx: RequestContext | undefined): ID | null | undefined {
-        if (ctx?.channelId == null) {
+        if (!ctx) {
             return undefined;
         }
         const meta = this.channelAssignmentService.getMetadata(entity);
-        return getAssignmentScopeId(ctx, meta?.scopeIdProperty ?? 'channelId') ?? null;
+        return getAssignmentScopeId(ctx, meta?.scopeIdProperty ?? 'storeId') ?? null;
     }
 
     /**

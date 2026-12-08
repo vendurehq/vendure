@@ -2,17 +2,17 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
-import {
-    isPureSellerChannelSql,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
 import { narrowApiKeyRoleAssignments, NarrowApiKeyRoleAssignmentsResult } from './v4_0_api_key_scope';
+import {
+    isPureSellerChannelSql,
+    SELLER_CHANNEL_TABLE,
+} from './v4_0_seller_channel_table';
 import {
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
@@ -822,12 +822,10 @@ async function countChannelsMigration(sql: MigrationSql): Promise<ChannelsMigrat
     const { esc, tbl } = sql;
     const count = async (table: string) =>
         Number((await sql.rows<{ n: unknown }>(`SELECT COUNT(*) AS ${esc('n')} FROM ${tbl(table)}`))[0].n);
-    // A Store has the id of its Channel while Channel exists, so the join gives its Channel's code
-    // TODO(v4-channels P11-2): count by the Store's own code once Channel is gone.
     const orders = await sql.rows<{ code: string; n: unknown }>(
-        `SELECT c.${esc('code')} AS ${esc('code')}, COUNT(*) AS ${esc('n')}
-         FROM ${tbl('order')} o INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = o.${esc('storeId')}
-         GROUP BY c.${esc('code')}`,
+        `SELECT s.${esc('code')} AS ${esc('code')}, COUNT(*) AS ${esc('n')}
+         FROM ${tbl('order')} o INNER JOIN ${tbl('store')} s ON s.${esc('id')} = o.${esc('storeId')}
+         GROUP BY s.${esc('code')}`,
     );
     // The Store of a pure Seller which the conversion had to keep is not counted, nor its Markets
     const notAPureSeller = async (column: string) =>

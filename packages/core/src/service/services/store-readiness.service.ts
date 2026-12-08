@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -8,12 +8,11 @@ import { EntityNotFoundError, ForbiddenError } from '../../common/error/errors';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
+import { Store } from '../../entity/store/store.entity';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
 import { PriceListResolver } from '../helpers/price-list-resolver/price-list-resolver';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { withoutPureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
 import {
     checkChannelTaxCountry,
     checkMarketTaxCountry,
@@ -35,31 +34,32 @@ import {
     StoreReadinessFinding,
     StoreReadinessReport,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from '../helpers/store-readiness/store-readiness-types';
 import { checkSuperadminCredentials } from '../helpers/store-readiness/superadmin-credentials.check';
 import { checkTaxInclusiveRates } from '../helpers/store-readiness/tax-inclusive-rates.check';
 import { checkTaxRateOverlaps } from '../helpers/store-readiness/tax-rate-overlaps.check';
 import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
-import { getStoreIdOfChannel, getStoreIdOfContext } from '../helpers/utils/owner-scope';
+import { getStoreIdOfContext } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { OrderTestingService } from './order-testing.service';
 import { PaymentMethodService } from './payment-method.service';
 import { RoleService } from './role.service';
 import { ShippingMethodService } from './shipping-method.service';
 import { StockLocationService } from './stock-location.service';
+import { StoreService } from './store.service';
 import { TaxRateService } from './tax-rate.service';
 import { ZoneService } from './zone.service';
 
-/** How many Channels to load per query. */
-const CHANNEL_PAGE_SIZE = 100;
+/** How many Stores to load per query. */
+const STORE_PAGE_SIZE = 100;
 
-export const checkFailed = defineError<{ check: string; channel?: Channel; error: unknown }>({
+export const checkFailed = defineError<{ check: string; channel?: StoreReadinessTarget; error: unknown }>({
     code: 'store.check.failed',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ check, channel, error }) => {
-        const where = channel ? ` for channel "${channel.code}"` : '';
+        const where = channel ? ` for store "${channel.code}"` : '';
         const reason = error instanceof Error ? error.message : String(error);
         return `The "${check}" check failed${where}: ${reason}`;
     },
@@ -85,7 +85,7 @@ export class StoreReadinessService {
     constructor(
         private readonly connection: TransactionalConnection,
         private readonly configService: ConfigService,
-        private readonly channelService: ChannelService,
+        private readonly storeService: StoreService,
         private readonly zoneService: ZoneService,
         private readonly taxRateService: TaxRateService,
         private readonly shippingMethodService: ShippingMethodService,
@@ -104,9 +104,13 @@ export class StoreReadinessService {
      * A given Channel that does not exist, or that the user may not read, is refused. A check that throws is reported as a `store.check.failed` finding, so one broken
      * check does not hide the others.
      */
-    async check(ctx: RequestContext, options: { channelIds?: ID[] } = {}): Promise<StoreReadinessReport> {
+    async check(ctx: RequestContext, options: { storeIds?: ID[] } = {}): Promise<StoreReadinessReport> {
         const findings: StoreReadinessFinding[] = [];
-        const run = async (check: string, fn: () => Promise<StoreReadinessFinding[]>, channel?: Channel) => {
+        const run = async (
+            check: string,
+            fn: () => Promise<StoreReadinessFinding[]>,
+            channel?: StoreReadinessTarget,
+        ) => {
             try {
                 findings.push(...(await fn()));
             } catch (error) {
@@ -148,8 +152,9 @@ export class StoreReadinessService {
             );
         }
 
-        for (const channel of await this.findChannelsToCheck(ctx, options.channelIds)) {
-            const channelCtx = await this.createChannelContext(ctx, channel);
+        for (const storeEntity of await this.findStoresToCheck(ctx, options.storeIds)) {
+            const channel = this.toTarget(storeEntity);
+            const channelCtx = await this.createStoreContext(ctx, storeEntity);
             // The Zones which apply in this Channel's Store, which may differ from the caller's
             let channelZones = allZones;
             let channelShippingZones = shippingZones;
@@ -184,7 +189,7 @@ export class StoreReadinessService {
                 async () => {
                     // One query for all Markets of the Store, which the Market checks share
                     markets = await this.connection.getRepository(channelCtx, Market).find({
-                        where: { storeId: getStoreIdOfChannel(channel.id) },
+                        where: { storeId: storeEntity.id },
                         // The tax zone strategy reads the Zones and countries, as for the indexer
                         relations: {
                             stockLocations: true,
@@ -199,8 +204,8 @@ export class StoreReadinessService {
             );
             const input: ChannelReadinessInput = {
                 ctx: channelCtx,
-                callerStoreId: getStoreIdOfContext(ctx),
-                newContext: () => this.createChannelContext(ctx, channel),
+                callerStoreId: ctx.store ? getStoreIdOfContext(ctx) : storeEntity.id,
+                newContext: () => this.createStoreContext(ctx, storeEntity),
                 channel,
                 allZones: channelZones,
                 shippingZones: channelShippingZones,
@@ -281,73 +286,96 @@ export class StoreReadinessService {
     }
 
     /**
-     * Every Channel on which the active user holds `ReadSettings`. A Channel asked for by ID that does
+     * Every Store on which the active user holds `ReadSettings`. A Store asked for by ID that does
      * not exist, or that the user may not read, is refused, so a report never looks ready for a
-     * Channel it did not check.
+     * Store it did not check.
      */
-    private findChannelsToCheck(ctx: RequestContext, channelIds?: ID[]): Promise<Channel[]> {
-        return channelIds ? this.findRequestedChannels(ctx, channelIds) : this.findReadableChannels(ctx);
+    private findStoresToCheck(ctx: RequestContext, storeIds?: ID[]): Promise<Store[]> {
+        return storeIds ? this.findRequestedStores(ctx, storeIds) : this.findReadableStores(ctx);
     }
 
-    private canRead(ctx: RequestContext, channel: Channel): Promise<boolean> {
-        return this.roleService.userHasPermissionOn(ctx, { storeId: channel.id }, Permission.ReadSettings);
+    private canRead(ctx: RequestContext, store: Store): Promise<boolean> {
+        return this.roleService.userHasPermissionOn(ctx, { storeId: store.id }, Permission.ReadSettings);
     }
 
-    private async findRequestedChannels(ctx: RequestContext, channelIds: ID[]): Promise<Channel[]> {
-        const channels: Channel[] = [];
-        for (const id of channelIds) {
-            const channel = await this.channelService.findOne(ctx, id);
-            // A pure Seller's Channel has no Store to check
-            const [checkable] = channel
-                ? await withoutPureSellerChannels(this.connection.getRepository(ctx, Channel).manager, [
-                      channel,
-                  ])
-                : [];
-            if (!checkable) {
-                throw new EntityNotFoundError('Channel', id);
+    private readonly storeRelations = {
+        defaultMarket: { defaultTaxZone: true, defaultShippingZone: true },
+        defaultSalesChannel: true,
+    } as const;
+
+    private async findRequestedStores(ctx: RequestContext, storeIds: ID[]): Promise<Store[]> {
+        const stores: Store[] = [];
+        for (const id of storeIds) {
+            const store = await this.connection.getRepository(ctx, Store).findOne({
+                where: { id },
+                relations: this.storeRelations,
+            });
+            if (!store) {
+                throw new EntityNotFoundError('Store', id);
             }
-            if (!(await this.canRead(ctx, checkable))) {
+            if (!(await this.canRead(ctx, store))) {
                 throw new ForbiddenError();
             }
-            channels.push(checkable);
+            stores.push(store);
         }
-        return channels;
+        return stores;
     }
 
     /**
-     * Paged, so a store with more Channels than one list query returns is checked in full.
-     * findAll() loads the default Zones, which the default-zones check reads.
+     * Paged, so an installation with more Stores than one list query returns is checked in full.
      */
-    private async findReadableChannels(ctx: RequestContext): Promise<Channel[]> {
-        const readable: Channel[] = [];
+    private async findReadableStores(ctx: RequestContext): Promise<Store[]> {
+        const readable: Store[] = [];
         let skip = 0;
         let totalItems = Infinity;
         while (skip < totalItems) {
-            const page = await this.channelService.findAll(ctx, { skip, take: CHANNEL_PAGE_SIZE });
-            for (const channel of page.items) {
-                if (await this.canRead(ctx, channel)) {
-                    readable.push(channel);
+            const [items, total] = await this.connection.getRepository(ctx, Store).findAndCount({
+                relations: this.storeRelations,
+                order: { id: 'ASC' },
+                skip,
+                take: STORE_PAGE_SIZE,
+            });
+            for (const store of items) {
+                if (await this.canRead(ctx, store)) {
+                    readable.push(store);
                 }
             }
-            if (page.items.length === 0) {
+            if (items.length === 0) {
                 break;
             }
-            skip += page.items.length;
-            totalItems = page.totalItems;
+            skip += items.length;
+            totalItems = total;
         }
         return readable;
     }
 
+    private toTarget(store: Store): StoreReadinessTarget {
+        const market = store.defaultMarket;
+        return {
+            id: store.id,
+            code: store.code,
+            token: store.defaultSalesChannel?.token ?? '',
+            defaultLanguageCode: store.defaultLanguageCode,
+            defaultCurrencyCode: market?.currencyCode ?? CurrencyCode.USD,
+            pricesIncludeTax: market?.pricesIncludeTax ?? false,
+            taxCountryCode: market?.taxCountryCode ?? null,
+            defaultTaxZone: market?.defaultTaxZone ?? null,
+            defaultShippingZone: market?.defaultShippingZone ?? null,
+        };
+    }
+
     /**
      * Services scope their queries by `ctx.store` and `ctx.market`, and the sample order is priced in the Market's
-     * default currency and language, so each Channel is checked with a context of its own.
+     * default currency and language, so each Store is checked with a context of its own.
      */
-    private createChannelContext(ctx: RequestContext, channel: Channel): Promise<RequestContext> {
+    private createStoreContext(ctx: RequestContext, store: Store): Promise<RequestContext> {
         return this.requestContextService.create({
             apiType: ctx.apiType,
-            channelOrToken: channel,
-            languageCode: channel.defaultLanguageCode,
-            currencyCode: channel.defaultCurrencyCode,
+            store,
+            market: store.defaultMarket ?? undefined,
+            salesChannel: store.defaultSalesChannel ?? undefined,
+            languageCode: store.defaultLanguageCode,
+            currencyCode: store.defaultMarket?.currencyCode,
         });
     }
 }

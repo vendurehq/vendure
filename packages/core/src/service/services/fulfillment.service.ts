@@ -194,19 +194,20 @@ export class FulfillmentService {
                 .getRepository(txCtx, Order)
                 .createQueryBuilder('order')
                 .leftJoinAndSelect('order.lines', 'line')
-                .leftJoinAndSelect('order.channels', 'orderChannel')
                 .where('line.id IN (:...lineIds)', { lineIds: orderLinesIds })
                 .getMany();
-            // Fulfillment is not ChannelAware, so the owning Orders are its only Channel boundary.
-            // A transition creates stock movements, so without this check an administrator scoped
-            // to one Channel can change another Channel's stock levels. The length check is not
-            // redundant: Array.every returns true for an empty array, so a Fulfillment with no
-            // owning Order would pass the Channel test. The Channels come from the join above, so
-            // this costs no extra query.
-            const ownedByActiveChannel =
+            const ownedByActiveScope =
                 0 < orders.length &&
-                orders.every(order => order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)));
-            if (!ownedByActiveChannel) {
+                orders.every(order => {
+                    if (txCtx.isSellerContext) {
+                        return order.sellerId != null && idsAreEqual(order.sellerId, txCtx.sellerId);
+                    }
+                    if (txCtx.isGlobal && !txCtx.store) {
+                        return true;
+                    }
+                    return order.storeId != null && idsAreEqual(order.storeId, txCtx.storeId);
+                });
+            if (!ownedByActiveScope) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }
             const fromState = fulfillment.state;

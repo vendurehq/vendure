@@ -212,7 +212,7 @@ export class EntitySlugService {
                 isTranslationEntity: true,
                 ownerRelationColumnName: ownerColumnName,
                 ownerRelationPropertyName: ownerRelation?.propertyName,
-                ownerIsChannelAware: entityMetadata.relations.some(r => r.propertyName === 'channels'),
+                ownerIsChannelAware: entityMetadata.relations.some(r => r.propertyName === 'stores'),
             };
         }
 

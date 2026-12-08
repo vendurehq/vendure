@@ -5,7 +5,6 @@ import { In } from 'typeorm';
 import { idsAreEqual } from '../../../common/utils';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
@@ -18,12 +17,13 @@ import {
     countryMembers,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 import { findChannelTaxCategoryIds } from './variant-queries';
 
 interface NoRateDetails {
-    channel: Channel;
+    channel: StoreReadinessTarget;
     zone: Zone;
     taxCategory: TaxCategory;
     /** The countries whose orders get this tax zone and no rate. */
@@ -123,7 +123,7 @@ export async function checkTaxRates(
     return findings;
 }
 
-function isDefaultTaxZone(channel: Channel, zone: Zone): boolean {
+function isDefaultTaxZone(channel: StoreReadinessTarget, zone: Zone): boolean {
     return idsAreEqual(channel.defaultTaxZone?.id, zone.id);
 }
 

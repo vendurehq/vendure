@@ -2,7 +2,7 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
+import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
@@ -11,7 +11,6 @@ import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomProductFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
@@ -35,7 +34,7 @@ import { ProductTranslation } from './product-translation.entity';
 @Entity()
 export class Product
     extends VendureEntity
-    implements Translatable, HasCustomFields, ChannelAware, SoftDeletable, Owned
+    implements Translatable, HasCustomFields, SoftDeletable, Owned
 {
     constructor(input?: DeepPartial<Product>) {
         super(input);
@@ -81,17 +80,6 @@ export class Product
     @ManyToMany(type => FacetValue, facetValue => facetValue.products)
     @JoinTable()
     facetValues: FacetValue[];
-
-    @ManyToMany(type => Channel, channel => channel.products)
-    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
-    // point at Stores, and each Store has the id of the Channel it mirrors.
-    @JoinTable({
-        name: 'product_store',
-        joinColumn: { name: 'productId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
 
     @Column(type => CustomProductFields)
     customFields: CustomProductFields;

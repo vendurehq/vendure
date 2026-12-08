@@ -2,13 +2,43 @@
 // is written, so that a dry run and the checks see the whole picture. The split rules are those
 // of the v4 nightly identity scope helper, with pools in place of identity scopes.
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { Channel } from '../entity/channel/channel.entity';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { Seller } from '../entity/seller/seller.entity';
+import { Zone } from '../entity/zone/zone.entity';
 
+import { MigrationSql } from './migration-sql';
 import { Sql } from './v4_0_customer_pools_split';
+
+/**
+ * @description
+ * A row of the legacy v3 `channel` table passed to `poolForChannel` during v3->v4 migration.
+ *
+ * @docsCategory migration
+ * @since 4.0.0
+ */
+export interface LegacyChannelRow {
+    id: ID;
+    code: string;
+    token: string;
+    defaultLanguageCode?: string;
+    availableLanguageCodes?: string[];
+    defaultCurrencyCode?: string;
+    availableCurrencyCodes?: string[];
+    pricesIncludeTax?: boolean;
+    taxCountryCode?: string | null;
+    defaultTaxZoneId?: ID | null;
+    defaultShippingZoneId?: ID | null;
+    sellerId?: ID | null;
+    defaultTaxZone?: Zone | null;
+    defaultShippingZone?: Zone | null;
+    seller?: Seller | null;
+    customFields?: Record<string, unknown>;
+    [key: string]: unknown;
+}
 
 /** @internal */
 export type ChannelPools = {
@@ -89,11 +119,43 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
  */
 export async function loadChannelPools(
     queryRunner: QueryRunner,
-    poolForChannel: ((channel: Channel) => string | Promise<string>) | undefined,
+    poolForChannel: ((channel: LegacyChannelRow) => string | Promise<string>) | undefined,
     defaultChannelIsStorefront: boolean,
 ): Promise<ChannelPools> {
-    const channels = await queryRunner.manager.getRepository(Channel).find({
-        relations: { defaultShippingZone: true, defaultTaxZone: true, seller: true },
+    const sql = new MigrationSql(queryRunner);
+    const rawChannels = await sql.rows<Record<string, unknown>>(`SELECT * FROM ${sql.tbl('channel')}`);
+    const [zones, sellers] = await Promise.all([
+        queryRunner.manager.getRepository(Zone).find(),
+        queryRunner.manager.getRepository(Seller).find(),
+    ]);
+    const zoneById = new Map(zones.map(z => [String(z.id), z]));
+    const sellerById = new Map(sellers.map(s => [String(s.id), s]));
+    const channels: LegacyChannelRow[] = rawChannels.map(row => {
+        const availableLanguageCodes =
+            typeof row.availableLanguageCodes === 'string'
+                ? row.availableLanguageCodes.split(',').filter(Boolean)
+                : Array.isArray(row.availableLanguageCodes)
+                  ? row.availableLanguageCodes
+                  : undefined;
+        const availableCurrencyCodes =
+            typeof row.availableCurrencyCodes === 'string'
+                ? row.availableCurrencyCodes.split(',').filter(Boolean)
+                : Array.isArray(row.availableCurrencyCodes)
+                  ? row.availableCurrencyCodes
+                  : undefined;
+        return {
+            ...row,
+            id: row.id as ID,
+            code: String(row.code),
+            token: String(row.token),
+            pricesIncludeTax: Boolean(row.pricesIncludeTax),
+            availableLanguageCodes,
+            availableCurrencyCodes,
+            defaultTaxZone: row.defaultTaxZoneId != null ? (zoneById.get(String(row.defaultTaxZoneId)) ?? null) : null,
+            defaultShippingZone:
+                row.defaultShippingZoneId != null ? (zoneById.get(String(row.defaultShippingZoneId)) ?? null) : null,
+            seller: row.sellerId != null ? (sellerById.get(String(row.sellerId)) ?? null) : null,
+        };
     });
     const byChannel = new Map<string, string>();
     for (const channel of channels) {

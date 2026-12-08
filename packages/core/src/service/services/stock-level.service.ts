@@ -474,11 +474,11 @@ export class StockLevelService {
             .getRepository(ctx, StockLevel)
             .createQueryBuilder('stockLevel')
             .leftJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
-            .leftJoin('stockLocation.channels', 'channel')
+            .leftJoin('stockLocation.stores', 'store')
             .where('stockLevel.productVariantId IN (:...productVariantIds)', {
                 productVariantIds: this.uniqueIds(ids),
             })
-            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
+            .andWhere('store.id = :storeId', { storeId: ctx.storeId })
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
             .orderBy('stockLevel.stockLocationId', 'ASC')

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
+import { Store } from '../../entity/store/store.entity';
 import { coreEntitiesMap } from '../../entity/entities';
 import { Order } from '../../entity/order/order.entity';
 
@@ -393,51 +394,67 @@ describe('DatabaseCollector', () => {
 
     describe('i18n metrics', () => {
         beforeEach(() => {
-            const channelRepo = {
+            const storeRepo = {
+                find: vi.fn().mockResolvedValue([
+                    { defaultLanguageCode: 'en' },
+                    { defaultLanguageCode: 'de' },
+                ]),
+            };
+            const marketRepo = {
                 find: vi.fn().mockResolvedValue([
                     {
                         defaultLanguageCode: 'en',
                         availableLanguageCodes: ['en', 'de'],
-                        defaultCurrencyCode: 'USD',
-                        availableCurrencyCodes: ['USD', 'EUR'],
+                        currencyCode: 'USD',
                     },
                     {
                         defaultLanguageCode: 'de',
                         availableLanguageCodes: ['de', 'fr'],
-                        defaultCurrencyCode: 'EUR',
-                        availableCurrencyCodes: ['EUR', 'GBP'],
+                        currencyCode: 'EUR',
+                    },
+                    {
+                        defaultLanguageCode: 'en',
+                        availableLanguageCodes: ['en'],
+                        currencyCode: 'GBP',
                     },
                 ]),
             };
             (mockConnection.rawConnection as any).getRepository = vi
                 .fn()
                 .mockImplementation((entity: any) => {
-                    if (entity === Channel) {
-                        return channelRepo;
+                    if (entity === Store) {
+                        return storeRepo;
+                    }
+                    if (entity === Market) {
+                        return marketRepo;
                     }
                     return mockRepository;
                 });
         });
 
-        it('counts distinct languages and currencies across channels', async () => {
+        it('counts distinct languages and currencies across stores and markets', async () => {
             const result = await collector.collect();
 
             // languages: en, de, fr → 3 ; currencies: USD, EUR, GBP → 3
             expect(result.metrics.i18n).toEqual({ languages: 3, currencies: 3 });
         });
 
-        it('tolerates channels with null available* columns', async () => {
+        it('tolerates markets with null availableLanguageCodes columns', async () => {
             (mockConnection.rawConnection as any).getRepository = vi
                 .fn()
                 .mockImplementation((entity: any) => {
-                    if (entity === Channel) {
+                    if (entity === Store) {
+                        return {
+                            find: vi.fn().mockResolvedValue([{ defaultLanguageCode: 'en' }]),
+                        };
+                    }
+                    if (entity === Market) {
                         return {
                             find: vi.fn().mockResolvedValue([
                                 {
                                     defaultLanguageCode: 'en',
                                     availableLanguageCodes: null,
-                                    defaultCurrencyCode: 'USD',
-                                    availableCurrencyCodes: null,
+                                    currencyCode: 'USD',
                                 },
                             ]),
                         };

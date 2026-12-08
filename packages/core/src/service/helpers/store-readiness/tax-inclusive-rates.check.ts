@@ -4,7 +4,6 @@ import { In } from 'typeorm';
 import { idsAreEqual } from '../../../common/utils';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
@@ -16,13 +15,14 @@ import {
     countryMembers,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 import { resolveTaxTargets } from './tax-rates.check';
 import { findChannelTaxCategoryIds } from './variant-queries';
 
 interface InclusiveRateUnknownDetails {
-    channel: Channel;
+    channel: StoreReadinessTarget;
     zone: Zone;
     taxCategory: TaxCategory;
     /** The countries whose orders get the default tax zone and no rate either. */
@@ -75,7 +75,7 @@ export const inclusiveRateUnknown = defineError<InclusiveRateUnknownDetails>({
               ]
             : [
                   {
-                      path: adminToolPath('update_channel'),
+                      path: adminToolPath('update_store'),
                       // A country is only filled in when it is the one country of the zone with a
                       // rate: otherwise the merchant chooses, as the rate splits every price.
                       input: {
@@ -141,6 +141,9 @@ export async function checkTaxInclusiveRates(
         return [];
     }
     const zone = allZones.find(z => idsAreEqual(z.id, defaultZoneId)) ?? channel.defaultTaxZone;
+    if (!zone) {
+        return [];
+    }
     const categoryIds = await findChannelTaxCategoryIds(ctx, services.connection, channel.id);
     if (categoryIds.length === 0) {
         return [];

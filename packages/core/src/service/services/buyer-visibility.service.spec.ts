@@ -6,7 +6,6 @@ import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { VendureStartupError } from '../../common/error/vendure-startup-error';
 import { BuyerVisibilityStrategy } from '../../config/catalog/buyer-visibility-strategy';
 import { Buyer } from '../../config/catalog/product-variant-buyer-price-strategy';
-import { Channel } from '../../entity/channel/channel.entity';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -318,7 +317,6 @@ describe('BuyerVisibilityService', () => {
             const { service } = setUp([]);
             const shopCtx = new RequestContext({
                 apiType: 'shop',
-                channel: new Channel(),
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
             });
@@ -361,7 +359,6 @@ describe('BuyerVisibilityService', () => {
         const contextOf = (apiType: 'shop' | 'admin', token?: string) =>
             new RequestContext({
                 apiType,
-                channel: new Channel(),
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
                 session: token ? ({ token } as any) : undefined,

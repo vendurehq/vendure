@@ -241,14 +241,11 @@ export class CustomFieldRelationService {
             // A Seller context links only its Seller's own rows
             restrictToSellerRows(qb, ctx, 'target');
         } else if (scope.channelAware) {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                field.entity,
-                'target',
-                channelId ?? ctx.store?.id ?? ctx.channelId,
-            );
+            const storeId = channelId ?? getReadStoreId(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(qb, field.entity, 'target', storeId);
+            }
         } else if (scope.storeScope) {
-            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
             const storeId = channelId ?? getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);

@@ -1,17 +1,11 @@
 import { AssetType } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
-import type { RequestContext } from '../../api/common/request-context';
 
-import { ChannelAware, Owned, Taggable } from '../../common/types/common-types';
+import { Owned, Taggable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { Collection } from '../collection/collection.entity';
 import { CustomAssetFields } from '../custom-entity-fields';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
@@ -33,10 +27,7 @@ import { AssetUsage } from './asset-usage';
  */
 @OwnerColumns()
 @Entity()
-export class Asset
-    extends VendureEntity
-    implements Taggable, ChannelAware, Owned, HasCustomFields, Translatable
-{
+export class Asset extends VendureEntity implements Taggable, Owned, HasCustomFields, Translatable {
     constructor(input?: DeepPartial<Asset>) {
         super(input);
     }
@@ -79,11 +70,6 @@ export class Asset
     @JoinTable()
     tags: Tag[];
 
-    @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
-
     @OneToMany(type => Collection, collection => collection.featuredAsset)
     featuredInCollections?: Collection[];
 
@@ -95,22 +81,6 @@ export class Asset
 
     @Column(type => CustomAssetFields)
     customFields: CustomAssetFields;
-
-    /**
-     * @description
-     * Returns the values of the Asset's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. An Asset loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
-     * for when to use this method, and its options.
-     *
-     * @since 4.0.0
-     */
-    getChannelCustomFields(
-        ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomAssetFields>,
-    ): Promise<Partial<CustomAssetFields> | undefined> {
-        return readChannelCustomFields(ctx, Asset, this, options);
-    }
 
     @OneToMany(type => AssetTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Asset>>;

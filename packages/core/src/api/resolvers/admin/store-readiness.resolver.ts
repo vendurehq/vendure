@@ -1,5 +1,6 @@
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import { Permission, QueryStoreReadinessArgs } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { StoreReadinessReport } from '../../../service/helpers/store-readiness/store-readiness-types';
 import { StoreReadinessService } from '../../../service/services/store-readiness.service';
@@ -15,8 +16,8 @@ export class StoreReadinessResolver {
     @Allow(Permission.ReadSettings)
     storeReadiness(
         @Ctx() ctx: RequestContext,
-        @Args() args: QueryStoreReadinessArgs,
+        @Args() args: QueryStoreReadinessArgs & { storeIds?: ID[] | null },
     ): Promise<StoreReadinessReport> {
-        return this.storeReadinessService.check(ctx, { channelIds: args.channelIds ?? undefined });
+        return this.storeReadinessService.check(ctx, { storeIds: args.storeIds ?? undefined });
     }
 }

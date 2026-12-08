@@ -4,7 +4,6 @@ type Order {
     sellerOrders: [Order!]
     aggregateOrder: Order
     aggregateOrderId: ID
-    channels: [Channel!]!
     "The Store the Order belongs to. Since 4.0.0"
     storeId: ID
     "The Market whose prices, currency and taxes the Order has. Since 4.0.0"

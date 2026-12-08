@@ -17,6 +17,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../entity/product-option/product-option-translation.entity';
@@ -33,9 +34,6 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
-import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
-import { ChannelService } from './channel.service';
 
 /**
  * @description
@@ -53,7 +51,6 @@ export class ProductOptionService {
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
@@ -63,11 +60,9 @@ export class ProductOptionService {
         groupId?: ID,
         relations?: RelationPaths<ProductOption>,
     ): Promise<PaginatedList<Translated<ProductOption>>> {
-        // TODO(v4-channels P11-2): the option channel table stays as a filter next to the group's owner until Channel goes.
         const qb = this.listQueryBuilder.build(ProductOption, options, {
             entityAlias: 'option',
             ctx,
-            channelId: getStoreIdOfRead(ctx),
             where: {
                 deletedAt: IsNull(),
             },
@@ -112,13 +107,10 @@ export class ProductOptionService {
         group: ProductOptionGroup | ID,
         input: CreateGroupOptionInput | CreateProductOptionInput,
     ): Promise<Translated<ProductOption>> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         const productOptionGroup =
             group instanceof ProductOptionGroup
                 ? group
-                : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group, {
-                      channelId: getStoreIdOfRead(ctx),
-                  });
+                : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group);
         // A group passed in was just created, or already loaded by the caller.
         if (
             !(group instanceof ProductOptionGroup) &&
@@ -138,9 +130,6 @@ export class ProductOptionService {
             translationType: ProductOptionTranslation,
             beforeSave: async po => {
                 po.group = productOptionGroup;
-                await this.channelService.assignToCurrentChannel(po, ctx);
-                // An option is used where its group is.
-                assignToOwnerStoreChannel(po, productOptionGroup.ownerStoreId);
             },
         });
         const optionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -220,13 +209,16 @@ export class ProductOptionService {
         };
     }
 
-    private findOneInChannel(
+    private async findOneInChannel(
         ctx: RequestContext,
         id: ID,
         relations: RelationPaths<ProductOption>,
     ): Promise<ProductOption | undefined> {
-        // TODO(v4-channels P11-2): the option channel table stays as a filter next to the group's owner until Channel goes.
-        return this.connection.findOneInChannel(ctx, ProductOption, id, getStoreIdOfRead(ctx), { relations });
+        const option = await this.connection.getRepository(ctx, ProductOption).findOne({
+            where: { id },
+            relations: findOptionsArrayToObject<ProductOption>(relations),
+        });
+        return option ?? undefined;
     }
 
     /**

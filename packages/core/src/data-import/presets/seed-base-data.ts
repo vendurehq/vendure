@@ -199,20 +199,20 @@ export async function seedBaseData(
         stockLocations++;
     }
 
-    const channel = await services.channelService.getDefaultChannel(ctx);
-    const updated = await services.channelService.update(ctx, {
-        id: channel.id,
-        defaultCurrencyCode: plan.currencyCode,
-        availableCurrencyCodes: [plan.currencyCode],
-        availableLanguageCodes: [channel.defaultLanguageCode],
+    const store = ctx.store;
+    if (!store) {
+        throw new Error('Cannot apply preset without an active Store');
+    }
+    const defaultMarket = await services.storeService.getDefaultMarket(ctx, store);
+    await services.marketService.update(ctx, {
+        id: defaultMarket.id,
+        currencyCode: plan.currencyCode,
+        availableLanguageCodes: [store.defaultLanguageCode],
         pricesIncludeTax: plan.pricesIncludeTax,
         ...(plan.taxCountryCode ? { taxCountryCode: plan.taxCountryCode } : {}),
         defaultTaxZoneId: zone.id,
         defaultShippingZoneId: zone.id,
     });
-    if (isGraphQlErrorResult(updated)) {
-        throw new Error(`Could not update the default channel: ${updated.message}`);
-    }
 
     return {
         preset: plan.preset,

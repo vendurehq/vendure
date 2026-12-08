@@ -42,7 +42,6 @@ import { patchEntity } from '../helpers/utils/patch-entity';
 import { GLOBAL_SCOPE } from '../helpers/utils/role-assignment-scope';
 
 import { AssetService } from './asset.service';
-import { ChannelService } from './channel.service';
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 import { UserService } from './user.service';
@@ -64,7 +63,6 @@ export class AdministratorService {
         private userService: UserService,
         private roleService: RoleService,
         private roleAssignmentService: RoleAssignmentService,
-        private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private assetService: AssetService,
         private eventBus: EventBus,

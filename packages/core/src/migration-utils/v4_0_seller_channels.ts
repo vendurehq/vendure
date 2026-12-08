@@ -6,14 +6,11 @@ import { Market } from '../entity/market/market.entity';
 import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import { Store } from '../entity/store/store.entity';
 import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
-import {
-    RecordedSellerChannelKind,
-    SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, getExplicitIdClauses, MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
 import { findTableReferences, lastSegment } from './table-references';
 import { countOrdersByChannel, OrderCountsByChannel } from './v4_0_order_stores';
+import { RecordedSellerChannelKind, SELLER_CHANNEL_TABLE } from './v4_0_seller_channel_table';
 
 /**
  * @description

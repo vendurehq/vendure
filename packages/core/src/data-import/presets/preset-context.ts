@@ -5,7 +5,7 @@ import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { User } from '../../entity';
 import { RequestContextService } from '../../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../../service/services/channel.service';
+import { StoreService } from '../../service/services/store.service';
 
 /**
  * Finds the SuperAdmin user named by `authOptions.superadminCredentials`.
@@ -32,11 +32,11 @@ export async function createSuperAdminContext(app: INestApplicationContext): Pro
                 'Seeding runs as the SuperAdmin, which Vendure creates on its first start.',
         );
     }
-    const channel = await app.get(ChannelService).getDefaultChannel();
+    const onlyStore = await app.get(StoreService).getOnlyStore();
     return app.get(RequestContextService).create({
         user: superAdminUser,
         apiType: 'admin',
-        languageCode: channel.defaultLanguageCode,
-        channelOrToken: channel,
+        languageCode: onlyStore?.defaultLanguageCode ?? configService.defaultLanguageCode,
+        store: onlyStore,
     });
 }

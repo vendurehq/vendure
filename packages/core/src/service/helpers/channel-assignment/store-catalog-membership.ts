@@ -12,6 +12,7 @@ import { getOwnedEntities } from '../../../entity/owner/owner-registry';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { getStoreScope, restrictToStore } from '../utils/store-scope';
 
 /**
  * @description
@@ -188,9 +189,9 @@ export function storeCatalogMemberCondition(
 }
 
 /**
- * Limits the query to the entities at `alias` which are in the Channel: for a Product, Collection
- * or ProductVariant, the members of the Store with the Channel's id; for any other ChannelAware
- * entity, those assigned to the Channel.
+ * Limits the query to the entities at `alias` which are in the Store: for a Product, Collection
+ * or ProductVariant, the members of the Store; for a StoreAware or StoreRecord entity, those in
+ * the Store.
  *
  * @internal
  */
@@ -198,18 +199,19 @@ export function restrictToChannel(
     qb: SelectQueryBuilder<any>,
     entityType: Type<any>,
     alias: string,
-    channelId: ID,
+    storeId: ID,
 ): void {
-    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-    const member = storeCatalogCondition(qb, entityType, alias, channelId, 'member');
+    const member = storeCatalogCondition(qb, entityType, alias, storeId, 'member');
     if (member) {
         qb.andWhere(member);
         return;
     }
-    const channelAlias = `${alias}__inChannel`;
-    qb.innerJoin(`${alias}.channels`, channelAlias, `${channelAlias}.id = :${channelAlias}Id`, {
-        [`${channelAlias}Id`]: channelId,
-    });
+    const scope = getStoreScope(qb.connection.getMetadata(entityType));
+    if (scope === 'storeAware' || scope === 'storeRecord') {
+        restrictToStore(qb, scope, alias, storeId);
+        return;
+    }
+    throw new InternalServerError(`${entityType.name} is not scoped to Stores`);
 }
 
 /**

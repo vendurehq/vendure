@@ -5,7 +5,6 @@ import { QueryRunner } from 'typeorm';
 
 import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
 
 import { getExplicitIdClauses, MigrationSql } from './migration-sql';
 
@@ -99,7 +98,7 @@ export async function migrateOwnedRows(
         const ownerChannel =
             channels.find(c => idsAreEqual(c.id, defaultChannel.id)) ?? channels[0] ?? defaultChannel;
         await sql.run(`UPDATE ${tbl(table)} SET ${esc('ownerStoreId')} = :storeId WHERE ${esc('id')} = :id`, {
-            storeId: getStoreIdOfChannel(ownerChannel.id),
+            storeId: ownerChannel.id,
             id: row.id,
         });
         // A deleted row is not offered anywhere, so it needs no copies
@@ -110,7 +109,7 @@ export async function migrateOwnedRows(
             if (idsAreEqual(channel.id, ownerChannel.id)) {
                 continue;
             }
-            const storeId = getStoreIdOfChannel(channel.id);
+            const storeId = channel.id;
             const existing = await idsOfStore(storeId);
             // A uuid without a database default is generated here, so that it is known
             const newId = rowId.columns ? randomUUID() : undefined;

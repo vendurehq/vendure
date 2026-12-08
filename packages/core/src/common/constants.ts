@@ -14,6 +14,7 @@ import {
  * VendureConfig to ensure at least a valid LanguageCode is available.
  */
 export const DEFAULT_LANGUAGE_CODE = LanguageCode.en;
+export const DEFAULT_CUSTOMER_POOL_CODE = 'default';
 export const TRANSACTION_MANAGER_KEY = Symbol('TRANSACTION_MANAGER');
 /**
  * Set on a QueryRunner's `data` when the current attempt of a transaction must not be retried.

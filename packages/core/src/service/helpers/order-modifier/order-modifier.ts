@@ -74,7 +74,6 @@ import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 import { OrderEvent } from '../../../event-bus';
 import { EventBus } from '../../../event-bus/event-bus';
 import { OrderLineEvent } from '../../../event-bus/events/order-line-event';
-import { ChannelService } from '../../services/channel.service';
 import { CountryService } from '../../services/country.service';
 import { HistoryService } from '../../services/history.service';
 import { PaymentService } from '../../services/payment.service';
@@ -189,7 +188,6 @@ export class OrderModifier {
         private historyService: HistoryService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private channelService: ChannelService,
         private requestCache: RequestContextCacheService,
         private requestContextService: RequestContextService,
     ) {}
@@ -1910,7 +1908,7 @@ export class OrderModifier {
         };
         const variant =
             sellerId == null
-                ? await this.connection.findOneInChannel(
+                ? await this.connection.findOneInStore(
                       ctx,
                       ProductVariant,
                       productVariantId,

@@ -8,20 +8,10 @@ import { AuthenticationMethod } from './authentication-method/authentication-met
 import { ExternalAuthenticationMethod } from './authentication-method/external-authentication-method.entity';
 import { NativeAuthenticationMethod } from './authentication-method/native-authentication-method.entity';
 import {
-    AssetChannel,
     CollectionStore,
-    FacetChannel,
-    FacetValueChannel,
-    OrderChannel,
-    PaymentMethodChannel,
-    ProductOptionChannel,
-    ProductOptionGroupChannel,
     ProductStore,
-    PromotionChannel,
-    ShippingMethodChannel,
-    StockLocationChannel,
+    StockLocationStore,
 } from './channel-assignment/channel-assignment.entities';
-import { Channel } from './channel/channel.entity';
 import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
@@ -119,7 +109,6 @@ export const coreEntitiesMap = {
     AuthenticationMethod,
     Cancellation,
     CancellationLine,
-    Channel,
     Collection,
     CollectionAsset,
     CollectionTranslation,
@@ -164,18 +153,9 @@ export const coreEntitiesMap = {
     ProductTranslation,
     ProductVariant,
     ProductVariantAsset,
-    AssetChannel,
     CollectionStore,
-    FacetChannel,
-    FacetValueChannel,
-    OrderChannel,
-    PaymentMethodChannel,
     ProductStore,
-    ProductOptionChannel,
-    ProductOptionGroupChannel,
-    PromotionChannel,
-    ShippingMethodChannel,
-    StockLocationChannel,
+    StockLocationStore,
     ProductVariantTranslation,
     Promotion,
     PromotionTranslation,

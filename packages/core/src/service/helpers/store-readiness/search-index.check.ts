@@ -6,7 +6,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
@@ -14,19 +13,19 @@ import { PriceListTarget } from '../../../entity/price-list/price-list-target.en
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { SearchPrice } from '../../../plugin/default-search-plugin/entities/search-price.entity';
 import { SYNTHETIC_VARIANT_ID } from '../../../plugin/default-search-plugin/indexer/index-item-utils';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
 
 import {
     ChannelReadinessInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 import { countIndexedVariants } from './variant-queries';
 
 const REBUILD = 'rebuild the search index with the reindex mutation';
 
-export const searchIndexMissing = defineError<{ channel: Channel; market: Market; variants: number }>({
+export const searchIndexMissing = defineError<{ channel: StoreReadinessTarget; market: Market; variants: number }>({
     code: 'store.search.index-missing',
     exit: COMMAND_EXIT_CODES.failed,
     message: ({ channel, market, variants }) =>
@@ -36,7 +35,7 @@ export const searchIndexMissing = defineError<{ channel: Channel; market: Market
 });
 
 export const searchIndexIncomplete = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     market: Market;
     indexed: number;
     variants: number;
@@ -49,7 +48,7 @@ export const searchIndexIncomplete = defineError<{
 });
 
 export const searchIndexStale = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     market: Market;
     changedAt: Date;
     indexedAt: Date;
@@ -101,7 +100,7 @@ export async function checkSearchIndex(
     if (!connection.rawConnection.hasMetadata(SearchPrice)) {
         return [];
     }
-    const storeId = getStoreIdOfChannel(channel.id);
+    const storeId = channel.id;
     const variants = await countIndexedVariants(ctx, connection, storeId);
     if (variants === 0) {
         return [];

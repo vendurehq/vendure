@@ -8,10 +8,10 @@ import { DefaultStockLocationStrategy } from '../../config/catalog/default-stock
 import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
-import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 
 import { StockLevelService } from './stock-level.service';
 
@@ -46,11 +46,11 @@ describe('StockLevelService locking and atomic updates', () => {
     let trackingStockLevels: StockLevel[];
     let channelTrackInventory: boolean;
 
-    /** Tracking defaults to the Channel of the RequestContext, so it is built per test. */
+    /** Tracking defaults to the Store of the RequestContext, so it is built per test. */
     function contextWithChannelTracking(trackInventory: boolean): RequestContext {
         return {
-            channel: new Channel({ id: 1, trackInventory }),
-            channelId: 1,
+            store: new Store({ id: 1, trackInventory }),
+            storeId: 1,
         } as RequestContext;
     }
 
@@ -478,10 +478,10 @@ const find = vi.fn(({ where }: any) => {
  * variant 1 holds stock in both, so a variant can be seen through either channel with a
  * different set of rows.
  */
-const location1 = new StockLocation({ id: 1, channels: [new Channel({ id: 1 })] });
+const location1 = new StockLocation({ id: 1, stores: [new Store({ id: 1 })] });
 const location2 = new StockLocation({
     id: 2,
-    channels: [new Channel({ id: 1 }), new Channel({ id: 42 })],
+    stores: [new Store({ id: 1 }), new Store({ id: 42 })],
 });
 const allStockLevelsWithLocation = [
     // Ahead of variant 1's location-1 row on purpose: the rows are not in stockLocationId order,
@@ -537,7 +537,7 @@ function createQueryBuilder() {
                 .filter(
                     sl =>
                         ids.map(id => String(id)).includes(String(sl.productVariantId)) &&
-                        sl.stockLocation.channels.some(c => String(c.id) === String(read.params.channelId)),
+                        sl.stockLocation.stores.some(s => String(s.id) === String(read.params.storeId)),
                 )
                 .map(sl => (selectsStockLocation ? sl : new StockLevel({ ...sl, stockLocation: undefined })));
             if (!read.orderBy) {
@@ -579,14 +579,14 @@ const mockConfigService = {
     },
 } as any;
 
-function newCtx(channelId = 1): RequestContext {
+function newCtx(storeId = 1): RequestContext {
     return new RequestContext({
         apiType: 'shop',
-        channel: new Channel({ id: channelId, trackInventory: true }),
+        store: new Store({ id: storeId, trackInventory: true }),
         authorizedAsOwnerOnly: false,
         isAuthorized: true,
         session: {} as any,
-    } as any);
+    });
 }
 
 describe('StockLevelService', () => {
@@ -721,10 +721,10 @@ describe('StockLevelService', () => {
                 service.getStockLevelsForVariant(otherChannelCtx, 2),
             ]);
 
-            // The mock filters rows on the bound channelId but cannot evaluate SQL, so the clause
+            // The mock filters rows on the bound storeId but cannot evaluate SQL, so the clause
             // that uses it is asserted directly.
-            expect(queryBuilderReads[0].clauses).toContain('channel.id = :channelId');
-            expect(queryBuilderReads[0].params.channelId).toBe(42);
+            expect(queryBuilderReads[0].clauses).toContain('store.id = :storeId');
+            expect(queryBuilderReads[0].params.storeId).toBe(42);
             expect(variant1.map(sl => sl.stockLocationId)).toEqual([2]);
             expect(variant2).toEqual([]);
         });

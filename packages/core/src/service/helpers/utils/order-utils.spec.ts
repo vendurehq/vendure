@@ -215,7 +215,7 @@ describe('assertOrderIsInChannel()', () => {
     it('constrains the query by both the Order id and the active Store id', async () => {
         const { connection, params } = connectionReturning(true);
         await assertOrderIsInChannel(contextForStore(DEFAULT_STORE_ID), connection, 10, 'Fulfillment', 5);
-        expect(params).toEqual({ orderId: 10, channelId: DEFAULT_STORE_ID });
+        expect(params).toEqual({ orderId: 10, storeId: DEFAULT_STORE_ID });
     });
 
     it('carries the child entity name through to the error for every child type', async () => {

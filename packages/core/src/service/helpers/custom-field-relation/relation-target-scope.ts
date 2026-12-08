@@ -52,10 +52,7 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
         const metadata = dataSource.getMetadata(entity);
         const storeScope = getStoreScope(metadata);
         scope = {
-            // A ProductVariant has no `channels` relation: its Listings say which Stores list it
-            channelAware:
-                metadata.relations.some(r => r.propertyPath === 'channels') ||
-                !!getStoreCatalogAssignment(entity),
+            channelAware: !!getStoreCatalogAssignment(entity),
             softDeletable: metadata.columns.some(c => c.propertyPath === 'deletedAt'),
             channelEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,

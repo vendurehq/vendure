@@ -1,7 +1,6 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
@@ -10,11 +9,12 @@ import {
     ChannelReadinessInput,
     StoreReadinessFinding,
     StoreReadinessSeverity,
+    StoreReadinessTarget,
     toFinding,
 } from './store-readiness-types';
 
 export const sellerCouponCodeClash = defineError<{
-    channel: Channel;
+    channel: StoreReadinessTarget;
     sellerName: string;
     couponCode: string;
 }>({
@@ -45,14 +45,6 @@ export async function checkSellerCouponCodes(
         .where('listing.storeId = :storeId')
         .andWhere('listing.status = :approved')
         .getQuery();
-    const channelPromotions = qb
-        .subQuery()
-        .select('channelPromotion.id')
-        .from(Promotion, 'channelPromotion')
-        .innerJoin('channelPromotion.channels', 'promotionChannel')
-        .where('promotionChannel.id = :storeId')
-        .getQuery();
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const rows = await qb
         .innerJoin(Seller, 'seller', 'seller.id = sellerPromotion.ownerSellerId')
         .innerJoin(
@@ -65,7 +57,7 @@ export async function checkSellerCouponCodes(
         .andWhere('sellerPromotion.deletedAt IS NULL')
         .andWhere('storePromotion.deletedAt IS NULL')
         .andWhere('storePromotion.ownerSellerId IS NULL')
-        .andWhere(`(storePromotion.ownerStoreId = :storeId OR storePromotion.id IN ${channelPromotions})`)
+        .andWhere('storePromotion.ownerStoreId = :storeId')
         .setParameters({ storeId: channel.id, approved: ListingStatus.APPROVED })
         .select('seller.name', 'sellerName')
         .addSelect('sellerPromotion.couponCode', 'couponCode')

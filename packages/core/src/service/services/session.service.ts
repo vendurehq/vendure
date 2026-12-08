@@ -32,8 +32,8 @@ import {
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Order } from '../../entity/order/order.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
@@ -208,10 +208,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         change: 'insert' | 'update' | 'remove',
     ) {
         if (event.entity) {
-            // A Channel or Role change can leave the permissions of any cached session wrong, so the
-            // whole cache is cleared. Creating a Channel is no such change: a global assignment
+            // A Store or Role change can leave the permissions of any cached session wrong, so the
+            // whole cache is cleared. Creating a Store is no such change: a global assignment
             // already covers a Store created later, and an assignment can only name an existing one.
-            if ((event.entity instanceof Channel && change !== 'insert') || event.entity instanceof Role) {
+            if ((event.entity instanceof Store && change !== 'insert') || event.entity instanceof Role) {
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
             // A RoleAssignment write only affects one user's permissions, so their cached
@@ -410,7 +410,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             token: session.token,
             expires: session.expires,
             activeOrderId: session.activeOrderId,
-            activeChannelId: session.activeChannelId,
+            activeStoreId: session.activeStoreId,
+            activeMarketId: session.activeMarketId,
+            activeSalesChannelId: session.activeSalesChannelId,
         };
         if (this.isAuthenticatedSession(session)) {
             serializedSession.authenticationStrategy = session.authenticationStrategy;
@@ -539,15 +541,21 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /**
      * @description
-     * Sets the `activeChannel` on the given cached session object and updates the cache.
+     * Sets the active Store, Market and SalesChannel ids on the given cached session object and
+     * updates the cache.
      */
-    async setActiveChannel(serializedSession: CachedSession, channel: Channel): Promise<CachedSession> {
+    async setActiveScope(
+        serializedSession: CachedSession,
+        scope: { storeId?: ID; marketId?: ID; salesChannelId?: ID },
+    ): Promise<CachedSession> {
         const session = await this.connection.rawConnection.getRepository(Session).findOne({
             where: { id: serializedSession.id },
             relations: findOptionsArrayToObject<Session>(['user']),
         });
         if (session) {
-            session.activeChannel = channel;
+            session.activeStoreId = scope.storeId;
+            session.activeMarketId = scope.marketId;
+            session.activeSalesChannelId = scope.salesChannelId;
             await this.connection.rawConnection.getRepository(Session).save(session, { reload: false });
             const updatedSerializedSession = await this.serializeSession(session);
             await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));

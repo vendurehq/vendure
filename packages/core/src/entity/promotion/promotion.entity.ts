@@ -5,13 +5,13 @@ import {
     OwnerKind,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
-import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
+import { Column, Entity, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
 import { AdjustmentSource } from '../../common/types/adjustment-source';
-import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
+import { Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
@@ -25,11 +25,6 @@ import {
 } from '../../config/promotion/promotion-action';
 import { PromotionCondition, PromotionConditionState } from '../../config/promotion/promotion-condition';
 import { couponCodesMatch } from '../../service/helpers/utils/coupon-codes-match';
-import {
-    ChannelCustomFieldsOptions,
-    readChannelCustomFields,
-} from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomPromotionFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
@@ -84,7 +79,7 @@ export type PromotionTestResult = boolean | PromotionState;
 @Entity()
 export class Promotion
     extends AdjustmentSource
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
+    implements SoftDeletable, HasCustomFields, Translatable, Owned
 {
     type = AdjustmentType.PROMOTION;
     private readonly allConditions: { [code: string]: PromotionCondition } = {};
@@ -143,33 +138,12 @@ export class Promotion
 
     @Column() enabled: boolean;
 
-    @ManyToMany(type => Channel, channel => channel.promotions)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
-
     // Declared explicitly: TypeORM 1.1.1+ defaults an undeclared inverse junction FK rule to CASCADE (#5594).
     @ManyToMany(type => Order, order => order.promotions, { onDelete: 'NO ACTION', onUpdate: 'NO ACTION' })
     orders: Order[];
 
     @Column(type => CustomPromotionFields)
     customFields: CustomPromotionFields;
-
-    /**
-     * @description
-     * Returns the values of the Promotion's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A Promotion loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
-     * for when to use this method, and its options.
-     *
-     * @since 4.0.0
-     */
-    getChannelCustomFields(
-        ctx: RequestContext,
-        options?: ChannelCustomFieldsOptions<CustomPromotionFields>,
-    ): Promise<Partial<CustomPromotionFields> | undefined> {
-        return readChannelCustomFields(ctx, Promotion, this, options);
-    }
 
     @Column('simple-json') conditions: ConfigurableOperation[];
 

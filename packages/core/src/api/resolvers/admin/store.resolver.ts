@@ -59,7 +59,6 @@ export class StoreResolver {
     @Query()
     @Allow(Permission.Authenticated)
     activeScope(@Ctx() ctx: RequestContext): ActiveScope {
-        // TODO(v4-channels P11-2): a context in the default Channel is global and has the default Store; a global scope will have no Store.
         return {
             isGlobal: ctx.isGlobal,
             store: ctx.store,

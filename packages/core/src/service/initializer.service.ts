@@ -26,12 +26,12 @@ import {
 } from '../migration-utils/v4_0_stores_prices';
 
 import { AdministratorService } from './services/administrator.service';
-import { ChannelService } from './services/channel.service';
 import { GlobalSettingsService } from './services/global-settings.service';
 import { RoleService } from './services/role.service';
 import { SellerService } from './services/seller.service';
 import { ShippingMethodService } from './services/shipping-method.service';
 import { StockLocationService } from './services/stock-location.service';
+import { StoreService } from './services/store.service';
 import { TaxRateService } from './services/tax-rate.service';
 import { ZoneService } from './services/zone.service';
 
@@ -47,7 +47,7 @@ export class InitializerService {
     constructor(
         private connection: TransactionalConnection,
         private zoneService: ZoneService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private roleService: RoleService,
         private administratorService: AdministratorService,
         private shippingMethodService: ShippingMethodService,
@@ -83,7 +83,7 @@ export class InitializerService {
         // After the Store mirror, which writes the base lists that the prices go to
         await withChannelsMigrationHint(() => this.ensureProductVariantPricesMigrated());
         await this.warnAboutLegacyTables();
-        await this.channelService.initChannels();
+        await this.storeService.initStores();
         await this.roleService.initRoles();
         await this.administratorService.initAdministrators();
         await this.shippingMethodService.initShippingMethods();
@@ -173,7 +173,7 @@ export class InitializerService {
             await queryRunner.release();
         }
         // The check may have written Stores, and a migration before it may have too
-        this.channelService.clearStoreCaches();
+        this.storeService.clearStoreCaches();
     }
 
     /**

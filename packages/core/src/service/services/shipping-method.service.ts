@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignShippingMethodsToChannelInput,
     ConfigurableOperationDefinition,
     CreateShippingMethodInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemoveShippingMethodsFromChannelInput,
     UpdateShippingMethodInput,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
@@ -15,11 +13,11 @@ import { In, IsNull, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
-import { assertFound, idsAreEqual } from '../../common/utils';
+import { assertFound } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
@@ -37,11 +35,8 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
-import { getAdminReadChannelId, getStoreIdOfRead, readsEveryOwner } from '../helpers/utils/owner-scope';
-
-import { ChannelService } from './channel.service';
-import { RoleService } from './role.service';
+import { changeOwner } from '../helpers/utils/owner-assignment';
+import { getReadableOwners, readsEveryOwner } from '../helpers/utils/owner-scope';
 
 /**
  * @description
@@ -55,9 +50,7 @@ export class ShippingMethodService {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private roleService: RoleService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private configArgService: ConfigArgService,
         private translatableSaver: TranslatableSaver,
         private customFieldRelationService: CustomFieldRelationService,
@@ -86,8 +79,7 @@ export class ShippingMethodService {
             .build(ShippingMethod, options, {
                 relations,
                 where: { deletedAt: IsNull() },
-                channelId: getAdminReadChannelId(ctx),
-                // A list which is not limited to a Channel has no order of its own
+                owners: getReadableOwners(ctx),
                 orderBy: options?.sort ? undefined : { createdAt: 'ASC' },
                 ctx,
             })
@@ -107,12 +99,16 @@ export class ShippingMethodService {
     ): Promise<Translated<ShippingMethod> | undefined> {
         let shippingMethod: ShippingMethod | undefined | null;
         // Omitted, the read is an Admin API read, which in a global context is not limited to a
-        // Channel. `true` is for pricing, which uses the methods of the context's Channel and the
-        // Sellers' methods, which are assigned to no Channel and ship only their Seller's lines.
+        // Store. `true` is for pricing, which uses the methods of the context's Store and the
+        // Sellers' methods, which ship only their Seller's lines.
         const unscoped = filterOnChannel === false || (filterOnChannel == null && readsEveryOwner(ctx));
-        const channelId = unscoped ? undefined : filterOnChannel ? ctx.storeId : getAdminReadChannelId(ctx);
+        const owners = unscoped
+            ? undefined
+            : filterOnChannel
+              ? ([{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }] as const)
+              : getReadableOwners(ctx);
 
-        if (unscoped) {
+        if (!owners) {
             shippingMethod = await this.connection.getRepository(ctx, ShippingMethod).findOne({
                 where: {
                     id: shippingMethodId,
@@ -121,11 +117,11 @@ export class ShippingMethodService {
                 relations: findOptionsArrayToObject<ShippingMethod>(relations),
             });
         } else {
-            shippingMethod = await this.connection.findOneInChannel(
+            shippingMethod = await this.connection.findOneOwnedBy(
                 ctx,
                 ShippingMethod,
                 shippingMethodId,
-                channelId,
+                owners,
                 {
                     relations,
                     ...(includeDeleted === false ? { where: { deletedAt: IsNull() } } : {}),
@@ -174,20 +170,16 @@ export class ShippingMethodService {
                 method.ownerSellerId = owner.ownerSellerId;
             },
         });
-        await assignToOwnerChannel(ctx, this.eventBus, shippingMethod, owner);
-        const newShippingMethod = await this.connection
-            .getRepository(ctx, ShippingMethod)
-            .save(shippingMethod);
         const shippingMethodWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,
             ShippingMethod,
             input,
-            newShippingMethod,
+            shippingMethod,
         );
         await this.eventBus.publish(
             new ShippingMethodEvent(ctx, shippingMethodWithRelations, 'created', input),
         );
-        return this.findSaved(ctx, newShippingMethod.id);
+        return this.findSaved(ctx, shippingMethod.id);
     }
 
     async update(ctx: RequestContext, input: UpdateShippingMethodInput): Promise<Translated<ShippingMethod>> {
@@ -253,7 +245,6 @@ export class ShippingMethodService {
             ctx,
             {
                 connection: this.connection,
-                channelService: this.channelService,
                 ownerAccessChecker: this.ownerAccessChecker,
             },
             ShippingMethod,
@@ -277,7 +268,7 @@ export class ShippingMethodService {
 
     async softDelete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const shippingMethod = await this.connection.getEntityOrThrow(ctx, ShippingMethod, id, {
-            channelId: getAdminReadChannelId(ctx),
+            owners: getReadableOwners(ctx),
             where: { deletedAt: IsNull() },
         });
         await this.ownerAccessChecker.assertCanEdit(ctx, shippingMethod, [
@@ -290,78 +281,6 @@ export class ShippingMethodService {
         return {
             result: DeletionResult.DELETED,
         };
-    }
-
-    async assignShippingMethodsToChannel(
-        ctx: RequestContext,
-        input: AssignShippingMethodsToChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateShippingMethod, Permission.UpdateSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const shippingMethods = await findOwnedForAssignment(
-            ctx,
-            this.connection,
-            ShippingMethod,
-            input.shippingMethodIds,
-        );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.assignToChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                ShippingMethod,
-                shippingMethods.map(method => method.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
-    }
-
-    async removeShippingMethodsFromChannel(
-        ctx: RequestContext,
-        input: RemoveShippingMethodsFromChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteShippingMethod, Permission.DeleteSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        const shippingMethods = await findOwnedForAssignment(
-            ctx,
-            this.connection,
-            ShippingMethod,
-            input.shippingMethodIds,
-        );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.removeFromChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                ShippingMethod,
-                shippingMethods.map(method => method.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
     }
 
     private assertAvailableToSellersAllowed(ownerSellerId: ID | null | undefined, value?: boolean | null) {
@@ -402,12 +321,11 @@ export class ShippingMethodService {
      * Sellers of an Order's lines, whose methods ship only their own lines.
      */
     async getActiveShippingMethods(ctx: RequestContext, sellerIds: ID[] = []): Promise<ShippingMethod[]> {
-        // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
-        const relations = { channels: true, customFields: true };
-        const shippingMethods = await this.connection.findInChannel(
+        const relations = { customFields: true };
+        const shippingMethods = await this.connection.findOwnedBy(
             ctx,
             ShippingMethod,
-            getStoreIdOfRead(ctx),
+            [{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }],
             {
                 where: { deletedAt: IsNull() },
                 relations,

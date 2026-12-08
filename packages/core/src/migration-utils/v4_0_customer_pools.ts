@@ -3,7 +3,6 @@ import { DataSource, EntityMetadata, QueryRunner, Table, TableColumn } from 'typ
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
-import { Channel } from '../entity/channel/channel.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
 
@@ -11,6 +10,7 @@ import {
     addTo,
     ChannelPools,
     CustomerData,
+    LegacyChannelRow,
     loadChannelPools,
     loadCustomerData,
     MigrationPlan,
@@ -77,7 +77,7 @@ export interface CustomerPoolsMigrationOptions {
      * Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
      * on the pools they are on, which is the default pool after migrateChannelsToStores().
      */
-    poolForChannel?: (channel: Channel) => string | Promise<string>;
+    poolForChannel?: (channel: LegacyChannelRow) => string | Promise<string>;
     /**
      * @description
      * Pre-v4 versions join every Customer to the default Channel, so that membership does not show

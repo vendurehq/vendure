@@ -2,11 +2,9 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     CreatePromotionResult,
     DeletionResponse,
-    MutationAssignPromotionsToChannelArgs,
     MutationCreatePromotionArgs,
     MutationDeletePromotionArgs,
     MutationDeletePromotionsArgs,
-    MutationRemovePromotionsFromChannelArgs,
     MutationUpdatePromotionArgs,
     Permission,
     QueryPromotionArgs,
@@ -131,26 +129,6 @@ export class PromotionResolver {
         @Args() args: MutationDeletePromotionsArgs,
     ): Promise<DeletionResponse[]> {
         return Promise.all(args.ids.map(id => this.promotionService.softDeletePromotion(ctx, id)));
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdatePromotion)
-    assignPromotionsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignPromotionsToChannelArgs,
-    ): Promise<Promotion[]> {
-        return this.promotionService.assignPromotionsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdatePromotion)
-    removePromotionsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemovePromotionsFromChannelArgs,
-    ): Promise<Promotion[]> {
-        return this.promotionService.removePromotionsFromChannel(ctx, args.input);
     }
 
     /**

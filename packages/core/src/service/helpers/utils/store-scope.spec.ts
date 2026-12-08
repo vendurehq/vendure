@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { registerStoreRecordEntity } from '../../../entity/store-record/store-record-registry';
@@ -43,19 +42,17 @@ describe('getStoreScope()', () => {
         ).toBeUndefined();
     });
 
-    it('is storeAssignment for Product and Collection, whose channels rows are keyed by Store', () => {
-        expect(getStoreScope(metadata(Product, [{ propertyName: 'channels', to: Channel }]))).toBe(
+    it('is storeAssignment for Product and Collection', () => {
+        expect(getStoreScope(metadata(Product, [{ propertyName: 'stores', to: Store }]))).toBe(
             'storeAssignment',
         );
-        expect(getStoreScope(metadata(Collection, [{ propertyName: 'channels', to: Channel }]))).toBe(
+        expect(getStoreScope(metadata(Collection, [{ propertyName: 'stores', to: Store }]))).toBe(
             'storeAssignment',
         );
     });
 
-    it('is undefined for an entity whose channels rows are keyed by Channel', () => {
-        expect(
-            getStoreScope(metadata(TaxCategory, [{ propertyName: 'channels', to: Channel }])),
-        ).toBeUndefined();
+    it('is undefined for an entity without a stores relation or StoreRecordColumns', () => {
+        expect(getStoreScope(metadata(TaxCategory, []))).toBeUndefined();
     });
 
     it('is storeRecord for an entity declared with StoreRecordColumns, and its subclasses', () => {

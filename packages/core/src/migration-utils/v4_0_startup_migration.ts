@@ -1,6 +1,6 @@
 import { QueryRunner } from 'typeorm';
 
-import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
+import { isWriteConflict } from '../connection/is-write-conflict';
 
 /**
  * Runs a data migration on startup, when synchronize is enabled and there is no migration to call

@@ -4,14 +4,13 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { In, IsNull, QueryResult, QueryRunner, Table } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { Channel } from '../entity/channel/channel.entity';
 import { PriceList } from '../entity/price-list/price-list.entity';
 import { Store } from '../entity/store/store.entity';
+import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/price-list/base-price-lists';
 import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
-import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/store-mirror/base-price-lists';
-import { findPureSellerChannelIds } from '../service/helpers/store-mirror/seller-channel-record';
 
-import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { escTable, getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
+import { findPureSellerChannelIds } from './v4_0_seller_channel_table';
 import { runStartupDataMigration } from './v4_0_startup_migration';
 import { hasRows } from './v4_0_stores_catalog_rows';
 
@@ -424,16 +423,21 @@ async function assignPriceLists(
         return { groups: [], skipped: [], unassigned: [], priceLists: 0 };
     }
     // Only the columns read here, so that a column added by a later migration can't break the query
-    const channels = await manager.getRepository(Channel).find({
-        where: { id: In(channelIds) },
-        select: {
-            id: true,
-            code: true,
-            defaultCurrencyCode: true,
-            availableCurrencyCodes: true,
-            pricesIncludeTax: true,
-        },
-    });
+    const sql = new MigrationSql(queryRunner);
+    const channels = await sql.rows<{
+        id: ID;
+        code: string;
+        defaultCurrencyCode: CurrencyCode;
+        availableCurrencyCodes: string | null;
+        pricesIncludeTax: boolean | number;
+    }>(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')}, ` +
+            `${esc('defaultCurrencyCode')} AS ${esc('defaultCurrencyCode')}, ` +
+            `${esc('availableCurrencyCodes')} AS ${esc('availableCurrencyCodes')}, ` +
+            `${esc('pricesIncludeTax')} AS ${esc('pricesIncludeTax')} ` +
+            `FROM ${sql.tbl('channel')} WHERE ${esc('id')} IN (:...channelIds)`,
+        { channelIds },
+    );
     const storeIds = new Set(
         (
             await manager.getRepository(Store).find({ where: { id: In(channelIds) }, select: { id: true } })
@@ -451,7 +455,7 @@ async function assignPriceLists(
             priceLists += await createGlobalDefaultLists(
                 queryRunner,
                 groups.filter(isDefault).map(group => group.currencyCode),
-                defaultChannel.pricesIncludeTax,
+                Boolean(defaultChannel.pricesIncludeTax),
             );
         }
         // Each Store gets a base list for every currency of its Markets, and for every other

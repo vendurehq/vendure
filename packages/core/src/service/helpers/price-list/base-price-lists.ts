@@ -11,7 +11,7 @@ import { Market } from '../../../entity/market/market.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { globalDefaultPriceListCode, storeBaseListCode } from '../price-list/global-default-price-list';
+import { globalDefaultPriceListCode, storeBaseListCode } from './global-default-price-list';
 
 /**
  * The base list a Store needs in one currency: the tax basis comes from the Store's Markets in that

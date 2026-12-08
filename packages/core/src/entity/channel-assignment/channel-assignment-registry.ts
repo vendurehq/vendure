@@ -3,9 +3,9 @@ import { Type } from '@vendure/common/lib/shared-types';
 // Kept free of entity imports, so that code which only needs the registry (e.g. DataSource
 // initialization) doesn't load the entity graph.
 
-export interface ChannelAssignmentEntityOptions {
+export interface StoreAssignmentBaseOptions {
     /**
-     * The ChannelAware entity which is assigned to Channels.
+     * The entity which is assigned to Stores.
      */
     entity: () => Type<any>;
     /**
@@ -15,41 +15,31 @@ export interface ChannelAssignmentEntityOptions {
      */
     entityProperty: string;
     /**
-     * The junction table of the entity's `channels` relation.
+     * The junction table of the entity's Store assignment.
      */
     tableName: string;
-    /**
-     * The `ON UPDATE` action of the junction table's foreign key to `channel`. TypeORM derives it
-     * from the inverse relation's options, so it differs between entities.
-     *
-     * @default 'NO ACTION'
-     */
-    channelOnUpdate?: 'CASCADE' | 'NO ACTION';
 }
 
 /**
- * What the rows of an assignment entity are keyed by: a Channel (`channelId`, declared with
- * `@ChannelAssignmentEntity()`) or a Store (`storeId`, declared with `@StoreAssignmentEntity()`).
+ * What the rows of an assignment entity are keyed by: always a Store (`storeId`).
  */
-export type AssignmentScope = 'channel' | 'store';
+export type AssignmentScope = 'store';
 
 /**
  * The options of a registered assignment entity: those it was declared with, and its scope.
  */
-export interface RegisteredAssignmentEntityOptions extends Omit<ChannelAssignmentEntityOptions, 'tableName'> {
+export interface RegisteredAssignmentEntityOptions extends Omit<StoreAssignmentBaseOptions, 'tableName'> {
     /**
-     * The junction table of the entity's `channels` relation. Not used with `storage: 'entity'`: the
+     * The junction table of the entity's Store assignment. Not used with `storage: 'entity'`: the
      * assignment entity's own `@Entity()` names its table.
      */
     tableName?: string;
-    /** @default 'channel' */
+    /** @default 'store' */
     scope?: AssignmentScope;
     /**
-     * How the rows are stored. `junction`: the table is the junction table of the entity's
-     * `channels` relation, keyed by the entity and the Channel or Store, and rows are added and
-     * removed through that relation. `entity`: the assignment entity is a table of its own, with its
-     * own primary key, such as {@link Listing}. Its rows are inserted and deleted directly, and the
-     * entity has no `channels` relation.
+     * How the rows are stored. `junction`: the table is the junction table keyed by the entity and
+     * the Store. `entity`: the assignment entity is a table of its own, with its own primary key,
+     * such as {@link Listing} or {@link CustomerStore}.
      *
      * @default 'junction'
      */
@@ -101,23 +91,21 @@ const registry = new Map<Type<any>, RegisteredAssignmentEntityOptions>();
 
 /**
  * @description
- * Returns the options of every class declared with `@ChannelAssignmentEntity()` or
- * `@StoreAssignmentEntity()`, keyed by class.
+ * Returns the options of every class declared with `@StoreAssignmentEntity()`, keyed by class.
  */
 export function getChannelAssignmentEntities(): Map<Type<any>, RegisteredAssignmentEntityOptions> {
     return registry;
 }
 
 /**
- * The property, and column, which holds the id of the Channel or Store of an assignment row:
- * `channelId` or `storeId`.
+ * The property, and column, which holds the id of the Store of an assignment row: `storeId`.
  */
-export function getAssignmentScopeIdProperty(options: { scope?: AssignmentScope }): 'channelId' | 'storeId' {
-    return options.scope === 'store' ? 'storeId' : 'channelId';
+export function getAssignmentScopeIdProperty(_options: { scope?: AssignmentScope }): 'storeId' {
+    return 'storeId';
 }
 
 /**
- * The property under which a channel assignment row of the active Channel is loaded onto an entity,
+ * The property under which a Store assignment row of the active Store is loaded onto an entity,
  * by the ListQueryBuilder (the `loadChannelAssignment` option) or the TransactionalConnection. Not a
  * column, nor part of the GraphQL schema.
  *

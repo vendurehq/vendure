@@ -1,5 +1,7 @@
 import { CommandErrorDefinition } from '@vendure/common/lib/command';
 import {
+    CurrencyCode,
+    LanguageCode,
     StoreReadinessFinding,
     StoreReadinessFix,
     StoreReadinessSeverity,
@@ -8,10 +10,23 @@ import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { idsAreEqual } from '../../../common/utils';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
+
+/**
+ * The Store and its default Market / SalesChannel settings checked by store readiness checks.
+ */
+export interface StoreReadinessTarget {
+    id: ID;
+    code: string;
+    token: string;
+    defaultLanguageCode: LanguageCode;
+    defaultCurrencyCode: CurrencyCode;
+    pricesIncludeTax: boolean;
+    taxCountryCode?: string | null;
+    defaultTaxZone?: Zone | null;
+    defaultShippingZone?: Zone | null;
+}
 
 /**
  * The report, its findings and their fixes are the generated Admin API types, so the service, the
@@ -35,8 +50,8 @@ export interface ChannelReadinessInput {
      * is priced with a context of its own.
      */
     newContext: () => Promise<RequestContext>;
-    /** The Channel, with its default Zones loaded. */
-    channel: Channel;
+    /** The Store, with its default Market's zones and default SalesChannel token. */
+    channel: StoreReadinessTarget;
     /** The Markets of the Channel's Store, with their stock locations, default tax Zone and countries. */
     markets: Market[];
     /** The Market which mirrors the Channel, so the Channel checks cover its tax settings. */
@@ -57,8 +72,8 @@ export interface ChannelReadinessInput {
  * @since 4.0.0
  */
 export const STORE_READINESS_FIX_TOOLS = [
-    'set_active_channel',
-    'update_channel',
+    'set_active_store',
+    'update_store',
     'list_zones',
     'update_zone',
     'enable_countries',
@@ -87,14 +102,14 @@ export function adminToolPath(tool: (typeof STORE_READINESS_FIX_TOOLS)[number]):
  * finding is about another Channel, the fixes start by switching to it.
  */
 export function inChannel(input: ChannelReadinessInput, fixes: StoreReadinessFix[]): StoreReadinessFix[] {
-    if (fixes.length === 0 || idsAreEqual(input.callerStoreId, getStoreIdOfChannel(input.channel.id))) {
+    if (fixes.length === 0 || idsAreEqual(input.callerStoreId, input.channel.id)) {
         return fixes;
     }
     return [
         {
-            path: adminToolPath('set_active_channel'),
-            input: { channelToken: input.channel.token },
-            description: `Switch to channel "${input.channel.code}", which this finding is about.`,
+            path: adminToolPath('set_active_store'),
+            input: { id: input.channel.id },
+            description: `Switch to store "${input.channel.code}", which this finding is about.`,
         },
         ...fixes,
     ];

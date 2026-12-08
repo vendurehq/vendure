@@ -57,7 +57,6 @@ import { AuthService } from './services/auth.service';
 import { BuyerIdentityService } from './services/buyer-identity.service';
 import { BuyerTargetService } from './services/buyer-target.service';
 import { BuyerVisibilityService } from './services/buyer-visibility.service';
-import { ChannelService } from './services/channel.service';
 import { CollectionService } from './services/collection.service';
 import { CountryService } from './services/country.service';
 import { CustomerGroupService } from './services/customer-group.service';
@@ -107,7 +106,6 @@ const services = [
     ApiKeyService,
     AssetService,
     AuthService,
-    ChannelService,
     CollectionService,
     CountryService,
     CustomerGroupService,

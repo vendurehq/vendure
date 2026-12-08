@@ -18,7 +18,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductOptionGroupTranslation } from '../../../entity/product-option-group/product-option-group-translation.entity';
@@ -31,13 +30,13 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { ProductAsset } from '../../../entity/product/product-asset.entity';
 import { ProductTranslation } from '../../../entity/product/product-translation.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
 import { BasePriceService } from '../../../service/helpers/price-list/base-price.service';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
 import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
-import { ChannelService } from '../../../service/services/channel.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
 
 /**
@@ -85,8 +84,6 @@ export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
  */
 @Injectable()
 export class FastImporterService {
-    private defaultChannel: Channel;
-    // TODO(v4-channels P11-2): initialize(channel) goes with Channel; take the RequestContext in each method, so concurrent imports can't share it.
     private importCtx: RequestContext;
     /** The lists that the import writes prices to, by owner and currency (legacy `initialize()` path) */
     private priceLists = new Map<string, PriceList>();
@@ -96,7 +93,6 @@ export class FastImporterService {
     /** @internal */
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private stockMovementService: StockMovementService,
         private translatableSaver: TranslatableSaver,
         private requestContextService: RequestContextService,
@@ -108,26 +104,23 @@ export class FastImporterService {
 
     /**
      * @description
-     * This should be called prior to any of the import methods, as it establishes the
-     * default Channel as well as the context in which the new entities will be created.
+     * Establishes the default {@link RequestContext} used when import methods are called without
+     * a per-call `ctx`.
      *
-     * Without an argument, the import runs in the default Channel, in a global context: a shared
-     * import. A global RequestContext, or the default Channel, also gives a shared import. Another
-     * Channel, or a RequestContext which is not global, gives an import for that Channel's Store.
-     * See the description of this service. Since v4.0, it accepts a RequestContext, and an import
-     * without a Channel writes global data only.
+     * Without an argument, the import runs in a global context: a shared import. A global
+     * RequestContext also gives a shared import. A {@link Store}, or a non-global RequestContext,
+     * gives an import for that Store.
      */
-    async initialize(channelOrCtx?: Channel | RequestContext) {
-        if (channelOrCtx instanceof RequestContext) {
-            this.importCtx = channelOrCtx;
+    async initialize(storeOrCtx?: Store | RequestContext) {
+        if (storeOrCtx instanceof RequestContext) {
+            this.importCtx = storeOrCtx;
         } else {
             this.importCtx = await this.requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: channelOrCtx ?? (await this.channelService.getDefaultChannel()),
-                isGlobal: channelOrCtx ? undefined : true,
+                store: storeOrCtx,
+                isGlobal: storeOrCtx ? false : true,
             });
         }
-        this.defaultChannel = await this.channelService.getDefaultChannel(this.importCtx);
         this.priceLists.clear();
     }
 
@@ -143,16 +136,14 @@ export class FastImporterService {
     }
 
     /**
-     * The Channels whose Stores get assignment rows for a new entity: none in a shared import. In a
-     * Store import, the import Store and the default Channel, as `ChannelService.assignToCurrentChannel()`
-     * assigns them.
+     * The Stores that get assignment rows for a new entity: none in a shared import,
+     * and the import Store in a Store import.
      */
-    private async getStoreRowChannelIds(ctx: RequestContext): Promise<ID[]> {
-        if (ctx.isGlobal) {
+    private getStoreRowIds(ctx: RequestContext): ID[] {
+        if (ctx.isGlobal || !ctx.store) {
             return [];
         }
-        const defaultChannelId = await this.getDefaultChannelId(ctx);
-        return unique([defaultChannelId, ctx.storeId]);
+        return [ctx.store.id];
     }
 
     /**
@@ -161,7 +152,7 @@ export class FastImporterService {
      */
     async createProduct(input: CreateProductInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
-        const storeRowChannelIds = await this.getStoreRowChannelIds(importCtx);
+        const storeRowIds = this.getStoreRowIds(importCtx);
         // https://github.com/vendurehq/vendure/issues/2053
         // normalizes slug without validation for faster performance
         input.translations.map(translation => {
@@ -177,10 +168,12 @@ export class FastImporterService {
             translationType: ProductTranslation,
             beforeSave: p => {
                 Object.assign(p, getDefaultCreateOwner(importCtx));
-                p.channels = storeRowChannelIds.map(id => ({ id }) as Channel);
                 this.setProductRelations(p, input);
             },
         });
+        if (storeRowIds.length) {
+            await this.channelAssignmentService.insertRows(importCtx, Product, product.id, storeRowIds);
+        }
         if (input.assetIds) {
             await this.saveAssets(importCtx, ProductAsset, 'productId', product.id, input.assetIds, false);
         }
@@ -230,7 +223,6 @@ export class FastImporterService {
      */
     async createProductOptionGroup(input: CreateProductOptionGroupInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
-        const optionChannelIds = await this.getOptionChannelIds(importCtx);
         const group = await this.translatableSaver.create({
             ctx: importCtx,
             input,
@@ -238,7 +230,6 @@ export class FastImporterService {
             translationType: ProductOptionGroupTranslation,
             beforeSave: g => {
                 Object.assign(g, getDefaultCreateOwner(importCtx));
-                g.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return group.id;
@@ -250,7 +241,6 @@ export class FastImporterService {
      */
     async createProductOption(input: CreateProductOptionInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
-        const optionChannelIds = await this.getOptionChannelIds(importCtx);
         const option = await this.translatableSaver.create({
             ctx: importCtx,
             input,
@@ -258,21 +248,9 @@ export class FastImporterService {
             translationType: ProductOptionTranslation,
             beforeSave: po => {
                 po.group = { id: input.productOptionGroupId } as any;
-                po.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return option.id;
-    }
-
-    /**
-     * The Channels of a new ProductOptionGroup or ProductOption. They are assigned to the default
-     * Channel in a shared import too, because their Channel tables still filter what each Channel
-     * sees.
-     */
-    private async getOptionChannelIds(ctx: RequestContext): Promise<ID[]> {
-        // TODO(v4-channels P11-2): the option group and option Channel tables stay as a filter next to the owner until Channel goes; then a shared import writes none.
-        const defaultChannelId = await this.getDefaultChannelId(ctx);
-        return unique([defaultChannelId, ...(ctx.store ? [ctx.store.id] : [])]);
     }
 
     /**
@@ -374,7 +352,7 @@ export class FastImporterService {
         // The SKU is not checked for uniqueness, just as slugs are not validated here (see
         // createProduct), so that an import is not slowed down or stopped by existing data.
         const importCtx = this.resolveCtx(ctx);
-        const storeRowChannelIds = await this.getStoreRowChannelIds(importCtx);
+        const storeRowIds = this.getStoreRowIds(importCtx);
         if (!input.optionIds) {
             input.optionIds = [];
         }
@@ -398,12 +376,12 @@ export class FastImporterService {
                 variant.product = { id: input.productId } as any;
             },
         });
-        if (storeRowChannelIds.length) {
+        if (storeRowIds.length) {
             await this.channelAssignmentService.insertRows(
                 importCtx,
                 ProductVariant,
                 createdVariant.id,
-                storeRowChannelIds,
+                storeRowIds,
             );
         }
         if (input.assetIds) {
@@ -662,16 +640,8 @@ export class FastImporterService {
         return this.importCtx;
     }
 
-    private async getDefaultChannelId(ctx: RequestContext): Promise<ID> {
-        if (this.defaultChannel) {
-            return this.defaultChannel.id;
-        }
-        this.defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        return this.defaultChannel.id;
-    }
-
     private ensureInitialized() {
-        if (!this.defaultChannel || !this.importCtx) {
+        if (!this.importCtx) {
             throw new Error(
                 "The FastImporterService must be initialized with a call to 'initialize()' before importing data",
             );
