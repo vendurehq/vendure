@@ -117,11 +117,12 @@ export async function migrateStockLocationOwners(
         }
     }
 
+    const storeRows = await sql.rows<{ id: ID }>(`SELECT ${esc('id')} AS ${esc('id')} FROM ${tbl('store')}`);
+    const validStoreIds = new Set(storeRows.map(s => String(s.id)));
+
     // Copy any legacy v3 stock_location_channels_channel rows into stock_location_store
     // (excluding pure seller channels which have no Store row)
     if (hasLegacyJoin && hasStoreJoin) {
-        const storeRows = await sql.rows<{ id: ID }>(`SELECT ${esc('id')} AS ${esc('id')} FROM ${tbl('store')}`);
-        const validStoreIds = new Set(storeRows.map(s => String(s.id)));
         for (const link of legacyLinks) {
             if (pureSellerChannelIds.has(String(link.channelId))) {
                 continue;
@@ -148,6 +149,7 @@ export async function migrateStockLocationOwners(
     const shared: SharedStockLocation[] = [];
     for (const location of locations) {
         const locationChannels = (channelIdsByLocation.get(String(location.id)) ?? [])
+            .filter(id => !pureSellerChannelIds.has(String(id)) && validStoreIds.has(String(id)))
             .map(id => channelById.get(String(id)))
             .filter((c): c is { id: ID; code: string; createdAt: Date } => c != null)
             .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());

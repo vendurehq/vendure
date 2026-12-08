@@ -65,8 +65,11 @@ export interface SlugConflict {
  */
 export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugConflict[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
+    const scopeTable = (await queryRunner.hasTable(qualifiedTableName(queryRunner, 'channel')))
+        ? 'channel'
+        : 'store';
     const defaultRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, 'channel'))}
+        `SELECT ${esc('id')} FROM ${escTable(queryRunner, qualifiedTableName(queryRunner, scopeTable))}
          WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
     );
     if (!defaultRows.length) {
@@ -82,7 +85,7 @@ export async function findSlugConflicts(queryRunner: QueryRunner): Promise<SlugC
     for (const table of tables) {
         const assignments = await findCatalogAssignmentTable(queryRunner, table.base);
         const rows = [
-            ...(await readSlugRows(queryRunner, table, assignments)),
+            ...(await readSlugRows(queryRunner, table, assignments, scopeTable)),
             ...(await readImplicitSlugRows(queryRunner, table)),
         ];
         conflicts.push(...findConflictsInRows(table.entity, rows, defaultChannelId));
@@ -113,6 +116,7 @@ async function readSlugRows(
     queryRunner: QueryRunner,
     { base, softDelete }: SlugTable,
     assignments: { table: string; scopeIdColumn: string },
+    scopeTable: 'channel' | 'store',
 ): Promise<SlugRow[]> {
     const esc = (name: string) => getDataSource(queryRunner).driver.escape(name);
     // Tables with the entityPrefix and, on Postgres, the schema of the connection options
@@ -131,7 +135,7 @@ async function readSlugRows(
          INNER JOIN ${tbl(base)} b ON b.${esc('id')} = t.${esc('baseId')}
          ${joinSharedSlugs(queryRunner, base)}
          INNER JOIN ${escTable(queryRunner, assignments.table)} j ON j.${esc(`${base}Id`)} = b.${esc('id')}
-         INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = j.${scopeId}
+         INNER JOIN ${tbl(scopeTable)} c ON c.${esc('id')} = j.${scopeId}
          WHERE t.${esc('slug')} IS NOT NULL ${notDeleted}`,
     );
 }
