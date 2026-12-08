@@ -54,6 +54,7 @@ const LOGIN = gql`
 export class SimpleGraphQLClient {
     private authToken: string;
     private channelToken: string | null = null;
+    private autoScopedStore = false;
     private headers: { [key: string]: any } = {
         'Apollo-Require-Preflight': 'true',
     };
@@ -79,6 +80,9 @@ export class SimpleGraphQLClient {
      * `null` stops sending the header.
      */
     setChannelToken(token: string | null) {
+        if (this.autoScopedStore) {
+            this.setStoreHeader(undefined);
+        }
         this.channelToken = token;
         this.setHeader(
             this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
@@ -105,6 +109,7 @@ export class SimpleGraphQLClient {
      * @since 4.0.0
      */
     setStoreHeader(storeId: string | undefined) {
+        this.autoScopedStore = false;
         this.setHeader(
             this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
             storeId ?? null,
@@ -250,6 +255,9 @@ export class SimpleGraphQLClient {
     async asUserWithCredentials(username: string, password: string) {
         // first log out as the current user
         if (this.authToken) {
+            if (this.autoScopedStore) {
+                this.setStoreHeader(undefined);
+            }
             await this.query(gql`
                 mutation {
                     logout {
@@ -259,6 +267,18 @@ export class SimpleGraphQLClient {
             `);
         }
         const result = await this.query(LOGIN, { username, password });
+        const scopes = result.login?.scopes;
+        if (
+            scopes &&
+            scopes.global.length === 0 &&
+            scopes.stores.length === 1 &&
+            scopes.sellers.length === 0 &&
+            this.getStoreHeader() === undefined &&
+            this.channelToken === null
+        ) {
+            this.setStoreHeader(scopes.stores[0].storeId);
+            this.autoScopedStore = true;
+        }
         return result.login;
     }
 
@@ -279,6 +299,9 @@ export class SimpleGraphQLClient {
      * Logs out so that the client is then treated as an anonymous user.
      */
     async asAnonymousUser() {
+        if (this.autoScopedStore) {
+            this.setStoreHeader(undefined);
+        }
         await this.query(gql`
             mutation {
                 logout {
