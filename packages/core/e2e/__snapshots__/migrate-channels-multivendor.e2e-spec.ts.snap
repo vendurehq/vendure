@@ -278,6 +278,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",
+    "settingsStoreScopes",
     "sellerChannels",
     "pluginEntities",
   ],

@@ -93,13 +93,16 @@ describe('storeReadiness', () => {
         const report = await check();
         expect(report.ready).toBe(false);
         const finding = report.findings.find(f => f.code === 'store.channel.no-payment-method');
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
+        const activeChannel = activeScope.store;
         expect(finding).toMatchObject({
             severity: 'ERROR',
             dashboardUrl: '/payment-methods',
@@ -245,19 +248,24 @@ describe('storeReadiness', () => {
     });
 
     it('reports a tax-inclusive channel whose default tax zone has no zone rate for a tax category', async () => {
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
-                    defaultTaxZone {
+                activeScope {
+                    store {
                         id
-                        members {
+                    }
+                    market {
+                        defaultTaxZone {
                             id
+                            members {
+                                id
+                            }
                         }
                     }
                 }
             }
         `);
+        const activeChannel = { id: activeScope.store.id, defaultTaxZone: activeScope.market.defaultTaxZone };
         const defaultTaxZone = activeChannel.defaultTaxZone;
         const { createTaxCategory } = await adminClient.query(
             gql`
@@ -469,13 +477,16 @@ describe('storeReadiness', () => {
     });
 
     it('reports a channel currency that has no variant prices', async () => {
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
+        const activeChannel = activeScope.store;
         await adminClient.query(
             gql`
                 mutation ($input: UpdateChannelInput!) {
@@ -688,13 +699,16 @@ describe('storeReadiness', () => {
     it('warns about the variants whose price rises with quantity', async () => {
         const code = 'store.channel.price-rises-with-quantity';
         expect(codes(await check())).not.toContain(code);
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
+        const activeChannel = activeScope.store;
 
         async function createList(
             name: string,
@@ -1161,13 +1175,16 @@ describe('storeReadiness', () => {
             `,
             { input: { code: 'catalog-only', description: 'Catalog only', permissions: ['ReadCatalog'] } },
         );
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
+        const activeChannel = activeScope.store;
         await adminClient.query(
             gql`
                 mutation ($input: CreateAdministratorInput!) {
