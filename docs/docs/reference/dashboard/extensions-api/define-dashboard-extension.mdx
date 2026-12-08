@@ -4,7 +4,7 @@ generated: true
 ---
 ## defineDashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="114" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/define-dashboard-extension.ts" sourceLine="115" packageName="@vendure/dashboard" since="3.3.0" />
 
 The main entry point for extensions to the React-based dashboard. Every dashboard extension
 must contain a call to this function, usually in the entry point file that is referenced by
@@ -54,7 +54,7 @@ Parameters
 
 ## DashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="42" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="43" packageName="@vendure/dashboard" since="3.3.0" />
 
 This is the main interface for defining _all_ extensions to the dashboard.
 
@@ -85,6 +85,7 @@ interface DashboardExtension {
     login?: DashboardLoginExtensions;
     historyEntries?: DashboardHistoryEntryComponent[];
     refundDestinations?: DashboardRefundDestinationDefinition[];
+    priceListTargetInputs?: DashboardPriceListTargetInputDefinition[];
     toolbarItems?: DashboardToolbarItemDefinition[];
     customProviders?: DashboardCustomProviderDefinition[];
 }
@@ -200,6 +201,12 @@ in the Order or Customer history lists.
 Allows the presentation of a refund destination to be customised in the refund dialog,
 adding a label, an icon and an optional configuration component. The destination itself is
 defined on the backend by a `RefundDestinationStrategy`.
+### priceListTargetInputs
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/price-list-target-inputs#dashboardpricelisttargetinputdefinition'>DashboardPriceListTargetInputDefinition</a>[]`}  since="4.0.0"  />
+
+Registers an input for a price list target type which a plugin's `BuyerTargetStrategy`
+adds. Without one, the price list page shows a text input for the type's `targetId`.
 ### toolbarItems
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/toolbar#dashboardtoolbaritemdefinition'>DashboardToolbarItemDefinition</a>[]`}  since="3.5.3"  />

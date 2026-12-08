@@ -37,6 +37,26 @@ generated: true
 }`}
 </GraphQLDoc>
 
+<a name="activescope"></a>
+
+## activeScope
+
+<GraphQLDoc
+  type="query"
+  typeName="activeScope"
+  typeLinks={{
+    ActiveScope: '/reference/graphql-api/admin/object-types#activescope',
+  }}
+>
+{`"""
+The scope of the request: global, or a Store with its Market and SalesChannel, and the Seller
+of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
+"""
+type Query {
+  activeScope: ActiveScope!
+}`}
+</GraphQLDoc>
+
 <a name="administrator"></a>
 
 ## administrator
@@ -1062,6 +1082,30 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="productstorelistings"></a>
+
+## productStoreListings
+
+<GraphQLDoc
+  type="query"
+  typeName="productStoreListings"
+  typeLinks={{
+    ProductStoreListingList: '/reference/graphql-api/admin/object-types#productstorelistinglist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+  }}
+>
+{`"""
+The listing of a Product in each Store the active administrator reads the catalog of: one row
+per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
+without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
+without a row (see the implicit field), and such Stores are included. Since 4.0.0
+"""
+type Query {
+  productStoreListings(productId: ID!, options: StoreListingListOptions): ProductStoreListingList!
+}`}
+</GraphQLDoc>
+
 <a name="productvariant"></a>
 
 ## productVariant
@@ -1077,6 +1121,28 @@ type Query {
 {`"""Get a ProductVariant by id"""
 type Query {
   productVariant(id: ID!): ProductVariant
+}`}
+</GraphQLDoc>
+
+<a name="productvariantstorelistings"></a>
+
+## productVariantStoreListings
+
+<GraphQLDoc
+  type="query"
+  typeName="productVariantStoreListings"
+  typeLinks={{
+    ProductVariantStoreListingList: '/reference/graphql-api/admin/object-types#productvariantstorelistinglist',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingListOptions: '/reference/graphql-api/admin/input-types#storelistinglistoptions',
+  }}
+>
+{`"""
+The shop's listing of a ProductVariant in each Store the active administrator reads the catalog
+of, with the Sellers' Listings there. Paged and sorted like productStoreListings. Since 4.0.0
+"""
+type Query {
+  productVariantStoreListings(productVariantId: ID!, options: StoreListingListOptions): ProductVariantStoreListingList!
 }`}
 </GraphQLDoc>
 
@@ -1536,6 +1602,24 @@ type Query {
 }`}
 </GraphQLDoc>
 
+<a name="store"></a>
+
+## store
+
+<GraphQLDoc
+  type="query"
+  typeName="store"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""A Store the active administrator holds any permission in. Since 4.0.0"""
+type Query {
+  store(id: ID!): Store
+}`}
+</GraphQLDoc>
+
 <a name="storereadiness"></a>
 
 ## storeReadiness
@@ -1554,6 +1638,27 @@ active user holds ReadSettings, or only the given ones. It writes nothing.
 """
 type Query {
   storeReadiness(channelIds: [ID!]): StoreReadinessReport!
+}`}
+</GraphQLDoc>
+
+<a name="stores"></a>
+
+## stores
+
+<GraphQLDoc
+  type="query"
+  typeName="stores"
+  typeLinks={{
+    StoreList: '/reference/graphql-api/admin/object-types#storelist',
+    StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
+  }}
+>
+{`"""
+Lists the Stores the active administrator holds any permission in: every Store for an
+administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+"""
+type Query {
+  stores(options: StoreListOptions): StoreList!
 }`}
 </GraphQLDoc>
 

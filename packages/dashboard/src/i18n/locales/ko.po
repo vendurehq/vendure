@@ -35,6 +35,10 @@ msgstr "항목 선택"
 msgid "View changes"
 msgstr "변경사항 보기"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Failed to create the price list"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "추적 코드"
@@ -72,6 +76,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "새 역할"
+
+#. placeholder {0}: row.pendingSellerListings
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} pending"
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apartment, suite, etc."
@@ -122,6 +131,10 @@ msgstr "외부 인증 전략 사용: {strategy}"
 msgid "Select a reason..."
 msgstr "사유 선택..."
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Implicit"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
@@ -136,6 +149,11 @@ msgstr "제목 5"
 msgid "Failed to add payment"
 msgstr "결제 추가 실패"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "New store"
+msgstr ""
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "업데이트 일시"
@@ -149,6 +167,10 @@ msgstr "전역 설정 업데이트 실패"
 msgid "Successfully fulfilled order"
 msgstr "주문이 이행되었습니다"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Failed to update listing status"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant"
 msgstr ""
@@ -157,6 +179,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 msgid "Are you sure you want to delete {0} {entityName}?"
 msgstr "{0}개 {entityName}을(를) 삭제하시겠습니까?"
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Add store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
@@ -181,6 +207,10 @@ msgstr "삭제되었습니다"
 #~ msgid "Remove from current channel"
 #~ msgstr "현재 채널에서 제거"
 
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Any Seller"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Deleted {selectionLength} assets"
 msgstr "{selectionLength}개 에셋이 삭제되었습니다"
@@ -193,13 +223,14 @@ msgstr "세율이 업데이트되었습니다"
 msgid "Enter custom reason..."
 msgstr "사용자 지정 사유 입력..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
 msgstr "유형"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The default currency is chosen from this list."
-msgstr "기본 통화는 이 목록에서 선택됩니다."
+#~ msgid "The default currency is chosen from this list."
+#~ msgstr "기본 통화는 이 목록에서 선택됩니다."
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: entityName.toLowerCase()
@@ -223,6 +254,10 @@ msgstr "더 추가 ({0}개 선택됨)"
 #~ msgid "View values"
 #~ msgstr "값 보기"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Default price"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
 msgstr "행 삭제"
@@ -237,6 +272,10 @@ msgctxt "current channel"
 msgid "Current"
 msgstr "현재"
 
+#: src/app/routes/_authenticated/_stores/stores.tsx
+msgid "New Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
 msgstr "이행 없음"
@@ -248,14 +287,15 @@ msgstr "이행 없음"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, other {{2}개 재고 위치 삭제 실패: {messages}}}"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
-msgstr "이 옵션을 활성화하면 상품 카탈로그에 입력된 가격에 기본 세금 지역의 세금이 포함됩니다."
+#~ msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
+#~ msgstr "이 옵션을 활성화하면 상품 카탈로그에 입력된 가격에 기본 세금 지역의 세금이 포함됩니다."
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -275,7 +315,7 @@ msgstr "임시 저장 주문이 완료되었습니다"
 msgid "Auto refresh: {0}"
 msgstr "자동 새로고침: {0}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Out of stock threshold"
 msgstr ""
 
@@ -317,6 +357,14 @@ msgstr "판매자"
 msgid "Options"
 msgstr "옵션"
 
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Listing created"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "When enabled, this variant is available in every Store where it is listed"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr ""
@@ -329,7 +377,9 @@ msgstr ""
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, other {{fulfilled}개 작업이 취소되었습니다}}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
 msgstr "판매자"
 
@@ -343,8 +393,8 @@ msgid "Add payment"
 msgstr "결제 추가"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Expand"
@@ -383,6 +433,10 @@ msgstr "이행 처리기"
 msgid "Orders"
 msgstr "주문"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Priority"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #~ msgid "Select roles"
 #~ msgstr "역할 선택"
@@ -412,6 +466,12 @@ msgstr ""
 #~ msgid "All resources are up and running"
 #~ msgstr "모든 리소스가 정상 작동 중입니다"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Product variant"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -427,6 +487,8 @@ msgstr ""
 msgid "Failed to create administrator"
 msgstr "관리자 생성 실패"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -476,12 +538,20 @@ msgstr "고객 그룹이 업데이트되었습니다"
 msgid "Custom fields changed"
 msgstr "사용자 정의 필드가 변경되었습니다"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Other currencies"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully created stock location"
 msgstr "재고 위치가 생성되었습니다"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Hide for now"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Shoppers can buy the variant in this Store."
 msgstr ""
 
 #: src/app/routes/_authenticated/index.tsx
@@ -516,6 +586,10 @@ msgstr "알 수 없는 오류"
 msgid "Uploading image..."
 msgstr ""
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "List"
+msgstr ""
+
 #. placeholder {0}: fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
@@ -541,6 +615,11 @@ msgstr "고객이 생성되었습니다"
 msgid "More"
 msgstr ""
 
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Global"
+msgstr ""
+
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
 msgid "Last 7 days"
@@ -548,8 +627,8 @@ msgstr "최근 7일"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Failed to create channel"
-msgstr "채널 생성 실패"
+#~ msgid "Failed to create channel"
+#~ msgstr "채널 생성 실패"
 
 #: src/lib/components/layout/dev-mode-indicator.tsx
 #: src/lib/components/layout/nav-user.tsx
@@ -560,9 +639,18 @@ msgstr "개발 모드"
 msgid "New Role"
 msgstr "새 역할"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Percentage off"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
 msgstr "에셋 삭제 실패: {message}"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "List variants in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Return to stock"
@@ -572,6 +660,7 @@ msgstr "재고로 반환"
 msgid "Visibility"
 msgstr "공개 설정"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -605,8 +694,12 @@ msgid "Choose your preferred display language and locale settings"
 msgstr "원하는 표시 언어와 로케일 설정을 선택하세요"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Successfully removed {successCount} option groups from channel"
-msgstr "채널에서 {successCount}개 옵션 그룹이 제거되었습니다"
+#~ msgid "Successfully removed {successCount} option groups from channel"
+#~ msgstr "채널에서 {successCount}개 옵션 그룹이 제거되었습니다"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully updated sales channel"
+msgstr ""
 
 #. placeholder {0}: scope.storeId
 #: src/lib/hooks/use-scope-labels.ts
@@ -690,10 +783,17 @@ msgid "City"
 msgstr "도시"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/shared/owner-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
+msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Default market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -713,6 +813,10 @@ msgstr "다음 페이지로 이동"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Target id"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
@@ -745,8 +849,12 @@ msgid "Order Count"
 msgstr "주문 수"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must first select an available currency to set a default currency"
-msgstr "기본 통화를 설정하려면 먼저 사용 가능한 통화를 선택해야 합니다"
+#~ msgid "You must first select an available currency to set a default currency"
+#~ msgstr "기본 통화를 설정하려면 먼저 사용 가능한 통화를 선택해야 합니다"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
@@ -767,6 +875,16 @@ msgstr "필터 상속"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price on request"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+msgid "New price list"
 msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
@@ -811,14 +929,27 @@ msgstr ""
 msgid "Successfully removed {selectionLength} {entityType} from channel"
 msgstr "채널에서 {selectionLength}개 {entityType}이(가) 제거되었습니다"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Everyone. A base or shared list is for every buyer."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value"
 msgstr "옵션 값 추가"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The price strategy gives no price for the buyer."
+msgstr ""
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "전역 설정"
+
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -838,6 +969,10 @@ msgstr "속성 값 편집"
 msgid "Adding..."
 msgstr "추가 중..."
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move Collections"
@@ -851,6 +986,10 @@ msgstr "컬렉션 이동"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "역할"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Assortment list"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -880,6 +1019,10 @@ msgstr "이행이 전환되었습니다"
 msgid "Are you sure you want to delete {selectionLength} assets?"
 msgstr "{selectionLength}개 에셋을 삭제하시겠습니까?"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "로그인"
@@ -889,8 +1032,8 @@ msgid "List view"
 msgstr "목록 보기"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -912,9 +1055,17 @@ msgstr ""
 msgid "Allocated refund amounts must equal refund total"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "None means all of the Store's stock locations."
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Run Test"
 msgstr "테스트 실행"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Whether the Store sells every global product and collection, or only those listed in it."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Tax rate: {taxRate}%"
@@ -932,6 +1083,10 @@ msgstr "테스트를 실행하려면 상품을 추가하고 배송지 주소를 
 msgid "Copy for agent"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a customer"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Toggle header row"
 msgstr "헤더 행 토글"
@@ -944,13 +1099,25 @@ msgstr ""
 msgid "Select address"
 msgstr "주소 선택"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Together with the Market's. None means all of the Store's stock locations."
+msgstr ""
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Payment eligibility checker"
 msgstr "결제 적격성 확인"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default tax zone"
 msgstr "기본 세금 지역"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sales channels"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Clear formatting"
@@ -959,6 +1126,15 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft is ready to be completed"
 msgstr "임시 저장 주문은 완료할 준비가 되었습니다"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Markets"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -986,12 +1162,12 @@ msgid "New facet value"
 msgstr "새 속성 값"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Choose the shared marker color used for this channel."
-msgstr ""
+#~ msgid "Choose the shared marker color used for this channel."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Successfully updated channel"
-msgstr "채널이 업데이트되었습니다"
+#~ msgid "Successfully updated channel"
+#~ msgstr "채널이 업데이트되었습니다"
 
 #. placeholder {0}: lines.length
 #. placeholder {0}: summary.count
@@ -1008,9 +1184,13 @@ msgstr "간략히 보기"
 msgid "Short date"
 msgstr "짧은 날짜"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Available currencies"
-msgstr "사용 가능한 통화"
+#~ msgid "Available currencies"
+#~ msgstr "사용 가능한 통화"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -1055,6 +1235,7 @@ msgstr "임시 저장 완료"
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
 msgstr ""
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -1066,6 +1247,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -1130,10 +1312,30 @@ msgstr "크기"
 msgid "Show password"
 msgstr "비밀번호 표시"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove stock locations from Stores"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Defaults to the default pool."
+msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "No listings"
+msgstr ""
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
 msgstr "(최대: {0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Unlist variants from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Open storefront"
@@ -1148,11 +1350,21 @@ msgstr "회사"
 msgid "Add column after"
 msgstr "뒤에 열 추가"
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approved"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
 msgstr "작업"
 
@@ -1202,18 +1414,31 @@ msgstr "임시 저장 주문 완료 실패: {0}"
 msgid "Failed to create collection"
 msgstr "컬렉션 생성 실패"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
 msgstr "첫 페이지로 이동"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "상품 생성 실패"
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully created market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer"
 msgstr "고객"
 
@@ -1238,6 +1463,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Error loading order history: {0}"
 msgstr "주문 이력 로딩 오류: {0}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -1270,6 +1499,10 @@ msgstr "로케일"
 msgid "Scheduled Tasks"
 msgstr "예약된 작업"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "{count, plural, one {Approved # pending seller listing} other {Approved # pending seller listings}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Enter transaction ID"
 msgstr "거래 ID 입력"
@@ -1296,8 +1529,8 @@ msgid "Successfully added payment to order"
 msgstr "주문에 결제가 추가되었습니다"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
-msgstr ""
+#~ msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
@@ -1322,6 +1555,10 @@ msgstr "비밀번호"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Failed to create customer pool"
 msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -1355,6 +1592,10 @@ msgstr "권한"
 msgid "Shipping address changed"
 msgstr "배송지 주소가 변경되었습니다"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Market of requests which name none. One of the allowed markets."
+msgstr ""
+
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr ""
@@ -1380,9 +1621,17 @@ msgstr "이번 달"
 msgid "Undo"
 msgstr ""
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide collections in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to create facet"
 msgstr "속성 생성 실패"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to cancel order items"
@@ -1440,10 +1689,13 @@ msgstr "컬렉션이 생성되었습니다"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "가격"
@@ -1457,8 +1709,12 @@ msgstr "임시 저장 주문"
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Appearance"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Add target"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
@@ -1469,6 +1725,10 @@ msgstr "범위"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each channel has its own value."
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
 msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
@@ -1492,9 +1752,20 @@ msgstr "그룹에서 제거되었습니다"
 msgid "Not placed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Price lists"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "너비"
+
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "a global admin"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
@@ -1535,6 +1806,18 @@ msgstr "프로모션 업데이트 실패"
 msgid "Images"
 msgstr "이미지"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Choose the shared marker color used for this Store."
+msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Listed"
+msgstr ""
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Saved the changes"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "API Keys"
@@ -1553,6 +1836,12 @@ msgstr "{0, plural, other {이 지역에서 국가 # 개를 제거하시겠습�
 msgid "Edit asset"
 msgstr "에셋 편집"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Prices include tax"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "결제 취소"
@@ -1566,6 +1855,10 @@ msgstr "작업 큐"
 #: src/lib/framework/defaults.ts
 msgid "Assets"
 msgstr "에셋"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this sales channel"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -1587,6 +1880,10 @@ msgstr "주문에서 쿠폰 코드 제거 실패: {0}"
 msgid "Regenerate slug from source field"
 msgstr "원본 필드에서 슬러그 재생성"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Failed to load listings"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings"
 #~ msgstr "전역 설정에서 상속"
@@ -1595,6 +1892,7 @@ msgstr "원본 필드에서 슬러그 재생성"
 msgid "Search facets..."
 msgstr ""
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -1612,6 +1910,10 @@ msgstr "배송지 주소를 설정하고 배송 방법을 선택하세요"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "끄기"
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Failed to update customer pool"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from right"
@@ -1647,15 +1949,15 @@ msgstr "남은:"
 msgid "No duplicator found with code \"{duplicatorCode}\" for {entityName}s"
 msgstr "{entityName}에 대한 코드 \"{duplicatorCode}\"의 복제 도구를 찾을 수 없습니다"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Prices include tax for default tax zone"
 msgstr "가격에 기본 세금 지역의 세금이 포함됩니다"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "This field is required"
@@ -1664,6 +1966,11 @@ msgstr "이 필드는 필수입니다"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
 msgstr "총 환불:"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Open the Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1716,6 +2023,7 @@ msgid "Payment Methods"
 msgstr "결제 방법"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "재고"
 
@@ -1747,6 +2055,11 @@ msgstr "고객을 찾을 수 없습니다"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment state updated successfully"
 msgstr "결제 상태가 업데이트되었습니다"
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to approve pending listings: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Create new"
@@ -1801,10 +2114,14 @@ msgstr "{productCount, plural, one {이 옵션 그룹은 다른 상품 하나에
 msgid "My Saved Views"
 msgstr "저장한 뷰"
 
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+msgid "New Customer Pool"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "New channel"
-msgstr "새 채널"
+#~ msgid "New channel"
+#~ msgstr "새 채널"
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to create seller"
@@ -1862,6 +2179,10 @@ msgstr "고객 선택"
 msgid "Order transitioned"
 msgstr "주문이 전환되었습니다"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "When enabled, a product is available in every Store where it is listed"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "이 상품에는 기존 변형이 있지만 옵션 그룹이 정의되어 있지 않습니다. 새 변형을 생성하기 전에 옵션 그룹을 추가해야 합니다."
@@ -1870,8 +2191,9 @@ msgstr "주문이 전환되었습니다"
 msgid "is before"
 msgstr "이전"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
+#: src/app/common/tax-country-select.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Tax country"
 msgstr ""
 
@@ -1944,14 +2266,18 @@ msgstr "이행 세부정보"
 msgid "Discard remaining stock"
 msgstr "남은 재고 폐기"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Unlist"
+msgstr ""
+
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
 #~ msgstr "지금"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Channels"
-msgstr "채널"
+#~ msgid "Channels"
+#~ msgstr "채널"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View converted to global successfully"
@@ -2008,6 +2334,7 @@ msgstr "기본 청구지 주소로 사용"
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -2026,6 +2353,7 @@ msgstr "비활성화"
 msgid "Collections"
 msgstr "컬렉션"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add variant"
 msgstr "변형 추가"
@@ -2047,6 +2375,11 @@ msgstr ""
 msgid "Customer account verified"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
 msgstr ""
@@ -2060,6 +2393,10 @@ msgstr ""
 msgid "Failed to rename view"
 msgstr "뷰 이름 변경 실패"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Countries and stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Available"
 msgstr "사용 가능"
@@ -2072,6 +2409,14 @@ msgstr "일반"
 msgid "Filters"
 msgstr "필터"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Price with tax"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select variant"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "selected collection"
 #~ msgstr "선택한 컬렉션"
@@ -2080,6 +2425,11 @@ msgstr "필터"
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
 msgstr "고객 그룹"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Customer pools"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2099,6 +2449,10 @@ msgstr "샘플 서식"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
 msgstr "새 옵션"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Allowed markets"
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Usage limit"
@@ -2174,6 +2528,11 @@ msgstr ""
 msgid "New product option"
 msgstr "새 상품 옵션"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Every Market"
+msgstr ""
+
 #. placeholder {0}: conflict.name
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2184,8 +2543,17 @@ msgstr ""
 msgid "Go to last page"
 msgstr "마지막 페이지로 이동"
 
+#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Only the listed items"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+msgid "Search price lists..."
 msgstr ""
 
 #: src/app/common/duplicate-entity-dialog.tsx
@@ -2197,6 +2565,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2222,8 +2591,13 @@ msgstr ""
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Cancel"
 msgstr "취소"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Resume variants in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -2234,6 +2608,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "주문 사용자 정의 필드 업데이트 실패: {0}"
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Previous"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2253,6 +2632,10 @@ msgstr "이 방법에서 환불"
 msgid "Postal Code"
 msgstr "우편번호"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Out of stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
 #~ msgstr "먼저 상품 옵션을 추가하세요"
@@ -2261,6 +2644,12 @@ msgstr "우편번호"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "New tax category"
 msgstr "새 세금 카테고리"
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
+msgid "Listings"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add option"
@@ -2304,7 +2693,8 @@ msgstr "수정 없음"
 msgid "Enabled, but hidden in {channelName}"
 msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "기본 배송 지역"
 
@@ -2341,6 +2731,10 @@ msgstr "세금 카테고리"
 msgid "Private collections are not visible in the shop"
 msgstr "비공개 컬렉션은 상점에 표시되지 않습니다"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "All global items"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
 msgid "Pricing problems"
 msgstr ""
@@ -2350,8 +2744,12 @@ msgid "Create customer"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop"
-msgstr "활성화하면 상품이 상점에서 사용 가능합니다"
+#~ msgid "When enabled, a product is available in the shop"
+#~ msgstr "활성화하면 상품이 상점에서 사용 가능합니다"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Enter store ID"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -2362,6 +2760,10 @@ msgstr "예약된 작업을 실행할 수 없습니다"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
 msgstr "고객 그룹"
+
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing approved"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -2379,6 +2781,10 @@ msgstr "비활성화됨"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "새 프로모션"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store"
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Default Shipping Address"
@@ -2420,7 +2826,8 @@ msgstr "최근 30일"
 msgid "No facet values"
 msgstr "속성 값 없음"
 
-#: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "None"
 msgstr ""
@@ -2445,6 +2852,11 @@ msgstr "세금 카테고리 업데이트 실패"
 msgid "Refund settled successfully"
 msgstr "환불이 정산되었습니다"
 
+#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "All except the listed items"
+msgstr ""
+
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "{0, plural, =1 {Select a target collection to move this collection to.} other {Select a target collection to move # collections to.}}"
@@ -2454,27 +2866,31 @@ msgstr "{0, plural, =1 {이 컬렉션을 이동할 대상 컬렉션을 선택하
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
@@ -2507,8 +2923,13 @@ msgstr ""
 msgid "Filter role assignments"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The country whose tax rate the entered prices include, normally your own. It should be in the default tax zone."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "편집"
@@ -2529,6 +2950,11 @@ msgstr "메모가 추가되었습니다"
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "이행할 수량을 선택하고 이행 처리기를 구성하세요"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Sales channel"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
@@ -2555,27 +2981,41 @@ msgstr "결과 없음"
 msgid "Column settings"
 msgstr "열 설정"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Save price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{count, plural, one {Failed to delete {count} stock location} other {Failed to delete {count} stock locations}}"
 msgstr "{count, plural, other {{count}개 재고 위치 삭제 실패}}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist products from Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Code"
 msgstr "코드"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "When tracked, stock levels are adjusted as products are sold in this channel. Product variants and individual stock levels can override this."
-msgstr ""
+#~ msgid "When tracked, stock levels are adjusted as products are sold in this channel. Product variants and individual stock levels can override this."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to remove option groups"
@@ -2585,6 +3025,10 @@ msgstr "옵션 그룹 제거 실패"
 msgid "Order delivered"
 msgstr "주문이 배송되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "Search markets..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Transfer to {name}"
 msgstr "{name}(으)로 이전"
@@ -2592,6 +3036,10 @@ msgstr "{name}(으)로 이전"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Remaining stock"
 msgstr "남은 재고"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume products in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Remove from zone"
@@ -2614,6 +3062,10 @@ msgstr ""
 msgid "Are you sure you want to delete this address?"
 msgstr "이 주소를 삭제하시겠습니까?"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
 msgstr "옵션 그룹 할당 실패"
@@ -2625,6 +3077,10 @@ msgstr "에셋 업데이트 실패"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "재고 위치가 업데이트되었습니다"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
+msgid "Created a copy of the price list"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm Action"
@@ -2701,9 +3157,13 @@ msgstr "에셋이 업데이트되었습니다"
 msgid "Theme"
 msgstr "테마"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The active Market excludes the variant or its product."
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must select at least one available currency"
-msgstr "사용 가능한 통화를 하나 이상 선택해야 합니다"
+#~ msgid "You must select at least one available currency"
+#~ msgstr "사용 가능한 통화를 하나 이상 선택해야 합니다"
 
 #. placeholder {0}: value.totalItems
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
@@ -3221,6 +3681,11 @@ msgstr "{1} 페이지 중 {0} 페이지"
 msgid "Rate"
 msgstr "요율"
 
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Failed to load Store listings."
+msgstr ""
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
 msgstr ""
@@ -3237,6 +3702,11 @@ msgstr "속성 탐색"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} items"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+msgid "New customer pool"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
@@ -3294,6 +3764,10 @@ msgstr "옵션 그룹 검색..."
 msgid "Modify order"
 msgstr "주문 수정"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Selected Items"
 msgstr "선택한 항목"
@@ -3305,6 +3779,10 @@ msgstr "값"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Customer set for order"
 msgstr "주문에 고객이 설정되었습니다"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Failed to delete the price"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -3319,6 +3797,7 @@ msgstr "속성"
 msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 msgstr "{count, plural, other {이 그룹에서 {count}명의 고객을 제거하시겠습니까?}}"
 
+#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 msgid "Search countries..."
 msgstr ""
@@ -3341,6 +3820,10 @@ msgstr "검색 인덱스 재구성을 시작할 수 없습니다"
 msgid "Shipping Address"
 msgstr "배송지 주소"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing resumed"
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "New zone"
@@ -3356,9 +3839,19 @@ msgstr "새 API 키"
 msgid "Delete column"
 msgstr "열 삭제"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Edit price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Assign existing"
 msgstr "기존 항목 할당"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Assortment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -3383,9 +3876,17 @@ msgstr "<0>{customerGroupName}</0> 고객 그룹의 고객입니다."
 msgid "Manage global views"
 msgstr "전역 뷰 관리"
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/components/shared/owner-label.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
@@ -3420,6 +3921,10 @@ msgstr "쿠폰 코드"
 msgid "Customer verified"
 msgstr "고객이 인증되었습니다"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Add sales channel"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Global Settings"
@@ -3450,8 +3955,8 @@ msgid "Placed by {administratorName} on behalf of {customerName}"
 msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Successfully created channel"
-msgstr "채널이 생성되었습니다"
+#~ msgid "Successfully created channel"
+#~ msgstr "채널이 생성되었습니다"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
@@ -3489,17 +3994,31 @@ msgstr ""
 msgid "Edit the selected image properties"
 msgstr "선택한 이미지 속성 편집"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Exclusions"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
 msgstr "뷰 \"{viewName}\"가 적용되었습니다"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Remove target"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Successfully removed {successCount} facets from channel"
-msgstr "채널에서 {successCount}개 속성이 제거되었습니다"
+#~ msgid "Successfully removed {successCount} facets from channel"
+#~ msgstr "채널에서 {successCount}개 속성이 제거되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -3619,14 +4138,27 @@ msgstr "상품 업데이트 실패"
 msgid "Add collection filter"
 msgstr "컬렉션 필터 추가"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
+msgstr ""
+
 #. placeholder {0}: adjustedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adjusting {0} lines"
 msgstr "{0}개 항목 조정 중"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "New market"
+msgstr ""
+
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Add facet values"
 msgstr "속성 값 추가"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The sales channel offers only these products and variants."
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "after"
@@ -3739,8 +4271,16 @@ msgstr "그룹에서 고객 제거 실패"
 msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligible shipping methods}}"
 msgstr "{0, plural, other {적합한 배송 방법 # 개를 찾았습니다}}"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of the active Market."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Failed to save the price"
 msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
@@ -3764,6 +4304,10 @@ msgstr ""
 msgid "Select an option"
 msgstr "옵션 선택"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores"
+msgstr ""
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -3780,6 +4324,11 @@ msgstr "개인용으로 복사"
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "환불 합계가 최대 환불 가능 금액 {0}을(를) 초과합니다"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Next"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "전역 뷰 삭제"
@@ -3787,23 +4336,27 @@ msgstr "전역 뷰 삭제"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
@@ -3818,6 +4371,11 @@ msgstr "30초마다"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "New country"
 msgstr "새 국가"
+
+#: src/lib/components/shared/purchasable-status.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Not listed"
+msgstr ""
 
 #. placeholder {0}: entry.data.from
 #. placeholder {1}: entry.data.to
@@ -3878,14 +4436,37 @@ msgstr "어제"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "이 지역에서 {0}개 {1}을(를) 제거하시겠습니까?"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product listed in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
+msgstr ""
+
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "Read-only here: only {ownerLabel} can edit this base data."
+msgstr ""
+
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
 msgstr "{0}개 추가 요금 추가 중"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Customer group"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
 #~ msgstr "링크 URL"
+
+#. placeholder {0}: entry.percentage
+#. placeholder {0}: row.original.percentage
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0}% off"
+msgstr ""
 
 #: src/lib/utils/get-locale-fallback-placeholder.ts
 msgid "Fallback: {value}"
@@ -3905,6 +4486,10 @@ msgstr "재정의"
 msgid "+{hiddenCount} more"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to update store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
 #~ msgstr "거래 ID는 필수입니다"
@@ -3912,6 +4497,16 @@ msgstr ""
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "matches regex"
 msgstr "정규식 일치"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a sales channel"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pause"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view renamed successfully"
@@ -3939,6 +4534,10 @@ msgstr ""
 msgid "Apply filter"
 msgstr "필터 적용"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "None means every Market of the currency."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Result"
 msgstr "마지막 결과"
@@ -3946,6 +4545,10 @@ msgstr "마지막 결과"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Added to group"
 msgstr "그룹에 추가되었습니다"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add market"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -4001,6 +4604,7 @@ msgstr "고객 추가"
 msgid "Save Changes"
 msgstr "변경사항 저장"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search products..."
 msgstr ""
@@ -4055,6 +4659,10 @@ msgstr "환불"
 msgid "Modify"
 msgstr "수정"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #~ msgid "Effective permissions on"
 #~ msgstr ""
@@ -4080,6 +4688,10 @@ msgstr "추적"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create variant"
 msgstr "변형 생성"
+
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+msgid "Pick a Store to see prices"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "Facet values for {facetName}"
@@ -4146,6 +4758,11 @@ msgstr ""
 msgid "Option value name"
 msgstr "옵션 값 이름"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Global catalog"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Last used"
@@ -4159,6 +4776,10 @@ msgstr "기본 세금 카테고리"
 msgid "Slug is set"
 msgstr "슬러그가 설정되었습니다"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Excluded in this Market"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "초점 업데이트 실패"
@@ -4171,13 +4792,17 @@ msgstr "지역이 업데이트되었습니다"
 msgid "State/Province"
 msgstr "시/도"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
 msgstr "옵션 그룹 업데이트 실패"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Channel defaults"
-msgstr "채널 기본값"
+#~ msgid "Channel defaults"
+#~ msgstr "채널 기본값"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
@@ -4243,6 +4868,14 @@ msgstr "표시 언어 선택"
 msgid "Select Payment Handler"
 msgstr "결제 처리기 선택"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Pause variants in Store"
+msgstr ""
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Password reset links are only valid for a limited time. Request a new one to reset your password."
 msgstr ""
@@ -4285,6 +4918,10 @@ msgstr "상품 변형"
 msgid "Manage Global Views"
 msgstr "전역 뷰 관리"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "처리 중..."
@@ -4304,6 +4941,10 @@ msgstr "기간 선택"
 msgid "Product"
 msgstr "상품"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "Currency, tax and languages are set on the Market."
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
 msgstr "API 키 교체"
@@ -4312,6 +4953,10 @@ msgstr "API 키 교체"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert table"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected product} other {# selected products}} in."
 msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -4385,6 +5030,10 @@ msgstr "상품 변형 업데이트 실패"
 msgid "Drag to reorder"
 msgstr "드래그하여 순서 변경"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not enabled in this Store, or has no price here."
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -4405,6 +5054,11 @@ msgstr "속성 값 검색..."
 msgid "Note"
 msgstr "메모"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "New sales channel"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Bold"
@@ -4414,8 +5068,9 @@ msgstr ""
 msgid "The SuperAdmin role can only be assigned for all Stores"
 msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Available languages"
 msgstr "사용 가능한 언어"
 
@@ -4435,6 +5090,10 @@ msgstr ""
 msgid "Seller {id}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "The base list of its owner in its currency. It holds the variants' base prices and can't be deleted."
+msgstr ""
+
 #. placeholder {0}: Math.min(remaining, CHILDREN_PAGE_SIZE)
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Load {0} more ({remaining} remaining)"
@@ -4444,11 +5103,19 @@ msgstr "{0}개 더 불러오기 ({remaining}개 남음)"
 msgid "Not found"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Facet values"
 msgstr "속성 값"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The settings of the Market which is created with the Store."
+msgstr ""
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Failed to reorder items"
@@ -4518,6 +5185,10 @@ msgstr "국가 선택"
 msgid "Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Page {page} of {totalPages} ({totalItems} total)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "배송 방법 업데이트 실패"
@@ -4536,6 +5207,12 @@ msgstr "배송 방법"
 #~ msgid "Select an address"
 #~ msgstr "주소 선택"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to remove {count, plural, one {# selected stock location} other {# selected stock locations}} from."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -4554,6 +5231,10 @@ msgstr "초점 설정"
 #: src/lib/components/data-table/data-table-filter-badge.tsx
 msgid "end"
 msgstr "종료"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
+msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
@@ -4584,6 +5265,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "Collection contents for {collectionName}"
 msgstr "{collectionName}의 컬렉션 내용"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to update market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Shipping method changed"
@@ -4628,8 +5313,8 @@ msgstr "결제 정산"
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Channels"
-msgstr "채널"
+#~ msgid "Channels"
+#~ msgstr "채널"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
@@ -4660,9 +5345,18 @@ msgstr "새 재고 위치"
 msgid "Select item"
 msgstr "항목 선택"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The products and variants of the Store's catalog which are not sold in this Market."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "{shownCount} of {totalCount} channels"
 #~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Listings"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -4678,8 +5372,8 @@ msgid "Failed for: {failedCodes}"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -4710,6 +5404,10 @@ msgstr "{0} 복제"
 msgid "Remove from group"
 msgstr "그룹에서 제거"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Pick a variant"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Low Stock Widget"
@@ -4731,17 +5429,37 @@ msgstr ""
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price missing"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Add price"
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Percentage off the base price"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
 msgid "Owner"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Use the channel's out-of-stock threshold"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant tracks its inventory and has no saleable stock."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -4779,12 +5497,16 @@ msgstr "할당됨"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Availability"
-msgstr ""
+#~ msgid "Availability"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "제목 1"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
@@ -4807,8 +5529,11 @@ msgstr "세금 합계"
 msgid "Draft order status"
 msgstr "임시 저장 주문 상태"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Search variants..."
 msgstr ""
 
@@ -4837,6 +5562,11 @@ msgstr "속성 값이 생성되었습니다"
 msgid "Marketing"
 msgstr "마케팅"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Markets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
 msgstr ""
@@ -4844,6 +5574,12 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order deleted"
 msgstr "임시 저장 주문이 삭제되었습니다"
+
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+msgid "Customer pools"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than"
@@ -4857,6 +5593,10 @@ msgstr "지표 위젯"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "통화 검색..."
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Pick a Store to see whether the variant can be bought"
+msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
@@ -4880,6 +5620,10 @@ msgstr "판매자 업데이트 실패"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully created country"
 msgstr "국가가 생성되었습니다"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully created sales channel"
+msgstr ""
 
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
@@ -4922,6 +5666,14 @@ msgstr ""
 msgid "No billing address"
 msgstr "청구지 주소 없음"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "Search sales channels..."
+msgstr ""
+
+#: src/app/common/relation-multi-selectors.tsx
+msgid "Select stock locations"
+msgstr ""
+
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Search Stores and Sellers..."
 msgstr ""
@@ -4941,6 +5693,10 @@ msgstr "{0, plural, other {{2}개 재고 위치 삭제 실패}}"
 #~ msgid "Facet"
 #~ msgstr "속성"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "Duplicate in another currency"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr ""
@@ -4958,14 +5714,26 @@ msgstr "설정되지 않음"
 msgid "Force remove"
 msgstr "강제 제거"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Higher priorities win when several lists apply."
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully updated store"
+msgstr ""
+
 #. placeholder {0}: adjustedKits.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adjusting {0} kit(s)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Paused # product in selected Stores} other {Paused # products in selected Stores}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
-msgid "New Channel"
-msgstr "새 채널"
+#~ msgid "New Channel"
+#~ msgstr "새 채널"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Group Name"
@@ -4987,6 +5755,19 @@ msgstr "AND"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "고객 그룹 생성 실패"
+
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -5012,6 +5793,7 @@ msgstr ""
 msgid "Fulfillment state updated successfully"
 msgstr "이행 상태가 업데이트되었습니다"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -5038,6 +5820,12 @@ msgid "API key rotated successfully"
 msgstr "API 키가 교체되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Stores"
 msgstr ""
@@ -5079,6 +5867,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "결제가 취소되었습니다"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view duplicated successfully"
@@ -5246,6 +6038,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr "국가"
@@ -5277,10 +6070,19 @@ msgstr "{0, plural, other {속성 # 개}}"
 #~ msgid "Edit Layout"
 #~ msgstr "레이아웃 편집"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Base"
+msgstr ""
+
 #: src/lib/components/shared/assign-to-channel-bulk-action.tsx
 #: src/lib/components/shared/assigned-channels.tsx
 msgid "Assign to channel"
 msgstr "채널에 할당"
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "No Store uses this customer pool."
+msgstr ""
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -5325,6 +6127,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #~ msgid "Filter by tags"
 #~ msgstr "태그로 필터"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product paused in Store"
+msgstr ""
 
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in to access the admin dashboard"
@@ -5381,6 +6187,10 @@ msgstr ""
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
 msgstr "포함하지 않음"
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully created store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #~ msgid "Option Group"
@@ -5452,6 +6262,12 @@ msgstr "사용자 정의 필드"
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Select or create {0}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store…"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
@@ -5537,6 +6353,11 @@ msgstr "결제 완료"
 msgid "orderState.Shipped"
 msgstr "배송됨"
 
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Seller listing status updated"
+msgstr ""
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This role will be owned by <0/> and can only be assigned there."
 msgstr ""
@@ -5549,6 +6370,10 @@ msgstr ""
 msgid "Fix these before this channel can take orders."
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Updated the price list"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
 #~ msgstr "모니터링 중인 리소스"
@@ -5557,6 +6382,8 @@ msgstr ""
 msgid "Entity Information"
 msgstr "엔티티 정보"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr ""
@@ -5583,19 +6410,35 @@ msgstr "수량"
 msgid "Inline code"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Failed to update the price list"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Tags"
 msgstr "태그"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Prices"
+msgstr ""
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Super Admin"
 msgstr "최고 관리자"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
+msgid "price lists"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Some resources are down"
 #~ msgstr "일부 리소스가 다운되었습니다"
+
+#: src/app/common/relation-multi-selectors.tsx
+msgid "Select countries"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
@@ -5623,6 +6466,14 @@ msgstr ""
 #~ msgid "Insert link"
 #~ msgstr "링크 삽입"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Created the price list"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Base price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "If enabled, the filters will be inherited from the parent collection and combined with the filters set on this collection."
 msgstr "활성화하면 필터가 상위 컬렉션에서 상속되어 이 컬렉션에 설정된 필터와 결합됩니다."
@@ -5630,6 +6481,11 @@ msgstr "활성화하면 필터가 상위 컬렉션에서 상속되어 이 컬렉
 #: src/lib/components/shared/zone-selector.tsx
 msgid "Select a zone"
 msgstr "지역 선택"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -5707,8 +6563,14 @@ msgid "Failed to create zone"
 msgstr "지역 생성 실패"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
 msgstr "재고 수준"
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "Only the first {MAX_STORES} Stores were checked."
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"
@@ -5783,14 +6645,17 @@ msgid "Payment failed"
 msgstr "결제 실패"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Add channel"
-msgstr "채널 추가"
+#~ msgid "Add channel"
+#~ msgstr "채널 추가"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to create sales channel"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
 msgstr "이 고객은 기본 채널의 고객층에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 해당 채널로 전환하세요."
 
-#: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/channel-selector.tsx
 msgid "Search channels..."
@@ -5847,6 +6712,11 @@ msgstr "연산자 선택"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+msgid "Price lists"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 msgid "Product Variants"
 msgstr "상품 변형"
 
@@ -5864,6 +6734,10 @@ msgstr "프로모션"
 msgid "Neutral"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Everyone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to create product option"
 msgstr "상품 옵션 생성 실패"
@@ -5871,6 +6745,10 @@ msgstr "상품 옵션 생성 실패"
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Old email:"
 msgstr "기존 이메일:"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Save a view as \"Global\" to make it available to all users."
@@ -5901,6 +6779,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate Key"
 msgstr "키 교체"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of the sales channel does not offer the variant."
+msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
 msgid "Hide password"
@@ -5944,6 +6826,16 @@ msgstr ""
 msgid "Removed coupon codes"
 msgstr "쿠폰 코드가 제거되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Currency"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
 msgstr "필터 지우기"
@@ -5955,6 +6847,10 @@ msgstr "지역"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "업로드하려면 여기에 파일을 놓으세요"
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Failed to save the changes"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5996,9 +6892,17 @@ msgstr "아직 전역 뷰가 생성되지 않았습니다."
 msgid "Failed to update role"
 msgstr "역할 업데이트 실패"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "Currency of the copy"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
 msgstr "전체 API 키가 표시되는 것은 이번 한 번뿐입니다. 지금 복사하거나 다운로드하세요. 나중에는 다시 확인할 수 없습니다."
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Percentage adjustment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
@@ -6010,6 +6914,10 @@ msgstr "결제 방법이 업데이트되었습니다"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Changes save immediately."
+msgstr ""
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant unlisted from Store"
 msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
@@ -6024,9 +6932,15 @@ msgstr "뷰가 삭제되었습니다"
 msgid "OR"
 msgstr "OR"
 
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update seller listing: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must select a default currency from the list of available currencies"
-msgstr "사용 가능한 통화 목록에서 기본 통화를 선택해야 합니다"
+#~ msgid "You must select a default currency from the list of available currencies"
+#~ msgstr "사용 가능한 통화 목록에서 기본 통화를 선택해야 합니다"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
@@ -6055,6 +6969,11 @@ msgstr "주문에서 쿠폰 코드가 제거되었습니다"
 msgid "Never"
 msgstr "없음"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "New listing"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
 msgstr "속성 값 업데이트 실패"
@@ -6070,6 +6989,10 @@ msgstr "주문이 이행되었습니다"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "선택한 항목을 불러오는 중..."
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant paused in Store"
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6136,6 +7059,10 @@ msgstr "이동"
 msgid "Edit or delete existing tags"
 msgstr "기존 태그 편집 또는 삭제"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "List collections in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
 msgstr ""
@@ -6157,6 +7084,10 @@ msgstr "주문에 쿠폰 코드가 설정되었습니다"
 msgid "Ended {0} impersonation sessions"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
 msgstr "사용자 정의 필드"
@@ -6164,6 +7095,10 @@ msgstr "사용자 정의 필드"
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 msgid "New Shipping Method"
 msgstr "새 배송 방법"
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Successfully updated customer pool"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -6279,6 +7214,10 @@ msgstr ""
 msgid "Payment metadata"
 msgstr "결제 메타데이터"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "수정 취소"
@@ -6329,6 +7268,10 @@ msgstr "이하"
 msgid "Customer group members for {customerGroupName}"
 msgstr "{customerGroupName}의 고객 그룹 멤버"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
+msgstr ""
+
 #. placeholder {0}: e instanceof Error ? e.message : String(e)
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set address for order: {0}"
@@ -6339,6 +7282,10 @@ msgstr "주문의 주소 설정 실패: {0}"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "상태"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Create listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -6384,6 +7331,7 @@ msgstr "시/도"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -6428,6 +7376,10 @@ msgstr ""
 msgid "Filter by {columnId}"
 msgstr "{columnId}로 필터"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Every Store and every Seller, including those created later."
 msgstr ""
@@ -6443,6 +7395,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "No storefront URL is configured"
+msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The code of a Store's default market is the Store's code."
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
@@ -6474,6 +7430,16 @@ msgstr "변형이 삭제되었습니다"
 msgid "Sales"
 msgstr "판매"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Sales channels"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
 msgstr "대상 컬렉션 선택"
@@ -6500,7 +7466,13 @@ msgstr ""
 msgid "Are you sure you want to delete this item? This action cannot be undone."
 msgstr "이 항목을 삭제하시겠습니까? 이 작업은 취소할 수 없습니다."
 
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+#: src/app/routes/_authenticated/_stores/components/customer-pool-selector.tsx
+msgid "Search customer pools..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Variants"
 msgstr "변형"
 
@@ -6536,6 +7508,10 @@ msgstr "배송 방법"
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} 환불 가능)"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices in other price lists"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "식별자"
@@ -6560,6 +7536,10 @@ msgstr "가격 및 세금"
 msgid "We couldn't load the top products"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
 msgstr "주문을 찾을 수 없습니다"
@@ -6572,9 +7552,17 @@ msgstr "!="
 msgid "Error"
 msgstr "오류"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to update sales channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order modified"
 msgstr "주문이 수정되었습니다"
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Add product"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Reset your password"
@@ -6598,6 +7586,10 @@ msgstr "비밀번호 재설정이 요청되었습니다"
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 msgstr "현재 채널에서 {0}개 {entityType}을(를) 제거하시겠습니까?"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price list"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Add tags..."
@@ -6626,6 +7618,11 @@ msgstr "언어 검색..."
 msgid "Stock Locations"
 msgstr "재고 위치"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
@@ -6647,6 +7644,10 @@ msgstr ""
 msgid "Contents"
 msgstr "내용"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "New Sales Channel"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to convert global view to personal view"
 msgstr "전역 뷰를 개인 뷰로 변환하는 데 실패했습니다"
@@ -6655,6 +7656,10 @@ msgstr "전역 뷰를 개인 뷰로 변환하는 데 실패했습니다"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "The result of the job"
 msgstr "작업 결과"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The sales channel offers everything the Store sells except these."
+msgstr ""
 
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
@@ -6671,12 +7676,18 @@ msgstr "시스템"
 msgid "Variant name"
 msgstr "변형 이름"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 msgid "Remove"
 msgstr "제거"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts would change"
@@ -6725,6 +7736,10 @@ msgstr "그룹에서 고객을 제거하지 못했습니다"
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Failed to create listing"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr ""
@@ -6732,6 +7747,11 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "전역 설정 로딩 실패"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Stock locations"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
@@ -6780,6 +7800,10 @@ msgstr "검색 인덱스 재구성이 시작되었습니다"
 msgid "Collection position updated"
 msgstr "컬렉션 위치가 업데이트되었습니다"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The countries the Market sells into. None means every country."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option group name"
 #~ msgstr "옵션 그룹 이름"
@@ -6814,6 +7838,17 @@ msgstr ""
 msgid "Please wait"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update Store listing: {0}"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
 msgstr "기본 언어"
@@ -6823,7 +7858,9 @@ msgstr "기본 언어"
 msgid "Top Products Widget"
 msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "토큰"
 
@@ -6834,6 +7871,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
 msgstr "이행 중..."
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Successfully created customer pool"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Target type"
+msgstr ""
 
 #. placeholder {0}: row.groupQuantity
 #: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
@@ -6896,6 +7941,12 @@ msgstr ""
 msgid "Cancel order"
 msgstr ""
 
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Search stores..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully created product"
 msgstr "상품이 생성되었습니다"
@@ -6937,6 +7988,8 @@ msgstr "\"테스트 실행\"을 클릭하여 이 배송 방법을 테스트하�
 msgid "Gross price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "None picked"
 msgstr ""
@@ -6965,12 +8018,18 @@ msgstr "{1}에서 {2}로의 이행 #{0}"
 msgid "Failed to delete global view"
 msgstr "전역 뷰 삭제 실패"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default language"
 msgstr "기본 언어"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Status"
@@ -6988,6 +8047,17 @@ msgstr "옵션을 찾을 수 없습니다"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause products in Store"
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -7013,8 +8083,16 @@ msgstr "새 배송 방법"
 msgid "Every 10 seconds"
 msgstr "10초마다"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Seller listings"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
+msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "New Market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/price-display.tsx
@@ -7029,9 +8107,20 @@ msgstr "세금 제외:"
 msgid "Successfully added option value"
 msgstr "옵션 값이 추가되었습니다"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Purchasable"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "top level"
 #~ msgstr "최상위 레벨"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Taken off the base price of every variant without a price in this list."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collection moved to new parent"
@@ -7054,9 +8143,16 @@ msgstr "선택한 상태로 전환"
 msgid "An additional payment of {formattedDiff} will be required."
 msgstr "{formattedDiff}의 추가 결제가 필요합니다."
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Track inventory by default"
 msgstr "기본적으로 재고 추적"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Paused"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
@@ -7136,6 +8232,16 @@ msgstr "이름"
 msgid "Add item to order"
 msgstr "주문에 항목 추가"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # product from selected Stores} other {Unlisted # products from selected Stores}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Resume"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "포함"
@@ -7197,6 +8303,11 @@ msgstr "수량"
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Tax category"
 msgstr "세금 카테고리"
+
+#. placeholder {0}: entries.length
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Showing {0} of {totalItems} prices."
+msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
@@ -7285,13 +8396,22 @@ msgstr "국가 추가"
 msgid "Create your first promotion"
 msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default language."
 msgstr "기본 언어가 사용됩니다."
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
 msgstr "항목 제거"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product unlisted from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "As the Market sets"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -7327,9 +8447,17 @@ msgstr "언어"
 #~ msgid "1 item"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "My listings"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "New Collection"
 msgstr "새 컬렉션"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to create market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund and cancel order"
@@ -7342,6 +8470,10 @@ msgstr "에셋 선택"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "이메일 업데이트가 확인되었습니다"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Tax and zones"
+msgstr ""
 
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -7413,8 +8545,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Failed to update channel"
-msgstr "채널 업데이트 실패"
+#~ msgid "Failed to update channel"
+#~ msgstr "채널 업데이트 실패"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "General"
@@ -7428,6 +8560,10 @@ msgstr "새 주소 추가"
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Successfully updated facet"
 msgstr "속성이 업데이트되었습니다"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not purchasable"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
@@ -7507,8 +8643,8 @@ msgid "No tags found"
 msgstr "태그를 찾을 수 없습니다"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Default currency"
-msgstr "기본 통화"
+#~ msgid "Default currency"
+#~ msgstr "기본 통화"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund is required for these changes."
@@ -7611,6 +8747,16 @@ msgstr "보다 작음"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "환불 ID"
@@ -7625,6 +8771,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Customer pool"
 msgstr ""
 
@@ -7637,9 +8784,17 @@ msgstr ""
 msgid "Calculator"
 msgstr "계산 방식"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "The owner has no Markets in another currency."
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The token of the Store's default sales channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Failed to remove option group from channel: {message}"
-msgstr "채널에서 옵션 그룹 제거 실패: {message}"
+#~ msgid "Failed to remove option group from channel: {message}"
+#~ msgstr "채널에서 옵션 그룹 제거 실패: {message}"
 
 #: src/lib/components/shared/channel-availability.tsx
 msgid "Disabled in every channel. This setting applies once it is enabled."
@@ -7662,6 +8817,7 @@ msgstr "지우기"
 msgid "Orders Summary"
 msgstr "주문 요약"
 
+#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
 msgstr ""
@@ -7689,6 +8845,11 @@ msgstr "계속"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "Promotions"
 msgstr "프로모션"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+msgid "Pick a Store to see stock"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -7728,8 +8889,15 @@ msgid "Edit Address"
 msgstr "주소 편집"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Failed to remove facet from channel: {message}"
-msgstr "채널에서 속성 제거 실패: {message}"
+#~ msgid "Failed to remove facet from channel: {message}"
+#~ msgstr "채널에서 속성 제거 실패: {message}"
+
+#. placeholder {0}: row.variants.listed
+#. placeholder {1}: row.variants.paused
+#. placeholder {2}: row.variants.notListed
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} listed, {1} paused, {2} not listed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7755,6 +8923,10 @@ msgstr ""
 msgid "Upload failed — invalid server response"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Listed items only"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
 msgstr "이미지 편집"
@@ -7775,9 +8947,21 @@ msgstr ""
 msgid "Stock allocated"
 msgstr "재고 할당됨"
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully updated market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to create store"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than or equal"
 msgstr "이상"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Pick a Store to see purchasable status"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -7785,6 +8969,10 @@ msgstr "이 변형이 품절로 간주되는 재고 수준을 설정합니다. �
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
+msgstr ""
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store…"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -7804,6 +8992,10 @@ msgstr "저장 중..."
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View result"
 msgstr "결과 보기"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
+msgid "Failed to copy the price list"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -7840,13 +9032,17 @@ msgstr "에셋 추가"
 #~ msgid "Save changes"
 #~ msgstr "변경사항 저장"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign stock locations to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Customer added to group"
 msgstr "고객이 그룹에 추가되었습니다"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The country whose tax rate the entered prices include, normally your own. When it is set, prices that include tax are split into net and tax at this country's rate. It should be in the default tax zone."
-msgstr ""
+#~ msgid "The country whose tax rate the entered prices include, normally your own. When it is set, prices that include tax are split into net and tax at this country's rate. It should be in the default tax zone."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id.tsx
 msgid "Seller orders"
@@ -7860,6 +9056,12 @@ msgstr "옵션 값 추가 실패"
 msgid "Add option value to {groupName}"
 msgstr "{groupName}에 옵션 값 추가"
 
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No stores found."
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to unset shipping address for order: {0}"
@@ -7869,6 +9071,11 @@ msgstr "주문의 배송지 주소 해제 실패: {0}"
 msgid "Search orders..."
 msgstr ""
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing paused"
+msgstr ""
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7901,19 +9108,41 @@ msgstr "새 이메일:"
 msgid "Failed to update payment method"
 msgstr "결제 방법 업데이트 실패"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Deleted the price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Available:"
 msgstr "사용 가능:"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Changing it empties the list of products and variants below."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "생성 일시"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List products in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
 msgstr "상품 변형 생성 실패"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "For"
+msgstr ""
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table.tsx
@@ -7932,6 +9161,10 @@ msgstr ""
 msgid "You don't have permission to view global language settings"
 msgstr "전역 언어 설정을 볼 수 있는 권한이 없습니다"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "None means every Market of the Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
 msgstr "세율이 생성되었습니다"
@@ -7944,9 +9177,18 @@ msgstr "세율이 생성되었습니다"
 msgid "Remove option group {name}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Minimum quantity"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "제목 6"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Valid from"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Added coupon codes"
@@ -7961,11 +9203,14 @@ msgstr "쿠폰 코드가 추가되었습니다"
 msgid "Tax base"
 msgstr "과세 기준"
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/lib/components/layout/scope-switcher.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Load more"
 msgstr "더 보기"
 
@@ -7976,6 +9221,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Saved the price"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -8009,6 +9258,14 @@ msgstr "결제가 완료되었습니다"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "This variant has no prices in any price list."
+msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
@@ -8054,6 +9311,7 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "주문에 결제 추가"
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Loading..."
 msgstr "로딩 중..."
@@ -8062,13 +9320,18 @@ msgstr "로딩 중..."
 msgid "You do not have access to any channel"
 msgstr ""
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
 msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The token is used to specify the channel when making API requests."
-msgstr "토큰은 API 요청 시 채널을 지정하는 데 사용됩니다."
+#~ msgid "The token is used to specify the channel when making API requests."
+#~ msgstr "토큰은 API 요청 시 채널을 지정하는 데 사용됩니다."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "No addresses found"
@@ -8094,6 +9357,15 @@ msgstr "{failed}개 {entityName} 삭제 실패"
 msgid "Out-of-stock threshold"
 msgstr "품절 임계값"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Hid # collection from selected Stores} other {Hid # collections from selected Stores}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Fixed price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
 msgstr "값 업데이트 실패"
@@ -8101,6 +9373,10 @@ msgstr "값 업데이트 실패"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "API 키 생성 실패"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant listed in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -8152,6 +9428,10 @@ msgstr "고객이 등록되었습니다"
 msgid "Remaining"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/components/customer-pool-selector.tsx
+msgid "Select customer pool"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Zones"
@@ -8199,8 +9479,10 @@ msgstr ""
 msgid "Private"
 msgstr "비공개"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Variant"
 msgstr "변형"
 
@@ -8215,3 +9497,11 @@ msgstr "API 키가 업데이트되었습니다"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "이 언어는 모든 채널에서 사용할 수 있습니다"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Valid until"
+msgstr ""

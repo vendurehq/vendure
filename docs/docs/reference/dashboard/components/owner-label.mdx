@@ -1,0 +1,20 @@
+---
+title: "OwnerLabel"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/owner-label.tsx" sourceLine="30" packageName="@vendure/dashboard" since="4.0.0" />
+
+Names the owner of an entity, or the scope of a role assignment: the global label, the
+Store's code or the Seller's name. Resolves from [useScope](/reference/dashboard/hooks/use-scope#usescope)'s already-loaded Stores and
+Sellers first to avoid per-row lookups, falling back to [useScopeLabels](/reference/dashboard/hooks/use-scope-labels#usescopelabels) only for ids not
+yet loaded.
+
+```ts title="Signature"
+function OwnerLabel(props: Readonly<OwnerLabelProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<OwnerLabelProps>`} />
+

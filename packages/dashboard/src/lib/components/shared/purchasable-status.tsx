@@ -13,6 +13,7 @@ export type NotPurchasableReason =
     | 'NOT_LISTED'
     | 'MARKET_EXCLUDED'
     | 'NOT_IN_SALES_CHANNEL'
+    | 'NOT_VISIBLE_TO_BUYER'
     | 'PRICE_MISSING'
     | 'NO_BUYER_PRICE'
     | 'OUT_OF_STOCK';
@@ -49,6 +50,7 @@ export function PurchasableStatus({ status, compact }: Readonly<PurchasableStatu
         NOT_LISTED: t`Not listed`,
         MARKET_EXCLUDED: t`Excluded in this Market`,
         NOT_IN_SALES_CHANNEL: t`Not in this sales channel`,
+        NOT_VISIBLE_TO_BUYER: t`Not visible to buyer`,
         PRICE_MISSING: t`Price missing`,
         NO_BUYER_PRICE: t`Price on request`,
         OUT_OF_STOCK: t`Out of stock`,
@@ -57,6 +59,7 @@ export function PurchasableStatus({ status, compact }: Readonly<PurchasableStatu
         NOT_LISTED: t`The variant or its product is not enabled in this Store, or has no price here.`,
         MARKET_EXCLUDED: t`The active Market excludes the variant or its product.`,
         NOT_IN_SALES_CHANNEL: t`The assortment of the sales channel does not offer the variant.`,
+        NOT_VISIBLE_TO_BUYER: t`The buyer cannot see the variant or its product.`,
         PRICE_MISSING: t`The variant has a price in this Store, but not in the currency of the active Market.`,
         NO_BUYER_PRICE: t`The price strategy gives no price for the buyer.`,
         OUT_OF_STOCK: t`The variant tracks its inventory and has no saleable stock.`,
