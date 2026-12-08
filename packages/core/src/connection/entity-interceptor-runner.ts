@@ -10,6 +10,7 @@ import {
     ObjectType,
     QueryRunner,
     Repository,
+    UpdateOptions,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { OrmUtils } from 'typeorm/util/OrmUtils';
@@ -117,11 +118,11 @@ export class EntityInterceptorRunner {
                         return (
                             criteria: WriteCriteria<T>,
                             values: QueryDeepPartialEntity<T>,
-                            ...rest: unknown[]
+                            ...rest: [options?: UpdateOptions]
                         ) =>
                             this.intercepted(
                                 () => this.runUpdateHooks(target, criteria, () => values as DeepPartial<T>),
-                                () => (target.update as Function).call(target, criteria, values, ...rest),
+                                () => target.update(criteria, values, ...rest),
                             );
                     case 'delete':
                     case 'softDelete':
