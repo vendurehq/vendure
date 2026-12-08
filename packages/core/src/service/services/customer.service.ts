@@ -29,7 +29,12 @@ import { IsNull, Not } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import {
+    EntityInterceptorRejection,
+    EntityNotFoundError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import { EmailAddressConflictError as EmailAddressConflictAdminError } from '../../common/error/generated-graphql-admin-errors';
 import {
     EmailAddressConflictError,
@@ -47,7 +52,6 @@ import { assertFound, idsAreEqual, normalizeEmailAddress } from '../../common/ut
 import { NATIVE_AUTH_STRATEGY_NAME } from '../../config/auth/native-authentication-strategy';
 import { ConfigService } from '../../config/config.service';
 import { getStoreScopedCustomFields } from '../../config/custom-field/custom-field-types';
-import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
 import { Address } from '../../entity/address/address.entity';

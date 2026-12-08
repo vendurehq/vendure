@@ -34,6 +34,17 @@ export class UserInputError extends I18nError {
 
 /**
  * @description
+ * The error which is thrown when an {@link EntityInterceptor} rejects a write. Code which turns
+ * errors into a result must rethrow it, so that the rejection rolls back the transaction.
+ *
+ * @docsCategory errors
+ * @docsPage Error Types
+ * @since 4.0.0
+ */
+export class EntityInterceptorRejection extends UserInputError {}
+
+/**
+ * @description
  * This error should be thrown when an operation is attempted which is not allowed.
  *
  * @docsCategory errors

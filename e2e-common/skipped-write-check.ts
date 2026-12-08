@@ -42,14 +42,15 @@ function toSkippedWrite(message: string): string {
 if (process.env.PACKAGE === 'core') {
     const skipped = new Set<string>();
     const warn = Logger.warn.bind(Logger);
-    Logger.warn = (message: string, context?: string) => {
+    Logger.warn = (...args: Parameters<typeof Logger.warn>) => {
+        const [message, context] = args;
         if (context === 'EntityInterceptor') {
             const write = toSkippedWrite(message);
             if (!(write in ALLOWED_SKIPPED_WRITES)) {
                 skipped.add(write);
             }
         }
-        warn(message, context);
+        warn(...args);
     };
 
     afterAll(() => {

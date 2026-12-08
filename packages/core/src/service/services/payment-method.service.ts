@@ -18,7 +18,12 @@ import { Channel } from '../../entity/channel/channel.entity';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
+import {
+    EntityInterceptorRejection,
+    EntityNotFoundError,
+    ForbiddenError,
+    UserInputError,
+} from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
@@ -26,7 +31,6 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { PaymentMethodEligibilityChecker } from '../../config/payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from '../../config/payment/payment-method-handler';
-import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';

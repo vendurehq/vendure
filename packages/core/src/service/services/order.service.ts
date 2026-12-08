@@ -60,6 +60,7 @@ import {
     JustErrorResults,
 } from '../../common/error/error-result';
 import {
+    EntityInterceptorRejection,
     EntityNotFoundError,
     IllegalOperationError,
     InternalServerError,
@@ -115,7 +116,6 @@ import {
     OrderPricingProblemCode,
     OrderPricingReason,
 } from '../../config/order/order-pricing-strategy';
-import { EntityInterceptorRejection } from '../../connection/entity-interceptor-runner';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { isRetriableTransactionError } from '../../connection/is-retriable-transaction-error';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';

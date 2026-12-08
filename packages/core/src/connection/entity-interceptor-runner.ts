@@ -16,7 +16,7 @@ import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity
 import { OrmUtils } from 'typeorm/util/OrmUtils';
 
 import { RequestContext } from '../api/common/request-context';
-import { UserInputError } from '../common/error/errors';
+import { EntityInterceptorRejection } from '../common/error/errors';
 import { SoftDeletable } from '../common/types/common-types';
 import { ConfigService } from '../config/config.service';
 import { EntityInterceptor, EntityInterceptorContext } from '../config/entity/entity-interceptor';
@@ -32,11 +32,6 @@ type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
 type Write = 'insert' | BulkWrite;
 
-/**
- * The error which a rejection of an {@link EntityInterceptor} throws. Code which turns errors into
- * a result rethrows it, so that the rejection rolls back the transaction.
- */
-export class EntityInterceptorRejection extends UserInputError {}
 type WriteCriteria<T extends ObjectLiteral> = Parameters<Repository<T>['update']>[0];
 
 /**
@@ -100,15 +95,19 @@ export class EntityInterceptorRunner {
         if (!this.isIntercepted(manager.queryRunner, target)) {
             return;
         }
-        const row = await manager.findOne(target, { where: id, loadEagerRelations: false });
+        const row = await manager.findOne(target, {
+            where: id,
+            withDeleted: true,
+            loadEagerRelations: false,
+        });
         if (row) {
             await this.willDelete(manager.queryRunner, row.constructor, row);
         }
     }
 
     /**
-     * Returns the repository with its `update()`, `delete()`, `softDelete()`, `increment()` and
-     * `decrement()` run through the interceptors. TypeORM gives a subscriber no rows for these
+     * Returns the repository with its `update()`, `updateAll()`, `delete()`, `deleteAll()`,
+     * `softDelete()`, `increment()` and `decrement()` run through the interceptors. TypeORM gives a subscriber no rows for these
      * writes, so the rows are loaded first.
      */
     wrapRepository<T extends ObjectLiteral>(repository: Repository<T>): Repository<T> {
@@ -125,12 +124,24 @@ export class EntityInterceptorRunner {
                                 () => this.runUpdateHooks(target, criteria, () => values as DeepPartial<T>),
                                 () => target.update(criteria, values, ...rest),
                             );
+                    case 'updateAll':
+                        return (values: QueryDeepPartialEntity<T>, ...rest: [options?: UpdateOptions]) =>
+                            this.intercepted(
+                                () => this.runUpdateHooks(target, {}, () => values as DeepPartial<T>),
+                                () => target.updateAll(values, ...rest),
+                            );
                     case 'delete':
                     case 'softDelete':
                         return (criteria: WriteCriteria<T>) =>
                             this.intercepted(
                                 () => this.runDeleteHooks(target, criteria),
                                 () => target[prop](criteria),
+                            );
+                    case 'deleteAll':
+                        return () =>
+                            this.intercepted(
+                                () => this.runDeleteHooks(target, {}),
+                                () => target.deleteAll(),
                             );
                     case 'increment':
                     case 'decrement': {
@@ -210,12 +221,7 @@ export class EntityInterceptorRunner {
      */
     warnOfWriteOutsideTransaction(queryRunner: QueryRunner | undefined, target: EntityTarget, write: Write) {
         const transaction = this.transactionWrapper.getTransactionOfRunningWork();
-        if (
-            !transaction ||
-            transaction.queryRunner === queryRunner ||
-            typeof target !== 'function' ||
-            !this.interceptorsOf(target, { withSubclasses: true }).length
-        ) {
+        if (!transaction || transaction.queryRunner === queryRunner || !this.isWatched(target)) {
             return;
         }
         this.warnOnce(
@@ -259,26 +265,43 @@ export class EntityInterceptorRunner {
     }
 
     /**
-     * Whether a write of `target` in the query runner runs interceptors: it is made while the work
-     * of a transaction runs, and an interceptor lists `target`, a parent class or a subclass of it.
-     * A subclass counts because a write to the table of a parent class, such as `Session`, also
-     * writes the rows of its subclasses.
+     * Whether a write of the table of `target` in the query runner runs interceptors: it is made
+     * while the work of a transaction runs, and the table is watched.
      */
     private isIntercepted(queryRunner: QueryRunner | undefined, target: EntityTarget): target is EntityClass {
+        return !!this.transactionWrapper.getRunningTransaction(queryRunner) && this.isWatched(target);
+    }
+
+    /**
+     * Whether an interceptor lists `tableClass`, a parent class or a subclass of it. A subclass
+     * counts because a write to the table of a parent class, such as `Session`, also writes the rows
+     * of its subclasses.
+     */
+    private isWatched(tableClass: EntityTarget): tableClass is EntityClass {
         return (
-            typeof target === 'function' &&
-            !!this.transactionWrapper.getRunningTransaction(queryRunner) &&
-            this.interceptorsOf(target, { withSubclasses: true }).length > 0
+            typeof tableClass === 'function' &&
+            this.configService.entityOptions.entityInterceptors.some(interceptor =>
+                interceptor.entities.some(
+                    entityType =>
+                        entityType === tableClass ||
+                        entityType.isPrototypeOf(tableClass) ||
+                        tableClass.isPrototypeOf(entityType),
+                ),
+            )
         );
     }
 
-    private interceptorsOf(target: EntityClass, options: { withSubclasses: boolean }) {
+    /**
+     * The interceptors whose hooks run for a row of `rowClass`: the ones which list it or a parent
+     * class of it.
+     */
+    private hooksFor(rowClass: EntityTarget): EntityInterceptor[] {
+        if (typeof rowClass !== 'function') {
+            return [];
+        }
         return this.configService.entityOptions.entityInterceptors.filter(interceptor =>
             interceptor.entities.some(
-                entityType =>
-                    entityType === target ||
-                    entityType.isPrototypeOf(target) ||
-                    (options.withSubclasses && target.isPrototypeOf(entityType)),
+                entityType => entityType === rowClass || entityType.isPrototypeOf(rowClass),
             ),
         );
     }
@@ -293,11 +316,11 @@ export class EntityInterceptorRunner {
         ) => Promise<void | string> | void | string,
     ) {
         const transaction = this.transactionWrapper.getRunningTransaction(queryRunner);
-        if (!transaction || typeof target !== 'function') {
+        if (!transaction) {
             return;
         }
         const { ctx, apiInput } = transaction;
-        for (const interceptor of this.interceptorsOf(target, { withSubclasses: false })) {
+        for (const interceptor of this.hooksFor(target)) {
             const rejection = await callHook(interceptor, ctx, { apiInput });
             if (rejection) {
                 throw new EntityInterceptorRejection(rejection);

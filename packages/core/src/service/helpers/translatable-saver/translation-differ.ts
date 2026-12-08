@@ -1,10 +1,9 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { InternalServerError } from '../../../common/error/errors';
+import { EntityInterceptorRejection, InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation, TranslationInput } from '../../../common/types/locale-types';
 import { foundIn, not } from '../../../common/utils';
-import { EntityInterceptorRejection } from '../../../connection/entity-interceptor-runner';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { isUniqueConstraintViolationError } from '../utils/db-errors';
 

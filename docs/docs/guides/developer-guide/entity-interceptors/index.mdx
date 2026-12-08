@@ -6,7 +6,7 @@ metaDescription: 'Use an EntityInterceptor to validate or reject the creation, u
 
 An [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor/) can reject the creation, update or deletion of an entity before Vendure saves it. It works for every entity class which extends `VendureEntity`, both the ones in Vendure core and the ones your plugins define.
 
-Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
+Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws an `EntityInterceptorRejection`, a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
 
 Vendure translates the message as it does its own error messages, so it can be a translation key from your plugin's translations. A message which is not a key is returned as it is.
 
@@ -100,9 +100,7 @@ const superAdminCtx = await this.requestContextService.create({
 });
 ```
 
-The interceptors get the `RequestContext` of the transaction, which is the context of the request, not the one `create()` made.
-
-A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there only undoes the write it rejects, because no transaction holds the writes before it.
+A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there stops the write it rejects, but the writes before it stay saved, because no transaction holds them.
 
 Imports and seed scripts do run interceptors for the writes which core wraps in `withTransaction()`. Stock adjustments always run in `withTransaction()`, and presets and seed scenarios run all their writes in one transaction. An interceptor which rejects those changes makes the import or the seed fail.
 
@@ -116,7 +114,7 @@ SQLite and sql.js give every request the same database connection, so a second r
 
 ## Bulk writes
 
-TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `delete()`, `softDelete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
+TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `updateAll()`, `delete()`, `deleteAll()`, `softDelete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
 
 The repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns runs these methods through the interceptors. You write the update as usual:
 
@@ -148,6 +146,8 @@ The rows are loaded without a lock. A row which another transaction writes betwe
 These writes skip the interceptors: `restore()`, an update or delete built with the QueryBuilder, and a write through a repository which does not come from `getRepository(ctx, Entity)`, such as `rawConnection.getRepository()` or `manager.getRepository()`. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
 
 Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
+
+`clear()` empties the table of the entity without running the interceptors, and logs no warning, because TypeORM sends no event for it.
 
 A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
 

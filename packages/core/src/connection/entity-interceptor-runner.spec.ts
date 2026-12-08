@@ -14,6 +14,7 @@ class Note extends VendureEntity {
     }
 
     isDefault: boolean;
+    count: number | null;
     deletedAt: Date | null;
 }
 
@@ -22,7 +23,11 @@ function note(values: DeepPartial<Note>): Note {
 }
 
 function column(propertyPath: keyof Note) {
-    return { propertyPath, getEntityValue: (entity: any) => entity[propertyPath] };
+    return {
+        propertyPath,
+        getEntityValue: (entity: any) => entity[propertyPath],
+        createValueMap: (value: unknown) => ({ [propertyPath]: value }),
+    };
 }
 
 function setup(interceptors: EntityInterceptor[], rows: Note[]) {
@@ -38,12 +43,13 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         metadata: {
             target: Note,
             ensureEntityIdMap: (id: unknown) => ({ id }),
+            findColumnWithPropertyPath: (propertyPath: keyof Note) => column(propertyPath),
         },
         manager: {
             queryRunner,
             connection: {
                 getMetadata: () => ({
-                    columns: [column('id'), column('isDefault'), column('deletedAt')],
+                    columns: [column('id'), column('isDefault'), column('count'), column('deletedAt')],
                     relationsWithJoinColumns: [],
                 }),
             },
@@ -52,13 +58,21 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         },
         find: vi.fn(() => Promise.resolve(rows)),
         update: vi.fn(() => Promise.resolve({ affected: rows.length })),
+        updateAll: vi.fn(() => Promise.resolve({ affected: rows.length })),
         delete: vi.fn(() => Promise.resolve({ affected: rows.length })),
+        deleteAll: vi.fn(() => Promise.resolve({ affected: rows.length })),
+        softDelete: vi.fn(() => Promise.resolve({ affected: rows.length })),
+        decrement: vi.fn(() => Promise.resolve({ affected: rows.length })),
     };
     return {
         repository: runner.wrapRepository(repository as unknown as Repository<Note>),
         find: repository.find,
         update: repository.update,
+        updateAll: repository.updateAll,
         delete: repository.delete,
+        deleteAll: repository.deleteAll,
+        softDelete: repository.softDelete,
+        decrement: repository.decrement,
     };
 }
 
@@ -135,5 +149,60 @@ describe('EntityInterceptorRunner', () => {
         await repository.delete({ isDefault: true });
 
         expect(deleteRows).toHaveBeenCalledWith({ isDefault: true });
+    });
+
+    it('calls willUpdate() for every row which updateAll() changes', async () => {
+        const willUpdate = vi.fn();
+        const { repository, find, updateAll } = setup(
+            [{ entities: [Note], willUpdate }],
+            [note({ id: 1, isDefault: false }), note({ id: 2, isDefault: true })],
+        );
+
+        await repository.updateAll({ isDefault: false });
+
+        expect(find.mock.calls[0][0]).toMatchObject({ where: {} });
+        expect(willUpdate).toHaveBeenCalledTimes(1);
+        expect(willUpdate.mock.calls[0][1]).toMatchObject({ id: 2, isDefault: false });
+        expect(updateAll).toHaveBeenCalledWith({ isDefault: false });
+    });
+
+    it('calls willDelete() for every row which deleteAll() deletes', async () => {
+        const willDelete = vi.fn();
+        const { repository, find, deleteAll } = setup(
+            [{ entities: [Note], willDelete }],
+            [note({ id: 1 }), note({ id: 2 })],
+        );
+
+        await repository.deleteAll();
+
+        expect(find.mock.calls[0][0]).toMatchObject({ where: {} });
+        expect(willDelete).toHaveBeenCalledTimes(2);
+        expect(deleteAll).toHaveBeenCalledWith();
+    });
+
+    it('calls willDelete() for the rows which softDelete() gets', async () => {
+        const willDelete = vi.fn();
+        const { repository, softDelete } = setup([{ entities: [Note], willDelete }], [note({ id: 1 })]);
+
+        await repository.softDelete(1);
+
+        expect(willDelete).toHaveBeenCalledTimes(1);
+        expect(willDelete.mock.calls[0][1]).toMatchObject({ id: 1 });
+        expect(softDelete).toHaveBeenCalledWith(1);
+    });
+
+    it('passes willUpdate() the value which decrement() stores', async () => {
+        const willUpdate = vi.fn();
+        const { repository, decrement } = setup(
+            [{ entities: [Note], willUpdate }],
+            [note({ id: 1, count: 5 })],
+        );
+
+        await repository.decrement({ id: 1 }, 'count', 2);
+
+        expect(willUpdate).toHaveBeenCalledTimes(1);
+        expect(willUpdate.mock.calls[0][1]).toMatchObject({ id: 1, count: 3 });
+        expect(willUpdate.mock.calls[0][2]).toMatchObject({ before: { count: 5 }, changedFields: ['count'] });
+        expect(decrement).toHaveBeenCalledWith({ id: 1 }, 'count', 2);
     });
 });

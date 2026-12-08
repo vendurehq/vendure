@@ -639,7 +639,7 @@ describe('EntityInterceptor', () => {
             ]);
         });
 
-        it('passes willUpdate() the value a bulk increment stores, also for an embedded or NULL column', async () => {
+        it('passes willUpdate() the value a bulk increment stores in an embedded column, and skips a NULL column', async () => {
             await createNotes(['counted']);
 
             await adminClient.query(incrementInterceptedNotesDocument, {
