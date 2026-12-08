@@ -139,140 +139,207 @@ describe('SettingsStore system', () => {
         });
     });
 
-    describe('Channel scoped fields', () => {
-        const testChannelToken = 'test-channel-token';
+    describe('Store scoped fields', () => {
+        let storeAId: string;
+        let storeBId: string;
 
-        it('should store separate values per channel', async () => {
+        it('should store separate values per Store', async () => {
             await adminClient.asSuperAdmin();
-
-            // Set value in default channel
-            await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.channelSetting', value: 'default-channel-value' },
-            });
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken(null);
 
             const defaultZoneId = 'T_1';
-            // Create a new channel
-            await createStore(adminClient, {
-                code: 'test-channel',
-                token: testChannelToken,
+            const storeA = await createStore(adminClient, {
+                code: 'test-store-a',
+                token: 'test-store-a-token',
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.USD,
                 pricesIncludeTax: false,
                 defaultShippingZoneId: defaultZoneId,
                 defaultTaxZoneId: defaultZoneId,
             });
+            storeAId = storeA.storeId;
 
-            // Switch to new channel
-            adminClient.setChannelToken(testChannelToken);
+            const storeB = await createStore(adminClient, {
+                code: 'test-store-b',
+                token: 'test-store-b-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: defaultZoneId,
+                defaultTaxZoneId: defaultZoneId,
+            });
+            storeBId = storeB.storeId;
 
-            // Should not see default channel's value
+            // Set value in Store A
+            adminClient.setStoreHeader(storeAId);
+            await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'test.storeSetting', value: 'store-a-value' },
+            });
+
+            // Switch to Store B
+            adminClient.setStoreHeader(storeBId);
+
+            // Should not see Store A's value
             const { getSettingsStoreValue: emptyValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.channelSetting',
+                    key: 'test.storeSetting',
                 },
             );
             expect(emptyValue).toBeNull();
 
-            // Set different value for this channel
+            // Set different value for Store B
             await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.channelSetting', value: 'test-channel-value' },
+                input: { key: 'test.storeSetting', value: 'store-b-value' },
             });
 
-            const { getSettingsStoreValue: channelValue } = await adminClient.query(
+            const { getSettingsStoreValue: storeBValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.channelSetting',
+                    key: 'test.storeSetting',
                 },
             );
-            expect(channelValue).toBe('test-channel-value');
+            expect(storeBValue).toBe('store-b-value');
 
-            // Switch back to default channel and verify original value
+            // Switch back to Store A and verify original value
+            adminClient.setStoreHeader(storeAId);
+
+            const { getSettingsStoreValue: storeAValue } = await adminClient.query(
+                getSettingsStoreValueDocument,
+                {
+                    key: 'test.storeSetting',
+                },
+            );
+            expect(storeAValue).toBe('store-a-value');
+        });
+
+        it('should throw when accessing a Store-scoped field in a global context', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken(null);
+
+            await expect(
+                adminClient.query(getSettingsStoreValueDocument, {
+                    key: 'test.storeSetting',
+                }),
+            ).rejects.toThrow('SettingsStoreScopes.store requires a Store-scoped RequestContext');
+
+            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'test.storeSetting', value: 'should-fail' },
+            });
+            expect(setSettingsStoreValue.result).toBe(false);
+            expect(setSettingsStoreValue.error).toContain(
+                'SettingsStoreScopes.store requires a Store-scoped RequestContext',
+            );
+
+            // Verify Store-scoped access still works when targeting a Store
+            adminClient.setStoreHeader(storeBId);
+            const { getSettingsStoreValue } = await adminClient.query(getSettingsStoreValueDocument, {
+                key: 'test.storeSetting',
+            });
+            expect(getSettingsStoreValue).toBe('store-b-value');
+            adminClient.setStoreHeader(undefined);
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-
-            const { getSettingsStoreValue: defaultValue } = await adminClient.query(
-                getSettingsStoreValueDocument,
-                {
-                    key: 'test.channelSetting',
-                },
-            );
-            expect(defaultValue).toBe('default-channel-value');
         });
     });
 
-    describe('User and channel scoped fields', () => {
-        const testChannelToken = 'test-channel-token';
-        it('should store separate values per user per channel', async () => {
+    describe('User and Store scoped fields', () => {
+        it('should store separate values per user per Store', async () => {
             await adminClient.asSuperAdmin();
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken('test-store-a-token');
 
-            // Set value as superadmin in default channel
+            // Set value as superadmin in Store A
             await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.userAndChannelSetting', value: 'superadmin-default' },
+                input: { key: 'test.userAndStoreSetting', value: 'superadmin-store-a' },
             });
 
-            // Switch to test channel
-            adminClient.setChannelToken(testChannelToken);
-            // Should not see default channel value
+            // Switch to Store B
+            adminClient.setChannelToken('test-store-b-token');
+            // Should not see Store A value
             const { getSettingsStoreValue: emptyValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.userAndChannelSetting',
+                    key: 'test.userAndStoreSetting',
                 },
             );
             expect(emptyValue).toBeNull();
 
-            // Set different value for superadmin in test channel
+            // Set different value for superadmin in Store B
             await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.userAndChannelSetting', value: 'superadmin-test' },
+                input: { key: 'test.userAndStoreSetting', value: 'superadmin-store-b' },
             });
 
-            // Switch to test2 user in test channel
+            // Switch to test2 user in Store B
             await adminClient.asUserWithCredentials('test2@test.com', 'password');
-            adminClient.setChannelToken(testChannelToken);
+            adminClient.setChannelToken('test-store-b-token');
 
             // Should not see superadmin's value
             const { getSettingsStoreValue: emptyUserValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.userAndChannelSetting',
+                    key: 'test.userAndStoreSetting',
                 },
             );
             expect(emptyUserValue).toBeNull();
 
-            // Set value for test2 user in test channel
+            // Set value for test2 user in Store B
             await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.userAndChannelSetting', value: 'test2-test' },
+                input: { key: 'test.userAndStoreSetting', value: 'test2-store-b' },
             });
 
             // Verify all combinations maintain separate values
             const { getSettingsStoreValue: test2TestValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.userAndChannelSetting',
+                    key: 'test.userAndStoreSetting',
                 },
             );
-            expect(test2TestValue).toBe('test2-test');
+            expect(test2TestValue).toBe('test2-store-b');
 
-            // Switch back to superadmin in test channel
+            // Switch back to superadmin in Store B
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(testChannelToken);
+            adminClient.setChannelToken('test-store-b-token');
             const { getSettingsStoreValue: superadminTestValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.userAndChannelSetting',
+                    key: 'test.userAndStoreSetting',
                 },
             );
-            expect(superadminTestValue).toBe('superadmin-test');
+            expect(superadminTestValue).toBe('superadmin-store-b');
 
-            // Switch to default channel
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { getSettingsStoreValue: superadminDefaultValue } = await adminClient.query(
+            // Switch to Store A
+            adminClient.setChannelToken('test-store-a-token');
+            const { getSettingsStoreValue: superadminStoreAValue } = await adminClient.query(
                 getSettingsStoreValueDocument,
                 {
-                    key: 'test.userAndChannelSetting',
+                    key: 'test.userAndStoreSetting',
                 },
             );
-            expect(superadminDefaultValue).toBe('superadmin-default');
+            expect(superadminStoreAValue).toBe('superadmin-store-a');
+        });
+
+        it('should throw when accessing a userAndStore-scoped field in a global context', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken(null);
+
+            await expect(
+                adminClient.query(getSettingsStoreValueDocument, {
+                    key: 'test.userAndStoreSetting',
+                }),
+            ).rejects.toThrow('SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext');
+
+            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'test.userAndStoreSetting', value: 'should-fail' },
+            });
+            expect(setSettingsStoreValue.result).toBe(false);
+            expect(setSettingsStoreValue.error).toContain(
+                'SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext',
+            );
+
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
     });
 

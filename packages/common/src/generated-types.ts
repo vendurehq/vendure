@@ -8861,8 +8861,10 @@ export enum SettingsStoreScopeType {
   CHANNEL = 'CHANNEL',
   CUSTOM = 'CUSTOM',
   GLOBAL = 'GLOBAL',
+  STORE = 'STORE',
   USER = 'USER',
-  USER_AND_CHANNEL = 'USER_AND_CHANNEL'
+  USER_AND_CHANNEL = 'USER_AND_CHANNEL',
+  USER_AND_STORE = 'USER_AND_STORE'
 }
 
 /** Returned if the Payment settlement fails */

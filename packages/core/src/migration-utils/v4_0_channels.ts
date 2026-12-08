@@ -66,6 +66,10 @@ import {
     SellerChannelConversionResult,
     SellerChannelDetectionOptions,
 } from './v4_0_seller_channels';
+import {
+    migrateSettingsStoreScopes,
+    SettingsStoreScopesMigrationResult,
+} from './v4_0_settings_store_scopes';
 import { migrateStockLocationOwners, StockLocationOwnersMigrationResult } from './v4_0_stock_location_owners';
 import {
     CatalogAssignmentsMigrationResult,
@@ -311,6 +315,7 @@ export interface ChannelsMigrationStepResults {
     stockLocationOwners: StockLocationOwnersMigrationResult;
     paymentMethodOwners: PaymentMethodOwnersMigrationResult;
     promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
+    settingsStoreScopes: SettingsStoreScopesMigrationResult;
     sellerChannels: SellerChannelConversionResult;
     pluginEntities: Record<string, PluginEntityStepResult>;
 }
@@ -434,6 +439,7 @@ function channelsMigrationSteps(
         stockLocationOwners: () => migrateStockLocationOwners(queryRunner),
         paymentMethodOwners: () => migratePaymentMethodOwners(queryRunner),
         promotionAndShippingOwners: () => migratePromotionAndShippingOwners(queryRunner),
+        settingsStoreScopes: () => migrateSettingsStoreScopes(queryRunner),
         // After every per-Store step: it moves what each Seller holds from its Channel's Store
         sellerChannels: () => convertSellerChannels(queryRunner, preview.sellerChannels),
         // After the pools, which the pool roots go to

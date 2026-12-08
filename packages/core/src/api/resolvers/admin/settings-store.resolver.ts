@@ -1,5 +1,5 @@
 import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { Permission } from '@vendure/common/lib/generated-types';
+import { Permission, SettingsStoreScopeType } from '@vendure/common/lib/generated-types';
 
 import { SetSettingsStoreValueResult } from '../../../config/settings-store/settings-store-types';
 import { SettingsStoreService } from '../../../service/helpers/settings-store/settings-store.service';
@@ -33,8 +33,20 @@ export class SettingsStoreAdminResolver {
         // Filter to fields the user can read
         const readable = allFields.filter(({ key }) => this.settingsStoreService.hasReadPermission(ctx, key));
 
-        // Batch-fetch current values
-        const keys = readable.map(f => f.key);
+        // Batch-fetch current values for fields whose scope applies to this context
+        const keys = readable
+            .filter(({ config }) => {
+                const scopeType = this.settingsStoreService.getScopeType(config);
+                if (
+                    (ctx.isGlobal || !ctx.store) &&
+                    (scopeType === SettingsStoreScopeType.STORE ||
+                        scopeType === SettingsStoreScopeType.USER_AND_STORE)
+                ) {
+                    return false;
+                }
+                return true;
+            })
+            .map(f => f.key);
         const values = keys.length > 0 ? await this.settingsStoreService.getMany(ctx, keys) : {};
 
         return readable.map(({ key, config }) => ({

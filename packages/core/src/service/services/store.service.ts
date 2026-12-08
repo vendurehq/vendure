@@ -3,6 +3,7 @@ import {
     CreateChannelResult,
     CreateStoreInput,
     DeletionResponse,
+    DeletionResult,
     Permission,
     UpdateChannelResult,
     UpdateStoreInput,
@@ -20,6 +21,8 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Store } from '../../entity/store/store.entity';
+import { EventBus } from '../../event-bus/event-bus';
+import { StoreEvent } from '../../event-bus/events/store-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -69,6 +72,7 @@ export class StoreService {
         private channelService: ChannelService,
         private roleService: RoleService,
         private customFieldRelationService: CustomFieldRelationService,
+        private eventBus: EventBus,
     ) {}
 
     /**
@@ -182,9 +186,10 @@ export class StoreService {
             }),
         );
         // The Store has the id of its Channel.
-        // TODO(v4-channels P0-1): the Store's custom fields are written after ChannelEvent 'created'; StoreEvent is published once they are.
         await this.writeCustomFields(ctx, channel.id, input);
-        return assertFound(this.findOne(ctx, channel.id));
+        const store = await assertFound(this.findOne(ctx, channel.id));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'created', input));
+        return store;
     }
 
     /**
@@ -208,7 +213,9 @@ export class StoreService {
             }),
         );
         await this.writeCustomFields(ctx, input.id, input);
-        return assertFound(this.findOne(ctx, input.id));
+        const store = await assertFound(this.findOne(ctx, input.id));
+        await this.eventBus.publish(new StoreEvent(ctx, store, 'updated', input));
+        return store;
     }
 
     /**
@@ -217,8 +224,14 @@ export class StoreService {
      * this deletes the Store's Channel, which refuses a Store that still owns entities, and the
      * first Store of the install.
      */
-    delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        return this.channelService.delete(ctx, id);
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id } });
+        const deletedStore = store ? new Store(store) : undefined;
+        const result = await this.channelService.delete(ctx, id);
+        if (result.result === DeletionResult.DELETED && deletedStore) {
+            await this.eventBus.publish(new StoreEvent(ctx, deletedStore, 'deleted', id));
+        }
+        return result;
     }
 
     /**
