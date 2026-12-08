@@ -1019,7 +1019,7 @@ describe('MCP admin API', () => {
             const clientName = `iso-global-client-${Math.random().toString(36).slice(2)}`;
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName,
             });
