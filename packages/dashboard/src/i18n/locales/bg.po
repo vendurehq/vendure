@@ -77,6 +77,11 @@ msgstr "Нова парола"
 msgid "New role"
 msgstr "Нова роля"
 
+#. placeholder {0}: row.pendingSellerListings
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} pending"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apartment, suite, etc."
 msgstr "Апартамент, офис и др."
@@ -125,6 +130,10 @@ msgstr "Използване на външна стратегия за удос�
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Изберете причина..."
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Implicit"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
@@ -356,6 +365,10 @@ msgstr "Опции"
 msgid "Listing created"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "When enabled, this variant is available in every Store where it is listed"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr "Зареждане на топ продуктите…"
@@ -383,8 +396,8 @@ msgid "Add payment"
 msgstr "Добавяне на плащане"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Expand"
@@ -579,6 +592,10 @@ msgstr "Неизвестна грешка"
 msgid "Uploading image..."
 msgstr "Качване на изображение..."
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "List"
+msgstr ""
+
 #. placeholder {0}: fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
@@ -640,6 +657,10 @@ msgstr ""
 msgid "Failed to delete assets: {message}"
 msgstr "Неуспешно изтриване на медийни файлове: {message}"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "List variants in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Return to stock"
 msgstr "Върни в наличност"
@@ -682,8 +703,8 @@ msgstr "Изберете предпочитания език за показва
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Successfully removed {successCount} option groups from channel"
-msgstr "Успешно премахнати {successCount} групи опции от канала"
+#~ msgid "Successfully removed {successCount} option groups from channel"
+#~ msgstr "Успешно премахнати {successCount} групи опции от канала"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Successfully updated sales channel"
@@ -844,6 +865,10 @@ msgstr "Брой поръчки"
 #~ msgid "You must first select an available currency to set a default currency"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
 msgstr "Изпълнени елементи"
@@ -934,6 +959,11 @@ msgstr ""
 msgid "Global Settings"
 msgstr "Глобални настройки"
 
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
 msgstr "е след"
@@ -951,6 +981,10 @@ msgstr "Редактирайте стойностите на атрибутит�
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Adding..."
 msgstr "Добавяне..."
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -998,6 +1032,10 @@ msgstr "Изпълнението е прехвърлено"
 msgid "Are you sure you want to delete {selectionLength} assets?"
 msgstr "Сигурни ли сте, че искате да изтриете {selectionLength} медийни файла?"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "Вход"
@@ -1007,8 +1045,8 @@ msgid "List view"
 msgstr "Изглед списък"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -1159,6 +1197,10 @@ msgstr "Покажи по-малко"
 msgid "Short date"
 msgstr "Кратка дата"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Available currencies"
 #~ msgstr "Налични валути"
@@ -1283,6 +1325,10 @@ msgstr "Размери"
 msgid "Show password"
 msgstr "Покажи парола"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove stock locations from Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default pool."
 msgstr ""
@@ -1295,6 +1341,14 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
 msgstr "(макс: {0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Unlist variants from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Open storefront"
@@ -1311,6 +1365,7 @@ msgstr "Добавете колона след"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Approved"
 msgstr ""
 
@@ -1321,6 +1376,8 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
 msgstr "Действия"
 
@@ -1366,9 +1423,17 @@ msgstr "Неуспешно завършване на черновата на п�
 msgid "Failed to create collection"
 msgstr "Неуспешно създаване на колекция"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
 msgstr "Към първа страница"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
@@ -1408,6 +1473,10 @@ msgstr "Страницата не е намерена"
 msgid "Error loading order history: {0}"
 msgstr "Грешка при зареждането на хронологията на поръчките: {0}"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter stores..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
 msgstr "Зададен адрес за доставка за поръчка"
@@ -1438,6 +1507,10 @@ msgstr "Локализация"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled Tasks"
 msgstr "Планирани задачи"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "{count, plural, one {Approved # pending seller listing} other {Approved # pending seller listings}}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Enter transaction ID"
@@ -1557,9 +1630,17 @@ msgstr "Този месец"
 msgid "Undo"
 msgstr "Отмяна"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide collections in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to create facet"
 msgstr "Неуспешно създаване на аспект"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to cancel order items"
@@ -1731,6 +1812,10 @@ msgstr "Изображения"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
+msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Listed"
 msgstr ""
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
@@ -1975,6 +2060,11 @@ msgstr "Няма намерени клиенти"
 msgid "Payment state updated successfully"
 msgstr "Състоянието на плащането е актуализирано успешно"
 
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to approve pending listings: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Create new"
 msgstr "Създаване на нов"
@@ -2093,6 +2183,10 @@ msgstr "Изберете клиент"
 msgid "Order transitioned"
 msgstr "Поръчката е прехвърлена"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "When enabled, a product is available in every Store where it is listed"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Този продукт има съществуващи варианти, но няма дефинирани групи опции. Трябва да добавите групи опции, преди да създадете нови варианти."
@@ -2175,6 +2269,10 @@ msgstr "Подробности за изпълнението"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Отписване на останалата наличност"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Unlist"
+msgstr ""
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2279,6 +2377,11 @@ msgstr "Зареждане на метрики…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store…"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
@@ -2498,8 +2601,13 @@ msgstr ""
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Cancel"
 msgstr "Отказ"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Resume variants in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -2512,6 +2620,7 @@ msgid "Failed to update order custom fields: {0}"
 msgstr "Неуспешно обновяване на персонализираните полета на поръчката: {0}"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Previous"
 msgstr ""
 
@@ -2645,8 +2754,8 @@ msgid "Create customer"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop"
-msgstr "Когато е активирано, даден продукт е наличен в магазина"
+#~ msgid "When enabled, a product is available in the shop"
+#~ msgstr "Когато е активирано, даден продукт е наличен в магазина"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Enter store ID"
@@ -2682,6 +2791,10 @@ msgstr "Забранено"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "Нова промоция"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store"
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Default Shipping Address"
@@ -2895,6 +3008,10 @@ msgstr ""
 msgid "{count, plural, one {Failed to delete {count} stock location} other {Failed to delete {count} stock locations}}"
 msgstr "{count, plural, one {Неуспешно изтриване на {count} складова локация} other {Неуспешно изтриване на {count} складови локации}}"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist products from Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
@@ -2938,6 +3055,10 @@ msgstr "Прехвърляне към {name}"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Remaining stock"
 msgstr "Останала наличност"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume products in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Remove from zone"
@@ -3572,6 +3693,11 @@ msgstr "Страница {0} от {1}"
 msgid "Rate"
 msgstr "Ставка"
 
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Failed to load Store listings."
+msgstr ""
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
 msgstr ""
@@ -3649,6 +3775,10 @@ msgstr "Търсене на групи опции..."
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Modify order"
 msgstr "Промяна на реда"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
+msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Selected Items"
@@ -3765,6 +3895,9 @@ msgstr "Управлявайте глобалните изгледи"
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
@@ -3889,12 +4022,18 @@ msgid "Remove target"
 msgstr ""
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Successfully removed {successCount} facets from channel"
-msgstr "Успешно премахнати {successCount} атрибути от канала"
+#~ msgid "Successfully removed {successCount} facets from channel"
+#~ msgstr "Успешно премахнати {successCount} атрибути от канала"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -4013,6 +4152,10 @@ msgstr "Неуспешно актуализиране на продукта"
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
 msgstr "Добави филтър за колекция"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
+msgstr ""
 
 #. placeholder {0}: adjustedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4179,6 +4322,10 @@ msgstr ""
 msgid "Select an option"
 msgstr "Изберете опция"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores"
+msgstr ""
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -4196,6 +4343,7 @@ msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Общата сума за възстановяване надвишава максималната възстановима сума от {0}"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Next"
 msgstr ""
 
@@ -4243,6 +4391,7 @@ msgid "New country"
 msgstr "Нова държава"
 
 #: src/lib/components/shared/purchasable-status.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
 msgstr ""
 
@@ -4305,6 +4454,14 @@ msgstr "Вчера"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Сигурни ли сте, че искате да премахнете {0} {1} от тази зона?"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product listed in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
+msgstr ""
+
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "Read-only here: only {ownerLabel} can edit this base data."
 msgstr ""
@@ -4364,6 +4521,8 @@ msgid "Pick a sales channel"
 msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Pause"
 msgstr ""
 
@@ -4513,6 +4672,10 @@ msgstr "Възстановяване"
 msgid "Modify"
 msgstr "Променете"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 #~ msgid "Effective permissions on"
 #~ msgstr ""
@@ -4642,6 +4805,10 @@ msgstr "Успешно актуализирана зона"
 msgid "State/Province"
 msgstr "Област/провинция"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
 msgstr "Неуспешно актуализиране на група опции"
@@ -4714,6 +4881,14 @@ msgstr "Изберете език на дисплея"
 msgid "Select Payment Handler"
 msgstr "Избери обработчик на плащания"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Pause variants in Store"
+msgstr ""
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Password reset links are only valid for a limited time. Request a new one to reset your password."
 msgstr "Връзките за нулиране на паролата са валидни само за ограничено време. Заявете нова, за да нулирате паролата си."
@@ -4760,6 +4935,10 @@ msgstr "Варианти"
 msgid "Manage Global Views"
 msgstr "Управление на глобалните изгледи"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Обработка..."
@@ -4792,6 +4971,10 @@ msgstr "Ротация на API Key"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert table"
 msgstr "Вмъкни таблица"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Category"
@@ -4937,6 +5120,10 @@ msgstr "Зареди още {0} ({remaining} оставащи)"
 msgid "Not found"
 msgstr "Не е намерено"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
@@ -5037,6 +5224,10 @@ msgstr "Методи за доставка"
 #~ msgid "Select an address"
 #~ msgstr "Изберете адрес"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to remove {count, plural, one {# selected stock location} other {# selected stock locations}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -5057,6 +5248,10 @@ msgstr "Задаване на фокусна точка"
 #: src/lib/components/data-table/data-table-filter-badge.tsx
 msgid "end"
 msgstr "край"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
+msgstr ""
 
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
@@ -5132,8 +5327,8 @@ msgstr "Приклюи плащане"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Channels"
-msgstr "Канали"
+#~ msgid "Channels"
+#~ msgstr "Канали"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
@@ -5191,8 +5386,8 @@ msgid "Failed for: {failedCodes}"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -5319,8 +5514,8 @@ msgstr "Присвоен"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Availability"
-msgstr ""
+#~ msgid "Availability"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
@@ -5544,6 +5739,10 @@ msgstr ""
 msgid "Successfully updated store"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Paused # product in selected Stores} other {Paused # products in selected Stores}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #~ msgid "New Channel"
 #~ msgstr "Нов канал"
@@ -5577,6 +5776,8 @@ msgstr "Неуспешно създаване на клиентска група
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
 msgstr ""
 
@@ -5636,6 +5837,8 @@ msgstr "Ротацията на API key е успешна"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -5680,6 +5883,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "Плащането е отменено успешно"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view duplicated successfully"
@@ -5941,6 +6148,10 @@ msgstr "Зареждане на клиенти…"
 #~ msgid "Filter by tags"
 #~ msgstr "Филтриране по тагове"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product paused in Store"
+msgstr ""
+
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in to access the admin dashboard"
 msgstr "Влезте за достъп до администраторското табло"
@@ -6073,6 +6284,12 @@ msgstr "Персонализирани полета"
 msgid "Select or create {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Всички възможни състояния на поръчката и техните преходи. Текущото състояние е маркирано."
@@ -6151,6 +6368,11 @@ msgstr "Плащането е приключено"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Изпратена"
+
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Seller listing status updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This role will be owned by <0/> and can only be assigned there."
@@ -6278,6 +6500,11 @@ msgstr "Ако е разрешено, филтрите ще бъдат насл�
 #: src/lib/components/shared/zone-selector.tsx
 msgid "Select a zone"
 msgstr "Изберете зона"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -6542,6 +6769,10 @@ msgstr "Неуспешно създаване на опция за продук�
 msgid "Old email:"
 msgstr "Стар имейл:"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Save a view as \"Global\" to make it available to all users."
 msgstr "Запазете изглед като „Глобален“, за да го направите достъпен за всички потребители."
@@ -6715,6 +6946,10 @@ msgstr "Методът на плащане е актуализиран успе�
 msgid "Changes save immediately."
 msgstr ""
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant unlisted from Store"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
 msgstr "Изгледът е изтрит успешно"
@@ -6726,6 +6961,12 @@ msgstr "Изгледът е изтрит успешно"
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "OR"
 msgstr "ИЛИ"
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update seller listing: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select a default currency from the list of available currencies"
@@ -6778,6 +7019,10 @@ msgstr "Поръчката е изпълнена"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Зареждане на избраните елементи..."
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant paused in Store"
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6843,6 +7088,10 @@ msgstr "Премести"
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
 msgstr "Редактирайте или изтрийте съществуващи тагове"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "List collections in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
@@ -6995,6 +7244,10 @@ msgstr "Премахни уиджета"
 msgid "Payment metadata"
 msgstr "Метаданни за плащане"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Отмяна на модификацията"
@@ -7044,6 +7297,10 @@ msgstr "по-малко или равно"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "Customer group members for {customerGroupName}"
 msgstr "Членове на клиентска група за {customerGroupName}"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
+msgstr ""
 
 #. placeholder {0}: e instanceof Error ? e.message : String(e)
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -7148,6 +7405,10 @@ msgstr ""
 msgid "Filter by {columnId}"
 msgstr "Филтриране по {columnId}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 msgid "Every Store and every Seller, including those created later."
 msgstr ""
@@ -7203,6 +7464,11 @@ msgstr "Продажби"
 msgid "Sales channels"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
 msgstr "Изберете целева колекция"
@@ -7235,6 +7501,7 @@ msgid "Search customer pools..."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Variants"
 msgstr "Варианти"
 
@@ -7454,6 +7721,11 @@ msgstr "Име на варианта"
 msgid "Remove"
 msgstr "Премахнете"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts would change"
 msgstr ""
@@ -7615,6 +7887,17 @@ msgstr "Моля, изчакайте"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Неуспешно присвояване на {entityIdsLength} {entityType} към канал"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update Store listing: {0}"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
 msgstr "Език по подразбиране"
@@ -7700,6 +7983,7 @@ msgstr ""
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
 
@@ -7783,6 +8067,8 @@ msgstr "Език по подразбиране"
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Status"
@@ -7805,7 +8091,12 @@ msgstr ""
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause products in Store"
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -7830,6 +8121,10 @@ msgstr "Нов метод на доставка"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
 msgstr "На всеки 10 секунди"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Seller listings"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
@@ -7896,6 +8191,8 @@ msgstr "Проследяване на инвентара по подразбир
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Paused"
 msgstr ""
 
@@ -7977,7 +8274,13 @@ msgstr "Първо име"
 msgid "Add item to order"
 msgstr "Добави артикул към поръчката"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # product from selected Stores} other {Unlisted # products from selected Stores}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Resume"
 msgstr ""
 
@@ -8147,6 +8450,10 @@ msgstr ""
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
 msgstr "Премахване на елемент"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product unlisted from Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "As the Market sets"
@@ -8484,6 +8791,16 @@ msgstr "е по-малко от"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "ID за възстановяване"
@@ -8520,8 +8837,8 @@ msgid "The token of the Store's default sales channel."
 msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Failed to remove option group from channel: {message}"
-msgstr "Неуспешно премахване на група опции от канал: {message}"
+#~ msgid "Failed to remove option group from channel: {message}"
+#~ msgstr "Неуспешно премахване на група опции от канал: {message}"
 
 #: src/lib/components/shared/channel-availability.tsx
 msgid "Disabled in every channel. This setting applies once it is enabled."
@@ -8616,8 +8933,15 @@ msgid "Edit Address"
 msgstr "Редакция на адрес"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Failed to remove facet from channel: {message}"
-msgstr "Неуспешно премахване на атрибут от канала: {message}"
+#~ msgid "Failed to remove facet from channel: {message}"
+#~ msgstr "Неуспешно премахване на атрибут от канала: {message}"
+
+#. placeholder {0}: row.variants.listed
+#. placeholder {1}: row.variants.paused
+#. placeholder {2}: row.variants.notListed
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} listed, {1} paused, {2} not listed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -8691,6 +9015,10 @@ msgstr "Задава нивото на наличност, при което т�
 msgid "Keep original discounts"
 msgstr ""
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Create product options"
 #~ msgstr "Създай опции за продукти"
@@ -8750,6 +9078,10 @@ msgstr "Добавете актив"
 #~ msgid "Save changes"
 #~ msgstr "Запазете промените"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign stock locations to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Customer added to group"
 msgstr "Клиентът е добавен към групата"
@@ -8769,6 +9101,12 @@ msgstr "Неуспешно добавяне на стойност на опци�
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value to {groupName}"
 msgstr "Добавете стойност на опция към {groupName}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No stores found."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -8819,6 +9157,12 @@ msgstr "Нов имейл:"
 msgid "Failed to update payment method"
 msgstr "Неуспешно актуализиране на начина на плащане"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr ""
@@ -8835,6 +9179,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Създаден на"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List products in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -8911,6 +9259,7 @@ msgstr "Данъчна основа"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Load more"
 msgstr "Зареди още"
 
@@ -9021,6 +9370,7 @@ msgid "You do not have access to any channel"
 msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
 msgstr ""
 
@@ -9060,6 +9410,10 @@ msgstr "Праг за изчерпани количества"
 #~ msgid "Successfully removed product from channel"
 #~ msgstr "Продуктът е премахнат успешно от канала"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Hid # collection from selected Stores} other {Hid # collections from selected Stores}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Fixed price"
@@ -9072,6 +9426,10 @@ msgstr "Неуспешно актуализиране на стойност"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Неуспешно създаване на API key"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant listed in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx

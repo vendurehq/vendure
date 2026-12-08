@@ -26,11 +26,11 @@ import { Badge } from '@/vdb/components/ui/badge.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { collectionListDocument, moveCollectionDocument } from './collections.graphql.js';
 import {
-    AssignCollectionsToChannelBulkAction,
     DeleteCollectionsBulkAction,
     DuplicateCollectionsBulkAction,
+    HideCollectionsInStoreBulkAction,
+    ListCollectionsInStoreBulkAction,
     MoveCollectionsBulkAction,
-    RemoveCollectionsFromChannelBulkAction,
 } from './components/collection-bulk-actions.js';
 import { CollectionContentsSheet } from './components/collection-contents-sheet.js';
 import { usePaginatedChildCollections } from './hooks/use-paginated-child-collections.js';
@@ -469,8 +469,8 @@ function CollectionListPage() {
             route={Route}
             bulkActions={[
                 [
-                    { component: AssignCollectionsToChannelBulkAction, order: 100 },
-                    { component: RemoveCollectionsFromChannelBulkAction, order: 200 },
+                    { component: ListCollectionsInStoreBulkAction, order: 100 },
+                    { component: HideCollectionsInStoreBulkAction, order: 200 },
                     { component: DuplicateCollectionsBulkAction, order: 300 },
                     { component: MoveCollectionsBulkAction, order: 400 },
                 ],
