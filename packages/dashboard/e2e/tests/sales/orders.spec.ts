@@ -1,6 +1,7 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
 import { VENDURE_PORT } from '../../constants.js';
+import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
@@ -1312,6 +1313,102 @@ test.describe('Orders', () => {
         }
     });
 
+    test.describe('Kits', () => {
+        // A kit is an OrderLineGroup with one OrderLine for each component. The order tables show
+        // the kit as a header row with its components below it.
+        test('should show a kit as a group and set the number of kits on a draft order', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku);
+
+            await page.goto(`/orders/draft/${orderId}`);
+            const kitRow = page.getByTestId('order-kit-row');
+            await expect(kitRow).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            const kitLines = page.getByTestId('order-kit-line');
+            await expect(kitLines).toHaveCount(2);
+            await expect(kitLines.filter({ hasText: 'USB Cable' })).toContainText('2 per kit');
+            // The components of a kit change only with the kit: the only quantity input is the kit's
+            const kitQuantity = page.getByTestId('order-kit-quantity').getByTestId('order-line-quantity');
+            await expect(page.getByTestId('order-line-quantity')).toHaveCount(1);
+            await expect(kitQuantity).toHaveCount(1);
+
+            const adjustResponse = page.waitForResponse(
+                resp => resp.request().postData()?.includes('mutation AdjustDraftOrderLineGroup(') ?? false,
+            );
+            await kitQuantity.fill('2');
+            await kitQuantity.press('Enter');
+            const body = await (await adjustResponse).json();
+            expect(body.errors).toBeUndefined();
+            expect(body.data.adjustDraftOrderLineGroup.__typename).toBe('Order');
+
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) { lineGroups { quantity } lines { quantity productVariant { sku } } }
+                }`,
+                { id: orderId },
+            );
+            expect(order.lineGroups).toEqual([{ quantity: 2 }]);
+            const quantityBySku = Object.fromEntries(
+                order.lines.map((l: { quantity: number; productVariant: { sku: string } }) => [
+                    l.productVariant.sku,
+                    l.quantity,
+                ]),
+            );
+            expect(quantityBySku).toEqual(
+                Object.fromEntries(E2E_KIT.components.map(c => [c.sku, 2 * c.quantity])),
+            );
+
+            await deleteDraftOrder(client, orderId);
+        });
+
+        test('should fulfill and cancel a kit by the number of kits', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidKitOrder(client);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            // The order table has no SKU column, so the kit row shows the SKU
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.sku);
+            await expect(page.getByTestId('order-kit-line')).toHaveCount(2);
+
+            // Fulfill: the kit input fills the quantity of each component
+            await page.getByRole('button', { name: /Fulfill order/i }).click();
+            const fulfillDialog = page.locator('[role="dialog"]');
+            await expect(fulfillDialog.getByTestId('fulfill-kit-quantity')).toHaveValue('1');
+            await expect(fulfillDialog).toContainText('1 of 1 kits available to fulfill');
+            await fulfillDialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(fulfillDialog).toBeHidden();
+
+            // Refund and cancel one kit
+            await openRefundDialog(page);
+            const dialog = page.locator('[role="dialog"]');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await dialog.getByTestId('refund-kit-quantity').fill('1');
+            await dialog.getByRole('combobox').click();
+            await page.getByRole('option').first().click();
+            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+            const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
+                id: orderId,
+            });
+            expect(order.lines.map((l: { quantity: number }) => l.quantity)).toEqual([0, 0]);
+
+            // The history names each cancelled component with its kit
+            await page.reload();
+            const cancelledLines = page.getByTestId('order-cancellation-lines');
+            await expect(cancelledLines).toContainText(`USB Cable (${E2E_KIT.name}) × 2`, {
+                timeout: 10_000,
+            });
+            await expect(cancelledLines).toContainText(`Camera Lens (${E2E_KIT.name}) × 1`);
+        });
+    });
+
     test.describe('Order lifecycle', () => {
         test('should fulfill an order', async ({ page }) => {
             test.setTimeout(60_000);
@@ -2318,17 +2415,38 @@ async function createDraftOrderWithVariant(
     return orderId;
 }
 
+/**
+ * Creates a paid order with one `E2E_KIT` and returns its id.
+ */
+async function createPaidKitOrder(client: VendureAdminClient): Promise<string> {
+    await ensureTestPaymentMethod(client);
+    const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku, { complete: true });
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            transitionOrderToState(id: $orderId, state: "ArrangingPayment") {
+                ... on Order { id } ... on OrderStateTransitionError { errorCode message transitionError }
+            }
+        }`,
+        { orderId },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            addManualPaymentToOrder(input: {
+                orderId: $orderId, method: "test-payment", transactionId: "e2e-kit-tx-${orderId}", metadata: {}
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+        { orderId },
+    );
+    return orderId;
+}
+
 async function deleteDraftOrder(client: VendureAdminClient, orderId: string) {
     await client.gql(`mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`, {
         orderId,
     });
 }
 
-/**
- * Creates a payment method (idempotent), builds an order via the
- * Admin API, and returns the order ID.
- */
-async function createNewOrder(client: VendureAdminClient) {
+async function ensureTestPaymentMethod(client: VendureAdminClient) {
     // Ensure `test-payment` exists. Filter by code rather than checking for an empty
     // list: `payment-methods.spec.ts` creates its own method, and specs run in parallel,
     // so an unfiltered list can be non-empty without `test-payment` in it.
@@ -2350,6 +2468,14 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         `);
     }
+}
+
+/**
+ * Creates a payment method (idempotent), builds an order via the
+ * Admin API, and returns the order ID.
+ */
+async function createNewOrder(client: VendureAdminClient) {
+    await ensureTestPaymentMethod(client);
 
     const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
     const orderId: string = createDraftOrder.id;

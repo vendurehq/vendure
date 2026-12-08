@@ -332,6 +332,7 @@ msgid "Seller"
 msgstr "Seller"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "SKU:"
 
@@ -580,6 +581,10 @@ msgstr "New customer group"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "Create \"{0}\""
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr "removed"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1401,6 +1406,11 @@ msgstr "Table settings"
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Explore Platform & Cloud"
+
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr "{maxKits} of {0} kits available to fulfill"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -2877,6 +2887,16 @@ msgstr "Fulfillment lines"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.group"
+msgstr "Kit"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.groupQuantity"
+msgstr "Units per kit"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.id"
 msgstr "ID"
 
@@ -3952,6 +3972,11 @@ msgstr "Test Results"
 msgid "Ordered list"
 msgstr "Ordered list"
 
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr "Failed to update kit: {0}"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Add customer"
@@ -4898,6 +4923,11 @@ msgstr "Not set"
 msgid "Force remove"
 msgstr "Force remove"
 
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr "Adjusting {0} kit(s)"
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 msgid "New Channel"
 msgstr "New Channel"
@@ -5391,6 +5421,10 @@ msgstr "Select or create {0}"
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "All possible order states and their transitions. The current state is highlighted."
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr "Kits"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6773,6 +6807,11 @@ msgstr "End session"
 msgid "Fulfilling..."
 msgstr "Fulfilling..."
 
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr "{0} per kit"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Search collections..."
@@ -6818,6 +6857,10 @@ msgstr "I have saved this API key"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
 msgstr "Configure available languages for your store and channels"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr "({maxKits} refundable)"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -7365,6 +7408,12 @@ msgstr "Successfully updated facet"
 msgid "Strikethrough"
 msgstr "Strikethrough"
 
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr "Kit"
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr "Uploaded {0} assets"
@@ -7499,6 +7548,10 @@ msgstr "Use as the default shipping address"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "Edit slug manually"
+
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr "Kit updated"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."

@@ -316,6 +316,7 @@ msgid "Seller"
 msgstr "Sotuvchi"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "SKU:"
 
@@ -556,6 +557,10 @@ msgstr "Yangi mijozlar guruhi"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "\"{0}\" ni yaratish"
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -1369,6 +1374,11 @@ msgstr "Jadval sozlamalari"
 #: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Platforma va Cloudni o'rganing"
+
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
@@ -2810,6 +2820,16 @@ msgstr "Bajarish qatorlari"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.group"
+msgstr "Toʻplam"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.groupQuantity"
+msgstr "Toʻplamdagi dona"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.id"
 msgstr "ID"
 
@@ -3860,6 +3880,11 @@ msgstr "Sinov natijalari"
 msgid "Ordered list"
 msgstr "Raqamlangan ro'yxat"
 
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
 msgstr "Mijoz qoʻshish"
@@ -4791,6 +4816,11 @@ msgstr "Belgilanmagan"
 msgid "Force remove"
 msgstr "Majburiy olib tashlash"
 
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
 msgid "New Channel"
 msgstr "Yangi kanal"
@@ -5267,6 +5297,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Barcha mumkin bo'lgan buyurtma holatlari va ularning o'tishlari. Joriy holat ajratilgan."
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6597,6 +6631,11 @@ msgstr ""
 msgid "Fulfilling..."
 msgstr "Bajarilmoqda..."
 
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "To'plamlarni qidirish..."
@@ -6642,6 +6681,10 @@ msgstr "Men bu API kalitini saqladim"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
 msgstr "Do'kon va kanallaringiz uchun mavjud tillarni sozlang"
+
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -7173,6 +7216,12 @@ msgstr "Faset muvaffaqiyatli yangilandi"
 msgid "Strikethrough"
 msgstr "Ustiga chizilgan"
 
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
@@ -7307,6 +7356,10 @@ msgstr "Standart yetkazib berish manzili sifatida ishlatish"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "Slug'ni qo'lda tahrirlash"
+
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."

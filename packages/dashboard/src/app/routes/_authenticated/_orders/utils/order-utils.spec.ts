@@ -446,3 +446,29 @@ describe('getDraftCompletionBlocker', () => {
         );
     });
 });
+
+describe('computePendingOrder kits', () => {
+    it('changes the quantity of each line of a kit with the kit', () => {
+        const order = {
+            lines: [
+                { id: 'L1', quantity: 1, group: null, charges: [] },
+                { id: 'L2', quantity: 2, group: { id: 'G1' }, groupQuantity: 1, charges: [{ price: 1 }] },
+                { id: 'L3', quantity: 4, group: { id: 'G1' }, groupQuantity: 2, charges: [] },
+            ],
+            lineGroups: [{ id: 'G1', quantity: 2 }],
+            shippingLines: [],
+        } as unknown as Order;
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 3 }] },
+            new Map(),
+        );
+        expect(pending.lineGroups).toEqual([{ id: 'G1', quantity: 3 }]);
+        expect(pending.lines.map(l => [l.id, l.quantity])).toEqual([
+            ['L1', 1],
+            ['L2', 3],
+            ['L3', 6],
+        ]);
+        expect(pending.lines[1].charges).toEqual([]);
+    });
+});

@@ -39,7 +39,8 @@ export class CancelOrderTool implements McpToolHandler<CancelOrderToolInput> {
 
     async describe(ctx: RequestContext, input: CancelOrderToolInput) {
         const order = await findOrderOrThrow(this.orderService, ctx, input.id, ['lines']);
-        const shipping = input.cancelShipping === false ? 'Shipping charges stay.' : 'Shipping is cancelled too.';
+        const shipping =
+            input.cancelShipping === false ? 'Shipping charges stay.' : 'Shipping is cancelled too.';
         const reason = input.reason ? ` Reason: ${input.reason}.` : '';
         return (
             `Cancel ${describeOrder(order, value => this.serializer.decimal(value))}, ` +
@@ -48,7 +49,8 @@ export class CancelOrderTool implements McpToolHandler<CancelOrderToolInput> {
     }
 
     async execute(ctx: RequestContext, input: CancelOrderToolInput) {
-        return this.serializer.orderOrError(
+        return await this.serializer.orderOrError(
+            ctx,
             await this.orderService.cancelOrder(ctx, {
                 orderId: input.id,
                 reason: input.reason,

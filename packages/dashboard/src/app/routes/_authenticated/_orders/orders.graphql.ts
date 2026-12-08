@@ -170,9 +170,37 @@ export const orderLineFragment = graphql(
             charges {
                 ...Charge
             }
+            group {
+                id
+            }
+            groupQuantity
         }
     `,
     [assetFragment, discountFragment, chargeFragment],
+);
+
+export const orderLineGroupFragment = graphql(
+    `
+        fragment OrderLineGroup on OrderLineGroup {
+            id
+            name
+            sku
+            quantity
+            featuredAsset {
+                ...Asset
+            }
+            productVariant {
+                id
+            }
+            unitPrice
+            unitPriceWithTax
+            linePrice
+            linePriceWithTax
+            discountedLinePrice
+            discountedLinePriceWithTax
+        }
+    `,
+    [assetFragment],
 );
 
 export const orderDetailFragment = graphql(
@@ -215,6 +243,9 @@ export const orderDetailFragment = graphql(
             }
             lines {
                 ...OrderLine
+            }
+            lineGroups {
+                ...OrderLineGroup
             }
             surcharges {
                 id
@@ -311,6 +342,7 @@ export const orderDetailFragment = graphql(
         orderAddressFragment,
         fulfillmentFragment,
         orderLineFragment,
+        orderLineGroupFragment,
         paymentWithRefundsFragment,
     ],
 );
@@ -337,6 +369,17 @@ export const orderHistoryDocument = graphql(`
             customer {
                 firstName
                 lastName
+            }
+            lines {
+                id
+                productVariant {
+                    id
+                    name
+                }
+                group {
+                    id
+                    name
+                }
             }
             history(options: $options) {
                 totalItems
@@ -393,6 +436,21 @@ export const adjustDraftOrderLineDocument = graphql(
     `
         mutation AdjustDraftOrderLine($orderId: ID!, $input: AdjustDraftOrderLineInput!) {
             adjustDraftOrderLine(orderId: $orderId, input: $input) {
+                __typename
+                ... on Order {
+                    id
+                }
+                ...ErrorResult
+            }
+        }
+    `,
+    [errorResultFragment],
+);
+
+export const adjustDraftOrderLineGroupDocument = graphql(
+    `
+        mutation AdjustDraftOrderLineGroup($orderId: ID!, $input: OrderLineGroupInput!) {
+            adjustDraftOrderLineGroup(orderId: $orderId, input: $input) {
                 __typename
                 ... on Order {
                     id

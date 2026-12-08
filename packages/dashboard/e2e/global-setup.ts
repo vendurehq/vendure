@@ -27,6 +27,7 @@ import {
     e2eShippingCalculators,
 } from './fixtures/e2e-shared-config.js';
 import { initialData } from './fixtures/initial-data.js';
+import { E2eKitStrategy } from './fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from './fixtures/pricing-test-skus.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -135,6 +136,8 @@ export default async function globalSetup() {
         // mergeConfig replaces arrays, so keep the defaults explicitly.
         catalogOptions: {
             collectionFilters: [...defaultCollectionFilters, ...e2eCollectionFilters],
+            // Makes "Slr Camera" a kit, for the kit cases of the order tests
+            variantComponentStrategy: new E2eKitStrategy(),
         },
         shippingOptions: {
             shippingCalculators: [defaultShippingCalculator, ...e2eShippingCalculators],

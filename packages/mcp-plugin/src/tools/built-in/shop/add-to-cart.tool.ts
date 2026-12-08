@@ -62,7 +62,8 @@ export class AddToCartTool implements McpToolHandler<AddToCartInput> {
     async execute(ctx: RequestContext, input: AddToCartInput) {
         const variantId = await this.resolveVariantId(ctx, input);
         const cart = await this.activeOrder.findOrCreate(ctx);
-        return this.serializer.orderOrError(
+        return await this.serializer.orderOrError(
+            ctx,
             await this.orderService.addItemToOrder(cart.ctx, cart.order.id, variantId, input.quantity),
         );
     }

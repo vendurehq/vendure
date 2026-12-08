@@ -24,14 +24,18 @@ import {
     FulfillmentLine,
     GraphQLErrorResult,
     ID,
+    idsAreEqual,
     isGraphQlErrorResult,
     Order,
+    OrderLine,
+    OrderLineGroup,
     Payment,
     PaymentMethod,
     Product,
     ProductOptionGroup,
     ProductVariant,
     Refund,
+    RequestContext,
     Role,
     ShippingMethod,
     StockLevel,
@@ -39,9 +43,11 @@ import {
     StockReservation,
     TaxCategory,
     TaxRate,
+    TransactionalConnection,
     Zone,
 } from '@vendure/core';
 import { toDecimalString } from '@vendure/mcp-sdk';
+import { In } from 'typeorm';
 
 import { redactArgValue, secretConfigArgsOf } from '../../config-arg-secrets';
 
@@ -56,6 +62,7 @@ export class McpToolSerializerService {
     constructor(
         private readonly configService: ConfigService,
         private readonly configArgService: ConfigArgService,
+        private readonly connection: TransactionalConnection,
     ) {}
 
     // Tool results carry the raw whole-number amount as well as this formatted string, so a
@@ -325,8 +332,32 @@ export class McpToolSerializerService {
         };
     }
 
-    order(order: Order | undefined | null) {
+    async order(ctx: RequestContext, order: Order | undefined | null) {
         if (!order) return null;
+        const [serialized] = await this.orders(ctx, [order]);
+        return serialized;
+    }
+
+    // The kits (OrderLineGroups) are loaded in one query for all the orders, and only for orders
+    // which have lines of a kit.
+    async orders(ctx: RequestContext, orders: Order[]) {
+        const orderIds = orders
+            .filter(order => order.lines?.some(line => line.groupId != null))
+            .map(order => order.id);
+        const groups = orderIds.length
+            ? await this.connection
+                  .getRepository(ctx, OrderLineGroup)
+                  .find({ where: { orderId: In(orderIds) }, order: { id: 'ASC' } })
+            : [];
+        return orders.map(order =>
+            this.serializeOrder(
+                order,
+                groups.filter(group => idsAreEqual(group.orderId, order.id)),
+            ),
+        );
+    }
+
+    private serializeOrder(order: Order, groups: OrderLineGroup[]) {
         return {
             id: order.id,
             code: order.code,
@@ -365,7 +396,23 @@ export class McpToolSerializerService {
                               sku: line.productVariant.sku,
                           }
                         : null,
+                    // The kit which the line is a component of. Change its quantity with the
+                    // group id, not the line id.
+                    group: this.lineGroup(line, groups),
                 })) ?? [],
+            lineGroups: groups.map(group => {
+                const lines = (order.lines ?? []).filter(line => idsAreEqual(line.groupId, group.id));
+                const linePriceWithTax = lines.reduce((sum, line) => sum + line.linePriceWithTax, 0);
+                return {
+                    id: group.id,
+                    name: group.name,
+                    sku: group.sku,
+                    quantity: group.quantity,
+                    linePriceWithTax,
+                    linePriceWithTaxDecimal: this.decimal(linePriceWithTax),
+                    lineIds: lines.map(line => line.id),
+                };
+            }),
             payments: order.payments ? order.payments.map(payment => this.payment(payment)) : undefined,
             // Left out by the cart tools, since an open cart has no shipments to report.
             fulfillments: order.fulfillments
@@ -402,14 +449,19 @@ export class McpToolSerializerService {
         };
     }
 
+    private lineGroup(line: OrderLine, groups: OrderLineGroup[]) {
+        const group = line.groupId != null && groups.find(g => idsAreEqual(g.id, line.groupId));
+        return group ? { id: group.id, name: group.name, sku: group.sku, quantity: group.quantity } : null;
+    }
+
     // Errors are returned directly so the registry can report them as failed tool calls.
-    orderOrError(result: Order | GraphQLErrorResult) {
+    async orderOrError(ctx: RequestContext, result: Order | GraphQLErrorResult) {
         if (!isGraphQlErrorResult(result)) {
-            return { order: this.order(result) };
+            return { order: await this.order(ctx, result) };
         }
         const errorResult: Record<string, unknown> = { ...result };
         if (errorResult.order instanceof Order) {
-            errorResult.order = this.order(errorResult.order);
+            errorResult.order = await this.order(ctx, errorResult.order);
         }
         return errorResult;
     }
