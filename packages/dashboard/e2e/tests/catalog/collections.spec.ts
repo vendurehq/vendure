@@ -882,7 +882,7 @@ test.describe('list collections in Store', () => {
         const stamp = Date.now();
         const storeCode = `e2e-col-store-${stamp}`;
         const name = `E2E Store Collection ${stamp}`;
-        const channel = await client.createChannel(storeCode);
+        const store = await client.createStore(storeCode);
         const { createCollection } = await client.gql(
             `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
             {
@@ -927,7 +927,7 @@ test.describe('list collections in Store', () => {
             await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
                 id: collectionId,
             });
-            await client.deleteChannel(channel.id);
+            await client.deleteStore(store.id);
         }
     });
 });
@@ -940,7 +940,7 @@ test.describe('Collection product picker search across scopes', () => {
         try {
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-col-picker-global-${stamp}`,
-                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'CreateCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);

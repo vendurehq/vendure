@@ -154,7 +154,7 @@ test.describe('Promotion product picker across scopes', () => {
         try {
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-promo-global-${stamp}`,
-                ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);

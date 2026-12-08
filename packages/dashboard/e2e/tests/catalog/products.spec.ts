@@ -1062,7 +1062,7 @@ test.describe('Stores block on the product detail page', () => {
             const { productId } = await fixtures.createProduct(name);
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-product-stores-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -1115,8 +1115,10 @@ test.describe('read-only base data of a product', () => {
             const storeId = await fixtures.createStore(storeCode);
             const { productId } = await fixtures.createProduct(name);
             await fixtures.gql(
-                `mutation ($input: AssignProductsToChannelInput!) { assignProductsToChannel(input: $input) { id } }`,
-                { input: { productIds: [productId], channelId: storeId } },
+                `mutation ($input: SetProductsStoreListingInput!) {
+                    setProductsStoreListing(input: $input) { storeId }
+                }`,
+                { input: { productIds: [productId], storeIds: [storeId], status: 'LISTED' } },
             );
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-readonly-${stamp}`,

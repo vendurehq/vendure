@@ -39,7 +39,10 @@ test.describe('Global Settings for a Store administrator', () => {
     test('does not show the Update button', async ({ page, browser }) => {
         const client = new VendureAdminClient(page);
         await client.login();
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const emailAddress = `store-settings-${suffix}@test.com`;
         const password = 'test-password';
@@ -62,7 +65,7 @@ test.describe('Global Settings for a Store administrator', () => {
                     emailAddress,
                     password,
                     roleAssignments: [
-                        { roleId: createRole.id, scope: { kind: 'STORE', storeId: activeChannel.id } },
+                        { roleId: createRole.id, scope: { kind: 'STORE', storeId: defaultStoreId } },
                     ],
                 },
             },

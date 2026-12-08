@@ -540,7 +540,7 @@ test.describe('bulk Store actions in the product list', () => {
 
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-bulk-pause-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -606,7 +606,7 @@ test.describe('owners in the product list', () => {
             // A separate administrator, so the scope picked here is not saved for the superadmin
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-owner-list-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);

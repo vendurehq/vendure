@@ -57,15 +57,15 @@ export class VendureAdminClient {
         return json.data;
     }
 
-    /** Creates a Channel whose token is its code, using the seeded "Europe" zone. */
-    async createChannel(code: string): Promise<{ id: string; token: string }> {
+    /** Creates a Store whose default SalesChannel token is its code, using the seeded "Europe" zone. */
+    async createStore(code: string): Promise<{ id: string; code: string }> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
         );
         const zoneId = zones.items[0].id as string;
-        const { createChannel } = await this.gql(
-            `mutation ($input: CreateChannelInput!) {
-                createChannel(input: $input) { ... on Channel { id token } ... on ErrorResult { message } }
+        const { createStore } = await this.gql(
+            `mutation ($input: CreateStoreInput!) {
+                createStore(input: $input) { id code }
             }`,
             {
                 input: {
@@ -73,18 +73,17 @@ export class VendureAdminClient {
                     token: code,
                     defaultLanguageCode: 'en',
                     pricesIncludeTax: false,
-                    defaultCurrencyCode: 'USD',
-                    availableCurrencyCodes: ['USD'],
+                    currencyCode: 'USD',
+                    availableLanguageCodes: ['en'],
                     defaultTaxZoneId: zoneId,
                     defaultShippingZoneId: zoneId,
                 },
             },
         );
-        if (!createChannel.id) throw new Error(`createChannel failed: ${String(createChannel.message)}`);
-        return createChannel;
+        return createStore;
     }
 
-    async deleteChannel(id: string) {
-        await this.gql(`mutation ($id: ID!) { deleteChannel(id: $id) { result } }`, { id });
+    async deleteStore(id: string) {
+        await this.gql(`mutation ($id: ID!) { deleteStore(id: $id) { result } }`, { id });
     }
 }

@@ -165,7 +165,7 @@ test.describe('Stock Locations', () => {
         const client = new VendureAdminClient(page);
         await client.login();
         const storeCode = `e2e-loc-store-${RUN_ID}`;
-        const channel = await client.createChannel(storeCode);
+        const store = await client.createStore(storeCode);
         const locationName = `E2E Store Location ${RUN_ID}`;
         const locationId = await createLocation(client, locationName);
         try {
@@ -201,7 +201,7 @@ test.describe('Stock Locations', () => {
                 `mutation ($input: DeleteStockLocationInput!) { deleteStockLocation(input: $input) { result } }`,
                 { input: { id: locationId } },
             );
-            await client.deleteChannel(channel.id);
+            await client.deleteStore(store.id);
         }
     });
 });
