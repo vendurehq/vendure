@@ -1231,6 +1231,11 @@ msgstr "Versandadresse geändert"
 msgid "Sort by {display}"
 msgstr "Nach {display} sortieren"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Titel"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Keine Produkte gefunden"
@@ -4416,7 +4421,6 @@ msgstr "Aus Kanal entfernen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Titel"
 

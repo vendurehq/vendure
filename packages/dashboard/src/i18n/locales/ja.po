@@ -1231,6 +1231,11 @@ msgstr "配送先住所を変更しました"
 msgid "Sort by {display}"
 msgstr "{display}で並べ替え"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "タイトル"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "商品が見つかりません"
@@ -4416,7 +4421,6 @@ msgstr "チャネルから削除"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "タイトル"
 

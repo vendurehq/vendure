@@ -1231,6 +1231,11 @@ msgstr "Adresse de livraison modifiée"
 msgid "Sort by {display}"
 msgstr "Trier par {display}"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Titre"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Aucun produit trouvé"
@@ -4416,9 +4421,8 @@ msgstr "Retirer du canal"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
-msgstr "Titre"
+msgstr "Civilité"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx

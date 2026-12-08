@@ -1231,6 +1231,11 @@ msgstr "Адрес доставки изменён"
 msgid "Sort by {display}"
 msgstr "Сортировать по {display}"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Заголовок"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Товары не найдены"
@@ -4416,7 +4421,6 @@ msgstr "Удалить из канала"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Заголовок"
 

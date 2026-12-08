@@ -1203,6 +1203,11 @@ msgstr "Yetkazib berish manzili o'zgartirildi"
 msgid "Sort by {display}"
 msgstr "{display} bo'yicha saralash"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Sarlavha"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Mahsulotlar topilmadi"
@@ -4309,7 +4314,6 @@ msgstr "Kanaldan olib tashlash"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Sarlavha"
 

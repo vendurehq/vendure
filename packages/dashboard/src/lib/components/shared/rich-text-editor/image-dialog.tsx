@@ -154,7 +154,7 @@ export function ImageDialog({ editor, isOpen, onClose }: Readonly<ImageDialogPro
 
                         <div className="grid gap-2">
                             <Label htmlFor="image-title">
-                                <Trans>Title</Trans>
+                                <Trans context="image">Title</Trans>
                             </Label>
                             <Input
                                 id="image-title"

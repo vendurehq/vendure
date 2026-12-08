@@ -1231,6 +1231,11 @@ msgstr "Morada de envio alterada"
 msgid "Sort by {display}"
 msgstr "Ordenar por {display}"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Título"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Nenhum produto encontrado"
@@ -4416,7 +4421,6 @@ msgstr "Remover do canal"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Título"
 

@@ -1203,6 +1203,11 @@ msgstr "Adresa de livrare a fost modificată"
 msgid "Sort by {display}"
 msgstr "Sortează după {display}"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "Titlu"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "Nu s-au găsit produse"
@@ -4309,7 +4314,6 @@ msgstr "Elimină din canal"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Titlu"
 

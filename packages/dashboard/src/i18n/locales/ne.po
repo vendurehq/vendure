@@ -1231,6 +1231,11 @@ msgstr "ढुवानी ठेगाना परिवर्तन भयो
 msgid "Sort by {display}"
 msgstr "{display} अनुसार क्रमबद्ध गर्नुहोस्"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "शीर्षक"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "कुनै उत्पादन भेटिएन"
@@ -4416,7 +4421,6 @@ msgstr "च्यानलबाट हटाउनुहोस्"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "शीर्षक"
 

@@ -1231,6 +1231,11 @@ msgstr "تم تغيير عنوان الشحن"
 msgid "Sort by {display}"
 msgstr "الفرز حسب {display}"
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "العنوان"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "لم يتم العثور على منتجات"
@@ -4416,7 +4421,6 @@ msgstr "إزالة من القناة"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "العنوان"
 

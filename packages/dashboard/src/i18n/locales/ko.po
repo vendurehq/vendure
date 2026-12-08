@@ -1223,6 +1223,11 @@ msgstr "배송지 주소가 변경되었습니다"
 msgid "Sort by {display}"
 msgstr ""
 
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
+msgctxt "image"
+msgid "Title"
+msgstr "제목"
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "상품을 찾을 수 없습니다"
@@ -4391,7 +4396,6 @@ msgstr "채널에서 제거"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "제목"
 
