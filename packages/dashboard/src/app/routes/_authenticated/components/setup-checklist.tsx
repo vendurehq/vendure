@@ -19,8 +19,8 @@ import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 
 export const storeReadinessDocument = graphql(`
-    query StoreReadinessForSetupChecklist($channelIds: [ID!]) {
-        storeReadiness(channelIds: $channelIds) {
+    query StoreReadinessForSetupChecklist($storeIds: [ID!]) {
+        storeReadiness(storeIds: $storeIds) {
             ready
             findings {
                 code
@@ -103,7 +103,7 @@ export function useSetupChecklist(open: boolean, onClose?: () => void): SetupChe
 
     const { data, isError, isPending } = useQuery({
         queryKey: ['storeReadiness', storeId],
-        queryFn: () => api.query(storeReadinessDocument, { channelIds: [storeId!] }),
+        queryFn: () => api.query(storeReadinessDocument, { storeIds: [storeId!] }),
         // Hidden for the session, the card cannot show until the session ends, so there is no need
         // to run the check.
         enabled: canRead && !!storeId && (open || !hiddenForSession),

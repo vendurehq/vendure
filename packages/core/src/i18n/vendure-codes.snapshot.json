@@ -81,7 +81,6 @@
         "core.entity-name-conflict",
         "core.entity-not-found",
         "core.entity-with-id-not-found",
-        "core.facet-in-use-error",
         "core.facetfilterinput-invalid-input",
         "core.field-invalid-datetime-range-max",
         "core.field-invalid-datetime-range-min",
@@ -305,8 +304,10 @@
     "aliases": {
         "core.api-key-role-channel-not-assigned": "core.role-not-assignable-at-scope",
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
+        "core.language-not-available-error": "core.market-language-not-available",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable",
+        "core.product-option-group-in-use-error": "core.product-option-in-use-error",
         "core.role-not-assignable-on-channel": "core.role-not-assignable-at-scope",
         "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
     }

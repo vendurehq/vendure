@@ -258,7 +258,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         Administrator: [],
         ApiKey: [],
         Asset: [],
-        Channel: [],
         Collection: [],
         Customer: [],
         CustomerGroup: [],

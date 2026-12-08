@@ -1,8 +1,8 @@
 import { CachedSession, I18nRequest, RequestContext } from '@vendure/core';
 
 /**
- * Clones a context created by `RequestContextService.create()` and applies request-level session,
- * request, authorization and translation overrides without referencing legacy `Channel` properties.
+ * Rebuilds a context created by `RequestContextService.create()` with request-level session,
+ * request, authorization and translation overrides.
  */
 export function withRequestContextOverrides(
     base: RequestContext,
@@ -13,27 +13,24 @@ export function withRequestContextOverrides(
         authorizedAsOwnerOnly?: boolean;
     },
 ): RequestContext {
-    const copy = base.copy() as unknown as {
-        _req?: I18nRequest;
-        _session?: CachedSession;
-        _isAuthorized?: boolean;
-        _authorizedAsOwnerOnly?: boolean;
-        _translationFn?: I18nRequest['t'];
-    };
-    if ('session' in overrides) {
-        copy._session = overrides.session;
-    }
-    if (overrides.isAuthorized !== undefined) {
-        copy._isAuthorized = overrides.isAuthorized;
-    }
-    if (overrides.authorizedAsOwnerOnly !== undefined) {
-        copy._authorizedAsOwnerOnly = overrides.authorizedAsOwnerOnly;
-    }
-    if ('req' in overrides && overrides.req !== undefined) {
-        copy._req = overrides.req;
-        if (overrides.req.t) {
-            copy._translationFn = overrides.req.t;
-        }
-    }
-    return copy as unknown as RequestContext;
+    const req = 'req' in overrides ? overrides.req : (base.req as I18nRequest | undefined);
+    const fallbackTranslate = ((key: string, vars?: Record<string, unknown>) =>
+        base.translate(key, vars as { [key: string]: string | number } | undefined)) as I18nRequest['t'];
+    return new RequestContext({
+        req,
+        apiType: base.apiType,
+        store: base.store,
+        market: base.market,
+        salesChannel: base.salesChannel,
+        seller: base.seller,
+        isGlobal: base.isGlobal,
+        session: 'session' in overrides ? overrides.session : base.session,
+        languageCode: base.languageCode,
+        acceptedLanguageCodes: base.acceptedLanguageCodes,
+        currencyCode: base.currencyCode,
+        isAuthorized: overrides.isAuthorized ?? base.serialize()._isAuthorized,
+        authorizedAsOwnerOnly: overrides.authorizedAsOwnerOnly ?? base.authorizedAsOwnerOnly,
+        translationFn: req?.t ?? fallbackTranslate,
+        requestId: base.requestId,
+    });
 }

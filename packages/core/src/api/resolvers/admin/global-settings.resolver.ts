@@ -146,7 +146,7 @@ export class GlobalSettingsResolver {
                 });
         }
 
-        return exposedCustomFieldConfig as unknown as GraphQLCustomFields;
+        return exposedCustomFieldConfig as GraphQLCustomFields;
     }
 
     private generateEntityCustomFieldConfig(info: GraphQLResolveInfo): EntityCustomFields[] {

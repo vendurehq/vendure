@@ -21,8 +21,8 @@ export type Scalars = {
 
 /**
  * The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
- * request names one. While Channel exists, a context in the default Store is global, so a global
- * scope also has the default Store, its default Market and its default SalesChannel.
+ * request names one. A global context has no Store, Market or SalesChannel unless the installation
+ * has a single Store.
  *
  * @since 4.0.0
  */
@@ -391,29 +391,9 @@ export enum AssetType {
   VIDEO = 'VIDEO'
 }
 
-export type AssignAssetsToChannelInput = {
-  assetIds: Array<Scalars['ID']['input']>;
-  channelId: Scalars['ID']['input'];
-};
-
 export type AssignCollectionsToChannelInput = {
   channelId: Scalars['ID']['input'];
   collectionIds: Array<Scalars['ID']['input']>;
-};
-
-export type AssignFacetsToChannelInput = {
-  channelId: Scalars['ID']['input'];
-  facetIds: Array<Scalars['ID']['input']>;
-};
-
-export type AssignPaymentMethodsToChannelInput = {
-  channelId: Scalars['ID']['input'];
-  paymentMethodIds: Array<Scalars['ID']['input']>;
-};
-
-export type AssignProductOptionGroupsToChannelInput = {
-  channelId: Scalars['ID']['input'];
-  productOptionGroupIds: Array<Scalars['ID']['input']>;
 };
 
 export type AssignProductVariantsToChannelInput = {
@@ -438,19 +418,9 @@ export type AssignProductsToChannelInput = {
   productIds: Array<Scalars['ID']['input']>;
 };
 
-export type AssignPromotionsToChannelInput = {
-  channelId: Scalars['ID']['input'];
-  promotionIds: Array<Scalars['ID']['input']>;
-};
-
 export type AssignRolesToUserInput = {
   assignments: Array<RoleAssignmentInput>;
   userId: Scalars['ID']['input'];
-};
-
-export type AssignShippingMethodsToChannelInput = {
-  channelId: Scalars['ID']['input'];
-  shippingMethodIds: Array<Scalars['ID']['input']>;
 };
 
 export type AssignStockLocationsToChannelInput = {
@@ -584,33 +554,6 @@ export type CancellationWouldIncreaseTotalError = ErrorResult & {
   orderLineId?: Maybe<Scalars['ID']['output']>;
 };
 
-export type Channel = Node & {
-  __typename?: 'Channel';
-  availableCurrencyCodes: Array<CurrencyCode>;
-  availableLanguageCodes?: Maybe<Array<LanguageCode>>;
-  code: Scalars['String']['output'];
-  createdAt: Scalars['DateTime']['output'];
-  customFields?: Maybe<Scalars['JSON']['output']>;
-  defaultCurrencyCode: CurrencyCode;
-  defaultLanguageCode: LanguageCode;
-  defaultShippingZone?: Maybe<Zone>;
-  defaultTaxZone?: Maybe<Zone>;
-  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
-  globalCatalog?: Maybe<StoreGlobalCatalog>;
-  id: Scalars['ID']['output'];
-  /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
-  outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
-  pricesIncludeTax: Scalars['Boolean']['output'];
-  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
-  seller?: Maybe<Seller>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-  taxCountryCode?: Maybe<Scalars['String']['output']>;
-  token: Scalars['String']['output'];
-  /** Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose `trackInventory` is `INHERIT`. Since 4.0.0 */
-  trackInventory?: Maybe<Scalars['Boolean']['output']>;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
 /**
  * Returned when the default LanguageCode of a Channel is no longer found in the `availableLanguages`
  * of the GlobalSettings
@@ -621,58 +564,6 @@ export type ChannelDefaultLanguageError = ErrorResult & {
   errorCode: ErrorCode;
   language: Scalars['String']['output'];
   message: Scalars['String']['output'];
-};
-
-export type ChannelFilterParameter = {
-  _and?: InputMaybe<Array<ChannelFilterParameter>>;
-  _or?: InputMaybe<Array<ChannelFilterParameter>>;
-  code?: InputMaybe<StringOperators>;
-  createdAt?: InputMaybe<DateOperators>;
-  defaultCurrencyCode?: InputMaybe<StringOperators>;
-  defaultLanguageCode?: InputMaybe<StringOperators>;
-  /** Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0 */
-  globalCatalog?: InputMaybe<StringOperators>;
-  id?: InputMaybe<IdOperators>;
-  /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
-  outOfStockThreshold?: InputMaybe<NumberOperators>;
-  pricesIncludeTax?: InputMaybe<BooleanOperators>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-  taxCountryCode?: InputMaybe<StringOperators>;
-  token?: InputMaybe<StringOperators>;
-  /** Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose `trackInventory` is `INHERIT`. Since 4.0.0 */
-  trackInventory?: InputMaybe<BooleanOperators>;
-  updatedAt?: InputMaybe<DateOperators>;
-};
-
-export type ChannelList = PaginatedList & {
-  __typename?: 'ChannelList';
-  items: Array<Channel>;
-  totalItems: Scalars['Int']['output'];
-};
-
-export type ChannelListOptions = {
-  /** Allows the results to be filtered */
-  filter?: InputMaybe<ChannelFilterParameter>;
-  /** Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND. */
-  filterOperator?: InputMaybe<LogicalOperator>;
-  /** Skips the first n results, for use in pagination */
-  skip?: InputMaybe<Scalars['Int']['input']>;
-  /** Specifies which properties to sort the results by */
-  sort?: InputMaybe<ChannelSortParameter>;
-  /** Takes n results, for use in pagination */
-  take?: InputMaybe<Scalars['Int']['input']>;
-};
-
-export type ChannelSortParameter = {
-  code?: InputMaybe<SortOrder>;
-  createdAt?: InputMaybe<SortOrder>;
-  id?: InputMaybe<SortOrder>;
-  /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
-  outOfStockThreshold?: InputMaybe<SortOrder>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-  taxCountryCode?: InputMaybe<SortOrder>;
-  token?: InputMaybe<SortOrder>;
-  updatedAt?: InputMaybe<SortOrder>;
 };
 
 /**
@@ -1036,31 +927,6 @@ export type CreateAssetInput = {
 };
 
 export type CreateAssetResult = Asset | MimeTypeError;
-
-export type CreateChannelInput = {
-  availableCurrencyCodes?: InputMaybe<Array<CurrencyCode>>;
-  availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
-  code: Scalars['String']['input'];
-  customFields?: InputMaybe<Scalars['JSON']['input']>;
-  /** The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0 */
-  customerPoolId?: InputMaybe<Scalars['ID']['input']>;
-  defaultCurrencyCode: CurrencyCode;
-  defaultLanguageCode: LanguageCode;
-  defaultShippingZoneId: Scalars['ID']['input'];
-  defaultTaxZoneId: Scalars['ID']['input'];
-  /** Which global Products and Collections the Channel's Store sells. Defaults to SELECTED. Since 4.0.0 */
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
-  outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
-  pricesIncludeTax: Scalars['Boolean']['input'];
-  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
-  sellerId?: InputMaybe<Scalars['ID']['input']>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-  taxCountryCode?: InputMaybe<Scalars['String']['input']>;
-  token: Scalars['String']['input'];
-  trackInventory?: InputMaybe<Scalars['Boolean']['input']>;
-};
-
-export type CreateChannelResult = Channel | LanguageNotAvailableError;
 
 export type CreateCollectionInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -1833,7 +1699,6 @@ export type CustomFields = {
   Administrator: Array<CustomFieldConfig>;
   ApiKey: Array<CustomFieldConfig>;
   Asset: Array<CustomFieldConfig>;
-  Channel: Array<CustomFieldConfig>;
   Collection: Array<CustomFieldConfig>;
   Customer: Array<CustomFieldConfig>;
   CustomerGroup: Array<CustomFieldConfig>;
@@ -2289,7 +2154,6 @@ export enum ErrorCode {
   DUPLICATE_ENTITY_ERROR = 'DUPLICATE_ENTITY_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
   EMPTY_ORDER_LINE_SELECTION_ERROR = 'EMPTY_ORDER_LINE_SELECTION_ERROR',
-  FACET_IN_USE_ERROR = 'FACET_IN_USE_ERROR',
   FULFILLMENT_STATE_TRANSITION_ERROR = 'FULFILLMENT_STATE_TRANSITION_ERROR',
   GUEST_CHECKOUT_ERROR = 'GUEST_CHECKOUT_ERROR',
   INELIGIBLE_SHIPPING_METHOD_ERROR = 'INELIGIBLE_SHIPPING_METHOD_ERROR',
@@ -2298,7 +2162,6 @@ export enum ErrorCode {
   INVALID_CREDENTIALS_ERROR = 'INVALID_CREDENTIALS_ERROR',
   INVALID_FULFILLMENT_HANDLER_ERROR = 'INVALID_FULFILLMENT_HANDLER_ERROR',
   ITEMS_ALREADY_FULFILLED_ERROR = 'ITEMS_ALREADY_FULFILLED_ERROR',
-  LANGUAGE_NOT_AVAILABLE_ERROR = 'LANGUAGE_NOT_AVAILABLE_ERROR',
   MANUAL_PAYMENT_STATE_ERROR = 'MANUAL_PAYMENT_STATE_ERROR',
   MIME_TYPE_ERROR = 'MIME_TYPE_ERROR',
   MISSING_CONDITIONS_ERROR = 'MISSING_CONDITIONS_ERROR',
@@ -2325,7 +2188,6 @@ export enum ErrorCode {
   PAYMENT_METHOD_MISSING_ERROR = 'PAYMENT_METHOD_MISSING_ERROR',
   PAYMENT_ORDER_MISMATCH_ERROR = 'PAYMENT_ORDER_MISMATCH_ERROR',
   PAYMENT_STATE_TRANSITION_ERROR = 'PAYMENT_STATE_TRANSITION_ERROR',
-  PRODUCT_OPTION_GROUP_IN_USE_ERROR = 'PRODUCT_OPTION_GROUP_IN_USE_ERROR',
   PRODUCT_OPTION_IN_USE_ERROR = 'PRODUCT_OPTION_IN_USE_ERROR',
   QUANTITY_TOO_GREAT_ERROR = 'QUANTITY_TOO_GREAT_ERROR',
   REFUND_AMOUNT_ERROR = 'REFUND_AMOUNT_ERROR',
@@ -2380,15 +2242,6 @@ export type FacetFilterParameter = {
   ownerSellerId?: InputMaybe<IdOperators>;
   ownerStoreId?: InputMaybe<IdOperators>;
   updatedAt?: InputMaybe<DateOperators>;
-};
-
-export type FacetInUseError = ErrorResult & {
-  __typename?: 'FacetInUseError';
-  errorCode: ErrorCode;
-  facetCode: Scalars['String']['output'];
-  message: Scalars['String']['output'];
-  productCount: Scalars['Int']['output'];
-  variantCount: Scalars['Int']['output'];
 };
 
 export type FacetList = PaginatedList & {
@@ -3224,14 +3077,6 @@ export enum LanguageCode {
   zu = 'zu'
 }
 
-/** Returned if attempting to set a Channel's defaultLanguageCode to a language which is not enabled in GlobalSettings */
-export type LanguageNotAvailableError = ErrorResult & {
-  __typename?: 'LanguageNotAvailableError';
-  errorCode: ErrorCode;
-  languageCode: Scalars['String']['output'];
-  message: Scalars['String']['output'];
-};
-
 /**
  * An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
  *
@@ -3580,25 +3425,12 @@ export type Mutation = {
   adjustDraftOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the draft Order */
   applyCouponCodeToDraftOrder: ApplyCouponCodeResult;
-  /** Assign assets to channel */
-  assignAssetsToChannel: Array<Asset>;
   /** Assigns Collections to the specified Channel */
   assignCollectionsToChannel: Array<Collection>;
-  /** Assigns Facets to the specified Channel */
-  assignFacetsToChannel: Array<Facet>;
-  /**
-   * Assigns PaymentMethods to the specified Channel
-   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
-   */
-  assignPaymentMethodsToChannel: Array<PaymentMethod>;
-  /** Assigns ProductOptionGroups to the specified Channel */
-  assignProductOptionGroupsToChannel: Array<ProductOptionGroup>;
   /** Assigns ProductVariants to the specified Channel */
   assignProductVariantsToChannel: Array<ProductVariant>;
   /** Assigns all ProductVariants of Product to the specified Channel */
   assignProductsToChannel: Array<Product>;
-  /** Assigns Promotions to the specified Channel */
-  assignPromotionsToChannel: Array<Promotion>;
   /**
    * Assign a Role to an Administrator
    * @deprecated Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role on the active Channel only.
@@ -3611,8 +3443,6 @@ export type Mutation = {
    * scope involved. The SuperAdmin Role can only be granted globally.
    */
   assignRolesToUser: User;
-  /** Assigns ShippingMethods to the specified Channel */
-  assignShippingMethodsToChannel: Array<ShippingMethod>;
   /** Assigns StockLocations to the specified Channel */
   assignStockLocationsToChannel: Array<StockLocation>;
   /** Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0 */
@@ -3632,8 +3462,6 @@ export type Mutation = {
   createApiKey: CreateApiKeyResult;
   /** Create a new Asset */
   createAssets: Array<CreateAssetResult>;
-  /** Create a new Channel */
-  createChannel: CreateChannelResult;
   /** Create a new Collection */
   createCollection: Collection;
   /** Create a new Country */
@@ -3725,10 +3553,6 @@ export type Mutation = {
   deleteAsset: DeletionResponse;
   /** Delete multiple Assets */
   deleteAssets: DeletionResponse;
-  /** Delete a Channel */
-  deleteChannel: DeletionResponse;
-  /** Delete multiple Channels */
-  deleteChannels: Array<DeletionResponse>;
   /** Delete a Collection and all of its descendants */
   deleteCollection: DeletionResponse;
   /** Delete multiple Collections and all of their descendants */
@@ -3863,8 +3687,6 @@ export type Mutation = {
   removeCustomersFromGroup: CustomerGroup;
   /** Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup. */
   removeDraftOrderLine: RemoveOrderItemsResult;
-  /** Removes Facets from the specified Channel */
-  removeFacetsFromChannel: Array<RemoveFacetFromChannelResult>;
   /** Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0 */
   removeFromSalesChannelAssortment: SalesChannel;
   /** Sell excluded Products and ProductVariants in a Market again. Since 4.0.0 */
@@ -3878,19 +3700,10 @@ export type Mutation = {
    * as well as removing any of the group's options from the Product's ProductVariants.
    */
   removeOptionGroupFromProduct: RemoveOptionGroupFromProductResult;
-  /**
-   * Removes PaymentMethods from the specified Channel
-   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
-   */
-  removePaymentMethodsFromChannel: Array<PaymentMethod>;
-  /** Removes ProductOptionGroups from the specified Channel */
-  removeProductOptionGroupsFromChannel: Array<RemoveProductOptionGroupFromChannelResult>;
   /** Removes ProductVariants from the specified Channel */
   removeProductVariantsFromChannel: Array<ProductVariant>;
   /** Removes all ProductVariants of Product from the specified Channel */
   removeProductsFromChannel: Array<Product>;
-  /** Removes Promotions from the specified Channel */
-  removePromotionsFromChannel: Array<Promotion>;
   /**
    * Revokes each Role at the given scope from the User, under the same rules as
    * assignRolesToUser. The sole SuperAdmin cannot lose the SuperAdmin Role.
@@ -3898,8 +3711,6 @@ export type Mutation = {
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
   removeSettledJobs: Scalars['Int']['output'];
-  /** Removes ShippingMethods from the specified Channel */
-  removeShippingMethodsFromChannel: Array<ShippingMethod>;
   /** Removes StockLocations from the specified Channel */
   removeStockLocationsFromChannel: Array<StockLocation>;
   /**
@@ -4007,8 +3818,6 @@ export type Mutation = {
   updateApiKey: ApiKey;
   /** Update an existing Asset */
   updateAsset: Asset;
-  /** Update an existing Channel */
-  updateChannel: UpdateChannelResult;
   /** Update an existing Collection */
   updateCollection: Collection;
   /** Update an existing Country */
@@ -4174,28 +3983,8 @@ export type MutationApplyCouponCodeToDraftOrderArgs = {
 };
 
 
-export type MutationAssignAssetsToChannelArgs = {
-  input: AssignAssetsToChannelInput;
-};
-
-
 export type MutationAssignCollectionsToChannelArgs = {
   input: AssignCollectionsToChannelInput;
-};
-
-
-export type MutationAssignFacetsToChannelArgs = {
-  input: AssignFacetsToChannelInput;
-};
-
-
-export type MutationAssignPaymentMethodsToChannelArgs = {
-  input: AssignPaymentMethodsToChannelInput;
-};
-
-
-export type MutationAssignProductOptionGroupsToChannelArgs = {
-  input: AssignProductOptionGroupsToChannelInput;
 };
 
 
@@ -4209,11 +3998,6 @@ export type MutationAssignProductsToChannelArgs = {
 };
 
 
-export type MutationAssignPromotionsToChannelArgs = {
-  input: AssignPromotionsToChannelInput;
-};
-
-
 export type MutationAssignRoleToAdministratorArgs = {
   administratorId: Scalars['ID']['input'];
   roleId: Scalars['ID']['input'];
@@ -4222,11 +4006,6 @@ export type MutationAssignRoleToAdministratorArgs = {
 
 export type MutationAssignRolesToUserArgs = {
   input: AssignRolesToUserInput;
-};
-
-
-export type MutationAssignShippingMethodsToChannelArgs = {
-  input: AssignShippingMethodsToChannelInput;
 };
 
 
@@ -4273,11 +4052,6 @@ export type MutationCreateApiKeyArgs = {
 
 export type MutationCreateAssetsArgs = {
   input: Array<CreateAssetInput>;
-};
-
-
-export type MutationCreateChannelArgs = {
-  input: CreateChannelInput;
 };
 
 
@@ -4455,16 +4229,6 @@ export type MutationDeleteAssetArgs = {
 
 export type MutationDeleteAssetsArgs = {
   input: DeleteAssetsInput;
-};
-
-
-export type MutationDeleteChannelArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type MutationDeleteChannelsArgs = {
-  ids: Array<Scalars['ID']['input']>;
 };
 
 
@@ -4791,11 +4555,6 @@ export type MutationRemoveDraftOrderLineArgs = {
 };
 
 
-export type MutationRemoveFacetsFromChannelArgs = {
-  input: RemoveFacetsFromChannelInput;
-};
-
-
 export type MutationRemoveFromSalesChannelAssortmentArgs = {
   input: SalesChannelAssortmentInput;
 };
@@ -4819,16 +4578,6 @@ export type MutationRemoveOptionGroupFromProductArgs = {
 };
 
 
-export type MutationRemovePaymentMethodsFromChannelArgs = {
-  input: RemovePaymentMethodsFromChannelInput;
-};
-
-
-export type MutationRemoveProductOptionGroupsFromChannelArgs = {
-  input: RemoveProductOptionGroupsFromChannelInput;
-};
-
-
 export type MutationRemoveProductVariantsFromChannelArgs = {
   input: RemoveProductVariantsFromChannelInput;
 };
@@ -4836,11 +4585,6 @@ export type MutationRemoveProductVariantsFromChannelArgs = {
 
 export type MutationRemoveProductsFromChannelArgs = {
   input: RemoveProductsFromChannelInput;
-};
-
-
-export type MutationRemovePromotionsFromChannelArgs = {
-  input: RemovePromotionsFromChannelInput;
 };
 
 
@@ -4852,11 +4596,6 @@ export type MutationRemoveRolesFromUserArgs = {
 export type MutationRemoveSettledJobsArgs = {
   olderThan?: InputMaybe<Scalars['DateTime']['input']>;
   queueNames?: InputMaybe<Array<Scalars['String']['input']>>;
-};
-
-
-export type MutationRemoveShippingMethodsFromChannelArgs = {
-  input: RemoveShippingMethodsFromChannelInput;
 };
 
 
@@ -5036,11 +4775,6 @@ export type MutationUpdateApiKeyArgs = {
 
 export type MutationUpdateAssetArgs = {
   input: UpdateAssetInput;
-};
-
-
-export type MutationUpdateChannelArgs = {
-  input: UpdateChannelInput;
 };
 
 
@@ -5355,7 +5089,6 @@ export type Order = Node & {
   aggregateOrder?: Maybe<Order>;
   aggregateOrderId?: Maybe<Scalars['ID']['output']>;
   billingAddress?: Maybe<OrderAddress>;
-  channels: Array<Channel>;
   /** The charges on the OrderLines, such as deposits or eco fees */
   charges: Array<Charge>;
   /** A unique code for the Order */
@@ -6640,12 +6373,6 @@ export type PriceRangeInput = {
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
-  /**
-   * The Channels of the Stores which have the Product, including a Store where only a Seller sells
-   * one of its variants, through an approved Listing.
-   * @deprecated Use storeIds
-   */
-  channels: Array<Channel>;
   collections: Array<Collection>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
@@ -6755,7 +6482,6 @@ export type ProductOptionFilterParameter = {
 
 export type ProductOptionGroup = Node & {
   __typename?: 'ProductOptionGroup';
-  channels: Array<Channel>;
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
@@ -6784,15 +6510,6 @@ export type ProductOptionGroupFilterParameter = {
   /** The number of products that use this option group */
   productCount?: InputMaybe<NumberOperators>;
   updatedAt?: InputMaybe<DateOperators>;
-};
-
-export type ProductOptionGroupInUseError = ErrorResult & {
-  __typename?: 'ProductOptionGroupInUseError';
-  errorCode: ErrorCode;
-  message: Scalars['String']['output'];
-  optionGroupCode: Scalars['String']['output'];
-  productCount: Scalars['Int']['output'];
-  variantCount: Scalars['Int']['output'];
 };
 
 export type ProductOptionGroupList = PaginatedList & {
@@ -6953,12 +6670,6 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
-  /**
-   * The Channels of the Stores which have the variant, including a Store where only a Seller sells
-   * it, through an approved Listing.
-   * @deprecated Use storeIds
-   */
-  channels: Array<Channel>;
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
   customFields?: Maybe<Scalars['JSON']['output']>;
@@ -7423,7 +7134,6 @@ export type QuantityTooGreatError = ErrorResult & {
 export type Query = {
   __typename?: 'Query';
   activeAdministrator?: Maybe<Administrator>;
-  activeChannel: Channel;
   /**
    * The scope of the request: global, or a Store with its Market and SalesChannel, and the Seller
    * of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
@@ -7437,9 +7147,6 @@ export type Query = {
   asset?: Maybe<Asset>;
   /** Get a list of Assets */
   assets: AssetList;
-  channel?: Maybe<Channel>;
-  /** Lists the Channels. An Administrator who holds ReadChannel or ReadSettings only in some Stores sees those Channels, and those of the Sellers they hold one for. */
-  channels: ChannelList;
   /** Get a Collection either by id or slug. If neither id nor slug is specified, an error will result. */
   collection?: Maybe<Collection>;
   collectionFilters: Array<ConfigurableOperationDefinition>;
@@ -7494,12 +7201,6 @@ export type Query = {
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
-  /**
-   * The Channels where the active Administrator holds any permission, for a channel switcher. It
-   * needs no `ReadChannel` or `ReadSettings` permission. Paged, so it stays cheap with thousands
-   * of Stores.
-   */
-  myChannels: ChannelList;
   order?: Maybe<Order>;
   orders: OrderList;
   paymentMethod?: Maybe<PaymentMethod>;
@@ -7589,7 +7290,7 @@ export type Query = {
   /** A Store the active administrator holds any permission in. Since 4.0.0 */
   store?: Maybe<Store>;
   /**
-   * Reports the setup gaps that stop a Channel from taking an order. Checks every Channel on which the
+   * Reports the setup gaps that stop a Store from taking an order. Checks every Store on which the
    * active user holds ReadSettings, or only the given ones. It writes nothing.
    */
   storeReadiness: StoreReadinessReport;
@@ -7638,16 +7339,6 @@ export type QueryAssetArgs = {
 
 export type QueryAssetsArgs = {
   options?: InputMaybe<AssetListOptions>;
-};
-
-
-export type QueryChannelArgs = {
-  id: Scalars['ID']['input'];
-};
-
-
-export type QueryChannelsArgs = {
-  options?: InputMaybe<ChannelListOptions>;
 };
 
 
@@ -7780,11 +7471,6 @@ export type QueryMarketArgs = {
 export type QueryMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
-};
-
-
-export type QueryMyChannelsArgs = {
-  options?: InputMaybe<ChannelListOptions>;
 };
 
 
@@ -7988,7 +7674,7 @@ export type QueryStoreArgs = {
 
 
 export type QueryStoreReadinessArgs = {
-  channelIds?: InputMaybe<Array<Scalars['ID']['input']>>;
+  storeIds?: InputMaybe<Array<Scalars['ID']['input']>>;
 };
 
 
@@ -8275,30 +7961,9 @@ export type RemoveCollectionsFromChannelInput = {
   collectionIds: Array<Scalars['ID']['input']>;
 };
 
-export type RemoveFacetFromChannelResult = Facet | FacetInUseError;
-
-export type RemoveFacetsFromChannelInput = {
-  channelId: Scalars['ID']['input'];
-  facetIds: Array<Scalars['ID']['input']>;
-  force?: InputMaybe<Scalars['Boolean']['input']>;
-};
-
 export type RemoveOptionGroupFromProductResult = Product | ProductOptionInUseError;
 
 export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderLineChangeNotAllowedError | OrderModificationError;
-
-export type RemovePaymentMethodsFromChannelInput = {
-  channelId: Scalars['ID']['input'];
-  paymentMethodIds: Array<Scalars['ID']['input']>;
-};
-
-export type RemoveProductOptionGroupFromChannelResult = ProductOptionGroup | ProductOptionGroupInUseError;
-
-export type RemoveProductOptionGroupsFromChannelInput = {
-  channelId: Scalars['ID']['input'];
-  force?: InputMaybe<Scalars['Boolean']['input']>;
-  productOptionGroupIds: Array<Scalars['ID']['input']>;
-};
 
 export type RemoveProductVariantsFromChannelInput = {
   channelId: Scalars['ID']['input'];
@@ -8310,19 +7975,9 @@ export type RemoveProductsFromChannelInput = {
   productIds: Array<Scalars['ID']['input']>;
 };
 
-export type RemovePromotionsFromChannelInput = {
-  channelId: Scalars['ID']['input'];
-  promotionIds: Array<Scalars['ID']['input']>;
-};
-
 export type RemoveRolesFromUserInput = {
   assignments: Array<RoleAssignmentInput>;
   userId: Scalars['ID']['input'];
-};
-
-export type RemoveShippingMethodsFromChannelInput = {
-  channelId: Scalars['ID']['input'];
-  shippingMethodIds: Array<Scalars['ID']['input']>;
 };
 
 export type RemoveStockLocationsFromChannelInput = {
@@ -8858,12 +8513,10 @@ export type SettingsStoreInput = {
 };
 
 export enum SettingsStoreScopeType {
-  CHANNEL = 'CHANNEL',
   CUSTOM = 'CUSTOM',
   GLOBAL = 'GLOBAL',
   STORE = 'STORE',
   USER = 'USER',
-  USER_AND_CHANNEL = 'USER_AND_CHANNEL',
   USER_AND_STORE = 'USER_AND_STORE'
 }
 
@@ -9848,32 +9501,6 @@ export type UpdateAssetInput = {
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
   translations?: InputMaybe<Array<AssetTranslationInput>>;
 };
-
-export type UpdateChannelInput = {
-  availableCurrencyCodes?: InputMaybe<Array<CurrencyCode>>;
-  availableLanguageCodes?: InputMaybe<Array<LanguageCode>>;
-  code?: InputMaybe<Scalars['String']['input']>;
-  customFields?: InputMaybe<Scalars['JSON']['input']>;
-  /** The CustomerPool of the Channel's Store. It cannot be changed once the Store has Customers or Orders. Only available in a global context. Since 4.0.0 */
-  customerPoolId?: InputMaybe<Scalars['ID']['input']>;
-  defaultCurrencyCode?: InputMaybe<CurrencyCode>;
-  defaultLanguageCode?: InputMaybe<LanguageCode>;
-  defaultShippingZoneId?: InputMaybe<Scalars['ID']['input']>;
-  defaultTaxZoneId?: InputMaybe<Scalars['ID']['input']>;
-  /** Which global Products and Collections the Channel's Store sells. Since 4.0.0 */
-  globalCatalog?: InputMaybe<StoreGlobalCatalog>;
-  id: Scalars['ID']['input'];
-  outOfStockThreshold?: InputMaybe<Scalars['Int']['input']>;
-  pricesIncludeTax?: InputMaybe<Scalars['Boolean']['input']>;
-  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
-  sellerId?: InputMaybe<Scalars['ID']['input']>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0 */
-  taxCountryCode?: InputMaybe<Scalars['String']['input']>;
-  token?: InputMaybe<Scalars['String']['input']>;
-  trackInventory?: InputMaybe<Scalars['Boolean']['input']>;
-};
-
-export type UpdateChannelResult = Channel | LanguageNotAvailableError;
 
 export type UpdateCollectionInput = {
   assetIds?: InputMaybe<Array<Scalars['ID']['input']>>;
