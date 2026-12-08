@@ -204,6 +204,15 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
             .execute();
         return true;
     }
+
+    @Transaction()
+    @Mutation()
+    async createInterceptedNoteThroughRawConnection(@Args() { value }: { value: string }) {
+        await this.connection.rawConnection
+            .getRepository(InterceptedNote)
+            .save(new InterceptedNote({ value }));
+        return true;
+    }
 }
 
 @VendurePlugin({
@@ -239,6 +248,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
                 deleteInterceptedNote(id: ID!): Boolean!
                 bulkDeleteInterceptedNotes(value: String!): Boolean!
                 renameInterceptedNotesWithQueryBuilder(from: String!, to: String!): Boolean!
+                createInterceptedNoteThroughRawConnection(value: String!): Boolean!
                 softRemoveInterceptedNote(id: ID!): Boolean!
                 recoverInterceptedNote(id: ID!): Boolean!
                 bulkRenameInterceptedNotes(from: String!, to: String!): Boolean!

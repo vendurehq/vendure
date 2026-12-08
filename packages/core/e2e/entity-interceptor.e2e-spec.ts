@@ -679,6 +679,32 @@ describe('EntityInterceptor', () => {
                 warn.mockRestore();
             }
         });
+
+        // SQLite and sql.js share one connection, so a write through rawConnection is in the transaction
+        it.skipIf(['sqljs', 'sqlite'].includes(process.env.DB ?? 'sqljs'))(
+            'logs a warning for a write outside the transaction of the request',
+            async () => {
+                const warn = vi.spyOn(Logger, 'warn');
+                try {
+                    calls.length = 0;
+
+                    await adminClient.query(createInterceptedNoteThroughRawConnectionDocument, {
+                        value: 'raw',
+                    });
+
+                    expect(await noteValues()).toContain('raw');
+                    expect(calls).toEqual([]);
+                    expect(warn).toHaveBeenCalledWith(
+                        expect.stringMatching(
+                            /^InterceptedNote insert ran outside the transaction of its request/,
+                        ),
+                        'EntityInterceptor',
+                    );
+                } finally {
+                    warn.mockRestore();
+                }
+            },
+        );
     });
 
     describe('interceptor input', () => {
@@ -828,6 +854,12 @@ const updateInterceptedNoteDocument = gql`
 const bulkDeleteInterceptedNotesDocument = gql`
     mutation BulkDeleteInterceptedNotes($value: String!) {
         bulkDeleteInterceptedNotes(value: $value)
+    }
+`;
+
+const createInterceptedNoteThroughRawConnectionDocument = gql`
+    mutation CreateInterceptedNoteThroughRawConnection($value: String!) {
+        createInterceptedNoteThroughRawConnection(value: $value)
     }
 `;
 

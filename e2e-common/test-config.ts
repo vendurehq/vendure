@@ -70,11 +70,13 @@ export const testConfig = () => {
         },
         dbConnectionOptions: getDbConfig(),
         entityOptions:
-            process.env.PACKAGE === 'core' ? { entityInterceptors: [new BulkWriteCheckInterceptor()] } : {},
+            process.env.PACKAGE === 'core'
+                ? { entityInterceptors: [new SkippedWriteCheckInterceptor()] }
+                : {},
     });
 };
 
-class BulkWriteCheckInterceptor implements EntityInterceptor {
+class SkippedWriteCheckInterceptor implements EntityInterceptor {
     entities = [VendureEntity];
 }
 

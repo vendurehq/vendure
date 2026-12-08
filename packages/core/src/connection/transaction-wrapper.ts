@@ -128,10 +128,13 @@ export class TransactionWrapper {
     }
 
     getRunningTransaction(queryRunner: QueryRunner | undefined): RunningTransaction | undefined {
+        const transaction = this.getTransactionOfRunningWork();
+        return transaction?.queryRunner === queryRunner ? transaction : undefined;
+    }
+
+    getTransactionOfRunningWork(): RunningTransaction | undefined {
         const transaction = this.transactionStorage.getStore();
-        return transaction?.workIsRunning && transaction.queryRunner === queryRunner
-            ? transaction
-            : undefined;
+        return transaction?.workIsRunning ? transaction : undefined;
     }
 
     private async runAttempt<T>(

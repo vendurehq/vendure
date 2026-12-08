@@ -88,6 +88,19 @@ Interceptors do not run for:
 
 - writes without a `RequestContext`, such as the ones Vendure makes when it starts and in migrations.
 - writes outside a transaction. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
+- writes which a request makes outside its own transaction, through `rawConnection` or through a `RequestContext` which has no transaction. Vendure logs a warning for such a write of an entity which has an interceptor, once for each entity and kind of write. SQLite and sql.js give every request the same database connection, so on these databases the write is part of the transaction and runs the interceptors.
+
+A `RequestContext` which `RequestContextService.create()` makes has no transaction, unless you pass the context of the request as `ctx`. Then the new context writes in the transaction of the request, and its writes run the interceptors:
+
+```ts
+const superAdminCtx = await this.requestContextService.create({
+    apiType: 'admin',
+    user: superAdminUser,
+    ctx,
+});
+```
+
+The interceptors get the `RequestContext` of the transaction, which is the context of the request, not the one `create()` made.
 
 A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there only undoes the write it rejects, because no transaction holds the writes before it.
 
@@ -138,7 +151,7 @@ Inserts always run `willCreate()`, also when they are made with `insert()`, `ups
 
 A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
 
-Vendure core makes its own bulk updates and deletes of entity rows through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs one which skips the interceptors, and the write is not in that list. Writes of join tables are not entity rows, and interceptors do not see them, as [Changes which only touch a many-to-many or one-to-many relation](#changes-which-only-touch-a-many-to-many-or-one-to-many-relation) describes.
+Vendure core makes its own bulk updates and deletes of entity rows through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs one which skips the interceptors, or a write outside the transaction of its request, and the write is not in that list. Writes of join tables are not entity rows, and interceptors do not see them, as [Changes which only touch a many-to-many or one-to-many relation](#changes-which-only-touch-a-many-to-many-or-one-to-many-relation) describes.
 
 ## Which hook to use
 

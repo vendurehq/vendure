@@ -30,6 +30,7 @@ const loggerCtx = 'EntityInterceptor';
 type EntityTarget = EntityMetadata['target'];
 type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
+type Write = 'insert' | BulkWrite;
 
 /**
  * The error which a rejection of an {@link EntityInterceptor} throws. Code which turns errors into
@@ -47,7 +48,7 @@ type WriteCriteria<T extends ObjectLiteral> = Parameters<Repository<T>['update']
 @Injectable()
 export class EntityInterceptorRunner {
     private readonly interceptedBulkWrite = new AsyncLocalStorage<true>();
-    private readonly warnedBulkWrites = new Set<string>();
+    private readonly warnedWrites = new Set<string>();
 
     constructor(
         private configService: ConfigService,
@@ -195,16 +196,42 @@ export class EntityInterceptorRunner {
         if (this.interceptedBulkWrite.getStore() || !this.isIntercepted(queryRunner, target)) {
             return;
         }
-        const key = `${target.name}:${write}`;
-        if (this.warnedBulkWrites.has(key)) {
-            return;
-        }
-        this.warnedBulkWrites.add(key);
-        Logger.warn(
+        this.warnOnce(
+            `${target.name}:${write}`,
             `A bulk ${write} of ${target.name} skipped its EntityInterceptors. Write through the repository ` +
                 'which TransactionalConnection.getRepository(ctx, entity) returns to run them.',
-            loggerCtx,
         );
+    }
+
+    /**
+     * Logs a warning, once per entity and kind of write, for a write which is made while the work of
+     * a transaction runs, but outside that transaction, and so skips the interceptors that are
+     * registered for its entity.
+     */
+    warnOfWriteOutsideTransaction(queryRunner: QueryRunner | undefined, target: EntityTarget, write: Write) {
+        const transaction = this.transactionWrapper.getTransactionOfRunningWork();
+        if (
+            !transaction ||
+            transaction.queryRunner === queryRunner ||
+            typeof target !== 'function' ||
+            !this.interceptorsOf(target, { withSubclasses: true }).length
+        ) {
+            return;
+        }
+        this.warnOnce(
+            `${target.name}:${write}:outside`,
+            `${target.name} ${write} ran outside the transaction of its request and skipped its ` +
+                'EntityInterceptors. Write with the RequestContext of the request, or with one which ' +
+                'RequestContextService.create() made with its ctx option, to run them.',
+        );
+    }
+
+    private warnOnce(key: string, message: string) {
+        if (this.warnedWrites.has(key)) {
+            return;
+        }
+        this.warnedWrites.add(key);
+        Logger.warn(message, loggerCtx);
     }
 
     private async runUpdateHooks<T extends ObjectLiteral>(

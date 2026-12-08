@@ -21,6 +21,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
     }
 
     async beforeInsert(event: InsertEvent<any>) {
+        this.runner.warnOfWriteOutsideTransaction(event.queryRunner, event.metadata.target, 'insert');
         if (event.entity === undefined) {
             return;
         }
@@ -34,6 +35,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
     async beforeUpdate(event: UpdateEvent<any>) {
         const { entity, databaseEntity, queryRunner } = event;
         const target = event.metadata.target;
+        this.runner.warnOfWriteOutsideTransaction(queryRunner, target, 'update');
         // TypeORM only sets databaseEntity for save(). For update() it passes the set values as
         // the entity, and for the foreign key of a one-to-many relation which save() changes, no entity.
         if (entity === undefined || databaseEntity === undefined) {
@@ -51,6 +53,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
 
     async beforeRemove(event: RemoveEvent<any> | SoftRemoveEvent<any>) {
         const target = event.metadata.target;
+        this.runner.warnOfWriteOutsideTransaction(event.queryRunner, target, 'delete');
         // TypeORM passes neither an entity nor an id for delete() and softDelete(), and only the id
         // for an orphaned row which save() deletes.
         const entity = event.entity ?? event.databaseEntity;
@@ -74,6 +77,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
     async beforeRecover(event: RecoverEvent<any>) {
         const { entity, databaseEntity, queryRunner, metadata, manager } = event;
         const deleteDateColumn = metadata.deleteDateColumn;
+        this.runner.warnOfWriteOutsideTransaction(queryRunner, metadata.target, 'update');
         // TypeORM passes no entity for restore(), and clears the delete date of the entity only
         // after this event.
         if (!deleteDateColumn) {
