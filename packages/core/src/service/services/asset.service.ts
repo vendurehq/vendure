@@ -538,7 +538,7 @@ export class AssetService {
             await Promise.all(
                 sharedAssets.map(async asset => {
                     // While Channels exist, the Store's assignment is its Channel's assignment.
-                    await this.channelService.removeFromChannels(ctx, Asset, asset.id, [ctx.channelId]);
+                    await this.channelService.removeFromChannels(ctx, Asset, asset.id, [ctx.storeId]);
                     await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
                 }),
             );

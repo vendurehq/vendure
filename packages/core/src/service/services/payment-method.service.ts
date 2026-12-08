@@ -253,7 +253,7 @@ export class PaymentMethodService {
         ]);
         const { deletes, otherChannels } = await this.getDeleteEffect(ctx, paymentMethod);
         if (!deletes) {
-            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.channelId));
+            paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, ctx.storeId));
             await this.connection.getRepository(ctx, PaymentMethod).save(paymentMethod);
             await this.eventBus.publish(
                 new PaymentMethodEvent(ctx, paymentMethod, 'deleted', paymentMethodId),
@@ -298,13 +298,13 @@ export class PaymentMethodService {
                 // Deleting in the owner's own Channel needs no force for that Channel
                 !(
                     ownerStoreId != null &&
-                    idsAreEqual(channel.id, ctx.channelId) &&
+                    idsAreEqual(channel.id, ctx.storeId) &&
                     idsAreEqual(getStoreIdOfChannel(channel.id), ownerStoreId)
                 ),
         );
         // A method without an owner has not been migrated yet. Deleting it outside the default
         // Channel only removes it from the current Channel.
-        const deletes = ownerStoreId != null || idsAreEqual(ctx.channelId, defaultChannel.id);
+        const deletes = ownerStoreId != null || idsAreEqual(ctx.storeId, defaultChannel.id);
         return { deletes, otherChannels };
     }
 

@@ -83,7 +83,7 @@ describe('DefaultOrderPricingStrategy', () => {
                             id: 'T_1',
                             test: () => true,
                             applyQuotes: () => [
-                                { ...shippingQuote, priceIncludesTax: ctx.channel.pricesIncludeTax },
+                                { ...shippingQuote, priceIncludesTax: ctx.requireMarket().pricesIncludeTax },
                             ],
                         }),
                     },
@@ -204,7 +204,7 @@ describe('DefaultOrderPricingStrategy', () => {
                       id: 1,
                       shippingMethodId: 'T_1',
                       listPrice: 500,
-                      listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                      listPriceIncludesTax: ctx.requireMarket().pricesIncludeTax,
                       adjustments: [],
                       taxLines: [],
                   }),
