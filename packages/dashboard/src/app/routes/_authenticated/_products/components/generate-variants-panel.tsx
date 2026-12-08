@@ -5,7 +5,6 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -18,6 +17,7 @@ import { createProductVariantsDocument } from '../products.graphql.js';
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
 import {
     buildCreateVariantInput,
+    useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -40,9 +40,7 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { market, store } = useScope();
-    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -70,8 +68,6 @@ export function GenerateVariantsPanel({
     });
 
     const handleCreateVariants = form.handleSubmit(async formValues => {
-        if (!defaultLanguageCode) return;
-
         const variantsToCreate = variants
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
