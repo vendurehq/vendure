@@ -1872,6 +1872,34 @@ export enum LogicalOperator {
   OR = 'OR'
 }
 
+/**
+ * A region which a Store sells into, with exactly one currency. See the Market entity.
+ *
+ * @since 4.0.0
+ */
+export type Market = Node & {
+  __typename?: 'Market';
+  availableLanguageCodes: Array<LanguageCode>;
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code: Scalars['String']['output'];
+  /** The countries the Market sells into. Empty means every country */
+  countries: Array<Country>;
+  createdAt: Scalars['DateTime']['output'];
+  currencyCode: CurrencyCode;
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZone?: Maybe<Zone>;
+  defaultTaxZone?: Maybe<Zone>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault: Scalars['Boolean']['output'];
+  pricesIncludeTax: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 /** Returned when attempting to register or verify a customer account without a password, when one is required. */
 export type MissingPasswordError = ErrorResult & {
   __typename?: 'MissingPasswordError';
@@ -3516,6 +3544,8 @@ export type Query = {
    * in the current session. Null for every other session.
    */
   activeImpersonation?: Maybe<ActiveImpersonation>;
+  /** The active Market. Since 4.0.0 */
+  activeMarket: Market;
   /**
    * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
    * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -3524,8 +3554,12 @@ export type Query = {
   activeOrder?: Maybe<Order>;
   /** Get active payment methods */
   activePaymentMethods: Array<Maybe<PublicPaymentMethod>>;
+  /** The active SalesChannel. Since 4.0.0 */
+  activeSalesChannel: SalesChannel;
   /** Get active shipping methods */
   activeShippingMethods: Array<Maybe<PublicShippingMethod>>;
+  /** The active Store. Since 4.0.0 */
+  activeStore: Store;
   /** An array of supported Countries */
   availableCountries: Array<Country>;
   /**
@@ -3769,6 +3803,30 @@ export type RoleList = PaginatedList & {
   __typename?: 'RoleList';
   items: Array<Role>;
   totalItems: Scalars['Int']['output'];
+};
+
+/**
+ * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+ *
+ * @since 4.0.0
+ */
+export type SalesChannel = Node & {
+  __typename?: 'SalesChannel';
+  /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
+  allowedMarkets: Array<Market>;
+  /** Identifies the SalesChannel within its Store */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The Market of requests which name none. One of the allowed Markets */
+  defaultMarket?: Maybe<Market>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The token which Shop API requests send to name the SalesChannel */
+  token: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
 };
 
 export type SearchInput = {
@@ -4015,6 +4073,33 @@ export enum SortOrder {
 }
 
 export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError;
+
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type Store = Node & {
+  __typename?: 'Store';
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The language of the Store's admin contexts, which have no Market */
+  defaultLanguageCode: LanguageCode;
+  /** The Market of requests which name none */
+  defaultMarket: Market;
+  /** The SalesChannel of admin requests in the Store */
+  defaultSalesChannel: SalesChannel;
+  id: Scalars['ID']['output'];
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold: Scalars['Int']['output'];
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory: Scalars['Boolean']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
 
 export type StringCustomFieldConfig = CustomField & {
   __typename?: 'StringCustomFieldConfig';

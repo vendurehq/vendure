@@ -16,17 +16,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
 
 @Resolver('Store')
 export class StoreEntityResolver {
-    constructor(
-        private storeService: StoreService,
-        private customerPoolService: CustomerPoolService,
-        private marketService: MarketService,
-        private salesChannelService: SalesChannelService,
-    ) {}
-
-    @ResolveField()
-    pool(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<CustomerPool> {
-        return this.customerPoolService.findOneForPoolScoped(ctx, store.poolId);
-    }
+    constructor(private storeService: StoreService) {}
 
     @ResolveField()
     defaultMarket(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<Market> {
@@ -36,6 +26,20 @@ export class StoreEntityResolver {
     @ResolveField()
     defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
         return this.storeService.getDefaultSalesChannel(ctx, store);
+    }
+}
+
+@Resolver('Store')
+export class StoreAdminEntityResolver {
+    constructor(
+        private customerPoolService: CustomerPoolService,
+        private marketService: MarketService,
+        private salesChannelService: SalesChannelService,
+    ) {}
+
+    @ResolveField()
+    pool(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<CustomerPool> {
+        return this.customerPoolService.findOneForPoolScoped(ctx, store.poolId);
     }
 
     /**

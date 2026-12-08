@@ -8,6 +8,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
+import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
     createRoleDocument,
@@ -169,8 +170,63 @@ const channelDocument = graphql(`
     }
 `);
 
+const shopActiveEnvironmentDocument = shopGraphql(`
+    query ShopActiveEnvironment {
+        activeStore {
+            id
+            code
+            defaultLanguageCode
+            trackInventory
+            outOfStockThreshold
+            defaultMarket {
+                id
+                code
+                currencyCode
+            }
+            defaultSalesChannel {
+                id
+                code
+                token
+            }
+        }
+        activeMarket {
+            id
+            storeId
+            code
+            isDefault
+            currencyCode
+            defaultLanguageCode
+            availableLanguageCodes
+            pricesIncludeTax
+            defaultTaxZone {
+                id
+                name
+            }
+            defaultShippingZone {
+                id
+                name
+            }
+        }
+        activeSalesChannel {
+            id
+            storeId
+            code
+            token
+            isDefault
+            defaultMarket {
+                id
+                code
+            }
+            allowedMarkets {
+                id
+                code
+            }
+        }
+    }
+`);
+
 describe('Store Admin API', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
 
     let zoneId: string;
     let storeA: { storeId: string; token: string };
@@ -575,6 +631,72 @@ describe('Store Admin API', () => {
             await expect(adminClient.query(deleteStoreDocument, { id: storeA.storeId })).rejects.toThrow(
                 NOT_AUTHORIZED,
             );
+        });
+    });
+
+    describe('Shop API active environment', () => {
+        afterEach(() => {
+            shopClient.setChannelToken(null);
+            shopClient.setMarketCode(null);
+        });
+
+        it('returns activeStore, activeMarket and activeSalesChannel for the targeted Store and Market', async () => {
+            shopClient.setChannelToken(storeB.token);
+            const defaultEnv = await shopClient.query(shopActiveEnvironmentDocument);
+            expect(defaultEnv.activeStore).toMatchObject({
+                id: storeB.storeId,
+                code: 'store-b',
+                defaultLanguageCode: LanguageCode.en,
+                defaultMarket: { code: 'store-b', currencyCode: CurrencyCode.EUR },
+                defaultSalesChannel: { token: storeB.token },
+            });
+            expect(defaultEnv.activeMarket).toMatchObject({
+                storeId: storeB.storeId,
+                code: 'store-b',
+                isDefault: true,
+                currencyCode: CurrencyCode.EUR,
+                defaultLanguageCode: LanguageCode.en,
+                pricesIncludeTax: false,
+                defaultTaxZone: { id: zoneId },
+                defaultShippingZone: { id: zoneId },
+            });
+            expect(defaultEnv.activeSalesChannel).toMatchObject({
+                storeId: storeB.storeId,
+                code: 'store-b',
+                token: storeB.token,
+                isDefault: true,
+                defaultMarket: { code: 'store-b' },
+            });
+
+            // Switch Market via market header
+            shopClient.setMarketCode('ch');
+            const chEnv = await shopClient.query(shopActiveEnvironmentDocument);
+            expect(chEnv.activeStore.id).toBe(storeB.storeId);
+            expect(chEnv.activeMarket).toMatchObject({
+                storeId: storeB.storeId,
+                code: 'ch',
+                isDefault: false,
+                currencyCode: CurrencyCode.CHF,
+            });
+            expect(chEnv.activeSalesChannel.token).toBe(storeB.token);
+        });
+
+        it('does not expose Admin-only fields on Store, Market or SalesChannel in Shop API', async () => {
+            shopClient.setChannelToken(storeB.token);
+            await expect(
+                shopClient.query(
+                    shopGraphql(`
+                        query InvalidShopStoreFields {
+                            activeStore {
+                                id
+                                pool {
+                                    id
+                                }
+                            }
+                        }
+                    ` as any),
+                ),
+            ).rejects.toThrow('Cannot query field "pool" on type "Store"');
         });
     });
 });
