@@ -50,9 +50,14 @@ export class SimpleGraphQLClient {
         'Apollo-Require-Preflight': 'true',
     };
 
+    /**
+     * @param apiUrl The URL of the GraphQL API. A function is called for each request, so the URL
+     * can contain a port that is only known after the server starts to listen. The function form
+     * is available since 4.0.0.
+     */
     constructor(
         private vendureConfig: Required<VendureConfig>,
-        private apiUrl: string = '',
+        private apiUrl: string | (() => string) = '',
     ) {}
 
     /**
@@ -274,12 +279,17 @@ export class SimpleGraphQLClient {
             variables: variables ? variables : undefined,
         });
 
-        const url = queryParams ? this.apiUrl + `?${stringify(queryParams)}` : this.apiUrl;
+        const apiUrl = this.getApiUrl();
+        const url = queryParams ? apiUrl + `?${stringify(queryParams)}` : apiUrl;
 
         return this.fetch(url, {
             method: 'POST',
             body,
         });
+    }
+
+    private getApiUrl(): string {
+        return typeof this.apiUrl === 'function' ? this.apiUrl() : this.apiUrl;
     }
 
     private async getResult(response: Response): Promise<any> {
@@ -363,7 +373,7 @@ export class SimpleGraphQLClient {
             body.append(filePath.name, blob, filePath.file);
         });
 
-        const result = await fetch(this.apiUrl, {
+        const result = await fetch(this.getApiUrl(), {
             method: 'POST',
             body,
             headers: {
