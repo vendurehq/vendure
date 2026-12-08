@@ -1158,6 +1158,10 @@ msgstr "Show fewer"
 msgid "Metadata"
 msgstr "Metadata"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Retry"
+msgstr "Retry"
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set shipping method for order: {0}"
@@ -1242,6 +1246,10 @@ msgstr "Confirm navigation"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Complete draft"
 msgstr "Complete draft"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Could not filter by purchasable status"
+msgstr "Could not filter by purchasable status"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
@@ -1775,6 +1783,10 @@ msgstr "Width"
 msgid "a global admin"
 msgstr "a global admin"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Variants"
+msgstr "Select Variants"
+
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr "Only roles you can grant are shown."
@@ -1853,6 +1865,10 @@ msgstr "Prices include tax"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Cancel payment"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select products from the catalog"
+msgstr "Search and select products from the catalog"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -2091,8 +2107,8 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Can
 msgstr "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
-msgid "{buttonText}"
-msgstr "{buttonText}"
+#~ msgid "{buttonText}"
+#~ msgstr "{buttonText}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Item added to order"
@@ -2194,6 +2210,10 @@ msgstr "When enabled, a product is available in every Store where it is listed"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select products"
+msgstr "Select products"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2612,6 +2632,10 @@ msgstr "Resume variants in Store"
 msgid "Remove from all scopes"
 msgstr "Remove from all scopes"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "The search index could not be queried. Retry or clear the purchasable filter."
+msgstr "The search index could not be queried. Retry or clear the purchasable filter."
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -2913,6 +2937,11 @@ msgstr "Heading 2"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order placed"
 msgstr "Order placed"
+
+#. placeholder {0}: purchasableFilter.cap
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Showing the first {0} matching variants"
+msgstr "Showing the first {0} matching variants"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
@@ -4624,6 +4653,7 @@ msgstr "Save Changes"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search products..."
 msgstr "Search products..."
 
@@ -4655,8 +4685,6 @@ msgstr "Select value"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0}"
 msgstr "{0}"
 
@@ -5537,6 +5565,10 @@ msgstr "Not visible to buyer"
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected products"
+msgstr "Change selected products"
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -5559,6 +5591,7 @@ msgstr "Draft order status"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search variants..."
 msgstr "Search variants..."
 
@@ -5969,6 +6002,10 @@ msgstr "Save Address"
 msgid "Make Global"
 msgstr "Make Global"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Products"
+msgstr "Select Products"
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select next state"
 msgstr "Select next state"
@@ -6042,6 +6079,10 @@ msgstr "Loading preview…"
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
 msgstr "Back to search"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Filtering by purchasable status requires a search plugin to be configured on the server."
+msgstr "Filtering by purchasable status requires a search plugin to be configured on the server."
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -6881,6 +6922,7 @@ msgstr "Removed coupon codes"
 msgid "Currency"
 msgstr "Currency"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
 msgstr "Clear filter"
@@ -6964,6 +7006,10 @@ msgstr "Changes save immediately."
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant unlisted from Store"
 msgstr "Variant unlisted from Store"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected variants"
+msgstr "Change selected variants"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
@@ -7266,6 +7312,10 @@ msgstr "Select one or more Stores to assign {count, plural, one {# selected stoc
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Cancel modification"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select product variants from the catalog"
+msgstr "Search and select product variants from the catalog"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -8171,6 +8221,8 @@ msgstr "ex. tax:"
 msgid "Successfully added option value"
 msgstr "Successfully added option value"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -8487,6 +8539,11 @@ msgstr "As the Market sets"
 msgid "Video"
 msgstr "Video"
 
+#. placeholder {0}: purchasableFilter.totalMatching
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "{0} variants match this purchasable filter. Use the search box to narrow the results."
+msgstr "{0} variants match this purchasable filter. Use the search box to narrow the results."
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "less than"
@@ -8506,6 +8563,10 @@ msgstr "Remove hotspot"
 #: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
 #~ msgstr "An unknown error occurred"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Could not load search results"
+msgstr "Could not load search results"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
@@ -8637,6 +8698,7 @@ msgstr "Add new address"
 msgid "Successfully updated facet"
 msgstr "Successfully updated facet"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
 msgstr "Not purchasable"
@@ -9098,6 +9160,10 @@ msgstr "Loading collections..."
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully updated facet value"
 msgstr "Successfully updated facet value"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select variants"
+msgstr "Select variants"
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx

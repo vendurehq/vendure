@@ -19,12 +19,14 @@ import {
     productVariantDetailDocument,
     updateProductVariantsDocument,
 } from '../product-variants.graphql.js';
+import { PURCHASABLE_VARIANT_IDS_QUERY_KEY } from '../utils/purchasable-filter.js';
 
 function useInvalidateStoreListings() {
     const queryClient = useQueryClient();
     return () => {
         void queryClient.invalidateQueries({ queryKey: ['productStoreListings'] });
         void queryClient.invalidateQueries({ queryKey: ['productVariantStoreListings'] });
+        void queryClient.invalidateQueries({ queryKey: [PURCHASABLE_VARIANT_IDS_QUERY_KEY] });
     };
 }
 

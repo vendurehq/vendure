@@ -132,20 +132,26 @@ export class BaseListPage {
     /** Click the sort button in the column header matching `name`. */
     async clickColumnSort(name: string) {
         const header = this.dataTable.locator('thead th').filter({ hasText: name });
-        await header.getByRole('button').first().click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            header.getByRole('button').first().click(),
+        ]);
     }
 
     /** Click the "Go to next page" pagination button. */
     async clickNextPage() {
-        await this.page.getByRole('button', { name: 'Go to next page' }).click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            this.page.getByRole('button', { name: 'Go to next page' }).click(),
+        ]);
     }
 
     /** Click the "Go to previous page" pagination button. */
     async clickPreviousPage() {
-        await this.page.getByRole('button', { name: 'Go to previous page' }).click();
-        await this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            this.page.getByRole('button', { name: 'Go to previous page' }).click(),
+        ]);
     }
 
     /** Get a locator for the rows-per-page Select trigger in the pagination footer. */
