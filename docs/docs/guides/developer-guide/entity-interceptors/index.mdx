@@ -118,7 +118,7 @@ SQLite and sql.js give every request the same database connection, so a second r
 
 TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `updateAll()`, `delete()`, `deleteAll()`, `softDelete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
 
-The repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns runs these methods through the interceptors. You write the update as usual:
+In a transaction, the EntityManager of the transaction runs these methods through the interceptors, and so does every repository which it returns. That covers the repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns, and `manager.getRepository()` of that repository. You write the update as usual:
 
 ```ts title="src/plugins/loyalty/loyalty.service.ts"
 import { Injectable } from '@nestjs/common';
@@ -145,7 +145,7 @@ Loading the rows is one extra SELECT, and it loads every row which matches. An u
 
 The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `increment()` passes to `willUpdate()` can differ from the stored result.
 
-These writes skip the interceptors: `restore()`, an update or delete built with the QueryBuilder, and a write through a repository which does not come from `getRepository(ctx, Entity)`, such as `rawConnection.getRepository()` or `manager.getRepository()`. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+These writes skip the interceptors: `restore()`, an update or delete built with the QueryBuilder, and a write through a repository or EntityManager which is not part of the transaction of the request, such as `rawConnection.getRepository()`. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
 
 Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
 
@@ -172,12 +172,9 @@ To react to a change after it is saved, without the option to reject it, subscri
 
 ## Known gaps
 
-### Bulk writes which core still makes
+### Writes outside a transaction
 
-Vendure core makes these updates and deletes without running interceptors:
-
-- The Store, Market and SalesChannel of each Channel copy the Channel, and each Store has a base PriceList per currency. Vendure writes them with bulk updates and deletes when it creates, updates or deletes a Channel, or changes the code of a Country. The write of the Channel itself runs the interceptors, so check the Channel.
-- Writes outside a transaction, which are listed under [When interceptors run](#when-interceptors-run). For example, the expiry date of a Session and the `lastUsedAt` date of an API key are written when a request is authenticated, before its transaction starts. The job queue and scheduler plugins write their own tables, such as `JobRecord`, outside a transaction too, and so does the cache plugin when it sets or deletes a `CacheItem`.
+Vendure core makes some writes outside a transaction, so they run no interceptors. [When interceptors run](#when-interceptors-run) lists them. For example, the expiry date of a Session and the `lastUsedAt` date of an API key are written when a request is authenticated, before its transaction starts. The job queue and scheduler plugins write their own tables, such as `JobRecord`, outside a transaction too, and so does the cache plugin when it sets or deletes a `CacheItem`.
 
 ### Rows the database deletes through a foreign key
 

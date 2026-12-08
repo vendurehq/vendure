@@ -1,8 +1,6 @@
 import { Logger } from '@vendure/core';
 import { afterAll, expect } from 'vitest';
 
-const STORE_MIRROR =
-    'writeStoreMirror() copies a Channel, whose own write runs the interceptors. Migrations call it without a RequestContext';
 const SQL_CACHE = 'SqlCacheStrategy writes outside the transaction, so that a rollback keeps the cache';
 
 /**
@@ -18,16 +16,8 @@ const ALLOWED_SKIPPED_WRITES: Record<string, string> = {
     'InterceptedNote insert outside the transaction':
         'entity-interceptor.e2e-spec.ts checks the warning with a write through rawConnection',
     'InterceptedNote update': 'entity-interceptor.e2e-spec.ts checks the warning with a QueryBuilder update',
-    'Market delete': STORE_MIRROR,
-    'Market update': STORE_MIRROR,
     'OrderHistoryEntry insert outside the transaction':
         'order-concurrency.e2e-spec.ts writes on a second connection to check that it is not blocked',
-    'PriceList delete': STORE_MIRROR,
-    'PriceList update': STORE_MIRROR,
-    'SalesChannel delete': STORE_MIRROR,
-    'SalesChannel update': STORE_MIRROR,
-    'Store delete': STORE_MIRROR,
-    'Store update': STORE_MIRROR,
 };
 
 function toSkippedWrite(message: string): string {

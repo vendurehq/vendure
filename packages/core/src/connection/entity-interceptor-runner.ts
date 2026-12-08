@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isDeepStrictEqual } from 'node:util';
 import {
-    DeepPartial,
     EntityManager,
     EntityMetadata,
     FindOptionsWhere,
@@ -10,6 +9,7 @@ import {
     ObjectType,
     QueryRunner,
     Repository,
+    EntityTarget as TypeOrmEntityTarget,
     UpdateOptions,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
@@ -23,7 +23,7 @@ import { EntityInterceptor, EntityInterceptorContext } from '../config/entity/en
 import { Logger } from '../config/logger/vendure-logger';
 import { VendureEntity } from '../entity/base/base.entity';
 
-import { TransactionWrapper } from './transaction-wrapper';
+import { TransactionStorage } from './transaction-storage';
 
 const loggerCtx = 'EntityInterceptor';
 
@@ -32,13 +32,14 @@ type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
 type Write = 'insert' | BulkWrite;
 
-type WriteCriteria<T extends ObjectLiteral> = Parameters<Repository<T>['update']>[0];
+type WriteCriteria = Parameters<Repository<ObjectLiteral>['update']>[0];
+type Target = TypeOrmEntityTarget<ObjectLiteral>;
+type Values = QueryDeepPartialEntity<ObjectLiteral>;
 
 /**
  * Runs the {@link EntityInterceptor}s for the writes of a transaction which has a RequestContext:
  * for the writes which TypeORM passes to the EntityInterceptorSubscriber, and for the bulk writes
- * of the repositories which `TransactionalConnection.getRepository(ctx, entity)` returns, which load
- * the affected rows first.
+ * of the EntityManager of the transaction and its repositories, which load the affected rows first.
  */
 @Injectable()
 export class EntityInterceptorRunner {
@@ -47,7 +48,7 @@ export class EntityInterceptorRunner {
 
     constructor(
         private configService: ConfigService,
-        private transactionWrapper: TransactionWrapper,
+        private transactionStorage: TransactionStorage,
     ) {}
 
     willCreate(queryRunner: QueryRunner | undefined, target: EntityTarget, entity: ObjectLiteral) {
@@ -106,51 +107,70 @@ export class EntityInterceptorRunner {
     }
 
     /**
-     * Returns the repository with its `update()`, `updateAll()`, `delete()`, `deleteAll()`,
-     * `softDelete()`, `increment()` and `decrement()` run through the interceptors. TypeORM gives a subscriber no rows for these
-     * writes, so the rows are loaded first.
+     * Returns the EntityManager for the transaction of the query runner. Its `update()`,
+     * `updateAll()`, `delete()`, `deleteAll()`, `softDelete()`, `increment()` and `decrement()`, and
+     * those of every repository it returns, run the interceptors. TypeORM gives a subscriber no rows
+     * for these writes, so the rows are loaded first. Without interceptors, it is the manager of the
+     * query runner.
      */
-    wrapRepository<T extends ObjectLiteral>(repository: Repository<T>): Repository<T> {
-        return new Proxy(repository, {
+    managerOf(queryRunner: QueryRunner): EntityManager {
+        if (!this.configService.entityOptions.entityInterceptors.length) {
+            return queryRunner.manager;
+        }
+        // Given a query runner, the EntityManager constructor of TypeORM makes itself its manager.
+        const manager = Object.assign(queryRunner.connection.createEntityManager(), { queryRunner });
+        return new Proxy(manager, {
             get: (target, prop, receiver) => {
                 switch (prop) {
                     case 'update':
                         return (
-                            criteria: WriteCriteria<T>,
-                            values: QueryDeepPartialEntity<T>,
+                            entity: Target,
+                            criteria: WriteCriteria,
+                            values: Values,
                             ...rest: [options?: UpdateOptions]
                         ) =>
                             this.intercepted(
-                                () => this.runUpdateHooks(target, criteria, () => values as DeepPartial<T>),
-                                () => target.update(criteria, values, ...rest),
+                                () => this.runUpdateHooks(target, entity, criteria, () => values),
+                                () => target.update(entity, criteria, values, ...rest),
                             );
                     case 'updateAll':
-                        return (values: QueryDeepPartialEntity<T>, ...rest: [options?: UpdateOptions]) =>
+                        return (entity: Target, values: Values, ...rest: [options?: UpdateOptions]) =>
                             this.intercepted(
-                                () => this.runUpdateHooks(target, {}, () => values as DeepPartial<T>),
-                                () => target.updateAll(values, ...rest),
+                                () => this.runUpdateHooks(target, entity, {}, () => values),
+                                () => target.updateAll(entity, values, ...rest),
                             );
                     case 'delete':
                     case 'softDelete':
-                        return (criteria: WriteCriteria<T>) =>
+                        return (entity: Target, criteria: WriteCriteria) =>
                             this.intercepted(
-                                () => this.runDeleteHooks(target, criteria),
-                                () => target[prop](criteria),
+                                () => this.runDeleteHooks(target, entity, criteria),
+                                () => target[prop](entity, criteria),
                             );
                     case 'deleteAll':
-                        return () =>
+                        return (entity: Target) =>
                             this.intercepted(
-                                () => this.runDeleteHooks(target, {}),
-                                () => target.deleteAll(),
+                                () => this.runDeleteHooks(target, entity, {}),
+                                () => target.deleteAll(entity),
                             );
                     case 'increment':
                     case 'decrement': {
                         const sign = prop === 'increment' ? 1 : -1;
-                        return (where: FindOptionsWhere<T>, propertyPath: string, value: number | string) =>
+                        return (
+                            entity: Target,
+                            where: FindOptionsWhere<ObjectLiteral>,
+                            propertyPath: string,
+                            value: number | string,
+                        ) =>
                             this.intercepted(
                                 () =>
-                                    this.runIncrementHooks(target, where, propertyPath, sign * Number(value)),
-                                () => target[prop](where, propertyPath, value),
+                                    this.runIncrementHooks(
+                                        target,
+                                        entity,
+                                        where,
+                                        propertyPath,
+                                        sign * Number(value),
+                                    ),
+                                () => target[prop](entity, where, propertyPath, value),
                             );
                     }
                     default:
@@ -165,33 +185,30 @@ export class EntityInterceptorRunner {
         return this.interceptedBulkWrite.run(true, write);
     }
 
-    private async runIncrementHooks<T extends ObjectLiteral>(
-        repository: Repository<T>,
-        where: FindOptionsWhere<T>,
+    private async runIncrementHooks(
+        manager: EntityManager,
+        entity: Target,
+        where: FindOptionsWhere<ObjectLiteral>,
         propertyPath: string,
         value: number,
     ) {
-        const column = repository.metadata.findColumnWithPropertyPath(propertyPath);
+        const column = manager.connection.getMetadata(entity).findColumnWithPropertyPath(propertyPath);
         if (column) {
-            await this.runUpdateHooks(repository, where, before => {
+            await this.runUpdateHooks(manager, entity, where, before => {
                 const stored = column.getEntityValue(before);
-                return column.createValueMap(
-                    stored == null ? null : Number(stored) + value,
-                ) as DeepPartial<T>;
+                return column.createValueMap(stored == null ? null : Number(stored) + value);
             });
         }
     }
 
-    private async runDeleteHooks<T extends ObjectLiteral>(
-        repository: Repository<T>,
-        criteria: WriteCriteria<T>,
-    ) {
-        const { queryRunner } = repository.manager;
-        if (!this.isIntercepted(queryRunner, repository.metadata.target)) {
+    private async runDeleteHooks(manager: EntityManager, entity: Target, criteria: WriteCriteria) {
+        const { queryRunner } = manager;
+        const metadata = manager.connection.getMetadata(entity);
+        if (!this.isIntercepted(queryRunner, metadata.target)) {
             return;
         }
-        for (const row of await repository.find({
-            where: toWhere(repository.metadata, criteria),
+        for (const row of await manager.find(metadata.target, {
+            where: toWhere(metadata, criteria),
             withDeleted: true,
             loadEagerRelations: false,
         })) {
@@ -220,7 +237,7 @@ export class EntityInterceptorRunner {
      * registered for its entity.
      */
     warnOfWriteOutsideTransaction(queryRunner: QueryRunner | undefined, target: EntityTarget, write: Write) {
-        const transaction = this.transactionWrapper.getTransactionOfRunningWork();
+        const transaction = this.transactionStorage.getTransactionOfRunningWork();
         if (!transaction || transaction.queryRunner === queryRunner || !this.isWatched(target)) {
             return;
         }
@@ -240,26 +257,27 @@ export class EntityInterceptorRunner {
         Logger.warn(message, loggerCtx);
     }
 
-    private async runUpdateHooks<T extends ObjectLiteral>(
-        repository: Repository<T>,
-        criteria: WriteCriteria<T>,
-        getValues: (before: T) => DeepPartial<T>,
+    private async runUpdateHooks(
+        manager: EntityManager,
+        entity: Target,
+        criteria: WriteCriteria,
+        getValues: (before: ObjectLiteral) => ObjectLiteral,
     ) {
-        const { manager } = repository;
-        if (!this.isIntercepted(manager.queryRunner, repository.metadata.target)) {
+        const metadata = manager.connection.getMetadata(entity);
+        if (!this.isIntercepted(manager.queryRunner, metadata.target)) {
             return;
         }
-        for (const before of await repository.find({
-            where: toWhere(repository.metadata, criteria),
+        for (const before of await manager.find(metadata.target, {
+            where: toWhere(metadata, criteria),
             withDeleted: true,
             loadEagerRelations: false,
         })) {
-            const rowClass = before.constructor as ObjectType<T>;
+            const rowClass = before.constructor as ObjectType<ObjectLiteral>;
             const values = getValues(before);
             const changedFields = getChangedFields(manager.connection.getMetadata(rowClass), before, values);
             if (changedFields.length) {
-                const entity = manager.merge(rowClass, manager.create(rowClass), before, values);
-                await this.willUpdate(manager.queryRunner, rowClass, entity, before, changedFields);
+                const updated = manager.merge(rowClass, manager.create(rowClass), before, values);
+                await this.willUpdate(manager.queryRunner, rowClass, updated, before, changedFields);
             }
         }
     }
@@ -269,7 +287,7 @@ export class EntityInterceptorRunner {
      * while the work of a transaction runs, and the table is watched.
      */
     private isIntercepted(queryRunner: QueryRunner | undefined, target: EntityTarget): target is EntityClass {
-        return !!this.transactionWrapper.getRunningTransaction(queryRunner) && this.isWatched(target);
+        return !!this.transactionStorage.getRunningTransaction(queryRunner) && this.isWatched(target);
     }
 
     /**
@@ -315,7 +333,7 @@ export class EntityInterceptorRunner {
             context: EntityInterceptorContext,
         ) => Promise<void | string> | void | string,
     ) {
-        const transaction = this.transactionWrapper.getRunningTransaction(queryRunner);
+        const transaction = this.transactionStorage.getRunningTransaction(queryRunner);
         if (!transaction) {
             return;
         }
@@ -330,13 +348,13 @@ export class EntityInterceptorRunner {
     }
 }
 
-function toWhere<T extends ObjectLiteral>(
+function toWhere(
     metadata: EntityMetadata,
-    criteria: WriteCriteria<T>,
-): FindOptionsWhere<T> | Array<FindOptionsWhere<T>> {
+    criteria: WriteCriteria,
+): FindOptionsWhere<ObjectLiteral> | Array<FindOptionsWhere<ObjectLiteral>> {
     return OrmUtils.isPrimitiveCriteria(criteria)
-        ? [criteria].flat().map(id => metadata.ensureEntityIdMap(id) as FindOptionsWhere<T>)
-        : (criteria as FindOptionsWhere<T> | Array<FindOptionsWhere<T>>);
+        ? [criteria].flat().map(id => metadata.ensureEntityIdMap(id) as FindOptionsWhere<ObjectLiteral>)
+        : criteria;
 }
 
 function getChangedFields(metadata: EntityMetadata, before: ObjectLiteral, values: ObjectLiteral): string[] {

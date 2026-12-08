@@ -8,6 +8,8 @@ import {
 } from '../common/constants';
 import { ConfigService } from '../config/config.service';
 
+import { EntityInterceptorRunner } from './entity-interceptor-runner';
+import { TransactionStorage } from './transaction-storage';
 import { TransactionSubscriber } from './transaction-subscriber';
 import { TransactionWrapper } from './transaction-wrapper';
 
@@ -77,11 +79,19 @@ function mockConnection(type = 'postgres', isolationLevel?: string, { shared = f
 
 let transactionSubscriber: { announceRollback: ReturnType<typeof vi.fn> };
 
+let transactionStorage: TransactionStorage;
+
 function wrapper(entityOptions: Record<string, unknown> = {}) {
     transactionSubscriber = { announceRollback: vi.fn() };
+    transactionStorage = new TransactionStorage();
+    const configService = {
+        entityOptions: { entityInterceptors: [], ...entityOptions },
+    } as unknown as ConfigService;
     return new TransactionWrapper(
-        { entityOptions } as unknown as ConfigService,
+        configService,
         transactionSubscriber as unknown as TransactionSubscriber,
+        transactionStorage,
+        new EntityInterceptorRunner(configService, transactionStorage),
     );
 }
 
@@ -343,8 +353,8 @@ describe('TransactionWrapper', () => {
                 async c => {
                     workCtx = c;
                     seen = [
-                        w.getRunningTransaction(runner)?.ctx,
-                        w.getRunningTransaction(mockQueryRunner())?.ctx,
+                        transactionStorage.getRunningTransaction(runner)?.ctx,
+                        transactionStorage.getRunningTransaction(mockQueryRunner())?.ctx,
                     ];
                 },
                 'auto',
@@ -353,7 +363,7 @@ describe('TransactionWrapper', () => {
             );
 
             expect(seen).toEqual([workCtx, undefined]);
-            expect(w.getRunningTransaction(runner)?.ctx).toBeUndefined();
+            expect(transactionStorage.getRunningTransaction(runner)?.ctx).toBeUndefined();
         });
 
         it('returns nothing to code which the work started but which runs after the work ended', async () => {
@@ -364,7 +374,7 @@ describe('TransactionWrapper', () => {
                 ctx,
                 async () => {
                     afterWork = new Promise(resolve =>
-                        setTimeout(() => resolve(w.getRunningTransaction(runner)?.ctx), 10),
+                        setTimeout(() => resolve(transactionStorage.getRunningTransaction(runner)?.ctx), 10),
                     );
                 },
                 'auto',
@@ -382,7 +392,7 @@ describe('TransactionWrapper', () => {
             await w.executeInTransaction(
                 ctx,
                 async c => {
-                    seen.push({ found: w.getRunningTransaction(runner)?.ctx, ctx: c });
+                    seen.push({ found: transactionStorage.getRunningTransaction(runner)?.ctx, ctx: c });
                     if (seen.length === 1) {
                         throw deadlock();
                     }
@@ -408,13 +418,13 @@ describe('TransactionWrapper', () => {
                         outer,
                         async nested => {
                             seen.nested = nested;
-                            seen.inNested = w.getRunningTransaction(runner)?.ctx;
+                            seen.inNested = transactionStorage.getRunningTransaction(runner)?.ctx;
                         },
                         'auto',
                         undefined,
                         connection,
                     );
-                    seen.afterNested = w.getRunningTransaction(runner)?.ctx;
+                    seen.afterNested = transactionStorage.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,
@@ -436,7 +446,7 @@ describe('TransactionWrapper', () => {
                     w.executeInTransaction(
                         outer,
                         async () => {
-                            inNested = w.getRunningTransaction(runner)?.apiInput;
+                            inNested = transactionStorage.getRunningTransaction(runner)?.apiInput;
                         },
                         'auto',
                         undefined,
@@ -464,7 +474,7 @@ describe('TransactionWrapper', () => {
                 async c => {
                     works.first = c;
                     await firstMayContinue;
-                    seen.first = w.getRunningTransaction(runner)?.ctx;
+                    seen.first = transactionStorage.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,
@@ -474,7 +484,7 @@ describe('TransactionWrapper', () => {
                 ctx,
                 async c => {
                     works.second = c;
-                    seen.second = w.getRunningTransaction(runner)?.ctx;
+                    seen.second = transactionStorage.getRunningTransaction(runner)?.ctx;
                 },
                 'auto',
                 undefined,

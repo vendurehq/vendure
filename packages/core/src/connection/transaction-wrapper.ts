@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { from, lastValueFrom, Observable } from 'rxjs';
 import { DataSource, EntityManager, QueryRunner } from 'typeorm';
 import { TransactionAlreadyStartedError } from 'typeorm/error/TransactionAlreadyStartedError';
@@ -11,22 +10,15 @@ import {
     TRANSACTION_MANAGER_KEY,
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
-import { EntityInterceptorRejection } from '../common/error/errors';
 import { ConfigService } from '../config/config.service';
 import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
 
 import { getDatabaseType } from './database-type';
+import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { isRetriableTransactionError } from './is-retriable-transaction-error';
+import { RunningTransaction, TransactionStorage } from './transaction-storage';
 import { TransactionSubscriber } from './transaction-subscriber';
-
-interface RunningTransaction {
-    ctx: RequestContext;
-    queryRunner: QueryRunner;
-    apiInput: EntityInterceptorApiInput | undefined;
-    workIsRunning: boolean;
-    rejection?: EntityInterceptorRejection;
-}
 
 /**
  * @description
@@ -35,13 +27,11 @@ interface RunningTransaction {
  */
 @Injectable()
 export class TransactionWrapper {
-    // The SQLite drivers of TypeORM share one QueryRunner between all requests, so the transaction
-    // of a request cannot be stored on its QueryRunner.
-    private readonly transactionStorage = new AsyncLocalStorage<RunningTransaction>();
-
     constructor(
         private configService: ConfigService,
         private transactionSubscriber: TransactionSubscriber,
+        private transactionStorage: TransactionStorage,
+        private entityInterceptorRunner: EntityInterceptorRunner,
     ) {}
 
     /**
@@ -70,7 +60,8 @@ export class TransactionWrapper {
             entityManager?.queryRunner && !entityManager.queryRunner.isReleased
                 ? entityManager.queryRunner
                 : undefined;
-        const transactionApiInput = apiInput ?? this.getRunningTransaction(inheritedQueryRunner)?.apiInput;
+        const transactionApiInput =
+            apiInput ?? this.transactionStorage.getRunningTransaction(inheritedQueryRunner)?.apiInput;
         let queryRunner = inheritedQueryRunner ?? connection.createQueryRunner();
         const effectiveIsolationLevel = this.resolveIsolationLevel(isolationLevel, connection);
         if (mode === 'auto') {
@@ -81,7 +72,7 @@ export class TransactionWrapper {
             // the mark was set must not erase it. (SQLite drivers share one runner between requests.)
             delete queryRunner.data[TRANSACTION_NO_RETRY_KEY];
         }
-        (ctx as any)[TRANSACTION_MANAGER_KEY] = queryRunner.manager;
+        (ctx as any)[TRANSACTION_MANAGER_KEY] = this.entityInterceptorRunner.managerOf(queryRunner);
 
         try {
             const result = await this.runWithRetries(
@@ -101,7 +92,8 @@ export class TransactionWrapper {
                           // A fresh copy for each attempt: request-scoped caches are keyed on the
                           // context, and must not carry what the rolled-back attempt read.
                           ctx = originalCtx.copy();
-                          (ctx as any)[TRANSACTION_MANAGER_KEY] = queryRunner.manager;
+                          (ctx as any)[TRANSACTION_MANAGER_KEY] =
+                              this.entityInterceptorRunner.managerOf(queryRunner);
                       }
                     : undefined,
             );
@@ -127,16 +119,6 @@ export class TransactionWrapper {
                 await queryRunner.release();
             }
         }
-    }
-
-    getRunningTransaction(queryRunner: QueryRunner | undefined): RunningTransaction | undefined {
-        const transaction = this.getTransactionOfRunningWork();
-        return transaction?.queryRunner === queryRunner ? transaction : undefined;
-    }
-
-    getTransactionOfRunningWork(): RunningTransaction | undefined {
-        const transaction = this.transactionStorage.getStore();
-        return transaction?.workIsRunning ? transaction : undefined;
     }
 
     private async runAttempt<T>(

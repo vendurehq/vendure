@@ -151,8 +151,8 @@ export class CountryService {
      */
     private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
         const repository = this.connection.getRepository(ctx, Channel);
-        await this.connection
-            .getRepository(ctx, Market)
+        await repository.manager
+            .getRepository(Market)
             .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
         const channels = await repository.find({ where: { taxCountryCode: previousCode } });
         for (const channel of channels) {

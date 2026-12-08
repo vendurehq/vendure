@@ -48,13 +48,13 @@ import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-s
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
 import { getDatabaseType } from './database-type';
-import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { findOptionsArrayToObject } from './find-options-array-to-object';
 import { findOptionsObjectToArray } from './find-options-object-to-array';
 import { applyOwnerFilter } from './owner-filter';
 import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
+import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
@@ -168,7 +168,7 @@ export class TransactionalConnection {
         @InjectDataSource() private dataSource: DataSource,
         private transactionWrapper: TransactionWrapper,
         private configService: ConfigService,
-        private entityInterceptorRunner: EntityInterceptorRunner,
+        private transactionStorage: TransactionStorage,
     ) {}
 
     /**
@@ -217,9 +217,6 @@ export class TransactionalConnection {
                 repo = this.dataSource.createQueryRunner('master').manager.getRepository(target);
             } else {
                 repo = this.rawConnection.getRepository(target);
-            }
-            if (this.configService.entityOptions.entityInterceptors.length) {
-                repo = this.entityInterceptorRunner.wrapRepository(repo);
             }
             const strategy = this.configService.authOptions.entityAccessControlStrategy;
             if (strategy?.applyAccessControl && typeof target === 'function') {
@@ -363,7 +360,7 @@ export class TransactionalConnection {
     async commitOpenTransaction(ctx: RequestContext) {
         const transactionManager = this.getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
-            const rejection = this.transactionWrapper.getRunningTransaction(
+            const rejection = this.transactionStorage.getRunningTransaction(
                 transactionManager.queryRunner,
             )?.rejection;
             if (rejection) {

@@ -10,6 +10,7 @@ import { CustomFieldsValidationSubscriber } from './custom-fields-validation-sub
 import { EntityInterceptorRunner } from './entity-interceptor-runner';
 import { EntityInterceptorSubscriber } from './entity-interceptor-subscriber';
 import { initializeDataSource } from './initialize-data-source';
+import { TransactionStorage } from './transaction-storage';
 import { TransactionSubscriber } from './transaction-subscriber';
 import { TransactionWrapper } from './transaction-wrapper';
 import { TransactionalConnection } from './transactional-connection';
@@ -21,6 +22,7 @@ let defaultTypeOrmModule: DynamicModule;
         TransactionalConnection,
         TransactionSubscriber,
         TransactionWrapper,
+        TransactionStorage,
         CustomFieldsValidationSubscriber,
         EntityInterceptorRunner,
         EntityInterceptorSubscriber,

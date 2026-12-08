@@ -772,8 +772,8 @@ export class ChannelService {
                 .find({ where: { storeId }, select: { id: true, currencyCode: true }, order: { id: 'ASC' } });
             const currencies = unique([channel.defaultCurrencyCode, ...markets.map(m => m.currencyCode)]);
             if (currencies.join() !== (channel.availableCurrencyCodes ?? []).join()) {
-                await this.connection
-                    .getRepository(ctx, Channel)
+                await manager
+                    .getRepository(Channel)
                     .update(channel.id, { availableCurrencyCodes: currencies });
             }
         }
@@ -823,7 +823,7 @@ export class ChannelService {
         }
         const manager = this.connection.getRepository(ctx, Market).manager;
         await removeMarketsFromPriceLists(manager, { deleted: markets.map(m => m.id) });
-        await this.connection.getRepository(ctx, Market).delete({ id: In(markets.map(m => m.id)) });
+        await manager.getRepository(Market).delete({ id: In(markets.map(m => m.id)) });
         return markets;
     }
 
