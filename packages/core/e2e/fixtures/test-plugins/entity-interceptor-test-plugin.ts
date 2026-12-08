@@ -207,6 +207,41 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
 
     @Transaction()
     @Mutation()
+    async createInterceptedNotesIgnoringRejection(
+        @Ctx() ctx: RequestContext,
+        @Args() { value, rejected }: { value: string; rejected: string },
+    ) {
+        const repository = this.connection.getRepository(ctx, InterceptedNote);
+        await repository.save(new InterceptedNote({ value }));
+        try {
+            await repository.save(new InterceptedNote({ value: rejected }));
+        } catch {
+            return false;
+        }
+        return true;
+    }
+
+    @Transaction()
+    @Mutation()
+    async createInterceptedNotesRecoveringInNestedTransaction(
+        @Ctx() ctx: RequestContext,
+        @Args() { value, rejected }: { value: string; rejected: string },
+    ) {
+        await this.connection.getRepository(ctx, InterceptedNote).save(new InterceptedNote({ value }));
+        try {
+            await this.connection.withTransaction(ctx, nestedCtx =>
+                this.connection
+                    .getRepository(nestedCtx, InterceptedNote)
+                    .save(new InterceptedNote({ value: rejected })),
+            );
+        } catch {
+            return false;
+        }
+        return true;
+    }
+
+    @Transaction()
+    @Mutation()
     async createInterceptedNoteThroughRawConnection(@Args() { value }: { value: string }) {
         await this.connection.rawConnection
             .getRepository(InterceptedNote)
@@ -249,6 +284,11 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
                 bulkDeleteInterceptedNotes(value: String!): Boolean!
                 renameInterceptedNotesWithQueryBuilder(from: String!, to: String!): Boolean!
                 createInterceptedNoteThroughRawConnection(value: String!): Boolean!
+                createInterceptedNotesIgnoringRejection(value: String!, rejected: String!): Boolean!
+                createInterceptedNotesRecoveringInNestedTransaction(
+                    value: String!
+                    rejected: String!
+                ): Boolean!
                 softRemoveInterceptedNote(id: ID!): Boolean!
                 recoverInterceptedNote(id: ID!): Boolean!
                 bulkRenameInterceptedNotes(from: String!, to: String!): Boolean!

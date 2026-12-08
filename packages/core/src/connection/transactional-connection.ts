@@ -356,10 +356,19 @@ export class TransactionalConnection {
      * and the internal TransactionInterceptor take care of this automatically. Use-cases include situations
      * in which the worker thread needs to access changes made in the current transaction, or when using the
      * Transaction decorator in manual mode.
+     *
+     * It throws the {@link EntityInterceptorRejection} instead of committing when an
+     * {@link EntityInterceptor} rejected a write of the transaction.
      */
     async commitOpenTransaction(ctx: RequestContext) {
         const transactionManager = this.getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
+            const rejection = this.transactionWrapper.getRunningTransaction(
+                transactionManager.queryRunner,
+            )?.rejection;
+            if (rejection) {
+                throw rejection;
+            }
             await transactionManager.queryRunner.commitTransaction();
         }
     }

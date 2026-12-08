@@ -29,12 +29,7 @@ import { IsNull, Not } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { ErrorResultUnion, isGraphQlErrorResult } from '../../common/error/error-result';
-import {
-    EntityInterceptorRejection,
-    EntityNotFoundError,
-    InternalServerError,
-    UserInputError,
-} from '../../common/error/errors';
+import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
 import { EmailAddressConflictError as EmailAddressConflictAdminError } from '../../common/error/generated-graphql-admin-errors';
 import {
     EmailAddressConflictError,
@@ -1223,9 +1218,6 @@ export class CustomerService {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
-            if (e instanceof EntityInterceptorRejection) {
-                throw e;
-            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

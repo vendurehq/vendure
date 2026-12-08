@@ -18,12 +18,7 @@ import { Channel } from '../../entity/channel/channel.entity';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import {
-    EntityInterceptorRejection,
-    EntityNotFoundError,
-    ForbiddenError,
-    UserInputError,
-} from '../../common/error/errors';
+import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
@@ -279,9 +274,6 @@ export class PaymentMethodService {
             );
             return { result: DeletionResult.DELETED };
         } catch (e: any) {
-            if (e instanceof EntityInterceptorRejection) {
-                throw e;
-            }
             return { result: DeletionResult.NOT_DELETED, message: e.message || String(e) };
         }
     }

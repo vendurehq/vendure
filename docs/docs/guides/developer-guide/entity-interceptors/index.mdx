@@ -8,6 +8,8 @@ An [EntityInterceptor](/reference/typescript-api/configuration/entity-intercepto
 
 Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws an `EntityInterceptorRejection`, a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
 
+This holds when code between the write and the resolver catches the error and carries on, for example a service which turns errors into a `NOT_DELETED` result. The transaction throws the rejection again when its work ends. A rejection inside a nested `withTransaction()` only rolls back that nested transaction, so code which catches the error outside it can recover.
+
 Vendure translates the message as it does its own error messages, so it can be a translation key from your plugin's translations. A message which is not a key is returned as it is.
 
 :::caution
@@ -100,7 +102,7 @@ const superAdminCtx = await this.requestContextService.create({
 });
 ```
 
-A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there stops the write it rejects, but the writes before it stay saved, because no transaction holds them.
+A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there stops the write it rejects, but the writes before it stay saved, because no transaction holds them. After a rejection, `commitOpenTransaction()` throws it instead of committing.
 
 Imports and seed scripts do run interceptors for the writes which core wraps in `withTransaction()`. Stock adjustments always run in `withTransaction()`, and presets and seed scenarios run all their writes in one transaction. An interceptor which rejects those changes makes the import or the seed fail.
 

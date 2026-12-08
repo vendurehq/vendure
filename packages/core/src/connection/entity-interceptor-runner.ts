@@ -323,7 +323,8 @@ export class EntityInterceptorRunner {
         for (const interceptor of this.hooksFor(target)) {
             const rejection = await callHook(interceptor, ctx, { apiInput });
             if (rejection) {
-                throw new EntityInterceptorRejection(rejection);
+                transaction.rejection = new EntityInterceptorRejection(rejection);
+                throw transaction.rejection;
             }
         }
     }

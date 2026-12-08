@@ -585,6 +585,29 @@ describe('EntityInterceptor', () => {
             expect(taxCategories.items.map(c => c.name)).toContain('Synced tax category');
         });
 
+        it('fails the request when its code catches a rejection, and rolls back its writes', async () => {
+            await expect(
+                adminClient.query(createInterceptedNotesIgnoringRejectionDocument, {
+                    value: 'written-before-ignored-rejection',
+                    rejected: 'blocked-create',
+                }),
+            ).rejects.toThrow(FIRST_REJECTION);
+
+            expect(await noteValues()).not.toContain('written-before-ignored-rejection');
+        });
+
+        it('keeps the writes of a request which recovers from a rejection in a nested transaction', async () => {
+            const { createInterceptedNotesRecoveringInNestedTransaction } = await adminClient.query(
+                createInterceptedNotesRecoveringInNestedTransactionDocument,
+                { value: 'written-before-nested-rejection', rejected: 'blocked-create' },
+            );
+
+            expect(createInterceptedNotesRecoveringInNestedTransaction).toBe(false);
+            const values = await noteValues();
+            expect(values).toContain('written-before-nested-rejection');
+            expect(values).not.toContain('blocked-create');
+        });
+
         it('passes the new value of a bulk increment to willUpdate()', async () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: 'T_1', stockOnHand: 42 }],
@@ -854,6 +877,18 @@ const updateInterceptedNoteDocument = gql`
 const bulkDeleteInterceptedNotesDocument = gql`
     mutation BulkDeleteInterceptedNotes($value: String!) {
         bulkDeleteInterceptedNotes(value: $value)
+    }
+`;
+
+const createInterceptedNotesIgnoringRejectionDocument = gql`
+    mutation CreateInterceptedNotesIgnoringRejection($value: String!, $rejected: String!) {
+        createInterceptedNotesIgnoringRejection(value: $value, rejected: $rejected)
+    }
+`;
+
+const createInterceptedNotesRecoveringInNestedTransactionDocument = gql`
+    mutation CreateInterceptedNotesRecoveringInNestedTransaction($value: String!, $rejected: String!) {
+        createInterceptedNotesRecoveringInNestedTransaction(value: $value, rejected: $rejected)
     }
 `;
 

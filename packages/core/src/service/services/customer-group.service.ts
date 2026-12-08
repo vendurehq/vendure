@@ -14,7 +14,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { EntityInterceptorRejection, EntityNotFoundError, UserInputError } from '../../common/error/errors';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -156,9 +156,6 @@ export class CustomerGroupService {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
-            if (e instanceof EntityInterceptorRejection) {
-                throw e;
-            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

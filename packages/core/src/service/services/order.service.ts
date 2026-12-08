@@ -60,7 +60,6 @@ import {
     JustErrorResults,
 } from '../../common/error/error-result';
 import {
-    EntityInterceptorRejection,
     EntityNotFoundError,
     IllegalOperationError,
     InternalServerError,
@@ -3257,9 +3256,6 @@ export class OrderService implements OnApplicationBootstrap {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
-            if (e instanceof EntityInterceptorRejection) {
-                throw e;
-            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.message,

@@ -8,7 +8,7 @@ import {
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { EntityInterceptorRejection, EntityNotFoundError } from '../../common/error/errors';
+import { EntityNotFoundError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound } from '../../common/utils';
@@ -108,9 +108,6 @@ export class TaxCategoryService {
                 result: DeletionResult.DELETED,
             };
         } catch (e: any) {
-            if (e instanceof EntityInterceptorRejection) {
-                throw e;
-            }
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: e.toString(),

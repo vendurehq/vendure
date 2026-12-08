@@ -11,6 +11,7 @@ import {
     TRANSACTION_MANAGER_KEY,
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
+import { EntityInterceptorRejection } from '../common/error/errors';
 import { ConfigService } from '../config/config.service';
 import { EntityInterceptorApiInput } from '../config/entity/entity-interceptor';
 import { Logger } from '../config/logger/vendure-logger';
@@ -24,6 +25,7 @@ interface RunningTransaction {
     queryRunner: QueryRunner;
     apiInput: EntityInterceptorApiInput | undefined;
     workIsRunning: boolean;
+    rejection?: EntityInterceptorRejection;
 }
 
 /**
@@ -150,7 +152,15 @@ export class TransactionWrapper {
             workIsRunning: true,
         };
         try {
-            return await this.transactionStorage.run(transaction, () => lastValueFrom(from(work(ctx))));
+            const result = await this.transactionStorage.run(transaction, () =>
+                lastValueFrom(from(work(ctx))),
+            );
+            if (transaction.rejection) {
+                throw transaction.rejection;
+            }
+            return result;
+        } catch (error) {
+            throw transaction.rejection ?? error;
         } finally {
             transaction.workIsRunning = false;
         }
