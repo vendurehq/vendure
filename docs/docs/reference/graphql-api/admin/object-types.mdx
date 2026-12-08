@@ -5,6 +5,40 @@ generated: true
 
 
 
+<a name="activescope"></a>
+
+## ActiveScope
+
+<GraphQLDoc
+  type="type"
+  typeName="ActiveScope"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
+  }}
+>
+{`"""
+The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
+request names one. While Channel exists, a context in the default Store is global, so a global
+scope also has the default Store, its default Market and its default SalesChannel.
+
+@since 4.0.0
+"""
+type ActiveScope {
+  """True when the request is in no Store and no Seller"""
+  isGlobal: Boolean!
+  store: Store
+  """The Market of the request: the one its Market header names, or the Store's default"""
+  market: Market
+  """The SalesChannel of the request: the Store's default SalesChannel in the Admin API"""
+  salesChannel: SalesChannel
+  seller: Seller
+}`}
+</GraphQLDoc>
+
 <a name="addfulfillmenttoorderresult"></a>
 
 ## AddFulfillmentToOrderResult
@@ -329,6 +363,7 @@ type AppliedPriceList {
   type="type"
   typeName="Asset"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -342,6 +377,8 @@ type AppliedPriceList {
   }}
 >
 {`type Asset {
+  """The owner of the Asset, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -796,6 +833,7 @@ type Charge {
   typeName="Collection"
   typeLinks={{
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -814,6 +852,8 @@ type Charge {
 {`type Collection {
   isPrivate: Boolean!
   inheritFilters: Boolean!
+  """The owner of the Collection, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1969,6 +2009,7 @@ type EmptyOrderLineSelectionError {
   typeName="Facet"
   typeLinks={{
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -1982,6 +2023,8 @@ type EmptyOrderLineSelectionError {
 >
 {`type Facet {
   isPrivate: Boolean!
+  """The owner of the Facet, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3278,6 +3321,7 @@ type Offer {
     ID: '/reference/graphql-api/admin/object-types#id',
     Channel: '/reference/graphql-api/admin/object-types#channel',
     Market: '/reference/graphql-api/admin/object-types#market',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     OrderType: '/reference/graphql-api/admin/enums#ordertype',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
@@ -3319,6 +3363,8 @@ type Offer {
   salesChannelId: ID
   """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
   sellerId: ID
+  """The Seller of a seller Order. Null for any other Order. Since 4.0.0"""
+  seller: Seller
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -4354,6 +4400,7 @@ type PriceList {
   typeLinks={{
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
     ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
     PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
     Money: '/reference/graphql-api/admin/object-types#money',
@@ -4368,6 +4415,8 @@ type PriceListEntry {
   createdAt: DateTime!
   updatedAt: DateTime!
   priceListId: ID!
+  """The list of the entry. Since 4.0.0"""
+  priceList: PriceList
   productVariantId: ID!
   productVariant: ProductVariant
   type: PriceListEntryType!
@@ -4467,9 +4516,9 @@ type PriceRange {
   typeName="Product"
   typeLinks={{
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    ID: '/reference/graphql-api/admin/object-types#id',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Owner: '/reference/graphql-api/admin/object-types#owner',
-    ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -4490,6 +4539,11 @@ type PriceRange {
   one of its variants, through an approved Listing.
   """
   channels: [Channel!]!
+  """
+  The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
+  context, only that Store, if the Product is in it. Since 4.0.0
+  """
+  storeIds: [ID!]!
   """
   Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
   also enabled globally (\`enabled\`).
@@ -4731,6 +4785,64 @@ type PriceRange {
 }`}
 </GraphQLDoc>
 
+<a name="productstorelisting"></a>
+
+## ProductStoreListing
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductStoreListing"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    String: '/reference/graphql-api/admin/object-types#string',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    StoreListingVariantCounts: '/reference/graphql-api/admin/object-types#storelistingvariantcounts',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+The listing of a Product in one Store.
+
+@since 4.0.0
+"""
+type ProductStoreListing {
+  productId: ID!
+  store: Store!
+  storeId: ID!
+  storeCode: String!
+  status: StoreListingStatus!
+  """
+  True if the Store lists the Product without a row: it owns the Product, or the Product is global
+  and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+  """
+  implicit: Boolean!
+  """The shop's listing of the Product's variants in the Store"""
+  variants: StoreListingVariantCounts!
+  """The number of Sellers' Listings of the Product's variants waiting for the Store's approval"""
+  pendingSellerListings: Int!
+}`}
+</GraphQLDoc>
+
+<a name="productstorelistinglist"></a>
+
+## ProductStoreListingList
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductStoreListingList"
+  typeLinks={{
+    ProductStoreListing: '/reference/graphql-api/admin/object-types#productstorelisting',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type ProductStoreListingList {
+  items: [ProductStoreListing!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="producttranslation"></a>
 
 ## ProductTranslation
@@ -4769,13 +4881,15 @@ type PriceRange {
     Int: '/reference/graphql-api/admin/object-types#int',
     StockReservation: '/reference/graphql-api/admin/object-types#stockreservation',
     ProductVariantPrice: '/reference/graphql-api/admin/object-types#productvariantprice',
+    PriceListEntryList: '/reference/graphql-api/admin/object-types#pricelistentrylist',
+    PriceListEntryListOptions: '/reference/graphql-api/admin/input-types#pricelistentrylistoptions',
     StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
     StockMovementListOptions: '/reference/graphql-api/admin/input-types#stockmovementlistoptions',
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    ID: '/reference/graphql-api/admin/object-types#id',
     PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
     PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
-    ID: '/reference/graphql-api/admin/object-types#id',
     Product: '/reference/graphql-api/admin/object-types#product',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -4825,6 +4939,11 @@ type PriceRange {
   """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: Boolean!
   prices: [ProductVariantPrice!]!
+  """
+  The entries of the ProductVariant in every PriceList the context can read, with their lists, so
+  its prices can be compared across currencies and Markets. Since 4.0.0
+  """
+  priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
   stockLevels: [StockLevel!]!
   stockMovements(options: StockMovementListOptions): StockMovementList!
   """
@@ -4832,6 +4951,12 @@ type PriceRange {
   it, through an approved Listing.
   """
   channels: [Channel!]!
+  """
+  The ids of the Stores in which the shop lists the variant, or has paused it: see
+  productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
+  Since 4.0.0
+  """
+  storeIds: [ID!]!
   """
   Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
   status of the shop's own offer, as for \`price\`. Buyer visibility is checked only with a \`buyer\`.
@@ -4920,6 +5045,57 @@ type PriceRange {
   currencyCode: CurrencyCode!
   price: Money!
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="productvariantstorelisting"></a>
+
+## ProductVariantStoreListing
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductVariantStoreListing"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    String: '/reference/graphql-api/admin/object-types#string',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+  }}
+>
+{`"""
+The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
+
+@since 4.0.0
+"""
+type ProductVariantStoreListing {
+  productVariantId: ID!
+  store: Store!
+  storeId: ID!
+  storeCode: String!
+  status: StoreListingStatus!
+  """True if the Store lists the variant without a Listing row, as for productStoreListings"""
+  implicit: Boolean!
+  sellerListings: [Listing!]!
+}`}
+</GraphQLDoc>
+
+<a name="productvariantstorelistinglist"></a>
+
+## ProductVariantStoreListingList
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductVariantStoreListingList"
+  typeLinks={{
+    ProductVariantStoreListing: '/reference/graphql-api/admin/object-types#productvariantstorelisting',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type ProductVariantStoreListingList {
+  items: [ProductVariantStoreListing!]!
+  totalItems: Int!
 }`}
 </GraphQLDoc>
 
@@ -6669,6 +6845,106 @@ type StockReservation {
   holder: String
   quantity: Int!
   expiresAt: DateTime!
+}`}
+</GraphQLDoc>
+
+<a name="store"></a>
+
+## Store
+
+<GraphQLDoc
+  type="type"
+  typeName="Store"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    MarketList: '/reference/graphql-api/admin/object-types#marketlist',
+    MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
+    SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
+    SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+entity.
+
+@since 4.0.0
+"""
+type Store {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: String!
+  """The CustomerPool which the Store's customers come from"""
+  pool: CustomerPool!
+  """The language of the Store's admin contexts, which have no Market"""
+  defaultLanguageCode: LanguageCode!
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StoreGlobalCatalog!
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: Boolean!
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: Int!
+  """The Market of requests which name none"""
+  defaultMarket: Market!
+  """The SalesChannel of admin requests in the Store"""
+  defaultSalesChannel: SalesChannel!
+  markets(options: MarketListOptions): MarketList!
+  """Needs the ReadSettings or ReadSalesChannel permission"""
+  salesChannels(options: SalesChannelListOptions): SalesChannelList!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="storelist"></a>
+
+## StoreList
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreList"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type StoreList {
+  items: [Store!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="storelistingvariantcounts"></a>
+
+## StoreListingVariantCounts
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreListingVariantCounts"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
+
+@since 4.0.0
+"""
+type StoreListingVariantCounts {
+  listed: Int!
+  paused: Int!
+  notListed: Int!
 }`}
 </GraphQLDoc>
 

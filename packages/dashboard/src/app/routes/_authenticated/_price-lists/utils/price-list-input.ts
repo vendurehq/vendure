@@ -112,7 +112,7 @@ export function duplicateInCurrencyInput(
 export function duplicateCurrencies(currentCurrency: string, ownerMarkets: DuplicateMarket[]): string[] {
     return Array.from(new Set(ownerMarkets.map(m => m.currencyCode)))
         .filter(code => code !== currentCurrency)
-        .sort();
+        .sort((a, b) => a.localeCompare(b));
 }
 
 export type PriceListEntryType = 'FIXED_PRICE' | 'PERCENTAGE_DISCOUNT';

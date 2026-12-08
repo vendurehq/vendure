@@ -4,7 +4,7 @@ generated: true
 ---
 ## useChannel
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-channel.ts" sourceLine="21" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-channel.ts" sourceLine="25" packageName="@vendure/dashboard" since="3.3.0" />
 
 Provides access to the [ChannelContext](/reference/dashboard/hooks/use-channel#channelcontext) which contains information
 about the active channel.
@@ -20,10 +20,12 @@ function useChannel(): void
 ```
 ## ChannelContext
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/channel-provider.tsx" sourceLine="71" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/channel-provider.tsx" sourceLine="63" packageName="@vendure/dashboard" since="3.3.0" />
 
 Provides information about the active channel, and the means to set a new
 active channel.
+
+Since 4.0.0, it is an adapter of the [ScopeContextValue](/reference/dashboard/hooks/use-scope#scopecontextvalue): see `ChannelProvider`.
 
 ```ts title="Signature"
 interface ChannelContext {
@@ -32,6 +34,7 @@ interface ChannelContext {
     activeChannel: ActiveChannel | undefined;
     setActiveChannel: (channelId: string) => void;
     refreshChannels: () => void;
+    channelsError?: Error | null;
 }
 ```
 
@@ -46,7 +49,9 @@ Whether the channels are loading.
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
 
-An array of all available channels.
+The Channels of the Stores the administrator covers, up to 1000
+(`CHANNEL_ADAPTER_STORE_LIMIT`). For a longer list, use the paged `stores` of
+[useScope](/reference/dashboard/hooks/use-scope#usescope).
 ### activeChannel
 
 <MemberInfo kind="property" type={`ActiveChannel | undefined`}   />
@@ -56,12 +61,17 @@ The active channel.
 
 <MemberInfo kind="property" type={`(channelId: string) => void`}   />
 
-The function to set the active channel.
+The function to set the active channel. Sets the scope of the Channel's Store.
 ### refreshChannels
 
 <MemberInfo kind="property" type={`() => void`}   />
 
 The function to refresh the channels.
+### channelsError
+
+<MemberInfo kind="property" type={`Error | null`}  since="4.0.0"  />
+
+The error of loading `channels`, if it failed.
 
 
 </div>

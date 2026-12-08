@@ -37,6 +37,7 @@ class ProductVariantService {
     applyOfferPriceAndTax(variant: ProductVariant, ctx: RequestContext, sellerId: ID | null, order?: Order) => Promise<ProductVariant>;
     assignProductVariantsToChannel(ctx: RequestContext, input: AssignProductVariantsToChannelInput) => Promise<Array<Translated<ProductVariant>>>;
     removeProductVariantsFromChannel(ctx: RequestContext, input: RemoveProductVariantsFromChannelInput) => Promise<Array<Translated<ProductVariant>>>;
+    setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) => ;
 }
 ```
 
@@ -292,6 +293,15 @@ ProductOptions and their ProductOptionGroups to the Channel too.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveProductVariantsFromChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>>`}   />
 
 
+### setEnabledInStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, enabled: boolean) => `}  since="4.0.0"  />
+
+Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
+off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
+publishes a [ListingEvent](/reference/typescript-api/events/event-types#listingevent) for each variant. Requires the `UpdateCatalog` permission in
+the Store. The variants must be visible in the context; those which are not are ignored. Use
+`assignProductVariantsToChannel()` for variants not yet in the Store.
 
 
 </div>

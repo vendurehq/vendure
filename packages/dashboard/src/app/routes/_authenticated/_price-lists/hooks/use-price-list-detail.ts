@@ -98,7 +98,7 @@ export function usePriceListDetail(id: string) {
         ? form.watch('currencyCode' as any)
         : detail.entity?.currencyCode;
     const currencies = useMemo(
-        () => Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort(),
+        () => Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort((a, b) => a.localeCompare(b)),
         [currencyMarkets],
     );
     const ownerKind = owner?.kind;

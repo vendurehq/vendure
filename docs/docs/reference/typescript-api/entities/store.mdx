@@ -8,8 +8,9 @@ A Store is a brand's or tenant's order book, team and merchandising. It sells in
 [Market](/reference/typescript-api/entities/market#market)s, through one or more [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel)s, and its customers come from one
 [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool).
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
-Channel's id. Nothing reads the Store yet.
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)
+keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
+Channel's id. The [StoreService](/reference/typescript-api/services/store-service#storeservice) writes a Store through its Channel.
 
 ```ts title="Signature"
 class Store extends VendureEntity implements HasCustomFields {
