@@ -4083,7 +4083,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (removedShippingLineIds.length) {
             await this.connection
                 .getRepository(ctx, ShippingLine)
-                .update({ id: In(removedShippingLineIds), order: { id: order.id } }, { order: null as any });
+                .update({ id: In(removedShippingLineIds), order: { id: order.id } }, { order: null });
         }
         if (newlyAddedShippingLineIds.length) {
             await this.connection
