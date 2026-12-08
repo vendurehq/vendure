@@ -210,31 +210,6 @@ export type BuyerVisibility = {
   restricted: Scalars['Boolean']['output'];
 };
 
-export type Channel = Node & {
-  __typename?: 'Channel';
-  availableCurrencyCodes: Array<CurrencyCode>;
-  availableLanguageCodes?: Maybe<Array<LanguageCode>>;
-  code: Scalars['String']['output'];
-  createdAt: Scalars['DateTime']['output'];
-  customFields?: Maybe<Scalars['JSON']['output']>;
-  defaultCurrencyCode: CurrencyCode;
-  defaultLanguageCode: LanguageCode;
-  defaultShippingZone?: Maybe<Zone>;
-  defaultTaxZone?: Maybe<Zone>;
-  id: Scalars['ID']['output'];
-  /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
-  outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
-  pricesIncludeTax: Scalars['Boolean']['output'];
-  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
-  seller?: Maybe<Seller>;
-  /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-  taxCountryCode?: Maybe<Scalars['String']['output']>;
-  token: Scalars['String']['output'];
-  /** Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose `trackInventory` is `INHERIT`. Since 4.0.0 */
-  trackInventory?: Maybe<Scalars['Boolean']['output']>;
-  updatedAt: Scalars['DateTime']['output'];
-};
-
 /**
  * A positive amount on an OrderLine that is not part of its price, such as a
  * deposit or an eco fee. It counts towards the prorated price of the line.
@@ -3535,8 +3510,6 @@ export type Query = {
    * shared cache.
    */
   activeBuyerVisibility: BuyerVisibility;
-  /** The active Channel */
-  activeChannel: Channel;
   /** The active Customer */
   activeCustomer?: Maybe<Customer>;
   /**

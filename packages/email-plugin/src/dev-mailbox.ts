@@ -121,6 +121,6 @@ export class DevMailbox {
             session: {} as any,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
-        } as any);
+        });
     }
 }

@@ -649,7 +649,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
             req: { headers: { origin, ...(authorization ? { authorization } : {}) } } as any,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-        } as any);
+        });
 
     it('rejects cookie-authenticated admin consent from a foreign origin', async () => {
         const oauth = server.app.get(McpOauthService);
@@ -846,7 +846,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 req: { headers: { authorization: 'Bearer mcp-test' } } as any,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
-            } as any);
+            });
 
             await expect(oauth.approveCustomerRequest(ctx, requestToken, true)).rejects.toThrow(
                 /administrator/,
@@ -938,7 +938,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 req: { headers: { origin: 'https://attacker.example.com' } } as any,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
-            } as any);
+            });
 
             await expect(oauth.approveCustomerRequest(ctx, requestToken, true)).rejects.toThrow(
                 /consent page/,

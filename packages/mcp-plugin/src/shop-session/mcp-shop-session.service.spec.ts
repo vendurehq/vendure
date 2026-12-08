@@ -24,7 +24,7 @@ function fakeCtx(over: { req?: unknown; session?: unknown } = {}) {
         session: over.session as never,
         isAuthorized: false,
         authorizedAsOwnerOnly: true,
-    } as never);
+    });
 }
 
 /** Narrows to the resolved outcome, failing the test on any other kind. */

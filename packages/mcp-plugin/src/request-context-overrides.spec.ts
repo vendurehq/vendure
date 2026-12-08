@@ -14,7 +14,7 @@ describe('withRequestContextOverrides', () => {
             req: initialReq,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-        } as never);
+        });
 
         const nextReq = {
             headers: { host: 'after.test' },
@@ -54,7 +54,7 @@ describe('withRequestContextOverrides', () => {
             session: { id: 's1', token: 'tok' } as never,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-        } as never);
+        });
 
         const cleared = withRequestContextOverrides(base, { session: undefined });
         expect(cleared.session).toBeUndefined();

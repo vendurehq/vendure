@@ -57,8 +57,8 @@ const fieldDefinitionsQueryKey = ['settingsStoreFieldDefinitions'] as const;
 const scopeBadgeVariant: Record<string, 'default' | 'outline'> = {
     GLOBAL: 'default',
     USER: 'default',
-    CHANNEL: 'outline',
-    USER_AND_CHANNEL: 'default',
+    STORE: 'outline',
+    USER_AND_STORE: 'default',
     CUSTOM: 'outline',
 };
 
@@ -390,8 +390,8 @@ function SettingsStorePage() {
                                 options: [
                                     { label: 'Global', value: 'GLOBAL' },
                                     { label: 'User', value: 'USER' },
-                                    { label: 'Channel', value: 'CHANNEL' },
-                                    { label: 'User & Channel', value: 'USER_AND_CHANNEL' },
+                                    { label: 'Store', value: 'STORE' },
+                                    { label: 'User & Store', value: 'USER_AND_STORE' },
                                     { label: 'Custom', value: 'CUSTOM' },
                                 ],
                             },
