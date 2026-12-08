@@ -15,7 +15,12 @@ import {
     SettingsStoreEntry,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import { createRequire } from 'module';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -27,7 +32,6 @@ import { graphql } from './graphql/graphql-admin';
 import {
     addCustomersToGroupDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
     createProductDocument,
@@ -250,22 +254,27 @@ describe('PriceList', () => {
         token: string,
         currencies: CurrencyCode[] = [CurrencyCode.USD],
     ) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token,
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: currencies[0],
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
+        for (const currencyCode of currencies.slice(1)) {
+            await createMarket(adminClient, {
+                storeId,
+                code: `${code}-${currencyCode.toLowerCase()}`,
+                currencyCode,
                 defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: currencies[0],
-                availableCurrencyCodes: currencies,
                 pricesIncludeTax: false,
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
-            },
-        });
-        if (!('id' in channel)) {
-            throw new Error('Could not create the Channel');
+            });
         }
-        return channel.id;
+        return storeId;
     }
 
     /** The id of the Channel's own Market: another Market of a Store may have taken the Channel's id. */

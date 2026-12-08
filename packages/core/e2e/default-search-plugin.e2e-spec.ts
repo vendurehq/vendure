@@ -20,6 +20,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -43,7 +44,6 @@ import {
     addOptionGroupToProductDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createFacetDocument,
     createProductDocument,
@@ -1801,25 +1801,20 @@ describe('Default search plugin', () => {
 
         describe('channel handling', () => {
             const SECOND_CHANNEL_TOKEN = 'second-channel-token';
-            let secondChannel: FragmentOf<typeof channelFragment>;
+            let secondChannel: { id: string; token: string };
 
             beforeAll(async () => {
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'second-channel',
-                        token: SECOND_CHANNEL_TOKEN,
-                        defaultLanguageCode: LanguageCode.en,
-                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultTaxZoneId: 'T_1',
-                        defaultShippingZoneId: 'T_1',
-                    },
+                const { storeId, token } = await createStore(adminClient, {
+                    code: 'second-channel',
+                    token: SECOND_CHANNEL_TOKEN,
+                    defaultLanguageCode: LanguageCode.en,
+                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultTaxZoneId: 'T_1',
+                    defaultShippingZoneId: 'T_1',
                 });
-                const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> =
-                    createErrorResultGuard(input => !!input && !('errorCode' in input));
-                channelGuard.assertSuccess(createChannel);
-                secondChannel = createChannel;
+                secondChannel = { id: storeId, token };
             });
 
             it('assign product to channel', async () => {
@@ -2357,23 +2352,17 @@ describe('Default search plugin', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
 
-            // Create a second channel for testing stock isolation
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'stock-test-channel',
-                    token: STOCK_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultTaxZoneId: 'T_2',
-                    defaultShippingZoneId: 'T_1',
-                },
+            // Create a second Store for testing stock isolation
+            const { storeId } = await createStore(adminClient, {
+                code: 'stock-test-channel',
+                token: STOCK_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultTaxZoneId: 'T_2',
+                defaultShippingZoneId: 'T_1',
             });
-            const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-                input => !!input && !('errorCode' in input),
-            );
-            channelGuard.assertSuccess(createChannel);
-            stockTestChannelId = createChannel.id;
+            stockTestChannelId = storeId;
 
             // Create a product with a variant that has stock in the default channel
             const { createProduct } = await adminClient.query(createProductDocument, {

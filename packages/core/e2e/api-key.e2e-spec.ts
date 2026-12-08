@@ -127,7 +127,7 @@ describe('ApiKey resolver', () => {
 
         type _fetchResponse =
             | {
-                  data?: { activeChannel?: { code?: string } };
+                  data?: { activeScope?: { store?: { code?: string } | null } };
                   errors?: any[];
               }
             | undefined;
@@ -138,26 +138,26 @@ describe('ApiKey resolver', () => {
                 'Content-Type': 'application/json',
                 [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
             },
-            body: '{ "query": "query { activeChannel { code } }" }',
+            body: '{ "query": "query { activeScope { store { code } } }" }',
         };
 
         // (1/4): Successfully read
 
         const readOk01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk01?.data?.activeChannel?.code).toBe('__default_channel__');
+        expect(readOk01?.data?.activeScope?.store?.code).toBe('__default_channel__');
 
         // (2/4): Fail to read due to rotation of key
 
         const rotate = await adminClient.query(ROTATE_API_KEY, { id: entityId });
         const readErr01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr01?.errors).toBeDefined();
-        expect(readErr01?.data?.activeChannel?.code).toBeUndefined();
+        expect(readErr01?.data?.activeScope?.store?.code).toBeUndefined();
 
         // (3/4): Successfully read via rotated key
 
         fetchConfig.headers[String(config.authOptions.apiKeyHeaderKey)] = rotate.rotateApiKey.apiKey;
         const readOk02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk02?.data?.activeChannel?.code).toBe('__default_channel__');
+        expect(readOk02?.data?.activeScope?.store?.code).toBe('__default_channel__');
 
         // (4/4): Fail to read due to deletion
 
@@ -166,7 +166,7 @@ describe('ApiKey resolver', () => {
 
         const readErr02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr02?.errors).toBeDefined();
-        expect(readErr02?.data?.activeChannel?.code).toBeUndefined();
+        expect(readErr02?.data?.activeScope?.store?.code).toBeUndefined();
     });
 
     // The API-Key session's user is a synthetic "API-Key user" which has no Administrator row.
