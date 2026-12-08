@@ -60,6 +60,16 @@ export const SEARCH_CONTRACT_CATALOG = {
 
 type Sku = keyof typeof SEARCH_CONTRACT_CATALOG.prices.usd;
 
+// Retained in Wave 1 while FacetValueService.findByIds still calls findByIdsInChannel;
+// remove in Wave 2 once FacetValueService.findByIds drops findByIdsInChannel.
+const ASSIGN_FACETS = gql`
+    mutation SearchContractAssignFacets($input: AssignFacetsToChannelInput!) {
+        assignFacetsToChannel(input: $input) {
+            id
+        }
+    }
+`;
+
 const ZONES_AND_LOCATIONS = gql`
     query SearchContractZonesAndLocations {
         zones(options: { take: 1, sort: { id: ASC } }) {
@@ -354,6 +364,12 @@ async function createFixture(
         createFacet.values.find((v: { code: string }) => v.code === `search-contract-${code}`).id;
     const red = facetValueId('red');
     const blue = facetValueId('blue');
+    // Wave 1: keep facets assigned to Store A & B while FacetValueService.findByIds uses findByIdsInChannel.
+    for (const store of [storeA, storeB]) {
+        await adminClient.query(ASSIGN_FACETS, {
+            input: { channelId: store.storeId, facetIds: [createFacet.id] },
+        });
+    }
 
     const { names } = SEARCH_CONTRACT_CATALOG;
     const kettle = await createProduct(adminClient, {
