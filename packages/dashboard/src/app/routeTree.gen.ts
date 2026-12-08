@@ -44,7 +44,6 @@ import { Route as AuthenticatedCustomerPoolsCustomerPoolsRouteImport } from './r
 import { Route as AuthenticatedCustomerGroupsCustomerGroupsRouteImport } from './routes/_authenticated/_customer-groups/customer-groups'
 import { Route as AuthenticatedCountriesCountriesRouteImport } from './routes/_authenticated/_countries/countries'
 import { Route as AuthenticatedCollectionsCollectionsRouteImport } from './routes/_authenticated/_collections/collections'
-import { Route as AuthenticatedChannelsChannelsRouteImport } from './routes/_authenticated/_channels/channels'
 import { Route as AuthenticatedAssetsAssetsRouteImport } from './routes/_authenticated/_assets/assets'
 import { Route as AuthenticatedApiKeysApiKeysRouteImport } from './routes/_authenticated/_api-keys/api-keys'
 import { Route as AuthenticatedAdministratorsAdministratorsRouteImport } from './routes/_authenticated/_administrators/administrators'
@@ -71,7 +70,6 @@ import { Route as AuthenticatedCustomerPoolsCustomerPoolsIdRouteImport } from '.
 import { Route as AuthenticatedCustomerGroupsCustomerGroupsIdRouteImport } from './routes/_authenticated/_customer-groups/customer-groups_.$id'
 import { Route as AuthenticatedCountriesCountriesIdRouteImport } from './routes/_authenticated/_countries/countries_.$id'
 import { Route as AuthenticatedCollectionsCollectionsIdRouteImport } from './routes/_authenticated/_collections/collections_.$id'
-import { Route as AuthenticatedChannelsChannelsIdRouteImport } from './routes/_authenticated/_channels/channels_.$id'
 import { Route as AuthenticatedAssetsAssetsIdRouteImport } from './routes/_authenticated/_assets/assets_.$id'
 import { Route as AuthenticatedApiKeysApiKeysIdRouteImport } from './routes/_authenticated/_api-keys/api-keys_.$id'
 import { Route as AuthenticatedAdministratorsAdministratorsIdRouteImport } from './routes/_authenticated/_administrators/administrators_.$id'
@@ -284,12 +282,6 @@ const AuthenticatedCollectionsCollectionsRoute =
     path: '/collections',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedChannelsChannelsRoute =
-  AuthenticatedChannelsChannelsRouteImport.update({
-    id: '/_channels/channels',
-    path: '/channels',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedAssetsAssetsRoute =
   AuthenticatedAssetsAssetsRouteImport.update({
     id: '/_assets/assets',
@@ -446,12 +438,6 @@ const AuthenticatedCollectionsCollectionsIdRoute =
     path: '/collections/$id',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedChannelsChannelsIdRoute =
-  AuthenticatedChannelsChannelsIdRouteImport.update({
-    id: '/_channels/channels_/$id',
-    path: '/channels/$id',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedAssetsAssetsIdRoute =
   AuthenticatedAssetsAssetsIdRouteImport.update({
     id: '/_assets/assets_/$id',
@@ -517,7 +503,6 @@ export interface FileRoutesByFullPath {
   '/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/channels': typeof AuthenticatedChannelsChannelsRoute
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
@@ -551,7 +536,6 @@ export interface FileRoutesByFullPath {
   '/administrators/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/api-keys/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/assets/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/channels/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/collections/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/countries/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/customer-groups/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
@@ -590,7 +574,6 @@ export interface FileRoutesByTo {
   '/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/channels': typeof AuthenticatedChannelsChannelsRoute
   '/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/countries': typeof AuthenticatedCountriesCountriesRoute
   '/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
@@ -624,7 +607,6 @@ export interface FileRoutesByTo {
   '/administrators/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/api-keys/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/assets/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/channels/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/collections/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/countries/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/customer-groups/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
@@ -665,7 +647,6 @@ export interface FileRoutesById {
   '/_authenticated/_administrators/administrators': typeof AuthenticatedAdministratorsAdministratorsRoute
   '/_authenticated/_api-keys/api-keys': typeof AuthenticatedApiKeysApiKeysRoute
   '/_authenticated/_assets/assets': typeof AuthenticatedAssetsAssetsRoute
-  '/_authenticated/_channels/channels': typeof AuthenticatedChannelsChannelsRoute
   '/_authenticated/_collections/collections': typeof AuthenticatedCollectionsCollectionsRoute
   '/_authenticated/_countries/countries': typeof AuthenticatedCountriesCountriesRoute
   '/_authenticated/_customer-groups/customer-groups': typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
@@ -699,7 +680,6 @@ export interface FileRoutesById {
   '/_authenticated/_administrators/administrators_/$id': typeof AuthenticatedAdministratorsAdministratorsIdRoute
   '/_authenticated/_api-keys/api-keys_/$id': typeof AuthenticatedApiKeysApiKeysIdRoute
   '/_authenticated/_assets/assets_/$id': typeof AuthenticatedAssetsAssetsIdRoute
-  '/_authenticated/_channels/channels_/$id': typeof AuthenticatedChannelsChannelsIdRoute
   '/_authenticated/_collections/collections_/$id': typeof AuthenticatedCollectionsCollectionsIdRoute
   '/_authenticated/_countries/countries_/$id': typeof AuthenticatedCountriesCountriesIdRoute
   '/_authenticated/_customer-groups/customer-groups_/$id': typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
@@ -740,7 +720,6 @@ export interface FileRouteTypes {
     | '/administrators'
     | '/api-keys'
     | '/assets'
-    | '/channels'
     | '/collections'
     | '/countries'
     | '/customer-groups'
@@ -774,7 +753,6 @@ export interface FileRouteTypes {
     | '/administrators/$id'
     | '/api-keys/$id'
     | '/assets/$id'
-    | '/channels/$id'
     | '/collections/$id'
     | '/countries/$id'
     | '/customer-groups/$id'
@@ -813,7 +791,6 @@ export interface FileRouteTypes {
     | '/administrators'
     | '/api-keys'
     | '/assets'
-    | '/channels'
     | '/collections'
     | '/countries'
     | '/customer-groups'
@@ -847,7 +824,6 @@ export interface FileRouteTypes {
     | '/administrators/$id'
     | '/api-keys/$id'
     | '/assets/$id'
-    | '/channels/$id'
     | '/collections/$id'
     | '/countries/$id'
     | '/customer-groups/$id'
@@ -887,7 +863,6 @@ export interface FileRouteTypes {
     | '/_authenticated/_administrators/administrators'
     | '/_authenticated/_api-keys/api-keys'
     | '/_authenticated/_assets/assets'
-    | '/_authenticated/_channels/channels'
     | '/_authenticated/_collections/collections'
     | '/_authenticated/_countries/countries'
     | '/_authenticated/_customer-groups/customer-groups'
@@ -921,7 +896,6 @@ export interface FileRouteTypes {
     | '/_authenticated/_administrators/administrators_/$id'
     | '/_authenticated/_api-keys/api-keys_/$id'
     | '/_authenticated/_assets/assets_/$id'
-    | '/_authenticated/_channels/channels_/$id'
     | '/_authenticated/_collections/collections_/$id'
     | '/_authenticated/_countries/countries_/$id'
     | '/_authenticated/_customer-groups/customer-groups_/$id'
@@ -1207,13 +1181,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCollectionsCollectionsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/_channels/channels': {
-      id: '/_authenticated/_channels/channels'
-      path: '/channels'
-      fullPath: '/channels'
-      preLoaderRoute: typeof AuthenticatedChannelsChannelsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/_assets/assets': {
       id: '/_authenticated/_assets/assets'
       path: '/assets'
@@ -1396,13 +1363,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCollectionsCollectionsIdRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/_channels/channels_/$id': {
-      id: '/_authenticated/_channels/channels_/$id'
-      path: '/channels/$id'
-      fullPath: '/channels/$id'
-      preLoaderRoute: typeof AuthenticatedChannelsChannelsIdRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/_assets/assets_/$id': {
       id: '/_authenticated/_assets/assets_/$id'
       path: '/assets/$id'
@@ -1474,7 +1434,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdministratorsAdministratorsRoute: typeof AuthenticatedAdministratorsAdministratorsRoute
   AuthenticatedApiKeysApiKeysRoute: typeof AuthenticatedApiKeysApiKeysRoute
   AuthenticatedAssetsAssetsRoute: typeof AuthenticatedAssetsAssetsRoute
-  AuthenticatedChannelsChannelsRoute: typeof AuthenticatedChannelsChannelsRoute
   AuthenticatedCollectionsCollectionsRoute: typeof AuthenticatedCollectionsCollectionsRoute
   AuthenticatedCountriesCountriesRoute: typeof AuthenticatedCountriesCountriesRoute
   AuthenticatedCustomerGroupsCustomerGroupsRoute: typeof AuthenticatedCustomerGroupsCustomerGroupsRoute
@@ -1508,7 +1467,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedAdministratorsAdministratorsIdRoute: typeof AuthenticatedAdministratorsAdministratorsIdRoute
   AuthenticatedApiKeysApiKeysIdRoute: typeof AuthenticatedApiKeysApiKeysIdRoute
   AuthenticatedAssetsAssetsIdRoute: typeof AuthenticatedAssetsAssetsIdRoute
-  AuthenticatedChannelsChannelsIdRoute: typeof AuthenticatedChannelsChannelsIdRoute
   AuthenticatedCollectionsCollectionsIdRoute: typeof AuthenticatedCollectionsCollectionsIdRoute
   AuthenticatedCountriesCountriesIdRoute: typeof AuthenticatedCountriesCountriesIdRoute
   AuthenticatedCustomerGroupsCustomerGroupsIdRoute: typeof AuthenticatedCustomerGroupsCustomerGroupsIdRoute
@@ -1546,7 +1504,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedAdministratorsAdministratorsRoute,
   AuthenticatedApiKeysApiKeysRoute: AuthenticatedApiKeysApiKeysRoute,
   AuthenticatedAssetsAssetsRoute: AuthenticatedAssetsAssetsRoute,
-  AuthenticatedChannelsChannelsRoute: AuthenticatedChannelsChannelsRoute,
   AuthenticatedCollectionsCollectionsRoute:
     AuthenticatedCollectionsCollectionsRoute,
   AuthenticatedCountriesCountriesRoute: AuthenticatedCountriesCountriesRoute,
@@ -1596,7 +1553,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedAdministratorsAdministratorsIdRoute,
   AuthenticatedApiKeysApiKeysIdRoute: AuthenticatedApiKeysApiKeysIdRoute,
   AuthenticatedAssetsAssetsIdRoute: AuthenticatedAssetsAssetsIdRoute,
-  AuthenticatedChannelsChannelsIdRoute: AuthenticatedChannelsChannelsIdRoute,
   AuthenticatedCollectionsCollectionsIdRoute:
     AuthenticatedCollectionsCollectionsIdRoute,
   AuthenticatedCountriesCountriesIdRoute:

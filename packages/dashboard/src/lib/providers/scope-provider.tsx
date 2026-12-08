@@ -101,21 +101,11 @@ export interface ScopeContextValue {
 export const ScopeContext = React.createContext<ScopeContextValue | undefined>(undefined);
 
 /**
- * The query key of the useChannel adapter's list of every Store.
- */
-export const CHANNEL_ADAPTER_STORES_QUERY_KEY = 'channelAdapterStores';
-
-/**
  * The queries which a change of scope doesn't refetch: the lists sent with their own scope headers
  * or none, whose result doesn't depend on the scope, and the active scope, whose key holds the
  * scope and so is fetched anew.
  */
-const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = [
-    'scopeStores',
-    'scopeSellers',
-    'activeScope',
-    CHANNEL_ADAPTER_STORES_QUERY_KEY,
-];
+const QUERY_KEYS_KEPT_ON_SCOPE_CHANGE: readonly unknown[] = ['scopeStores', 'scopeSellers', 'activeScope'];
 
 /**
  * @description
@@ -241,7 +231,6 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         } else if (refusal === 'scope' && !refusedKeys.has(getScopeTargetKey(scope))) {
             setRefusedKeys(previous => new Set(previous).add(getScopeTargetKey(scope)));
             void queryClient.invalidateQueries({ queryKey: ['scopeStores'] });
-            void queryClient.invalidateQueries({ queryKey: [CHANNEL_ADAPTER_STORES_QUERY_KEY] });
         }
     }, [activeScopeError, scope, refusedKeys, applyScope, queryClient]);
 

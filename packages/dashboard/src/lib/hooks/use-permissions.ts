@@ -21,7 +21,7 @@ import { useScope } from './use-scope.js';
  * ```tsx
  * const { hasPermissions } = usePermissions();
  *
- * const canReadChannel = hasPermissions(['ReadChannel']);
+ * const canReadStore = hasPermissions(['ReadStore']);
  * ```
  *
  * @docsCategory hooks

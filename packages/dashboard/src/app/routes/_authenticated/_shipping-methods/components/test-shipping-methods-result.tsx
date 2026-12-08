@@ -1,5 +1,5 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Check } from 'lucide-react';
 import { MetadataBadges } from './metadata-badges.js';
@@ -35,8 +35,8 @@ export function TestShippingMethodsResult({
                                               onRunTest,
                                               loading = false,
                                           }: Readonly<ShippingEligibilityTestResultProps>) {
-    const { activeChannel } = useChannel();
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const { market, store } = useScope();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const hasResults = testResult && testResult.length > 0;
     const showEmptyState = testResult?.length === 0 && !loading && !testDataUpdated;
 

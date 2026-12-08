@@ -9,8 +9,8 @@ import {
 } from '@/vdb/components/ui/card.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
@@ -91,26 +91,26 @@ export interface SetupChecklistState {
  * without the `storeReadiness` query, unless the card is opened on purpose.
  */
 export function useSetupChecklist(open: boolean, onClose?: () => void): SetupChecklistState {
-    const { activeChannel } = useChannel();
+    const { scope, store } = useScope();
     const { hasPermissions } = usePermissions();
     const { settings, settingsReady, setHasSeenOnboarding } = useUserSettings();
-    const channelId = activeChannel?.id;
-    const [hiddenChannels, setHiddenChannels] = useState<string[]>([]);
-    const hiddenForSession = channelId
-        ? hiddenChannels.includes(channelId) || isHiddenForSession(channelId)
+    const storeId = scope?.kind === 'SELLER' ? undefined : store?.id;
+    const [hiddenStores, setHiddenStores] = useState<string[]>([]);
+    const hiddenForSession = storeId
+        ? hiddenStores.includes(storeId) || isHiddenForSession(storeId)
         : false;
     const canRead = hasPermissions(['ReadSettings']);
 
     const { data, isError, isPending } = useQuery({
-        queryKey: ['storeReadiness', channelId],
-        queryFn: () => api.query(storeReadinessDocument, { channelIds: [channelId!] }),
+        queryKey: ['storeReadiness', storeId],
+        queryFn: () => api.query(storeReadinessDocument, { channelIds: [storeId!] }),
         // Hidden for the session, the card cannot show until the session ends, so there is no need
         // to run the check.
-        enabled: canRead && !!channelId && (open || !hiddenForSession),
+        enabled: canRead && !!storeId && (open || !hiddenForSession),
         // A server without the query answers with a validation error. Retrying does not help.
         retry: false,
         staleTime: query => (query.state.data?.storeReadiness.ready === false ? 0 : READY_REPORT_STALE_MS),
-        // Never show the report of the Channel that was active before.
+        // Never show the report of the Store that was active before.
         placeholderData: undefined,
     });
 
@@ -122,16 +122,16 @@ export function useSetupChecklist(open: boolean, onClose?: () => void): SetupChe
         hasFindings &&
         !hiddenForSession &&
         (!report.ready || (settingsReady && !settings.hasSeenOnboarding));
-    const visible = canRead && !!channelId && (open || shownByItself);
+    const visible = canRead && !!storeId && (open || shownByItself);
 
     const dismiss = () => {
         // Set before the stored settings load, the flag would be replaced by the stored value.
         if (settingsReady) {
             setHasSeenOnboarding(true);
         }
-        if (channelId && report && !report.ready) {
-            hideForSession(channelId);
-            setHiddenChannels(channels => [...channels, channelId]);
+        if (storeId && report && !report.ready) {
+            hideForSession(storeId);
+            setHiddenStores(stores => [...stores, storeId]);
         }
         onClose?.();
     };

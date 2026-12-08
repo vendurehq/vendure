@@ -8,7 +8,7 @@ import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { TableCell, TableRow } from '@/vdb/components/ui/table.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useDragAndDrop } from '@/vdb/hooks/use-drag-and-drop.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -299,7 +299,7 @@ export function DataTable<TData>({
     const [sorting, setSorting] = React.useState<SortingState>(sortingInitialState || []);
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(filtersInitialState || []);
     const [searchTerm, setSearchTerm] = React.useState<string>('');
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { pageId } = usePage();
     const { t } = useLingui();
     const [pagination, setPagination] = React.useState<PaginationState>(() =>
@@ -486,7 +486,7 @@ export function DataTable<TData>({
         f => !!facetedFilters?.[f.id] || knownColumnIds.has(f.id),
     );
     const nonFacetedFilters = activeColumnFilters.filter(f => !facetedFilters?.[f.id]);
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const clearNonFacetedFilters = () => setColumnFilters(old => old.filter(f => !!facetedFilters?.[f.id]));
     // Distinguishes the two empty states: `hasActiveFilters` means data may
     // exist but the current query hides it (offer clear-filters), otherwise

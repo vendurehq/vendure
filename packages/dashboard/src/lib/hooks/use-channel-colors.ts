@@ -86,7 +86,7 @@ export function useChannelColors() {
         colors,
         getColor: (channelId: string): ChannelColor => colors[channelId] ?? 'neutral',
         setColor,
-        canEdit: !query.isError && hasPermissions(['UpdateChannel']),
+        canEdit: !query.isError && hasPermissions(['UpdateStore']),
         isAvailable: !query.isError,
         isLoading: query.isLoading,
         isSaving: mutation.isPending,

@@ -199,30 +199,6 @@ export const deleteProductsDocument = graphql(`
     }
 `);
 
-export const assignProductsToChannelDocument = graphql(`
-    mutation AssignProductsToChannel($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
-            channels {
-                id
-                code
-            }
-        }
-    }
-`);
-
-export const removeProductsFromChannelDocument = graphql(`
-    mutation RemoveProductsFromChannel($input: RemoveProductsFromChannelInput!) {
-        removeProductsFromChannel(input: $input) {
-            id
-            channels {
-                id
-                code
-            }
-        }
-    }
-`);
-
 export const updateProductsDocument = graphql(`
     mutation UpdateProducts($input: [UpdateProductInput!]!) {
         updateProducts(input: $input) {

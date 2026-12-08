@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { getGraphQlInputName } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { VariablesOf } from 'gql.tada';
 
@@ -89,24 +88,8 @@ export function canAddFulfillment(order: Order): boolean {
 
 export function getSeller<T extends { id: string }>(order: {
     seller?: T | null;
-    sellerId?: string | null;
-    channels?: Array<{ code: string; seller?: T | null }>;
 }): T | null | undefined {
-    if (order.seller) {
-        return order.seller;
-    }
-    // TODO(v4-channels P11-2): remove the channels.seller fallback once Channel is removed and all orders are migrated.
-    if (!order.channels?.length) {
-        return undefined;
-    }
-    // A seller order records its Seller, and is also in the Channels of its aggregate order's Store
-    const ofSeller = order.channels.find(channel => channel.seller?.id === order.sellerId);
-    if (order.sellerId != null && ofSeller) {
-        return ofSeller.seller;
-    }
-    // An order of a database not yet migrated: the seller channel is its non-default channel
-    const sellerChannel = order.channels.find(channel => channel.code !== DEFAULT_CHANNEL_CODE);
-    return sellerChannel?.seller;
+    return order.seller ?? undefined;
 }
 
 /**

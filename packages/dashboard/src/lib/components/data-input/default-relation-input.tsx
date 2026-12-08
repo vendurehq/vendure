@@ -457,18 +457,19 @@ const createEntityConfigs = (
         ),
     }),
 
-    Channel: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Channel', i18n, 'code', 'code'),
+    Store: createRelationSelectorConfig({
+        ...createBaseEntityConfig('Store', i18n, 'code', 'code'),
         listQuery: graphql(`
-            query GetChannelsForRelationSelector($options: ChannelListOptions) {
-                channels(options: $options) {
+            query GetStoresForRelationSelector($options: StoreListOptions) {
+                stores(options: $options) {
                     items {
                         id
                         code
-                        token
                         defaultLanguageCode
-                        defaultCurrencyCode
-                        pricesIncludeTax
+                        defaultMarket {
+                            currencyCode
+                            pricesIncludeTax
+                        }
                     }
                     totalItems
                 }
@@ -477,10 +478,10 @@ const createEntityConfigs = (
         label: (item: any) => (
             <EntityLabel
                 title={item.code}
-                subtitle={`${item.defaultLanguageCode} • ${item.defaultCurrencyCode} • ${item.pricesIncludeTax ? 'Inc. Tax' : 'Ex. Tax'}`}
-                placeholderLetter="CH"
+                subtitle={`${item.defaultLanguageCode} • ${item.defaultMarket?.currencyCode} • ${item.defaultMarket?.pricesIncludeTax ? 'Inc. Tax' : 'Ex. Tax'}`}
+                placeholderLetter="ST"
                 rounded
-                tooltipText={`${item.code} (${item.defaultLanguageCode}, ${item.defaultCurrencyCode})`}
+                tooltipText={`${item.code} (${item.defaultLanguageCode}, ${item.defaultMarket?.currencyCode})`}
             />
         ),
     }),

@@ -1,7 +1,6 @@
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { VariablesOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z } from '@/vdb/lib/zod.js';
@@ -29,7 +28,6 @@ export function useStoreDetail(id: string) {
     const navigate = useNavigate();
     const { t } = useLingui();
     const { isGlobal, refresh } = useScope();
-    const { refreshChannels } = useChannel();
     const { hasPermissions } = usePermissions();
     const creatingNewEntity = id === NEW_ENTITY_PATH;
     const required = { message: t`This field is required` };
@@ -92,9 +90,8 @@ export function useStoreDetail(id: string) {
         params: { id },
         onSuccess: async data => {
             toast.success(creatingNewEntity ? t`Successfully created store` : t`Successfully updated store`);
-            // The scope switcher and the Channel adapter list the Stores
+            // The scope switcher lists the Stores
             refresh();
-            refreshChannels();
             detail.resetForm();
             if (creatingNewEntity) {
                 await navigate({ to: '/stores/$id', params: { id: data.id } });

@@ -30,8 +30,7 @@ export interface AuthContext {
     /**
      * @description
      * Whether the user can use the Dashboard: they have an active session with access to
-     * at least one Channel. An Administrator without access to any Channel is not
-     * authenticated, as every Channel-scoped query is forbidden for them.
+     * at least one scope (globally, in a Store, or for a Seller).
      */
     isAuthenticated: boolean;
     /**
@@ -55,14 +54,8 @@ export interface AuthContext {
         | undefined;
     /**
      * @description
-     * The Channels the user holds permissions on, with the user's global permissions added to
-     * each. Used by the Channel switcher. For permission checks use `scopes`.
-     */
-    channels: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined;
-    /**
-     * @description
      * The permissions the user holds globally, per Store and per Seller, as the server checks
-     * them. A Store has the id of the Channel it mirrors.
+     * them.
      *
      * @since 4.0.0
      */
@@ -112,12 +105,6 @@ const CurrentUserQuery = graphql(`
         me {
             id
             identifier
-            channels {
-                id
-                token
-                code
-                permissions
-            }
             scopes {
                 global
                 stores {
@@ -414,7 +401,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                           avatar: avatarData?.activeAdministrator?.avatar ?? null,
                       }
                     : undefined,
-                channels: currentUserData?.me?.channels,
                 scopes: currentUserData?.me?.scopes,
                 login,
                 logout,
