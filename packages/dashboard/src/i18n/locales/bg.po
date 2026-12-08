@@ -1596,6 +1596,7 @@ msgstr "Успешно създадена колекция"
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Цена"
@@ -2278,6 +2279,10 @@ msgstr "Нормално"
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Filters"
 msgstr "Филтри"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Price with tax"
+msgstr ""
 
 #~ msgid "Last 7 days"
 #~ msgstr "Последните 7 дни"
@@ -6271,6 +6276,8 @@ msgid "Failed to create zone"
 msgstr "Неуспешно създаване на зона"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
 msgstr "Нива на склад"
 
@@ -7744,6 +7751,7 @@ msgid "Successfully added option value"
 msgstr "Успешно добавена стойност на опцията"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Purchasable"
