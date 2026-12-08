@@ -56,8 +56,10 @@ test.describe('price lists', () => {
         const laptop = products.items[0];
         variantId = laptop.variants[0].id;
         await fixtures.gql(
-            `mutation ($input: AssignProductsToChannelInput!) { assignProductsToChannel(input: $input) { id } }`,
-            { input: { channelId: storeId, productIds: [laptop.id] } },
+            `mutation ($input: SetProductsStoreListingInput!) {
+                setProductsStoreListing(input: $input) { storeId }
+            }`,
+            { input: { storeIds: [storeId], productIds: [laptop.id], status: 'LISTED' } },
         );
         // The variant's base price in the Store's EUR base list
         const { priceLists } = await fixtures.gql(

@@ -38,14 +38,16 @@ export class ScopeFixtures {
         return this.client.gql(...args);
     }
 
-    /** The id of the Store of the default Channel. */
+    /** The id of the default Store. */
     async defaultStoreId(): Promise<string> {
-        const { activeChannel } = await this.gql(`query { activeChannel { id } }`);
-        return activeChannel.id;
+        const { stores } = await this.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        return stores.items[0].id;
     }
 
     /**
-     * Creates a Store whose code and Channel token are both `code`, with the given Store settings.
+     * Creates a Store whose code and default SalesChannel token are both `code`, with the given Store settings.
      */
     async createStore(
         code: string,
@@ -55,9 +57,9 @@ export class ScopeFixtures {
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
         );
         const zoneId = zones.items[0].id as string;
-        const { createChannel } = await this.gql(
-            `mutation ($input: CreateChannelInput!) {
-                createChannel(input: $input) { ... on Channel { id } ... on ErrorResult { message } }
+        const { createStore } = await this.gql(
+            `mutation ($input: CreateStoreInput!) {
+                createStore(input: $input) { id }
             }`,
             {
                 input: {
@@ -65,20 +67,16 @@ export class ScopeFixtures {
                     token: code,
                     defaultLanguageCode: 'en',
                     pricesIncludeTax: false,
-                    defaultCurrencyCode: 'USD',
-                    availableCurrencyCodes: ['USD'],
+                    currencyCode: 'USD',
+                    availableLanguageCodes: ['en'],
                     defaultTaxZoneId: zoneId,
                     defaultShippingZoneId: zoneId,
+                    ...settings,
                 },
             },
         );
-        this.storeIds.push(createChannel.id);
-        if (Object.keys(settings).length) {
-            await this.gql(`mutation ($input: UpdateStoreInput!) { updateStore(input: $input) { id } }`, {
-                input: { id: createChannel.id, ...settings },
-            });
-        }
-        return createChannel.id;
+        this.storeIds.push(createStore.id);
+        return createStore.id;
     }
 
     /** Creates a Market in the Store whose Channel token is `storeCode`. */
@@ -237,12 +235,14 @@ export class ScopeFixtures {
         const deletions: Array<[string, string[]]> = [
             ['deleteAdministrators', this.administratorIds],
             ['deleteRoles', this.roleIds],
-            ['deleteChannels', this.storeIds],
         ];
         for (const [mutation, ids] of deletions) {
             if (ids.length) {
                 await this.gql(`mutation ($ids: [ID!]!) { ${mutation}(ids: $ids) { result } }`, { ids });
             }
+        }
+        for (const id of this.storeIds) {
+            await this.gql(`mutation ($id: ID!) { deleteStore(id: $id) { result } }`, { id });
         }
         for (const id of this.customerPoolIds) {
             await this.gql(`mutation ($id: ID!) { deleteCustomerPool(id: $id) { result } }`, { id });
