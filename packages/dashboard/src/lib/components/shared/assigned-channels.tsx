@@ -30,6 +30,10 @@ interface AssignedChannelsProps {
     queryKeyScope?: unknown[];
 }
 
+/**
+ * @deprecated Use {@link ProductStoreListingsBlock} or {@link ProductVariantStoreListingsBlock}
+ * instead. Scheduled for removal once Channels are removed.
+ */
 export function AssignedChannels({
     channels,
     entityId,

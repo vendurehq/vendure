@@ -159,4 +159,49 @@ test.describe('Stock Locations', () => {
         await listPage.expectSuccessToast();
         await expect(listPage.getRows().filter({ hasText: sharedName })).toHaveCount(0);
     });
+
+    // v4 Channel redesign: bulk "Assign to Stores…" on stock locations
+    test('should assign a stock location to the second Store', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const storeCode = `e2e-loc-store-${RUN_ID}`;
+        const channel = await client.createChannel(storeCode);
+        const locationName = `E2E Store Location ${RUN_ID}`;
+        const locationId = await createLocation(client, locationName);
+        try {
+            const listPage = new BaseListPage(page, {
+                path: '/stock-locations',
+                title: 'Stock Locations',
+                newButtonLabel: 'New Stock Location',
+            });
+            await listPage.goto();
+            await listPage.expectLoaded();
+            await listPage.search(locationName);
+            await listPage.getRows().filter({ hasText: locationName }).first().getByRole('checkbox').click();
+            await page.getByRole('button', { name: /Actions/i }).click();
+            await page.getByRole('menuitem', { name: 'Assign to Stores…' }).click();
+
+            const dialog = page.getByTestId('store-picker-dialog');
+            await expect(dialog).toBeVisible();
+            await dialog.getByTestId(`store-picker-option-${storeCode}`).click();
+            await dialog.getByTestId('store-picker-confirm').click();
+            await expect(dialog).toBeHidden();
+            await listPage.expectSuccessToast();
+
+            const { stockLocations } = await client.gql(
+                `query ($name: String!) {
+                    stockLocations(options: { filter: { name: { eq: $name } } }) { items { id } }
+                }`,
+                { name: locationName },
+                storeCode,
+            );
+            expect(stockLocations.items.map((l: { id: string }) => l.id)).toContain(locationId);
+        } finally {
+            await client.gql(
+                `mutation ($input: DeleteStockLocationInput!) { deleteStockLocation(input: $input) { result } }`,
+                { input: { id: locationId } },
+            );
+            await client.deleteChannel(channel.id);
+        }
+    });
 });

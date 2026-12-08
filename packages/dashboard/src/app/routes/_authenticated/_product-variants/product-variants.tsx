@@ -5,7 +5,6 @@ import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js
 import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
-import { useChannelAvailabilityList } from '@/vdb/hooks/use-channel-availability-list.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
@@ -14,9 +13,11 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
-    AssignProductVariantsToChannelBulkAction,
     DeleteProductVariantsBulkAction,
-    RemoveProductVariantsFromChannelBulkAction,
+    ListProductVariantsInStoreBulkAction,
+    PauseProductVariantsInStoreBulkAction,
+    ResumeProductVariantsInStoreBulkAction,
+    UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
 
@@ -42,7 +43,6 @@ const disabledColumn = { meta: { disabled: true } };
 function ProductListPage() {
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
-    const channelAvailability = useChannelAvailabilityList();
     const owner = useOwnerColumn(variantOwnerColumn);
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
@@ -65,16 +65,16 @@ function ProductListPage() {
             }}
             bulkActions={[
                 [
-                    { component: AssignProductVariantsToChannelBulkAction, order: 100 },
-                    { component: RemoveProductVariantsFromChannelBulkAction, order: 200 },
+                    { component: ListProductVariantsInStoreBulkAction, order: 100 },
+                    { component: PauseProductVariantsInStoreBulkAction, order: 110 },
+                    { component: ResumeProductVariantsInStoreBulkAction, order: 120 },
+                    { component: UnlistProductVariantsFromStoreBulkAction, order: 130 },
                     { component: AssignFacetValuesToProductVariantsBulkAction, order: 300 },
                 ],
                 [{ component: DeleteProductVariantsBulkAction }],
             ]}
             customizeColumns={{
                 ...owner.customizeColumns,
-                enabled: channelAvailability.statusColumn,
-                enabledInChannel: channelAvailability.enabledInChannelColumn,
                 name: {
                     cell: ({ row: { original } }) => (
                         <DetailPageButton id={original.id} label={original.name} />
@@ -155,14 +155,10 @@ function ProductListPage() {
                     enableHiding: false,
                     enableColumnFilter: false,
                 },
-                [channelAvailability.filterId]: channelAvailability.filterColumn,
             }}
-            transformVariables={variables =>
-                owner.transformVariables(channelAvailability.transformVariables(variables))
-            }
+            transformVariables={owner.transformVariables}
             facetedFilters={{
                 ...owner.facetedFilters,
-                [channelAvailability.filterId]: channelAvailability.facetedFilter,
                 facetValueId: {
                     title: t`Facet values`,
                     component: FacetValueFacetedFilter,

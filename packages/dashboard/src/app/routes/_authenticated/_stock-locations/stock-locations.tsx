@@ -7,9 +7,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import {
-    AssignStockLocationsToChannelBulkAction,
+    AssignStockLocationsToStoresBulkAction,
     DeleteStockLocationsBulkAction,
-    RemoveStockLocationsFromChannelBulkAction,
+    RemoveStockLocationsFromStoresBulkAction,
 } from './components/stock-location-bulk-actions.js';
 import { stockLocationListQuery } from './stock-locations.graphql.js';
 
@@ -45,11 +45,11 @@ function StockLocationListPage() {
             bulkActions={[
                 [
                     {
-                        component: AssignStockLocationsToChannelBulkAction,
+                        component: AssignStockLocationsToStoresBulkAction,
                         order: 100,
                     },
                     {
-                        component: RemoveStockLocationsFromChannelBulkAction,
+                        component: RemoveStockLocationsFromStoresBulkAction,
                         order: 200,
                     },
                 ],

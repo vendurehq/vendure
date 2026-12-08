@@ -15,7 +15,6 @@ export const productListDocument = graphql(`
                 name
                 slug
                 enabled
-                enabledInChannel
                 owner {
                     kind
                     storeId
@@ -40,7 +39,6 @@ export const productDetailFragment = graphql(
             createdAt
             updatedAt
             enabled
-            enabledInChannel
             name
             slug
             description
@@ -49,11 +47,6 @@ export const productDetailFragment = graphql(
             }
             assets {
                 ...Asset
-            }
-            channels {
-                id
-                code
-                token
             }
             translations {
                 id

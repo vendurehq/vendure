@@ -27,6 +27,10 @@ interface AssignToChannelBulkActionProps {
     onSuccess?: () => void;
 }
 
+/**
+ * @deprecated Use {@link ListInStoreBulkAction} with Store-keyed listing mutations instead.
+ * Scheduled for removal once Channels are removed.
+ */
 export function AssignToChannelBulkAction({
     selection,
     table,
