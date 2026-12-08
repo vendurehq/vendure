@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-08T10:08:02+01:00"
+              "lastModified": "2026-12-08T13:57:27+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1298,7 +1298,7 @@
                   "title": "CurrencyCode",
                   "slug": "currency-code",
                   "file": "docs/reference/typescript-api/common/currency-code.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "EntityRelationPaths",
@@ -1334,7 +1334,7 @@
                   "title": "JobState",
                   "slug": "job-state",
                   "file": "docs/reference/typescript-api/common/job-state.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "JsonCompatible",
@@ -1346,7 +1346,7 @@
                   "title": "LanguageCode",
                   "slug": "language-code",
                   "file": "docs/reference/typescript-api/common/language-code.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Middleware",
@@ -1364,7 +1364,7 @@
                   "title": "Permission",
                   "slug": "permission",
                   "file": "docs/reference/typescript-api/common/permission.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PriceCalculationResult",
@@ -2384,7 +2384,7 @@
                   "title": "Store",
                   "slug": "store",
                   "file": "docs/reference/typescript-api/entities/store.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "StoreAssignment",
@@ -3994,7 +3994,7 @@
                   "title": "BuyerTargetStrategy",
                   "slug": "buyer-target-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-target-strategy.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "BuyerVisibilityStrategy",
@@ -4418,7 +4418,7 @@
                   "title": "ApplyCollectionFiltersJobData",
                   "slug": "apply-collection-filters-job-data",
                   "file": "docs/reference/typescript-api/services/apply-collection-filters-job-data.mdx",
-                  "lastModified": "2026-12-07T22:33:14Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "AssetService",
@@ -4484,7 +4484,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "CountryService",
@@ -4592,7 +4592,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-06T10:52:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "OrderService",
@@ -4622,7 +4622,7 @@
                   "title": "PriceListService",
                   "slug": "price-list-service",
                   "file": "docs/reference/typescript-api/services/price-list-service.mdx",
-                  "lastModified": "2026-12-06T12:04:42Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ProductOptionGroupService",
@@ -4640,13 +4640,25 @@
                   "title": "ProductService",
                   "slug": "product-service",
                   "file": "docs/reference/typescript-api/services/product-service.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ProductStoreListing",
+                  "slug": "product-store-listing",
+                  "file": "docs/reference/typescript-api/services/product-store-listing.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ProductVariantStoreListing",
+                  "slug": "product-variant-store-listing",
+                  "file": "docs/reference/typescript-api/services/product-variant-store-listing.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PromotionService",
@@ -4682,7 +4694,7 @@
                   "title": "SalesChannelService",
                   "slug": "sales-channel-service",
                   "file": "docs/reference/typescript-api/services/sales-channel-service.mdx",
-                  "lastModified": "2026-12-06T10:52:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "SearchService",
@@ -4763,10 +4775,22 @@
                   "lastModified": "2026-12-08T09:09:35Z"
                 },
                 {
+                  "title": "StoreListingService",
+                  "slug": "store-listing-service",
+                  "file": "docs/reference/typescript-api/services/store-listing-service.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
                   "title": "StoreReadinessService",
                   "slug": "store-readiness-service",
                   "file": "docs/reference/typescript-api/services/store-readiness-service.mdx",
                   "lastModified": "2026-12-08T07:54:22Z"
+                },
+                {
+                  "title": "StoreService",
+                  "slug": "store-service",
+                  "file": "docs/reference/typescript-api/services/store-service.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "TagService",
@@ -5872,31 +5896,31 @@
                   "title": "Enums",
                   "slug": "enums",
                   "file": "docs/reference/graphql-api/admin/enums.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5955,7 +5979,7 @@
                   "title": "AssetGallery",
                   "slug": "asset-gallery",
                   "file": "docs/reference/dashboard/components/asset-gallery.mdx",
-                  "lastModified": "2026-09-01T11:21:59+02:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "AssetPickerDialog",
@@ -5964,22 +5988,28 @@
                   "lastModified": "2026-11-09T12:36:50Z"
                 },
                 {
+                  "title": "BaseDataOwnerNotice",
+                  "slug": "base-data-owner-notice",
+                  "file": "docs/reference/dashboard/components/base-data-owner-notice.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
                   "title": "ChannelAvailabilityBadge",
                   "slug": "channel-availability-badge",
                   "file": "docs/reference/dashboard/components/channel-availability-badge.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ChannelAvailabilityControl",
                   "slug": "channel-availability-control",
                   "file": "docs/reference/dashboard/components/channel-availability-control.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ChannelAvailabilityFormField",
                   "slug": "channel-availability-form-field",
                   "file": "docs/reference/dashboard/components/channel-availability-form-field.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "ChannelChip",
@@ -5992,6 +6022,12 @@
                   "slug": "configurable-operation-sentence",
                   "file": "docs/reference/dashboard/components/configurable-operation-sentence.mdx",
                   "lastModified": "2026-07-24T20:32:25+02:00"
+                },
+                {
+                  "title": "ContentLanguageMenu",
+                  "slug": "content-language-menu",
+                  "file": "docs/reference/dashboard/components/content-language-menu.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "CopyableText",
@@ -6036,10 +6072,58 @@
                   "lastModified": "2026-12-06T10:15:32+01:00"
                 },
                 {
+                  "title": "ListInStoreBulkAction",
+                  "slug": "list-in-store-bulk-action",
+                  "file": "docs/reference/dashboard/components/list-in-store-bulk-action.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "MarketPicker",
+                  "slug": "market-picker",
+                  "file": "docs/reference/dashboard/components/market-picker.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "OwnerLabel",
+                  "slug": "owner-label",
+                  "file": "docs/reference/dashboard/components/owner-label.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
                   "title": "PermissionGuard",
                   "slug": "permission-guard",
                   "file": "docs/reference/dashboard/components/permission-guard.mdx",
                   "lastModified": "2026-04-20T16:08:16+02:00"
+                },
+                {
+                  "title": "PickAStorePrompt",
+                  "slug": "pick-astore-prompt",
+                  "file": "docs/reference/dashboard/components/pick-astore-prompt.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "PurchasableStatus",
+                  "slug": "purchasable-status",
+                  "file": "docs/reference/dashboard/components/purchasable-status.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ScopeSwitcher",
+                  "slug": "scope-switcher",
+                  "file": "docs/reference/dashboard/components/scope-switcher.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "StoreListingsBlock",
+                  "slug": "store-listings-block",
+                  "file": "docs/reference/dashboard/components/store-listings-block.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "StorePickerDialog",
+                  "slug": "store-picker-dialog",
+                  "file": "docs/reference/dashboard/components/store-picker-dialog.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "VendureImage",
@@ -6065,7 +6149,7 @@
                   "title": "UseDetailPage",
                   "slug": "use-detail-page",
                   "file": "docs/reference/dashboard/detail-views/use-detail-page.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseGeneratedForm",
@@ -6109,7 +6193,7 @@
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "DetailForms",
@@ -6145,13 +6229,19 @@
                   "title": "Navigation",
                   "slug": "navigation",
                   "file": "docs/reference/dashboard/extensions-api/navigation.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "Page Blocks",
                   "slug": "page-blocks",
                   "file": "docs/reference/dashboard/extensions-api/page-blocks.mdx",
                   "lastModified": "2026-07-29T16:21:34+02:00"
+                },
+                {
+                  "title": "PriceListTargetInputs",
+                  "slug": "price-list-target-inputs",
+                  "file": "docs/reference/dashboard/extensions-api/price-list-target-inputs.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "RefundDestinations",
@@ -6267,6 +6357,20 @@
               "lastModified": "2026-01-28T14:49:21+01:00"
             },
             {
+              "title": "Graphql",
+              "slug": "graphql",
+              "file": "docs/reference/dashboard/graphql/index.mdx",
+              "children": [
+                {
+                  "title": "SetListingStatusDocument",
+                  "slug": "set-listing-status-document",
+                  "file": "docs/reference/dashboard/graphql/set-listing-status-document.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                }
+              ],
+              "lastModified": "2026-12-08T13:57:27+01:00"
+            },
+            {
               "title": "Hooks",
               "slug": "hooks",
               "file": "docs/reference/dashboard/hooks/index.mdx",
@@ -6281,25 +6385,31 @@
                   "title": "UseAuth",
                   "slug": "use-auth",
                   "file": "docs/reference/dashboard/hooks/use-auth.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseChannel",
                   "slug": "use-channel",
                   "file": "docs/reference/dashboard/hooks/use-channel.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseChannelAvailabilityList",
                   "slug": "use-channel-availability-list",
                   "file": "docs/reference/dashboard/hooks/use-channel-availability-list.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseChannelAvailabilityOption",
                   "slug": "use-channel-availability-option",
                   "file": "docs/reference/dashboard/hooks/use-channel-availability-option.mdx",
-                  "lastModified": "2026-11-12T16:36:24Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseContentLanguages",
+                  "slug": "use-content-languages",
+                  "file": "docs/reference/dashboard/hooks/use-content-languages.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseCustomFieldConfig",
@@ -6326,10 +6436,22 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "UseEditableBaseData",
+                  "slug": "use-editable-base-data",
+                  "file": "docs/reference/dashboard/hooks/use-editable-base-data.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
                   "title": "UseFacetValueBrowser",
                   "slug": "use-facet-value-browser",
                   "file": "docs/reference/dashboard/hooks/use-facet-value-browser.mdx",
                   "lastModified": "2026-02-25T13:59:17+01:00"
+                },
+                {
+                  "title": "UseGrantableRoles",
+                  "slug": "use-grantable-roles",
+                  "file": "docs/reference/dashboard/hooks/use-grantable-roles.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseIsServerConfigLoaded",
@@ -6344,6 +6466,24 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "UseMarketPicker",
+                  "slug": "use-market-picker",
+                  "file": "docs/reference/dashboard/hooks/use-market-picker.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseOwnerColumn",
+                  "slug": "use-owner-column",
+                  "file": "docs/reference/dashboard/hooks/use-owner-column.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UsePagedList",
+                  "slug": "use-paged-list",
+                  "file": "docs/reference/dashboard/hooks/use-paged-list.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
                   "title": "UsePaginatedList",
                   "slug": "use-paginated-list",
                   "file": "docs/reference/dashboard/hooks/use-paginated-list.mdx",
@@ -6353,13 +6493,49 @@
                   "title": "UsePermissions",
                   "slug": "use-permissions",
                   "file": "docs/reference/dashboard/hooks/use-permissions.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UsePermissionScopesByName",
+                  "slug": "use-permission-scopes-by-name",
+                  "file": "docs/reference/dashboard/hooks/use-permission-scopes-by-name.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseScope",
+                  "slug": "use-scope",
+                  "file": "docs/reference/dashboard/hooks/use-scope.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseScopeLabels",
+                  "slug": "use-scope-labels",
+                  "file": "docs/reference/dashboard/hooks/use-scope-labels.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseScopeSwitcher",
+                  "slug": "use-scope-switcher",
+                  "file": "docs/reference/dashboard/hooks/use-scope-switcher.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "UseSetListingStatus",
+                  "slug": "use-set-listing-status",
+                  "file": "docs/reference/dashboard/hooks/use-set-listing-status.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseSortedLanguages",
                   "slug": "use-sorted-languages",
                   "file": "docs/reference/dashboard/hooks/use-sorted-languages.mdx",
                   "lastModified": "2026-01-28T14:49:21+01:00"
+                },
+                {
+                  "title": "UseStoreListings",
+                  "slug": "use-store-listings",
+                  "file": "docs/reference/dashboard/hooks/use-store-listings.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "UseUiLanguageLoader",
@@ -6447,7 +6623,7 @@
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 },
                 {
                   "title": "PageTitle",
@@ -6465,6 +6641,100 @@
               "lastModified": "2026-12-01T20:39:21Z"
             },
             {
+              "title": "Providers",
+              "slug": "providers",
+              "file": "docs/reference/dashboard/providers/index.mdx",
+              "children": [
+                {
+                  "title": "ScopeProvider",
+                  "slug": "scope-provider",
+                  "file": "docs/reference/dashboard/providers/scope-provider.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                }
+              ],
+              "lastModified": "2026-12-08T13:57:27+01:00"
+            },
+            {
+              "title": "Utils",
+              "slug": "utils",
+              "file": "docs/reference/dashboard/utils/index.mdx",
+              "children": [
+                {
+                  "title": "DefaultGrantScopes",
+                  "slug": "default-grant-scopes",
+                  "file": "docs/reference/dashboard/utils/default-grant-scopes.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "DefaultScopeKind",
+                  "slug": "default-scope-kind",
+                  "file": "docs/reference/dashboard/utils/default-scope-kind.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "GrantableEntityIds",
+                  "slug": "grantable-entity-ids",
+                  "file": "docs/reference/dashboard/utils/grantable-entity-ids.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "GrantRefusalAt",
+                  "slug": "grant-refusal-at",
+                  "file": "docs/reference/dashboard/utils/grant-refusal-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "GrantRefusalReason",
+                  "slug": "grant-refusal-reason",
+                  "file": "docs/reference/dashboard/utils/grant-refusal-reason.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ListedEntityIds",
+                  "slug": "listed-entity-ids",
+                  "file": "docs/reference/dashboard/utils/listed-entity-ids.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "PermissionAppliesAt",
+                  "slug": "permission-applies-at",
+                  "file": "docs/reference/dashboard/utils/permission-applies-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "PermissionsHeldAt",
+                  "slug": "permissions-held-at",
+                  "file": "docs/reference/dashboard/utils/permissions-held-at.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "RoleScope",
+                  "slug": "role-scope",
+                  "file": "docs/reference/dashboard/utils/role-scope.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ScopeKindOption",
+                  "slug": "scope-kind-option",
+                  "file": "docs/reference/dashboard/utils/scope-kind-option.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ScopeKindOptions",
+                  "slug": "scope-kind-options",
+                  "file": "docs/reference/dashboard/utils/scope-kind-options.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                },
+                {
+                  "title": "ToRoleScope",
+                  "slug": "to-role-scope",
+                  "file": "docs/reference/dashboard/utils/to-role-scope.mdx",
+                  "lastModified": "2026-12-08T13:57:27+01:00"
+                }
+              ],
+              "lastModified": "2026-12-08T13:57:27+01:00"
+            },
+            {
               "title": "Vite Plugin",
               "slug": "vite-plugin",
               "file": "docs/reference/dashboard/vite-plugin/index.mdx",
@@ -6473,13 +6743,13 @@
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
                   "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-08T13:57:27+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
             }
           ],
-          "lastModified": "2026-01-28T14:49:21+01:00"
+          "lastModified": "2026-12-08T13:57:27+01:00"
         }
       ],
       "lastModified": "2026-01-28T14:49:21+01:00"
