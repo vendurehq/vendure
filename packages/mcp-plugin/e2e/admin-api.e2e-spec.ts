@@ -8,7 +8,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -111,7 +111,7 @@ describe('MCP admin API', () => {
                 actorType: 'admin',
                 status: fields.status,
                 durationMs: fields.durationMs,
-                channelId: fields.channelId ?? adminCtx.channelId,
+                channelId: fields.channelId ?? adminCtx.storeId,
             }),
         );
         if (fields.ageMs) {
@@ -1019,7 +1019,7 @@ describe('MCP admin API', () => {
             const clientName = `iso-global-client-${Math.random().toString(36).slice(2)}`;
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName,
             });
@@ -1151,9 +1151,14 @@ describe('MCP admin API', () => {
         it('lists the grant on the approving channel and not on the default channel', async () => {
             expect(await grantOnSecondChannel()).toBeDefined();
 
-            const onDefaultChannel = await adminGraphQL(superAdminToken, MCP_OAUTH_GRANTS_QUERY, {
-                includeInactive: true,
-            });
+            const onDefaultChannel = await adminGraphQL(
+                superAdminToken,
+                MCP_OAUTH_GRANTS_QUERY,
+                {
+                    includeInactive: true,
+                },
+                E2E_DEFAULT_CHANNEL_TOKEN,
+            );
             expect(onDefaultChannel.errors).toBeUndefined();
             expect(
                 (
@@ -1232,7 +1237,7 @@ describe('MCP admin API', () => {
                     actorType: 'customer',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
             await repo.save(
@@ -1242,7 +1247,7 @@ describe('MCP admin API', () => {
                     actorType: 'admin',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
             await repo.save(
@@ -1252,16 +1257,21 @@ describe('MCP admin API', () => {
                     actorType: 'anonymous',
                     status: 'success',
                     durationMs: 5,
-                    channelId: adminCtx.channelId,
+                    channelId: adminCtx.storeId,
                 }),
             );
         });
 
         /** The three planted rows, keyed by tool name. */
         async function actorRows() {
-            const result = await adminGraphQL(superAdminToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-                options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } },
-            });
+            const result = await adminGraphQL(
+                superAdminToken,
+                MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY,
+                {
+                    options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } },
+                },
+                E2E_DEFAULT_CHANNEL_TOKEN,
+            );
             expect(result.errors).toBeUndefined();
             const items = result.data.mcpToolCallLogs.items as Array<{
                 toolName: string;

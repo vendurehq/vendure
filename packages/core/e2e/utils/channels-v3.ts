@@ -35,6 +35,11 @@ export async function rewindChannelsToV3(queryRunner: QueryRunner): Promise<void
     await queryRunner.query(`DELETE FROM ${esc('customer_store')}`);
     await rewindStoreCatalogToV3(queryRunner);
     await moveEntriesToV3Table(queryRunner.connection);
+    await queryRunner.query(
+        `UPDATE ${esc('settings_store_entry')}
+         SET ${esc('scope')} = REPLACE(${esc('scope')}, 'store:', 'channel:')
+         WHERE ${esc('scope')} LIKE '%store:%'`,
+    );
     await deleteStoreMirrorRows(queryRunner);
 }
 

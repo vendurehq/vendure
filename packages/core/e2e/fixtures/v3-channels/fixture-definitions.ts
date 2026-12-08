@@ -48,14 +48,6 @@ export const getPaymentMethodsDocument = graphql(`
     }
 `);
 
-export const assignPaymentMethodsDocument = graphql(`
-    mutation AssignFixturePaymentMethods($input: AssignPaymentMethodsToChannelInput!) {
-        assignPaymentMethodsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
 export const createFixtureApiKeyDocument = graphql(`
     mutation CreateFixtureApiKey($input: CreateApiKeyInput!) {
         createApiKey(input: $input) {
@@ -81,14 +73,6 @@ export const getFixtureFacetsDocument = graphql(`
 export const createFixtureCustomerPoolDocument = graphql(`
     mutation CreateFixtureCustomerPool($code: String!) {
         createCustomerPool(input: { code: $code }) {
-            id
-        }
-    }
-`);
-
-export const assignFixtureShippingMethodsDocument = graphql(`
-    mutation AssignFixtureShippingMethods($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
             id
         }
     }

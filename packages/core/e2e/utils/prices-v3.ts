@@ -1,6 +1,6 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { Channel, PriceList, PriceListEntry } from '@vendure/core';
+import { PriceList, PriceListEntry } from '@vendure/core';
 import { DataSource, IsNull, Table } from 'typeorm';
 
 export interface V3PriceRow {
@@ -47,8 +47,11 @@ export async function moveEntriesToV3Table(
     } finally {
         await queryRunner.release();
     }
-    const channels = await rawConnection.getRepository(Channel).find();
-    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE) as Channel;
+    const esc = (name: string) => rawConnection.driver.escape(name);
+    const channels: Array<{ id: string | number; code: string }> = await rawConnection.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')} FROM ${esc('channel')}`,
+    );
+    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE)!;
     const entries = await rawConnection.getRepository(PriceListEntry).find({
         where: { minQuantity: 1, priceList: { ownerSellerId: IsNull() } },
         relations: { priceList: true },

@@ -53,6 +53,7 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
                 customer.id,
                 variantIds,
             );
+            shopClient.setChannelToken(fixture.storeA.token);
             const login = await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
             if (!login.id) {
                 throw new Error(
@@ -60,6 +61,7 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
                 );
             }
             return async () => {
+                shopClient.setChannelToken(fixture.storeA.token);
                 await shopClient.asAnonymousUser();
                 await lift();
             };

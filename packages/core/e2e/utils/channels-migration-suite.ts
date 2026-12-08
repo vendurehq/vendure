@@ -1,7 +1,6 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     buildChannelsMigrationReport,
-    ChannelService,
     ChannelsMigrationOptions,
     ChannelsMigrationReport,
     ChannelsMigrationResult,
@@ -9,6 +8,7 @@ import {
     prepareChannelsMigration,
     previewChannelsMigration,
     removeLegacyChannelTables,
+    StoreService,
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
@@ -123,8 +123,8 @@ export function channelsMigrationSuite(
                 // Every v3 assignment and price was applied, so nothing is reported before the drop
                 expect(removal.catalogAssignments.notApplied).toEqual([]);
                 expect(removal.prices.notApplied).toEqual([]);
-                // The server caches the Store mirror of each token
-                loaded.server.app.get(ChannelService).clearStoreCaches();
+                // The server caches the Store scope of each token
+                loaded.server.app.get(StoreService).clearCaches();
 
                 expect(result.after).toEqual(preview.after);
                 // The prediction shares its choice of each Order's Store with the migration, so the
