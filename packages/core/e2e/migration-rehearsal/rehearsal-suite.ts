@@ -7,6 +7,7 @@ import {
     ChannelService,
     ConfigService,
     Ctx,
+    EntityIdStrategy,
     mergeConfig,
     migrateChannelsFromV3,
     prepareChannelsMigration,
@@ -174,6 +175,7 @@ export async function migrateFixtureFromV3(
 export async function acceptedDifferences(
     fixture: FixtureDefinition,
     queryRunner: QueryRunner,
+    entityIdStrategy?: EntityIdStrategy<any>,
 ): Promise<AcceptedDifference[]> {
     const widened = (fixture.admins ?? [])
         .filter(a => a.channels.includes(DEFAULT) && a.permissions.includes(Permission.ReadOrder))
@@ -182,7 +184,7 @@ export async function acceptedDifferences(
         acceptGlobalWidening(widened),
         acceptProductsLeavingStorefront(DEFAULT, await productsOfOtherStoresOfDefaultSeller(queryRunner)),
         acceptPureSellerTokens(await pureSellerChannelCodes(queryRunner)),
-        acceptSellerOnlyVariants(await sellerOnlyVariantSellers(fixture, queryRunner)),
+        acceptSellerOnlyVariants(await sellerOnlyVariantSellers(fixture, queryRunner, entityIdStrategy)),
     ];
 }
 
@@ -194,6 +196,7 @@ export async function acceptedDifferences(
 async function sellerOnlyVariantSellers(
     fixture: FixtureDefinition,
     queryRunner: QueryRunner,
+    entityIdStrategy?: EntityIdStrategy<any>,
 ): Promise<Record<string, string>> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const result: Record<string, string> = {};
@@ -208,7 +211,9 @@ async function sellerOnlyVariantSellers(
                AND t.${esc('slug')} IN (${products.map(slug => `'${slug}'`).join(', ')})`,
         );
         for (const row of rows) {
-            result[row.sku] = String(row.sellerId);
+            result[row.sku] = entityIdStrategy
+                ? String(entityIdStrategy.encodeId(row.sellerId))
+                : String(row.sellerId);
         }
     }
     return result;
@@ -217,7 +222,8 @@ async function sellerOnlyVariantSellers(
 /**
  * Accepts that the shop no longer sells a variant which only a Seller sold in v3, and that its
  * Seller's offer sells it at the v3 price. In v4 the variant's own price and
- * `purchasable` are the shop's offer, so the variant has no price and is UNAVAILABLE, and
+ * `purchasable` are the shop's offer, so the variant is UNAVAILABLE (with no shop price, or its
+ * unchanged v3 price in a `seller-and-store` Store that kept its base PriceList), and
  * `defaultOffer` is the Seller's offer. Accepted only when the variant after the migration is
  * exactly that, for the Seller of `sellers`, at the prices of the variant before.
  */
@@ -234,19 +240,24 @@ export function acceptSellerOnlyVariants(sellers: Record<string, string>): Accep
             if (!variantBefore || !variantAfter) {
                 return false;
             }
+            const shopPriceKept =
+                variantAfter.price === variantBefore.price &&
+                variantAfter.priceWithTax === variantBefore.priceWithTax;
+            const shopPriceCleared = variantAfter.price === null && variantAfter.priceWithTax === null;
             return (
+                (shopPriceCleared || shopPriceKept) &&
                 stableJson(variantAfter) ===
-                stableJson({
-                    currencyCode: variantBefore.currencyCode,
-                    price: null,
-                    priceWithTax: null,
-                    purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
-                    defaultOffer: {
-                        sellerId: sellers[sku],
-                        price: variantBefore.price,
-                        priceWithTax: variantBefore.priceWithTax,
-                    },
-                })
+                    stableJson({
+                        currencyCode: variantBefore.currencyCode,
+                        price: variantAfter.price,
+                        priceWithTax: variantAfter.priceWithTax,
+                        purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
+                        defaultOffer: {
+                            sellerId: sellers[sku],
+                            price: variantBefore.price,
+                            priceWithTax: variantBefore.priceWithTax,
+                        },
+                    })
             );
         },
     };
@@ -402,6 +413,55 @@ function snapshotValue(value: unknown): string {
 }
 
 /**
+ * Formats an accepted difference for the snapshot, redacting random order codes in
+ * `orderDestinations` so the snapshot is deterministic across runs.
+ */
+function snapshotAccepted(
+    accepted: Array<{
+        acceptedAs: string;
+        probe: string;
+        path: string[];
+        before: unknown;
+        after: unknown;
+    }>,
+): string[] {
+    const normalize = (probe: string, value: unknown) => {
+        if (probe === 'orderDestinations' && value && typeof value === 'object' && 'aggregateOrder' in value) {
+            const dest = value as { aggregateOrder: string | null };
+            return { ...dest, aggregateOrder: dest.aggregateOrder ? '<order>' : null };
+        }
+        return value;
+    };
+    const format = (d: (typeof accepted)[number]) => {
+        const path =
+            d.probe === 'orderDestinations' && d.path.length >= 2
+                ? [d.path[0], '<order>', ...d.path.slice(2)]
+                : d.path;
+        return (
+            `${d.acceptedAs}: ${d.probe} ${path.join(' / ')}: ` +
+            `${snapshotValue(normalize(d.probe, d.before))} -> ${snapshotValue(normalize(d.probe, d.after))}`
+        );
+    };
+    // Preserve probe order while sorting orderDestinations entries deterministically
+    const result: string[] = [];
+    let i = 0;
+    while (i < accepted.length) {
+        if (accepted[i].probe !== 'orderDestinations') {
+            result.push(format(accepted[i]));
+            i++;
+            continue;
+        }
+        const group: string[] = [];
+        while (i < accepted.length && accepted[i].probe === 'orderDestinations') {
+            group.push(format(accepted[i]));
+            i++;
+        }
+        result.push(...group.sort((a, b) => a.localeCompare(b)));
+    }
+    return result;
+}
+
+/**
  * The full migration rehearsal. For each fixture it captures the four behaviour probes of
  * `@vendure/testing` (which orders each Administrator and API key sees, what a buyer pays, where
  * an export sends each order and which storefront each token opens), takes the data back to v3,
@@ -442,7 +502,11 @@ export function rehearsalSuite(fixtures: FixtureDefinition[], config: Required<V
             before = await captureBehaviour(loaded, plan);
             await migrateFixtureFromV3(fixture, loaded, queryRunner);
             after = await captureBehaviour(loaded, plan);
-            accepted = await acceptedDifferences(fixture, queryRunner);
+            accepted = await acceptedDifferences(
+                fixture,
+                queryRunner,
+                loaded.server.app.get(ConfigService).entityOptions.entityIdStrategy,
+            );
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -512,13 +576,7 @@ export function rehearsalSuite(fixtures: FixtureDefinition[], config: Required<V
                 accepted,
             });
             expect(comparison.differences).toEqual([]);
-            expect(
-                comparison.accepted.map(
-                    d =>
-                        `${d.acceptedAs}: ${d.probe} ${d.path.join(' / ')}: ` +
-                        `${snapshotValue(d.before)} -> ${snapshotValue(d.after)}`,
-                ),
-            ).toMatchSnapshot();
+            expect(snapshotAccepted(comparison.accepted)).toMatchSnapshot();
         });
 
         // A broken migration, which loses the role assignments of one actor, is noticed: the
