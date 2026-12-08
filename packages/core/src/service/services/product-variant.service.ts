@@ -22,6 +22,7 @@ import {
     EntityNotFoundError,
     ForbiddenError,
     NotPurchasableReason,
+    PurchasableStatus,
     UnpurchasableVariantError,
     UserInputError,
 } from '../../common/error/errors';
@@ -81,6 +82,7 @@ import { samplesEach } from '../helpers/utils/samples-each';
 
 import { AssetService } from './asset.service';
 import { BuyerIdentityService } from './buyer-identity.service';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ListingService } from './listing.service';
@@ -200,6 +202,7 @@ export class ProductVariantService {
         private translator: TranslatorService,
         private slugValidator: SlugValidator,
         private buyerIdentityService: BuyerIdentityService,
+        private buyerVisibilityService: BuyerVisibilityService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private requestContextService: RequestContextService,
         private ownerAccessChecker: OwnerAccessChecker,
@@ -423,6 +426,8 @@ export class ProductVariantService {
         if (ctx.apiType === 'shop') {
             // Also restricts the query to the active Channel
             await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            // Nor a variant which the active buyer may not see
+            await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
         } else if (readsSellerRowsOnly(ctx)) {
             // The variants of the Seller's own Products
             restrictToSellerRows(qb, ctx);
@@ -469,6 +474,8 @@ export class ProductVariantService {
             // Both the Product and the variant must be available in the active Channel
             await this.channelEnabledChecker.applyToQuery(ctx, qb, Product, 'product');
             await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant);
+            // The Collection itself stays, even when the buyer may see none of its variants
+            await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
         }
 
         return qb.getManyAndCount().then(async ([variants, totalItems]) => {
@@ -483,8 +490,8 @@ export class ProductVariantService {
     /**
      * @description
      * Returns the Channels of the Stores of which the ProductVariant is a member, with a
-     * {@link Listing} or without one (see {@link Listing}), also where it is paused. The variant must
-     * be in the active Store.
+     * {@link Listing} or without one (see {@link Listing}), also where it is paused, and of the
+     * Stores where a Seller has an `APPROVED` Listing of it. The variant must be in the active Store.
      *
      * @since 4.0.0 - also the Channels of the Stores of which it is a member without a Listing.
      */
@@ -632,11 +639,20 @@ export class ProductVariantService {
     private async getStockOnHandLowerLimit(ctx: RequestContext, variant: ProductVariant): Promise<number> {
         // Read separately rather than as a relation of the variant being updated, so that saving
         // the variant cannot touch its Listings. The Channels of the Stores of which the variant is a
-        // member, with or without a Listing row, also where it is paused.
+        // member, with or without a Listing row, also where it is paused. A Store where only a
+        // Seller sells it does not count: the Seller's stock is in the Seller's own locations.
         const variantChannels =
-            (await this.channelAssignmentService.getChannelsOfMembers(ctx, ProductVariant, [variant.id])).get(
-                String(variant.id),
-            ) ?? [];
+            (
+                await this.channelAssignmentService.getChannelsOfMembers(
+                    ctx,
+                    ProductVariant,
+                    [variant.id],
+                    undefined,
+                    {
+                        sellerOffers: false,
+                    },
+                )
+            ).get(String(variant.id)) ?? [];
         const thresholds: number[] = [];
         for (const { token } of variantChannels) {
             // From the cache, so fully loaded, as `ctx.channel` is.
@@ -1113,7 +1129,8 @@ export class ProductVariantService {
         }
         if (
             !(await this.hasOffer(ctx, variant, sellerId)) ||
-            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant))
+            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) ||
+            !(await this.buyerVisibilityService.isVisibleToBuyer(ctx, variant.id, { buyer: options.buyer }))
         ) {
             return undefined;
         }
@@ -1217,6 +1234,9 @@ export class ProductVariantService {
      *   with no price at all in the Channel counts as not enabled there.
      * * `MARKET_EXCLUDED`: the request's Market excludes the variant or its Product.
      * * `NOT_IN_SALES_CHANNEL`: the assortment of the request's SalesChannel does not offer it.
+     * * `NOT_VISIBLE_TO_BUYER`: a {@link BuyerVisibilityStrategy} hides the variant from the buyer.
+     *   This is checked in the Shop API, and elsewhere only when the `buyer` option is given. With
+     *   the `buyer` option outside the Shop API, the status has the `detail` of the strategy.
      * * `PRICE_MISSING`: the variant has a price in the Channel, but not in the currency of the
      *   context, and the {@link ProductVariantBuyerPriceStrategy} gives none either.
      * * `NO_BUYER_PRICE`: the strategy gives no price for the buyer (price on request).
@@ -1234,28 +1254,36 @@ export class ProductVariantService {
      * lines of an Order are not out of stock because of their own reservations. Without it, those
      * of the active Order of the session do not count.
      *
+     * The `fresh` option checks buyer visibility without the cached keys of the buyer (see
+     * {@link BuyerVisibilityService}).
+     *
      * @since 4.0.0
      */
     async getPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
-        options: { buyer?: Buyer; sellerId?: ID | null; orderId?: ID } = {},
-    ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        options: { buyer?: Buyer; sellerId?: ID | null; orderId?: ID; fresh?: boolean } = {},
+    ): Promise<PurchasableStatus> {
         const sellerId = options.sellerId ?? null;
-        if (options.buyer || options.orderId != null) {
-            return this.findPurchasableStatus(
-                ctx,
-                variant,
-                options.buyer ?? this.getDefaultBuyer(ctx),
+        if (options.buyer || options.orderId != null || options.fresh) {
+            return this.findPurchasableStatus(ctx, variant, {
+                buyer: options.buyer ?? this.getDefaultBuyer(ctx),
+                explicitBuyer: !!options.buyer,
                 sellerId,
-                options.orderId,
-            );
+                orderId: options.orderId,
+                fresh: options.fresh,
+            });
         }
         // Once for each variant, offer and request, for the default buyer
         return this.requestCache.get(
             ctx,
             `ProductVariantService.purchasable(${variant.id}:${String(sellerId)})`,
-            () => this.findPurchasableStatus(ctx, variant, this.getDefaultBuyer(ctx), sellerId),
+            () =>
+                this.findPurchasableStatus(ctx, variant, {
+                    buyer: this.getDefaultBuyer(ctx),
+                    explicitBuyer: false,
+                    sellerId,
+                }),
         );
     }
 
@@ -1278,7 +1306,7 @@ export class ProductVariantService {
         options: { buyer?: Buyer } = {},
     ): Promise<ProductVariantOffer[]> {
         if (options.buyer) {
-            return this.findOffers(ctx, variant, options.buyer, true);
+            return this.findOffers(ctx, variant, options.buyer, true, options.buyer);
         }
         return this.requestCache.get(ctx, `ProductVariantService.offers(${variant.id})`, () =>
             this.findOffers(ctx, variant, this.getDefaultBuyer(ctx), this.getOfferBuyer(ctx) != null),
@@ -1334,13 +1362,22 @@ export class ProductVariantService {
             : this.buyerIdentityService.forCustomer(ctx, undefined);
     }
 
+    /**
+     * `visibilityBuyer` is the explicit buyer whose visibility is checked; without one, that of the
+     * active buyer in the Shop API, as `getPurchasableStatus()` decides.
+     */
     private async findOffers(
         ctx: RequestContext,
         variant: ProductVariant,
         buyer: Buyer,
         withBuyerPrice: boolean,
+        visibilityBuyer?: Buyer,
     ): Promise<ProductVariantOffer[]> {
-        if (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) {
+        // Buyer visibility hides every offer of the variant, or none
+        if (
+            (await this.channelEnabledChecker.getCatalogGateReason(ctx, variant)) ||
+            !(await this.buyerVisibilityService.isVisibleToBuyer(ctx, variant.id, { buyer: visibilityBuyer }))
+        ) {
             return [];
         }
         const shopVariant = await this.getVariantWithPrices(ctx, variant);
@@ -1399,7 +1436,7 @@ export class ProductVariantService {
         offerVariant: ProductVariant;
         buyerPrice?: BuyerPriceResult;
         saleableStock: number;
-        purchasable: { isPurchasable: boolean; reason?: NotPurchasableReason };
+        purchasable: PurchasableStatus;
     }> {
         const shopVariant = await this.getVariantWithPrices(ctx, variant);
         const offerVariant =
@@ -1462,10 +1499,9 @@ export class ProductVariantService {
     private async findPurchasableStatus(
         ctx: RequestContext,
         variant: ProductVariant,
-        buyer: Buyer,
-        sellerId: ID | null,
-        orderId?: ID,
-    ): Promise<{ isPurchasable: boolean; reason?: NotPurchasableReason }> {
+        options: { buyer: Buyer; explicitBuyer: boolean; sellerId: ID | null; orderId?: ID; fresh?: boolean },
+    ): Promise<PurchasableStatus> {
+        const { buyer, explicitBuyer, sellerId, orderId } = options;
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
         // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
         const listed =
@@ -1482,6 +1518,18 @@ export class ProductVariantService {
         const gateReason = await this.channelEnabledChecker.getCatalogGateReason(ctx, variant);
         if (gateReason) {
             return notPurchasable(gateReason);
+        }
+        // Buyer visibility is per variant, so it hides every offer of the variant or none
+        if ((explicitBuyer || ctx.apiType === 'shop') && this.buyerVisibilityService.hasStrategies()) {
+            const visibilityInput = { buyer, fresh: options.fresh };
+            const [visible] = await this.buyerVisibilityService.isVisible(ctx, [variant.id], visibilityInput);
+            if (visible == null) {
+                const detail =
+                    explicitBuyer && ctx.apiType !== 'shop'
+                        ? await this.buyerVisibilityService.explain(ctx, variant.id, visibilityInput)
+                        : undefined;
+                return { ...notPurchasable('NOT_VISIBLE_TO_BUYER'), ...(detail != null ? { detail } : {}) };
+            }
         }
         return (await this.checkOffer(ctx, variant, sellerId, buyer, orderId)).purchasable;
     }

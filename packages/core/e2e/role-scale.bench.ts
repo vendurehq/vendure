@@ -16,7 +16,7 @@
  */
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import fs from 'fs';
 import path from 'path';
 import { Logger as TypeOrmLogger } from 'typeorm';
@@ -118,18 +118,15 @@ describe('Role scale bench', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'scale-store',
-                token: 'scale-store-token',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const store = await createStore(adminClient, {
+            code: 'scale-store',
+            token: 'scale-store-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        const store = createChannel as { id: string; token: string };
         storeAdminChannelToken = store.token;
         storeCount = 2;
         const roleIds: string[] = [];
@@ -150,7 +147,7 @@ describe('Role scale bench', () => {
                 ...storeAdmin,
                 firstName: 'Scale',
                 lastName: 'Store',
-                roleAssignments: [{ roleId: roleIds[0], scope: storeScope(store.id) }],
+                roleAssignments: [{ roleId: roleIds[0], scope: storeScope(store.storeId) }],
             },
         });
         for (let i = 1; i < ROLE_COUNT; i++) {
@@ -161,7 +158,7 @@ describe('Role scale bench', () => {
                     firstName: 'Scale',
                     lastName: String(i),
                     roleAssignments: [
-                        { roleId: roleIds[i], scope: i % 2 ? globalScope : storeScope(store.id) },
+                        { roleId: roleIds[i], scope: i % 2 ? globalScope : storeScope(store.storeId) },
                     ],
                 },
             });

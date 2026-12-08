@@ -5,13 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-strategy';
 import { initializeDataSource } from '../connection/initialize-data-source';
-import { SearchIndexItem } from '../plugin/default-search-plugin/entities/search-index-item.entity';
+import { searchIndexEntities } from '../plugin/default-search-plugin/entities/search-index-entities';
 
 import { coreEntitiesMap } from './entities';
 import { setEntityIdStrategy } from './set-entity-id-strategy';
 
 // Cast as in getAllEntities(): several core entities are abstract STI bases.
-const entities = [...Object.values(coreEntitiesMap), SearchIndexItem] as Array<Type<any>>;
+const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
 
 /**
  * TypeORM's EntityMetadataBuilder creates an index for every STI discriminator, but
@@ -27,7 +27,10 @@ const singlyIndexedColumns = [
     ['region', 'discriminator'],
     ['session', 'type'],
     ['stock_movement', 'discriminator'],
-    ['search_index_item', 'productId'],
+    ['search_item', 'productVariantId'],
+    ['search_item_facet', 'facetValueId'],
+    ['search_item_collection', 'collectionId'],
+    ['search_price', 'productVariantId'],
     ['authentication_method', 'type'],
     ['order_line_reference', 'discriminator'],
 ] as const;

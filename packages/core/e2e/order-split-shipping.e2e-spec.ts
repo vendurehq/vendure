@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -15,7 +17,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf } from './graphql/graphql-shop';
-import { assignProductToChannelDocument, createChannelDocument } from './graphql/shared-definitions';
+import { assignProductToChannelDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -142,19 +144,17 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         const { createSeller } = await adminClient.query(createSellerDocument, {
             input: { name: 'Split seller' },
         });
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'seller-channel',
-                token: 'seller-channel-token',
-                defaultLanguageCode: 'en',
-                defaultCurrencyCode: 'USD',
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-                sellerId: createSeller.id,
-            },
+        const { storeId } = await createStore(adminClient, {
+            code: 'seller-channel',
+            token: 'seller-channel-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+            sellerId: createSeller.id,
         });
-        sellerChannelId = (createChannel as { id: string }).id;
+        sellerChannelId = storeId;
 
         const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: sellerChannelId, productIds: ['T_1'], priceFactor: 1 },

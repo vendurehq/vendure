@@ -5,6 +5,28 @@ generated: true
 
 
 
+<a name="activebuyervisibility"></a>
+
+## activeBuyerVisibility
+
+<GraphQLDoc
+  type="query"
+  typeName="activeBuyerVisibility"
+  typeLinks={{
+    BuyerVisibility: '/reference/graphql-api/shop/object-types#buyervisibility',
+  }}
+>
+{`"""
+What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+and SalesChannel can add the hash, so that buyers who see different catalogs get different
+cached responses. The response of this query is that of the session: do not serve it from a
+shared cache.
+"""
+type Query {
+  activeBuyerVisibility: BuyerVisibility!
+}`}
+</GraphQLDoc>
+
 <a name="activechannel"></a>
 
 ## activeChannel

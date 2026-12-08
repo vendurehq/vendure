@@ -8,16 +8,21 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
+import { TestSearchVisibilityPlugin } from './fixtures/test-plugins/search-visibility-test-plugin';
 import { facetValueFragment } from './graphql/fragments-admin';
 import { FragmentOf } from './graphql/graphql-admin';
-import { getFacetListDocument } from './graphql/shared-definitions';
+import { getCustomerListDocument, getFacetListDocument } from './graphql/shared-definitions';
 import { searchProductsShopDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 
 describe('Default search plugin with UUIDs', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            plugins: [DefaultSearchPlugin.init({ indexStockStatus: true }), DefaultJobQueuePlugin],
+            plugins: [
+                DefaultSearchPlugin.init({ indexStockStatus: true }),
+                DefaultJobQueuePlugin,
+                TestSearchVisibilityPlugin,
+            ],
             entityOptions: {
                 entityIdStrategy: new UuidIdStrategy(),
             },
@@ -96,5 +101,53 @@ describe('Default search plugin with UUIDs', () => {
             'Slr Camera',
             'Tripod',
         ]);
+    });
+
+    it('applies buyer visibility with UUID ids', async () => {
+        const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
+        const customer = customers.items[0];
+        const allPlants = await shopClient.query(searchProductsShopDocument, {
+            input: {
+                facetValueFilters: [{ and: plantsFacetValue.id }],
+                groupByProduct: false,
+                sort: { name: SortOrder.ASC },
+            },
+        });
+        const bonsai = allPlants.search.items.find(i => i.productName === 'Bonsai Tree')!;
+
+        const lift = await TestSearchVisibilityPlugin.restrictCustomer(server.app, customer.id, [
+            bonsai.productVariantId,
+        ]);
+        try {
+            await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
+            const restricted = await shopClient.query(searchProductsShopDocument, {
+                input: {
+                    facetValueFilters: [{ and: plantsFacetValue.id }],
+                    groupByProduct: true,
+                    sort: { name: SortOrder.ASC },
+                },
+            });
+            expect(restricted.search.items.map(i => i.productName)).toEqual(['Bonsai Tree']);
+            expect(restricted.search.totalItems).toBe(1);
+        } finally {
+            await shopClient.asAnonymousUser();
+            await lift();
+        }
+
+        const liftEmpty = await TestSearchVisibilityPlugin.restrictCustomer(server.app, customer.id, []);
+        try {
+            await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
+            const none = await shopClient.query(searchProductsShopDocument, {
+                input: {
+                    facetValueFilters: [{ and: plantsFacetValue.id }],
+                    groupByProduct: true,
+                },
+            });
+            expect(none.search.items).toEqual([]);
+            expect(none.search.totalItems).toBe(0);
+        } finally {
+            await shopClient.asAnonymousUser();
+            await liftEmpty();
+        }
     });
 });

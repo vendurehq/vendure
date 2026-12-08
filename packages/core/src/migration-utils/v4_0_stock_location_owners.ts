@@ -67,14 +67,10 @@ export async function migrateStockLocationOwners(
     const shared: SharedStockLocation[] = [];
     for (const location of locations) {
         const channels = [...location.channels].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-        const others = channels.filter(c => !idsAreEqual(c.id, defaultChannel.id));
-        const owner =
-            others.length === 1
-                ? others[0]
-                : (channels.find(c => idsAreEqual(c.id, defaultChannel.id)) ?? channels[0] ?? defaultChannel);
+        const { owner, shared: isShared } = chooseStockLocationOwner(channels, defaultChannel);
         const ownerStoreId = getStoreIdOfChannel(owner.id);
         await repository.update(location.id, { ownerStoreId });
-        if (others.length > 1) {
+        if (isShared) {
             shared.push({
                 stockLocationId: location.id,
                 name: location.name,
@@ -89,4 +85,26 @@ export async function migrateStockLocationOwners(
         );
     }
     return { migrated: locations.length, shared };
+}
+
+/**
+ * The owner of a v3 StockLocation, from its Channels, oldest first: the one Channel other than the
+ * default Channel, or, when several others had it, the default Channel if it had it, and
+ * otherwise the oldest. `shared` is true when several Channels other than the default one had it.
+ * The migration report predicts the owners with it.
+ *
+ * @internal
+ */
+export function chooseStockLocationOwner<C extends { id: ID }>(
+    channelsOldestFirst: C[],
+    defaultChannel: C,
+): { owner: C; shared: boolean } {
+    const others = channelsOldestFirst.filter(c => !idsAreEqual(c.id, defaultChannel.id));
+    const owner =
+        others.length === 1
+            ? others[0]
+            : (channelsOldestFirst.find(c => idsAreEqual(c.id, defaultChannel.id)) ??
+              channelsOldestFirst[0] ??
+              defaultChannel);
+    return { owner, shared: others.length > 1 };
 }

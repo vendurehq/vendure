@@ -1,13 +1,11 @@
 import { CurrencyCode, LanguageCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import { ID, Market, PriceList, PriceListEntry, PriceListTarget } from '@vendure/core';
-import { E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import { createStore, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 
-import { createChannelDocument } from '../graphql/shared-definitions';
-
 /**
- * Creates a Channel, and so its Store, Market, SalesChannel and base lists, and returns its id as
- * the database holds it.
+ * Creates a Store, with its Market, SalesChannel and base lists, and returns its id as the
+ * database holds it.
  */
 export async function createPriceTestChannel(
     adminClient: SimpleGraphQLClient,
@@ -15,27 +13,22 @@ export async function createPriceTestChannel(
     currencies: CurrencyCode[] = [CurrencyCode.EUR],
 ): Promise<string> {
     adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-        input: {
-            code,
-            token: code,
-            defaultLanguageCode: LanguageCode.en,
-            defaultCurrencyCode: currencies[0],
-            availableCurrencyCodes: currencies,
-            pricesIncludeTax: false,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        },
+    const { storeId } = await createStore(adminClient, {
+        code,
+        token: code,
+        defaultLanguageCode: LanguageCode.en,
+        currencyCode: currencies[0],
+        availableCurrencyCodes: currencies,
+        pricesIncludeTax: false,
+        defaultShippingZoneId: 'T_1',
+        defaultTaxZoneId: 'T_1',
     });
-    if (!('id' in channel)) {
-        throw new Error('Could not create the Channel');
-    }
-    return channel.id.replace(/^T_/, '');
+    return storeId.replace(/^T_/, '');
 }
 
 /**
  * Adds a Market to the Store. Under the Channel shim a Market is only written with its Channel, so
- * this creates a Channel and moves its Market to the Store.
+ * this creates a Store and moves its Market to the Store.
  */
 export async function addPriceTestMarket(
     adminClient: SimpleGraphQLClient,

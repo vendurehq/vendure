@@ -11,7 +11,7 @@ import {
     TransactionalConnection,
     TranslatorService,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,6 @@ import { reindexDocument, searchProductsAdminDocument } from './graphql/admin-de
 import {
     assignFacetsToChannelDocument,
     assignProductToChannelDocument,
-    createChannelDocument,
     createFacetDocument,
     createProductDocument,
     getFacetWithValuesDocument,
@@ -274,20 +273,18 @@ describe('Translation', () => {
                 },
             });
             facetId = createFacet.id;
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'german-store',
-                    token: STORE_TOKEN,
-                    defaultLanguageCode: LanguageCode.de,
-                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
-                    defaultCurrencyCode: CurrencyCode.EUR,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'german-store',
+                token: STORE_TOKEN,
+                defaultLanguageCode: LanguageCode.de,
+                availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             await adminClient.query(assignFacetsToChannelDocument, {
-                input: { channelId: (createChannel as { id: string }).id, facetIds: [facetId] },
+                input: { channelId: storeId, facetIds: [facetId] },
             });
         });
 
@@ -327,21 +324,19 @@ describe('Translation', () => {
                     },
                 });
                 otherProductId = createProduct.id;
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'german-search-store',
-                        token: SEARCH_STORE_TOKEN,
-                        defaultLanguageCode: LanguageCode.de,
-                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
-                        defaultCurrencyCode: CurrencyCode.EUR,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const { storeId } = await createStore(adminClient, {
+                    code: 'german-search-store',
+                    token: SEARCH_STORE_TOKEN,
+                    defaultLanguageCode: LanguageCode.de,
+                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+                    currencyCode: CurrencyCode.EUR,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
                 await adminClient.query(assignProductToChannelDocument, {
                     input: {
-                        channelId: (createChannel as { id: string }).id,
+                        channelId: storeId,
                         productIds: ['T_1', otherProductId],
                     },
                 });

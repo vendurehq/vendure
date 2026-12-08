@@ -13,7 +13,7 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import { ensureStoreMirrorInSync } from '@vendure/core/dist/migration-utils/v4_0_stores_mirror';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -23,7 +23,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
 import { graphql } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
 import {
     dropV3CatalogAssignmentTables,
     rewindCatalogAssignmentsToV3Tables,
@@ -106,30 +105,26 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'mig-catalog-b',
-                token: 'mig-catalog-b',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const createdStore = await createStore(adminClient, {
+            code: 'mig-catalog-b',
+            token: 'mig-catalog-b',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelBId = (createChannel as any).id;
-        const { createChannel: channelC } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'mig-catalog-c',
-                token: 'mig-catalog-c',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        channelBId = createdStore.storeId;
+        const channelC = await createStore(adminClient, {
+            code: 'mig-catalog-c',
+            token: 'mig-catalog-c',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelCId = (channelC as any).id;
+        channelCId = channelC.storeId;
         const { createCollection: collection } = await adminClient.query(createCollection, {
             input: {
                 filters: [],

@@ -1,27 +1,25 @@
-import {
-    Permission,
-    QuerySearchArgs,
-    SearchInput,
-    SearchResponse,
-} from '@vendure/common/lib/generated-types';
-import { Omit } from '@vendure/common/lib/omit';
+import { Permission, QuerySearchArgs } from '@vendure/common/lib/generated-types';
+import { GraphQLResolveInfo } from 'graphql';
+
+import { isFieldInSelection } from '../../../api/common/is-field-in-selection';
+import { RequestContext } from '../../../api/common/request-context';
+import { Allow } from '../../../api/decorators/allow.decorator';
+import { Ctx } from '../../../api/decorators/request-context.decorator';
+import { SearchResolver as BaseSearchResolver } from '../../../api/resolvers/admin/search.resolver';
 import {
     Args,
+    Info,
     Mutation,
     Parent,
     Query,
     ResolveField,
     Resolver,
 } from '../../../common/nestjs-graphql-internals';
-
-import { RequestContext } from '../../../api/common/request-context';
-import { Allow } from '../../../api/decorators/allow.decorator';
-import { Ctx } from '../../../api/decorators/request-context.decorator';
-import { SearchResolver as BaseSearchResolver } from '../../../api/resolvers/admin/search.resolver';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
-import { FulltextSearchService } from '../fulltext-search.service';
+import { FulltextSearchResult, FulltextSearchService } from '../fulltext-search.service';
 import { SearchJobBufferService } from '../search-job-buffer/search-job-buffer.service';
+import { SearchStrategyInclude } from '../search-strategy/search-strategy';
 
 @Resolver('SearchResponse')
 export class ShopFulltextSearchResolver implements Pick<
@@ -35,29 +33,23 @@ export class ShopFulltextSearchResolver implements Pick<
     async search(
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySearchArgs,
-    ): Promise<Omit<SearchResponse, 'facetValues' | 'collections'>> {
-        const result = await this.fulltextSearchService.search(ctx, args.input, true);
-        // ensure the facetValues property resolver has access to the input args
-        (result as any).input = args.input;
-        return result;
+        @Info() info: GraphQLResolveInfo,
+    ): Promise<FulltextSearchResult> {
+        return this.fulltextSearchService.search(ctx, args.input, true, includeOf(info));
     }
 
     @ResolveField()
     async facetValues(
-        @Ctx() ctx: RequestContext,
-        @Parent() parent: { input: SearchInput },
+        @Parent() parent: FulltextSearchResult,
     ): Promise<Array<{ facetValue: FacetValue; count: number }>> {
-        const facetValues = await this.fulltextSearchService.facetValues(ctx, parent.input, true);
-        return facetValues.filter(i => !i.facetValue.facet.isPrivate);
+        return parent.facetValues.filter(i => !i.facetValue.facet.isPrivate);
     }
 
     @ResolveField()
     async collections(
-        @Ctx() ctx: RequestContext,
-        @Parent() parent: { input: SearchInput },
+        @Parent() parent: FulltextSearchResult,
     ): Promise<Array<{ collection: Collection; count: number }>> {
-        const collections = await this.fulltextSearchService.collections(ctx, parent.input, true);
-        return collections.filter(i => !i.collection.isPrivate);
+        return parent.collections.filter(i => !i.collection.isPrivate);
     }
 }
 
@@ -73,27 +65,23 @@ export class AdminFulltextSearchResolver implements BaseSearchResolver {
     async search(
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySearchArgs,
-    ): Promise<Omit<SearchResponse, 'facetValues' | 'collections'>> {
-        const result = await this.fulltextSearchService.search(ctx, args.input, false);
-        // ensure the facetValues property resolver has access to the input args
-        (result as any).input = args.input;
-        return result;
+        @Info() info: GraphQLResolveInfo,
+    ): Promise<FulltextSearchResult> {
+        return this.fulltextSearchService.search(ctx, args.input, false, includeOf(info));
     }
 
     @ResolveField()
     async facetValues(
-        @Ctx() ctx: RequestContext,
-        @Parent() parent: { input: SearchInput },
+        @Parent() parent: FulltextSearchResult,
     ): Promise<Array<{ facetValue: FacetValue; count: number }>> {
-        return this.fulltextSearchService.facetValues(ctx, parent.input, false);
+        return parent.facetValues;
     }
 
     @ResolveField()
     async collections(
-        @Ctx() ctx: RequestContext,
-        @Parent() parent: { input: SearchInput },
+        @Parent() parent: FulltextSearchResult,
     ): Promise<Array<{ collection: Collection; count: number }>> {
-        return this.fulltextSearchService.collections(ctx, parent.input, false);
+        return parent.collections;
     }
 
     @Mutation()
@@ -115,4 +103,19 @@ export class AdminFulltextSearchResolver implements BaseSearchResolver {
         void this.searchJobBufferService.runPendingSearchUpdates();
         return { success: true };
     }
+}
+
+/**
+ * The parts of the search which the query selects, so that the one statement of the search
+ * computes only those.
+ */
+function includeOf(info: GraphQLResolveInfo): SearchStrategyInclude {
+    const selected = (field: string) => isFieldInSelection(info, field, []);
+    return {
+        items: selected('items'),
+        totalItems: selected('totalItems'),
+        facetValues: selected('facetValues'),
+        collections: selected('collections'),
+        prices: selected('prices'),
+    };
 }

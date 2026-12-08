@@ -14,6 +14,7 @@ import {
 import {
     createMarket,
     createSalesChannel,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
 } from '@vendure/testing';
@@ -107,29 +108,16 @@ describe('StockLocation owners and resolution', () => {
         `);
         defaultStoreId = activeChannel.id;
         defaultLocationId = stockLocations.items[0].id;
-        const { createChannel } = await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'stock-b',
-                    token: STORE_B_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
-        storeBId = createChannel.id;
+        const createdStore = await createStore(adminClient, {
+            code: 'stock-b',
+            token: STORE_B_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
+        storeBId = createdStore.storeId;
         await adminClient.query(
             gql`
                 mutation ($input: AssignProductsToChannelInput!) {
@@ -419,30 +407,17 @@ describe('StockLocation owners and resolution', () => {
 
     it('reports the migrated locations which several Stores share', async () => {
         const connection = server.app.get(TransactionalConnection);
-        const { createChannel } = await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'stock-c',
-                    token: 'stock-store-c',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
+        const createdStore = await createStore(adminClient, {
+            code: 'stock-c',
+            token: 'stock-store-c',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
         await adminClient.query(ASSIGN_LOCATIONS, {
-            input: { stockLocationIds: [warehouseId], channelId: createChannel.id },
+            input: { stockLocationIds: [warehouseId], channelId: createdStore.storeId },
         });
         const warehouse = decodeId(warehouseId);
         await connection.rawConnection.getRepository(StockLocation).update(warehouse, { ownerStoreId: null });

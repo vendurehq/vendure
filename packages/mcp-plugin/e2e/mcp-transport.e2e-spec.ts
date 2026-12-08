@@ -1,5 +1,5 @@
 import { AnonymousSession, mergeConfig, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, TestServer } from '@vendure/testing';
+import { createStore, createTestEnvironment, TestServer } from '@vendure/testing';
 import { gql } from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -88,31 +88,16 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
             }
         `);
         const zoneId = zones.items[0].id;
-        const created = await adminClient.query(
-            gql`
-                mutation Create($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        __typename
-                        ... on Channel {
-                            id
-                            token
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'second-channel',
-                    token: 'second-channel-token',
-                    defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zoneId,
-                    defaultTaxZoneId: zoneId,
-                },
-            },
-        );
-        secondChannelToken = created.createChannel.token;
+        const created = await createStore(adminClient, {
+            code: 'second-channel',
+            token: 'second-channel-token',
+            defaultLanguageCode: active.activeChannel.defaultLanguageCode,
+            currencyCode: active.activeChannel.defaultCurrencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zoneId,
+            defaultTaxZoneId: zoneId,
+        });
+        secondChannelToken = created.token;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

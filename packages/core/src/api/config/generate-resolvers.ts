@@ -327,6 +327,7 @@ function generateCustomFieldResolvers(
                                     ctx,
                                     fieldDef,
                                     eagerEntity,
+                                    entityName,
                                 ),
                                 fieldDef,
                             );

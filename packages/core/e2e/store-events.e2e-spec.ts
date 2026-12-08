@@ -1,6 +1,6 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { CollectionStoreEvent, EventBus, ProductStoreEvent } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -11,7 +11,6 @@ import { graphql } from './graphql/graphql-admin';
 import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     removeProductFromChannelDocument,
 } from './graphql/shared-definitions';
@@ -44,18 +43,15 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         eventBus.ofType(ProductStoreEvent).subscribe(event => productEvents.push(event));
         eventBus.ofType(CollectionStoreEvent).subscribe(event => collectionEvents.push(event));
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'store-events',
-                token: 'store-events',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
-        });
-        channelId = (createChannel as { id: string }).id;
+        ({ storeId: channelId } = await createStore(adminClient, {
+            code: 'store-events',
+            token: 'store-events',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        }));
         const { createCollection } = await adminClient.query(createCollectionDocument, {
             input: {
                 filters: [],

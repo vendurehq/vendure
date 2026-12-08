@@ -45,7 +45,7 @@ interface ProductVariantOffer {
     price: number | null;
     priceWithTax: number | null;
     saleableStock: number;
-    purchasable: { isPurchasable: boolean; reason?: NotPurchasableReason };
+    purchasable: PurchasableStatus;
     buyerPrice?: { price: number; priceWithTax: number };
 }
 ```
@@ -81,7 +81,7 @@ The saleable stock of the offer's stock locations. `Number.MAX_SAFE_INTEGER` whe
 not tracked.
 ### purchasable
 
-<MemberInfo kind="property" type={`{ isPurchasable: boolean; reason?: <a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> }`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/purchasable-status#purchasablestatus'>PurchasableStatus</a>`}   />
 
 Whether the buyer can buy the offer and, if not, why.
 ### buyerPrice

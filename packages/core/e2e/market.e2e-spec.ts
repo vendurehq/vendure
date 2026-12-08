@@ -1234,6 +1234,58 @@ describe('Markets', () => {
             }
         });
 
+        // A search plugin re-prices a Market on these events
+        it("publishes the Markets which a change of a Channel's currencies creates or moves", async () => {
+            const store = await createStore(adminClient, {
+                code: 'currency-events-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            const events: MarketEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(MarketEvent)
+                .subscribe(event => events.push(event));
+            const summary = () =>
+                events.map(e => [e.type, e.entity.currencyCode, (e.input as any)?.currencyCode ?? null]);
+            try {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, defaultCurrencyCode: CurrencyCode.EUR },
+                });
+                // The default Market moves to EUR, and a new Market keeps GBP
+                await vi.waitFor(() =>
+                    expect(summary()).toEqual(
+                        expect.arrayContaining([
+                            ['updated', CurrencyCode.EUR, CurrencyCode.EUR],
+                            ['created', CurrencyCode.GBP, null],
+                        ]),
+                    ),
+                );
+                expect(events.length).toBe(2);
+                expect(events.find(e => e.type === 'updated')?.entity.id.toString()).toBe(
+                    String(store.defaultMarketId).replace(/^T_/, ''),
+                );
+
+                events.length = 0;
+                await adminClient.query(updateChannelDocument, {
+                    input: {
+                        id: store.storeId,
+                        availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.GBP, CurrencyCode.USD],
+                    },
+                });
+                await vi.waitFor(() => expect(summary()).toEqual([['created', CurrencyCode.USD, null]]));
+
+                // A change which writes the mirror but no Market publishes none
+                events.length = 0;
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, code: 'currency-events-store-2' },
+                });
+                await new Promise(resolve => setTimeout(resolve, 100));
+                expect(events).toEqual([]);
+            } finally {
+                subscription.unsubscribe();
+            }
+        });
+
         it('refuses to delete a Channel whose Store has placed Orders, and deletes its draft Orders with it', async () => {
             const store = await createStore(adminClient, {
                 code: 'orders-store',

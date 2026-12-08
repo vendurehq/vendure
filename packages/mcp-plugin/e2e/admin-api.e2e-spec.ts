@@ -8,7 +8,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -1038,30 +1038,16 @@ describe('MCP admin API', () => {
                     }
                 }
             `);
-            const created = await adminClient.query(
-                gql`
-                    mutation CreateApprovalChannel($input: CreateChannelInput!) {
-                        createChannel(input: $input) {
-                            __typename
-                            ... on Channel {
-                                token
-                            }
-                        }
-                    }
-                `,
-                {
-                    input: {
-                        code: 'grant-approval-channel',
-                        token: 'grant-approval-channel-token',
-                        defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                        defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: zones.items[0].id,
-                        defaultTaxZoneId: zones.items[0].id,
-                    },
-                },
-            );
-            secondChannelToken = created.createChannel.token;
+            const created = await createStore(adminClient, {
+                code: 'grant-approval-channel',
+                token: 'grant-approval-channel-token',
+                defaultLanguageCode: active.activeChannel.defaultLanguageCode,
+                currencyCode: active.activeChannel.defaultCurrencyCode,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: zones.items[0].id,
+                defaultTaxZoneId: zones.items[0].id,
+            });
+            secondChannelToken = created.token;
             expect(secondChannelToken).toBeDefined();
 
             // Approve while sending the second channel's token, exactly as the dashboard does.

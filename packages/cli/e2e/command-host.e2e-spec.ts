@@ -422,6 +422,7 @@ describe('Command host E2E', () => {
                 'explain',
                 'guide',
                 'migrate_generate',
+                'migrate_channels',
                 'migrate_revert',
                 'migrate_run',
                 'seed',

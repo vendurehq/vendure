@@ -2,6 +2,7 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -16,7 +17,6 @@ import { ResultOf } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     getCustomerListDocument,
     getOrdersListDocument,
     getProductWithVariantsDocument,
@@ -53,28 +53,24 @@ describe('Channelaware orders', () => {
         customerUser = customers.items[0];
         await shopClient.asUserWithCredentials(customerUser.emailAddress, 'test');
 
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'second-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'third-channel',
-                token: THIRD_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'third-channel',
+            token: THIRD_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
         product1 = (

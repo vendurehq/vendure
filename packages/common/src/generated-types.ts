@@ -5139,6 +5139,8 @@ export enum NotPurchasableReason {
   NOT_IN_SALES_CHANNEL = 'NOT_IN_SALES_CHANNEL',
   /** The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel */
   NOT_LISTED = 'NOT_LISTED',
+  /** A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0 */
+  NOT_VISIBLE_TO_BUYER = 'NOT_VISIBLE_TO_BUYER',
   /** The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request) */
   NO_BUYER_PRICE = 'NO_BUYER_PRICE',
   /** The ProductVariant tracks its inventory and has no saleable stock */
@@ -5189,12 +5191,22 @@ export type Offer = {
   price?: Maybe<Scalars['Money']['output']>;
   /** The catalog price with tax. Null when the offer has no price in the active Market */
   priceWithTax?: Maybe<Scalars['Money']['output']>;
+  /** Whether the offer can be bought. Buyer visibility is checked only with a `buyer`. Since 4.0.0 */
   purchasable: PurchasableStatus;
   seller?: Maybe<Seller>;
   /** The Seller of the offer. Null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   /** The stock level of the offer's stock locations, as the StockDisplayStrategy gives it */
   stockLevel: Scalars['String']['output'];
+};
+
+
+/**
+ * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+ * an approved Listing. Since 4.0.0
+ */
+export type OfferPurchasableArgs = {
+  buyer?: InputMaybe<PurchasableBuyerInput>;
 };
 
 export type Order = Node & {
@@ -6474,9 +6486,19 @@ export type PriceRange = {
   min: Scalars['Money']['output'];
 };
 
+/** A range of prices, both inclusive. Since 4.0.0 */
+export type PriceRangeInput = {
+  max: Scalars['Money']['input'];
+  min: Scalars['Money']['input'];
+};
+
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
+  /**
+   * The Channels of the Stores which have the Product, including a Store where only a Seller sells
+   * one of its variants, through an approved Listing.
+   */
   channels: Array<Channel>;
   collections: Array<Collection>;
   createdAt: Scalars['DateTime']['output'];
@@ -6745,6 +6767,10 @@ export type ProductTranslationInput = {
 export type ProductVariant = Node & {
   __typename?: 'ProductVariant';
   assets: Array<Asset>;
+  /**
+   * The Channels of the Stores which have the variant, including a Store where only a Seller sells
+   * it, through an approved Listing.
+   */
   channels: Array<Channel>;
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
@@ -6792,7 +6818,8 @@ export type ProductVariant = Node & {
   productId: Scalars['ID']['output'];
   /**
    * Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-   * status of the shop's own offer, as for `price`. Since 4.0.0
+   * status of the shop's own offer, as for `price`. Buyer visibility is checked only with a `buyer`.
+   * Since 4.0.0
    */
   purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
@@ -6828,6 +6855,11 @@ export type ProductVariant = Node & {
   updatedAt: Scalars['DateTime']['output'];
   /** When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings */
   useGlobalOutOfStockThreshold: Scalars['Boolean']['output'];
+};
+
+
+export type ProductVariantPurchasableArgs = {
+  buyer?: InputMaybe<PurchasableBuyerInput>;
 };
 
 
@@ -7126,9 +7158,24 @@ export type ProvinceTranslationInput = {
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The buyer to check `purchasable` for. Since 4.0.0 */
+export type PurchasableBuyerInput = {
+  /**
+   * The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+   * which must check that the Customer belongs to it
+   */
+  companyId?: InputMaybe<Scalars['ID']['input']>;
+  customerId: Scalars['ID']['input'];
+};
+
 /** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */
 export type PurchasableStatus = {
   __typename?: 'PurchasableStatus';
+  /**
+   * More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
+   * and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
+   */
+  detail?: Maybe<Scalars['String']['output']>;
   isPurchasable: Scalars['Boolean']['output'];
   /** The reason the ProductVariant cannot be bought, or null when it can */
   reason?: Maybe<NotPurchasableReason>;
@@ -8271,6 +8318,12 @@ export type SearchInput = {
   collectionSlugs?: InputMaybe<Array<Scalars['String']['input']>>;
   facetValueFilters?: InputMaybe<Array<FacetValueFilterInput>>;
   groupByProduct?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRange?: InputMaybe<PriceRangeInput>;
+  /** Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRangeWithTax?: InputMaybe<PriceRangeInput>;
+  /** Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0 */
+  purchasable?: InputMaybe<Scalars['Boolean']['input']>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<SearchResultSortParameter>;
   take?: InputMaybe<Scalars['Int']['input']>;
@@ -8287,32 +8340,64 @@ export type SearchResponse = {
   collections: Array<CollectionResult>;
   facetValues: Array<FacetValueResult>;
   items: Array<SearchResult>;
+  /** The prices of the results. Since 4.0.0 */
+  prices: SearchResponsePriceData;
   totalItems: Scalars['Int']['output'];
+};
+
+/**
+ * The lowest and highest price of the results, after every filter. Results without a price are left
+ * out, and a range is null when no result has a price. Since 4.0.0
+ */
+export type SearchResponsePriceData = {
+  __typename?: 'SearchResponsePriceData';
+  range?: Maybe<PriceRange>;
+  rangeWithTax?: Maybe<PriceRange>;
 };
 
 export type SearchResult = {
   __typename?: 'SearchResult';
-  /** An array of ids of the Channels in which this result appears */
+  /**
+   * An array of ids of the Channels in which this result appears
+   * @deprecated Use storeIds
+   */
   channelIds: Array<Scalars['ID']['output']>;
   /** An array of ids of the Collections in which this result appears */
   collectionIds: Array<Scalars['ID']['output']>;
-  currencyCode: CurrencyCode;
+  /** The currency of the Market of the request, or null when the request has no Market */
+  currencyCode?: Maybe<CurrencyCode>;
   description: Scalars['String']['output'];
   enabled: Scalars['Boolean']['output'];
   facetIds: Array<Scalars['ID']['output']>;
   facetValueIds: Array<Scalars['ID']['output']>;
-  price: SearchResultPrice;
-  priceWithTax: SearchResultPrice;
+  /**
+   * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   */
+  offerPriceRange?: Maybe<PriceRange>;
+  /** As offerPriceRange, with tax. Since 4.0.0 */
+  offerPriceRangeWithTax?: Maybe<PriceRange>;
+  /** The price in the Market of the request, or null without one: see SearchResultPrice */
+  price?: Maybe<SearchResultPrice>;
+  /** The price with tax in the Market of the request, or null without one: see SearchResultPrice */
+  priceWithTax?: Maybe<SearchResultPrice>;
   productAsset?: Maybe<SearchResultAsset>;
   productId: Scalars['ID']['output'];
   productName: Scalars['String']['output'];
   productVariantAsset?: Maybe<SearchResultAsset>;
   productVariantId: Scalars['ID']['output'];
   productVariantName: Scalars['String']['output'];
+  /**
+   * Whether the result can be bought in the Market of the request: its default offer is on sale there,
+   * has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+   */
+  purchasable: PurchasableStatus;
   /** A relevance score for the result. Differs between database implementations */
   score: Scalars['Float']['output'];
   sku: Scalars['String']['output'];
   slug: Scalars['String']['output'];
+  /** An array of ids of the Stores which have this result */
+  storeIds: Array<Scalars['ID']['output']>;
 };
 
 export type SearchResultAsset = {
@@ -8322,7 +8407,11 @@ export type SearchResultAsset = {
   preview: Scalars['String']['output'];
 };
 
-/** The price of a search result product, either as a range or as a single price */
+/**
+ * The price of a search result product, either as a range or as a single price. It is the price of
+ * the default offer (the buy box) in the Market of the request. A variant without a price in the
+ * Market has a null price, and is sorted after the variants with a price.
+ */
 export type SearchResultPrice = PriceRange | SinglePrice;
 
 export type SearchResultSortParameter = {

@@ -13,7 +13,7 @@ import {
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -23,7 +23,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
@@ -46,20 +45,18 @@ describe('Scope visibility', () => {
     const sellerAdmin = { emailAddress: 'visibility-seller@test.com', ...credentials };
     const mixedAdmin = { emailAddress: 'visibility-mixed@test.com', ...credentials };
 
-    async function createChannel(code: string, sellerId?: string) {
-        const { createChannel: created } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: `${code}-token`,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-                sellerId,
-            },
+    async function createTestStore(code: string, sellerId?: string) {
+        const { storeId, token } = await createStore(adminClient, {
+            code,
+            token: `${code}-token`,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+            sellerId,
         });
-        return created as { id: string; token: string };
+        return { id: storeId, token };
     }
 
     beforeAll(async () => {
@@ -73,9 +70,9 @@ describe('Scope visibility', () => {
             .id;
         sellerTwo = (await adminClient.query(CREATE_SELLER, { input: { name: 'Seller two' } })).createSeller
             .id;
-        storeA = await createChannel('visibility-a', sellerOne);
-        storeB = await createChannel('visibility-b', sellerTwo);
-        storeC = await createChannel('visibility-c');
+        storeA = await createTestStore('visibility-a', sellerOne);
+        storeB = await createTestStore('visibility-b', sellerTwo);
+        storeC = await createTestStore('visibility-c');
 
         const readerPermissions = [
             Permission.ReadChannel,
@@ -301,7 +298,7 @@ describe('Scope visibility', () => {
             const strategy = server.app.get(ConfigService).authOptions.sessionCacheStrategy;
             const clear = vi.spyOn(strategy, 'clear');
 
-            const created = await createChannel('visibility-cache');
+            const created = await createTestStore('visibility-cache');
             expect(clear).not.toHaveBeenCalled();
 
             await adminClient.query(updateChannelDocument, {

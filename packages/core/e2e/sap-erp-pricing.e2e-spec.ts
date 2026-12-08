@@ -14,7 +14,7 @@ import {
     ShippingCalculator,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -441,18 +441,6 @@ const UPDATE_VARIANTS = gql`
     mutation SapUpdateVariants($input: [UpdateProductVariantInput!]!) {
         updateProductVariants(input: $input) {
             id
-        }
-    }
-`;
-const CREATE_CHANNEL = gql`
-    mutation SapCreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
-            }
-            ... on ErrorResult {
-                message
-            }
         }
     }
 `;
@@ -1460,20 +1448,18 @@ describe('SAP-style ERP pricing', () => {
         });
 
         it("limits a draft order's free goods by the stock of the order's channel", async () => {
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code: 'sap-channel-b',
-                    token: 'sap-channel-b-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                    trackInventory: false,
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'sap-channel-b',
+                token: 'sap-channel-b-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+                trackInventory: false,
             });
             await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: createChannel.id, productIds: [NUT, GIFT], priceFactor: 1 },
+                input: { channelId: storeId, productIds: [NUT, GIFT], priceFactor: 1 },
             });
             // The default Channel tracks GIFT and has 1 in stock; channel B doesn't track it.
             await adminClient.query(UPDATE_VARIANTS, {

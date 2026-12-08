@@ -26,7 +26,7 @@ const DASHBOARD_PLAYWRIGHT_PORTS = 2;
  * can run the e2e tests of several packages at once, and the ranges of the slots never overlap, so
  * that several checkouts can run them at once.
  * A new package moves the ranges of the packages after it. That is safe, because a slot belongs to
- * one checkout.
+ * one run at a time.
  *
  * @param {string} packagesDir The `packages` folder.
  * @param {string} packageName The folder name of the package, for example `core`.

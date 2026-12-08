@@ -1,6 +1,6 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 
-import { catalogAdmin, orderAdmin } from './permissions';
+import { catalogAdmin, catalogAndOrderReader, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
 
 export * from './load-fixture';
@@ -12,7 +12,7 @@ export const singleShop: FixtureDefinition = {
     description: 'One Channel only',
     stockLocations: [{ name: 'Second Warehouse', channels: [DEFAULT] }],
     admins: [{ name: 'orders', permissions: orderAdmin, channels: [DEFAULT] }],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: [DEFAULT] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: [DEFAULT] }],
     customers: [{ emailAddress: 'ann@example.com', channel: DEFAULT }],
     customerGroups: [{ name: 'VIP', members: [{ channel: DEFAULT, emailAddress: 'ann@example.com' }] }],
     collections: [{ name: 'featured', channels: [DEFAULT] }],
@@ -52,8 +52,10 @@ export const regions: FixtureDefinition = {
     admins: [
         { name: 'head-office', permissions: catalogAdmin, channels: [DEFAULT] },
         { name: 'dach', permissions: orderAdmin, channels: ['de', 'at', 'ch'] },
+        // A catalog manager who also reads the orders of one Store
+        { name: 'de-catalog', permissions: catalogAndOrderReader, channels: ['de'] },
     ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['ch'] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: ['ch'] }],
     customers: [
         { emailAddress: 'ann@example.com', channel: 'de' },
         { emailAddress: 'ben@example.com', channel: 'ch' },
@@ -81,7 +83,7 @@ export const touchpoints: FixtureDefinition = {
         { name: 'manager', permissions: catalogAdmin, channels: [DEFAULT] },
         { name: 'support', permissions: orderAdmin, channels: ['web', 'app'] },
     ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['app'] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: ['app'] }],
     customers: [{ emailAddress: 'ann@example.com', channel: 'web' }],
     collections: [{ name: 'featured', channels: ['web', 'app'] }],
     promotions: [{ name: 'welcome', channels: ['web', 'app'] }],
@@ -107,7 +109,7 @@ export const tenants: FixtureDefinition = {
         { name: 'acme-admin', permissions: orderAdmin, channels: ['acme'] },
         { name: 'globex-admin', permissions: orderAdmin, channels: ['globex'] },
     ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['acme'] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: ['acme'] }],
     // The same email address is a different Customer on each tenant
     customers: [
         { emailAddress: 'ann@example.com', channel: 'acme' },
@@ -144,7 +146,7 @@ export const b2bSegments: FixtureDefinition = {
         { name: 'sales', permissions: orderAdmin, channels: [DEFAULT] },
         { name: 'key-accounts', permissions: orderAdmin, channels: ['wholesale', 'trade'] },
     ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['wholesale'] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: ['wholesale'] }],
     customers: [
         { emailAddress: 'retail@example.com', channel: DEFAULT },
         { emailAddress: 'wholesale@example.com', channel: 'wholesale' },
@@ -164,6 +166,19 @@ export const b2bSegments: FixtureDefinition = {
         { channel: 'trade', emailAddress: 'builder@example.com', products: ['poster'] },
     ],
 };
+
+/**
+ * The `poolForChannel` option which gives each Channel the CustomerPool which the fixture declares,
+ * or `undefined` when every Channel is in the default pool.
+ */
+export function fixturePools(
+    fixture: FixtureDefinition,
+): ((channel: { code: string }) => string) | undefined {
+    const pools = new Map((fixture.channels ?? []).map(c => [c.code, c.customerPool ?? 'default']));
+    return [...pools.values()].some(pool => pool !== 'default')
+        ? channel => pools.get(channel.code) ?? 'default'
+        : undefined;
+}
 
 /**
  * The fixtures which need no plugin. A test server cannot change its plugins within one spec

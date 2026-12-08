@@ -18,10 +18,9 @@ import {
     User,
 } from '@vendure/core';
 import {
-    createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import fs from 'fs';
@@ -33,18 +32,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createRoleDocument,
     deleteAdministratorDocument,
     getAdministratorsDocument,
-    getCustomerListDocument,
     getGlobalSettingsDocument,
     getProductListDocument,
     MeDocument,
@@ -203,10 +199,6 @@ describe('RoleAssignment security matrix', () => {
     type Pair = { roleId: string; scope: Scope };
     const A = 'T_1';
     const A_TOKEN = E2E_DEFAULT_CHANNEL_TOKEN;
-    type ChannelFragment = FragmentOf<typeof channelFragment>;
-    const channelGuard: ErrorResultGuard<ChannelFragment> = createErrorResultGuard(
-        input => !!input.defaultLanguageCode,
-    );
     let B: string;
     let B_TOKEN: string;
 
@@ -280,20 +272,17 @@ describe('RoleAssignment security matrix', () => {
         });
         await asSuper();
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'channel-b',
-                token: 'channel-b-token',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const storeB = await createStore(adminClient, {
+            code: 'channel-b',
+            token: 'channel-b-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelGuard.assertSuccess(createChannel);
-        B = createChannel.id;
-        B_TOKEN = createChannel.token;
+        B = storeB.storeId;
+        B_TOKEN = storeB.token;
 
         const { roles: allRoles } = await adminClient.query(rolesDocument);
         superAdminRoleId = mustFind(
@@ -1579,21 +1568,18 @@ describe('RoleAssignment security matrix', () => {
 
         it('deleted channel', async () => {
             await asSuper();
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'channel-c',
-                    token: 'channel-c-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'channel-c',
+                token: 'channel-c-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            await adminClient.query(deleteChannelDocument, { id: createChannel.id });
+            await adminClient.query(deleteChannelDocument, { id: storeId });
             const r = await attempt(() =>
-                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(createChannel.id) }]),
+                grant(admins.lowA.userId, [{ roleId: roles.R1.id, scope: storeScope(storeId) }]),
             );
             record(S, 'Store of a deleted channel', 'deny', r);
         });

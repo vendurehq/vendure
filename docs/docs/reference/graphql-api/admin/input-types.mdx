@@ -3787,6 +3787,24 @@ input PriceListTargetInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricerangeinput"></a>
+
+## PriceRangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceRangeInput"
+  typeLinks={{
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""A range of prices, both inclusive. Since 4.0.0"""
+input PriceRangeInput {
+  min: Money!
+  max: Money!
+}`}
+</GraphQLDoc>
+
 <a name="productfilterparameter"></a>
 
 ## ProductFilterParameter
@@ -4482,6 +4500,28 @@ input PriceListTargetInput {
 }`}
 </GraphQLDoc>
 
+<a name="purchasablebuyerinput"></a>
+
+## PurchasableBuyerInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PurchasableBuyerInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""The buyer to check \`purchasable\` for. Since 4.0.0"""
+input PurchasableBuyerInput {
+  customerId: ID!
+  """
+  The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+  which must check that the Customer belongs to it
+  """
+  companyId: ID
+}`}
+</GraphQLDoc>
+
 <a name="refundorderinput"></a>
 
 ## RefundOrderInput
@@ -5028,6 +5068,7 @@ input RoleAssignmentInput {
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Int: '/reference/graphql-api/admin/object-types#int',
     SearchResultSortParameter: '/reference/graphql-api/admin/input-types#searchresultsortparameter',
+    PriceRangeInput: '/reference/graphql-api/admin/input-types#pricerangeinput',
   }}
 >
 {`input SearchInput {
@@ -5041,6 +5082,12 @@ input RoleAssignmentInput {
   take: Int
   skip: Int
   sort: SearchResultSortParameter
+  """Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRange: PriceRangeInput
+  """Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRangeWithTax: PriceRangeInput
+  """Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"""
+  purchasable: Boolean
 }`}
 </GraphQLDoc>
 

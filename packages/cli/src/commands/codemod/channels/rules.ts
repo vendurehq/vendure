@@ -60,7 +60,9 @@ export const FIELD_REWRITES = new Map<string, FieldRewrite>([
  *   FacetValue, Asset, Promotion and ShippingMethod.
  *
  * The entities in {@link OWNED_ENTITIES} can also be global or Seller-owned, so a Store filter on
- * them is only a first step and the rewrite carries a note.
+ * them is only a first step and the rewrite carries a note. The exception is a read of Product,
+ * ProductVariant or Collection through one of the core methods in `CATALOG_READ_METHODS`, which
+ * apply the Store catalog rule and so need no note.
  */
 export const STORE_ENTITIES = new Set([
     'Product',
@@ -81,7 +83,8 @@ export const STORE_ENTITIES = new Set([
 ]);
 /**
  * Entities with owner columns that allow a global or Seller owner (the RFC ownership table). A
- * Store membership filter misses those rows, so the owner filters must replace it.
+ * Store membership filter misses those rows, so the owner filters must replace it, except for
+ * the catalog reads through core methods in `CATALOG_READ_METHODS`.
  */
 export const OWNED_ENTITIES = new Set([
     'Product',
@@ -97,12 +100,10 @@ export const OWNED_ENTITIES = new Set([
     'StockLocation',
 ]);
 export interface RewriteNote {
-    prefix: string;
     message: string;
 }
 
 export const OWNER_FILTER_NOTE: RewriteNote = {
-    prefix: '// TODO(v4-channels P1-1):',
     message: 'a Store filter misses global and Seller-owned rows; use the owner filters',
 };
 /**
@@ -115,7 +116,6 @@ export function joinPathNote(joinPath: string, entityName: string): RewriteNote 
         ? 'use findInStore() or the ListQueryBuilder storeId option'
         : 'update the join with it';
     return {
-        prefix: '// TODO(v4-channels P1-6):',
         message: `the join on ${joinPath} changes with the entity's Store relation; ${fix}`,
     };
 }
@@ -132,6 +132,7 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findByIdsInChannel',
     'findInChannel',
     'getEntityOrThrow',
+    'restrictToChannel',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
 const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
@@ -162,7 +163,14 @@ const ROLE_SCOPE = new RegExp(
     'i',
 );
 /** The v3 permission checks which take a Channel id: v4 takes `{ storeId }`, the same id. */
-const CHANNEL_PERMISSION_CHECKS = /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
+export const CHANNEL_PERMISSION_CHECKS =
+    /^userHas(?:Any|All)?PermissionsOnChannel$|^userHasPermissionOnChannel$/;
+/** The flag of a query on a project entity, which the entity shape rewrites remove once they apply. */
+export const UNINFERRED_SCOPE =
+    'whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred';
+
+/** The checks of a RequestContext, whose plain id target is deprecated and read as a Store id. */
+export const CONTEXT_PERMISSION_CHECKS = new Set(['userHasPermissions', 'userHasAllPermissions']);
 const CONFIG_LANGUAGE_DEFAULT = /configService\.defaultLanguageCode|DEFAULT_LANGUAGE_CODE/;
 const GLOBAL_CHECK = /\bisGlobal\b|DEFAULT_CHANNEL_CODE/;
 
@@ -322,7 +330,9 @@ export function decideChannelRead(access: PropertyAccessExpression): ChannelRead
 
 /**
  * `roleService.userHasPermissionOnChannel(ctx, ctx.channelId, ...)` and its Any and All variants
- * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`: the Store of a Channel has the
+ * become `userHasPermissionOn(ctx, { storeId: ctx.storeId }, ...)`, and
+ * `ctx.userHasPermissions(permissions, ctx.channelId)` becomes
+ * `ctx.userHasPermissions(permissions, { storeId: ctx.storeId })`: the Store of a Channel has the
  * Channel's id, so the mapping is one to one. Undefined when the read is not the second argument
  * of such a call, so the other rules apply.
  */
@@ -336,7 +346,10 @@ function decidePermissionCheck(
         return undefined;
     }
     const method = callee.getName();
-    if (!CHANNEL_PERMISSION_CHECKS.test(method) || call.getArguments()[1] !== read.use) {
+    const isRoleServiceCheck = CHANNEL_PERMISSION_CHECKS.test(method);
+    const isContextCheck =
+        CONTEXT_PERMISSION_CHECKS.has(method) && isRequestContextType(callee.getExpression().getType());
+    if ((!isRoleServiceCheck && !isContextCheck) || call.getArguments()[1] !== read.use) {
         return undefined;
     }
     const base = access.getExpression();
@@ -353,7 +366,7 @@ function decidePermissionCheck(
         action: 'rewrite',
         intent: 'store',
         edits: [
-            rename(callee.getNameNode(), method.replace(/Channel$/, '')),
+            ...(isRoleServiceCheck ? [rename(callee.getNameNode(), method.replace(/Channel$/, ''))] : []),
             { start: read.use.getStart(), end: read.use.getEnd(), text: `{ storeId: ${baseText}.storeId }` },
         ],
         reason: 'the permission check takes the Store, which has the id of the Channel',
@@ -440,10 +453,12 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
         return {
             action: 'rewrite',
             intent: 'store',
-            edits: [rename(name, 'storeId')],
+            edits: [rename(name, 'storeId'), ...renameListOptionKey(read, entity.name)],
             reason: `${entity.name} is Store-scoped`,
             notes: [
-                ...(OWNED_ENTITIES.has(entity.name) ? [OWNER_FILTER_NOTE] : []),
+                ...(OWNED_ENTITIES.has(entity.name) && !readsStoreCatalog(read, entity.name)
+                    ? [OWNER_FILTER_NOTE]
+                    : []),
                 ...(entity.joinPath ? [joinPathNote(entity.joinPath, entity.name)] : []),
             ],
         };
@@ -451,7 +466,7 @@ function decideChannelId(read: ReadContext, name: Node): ChannelReadDecision {
     if (entity) {
         return flag(
             'unknown',
-            `${entity.name}: whether it belongs to a Store, the CustomerPool or a Seller cannot be inferred`,
+            `${entity.name}: ${UNINFERRED_SCOPE}`,
             `${Hints.storeId} if it becomes StoreAware`,
         );
     }
@@ -596,6 +611,49 @@ function isCoreCallee(callee: Node | undefined): boolean {
     return isCoreSymbol(target);
 }
 
+const CATALOG_ENTITIES = new Set(['Product', 'ProductVariant', 'Collection']);
+const CATALOG_READ_METHODS = new Set([
+    'build',
+    'findOneInChannel',
+    'findInChannel',
+    'findByIdsInChannel',
+    'restrictToChannel',
+]);
+/** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
+const STORE_ASSIGNED_LIST_ENTITIES = new Set(['Product', 'Collection']);
+
+/**
+ * True for a read of the catalog through the core methods which apply the Store's catalog rule:
+ * they list the Store's own rows and the global rows it lists, so the owner note does not apply.
+ */
+function readsStoreCatalog(read: ReadContext, entityName: string): boolean {
+    return (
+        CATALOG_ENTITIES.has(entityName) &&
+        CATALOG_READ_METHODS.has(lastName(read.calleeText)) &&
+        isCoreCallee(read.callee)
+    );
+}
+
+/**
+ * The `channelId` key of the options of a core `ListQueryBuilder.build()` call becomes `storeId`,
+ * which the builder resolves to the same Store rows for a Product or Collection. ProductVariant
+ * keeps `channelId`: `storeId` limits it by its Listing rows, which is a different query.
+ */
+function renameListOptionKey(read: ReadContext, entityName: string): TextEdit[] {
+    const assignment = read.use.getParentIfKind(SyntaxKind.PropertyAssignment);
+    if (
+        !assignment ||
+        assignment.getInitializer() !== read.use ||
+        assignment.getName() !== 'channelId' ||
+        !STORE_ASSIGNED_LIST_ENTITIES.has(entityName) ||
+        lastName(read.calleeText) !== 'build' ||
+        !isCoreCallee(read.callee)
+    ) {
+        return [];
+    }
+    return [rename(assignment.getNameNode(), 'storeId')];
+}
+
 /** `this.connection.getRepository` -> `getRepository` */
 function lastName(calleeText: string): string {
     return calleeText.split('.').pop()?.trim() ?? '';
@@ -688,6 +746,7 @@ function valueNode(access: PropertyAccessExpression): Node {
  * read filters that entity itself:
  * - `findOneInChannel(ctx, Product, id, ctx.channelId)` and `getEntityOrThrow(..., { channelId })`
  * - `ListQueryBuilder.build(Product, options, { channelId: ctx.channelId })`
+ * - `ChannelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId)`
  * - `getRepository(ctx, Product).find({ where: { channels: { id: ctx.channelId } } })`
  * - `getRepository(ctx, Product).createQueryBuilder('product').leftJoin('product.channels', 'channel')
  *   .where('channel.id = :channelId', { channelId: ctx.channelId })`

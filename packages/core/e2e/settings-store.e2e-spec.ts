@@ -7,7 +7,7 @@ import {
     SettingsStoreService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -17,7 +17,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { SettingsStoreTestPlugin } from './fixtures/test-plugins/settings-store-test-plugin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     getSettingsStoreValueDocument,
     getSettingsStoreValuesDocument,
@@ -153,16 +152,14 @@ describe('SettingsStore system', () => {
 
             const defaultZoneId = 'T_1';
             // Create a new channel
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'test-channel',
-                    token: testChannelToken,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: defaultZoneId,
-                    defaultTaxZoneId: defaultZoneId,
-                },
+            await createStore(adminClient, {
+                code: 'test-channel',
+                token: testChannelToken,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: defaultZoneId,
+                defaultTaxZoneId: defaultZoneId,
             });
 
             // Switch to new channel

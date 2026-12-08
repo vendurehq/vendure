@@ -1,4 +1,5 @@
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { LOCAL_TRUST_SECRET_ENV_VAR } from '@vendure/common/lib/local-trust';
 import {
     AuthenticatedSession,
@@ -8,7 +9,7 @@ import {
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -326,32 +327,16 @@ describe('Local trust on a dev server the CLI started', () => {
         });
 
         it('acts on the channel the channel token header names, for that call only', async () => {
-            const created = await adminClient.query(
-                gql`
-                    mutation CreateChannel($input: CreateChannelInput!) {
-                        createChannel(input: $input) {
-                            ... on Channel {
-                                id
-                                token
-                            }
-                        }
-                    }
-                `,
-                {
-                    input: {
-                        code: 'local-trust-second',
-                        token: 'local-trust-second-token',
-                        defaultLanguageCode: 'en',
-                        defaultCurrencyCode: 'USD',
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
-                },
-            );
-            const secondChannelId = getIdStrategy(server.app.get(ConfigService)).decodeId(
-                created.createChannel.id,
-            );
+            const created = await createStore(adminClient, {
+                code: 'local-trust-second',
+                token: 'local-trust-second-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            const secondChannelId = getIdStrategy(server.app.get(ConfigService)).decodeId(created.storeId);
             const repository = server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(McpToolCallLog);
@@ -360,7 +345,7 @@ describe('Local trust on a dev server the CLI started', () => {
 
             await postMcp(baseUrl, 'admin', callTool('list_channels', {}, 1), {
                 ...asLocal,
-                headers: { [config.apiOptions.channelTokenKey]: created.createChannel.token },
+                headers: { [config.apiOptions.channelTokenKey]: created.token },
             });
             expect(String(await channelOfLastCall())).toBe(String(secondChannelId));
 

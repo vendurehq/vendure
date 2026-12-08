@@ -73,6 +73,7 @@ import {
 } from '../helpers/utils/owner-scope';
 
 import { AssetService } from './asset.service';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
@@ -179,6 +180,7 @@ export class CollectionService implements OnModuleInit {
         private transactionSubscriber: TransactionSubscriber,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     /**
@@ -450,6 +452,8 @@ export class CollectionService implements OnModuleInit {
             .select('collection.id', 'collectionId')
             .addSelect('COUNT(DISTINCT productvariant.id)', 'count');
         this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.storeId);
+        // In the Shop API, only the variants which the active buyer may see, as in Collection.productVariants
+        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
         const results = await qb
             .innerJoin('productvariant.collections', 'collection', 'collection.id IN (:...collectionIds)', {
                 collectionIds,
