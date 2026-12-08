@@ -156,6 +156,27 @@ describe('AdminProxy', () => {
         expect(result).toEqual(incomplete);
     });
 
+    it('sends the token that set_active_store returned using the server token header', async () => {
+        const store = fakeStore(message =>
+            message.params.name === 'set_active_store'
+                ? rpcResult({
+                      structuredContent: {
+                          store: { code: 'eu' },
+                          channelToken: 'eu-token',
+                          channelTokenHeader: 'vendure-sales-channel',
+                      },
+                  })
+                : rpcResult({ content: [] }),
+        );
+        const proxy = proxyWith(store.send);
+        await proxy.call('admin_list_stores', {}, signal());
+        await proxy.call('admin_set_active_store', { token: 'eu-token', confirm: 'd' }, signal());
+        await proxy.call('admin_list_stores', {}, signal());
+        const calls = store.sent.filter(r => r.message.method === 'tools/call');
+        expect(calls.map(r => r.headers['vendure-sales-channel'])).toEqual([undefined, undefined, 'eu-token']);
+        expect(proxy.activeChannelToken).toBe('eu-token');
+    });
+
     it('sends the channel that set_active_channel returned as the vendure-token header', async () => {
         const store = fakeStore(message =>
             message.params.name === 'set_active_channel'
