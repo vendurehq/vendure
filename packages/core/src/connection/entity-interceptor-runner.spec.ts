@@ -37,6 +37,7 @@ function setup(
     interceptors: EntityInterceptor[],
     rows: Note[],
     deleteDateColumn?: ReturnType<typeof column>,
+    connectionOptions: object = {},
 ) {
     const writes = {
         update: vi.fn(() => Promise.resolve({ affected: rows.length })),
@@ -65,7 +66,7 @@ function setup(
         manager: {},
         connection: {
             createEntityManager: () => ({
-                connection: { getMetadata: () => metadata },
+                connection: { getMetadata: () => metadata, options: connectionOptions },
                 create: () => new Note(),
                 merge: (_: unknown, target: Note, ...sources: object[]) => Object.assign(target, ...sources),
                 find,
@@ -81,6 +82,7 @@ function setup(
         } as any,
     );
     return {
+        runner,
         manager: runner.managerOf(queryRunner as unknown as QueryRunner),
         queryRunner,
         find,
@@ -134,6 +136,24 @@ describe('EntityInterceptorRunner', () => {
 
         expect(find).not.toHaveBeenCalled();
         expect(update).toHaveBeenCalledWith(Note, { isDefault: true }, { isDefault: false });
+    });
+
+    it('returns one manager for each query runner, also for a nested transaction', () => {
+        const { runner, manager, queryRunner } = setup([{ entities: [Note], willUpdate: vi.fn() }], []);
+
+        expect(runner.managerOf(queryRunner as unknown as QueryRunner)).toBe(manager);
+    });
+
+    it('runs no hook for criteria which are empty once TypeORM drops their undefined values', async () => {
+        const willUpdate = vi.fn();
+        const { manager, find } = setup([{ entities: [Note], willUpdate }], [note({ id: 1 })], undefined, {
+            invalidWhereValuesBehavior: { undefined: 'ignore' },
+        });
+
+        await manager.update(Note, { id: undefined }, { isDefault: false });
+
+        expect(find).not.toHaveBeenCalled();
+        expect(willUpdate).not.toHaveBeenCalled();
     });
 
     it('runs no hook for empty criteria, which TypeORM rejects', async () => {

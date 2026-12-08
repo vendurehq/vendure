@@ -55,6 +55,7 @@ type Values = QueryDeepPartialEntity<ObjectLiteral>;
 export class EntityInterceptorRunner {
     private readonly interceptedBulkWrite = new AsyncLocalStorage<true>();
     private readonly warnedWrites = new Set<string>();
+    private readonly managers = new WeakMap<QueryRunner, EntityManager>();
 
     constructor(
         private configService: ConfigService,
@@ -108,11 +109,24 @@ export class EntityInterceptorRunner {
      * those of every repository it returns, run the interceptors. TypeORM gives a subscriber no rows
      * for these writes, so the rows are loaded first. Without interceptors, it is the manager of the
      * query runner.
+     *
+     * A query runner has one such manager, as it has one `manager`, so a nested transaction gets
+     * the manager of the transaction around it. Code such as the Channel cache of the
+     * ChannelService tells transactions apart by their manager.
      */
     managerOf(queryRunner: QueryRunner): EntityManager {
         if (!this.configService.entityOptions.entityInterceptors.length) {
             return queryRunner.manager;
         }
+        let manager = this.managers.get(queryRunner);
+        if (!manager) {
+            manager = this.interceptingManager(queryRunner);
+            this.managers.set(queryRunner, manager);
+        }
+        return manager;
+    }
+
+    private interceptingManager(queryRunner: QueryRunner): EntityManager {
         // Given a query runner, the EntityManager constructor of TypeORM makes itself its manager.
         const manager = Object.assign(queryRunner.connection.createEntityManager(), { queryRunner });
         return new Proxy(manager, {
@@ -127,7 +141,7 @@ export class EntityInterceptorRunner {
                         ) =>
                             this.intercepted(
                                 () =>
-                                    isEmptyCriteria(criteria)
+                                    isEmptyCriteria(target, criteria)
                                         ? Promise.resolve()
                                         : this.runUpdateHooks(target, entity, criteria, () => values),
                                 () => target.update(entity, criteria, values, ...rest),
@@ -143,7 +157,7 @@ export class EntityInterceptorRunner {
                         return (entity: Target, criteria: WriteCriteria) =>
                             this.intercepted(
                                 () =>
-                                    isEmptyCriteria(criteria)
+                                    isEmptyCriteria(target, criteria)
                                         ? Promise.resolve()
                                         : this.runDeleteHooks(target, entity, criteria),
                                 () => target[prop](entity, criteria),
@@ -375,11 +389,15 @@ function toWhere(
  * Whether TypeORM rejects the criteria of `update()`, `delete()` or `softDelete()` as empty. The
  * hooks are skipped for them, so that no interceptor sees a write which TypeORM then refuses.
  */
-function isEmptyCriteria(criteria: WriteCriteria): boolean {
+function isEmptyCriteria(manager: EntityManager, criteria: WriteCriteria): boolean {
     if (OrmUtils.isPrimitiveCriteria(criteria)) {
         return OrmUtils.isCriteriaNullOrEmpty(criteria);
     }
-    const criteriaList: unknown[] = Array.isArray(criteria) ? criteria : [criteria];
+    const normalized: unknown = OrmUtils.normalizeWhereCriteria(
+        criteria,
+        manager.connection.options.invalidWhereValuesBehavior,
+    );
+    const criteriaList: unknown[] = Array.isArray(normalized) ? normalized : [normalized];
     return (
         !criteriaList.length ||
         criteriaList.some(c => c === null || typeof c !== 'object' || !Object.keys(c).length)

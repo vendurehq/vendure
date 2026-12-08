@@ -80,9 +80,8 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends
  *
  * Each method returns nothing or an empty string to let the change through, or a message to reject
  * it. A rejection throws an {@link EntityInterceptorRejection}, a `UserInputError` with that
- * message, and the transaction rolls back, also when code catches the error and carries on. A
- * rejection inside a nested `withTransaction()` only rolls back that nested transaction, which is
- * how the merge of a guest order at login keeps the login working.
+ * message, and the transaction rolls back. {@link EntityInterceptorRejection} describes what
+ * happens when code catches it.
  *
  * Vendure translates the message as it does its own error messages, so it can be a translation
  * key. A message which is not a key is returned as it is.

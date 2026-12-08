@@ -4,8 +4,8 @@ import { afterAll, expect } from 'vitest';
 const SQL_CACHE = 'SqlCacheStrategy writes outside the transaction, so that a rollback keeps the cache';
 
 /**
- * The writes of core which may skip the EntityInterceptors, with the reason. The "Known gaps"
- * section of the Entity interceptors guide lists the same writes. A write outside the transaction
+ * Each entry is a write which core or a test makes outside the EntityInterceptors, with the reason.
+ * The Entity interceptors guide documents the ones in core. A write outside the transaction
  * only shows on Postgres, MariaDB and MySQL, because SQLite and sql.js share one connection.
  */
 const ALLOWED_SKIPPED_WRITES: Record<string, string> = {
