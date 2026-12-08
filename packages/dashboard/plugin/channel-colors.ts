@@ -18,7 +18,7 @@ export const channelColorsSettingsStoreField: SettingsStoreFieldConfig = {
     scope: SettingsStoreScopes.global,
     requiresPermission: {
         read: Permission.Authenticated,
-        write: Permission.UpdateChannel,
+        write: Permission.UpdateStore,
     },
     validate: validateChannelColors,
 };

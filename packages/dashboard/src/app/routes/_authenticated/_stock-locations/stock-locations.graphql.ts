@@ -74,19 +74,3 @@ export const deleteStockLocationsDocument = graphql(`
         }
     }
 `);
-
-export const assignStockLocationsToChannelDocument = graphql(`
-    mutation AssignStockLocationsToChannel($input: AssignStockLocationsToChannelInput!) {
-        assignStockLocationsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeStockLocationsFromChannelDocument = graphql(`
-    mutation RemoveStockLocationsFromChannel($input: RemoveStockLocationsFromChannelInput!) {
-        removeStockLocationsFromChannel(input: $input) {
-            id
-        }
-    }
-`);

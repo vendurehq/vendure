@@ -96,24 +96,6 @@ export const deleteShippingMethodsDocument = graphql(`
     }
 `);
 
-export const assignShippingMethodsToChannelDocument = graphql(`
-    mutation AssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const removeShippingMethodsFromChannelDocument = graphql(`
-    mutation RemoveShippingMethodsFromChannel($input: RemoveShippingMethodsFromChannelInput!) {
-        removeShippingMethodsFromChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
 export const testEligibleShippingMethodsDocument = graphql(`
     query TestEligibleShippingMethods($input: TestEligibleShippingMethodsInput!) {
         testEligibleShippingMethods(input: $input) {

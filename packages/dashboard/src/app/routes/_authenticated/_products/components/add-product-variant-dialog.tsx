@@ -15,7 +15,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf, VariablesOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -111,7 +111,9 @@ export function AddProductVariantDialog({
 
 // The dialog content mounts on each open, so every open starts with a new form.
 function AddProductVariantForm({ productId, onCreated }: { productId: string; onCreated: () => void }) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const { t } = useLingui();
     const [duplicateVariantError, setDuplicateVariantError] = useState<string | null>(null);
     const [nameTouched, setNameTouched] = useState(false);
@@ -150,14 +152,16 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                 return;
             }
 
-            const newOptionIds = Object.values(values.options).sort();
+            const newOptionIds = Object.values(values.options).sort((a, b) => a.localeCompare(b));
             if (newOptionIds.length !== productData.product.optionGroups.length) {
                 setDuplicateVariantError(null);
                 return;
             }
 
             const existingVariant = productData.product.variants.find(variant => {
-                const variantOptionIds = variant.options.map(opt => opt.id).sort();
+                const variantOptionIds = variant.options
+                    .map(opt => opt.id)
+                    .sort((a, b) => a.localeCompare(b));
                 return JSON.stringify(variantOptionIds) === JSON.stringify(newOptionIds);
             });
 
@@ -247,7 +251,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                         optionIds: Object.values(values.options),
                         translations: [
                             {
-                                languageCode: activeChannel?.defaultLanguageCode ?? 'en',
+                                languageCode: defaultLanguageCode,
                                 name: values.name,
                             },
                         ],
@@ -255,7 +259,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                 ],
             });
         },
-        [createProductVariantMutation, productData?.product, duplicateVariantError, productId],
+        [createProductVariantMutation, productData?.product, duplicateVariantError, productId, defaultLanguageCode],
     );
 
     if (!isFetchedAfterMount || !productData?.product) {
@@ -303,7 +307,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                                         code: name.toLowerCase().replace(/\s+/g, '-'),
                                         translations: [
                                             {
-                                                languageCode: activeChannel?.defaultLanguageCode ?? 'en',
+                                                languageCode: defaultLanguageCode,
                                                 name,
                                             },
                                         ],
@@ -345,7 +349,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                             {...field}
                             value={Number(field.value) || 0}
                             onChange={value => field.onChange(value.toString())}
-                            currency={activeChannel?.defaultCurrencyCode}
+                            currency={currencyCode}
                         />
                     )}
                 />

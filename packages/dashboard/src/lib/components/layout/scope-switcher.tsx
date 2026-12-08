@@ -16,7 +16,6 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
 import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { ScopeSwitcherGroup, ScopeSwitcherOption, useScopeSwitcher } from '@/vdb/hooks/use-scope-switcher.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
@@ -38,8 +37,6 @@ export function ScopeSwitcher() {
     const switcher = useScopeSwitcher();
     const { getColor, canEdit, isAvailable } = useChannelColors();
     const [showColorsDialog, setShowColorsDialog] = useState(false);
-    // Every Store with its code, not only the switcher's loaded page
-    const { channels } = useChannel();
 
     if (switcher.isHidden) {
         return null;
@@ -162,11 +159,7 @@ export function ScopeSwitcher() {
                     </DropdownMenu>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <ChannelColorsDialog
-                channels={channels}
-                open={showColorsDialog}
-                onOpenChange={setShowColorsDialog}
-            />
+            <ChannelColorsDialog open={showColorsDialog} onOpenChange={setShowColorsDialog} />
         </>
     );
 }

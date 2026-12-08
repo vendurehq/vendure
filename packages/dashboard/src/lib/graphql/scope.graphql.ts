@@ -11,6 +11,9 @@ export const scopeMarketFragment = graphql(`
         defaultLanguageCode
         availableLanguageCodes
         pricesIncludeTax
+        defaultTaxZone {
+            id
+        }
     }
 `);
 
@@ -20,6 +23,8 @@ export const scopeStoreFragment = graphql(
             id
             code
             defaultLanguageCode
+            trackInventory
+            outOfStockThreshold
             defaultMarket {
                 ...ScopeMarket
             }

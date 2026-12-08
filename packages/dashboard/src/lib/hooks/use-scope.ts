@@ -6,7 +6,7 @@ import * as React from 'react';
  * Provides the active scope of the Dashboard and the means to change it: see
  * {@link ScopeContextValue}. The scope is global, a Store, or a Seller (in a Store or not), with a
  * Market of the Store. The Dashboard sends it with every Admin API request as the Store, Seller and
- * Market headers. Replaces {@link useChannel}.
+ * Market headers.
  *
  * @example
  * ```tsx

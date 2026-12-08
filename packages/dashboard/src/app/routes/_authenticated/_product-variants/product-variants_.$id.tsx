@@ -33,8 +33,8 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
+import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -56,7 +56,6 @@ import {
     createProductOptionDocument,
     createProductVariantDocument,
     productOptionSlugForEntityDocument,
-    productVariantChannelStockSettingsDocument,
     productVariantDetailDocument,
     stockLocationsQueryDocument,
     updateProductVariantDocument,
@@ -103,8 +102,8 @@ function ProductVariantDetailPage() {
     const queryClient = useQueryClient();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
-    const { isGlobal, scope, store } = useScope();
+    const { isGlobal, scope, store, market } = useScope();
+    const { markets } = useMarketPicker();
     // The purchasable status exists per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const { hasPermissions } = usePermissions();
@@ -115,11 +114,6 @@ function ProductVariantDetailPage() {
     const { data: stockLocationsData } = useQuery({
         queryKey: ['stockLocations'],
         queryFn: () => api.query(stockLocationsQueryDocument, {}),
-    });
-
-    const { data: channelStockSettingsData } = useQuery({
-        queryKey: ['productVariantChannelStockSettings', activeChannel?.id],
-        queryFn: () => api.query(productVariantChannelStockSettingsDocument, {}),
     });
 
     // Free-text value per option group (the source of truth for the option comboboxes).
@@ -221,7 +215,15 @@ function ProductVariantDetailPage() {
         }));
     }, [entity]);
 
-    const availableCurrencies = activeChannel?.availableCurrencyCodes ?? [];
+    const availableCurrencies = useMemo(() => {
+        const codes = markets.map(m => m.currencyCode);
+        if (market?.currencyCode && !codes.includes(market.currencyCode)) {
+            codes.push(market.currencyCode);
+        }
+        return Array.from(new Set(codes));
+    }, [markets, market?.currencyCode]);
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? '';
     const [prices, taxCategoryId, stockLevels, trackInventory, useGlobalOutOfStockThreshold] = form.watch([
         'prices',
         'taxCategoryId',
@@ -306,7 +308,7 @@ function ProductVariantDetailPage() {
                 input: {
                     productOptionGroupId: group.id,
                     code: slugResult.slugForEntity,
-                    translations: [{ languageCode: activeChannel?.defaultLanguageCode ?? 'en', name }],
+                    translations: [{ languageCode: defaultLanguageCode, name }],
                 },
             });
             return result?.createProductOption ?? null;
@@ -431,8 +433,8 @@ function ProductVariantDetailPage() {
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
         useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
         outOfStockThreshold: form.getValues('outOfStockThreshold'),
-        channelTrackInventory: channelStockSettingsData?.activeChannel.trackInventory,
-        channelOutOfStockThreshold: channelStockSettingsData?.activeChannel.outOfStockThreshold,
+        channelTrackInventory: store?.trackInventory,
+        channelOutOfStockThreshold: store?.outOfStockThreshold,
     });
 
     const inheritTrackInventoryLabel =
@@ -688,11 +690,9 @@ function ProductVariantDetailPage() {
                                         )}
                                     </div>
                                     <VariantPriceDetail
-                                        priceIncludesTax={activeChannel?.pricesIncludeTax ?? false}
+                                        priceIncludesTax={market?.pricesIncludeTax ?? false}
                                         price={price.price}
-                                        currencyCode={
-                                            price.currencyCode ?? activeChannel?.defaultCurrencyCode ?? ''
-                                        }
+                                        currencyCode={price.currencyCode ?? defaultCurrencyCode}
                                         taxCategoryId={taxCategoryId}
                                     />
                                 </DetailFormGrid>
