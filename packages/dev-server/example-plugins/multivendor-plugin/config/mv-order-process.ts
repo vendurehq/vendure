@@ -92,6 +92,7 @@ export const multivendorOrderProcess: OrderProcess<any> = {
                     req: ctx.req,
                     languageCode: ctx.languageCode,
                     user: ctx.activeUserId ? new User({ id: ctx.activeUserId }) : undefined,
+                    ctx,
                 });
 
                 // This part is responsible for automatically updating the state of the aggregate Order

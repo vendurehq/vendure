@@ -9,6 +9,7 @@ import {
     NativeAuthenticationMethod,
     PluginCommonModule,
     RequestContext,
+    RequestContextService,
     Transaction,
     TransactionalConnection,
     User,
@@ -94,7 +95,15 @@ class TestResolver {
         private testAdminService: TestAdminService,
         private connection: TransactionalConnection,
         private eventBus: EventBus,
+        private requestContextService: RequestContextService,
     ) {}
+
+    @Mutation()
+    @Transaction()
+    async createTestAdministratorInCreatedContext(@Ctx() ctx: RequestContext, @Args() args: any) {
+        const createdCtx = await this.requestContextService.create({ apiType: 'admin', ctx });
+        return this.testAdminService.createAdministrator(createdCtx, args.emailAddress, args.fail);
+    }
 
     @Mutation()
     @Transaction()
@@ -355,6 +364,7 @@ class TestResolver {
         schema: gql`
             extend type Mutation {
                 createTestAdministrator(emailAddress: String!, fail: Boolean!): Administrator
+                createTestAdministratorInCreatedContext(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator2(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator3(emailAddress: String!, fail: Boolean!): Administrator
                 createTestAdministrator4(emailAddress: String!, fail: Boolean!): Administrator
