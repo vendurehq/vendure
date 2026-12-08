@@ -11,6 +11,7 @@ import { pick } from '@vendure/common/lib/pick';
 import {
     buyXGetYFreeAction,
     buyXGetYFreeCondition,
+    ConfigService,
     containsProducts,
     CouponCodeEvent,
     customerGroup,
@@ -2142,7 +2143,7 @@ describe('Promotions applied to Orders', () => {
 
             async function cartWithCoupon(i: number, couponCode: string): Promise<SimpleGraphQLClient> {
                 const config = testConfig();
-                const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
+                const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
                 const client = new SimpleGraphQLClient(config, shopApiUrl);
                 await client.asAnonymousUser();
                 await client.query(addItemToOrderDocument, {

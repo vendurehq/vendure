@@ -55,7 +55,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'admin-tools-secret-0000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const adminToolMetadata = adminToolProviders.map(
     provider => Reflect.getMetadata(McpTool.KEY, provider) as McpToolMetadata,
@@ -369,7 +370,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
     async function adminAccessToken(consentToken: string = superAdminToken): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: consentToken,
         });
         return flow.access_token;
@@ -2800,7 +2801,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
         return flow.access_token;
@@ -2881,7 +2882,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
 
         const limitedFlow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: limitedAdminToken,
         });
         const limitedSearch = await postMcp(
@@ -2905,7 +2906,7 @@ describe('MCP built-in admin tools (discovery mode)', () => {
         // grant is denied list_orders with an isError result, not silently allowed.
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: limitedAdminToken,
         });
         const denied = await postMcp(
@@ -3008,7 +3009,7 @@ describe('MCP built-in admin tools (entity access control strategy)', () => {
 
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         token = flow.access_token;

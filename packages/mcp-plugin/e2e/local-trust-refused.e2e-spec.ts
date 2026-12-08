@@ -36,8 +36,8 @@ describe.each([
 ])('Local trust refused: $name', ({ stateFile, envSecret }) => {
     const config = mergeConfig(testConfig(), { plugins: [McpPlugin.init({})] });
     const { server } = createTestEnvironment(config);
-    const baseUrl = `http://localhost:${config.apiOptions.port}`;
-    const adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
+    let baseUrl: string;
+    let adminApiUrl: string;
     const project = createLocalTrustProject(stateFile ? { secret: SECRET } : undefined);
 
     beforeAll(async () => {
@@ -46,6 +46,8 @@ describe.each([
             projectDir: project.projectDir,
             secret: envSecret,
         });
+        baseUrl = `http://localhost:${config.apiOptions.port}`;
+        adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

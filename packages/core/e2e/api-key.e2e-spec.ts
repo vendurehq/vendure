@@ -18,7 +18,8 @@ describe('ApiKey resolver', () => {
     config.authOptions.tokenMethod = ['cookie', 'bearer', 'api-key'];
 
     const { server, adminClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
 
     let createdApiKeyId: string;
     // API keys cannot hold the SuperAdmin Role, so the keys hold every other permission
@@ -142,20 +143,20 @@ describe('ApiKey resolver', () => {
 
         // (1/4): Successfully read
 
-        const readOk01 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readOk01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readOk01?.data?.activeChannel?.code).toBe('__default_channel__');
 
         // (2/4): Fail to read due to rotation of key
 
         const rotate = await adminClient.query(ROTATE_API_KEY, { id: entityId });
-        const readErr01 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readErr01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr01?.errors).toBeDefined();
         expect(readErr01?.data?.activeChannel?.code).toBeUndefined();
 
         // (3/4): Successfully read via rotated key
 
         fetchConfig.headers[String(config.authOptions.apiKeyHeaderKey)] = rotate.rotateApiKey.apiKey;
-        const readOk02 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readOk02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readOk02?.data?.activeChannel?.code).toBe('__default_channel__');
 
         // (4/4): Fail to read due to deletion
@@ -163,7 +164,7 @@ describe('ApiKey resolver', () => {
         const deletion = await adminClient.query(DELETE_API_KEY, { ids: [entityId] });
         expect(deletion.deleteApiKeys?.[0]?.result).toBe(DeletionResult.DELETED);
 
-        const readErr02 = (await fetch(adminApiUrl, fetchConfig).then(res => res.json())) as _fetchResponse;
+        const readErr02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
         expect(readErr02?.errors).toBeDefined();
         expect(readErr02?.data?.activeChannel?.code).toBeUndefined();
     });
@@ -196,7 +197,7 @@ describe('ApiKey resolver', () => {
               }
             | undefined;
 
-        const addNoteResult = (await fetch(adminApiUrl, {
+        const addNoteResult = (await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -259,7 +260,7 @@ describe('ApiKey resolver', () => {
               }
             | undefined;
 
-        const result = (await fetch(adminApiUrl, {
+        const result = (await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

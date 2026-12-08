@@ -56,7 +56,8 @@ import { runAuthorizationCodeFlow, runShopAuthorizationCodeFlow } from './utils/
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const CHANNEL_TOKEN_HEADER = 'vendure-token';
 
@@ -706,7 +707,7 @@ describe('MCP built-in shop tools', () => {
     async function shopFlow() {
         return runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
             channelToken: secondChannelToken,
         });
@@ -728,7 +729,7 @@ describe('MCP built-in shop tools', () => {
         }
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: client.getAuthToken(),
         });
         return flow.access_token;
@@ -1105,7 +1106,7 @@ describe('MCP built-in shop tools', () => {
         it("refuses to revoke a grant that is not the signed-in customer's own", async () => {
             const adminFlow = await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken: adminClient.getAuthToken(),
             });
             const adminGrantEntity = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
@@ -1257,7 +1258,7 @@ describe('MCP built-in shop tools', () => {
 
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: doomedAuthToken,
         });
 

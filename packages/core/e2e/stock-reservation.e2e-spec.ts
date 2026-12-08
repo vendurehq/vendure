@@ -270,7 +270,8 @@ describe('Stock reservations', () => {
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
+    const shopApiUrl = () =>
+        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({

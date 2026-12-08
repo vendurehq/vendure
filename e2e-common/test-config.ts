@@ -10,18 +10,8 @@ import {
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
-import { getPortRange, PACKAGES_DIR } from './e2e-ports';
 import { getE2eSlot } from './e2e-slot';
 import { getPackageDir } from './get-package-dir';
-import { getTestFileIndex } from './get-test-file-index';
-
-declare global {
-    namespace NodeJS {
-        interface Global {
-            e2eServerPortsUsed: number[];
-        }
-    }
-}
 
 /**
  * We use a relatively long timeout on the initial beforeAll() function of the
@@ -52,21 +42,15 @@ registerInitializer('postgres', new PostgresInitializer({ databaseNamePrefix }))
 registerInitializer('mysql', new MysqlInitializer({ databaseNamePrefix }));
 registerInitializer('mariadb', new MysqlInitializer({ databaseNamePrefix }));
 
+/**
+ * The test server listens on port 0, so the operating system gives it a free port. The TestServer
+ * writes the real port into `apiOptions.port` when it listens, so read the port after
+ * `server.init()`.
+ */
 export const testConfig = () => {
-    const testFilePath = getCallerFilename(1);
-    const index = getTestFileIndex(path.dirname(packageDir), testFilePath);
-    const { basePort, size } = getPortRange(PACKAGES_DIR, path.basename(path.dirname(packageDir)), slot);
-    if (index === -1) {
-        throw new Error(`${testFilePath} is not a test file of ${path.dirname(packageDir)}.`);
-    }
-    if (index >= size) {
-        throw new Error(
-            `${path.dirname(packageDir)} has more than ${size} test files. Make its port range in e2e-common/e2e-ports.js larger.`,
-        );
-    }
     return mergeConfig(defaultTestConfig, {
         apiOptions: {
-            port: basePort + index,
+            port: 0,
         },
         importExportOptions: {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
@@ -74,32 +58,6 @@ export const testConfig = () => {
         dbConnectionOptions: getDbConfig(),
     });
 };
-
-/**
- * Returns the full path to the file which called the function.
- * @param depth
- */
-function getCallerFilename(depth: number): string {
-    let stack: any;
-    let file: any;
-    let frame: any;
-
-    const pst = Error.prepareStackTrace;
-    Error.prepareStackTrace = (_, _stack) => {
-        Error.prepareStackTrace = pst;
-        return _stack;
-    };
-
-    stack = new Error().stack;
-    stack = stack.slice(depth + 1);
-
-    do {
-        frame = stack.shift();
-        file = frame && frame.getFileName();
-    } while (stack.length && file === 'module.js');
-
-    return file;
-}
 
 export function getDbConfig(): DataSourceOptions {
     const dbType = process.env.DB || 'sqljs';
