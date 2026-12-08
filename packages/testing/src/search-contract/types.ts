@@ -19,6 +19,15 @@ export interface SearchContractEnvironment {
      * {@link awaitRunningJobs}.
      */
     awaitIndexed: () => Promise<void>;
+    /**
+     * Makes the Shop client a buyer who may see only the given ProductVariants, through the
+     * server's buyer visibility: for example a logged-in Customer whom a BuyerVisibilityStrategy
+     * gives one visibility key, with the variants in its membership table. An external engine's
+     * runner uses its own keys, so that the case tests how the engine filters by them. Resolves
+     * to a function which ends the restriction, after which the Shop client is a guest who sees
+     * everything again.
+     */
+    restrictShopBuyer: (variantIds: string[]) => Promise<() => Promise<void>>;
 }
 
 /**

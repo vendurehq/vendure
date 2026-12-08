@@ -9,6 +9,7 @@ import { Collection, FacetValue } from '../../entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { SearchEvent } from '../../event-bus/events/search-event';
 import { Job } from '../../job-queue/job';
+import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../service/services/collection.service';
 import { FacetValueService } from '../../service/services/facet-value.service';
 import { SearchService } from '../../service/services/search.service';
@@ -21,6 +22,7 @@ import {
     SearchStrategy,
     SearchStrategyInclude,
     SearchStrategyPrices,
+    SearchVisibility,
 } from './search-strategy/search-strategy';
 import { SqliteSearchStrategy } from './search-strategy/sqlite-search-strategy';
 import { DefaultSearchPluginInitOptions } from './types';
@@ -51,6 +53,7 @@ export class FulltextSearchService {
         private collectionService: CollectionService,
         private searchIndexService: SearchIndexService,
         private searchService: SearchService,
+        private buyerVisibilityService: BuyerVisibilityService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {
         this.searchService.adopt(this);
@@ -60,7 +63,8 @@ export class FulltextSearchService {
     /**
      * Perform a fulltext search according to the provided input arguments. The page, the total and
      * the FacetValue and Collection counts come from one call to the SearchStrategy, which computes
-     * only the parts in `include`.
+     * only the parts in `include`. A Shop API search covers only the variants that the active buyer
+     * may see; an Admin API search is unrestricted.
      */
     async search(
         ctx: RequestContext,
@@ -74,7 +78,8 @@ export class FulltextSearchService {
             prices: true,
         },
     ): Promise<FulltextSearchResult> {
-        const result = await this._searchStrategy.search(ctx, input, { enabledOnly, include });
+        const visibility = await this.getVisibility(ctx);
+        const result = await this._searchStrategy.search(ctx, input, { enabledOnly, include, visibility });
         await this.eventBus.publish(new SearchEvent(ctx, input));
         const [facetValues, collections] = await Promise.all([
             include.facetValues
@@ -131,6 +136,17 @@ export class FulltextSearchService {
         }
         const job = await this.searchIndexService.reindex(ctx);
         return job as any;
+    }
+
+    /**
+     * The visibility of the active buyer in the Shop API. Buyer visibility never applies to the
+     * Admin API.
+     */
+    private getVisibility(ctx: RequestContext): Promise<SearchVisibility | undefined> {
+        if (ctx.apiType !== 'shop') {
+            return Promise.resolve(undefined);
+        }
+        return this.buyerVisibilityService.getActiveBuyerVisibility(ctx);
     }
 
     /**

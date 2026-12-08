@@ -1,10 +1,11 @@
 import { Injectable, OnApplicationBootstrap, OnModuleInit } from '@nestjs/common';
-import { ID } from '@vendure/common/lib/shared-types';
+import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { createHash } from 'crypto';
 import DataLoader from 'dataloader';
 import ms, { StringValue } from 'ms';
 import { QueryRunner, SelectQueryBuilder } from 'typeorm';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { RequestContext } from '../../api/common/request-context';
 import { CacheService } from '../../cache/cache.service';
@@ -19,8 +20,9 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionSubscriber } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { VendureEntity } from '../../entity/base/base.entity';
 import { Product } from '../../entity/product/product.entity';
+import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { BuyerVisibilityChangeEvent } from '../../event-bus/events/buyer-visibility-change-event';
 import { CustomerEvent } from '../../event-bus/events/customer-event';
@@ -77,6 +79,22 @@ export type BuyerVisibilitySet = {
  * @since 4.0.0
  */
 export type BuyerVisibility = { unrestricted: true } | { unrestricted: false; sets: BuyerVisibilitySet[] };
+
+/**
+ * @description
+ * The TypeORM table and column metadata of a {@link BuyerVisibilityStrategy}'s membership table,
+ * returned by {@link BuyerVisibilityService.getMembershipMetadata}.
+ *
+ * @docsCategory services
+ * @docsPage BuyerVisibilityService
+ * @since 4.0.0
+ */
+export interface BuyerVisibilityMembershipMetadata {
+    entity: Type<VendureEntity>;
+    tableName: string;
+    keyColumn: ColumnMetadata;
+    variantIdColumn: ColumnMetadata;
+}
 
 /**
  * @description
@@ -163,7 +181,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             const missing = !metadata
                 ? `its entity ${entity.name} is not registered`
                 : [keyColumn, variantIdColumn]
-                      .filter(column => !metadata.findColumnWithPropertyName(column))
+                      .filter(column => !metadata.findColumnWithPropertyPath(column))
                       .map(column => `${entity.name} has no column "${column}"`)
                       .join(', ');
             if (missing) {
@@ -187,6 +205,36 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
      */
     hasStrategies(): boolean {
         return this.strategies.length > 0;
+    }
+
+    /**
+     * @description
+     * The TypeORM table and column metadata for the membership table of the configured
+     * {@link BuyerVisibilityStrategy} with the given code.
+     */
+    getMembershipMetadata(strategyCode: string): BuyerVisibilityMembershipMetadata {
+        const strategy = this.getStrategy(strategyCode);
+        const { entity, keyColumn, variantIdColumn } = strategy.getMembership();
+        const dataSource = this.connection.rawConnection;
+        if (!dataSource.hasMetadata(entity)) {
+            throw new InternalServerError(
+                `The membership entity ${entity.name} of BuyerVisibilityStrategy "${strategyCode}" is not registered`,
+            );
+        }
+        const metadata = dataSource.getMetadata(entity);
+        const resolveColumn = (propertyPath: string): ColumnMetadata => {
+            const column = metadata.findColumnWithPropertyPath(propertyPath);
+            if (!column) {
+                throw new InternalServerError(`${metadata.name} has no column "${propertyPath}"`);
+            }
+            return column;
+        };
+        return {
+            entity,
+            tableName: metadata.tableName,
+            keyColumn: resolveColumn(keyColumn),
+            variantIdColumn: resolveColumn(variantIdColumn),
+        };
     }
 
     /**
@@ -556,14 +604,14 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         if (!set.keys.length) {
             return new Set();
         }
-        const { entity, keyColumn, variantIdColumn } = this.getStrategy(set.strategyCode).getMembership();
+        const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
         const rows: Array<{ variantId: ID }> = await this.connection
             .getRepository(ctx, entity)
             .createQueryBuilder('membership')
-            .select(`membership.${variantIdColumn}`, 'variantId')
+            .select(`membership.${variantIdColumn.propertyPath}`, 'variantId')
             .distinct(true)
-            .where(`membership.${variantIdColumn} IN (:...variantIds)`, { variantIds })
-            .andWhere(`membership.${keyColumn} IN (:...keys)`, { keys: set.keys })
+            .where(`membership.${variantIdColumn.propertyPath} IN (:...variantIds)`, { variantIds })
+            .andWhere(`membership.${keyColumn.propertyPath} IN (:...keys)`, { keys: set.keys })
             .getRawMany();
         return new Set(rows.map(row => String(row.variantId)));
     }
@@ -573,7 +621,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             return '1 = 0';
         }
         const n = this.nextParamIndex(qb);
-        const { entity, keyColumn, variantIdColumn } = this.getStrategy(set.strategyCode).getMembership();
+        const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
         const alias = `${variantAlias}__bv${n}`;
         const param = `buyerVisibilityKeys${n}`;
         qb.setParameter(param, set.keys);
@@ -581,8 +629,8 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
             .subQuery()
             .select('1')
             .from(entity, alias)
-            .where(`${alias}.${variantIdColumn} = ${variantAlias}.id`)
-            .andWhere(`${alias}.${keyColumn} IN (:...${param})`);
+            .where(`${alias}.${variantIdColumn.propertyPath} = ${variantAlias}.id`)
+            .andWhere(`${alias}.${keyColumn.propertyPath} IN (:...${param})`);
         return `EXISTS ${sub.getQuery()}`;
     }
 
@@ -652,7 +700,7 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
     private getStrategy(code: string): BuyerVisibilityStrategy {
         const strategy = this.strategies.find(s => s.code === code);
         if (!strategy) {
-            throw new Error(`No BuyerVisibilityStrategy with the code "${code}" is configured`);
+            throw new InternalServerError(`No BuyerVisibilityStrategy with the code "${code}" is configured`);
         }
         return strategy;
     }

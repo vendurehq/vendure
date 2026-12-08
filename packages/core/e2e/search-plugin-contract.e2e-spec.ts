@@ -6,12 +6,14 @@ import {
     SearchContractFixture,
     setUpSearchContractFixture,
 } from '@vendure/testing';
+import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
+import { TestSearchVisibilityPlugin } from './fixtures/test-plugins/search-visibility-test-plugin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 
 /**
@@ -22,16 +24,46 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  */
 const PENDING = new Set<string>([]);
 
+const GET_FIRST_CUSTOMER = gql`
+    query GetFirstCustomer {
+        customers(options: { take: 1, sort: { id: ASC } }) {
+            items {
+                id
+                emailAddress
+            }
+        }
+    }
+`;
+
 describe('Search plugin contract: DefaultSearchPlugin', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            plugins: [DefaultSearchPlugin.init({}), DefaultJobQueuePlugin],
+            plugins: [DefaultSearchPlugin.init({}), DefaultJobQueuePlugin, TestSearchVisibilityPlugin],
         }),
     );
     const env: SearchContractEnvironment = {
         adminClient,
         shopClient,
         awaitIndexed: () => awaitRunningJobs(adminClient, 10_000),
+        async restrictShopBuyer(variantIds) {
+            const { customers } = await adminClient.query(GET_FIRST_CUSTOMER);
+            const customer = customers.items[0];
+            const lift = await TestSearchVisibilityPlugin.restrictCustomer(
+                server.app,
+                customer.id,
+                variantIds,
+            );
+            const login = await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
+            if (!login.id) {
+                throw new Error(
+                    `Could not log in as ${customer.emailAddress as string}: ${login.message as string}`,
+                );
+            }
+            return async () => {
+                await shopClient.asAnonymousUser();
+                await lift();
+            };
+        },
     };
     let fixture: SearchContractFixture;
 

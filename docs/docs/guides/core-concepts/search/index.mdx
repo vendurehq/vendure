@@ -107,6 +107,18 @@ Some engines count groups approximately, or can return a wrong result for a pric
 
 The `DefaultSearchPlugin` suits a shared catalogue on any database. With many Stores which share no products, a search on MySQL or MariaDB reads every Store's matches before the Store filter, because the FULLTEXT index can't be narrowed to a Store: about 314 ms p50 with 3,000 such Stores. A search on SQLite reads the index rows of every Store too. On Postgres the text index is narrowed to the Store that owns the catalogue. So for that case, use Postgres or an external search engine.
 
+## Search and buyer visibility
+
+A `BuyerVisibilityStrategy` can hide variants from some buyers, for example to give each company its own catalog. A Shop API search then covers only the variants that the active buyer may see. The filter runs before grouping and counting, so the total, the facet value and collection counts and the price range cover only those variants too. An Admin API search is never restricted.
+
+A search plugin receives the buyer's visibility from the `BuyerVisibilityService`. It is either unrestricted, or a list of sets, one per strategy, each with a list of visibility keys. A variant is visible when, for every set, it has at least one of the set's keys. The `DefaultSearchPlugin` gets it as the `visibility` option of [`SearchStrategy.search()`](/reference/typescript-api/default-search-plugin/search-strategy/), and joins the membership table that each strategy declares with `getMembership()`. That table needs an index on (variant id, key).
+
+A plugin for an external search engine indexes each variant's visibility keys as a filter field, and requires every set's keys in the query (an AND of the sets, each an OR of its keys). When one document is shared across Stores, the keys must be unique across Stores, or prefixed by the Store. When a strategy's set changes, the plugin rewrites the documents of the variants that left or joined it, so it keeps its own copy of the membership to find them.
+
+The [search plugin contract](/reference/typescript-api/testing/search-plugin-contract/) has a case for this. Its runner provides `restrictShopBuyer()`, which makes the Shop client a buyer who sees only the given variants, using the plugin's own keys.
+
+Performance: on Postgres, with 250,000 variants and up to 5,000 sets of 4,000 variants each, a buyer with a few keys searches as fast as an unrestricted buyer or faster, because the filter leaves fewer variants to group and count. A buyer with 1,000 keys adds about 5 ms, and one with 5,000 keys about 15 ms.
+
 ## Related topics
 
 - [Facets & Filters](/core-concepts/facets-filters/) — Structured metadata used for filtering and aggregation

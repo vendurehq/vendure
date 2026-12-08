@@ -1,12 +1,15 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common';
 import { UserInputError } from '../../../common/error/errors';
 import { getContextDefaultLanguageCode } from '../../../common/language-fallback';
 import { ConfigService } from '../../../config/config.service';
+import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
+import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
@@ -15,7 +18,12 @@ import { SearchItem } from '../entities/search-item.entity';
 import { SearchPrice } from '../entities/search-price.entity';
 import { DefaultSearchPluginInitOptions, SearchInput } from '../types';
 
-import { SearchStrategy, SearchStrategyOptions, SearchStrategyResult } from './search-strategy';
+import {
+    SearchStrategy,
+    SearchStrategyOptions,
+    SearchStrategyResult,
+    SearchVisibility,
+} from './search-strategy';
 import {
     hasSortParameter,
     mapToSearchResult,
@@ -74,6 +82,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     protected connection: TransactionalConnection;
     protected configService: ConfigService;
     protected collectionService: CollectionService;
+    protected buyerVisibilityService: BuyerVisibilityService;
     protected options: DefaultSearchPluginInitOptions;
 
     protected abstract readonly dialect: SearchSqlDialect;
@@ -82,15 +91,14 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         this.connection = injector.get(TransactionalConnection);
         this.configService = injector.get(ConfigService);
         this.collectionService = injector.get(CollectionService);
+        this.buyerVisibilityService = injector.get(BuyerVisibilityService);
         this.options = injector.get(PLUGIN_INIT_OPTIONS);
     }
 
     async search(
         ctx: RequestContext,
         input: SearchInput,
-        // TODO(v4-channels P8-2): options.visibility is not applied yet. Join the membership table
-        // of each of its sets in the `hit`, so the page, the total and the counts respect it.
-        { enabledOnly, include }: SearchStrategyOptions,
+        { enabledOnly, include, visibility }: SearchStrategyOptions,
     ): Promise<SearchStrategyResult> {
         const empty: SearchStrategyResult = {
             items: [],
@@ -208,6 +216,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 where.push(assortment);
             }
         }
+        where.push(...this.buyerVisibilityConditions(visibility, si, e, param));
         if (enabledOnly) {
             where.push(`${si('enabled')} = ${param(true)}`);
             if (hasPrices) {
@@ -427,26 +436,76 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         }
         const metadata = this.connection.rawConnection.getMetadata(SalesChannel);
         const owner = param(salesChannel.id);
-        const linked = ([property, column]: ['assortmentProducts' | 'assortmentVariants', string]) => {
+        const linked = ([property, column]: [
+            'assortmentProducts' | 'assortmentVariants',
+            'productId' | 'productVariantId',
+        ]) => {
             const relation = metadata.findRelationWithPropertyPath(property);
             const junction = relation?.junctionEntityMetadata;
             if (!relation || !junction) {
                 throw new Error(`SalesChannel.${property} is not a many-to-many relation`);
             }
             const target = relation.inverseJoinColumns[0];
-            // The index stores UUIDs as varchar, and Postgres compares a uuid only with a uuid. MySQL
-            // stores a uuid as varchar.
-            const targetRef =
-                target.type === 'uuid' && this.connection.rawConnection.options.type === 'postgres'
-                    ? `CAST(sca.${e(target.databaseName)} AS varchar)`
-                    : `sca.${e(target.databaseName)}`;
             return (
                 `EXISTS (SELECT 1 FROM ${e(junction.tableName)} sca WHERE sca.${e(relation.joinColumns[0].databaseName)} = ${owner} ` +
-                `AND ${targetRef} = ${si(column)})`
+                `AND ${this.matchesIndexId('sca', target, column, si, e)})`
             );
         };
         const listed = `(${linked(['assortmentProducts', 'productId'])} OR ${linked(['assortmentVariants', 'productVariantId'])})`;
         return salesChannel.assortment === SalesChannelAssortment.ONLY ? listed : `NOT ${listed}`;
+    }
+
+    /**
+     * The conditions that the buyer may see the variant at `si`: for each set of the visibility, one
+     * EXISTS on the membership table of the set's {@link BuyerVisibilityStrategy}. They are in the
+     * hit, so the page, the total, the counts and the price range all leave out what is hidden. An
+     * unrestricted visibility adds none, and a set without keys hides every variant.
+     */
+    private buyerVisibilityConditions(
+        visibility: SearchVisibility | undefined,
+        si: (name: string) => string,
+        e: (name: string) => string,
+        param: (value: unknown) => string,
+    ): string[] {
+        if (!visibility || visibility.unrestricted) {
+            return [];
+        }
+        return visibility.sets.map(({ strategyCode, keys }, index) => {
+            if (!keys.length) {
+                return '1 = 0';
+            }
+            const { tableName, keyColumn, variantIdColumn } =
+                this.buyerVisibilityService.getMembershipMetadata(strategyCode);
+            const alias = `bv${index}`;
+            return (
+                `EXISTS (SELECT 1 FROM ${e(tableName)} ${alias} WHERE ` +
+                `${this.matchesIndexId(alias, variantIdColumn, 'productVariantId', si, e)} ` +
+                `AND ${alias}.${e(keyColumn.databaseName)} IN ${param(keys)})`
+            );
+        });
+    }
+
+    /**
+     * Compares a column on a joined table with an id column on `si`. The search index stores UUIDs
+     * as varchar (using `'0'` for a product without variants), and Postgres compares a uuid only
+     * with a uuid. Casting the `si` side keeps any index on the joined column usable.
+     */
+    private matchesIndexId(
+        alias: string,
+        column: ColumnMetadata,
+        indexColumn: 'productId' | 'productVariantId',
+        si: (name: string) => string,
+        e: (name: string) => string,
+    ): string {
+        const left = `${alias}.${e(column.databaseName)}`;
+        const isPostgres = ['postgres', 'aurora-postgres', 'cockroachdb'].includes(
+            getDatabaseType(this.connection.rawConnection),
+        );
+        const right =
+            column.type === 'uuid' && isPostgres
+                ? `CAST(NULLIF(${si(indexColumn)}, '0') AS uuid)`
+                : si(indexColumn);
+        return `${left} = ${right}`;
     }
 
     /**
