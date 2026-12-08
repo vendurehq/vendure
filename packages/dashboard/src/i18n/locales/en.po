@@ -158,6 +158,10 @@ msgstr "Failed to update global settings"
 msgid "Successfully fulfilled order"
 msgstr "Successfully fulfilled order"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Failed to update listing status"
+msgstr "Failed to update listing status"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant"
 msgstr "Inherit from variant"
@@ -344,6 +348,10 @@ msgstr "Sellers"
 msgid "Options"
 msgstr "Options"
 
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Listing created"
+msgstr "Listing created"
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
 msgstr "Loading top products…"
@@ -356,9 +364,11 @@ msgstr "Go to dashboard"
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#~ msgid "Seller"
-#~ msgstr "Seller"
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
+msgid "Seller"
+msgstr "Seller"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
@@ -442,6 +452,7 @@ msgstr "Dismiss"
 #~ msgid "All resources are up and running"
 #~ msgstr "All resources are up and running"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Product variant"
@@ -1248,6 +1259,10 @@ msgstr "Show password"
 msgid "Defaults to the default pool."
 msgstr "Defaults to the default pool."
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "No listings"
+msgstr "No listings"
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
@@ -1266,8 +1281,15 @@ msgstr "Company"
 msgid "Add column after"
 msgstr "Add column after"
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "Approved"
+msgstr "Approved"
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -1599,6 +1621,10 @@ msgstr "Scope"
 msgid "Applies to <0/> only. Each channel has its own value."
 msgstr "Applies to <0/> only. Each channel has its own value."
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
+msgstr "Offer a product variant in a Store. New listings start as pending until the Store approves them."
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
 msgstr "Add condition"
@@ -1735,6 +1761,10 @@ msgstr "Failed to remove coupon code from order: {0}"
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Regenerate slug from source field"
 msgstr "Regenerate slug from source field"
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Failed to load listings"
+msgstr "Failed to load listings"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings"
@@ -2243,6 +2273,10 @@ msgstr "Normal"
 msgid "Filters"
 msgstr "Filters"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select variant"
+msgstr "Select variant"
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "selected collection"
 #~ msgstr "selected collection"
@@ -2391,6 +2425,7 @@ msgstr "Search price lists..."
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2429,6 +2464,10 @@ msgstr "Remove from all scopes"
 msgid "Failed to update order custom fields: {0}"
 msgstr "Failed to update order custom fields: {0}"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Previous"
+msgstr "Previous"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
@@ -2455,6 +2494,12 @@ msgstr "Postal Code"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "New tax category"
 msgstr "New tax category"
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
+msgid "Listings"
+msgstr "Listings"
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add option"
@@ -2552,6 +2597,10 @@ msgstr "Create customer"
 msgid "When enabled, a product is available in the shop"
 msgstr "When enabled, a product is available in the shop"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Enter store ID"
+msgstr "Enter store ID"
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
 msgstr "Scheduled task could not be executed"
@@ -2561,6 +2610,10 @@ msgstr "Scheduled task could not be executed"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
 msgstr "Customer Groups"
+
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing approved"
+msgstr "Listing approved"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
@@ -3588,6 +3641,10 @@ msgstr "Search index rebuild could not be started"
 msgid "Shipping Address"
 msgstr "Shipping Address"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing resumed"
+msgstr "Listing resumed"
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "New zone"
@@ -3642,6 +3699,7 @@ msgstr "Manage global views"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/hooks/use-scope-labels.ts
@@ -4067,6 +4125,10 @@ msgstr "Copy to Personal"
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Refund total exceeds maximum refundable amount of {0}"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Next"
+msgstr "Next"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Delete Global View"
@@ -4222,6 +4284,10 @@ msgstr "matches regex"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr "Pick a sales channel"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+msgid "Pause"
+msgstr "Pause"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view renamed successfully"
@@ -4859,6 +4925,10 @@ msgstr "Select a country"
 msgid "Market"
 msgstr "Market"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Page {page} of {totalPages} ({totalItems} total)"
+msgstr "Page {page} of {totalPages} ({totalItems} total)"
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Failed to update shipping method"
@@ -5011,6 +5081,11 @@ msgstr "The products and variants of the Store's catalog which are not sold in t
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "{shownCount} of {totalCount} channels"
 #~ msgstr "{shownCount} of {totalCount} channels"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Listings"
+msgstr "Listings"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -5175,6 +5250,7 @@ msgstr "Draft order status"
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Search variants..."
 msgstr "Search variants..."
@@ -5390,10 +5466,13 @@ msgid "Failed to create customer group"
 msgstr "Failed to create customer group"
 
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Store"
 msgstr "Store"
 
@@ -6563,6 +6642,11 @@ msgstr "Coupon code removed from order"
 msgid "Never"
 msgstr "Never"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "New listing"
+msgstr "New listing"
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
 msgstr "Failed to update facet value"
@@ -6855,6 +6939,10 @@ msgstr "Failed to set address for order: {0}"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "State"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Create listing"
+msgstr "Create listing"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7294,6 +7382,10 @@ msgstr "Failed to remove customers from group"
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr "Failed to upload {0} assets"
 
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Failed to create listing"
+msgstr "Failed to create listing"
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr "We couldn't load the latest customers"
@@ -7569,6 +7661,9 @@ msgstr "Default language"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Status"
@@ -7587,6 +7682,12 @@ msgstr "No options found"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
 msgstr "Upload assets"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "Pending"
+msgstr "Pending"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -7663,6 +7764,11 @@ msgstr "An additional payment of {formattedDiff} will be required."
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Track inventory by default"
 msgstr "Track inventory by default"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "Paused"
+msgstr "Paused"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
@@ -7741,6 +7847,10 @@ msgstr "First name"
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order"
 msgstr "Add item to order"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+msgid "Resume"
+msgstr "Resume"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
@@ -7950,6 +8060,10 @@ msgstr "Language"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "1 item"
 #~ msgstr "1 item"
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "My listings"
+msgstr "My listings"
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "New Collection"
@@ -8521,6 +8635,10 @@ msgstr "Failed to unset shipping address for order: {0}"
 msgid "Search orders..."
 msgstr "Search orders..."
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing paused"
+msgstr "Listing paused"
+
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
@@ -8754,6 +8872,10 @@ msgstr "Loading..."
 msgid "You do not have access to any channel"
 msgstr "You do not have access to any channel"
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+msgid "Approve"
+msgstr "Approve"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
 msgstr "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -8904,8 +9026,10 @@ msgstr "Keep order"
 msgid "Private"
 msgstr "Private"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Variant"
 msgstr "Variant"
 

@@ -14,6 +14,8 @@ type Order {
     salesChannelId: ID
     "The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"
     sellerId: ID
+    "The Seller of a seller Order. Null for any other Order. Since 4.0.0"
+    seller: Seller
 }
 
 type Fulfillment {
