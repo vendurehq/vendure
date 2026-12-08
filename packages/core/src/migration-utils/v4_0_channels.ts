@@ -721,7 +721,9 @@ export async function previewChannelsMigration(
         },
         channels: channels.map(({ code, currencies, pool }) => ({ code, currencies, pool })),
         sellerChannels,
-        pools: [...new Set([DEFAULT_CUSTOMER_POOL_CODE, ...channels.map(c => c.pool)])].sort(),
+        pools: [...new Set([DEFAULT_CUSTOMER_POOL_CODE, ...channels.map(c => c.pool)])].sort((a, b) =>
+            a.localeCompare(b),
+        ),
         roleAssignments: hasRoleTables
             ? (
                   await previewRoleAssignmentMigration(queryRunner, {
@@ -856,7 +858,7 @@ function compareCounts(expected: ChannelsMigrationCounts, actual: ChannelsMigrat
         );
     }
     const codes = new Set([...Object.keys(expected.ordersByStore), ...Object.keys(actual.ordersByStore)]);
-    for (const code of [...codes].sort()) {
+    for (const code of [...codes].sort((a, b) => a.localeCompare(b))) {
         const want = expected.ordersByStore[code] ?? 0;
         const found = actual.ordersByStore[code] ?? 0;
         if (want !== found) {
