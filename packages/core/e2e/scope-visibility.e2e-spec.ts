@@ -1,6 +1,5 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
-    ChannelService,
     ConfigService,
     ID,
     idsAreEqual,
@@ -10,6 +9,7 @@ import {
     Seller,
     SellerService,
     Store,
+    StoreService,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -21,11 +21,8 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
-import {
-    createAdministratorDocument,
-    createRoleDocument,
-    updateChannelDocument,
-} from './graphql/shared-definitions';
+import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { createListingDocument } from './utils/marketplace-fixture';
 import { globalScope, sellerScope, storeScope } from './utils/role-scope';
 
 /**
@@ -45,7 +42,7 @@ describe('Scope visibility', () => {
     const sellerAdmin = { emailAddress: 'visibility-seller@test.com', ...credentials };
     const mixedAdmin = { emailAddress: 'visibility-mixed@test.com', ...credentials };
 
-    async function createTestStore(code: string, sellerId?: string) {
+    async function createTestStore(code: string) {
         const { storeId, token } = await createStore(adminClient, {
             code,
             token: `${code}-token`,
@@ -54,7 +51,6 @@ describe('Scope visibility', () => {
             pricesIncludeTax: true,
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
-            sellerId,
         });
         return { id: storeId, token };
     }
@@ -70,12 +66,20 @@ describe('Scope visibility', () => {
             .id;
         sellerTwo = (await adminClient.query(CREATE_SELLER, { input: { name: 'Seller two' } })).createSeller
             .id;
-        storeA = await createTestStore('visibility-a', sellerOne);
-        storeB = await createTestStore('visibility-b', sellerTwo);
+        storeA = await createTestStore('visibility-a');
+        storeB = await createTestStore('visibility-b');
         storeC = await createTestStore('visibility-c');
 
+        // Seller one sells in Store A; Seller two sells in Store B
+        await adminClient.query(createListingDocument, {
+            input: { productVariantId: 'T_1', storeId: storeA.id, sellerId: sellerOne },
+        });
+        await adminClient.query(createListingDocument, {
+            input: { productVariantId: 'T_1', storeId: storeB.id, sellerId: sellerTwo },
+        });
+
         const readerPermissions = [
-            Permission.ReadChannel,
+            Permission.ReadStore,
             Permission.ReadSeller,
             Permission.ReadOrder,
             Permission.ReadAdministrator,
@@ -121,18 +125,19 @@ describe('Scope visibility', () => {
         await server.destroy();
     });
 
-    async function codesOf(query: typeof CHANNELS | typeof MY_CHANNELS) {
-        const result: any = await adminClient.query(query as any);
-        const list: { items: Array<{ code: string }>; totalItems: number } =
-            result.channels ?? result.myChannels;
-        return { codes: list.items.map(c => c.code).sort(), totalItems: list.totalItems };
+    async function storeCodes() {
+        const { stores } = await adminClient.query(STORES);
+        return {
+            codes: stores.items.map(s => s.code).sort((a, b) => a.localeCompare(b)),
+            totalItems: stores.totalItems,
+        };
     }
 
-    it('a global Administrator sees every Channel and Seller', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    it('a global Administrator sees every Store and Seller', async () => {
+        adminClient.setChannelToken(null);
         await adminClient.asSuperAdmin();
 
-        const { codes } = await codesOf(CHANNELS);
+        const { codes } = await storeCodes();
         expect(codes).toEqual(
             expect.arrayContaining(['__default_channel__', 'visibility-a', 'visibility-b', 'visibility-c']),
         );
@@ -144,27 +149,25 @@ describe('Scope visibility', () => {
         adminClient.setChannelToken(storeA.token);
         await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
 
-        expect(await codesOf(CHANNELS)).toEqual({ codes: ['visibility-a'], totalItems: 1 });
-        expect(await codesOf(MY_CHANNELS)).toEqual({ codes: ['visibility-a'], totalItems: 1 });
+        expect(await storeCodes()).toEqual({ codes: ['visibility-a'], totalItems: 1 });
         const { sellers } = await adminClient.query(SELLERS);
         expect(sellers.items.map(s => s.id)).toEqual([sellerOne]);
         expect(sellers.totalItems).toBe(1);
     });
 
-    // A Seller assignment does not authorize a request in a Store yet, so the services are asked
+    // A Seller assignment does not authorize a request in a Store, so the services are asked
     // with a context of the Administrator, as a plugin would
-    it('the services show a Seller Administrator the Seller they hold ReadSeller for, and no Channel', async () => {
+    it('the services show a Seller Administrator the Seller they hold ReadSeller for, and no Store', async () => {
         const user = await server.app
             .get(TransactionalConnection)
             .rawConnection.getRepository(User)
             .findOneOrFail({ where: { identifier: sellerAdmin.emailAddress } });
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', user });
 
-        const channels = await server.app
-            .get(ChannelService)
-            .findAllVisible(ctx, undefined, [Permission.ReadChannel]);
-        // ReadChannel does not apply for a Seller, so the Channels of the Seller are not listed
-        expect(channels.items).toEqual([]);
+        const stores = await server.app
+            .get(StoreService)
+            .findCovered(ctx, undefined, { permissions: [Permission.ReadStore] });
+        expect(stores.items).toEqual([]);
         const sellers = await server.app
             .get(SellerService)
             .findAllVisible(ctx, undefined, [Permission.ReadSeller]);
@@ -173,23 +176,22 @@ describe('Scope visibility', () => {
         expect(idsAreEqual(sellers.items[0].id, entityIdStrategy.decodeId(sellerTwo))).toBe(true);
     });
 
-    // The Channels an Administrator sees in `channels` are those where they hold the permission
-    // the query asks for, not every Channel where they hold some permission
-    it('holding another permission globally or in a Store does not list its Channels', async () => {
+    // The Sellers an Administrator sees are those for which they hold ReadSeller, not every
+    // Store where they hold another permission
+    it('holding another permission globally or in a Store does not list its Sellers', async () => {
         adminClient.setChannelToken(storeB.token);
         await adminClient.asUserWithCredentials(mixedAdmin.emailAddress, mixedAdmin.password);
 
-        // ReadOrder is held globally and in Store C, ReadChannel and ReadSeller in Store B only
-        expect(await codesOf(CHANNELS)).toEqual({ codes: ['visibility-b'], totalItems: 1 });
+        // ReadOrder is held globally and in Store C, ReadStore and ReadSeller in Store B only
         const { sellers } = await adminClient.query(SELLERS);
         expect(sellers.items.map(s => s.id)).toEqual([sellerTwo]);
-        // The switcher lists every Channel where the Administrator holds any permission, which a
+        // `stores` lists every Store where the Administrator holds any permission, which a
         // global ReadOrder gives them everywhere
-        const { codes } = await codesOf(MY_CHANNELS);
+        const { codes } = await storeCodes();
         expect(codes).toEqual(expect.arrayContaining(['visibility-b', 'visibility-c']));
     });
 
-    it('myChannels needs no permission on Channels, only a session', async () => {
+    it('stores needs no ReadStore permission, only a session with any permission in that Store', async () => {
         const { createRole } = await asSuperAdmin(() =>
             adminClient.query(createRoleDocument, {
                 input: { code: 'visibility-bare', description: '', permissions: [Permission.ReadOrder] },
@@ -209,11 +211,11 @@ describe('Scope visibility', () => {
         adminClient.setChannelToken(storeC.token);
         await adminClient.asUserWithCredentials('visibility-bare@test.com', 'test');
 
-        expect(await codesOf(MY_CHANNELS)).toEqual({ codes: ['visibility-c'], totalItems: 1 });
+        expect(await storeCodes()).toEqual({ codes: ['visibility-c'], totalItems: 1 });
     });
 
     async function asSuperAdmin<T>(fn: () => Promise<T>): Promise<T> {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setChannelToken(null);
         await adminClient.asSuperAdmin();
         return fn();
     }
@@ -292,8 +294,8 @@ describe('Scope visibility', () => {
     });
 
     describe('the session cache', () => {
-        it('is not cleared when a Channel is created, but is when one is updated', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('is not cleared when a Store is created, but is when one is updated', async () => {
+            adminClient.setChannelToken(null);
             await adminClient.asSuperAdmin();
             const strategy = server.app.get(ConfigService).authOptions.sessionCacheStrategy;
             const clear = vi.spyOn(strategy, 'clear');
@@ -301,8 +303,8 @@ describe('Scope visibility', () => {
             const created = await createTestStore('visibility-cache');
             expect(clear).not.toHaveBeenCalled();
 
-            await adminClient.query(updateChannelDocument, {
-                input: { id: created.id, pricesIncludeTax: false },
+            await adminClient.query(UPDATE_STORE, {
+                input: { id: created.id, outOfStockThreshold: 2 },
             });
             expect(clear).toHaveBeenCalled();
             clear.mockRestore();
@@ -310,9 +312,9 @@ describe('Scope visibility', () => {
     });
 });
 
-const CHANNELS = graphql(`
-    query VisibilityChannels {
-        channels {
+const STORES = graphql(`
+    query VisibilityStores {
+        stores {
             items {
                 id
                 code
@@ -322,14 +324,10 @@ const CHANNELS = graphql(`
     }
 `);
 
-const MY_CHANNELS = graphql(`
-    query VisibilityMyChannels {
-        myChannels {
-            items {
-                id
-                code
-            }
-            totalItems
+const UPDATE_STORE = graphql(`
+    mutation VisibilityUpdateStore($input: UpdateStoreInput!) {
+        updateStore(input: $input) {
+            id
         }
     }
 `);

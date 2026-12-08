@@ -4,7 +4,6 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     ApiKey,
-    ChannelService,
     ConfigService,
     Ctx,
     EntityIdStrategy,
@@ -14,6 +13,7 @@ import {
     removeLegacyChannelTables,
     RequestContext,
     RoleAssignment,
+    StoreService,
     TransactionalConnection,
     User,
     VendureConfig,
@@ -141,7 +141,7 @@ export function fixturePlan(fixture: FixtureDefinition, loaded: LoadedFixture): 
  */
 export async function clearServerCaches(loaded: LoadedFixture) {
     await loaded.server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
-    loaded.server.app.get(ChannelService).clearStoreCaches();
+    loaded.server.app.get(StoreService).clearCaches();
 }
 
 /**

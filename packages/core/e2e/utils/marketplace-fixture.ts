@@ -108,8 +108,25 @@ export const setListingStatusDocument = graphql(`
 /**
  * Creates the marketplace as a SuperAdmin in the default Channel, and leaves the client there.
  */
+const assignMarketplaceProductDocument = graphql(`
+    mutation AssignMarketplaceProduct($input: AssignProductsToChannelInput!) {
+        assignProductsToChannel(input: $input) {
+            id
+        }
+    }
+`);
+
+const createMarketplaceVariantsDocument = graphql(`
+    mutation CreateMarketplaceVariants($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+            sku
+        }
+    }
+`);
+
 export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promise<MarketplaceFixture> {
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setChannelToken(null);
     const megaMart = await createMarketplaceStore(adminClient, 'megamart');
     const outlet = await createMarketplaceStore(adminClient, 'outlet');
 
@@ -125,7 +142,7 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
             ],
         },
     });
-    const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+    const { createProductVariants } = await adminClient.query(createMarketplaceVariantsDocument, {
         input: [
             {
                 productId: createProduct.id,
@@ -140,14 +157,14 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
         throw new Error('Could not create the kettle variant');
     }
     const variantId = variant.id;
-    await adminClient.query(assignProductToChannelDocument, {
+    await adminClient.query(assignMarketplaceProductDocument, {
         input: { channelId: megaMart.id, productIds: [createProduct.id] },
     });
     adminClient.setChannelToken(megaMart.token);
     await adminClient.query(updateProductVariantsDocument, {
         input: [{ id: variantId, price: MARKETPLACE_PRICES.shop, stockOnHand: 100 }],
     });
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setChannelToken(null);
 
     const acme = await createSeller(adminClient, 'Acme', variantId, MARKETPLACE_PRICES.acme, megaMart.id);
     const bolt = await createSeller(adminClient, 'Bolt', variantId, MARKETPLACE_PRICES.bolt, megaMart.id);

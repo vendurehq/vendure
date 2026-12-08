@@ -149,7 +149,7 @@ describe('MCP tool-call logging', () => {
         expect(row.actor).not.toBeNull(); // stringified user id
         // An admin approval records the channel the approver was on, so its calls are logged
         // against that channel, here the default channel the flow was approved from.
-        expect(String(row.channelId)).toBe(String(adminCtx.channelId));
+        expect(String(row.channelId)).toBe(String(adminCtx.storeId));
     });
 
     it("hides an admin grant's activity from the log and stats of another channel", async () => {

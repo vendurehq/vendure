@@ -10,9 +10,9 @@ import { graphql } from './graphql/graphql-admin';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';
 
-const channelCodesDocument = graphql(`
-    query MigratedChannelCodes {
-        channels {
+const storeCodesDocument = graphql(`
+    query MigratedStoreCodes {
+        stores {
             items {
                 code
             }
@@ -195,9 +195,10 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
             // A pure Seller's Channel has no Store, so the code which works in each Store leaves it out
             const { adminClient } = loaded;
             await adminClient.asSuperAdmin();
-            const { channels } = await adminClient.query(channelCodesDocument);
-            expect(channels.items.map(c => c.code)).not.toContain('bobs-parts');
-            expect(channels.totalItems).toBe(channels.items.length);
+            adminClient.setChannelToken(null);
+            const { stores } = await adminClient.query(storeCodesDocument);
+            expect(stores.items.map(s => s.code)).not.toContain('bobs-parts');
+            expect(stores.totalItems).toBe(stores.items.length);
             const { storeReadiness } = await adminClient.query(storeReadinessDocument);
             expect(storeReadiness.findings).toBeDefined();
             await adminClient.query(reindexDocument);

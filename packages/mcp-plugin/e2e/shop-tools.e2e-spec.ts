@@ -36,6 +36,7 @@ import {
     createStore,
     CreateStoreHelperInput,
     createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -52,7 +53,13 @@ import { McpPlugin } from '../src/plugin';
 import { McpToolExecutionService } from '../src/registry/mcp-tool-execution.service';
 import { shopToolProviders } from '../src/tools/built-in/shop';
 
-import { callTool, postMcp, postMcpConfirmed, rpc } from './utils/mcp-http-client';
+import {
+    callTool,
+    postMcp as rawPostMcp,
+    postMcpConfirmed as rawPostMcpConfirmed,
+    PostMcpOptions,
+    rpc,
+} from './utils/mcp-http-client';
 import { runAuthorizationCodeFlow, runShopAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
@@ -61,6 +68,54 @@ const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const CHANNEL_TOKEN_HEADER = 'vendure-token';
+
+function withDefaultShopChannel(options: PostMcpOptions = {}): PostMcpOptions {
+    const hasHeader =
+        options.headers &&
+        Object.keys(options.headers).some(
+            key => key.toLowerCase() === 'vendure-token' || key.toLowerCase() === 'vendure-sales-channel-token',
+        );
+    const hasQuery =
+        options.query &&
+        Object.keys(options.query).some(
+            key => key.toLowerCase() === 'vendure-token' || key.toLowerCase() === 'vendure-sales-channel-token',
+        );
+    if (hasHeader || hasQuery) {
+        return options;
+    }
+    return {
+        ...options,
+        headers: {
+            [CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN,
+            ...options.headers,
+        },
+    };
+}
+
+function postMcp(
+    baseUrl: string,
+    toolset: 'shop' | 'admin',
+    message: unknown,
+    options?: PostMcpOptions,
+) {
+    return rawPostMcp(baseUrl, toolset, message, toolset === 'shop' ? withDefaultShopChannel(options) : options);
+}
+
+function postMcpConfirmed(
+    baseUrl: string,
+    toolset: 'shop' | 'admin',
+    name: string,
+    args: Record<string, unknown>,
+    options?: PostMcpOptions,
+) {
+    return rawPostMcpConfirmed(
+        baseUrl,
+        toolset,
+        name,
+        args,
+        toolset === 'shop' ? withDefaultShopChannel(options) : options,
+    );
+}
 
 /**
  * The fixture prices the shirt's Small, Medium and Large sizes at 500.00, 600.00 and 700.00 net,
@@ -494,6 +549,8 @@ describe('MCP built-in shop tools', () => {
         secondChannelId = secondStore.storeId;
         secondChannelDbId = idStrategy.decodeId(secondChannelId);
         secondChannelToken = secondStore.token;
+        // With two Stores, admin requests must name the default Store explicitly.
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         await adminClient.query(
             gql`
@@ -1072,7 +1129,10 @@ describe('MCP built-in shop tools', () => {
         it('refuses activeMcpClientGrants for an anonymous caller instead of returning an empty list', async () => {
             const response = await fetch(`${baseUrl()}/shop-api`, {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: {
+                    'content-type': 'application/json',
+                    [CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN,
+                },
                 body: JSON.stringify({ query: 'query { activeMcpClientGrants { id } }' }),
             });
             const body = (await response.json()) as {
@@ -1128,6 +1188,7 @@ describe('MCP built-in shop tools', () => {
                 baseUrl: baseUrl(),
                 issuer: getIssuer(),
                 superAdminToken: adminClient.getAuthToken(),
+                channelToken: E2E_DEFAULT_CHANNEL_TOKEN,
             });
             const adminGrantEntity = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
                 where: { accessTokenHash: lookupHash(adminFlow.access_token) },
@@ -1644,8 +1705,8 @@ describe('MCP built-in shop tools', () => {
 
     it('search_products leaves a variant with no price in the channel out of the price range', async () => {
         const [large] = shirtVariants.filter(variant => variant.sku === 'SHIRT-L');
-        const setLargePrice = (prices: Array<Record<string, unknown>>) =>
-            adminClient.query(
+        const setLargePrice = async (prices: Array<Record<string, unknown>>) => {
+            await adminClient.query(
                 gql`
                     mutation SetLargeShirtPrice($input: [UpdateProductVariantInput!]!) {
                         updateProductVariants(input: $input) {
@@ -1655,6 +1716,23 @@ describe('MCP built-in shop tools', () => {
                 `,
                 { input: [{ id: large.id, prices }] },
             );
+            // Also update/delete the seeded global base price list entry so the Store doesn't fall back to it.
+            adminClient.setChannelToken(null);
+            try {
+                await adminClient.query(
+                    gql`
+                        mutation SetLargeShirtGlobalPrice($input: [UpdateProductVariantInput!]!) {
+                            updateProductVariants(input: $input) {
+                                id
+                            }
+                        }
+                    `,
+                    { input: [{ id: large.id, prices }] },
+                );
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        };
         // Core still lists a variant whose price row for the channel is gone, at a price of 0. It
         // must not drag the range down to 0.
         await setLargePrice([{ currencyCode: defaultCurrencyCode, price: 0, delete: true }]);

@@ -2,9 +2,9 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    Channel,
     Collection,
     CollectionStore,
+    ConfigService,
     ID,
     Listing,
     mergeConfig,
@@ -21,9 +21,9 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
-import { In, IsNull, Not } from 'typeorm';
+import { In, IsNull, Not, QueryRunner, Table } from 'typeorm';
 import { expect } from 'vitest';
 
 import { initialData } from '../../../../../e2e-common/e2e-initial-data';
@@ -33,11 +33,8 @@ import {
 } from '../../graphql/admin-definitions';
 import {
     assignCollectionsToChannelDocument,
-    assignFacetsToChannelDocument,
     assignProductToChannelDocument,
-    assignPromotionsToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
@@ -60,7 +57,6 @@ import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
-    assignFixtureShippingMethodsDocument,
     createFixtureApiKeyDocument,
     createFixtureCustomerPoolDocument,
     createPaymentMethodDocument,
@@ -95,8 +91,8 @@ export async function loadFixture(
                 paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
                 settingsStoreFields: {
                     fixture: [
-                        { name: 'theme', scope: SettingsStoreScopes.channel },
-                        { name: 'tableFilters', scope: SettingsStoreScopes.userAndChannel },
+                        { name: 'theme', scope: SettingsStoreScopes.store },
+                        { name: 'tableFilters', scope: SettingsStoreScopes.userAndStore },
                     ],
                 },
             }),
@@ -185,6 +181,9 @@ async function buildFixture(
         }
     }
 
+    const idStrategy = server.app.get(ConfigService).entityOptions.entityIdStrategy;
+    const decode = (id: ID): ID => idStrategy.decodeId(String(id));
+
     await adminClient.asSuperAdmin();
     const { products } = await adminClient.query(getFixtureProductsDocument);
     const product = (slug: ProductSlug) => products.items.find(p => p.slug === slug)!;
@@ -192,12 +191,13 @@ async function buildFixture(
     const zoneId = (name: string) => zones.items.find(z => z.name === name)!.id;
 
     for (const c of (await fixture.setup?.({ adminClient, shopClient })) ?? []) {
-        channels[c.code] = { id: c.id, token: c.token };
+        channels[c.code] = { id: c.id, token: c.token, sellerId: c.sellerId };
     }
     // setup() may change the session of the client
     await adminClient.asSuperAdmin();
 
     const poolIds: Record<string, string> = {};
+    adminClient.setChannelToken(null);
     for (const c of fixture.channels ?? []) {
         if (c.customerPool && !poolIds[c.customerPool]) {
             const { createCustomerPool } = await adminClient.query(createFixtureCustomerPoolDocument, {
@@ -208,28 +208,22 @@ async function buildFixture(
         const currencyCode = c.currencyCode ?? CurrencyCode.USD;
         const extraCurrencies = Object.entries(c.extraCurrencies ?? {}) as Array<[CurrencyCode, number]>;
         const token = `${c.code}-token`;
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: c.code,
-                token,
-                // The Seller of the default Channel, as the v3 Admin UI preselects it
-                sellerId: 'T_1',
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: currencyCode,
-                availableCurrencyCodes: [currencyCode, ...extraCurrencies.map(([code]) => code)],
-                // Unlike the default Channel, so that a migration has to handle both settings.
-                // Their prices are then gross prices.
-                pricesIncludeTax: true,
-                defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
-                defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
-                customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
-            },
+        const createdStore = await createStore(adminClient, {
+            code: c.code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode,
+            availableCurrencyCodes: [currencyCode, ...extraCurrencies.map(([code]) => code)],
+            // Unlike the default Channel, so that a migration has to handle both settings.
+            // Their prices are then gross prices.
+            pricesIncludeTax: true,
+            defaultShippingZoneId: zoneId(c.zone ?? 'Europe'),
+            defaultTaxZoneId: zoneId(c.zone ?? 'Europe'),
+            customerPoolId: c.customerPool ? poolIds[c.customerPool] : undefined,
         });
-        if (!('token' in createChannel)) {
-            throw new Error(`Could not create channel ${c.code}`);
-        }
-        channels[c.code] = { id: createChannel.id, token };
+        channels[c.code] = { id: createdStore.storeId, token: createdStore.token };
     }
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
     const assignments = [
         ...(fixture.channels ?? []).map(c => ({ ...c, channel: c.code })),
@@ -245,18 +239,19 @@ async function buildFixture(
         });
     }
 
-    // Assigning a product does not assign its facets
+    // Track legacy v3 join-table rows for entities whose v4 API no longer maintains *_channels_channel
+    const facetChannels: Array<[ID, ID]> = [];
+    const facetValueChannels: Array<[ID, ID]> = [];
     const { facets } = await adminClient.query(getFixtureFacetsDocument);
     for (const { channel: code, products: slugs } of assignments) {
         const valueIds = slugs.flatMap(slug => product(slug).facetValues.map(v => v.id));
-        await adminClient.query(assignFacetsToChannelDocument, {
-            input: {
-                channelId: channel(code).id,
-                facetIds: facets.items
-                    .filter(f => f.values.some(v => valueIds.includes(v.id)))
-                    .map(f => f.id),
-            },
-        });
+        const chId = decode(channel(code).id);
+        for (const f of facets.items.filter(facet => facet.values.some(v => valueIds.includes(v.id)))) {
+            facetChannels.push([decode(f.id), chId]);
+            for (const v of f.values) {
+                facetValueChannels.push([decode(v.id), chId]);
+            }
+        }
     }
 
     for (const c of fixture.channels ?? []) {
@@ -290,6 +285,7 @@ async function buildFixture(
         }
     }
 
+    adminClient.setChannelToken(null);
     for (const { name, permissions, channels: codes } of fixture.admins ?? []) {
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: { code: name, description: name, permissions },
@@ -307,6 +303,7 @@ async function buildFixture(
             },
         });
     }
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
     // Each Administrator has a user-and-channel setting of their own in their Channels
     for (const { name, channels: codes } of fixture.admins ?? []) {
@@ -322,6 +319,7 @@ async function buildFixture(
     await adminClient.asSuperAdmin();
 
     for (const { name, permissions, channels: codes } of fixture.apiKeys ?? []) {
+        adminClient.setChannelToken(null);
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: { code: name, description: name, permissions },
         });
@@ -397,6 +395,7 @@ async function buildFixture(
         }
     }
 
+    const promotionChannels: Array<[ID, ID]> = [];
     for (const { name, channels: codes } of fixture.promotions ?? []) {
         const { createPromotion } = await adminClient.query(createPromotionDocument, {
             input: {
@@ -415,18 +414,20 @@ async function buildFixture(
         if (!('id' in createPromotion)) {
             throw new Error(`Could not create promotion ${name}`);
         }
-        for (const code of codes.filter(c => c !== DEFAULT)) {
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: { channelId: channel(code).id, promotionIds: [createPromotion.id] },
-            });
+        const promoId = decode(createPromotion.id);
+        for (const code of codes) {
+            promotionChannels.push([promoId, decode(channel(code).id)]);
         }
     }
 
     // A new Channel has no shipping or payment methods, so a Channel gets its own for the
     // orders which do not name existing ones.
+    const shippingMethodChannels: Array<[ID, ID]> = [];
+    const paymentMethodChannels: Array<[ID, ID]> = [];
     const orders = fixture.orders ?? [];
     for (const code of new Set(orders.map(o => o.channel))) {
         const channelOrders = orders.filter(o => o.channel === code);
+        const chId = decode(channel(code).id);
         if (channelOrders.some(o => !o.shippingMethods)) {
             const { createShippingMethod } = await onChannel(code, () =>
                 adminClient.query(createShippingMethodDocument, {
@@ -449,15 +450,10 @@ async function buildFixture(
                     },
                 }),
             );
-            // v3 also assigned every ShippingMethod to the default Channel
-            if (code !== DEFAULT) {
-                await adminClient.query(assignFixtureShippingMethodsDocument, {
-                    input: { channelId: channel(DEFAULT).id, shippingMethodIds: [createShippingMethod.id] },
-                });
-            }
+            shippingMethodChannels.push([decode(createShippingMethod.id), chId]);
         }
         if (channelOrders.some(o => !o.paymentMethod)) {
-            await onChannel(code, () =>
+            const { createPaymentMethod } = await onChannel(code, () =>
                 adminClient.query(createPaymentMethodDocument, {
                     input: {
                         code: `${code}-payment`,
@@ -467,6 +463,7 @@ async function buildFixture(
                     },
                 }),
             );
+            paymentMethodChannels.push([decode(createPaymentMethod.id), chId]);
         }
     }
 
@@ -482,12 +479,13 @@ async function buildFixture(
 
     // The Listings of the Sellers whose products the orders buy, in the Store of each order
     const sellerIds = new Map<string, string>();
+    adminClient.setChannelToken(null);
     for (const order of orders) {
         for (const [slug, sellerCode] of Object.entries(order.sellers ?? {})) {
             const key = `${order.channel}:${sellerCode}:${slug}`;
             if (sellerCode && !sellerIds.has(key)) {
                 const sellerId = await listSellerOffers(server, adminClient, {
-                    seller: { sellerChannelId: channel(sellerCode).id },
+                    seller: { sellerId: channel(sellerCode).sellerId! },
                     variantIds: [product(slug as ProductSlug).variants[0].id],
                     storeId: channel(order.channel).id,
                 });
@@ -495,6 +493,7 @@ async function buildFixture(
             }
         }
     }
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
     for (const {
         channel: code,
@@ -545,9 +544,360 @@ async function buildFixture(
         await shopClient.asAnonymousUser();
     }
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    await rewindSellersToV3(server.app.get(TransactionalConnection));
+    const connection = server.app.get(TransactionalConnection);
+    await createV3LegacyTables(connection, {
+        decode,
+        channels,
+        assignments: assignments.map(a => ({
+            channelId: decode(channel(a.channel).id),
+            productIds: a.products.map(slug => decode(product(slug).id)),
+        })),
+        facetChannels,
+        facetValueChannels,
+        promotionChannels,
+        shippingMethodChannels,
+        paymentMethodChannels,
+        explicitOrderPaymentMethods: orders
+            .filter(o => o.paymentMethod && o.channel !== DEFAULT)
+            .map(o => ({ code: o.paymentMethod!, channelId: decode(channel(o.channel).id) })),
+    });
+    await rewindSellersToV3(connection);
 
     return { channels, apiKeys };
+}
+
+interface LegacyTableInputs {
+    decode: (id: ID) => ID;
+    channels: LoadedFixture['channels'];
+    assignments: Array<{ channelId: ID; productIds: ID[] }>;
+    facetChannels: Array<[ID, ID]>;
+    facetValueChannels: Array<[ID, ID]>;
+    promotionChannels: Array<[ID, ID]>;
+    shippingMethodChannels: Array<[ID, ID]>;
+    paymentMethodChannels: Array<[ID, ID]>;
+    explicitOrderPaymentMethods: Array<{ code: string; channelId: ID }>;
+}
+
+/**
+ * Populates the legacy v3 `channel` table and `*_channels_channel` join tables via raw SQL
+ * so v3->v4 migration helpers and rehearsal tests operate against an authentic v3 schema.
+ */
+async function createV3LegacyTables(
+    connection: TransactionalConnection,
+    inputs: LegacyTableInputs,
+): Promise<void> {
+    const raw = connection.rawConnection;
+    const queryRunner = raw.createQueryRunner();
+    const esc = (name: string) => raw.driver.escape(name);
+    const dateType = raw.options.type === 'postgres' ? 'timestamp' : 'datetime';
+    const idType = (await queryRunner.getTable('store'))?.findColumnByName('id')?.type ?? 'integer';
+    const boolType = raw.options.type === 'postgres' ? 'boolean' : 'tinyint';
+    try {
+        await createLegacyChannelTable(queryRunner, idType, dateType, boolType);
+        await populateLegacyChannels(queryRunner, esc, inputs);
+
+        const defaultChannelId = inputs.decode(inputs.channels[DEFAULT].id);
+        const createJoin = async (name: string, leftCol: string) => {
+            if (!(await queryRunner.hasTable(name))) {
+                await queryRunner.createTable(
+                    new Table({
+                        name,
+                        columns: [
+                            { name: leftCol, type: idType, isPrimary: true },
+                            { name: 'channelId', type: idType, isPrimary: true },
+                        ],
+                    }),
+                );
+            }
+        };
+        const insertPairs = async (name: string, leftCol: string, pairs: Array<[ID, ID]>) => {
+            const seen = new Set<string>();
+            const unique: Array<[ID, ID]> = [];
+            for (const [l, r] of pairs) {
+                const key = `${String(l)}:${String(r)}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    unique.push([l, r]);
+                }
+            }
+            for (const [leftId, channelId] of unique) {
+                await queryRunner.query(
+                    `INSERT INTO ${esc(name)} (${esc(leftCol)}, ${esc('channelId')}) VALUES (${Number(leftId)}, ${Number(channelId)})`,
+                );
+            }
+        };
+        const allIds = async (table: string, where = ''): Promise<ID[]> => {
+            const rows: Array<{ id: ID }> = await queryRunner.query(
+                `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc(table)} ${where}`,
+            );
+            return rows.map(r => r.id);
+        };
+
+        // 1. order_channels_channel
+        await createJoin('order_channels_channel', 'orderId');
+        const channelRows: Array<{ id: ID; code: string; sellerId: ID | null }> = await queryRunner.query(
+            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')}, ${esc('sellerId')} AS ${esc('sellerId')} FROM ${esc('channel')}`,
+        );
+        const sellerChannelBySellerId = new Map<string, ID>();
+        for (const ch of channelRows) {
+            if (ch.code !== DEFAULT_CHANNEL_CODE && ch.sellerId != null) {
+                sellerChannelBySellerId.set(String(ch.sellerId), ch.id);
+            }
+        }
+        const orderRows: Array<{ id: ID; type: string; storeId: ID | null; sellerId: ID | null }> =
+            await queryRunner.query(
+                `SELECT ${esc('id')} AS ${esc('id')}, ${esc('type')} AS ${esc('type')}, ${esc('storeId')} AS ${esc('storeId')}, ${esc('sellerId')} AS ${esc('sellerId')} FROM ${esc('order')}`,
+            );
+        const orderPairs: Array<[ID, ID]> = [];
+        for (const o of orderRows) {
+            orderPairs.push([o.id, defaultChannelId]);
+            if (o.type === 'Seller' && o.sellerId != null) {
+                const sellerChId = sellerChannelBySellerId.get(String(o.sellerId));
+                if (sellerChId != null) {
+                    orderPairs.push([o.id, sellerChId]);
+                }
+            } else if (o.storeId != null) {
+                orderPairs.push([o.id, o.storeId]);
+            }
+        }
+        await insertPairs('order_channels_channel', 'orderId', orderPairs);
+
+        // 2. stock_location_channels_channel (non-seller locations; seller locations added in rewindSellersToV3)
+        await createJoin('stock_location_channels_channel', 'stockLocationId');
+        const nonSellerLocs = await allIds('stock_location', `WHERE ${esc('ownerSellerId')} IS NULL`);
+        const locStoreRows: Array<{ stockLocationId: ID; storeId: ID }> = await queryRunner.query(
+            `SELECT ${esc('stockLocationId')} AS ${esc('stockLocationId')}, ${esc('storeId')} AS ${esc('storeId')} FROM ${esc('stock_location_store')}`,
+        );
+        const nonSellerLocSet = new Set(nonSellerLocs.map(String));
+        await insertPairs('stock_location_channels_channel', 'stockLocationId', [
+            ...nonSellerLocs.map((id): [ID, ID] => [id, defaultChannelId]),
+            ...locStoreRows
+                .filter(r => nonSellerLocSet.has(String(r.stockLocationId)))
+                .map((r): [ID, ID] => [r.stockLocationId, r.storeId]),
+        ]);
+
+        // 3. shipping_method_channels_channel (non-seller methods; seller methods added in rewindSellersToV3)
+        await createJoin('shipping_method_channels_channel', 'shippingMethodId');
+        const nonSellerShipping = await allIds('shipping_method', `WHERE ${esc('ownerSellerId')} IS NULL`);
+        await insertPairs('shipping_method_channels_channel', 'shippingMethodId', [
+            ...nonSellerShipping.map((id): [ID, ID] => [id, defaultChannelId]),
+            ...inputs.shippingMethodChannels,
+        ]);
+
+        // 4. payment_method_channels_channel
+        await createJoin('payment_method_channels_channel', 'paymentMethodId');
+        const allPaymentMethods: Array<{ id: ID; code: string }> = await queryRunner.query(
+            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')} FROM ${esc('payment_method')}`,
+        );
+        const explicitPaymentPairs: Array<[ID, ID]> = [];
+        for (const { code, channelId } of inputs.explicitOrderPaymentMethods) {
+            const pm = allPaymentMethods.find(m => m.code === code);
+            if (pm) {
+                explicitPaymentPairs.push([pm.id, channelId]);
+            }
+        }
+        await insertPairs('payment_method_channels_channel', 'paymentMethodId', [
+            ...allPaymentMethods.map((m): [ID, ID] => [m.id, defaultChannelId]),
+            ...inputs.paymentMethodChannels,
+            ...explicitPaymentPairs,
+        ]);
+
+        // 5. promotion_channels_channel
+        await createJoin('promotion_channels_channel', 'promotionId');
+        const allPromotions = await allIds('promotion');
+        await insertPairs('promotion_channels_channel', 'promotionId', [
+            ...allPromotions.map((id): [ID, ID] => [id, defaultChannelId]),
+            ...inputs.promotionChannels,
+        ]);
+
+        // 6. facet_channels_channel & facet_value_channels_channel
+        await createJoin('facet_channels_channel', 'facetId');
+        await createJoin('facet_value_channels_channel', 'facetValueId');
+        const allFacets = await allIds('facet');
+        const allFacetValues = await allIds('facet_value');
+        await insertPairs('facet_channels_channel', 'facetId', [
+            ...allFacets.map((id): [ID, ID] => [id, defaultChannelId]),
+            ...inputs.facetChannels,
+        ]);
+        await insertPairs('facet_value_channels_channel', 'facetValueId', [
+            ...allFacetValues.map((id): [ID, ID] => [id, defaultChannelId]),
+            ...inputs.facetValueChannels,
+        ]);
+
+        // 7. asset_channels_channel
+        await createJoin('asset_channels_channel', 'assetId');
+        const allAssets = await allIds('asset');
+        const assetPairs: Array<[ID, ID]> = allAssets.map(id => [id, defaultChannelId]);
+        for (const { channelId, productIds } of inputs.assignments) {
+            if (!productIds.length) {
+                continue;
+            }
+            const idList = productIds.map(Number).join(', ');
+            const prodAssets: Array<{ assetId: ID }> = await queryRunner.query(
+                `SELECT ${esc('assetId')} AS ${esc('assetId')} FROM ${esc('product_asset')} WHERE ${esc('productId')} IN (${idList})
+                 UNION
+                 SELECT ${esc('featuredAssetId')} AS ${esc('assetId')} FROM ${esc('product')} WHERE ${esc('id')} IN (${idList}) AND ${esc('featuredAssetId')} IS NOT NULL
+                 UNION
+                 SELECT pva.${esc('assetId')} AS ${esc('assetId')} FROM ${esc('product_variant_asset')} pva
+                 INNER JOIN ${esc('product_variant')} pv ON pv.${esc('id')} = pva.${esc('productVariantId')}
+                 WHERE pv.${esc('productId')} IN (${idList})
+                 UNION
+                 SELECT ${esc('featuredAssetId')} AS ${esc('assetId')} FROM ${esc('product_variant')} WHERE ${esc('productId')} IN (${idList}) AND ${esc('featuredAssetId')} IS NOT NULL`,
+            );
+            for (const row of prodAssets) {
+                assetPairs.push([row.assetId, channelId]);
+            }
+        }
+        await insertPairs('asset_channels_channel', 'assetId', assetPairs);
+
+        // 8. product_option_group_channels_channel
+        await createJoin('product_option_group_channels_channel', 'productOptionGroupId');
+        const allOptionGroups = await allIds('product_option_group');
+        const optionGroupPairs: Array<[ID, ID]> = allOptionGroups.map(id => [id, defaultChannelId]);
+        for (const { channelId, productIds } of inputs.assignments) {
+            if (!productIds.length) {
+                continue;
+            }
+            const idList = productIds.map(Number).join(', ');
+            const groups: Array<{ groupId: ID }> = await queryRunner.query(
+                `SELECT ${esc('productOptionGroupId')} AS ${esc('groupId')}
+                 FROM ${esc('product_option_groups_product_option_group')}
+                 WHERE ${esc('productId')} IN (${idList})`,
+            );
+            for (const row of groups) {
+                optionGroupPairs.push([row.groupId, channelId]);
+            }
+        }
+        await insertPairs('product_option_group_channels_channel', 'productOptionGroupId', optionGroupPairs);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+async function createLegacyChannelTable(
+    queryRunner: QueryRunner,
+    idType: string,
+    dateType: string,
+    boolType: string,
+): Promise<void> {
+    if (await queryRunner.hasTable('channel')) {
+        return;
+    }
+    await queryRunner.createTable(
+        new Table({
+            name: 'channel',
+            columns: [
+                { name: 'id', type: idType, isPrimary: true },
+                { name: 'createdAt', type: dateType },
+                { name: 'updatedAt', type: dateType },
+                { name: 'code', type: 'varchar', length: '255', isUnique: true },
+                { name: 'token', type: 'varchar', length: '255', isUnique: true },
+                { name: 'description', type: 'varchar', length: '255', default: "''" },
+                { name: 'defaultLanguageCode', type: 'varchar', length: '255' },
+                { name: 'availableLanguageCodes', type: 'text', isNullable: true },
+                { name: 'defaultCurrencyCode', type: 'varchar', length: '255' },
+                { name: 'availableCurrencyCodes', type: 'text', isNullable: true },
+                { name: 'pricesIncludeTax', type: boolType },
+                { name: 'taxCountryCode', type: 'varchar', length: '255', isNullable: true },
+                { name: 'trackInventory', type: boolType, default: '1' },
+                { name: 'outOfStockThreshold', type: 'integer', default: '0' },
+                { name: 'defaultTaxZoneId', type: idType, isNullable: true },
+                { name: 'defaultShippingZoneId', type: idType, isNullable: true },
+                { name: 'sellerId', type: idType, isNullable: true },
+            ],
+        }),
+    );
+}
+
+async function populateLegacyChannels(
+    queryRunner: QueryRunner,
+    esc: (name: string) => string,
+    inputs: LegacyTableInputs,
+): Promise<void> {
+    const sellerIdByStoreId = new Map<string, ID>();
+    for (const info of Object.values(inputs.channels)) {
+        if (info.sellerId) {
+            sellerIdByStoreId.set(String(inputs.decode(info.id)), inputs.decode(info.sellerId));
+        }
+    }
+    const [defaultSeller]: Array<{ id: ID }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')} FROM ${esc('seller')} ORDER BY ${esc('id')} ASC LIMIT 1`,
+    );
+    const stores: Array<{
+        id: ID;
+        createdAt: unknown;
+        updatedAt: unknown;
+        code: string;
+        defaultMarketId: ID | null;
+        defaultSalesChannelId: ID | null;
+        trackInventory: boolean | number;
+        outOfStockThreshold: number;
+    }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('createdAt')} AS ${esc('createdAt')}, ${esc('updatedAt')} AS ${esc('updatedAt')},
+                ${esc('code')} AS ${esc('code')}, ${esc('defaultMarketId')} AS ${esc('defaultMarketId')},
+                ${esc('defaultSalesChannelId')} AS ${esc('defaultSalesChannelId')},
+                ${esc('trackInventory')} AS ${esc('trackInventory')}, ${esc('outOfStockThreshold')} AS ${esc('outOfStockThreshold')}
+         FROM ${esc('store')} ORDER BY ${esc('id')} ASC`,
+    );
+    const markets: Array<{
+        id: ID;
+        storeId: ID;
+        currencyCode: string;
+        defaultLanguageCode: string;
+        availableLanguageCodes: string | null;
+        pricesIncludeTax: boolean | number;
+        taxCountryCode: string | null;
+        defaultTaxZoneId: ID | null;
+        defaultShippingZoneId: ID | null;
+    }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('storeId')} AS ${esc('storeId')}, ${esc('currencyCode')} AS ${esc('currencyCode')},
+                ${esc('defaultLanguageCode')} AS ${esc('defaultLanguageCode')}, ${esc('availableLanguageCodes')} AS ${esc('availableLanguageCodes')},
+                ${esc('pricesIncludeTax')} AS ${esc('pricesIncludeTax')}, ${esc('taxCountryCode')} AS ${esc('taxCountryCode')},
+                ${esc('defaultTaxZoneId')} AS ${esc('defaultTaxZoneId')}, ${esc('defaultShippingZoneId')} AS ${esc('defaultShippingZoneId')}
+         FROM ${esc('market')} ORDER BY ${esc('id')} ASC`,
+    );
+    const salesChannels: Array<{ id: ID; storeId: ID; token: string }> = await queryRunner.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('storeId')} AS ${esc('storeId')}, ${esc('token')} AS ${esc('token')}
+         FROM ${esc('sales_channel')} ORDER BY ${esc('id')} ASC`,
+    );
+
+    const rows = stores.map(store => {
+        const storeMarkets = markets.filter(m => String(m.storeId) === String(store.id));
+        const defaultMarket =
+            storeMarkets.find(m => String(m.id) === String(store.defaultMarketId)) ?? storeMarkets[0];
+        const defaultSc =
+            salesChannels.find(sc => String(sc.id) === String(store.defaultSalesChannelId)) ??
+            salesChannels.find(sc => String(sc.storeId) === String(store.id));
+        const currencies = [...new Set([defaultMarket.currencyCode, ...storeMarkets.map(m => m.currencyCode)])];
+        return {
+            id: store.id,
+            createdAt: store.createdAt,
+            updatedAt: store.updatedAt,
+            code: store.code,
+            token: defaultSc?.token ?? `${store.code}-token`,
+            description: '',
+            defaultLanguageCode: defaultMarket.defaultLanguageCode,
+            availableLanguageCodes: defaultMarket.availableLanguageCodes ?? defaultMarket.defaultLanguageCode,
+            defaultCurrencyCode: defaultMarket.currencyCode,
+            availableCurrencyCodes: currencies.join(','),
+            pricesIncludeTax: defaultMarket.pricesIncludeTax,
+            taxCountryCode: defaultMarket.taxCountryCode ?? null,
+            trackInventory: store.trackInventory,
+            outOfStockThreshold: store.outOfStockThreshold,
+            defaultTaxZoneId: defaultMarket.defaultTaxZoneId ?? null,
+            defaultShippingZoneId: defaultMarket.defaultShippingZoneId ?? null,
+            sellerId: sellerIdByStoreId.get(String(store.id)) ?? defaultSeller?.id ?? null,
+        };
+    });
+
+    if (rows.length) {
+        await queryRunner.manager
+            .createQueryBuilder()
+            .insert()
+            .into('channel', Object.keys(rows[0]))
+            .values(rows)
+            .execute();
+    }
 }
 
 /**
@@ -556,7 +906,9 @@ async function buildFixture(
  * method in the default Channel and assigned them to the Seller's Channel as well.
  */
 async function rewindSellersToV3(connection: TransactionalConnection) {
-    const manager = connection.rawConnection.manager;
+    const raw = connection.rawConnection;
+    const manager = raw.manager;
+    const esc = (name: string) => raw.driver.escape(name);
     await manager.createQueryBuilder().delete().from(Listing).where('sellerId IS NOT NULL').execute();
     const sellerLists = await manager.find(PriceList, { where: { ownerSellerId: Not(IsNull()) } });
     if (sellerLists.length) {
@@ -564,40 +916,49 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
         await manager.delete(PriceListEntry, { priceListId: In(listIds) });
         await manager.delete(PriceList, { id: In(listIds) });
     }
+    const channels: Array<{ id: ID; code: string; sellerId: ID | null }> = await raw.query(
+        `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')}, ${esc('sellerId')} AS ${esc('sellerId')} FROM ${esc('channel')}`,
+    );
     // v3 assigned them to the default Channel as well
-    const channelsOfSeller = (sellerId: ID | null) =>
-        manager.find(Channel, {
-            where: [{ sellerId: sellerId ?? undefined }, { code: DEFAULT_CHANNEL_CODE }],
-        });
+    const channelIdsOfSeller = (sellerId: ID | null) =>
+        channels
+            .filter(
+                c =>
+                    c.code === DEFAULT_CHANNEL_CODE ||
+                    (sellerId != null && String(c.sellerId) === String(sellerId)),
+            )
+            .map(c => c.id);
     const sellerLocations = await manager.find(StockLocation, { where: { ownerSellerId: Not(IsNull()) } });
     for (const location of sellerLocations) {
-        const sellerChannels = await channelsOfSeller(location.ownerSellerId);
+        const sellerChannelIds = channelIdsOfSeller(location.ownerSellerId);
         await manager
             .createQueryBuilder()
             .update(StockLocation)
             .set({ ownerSellerId: null, ownerStoreId: 1 })
             .where({ id: location.id })
             .execute();
-        await manager
-            .createQueryBuilder()
-            .relation(StockLocation, 'channels')
-            .of(location.id)
-            .add(sellerChannels.map(c => c.id));
+        for (const channelId of sellerChannelIds) {
+            await raw.query(
+                `INSERT INTO ${esc('stock_location_channels_channel')} (${esc('stockLocationId')}, ${esc('channelId')})
+                 VALUES (${Number(location.id)}, ${Number(channelId)})`,
+            );
+        }
     }
     // v3 had no owners of shipping methods (see above), and no availableToSellers
     const sellerMethods = await manager.find(ShippingMethod, { where: { ownerSellerId: Not(IsNull()) } });
     for (const method of sellerMethods) {
-        const sellerChannels = await channelsOfSeller(method.ownerSellerId);
+        const sellerChannelIds = channelIdsOfSeller(method.ownerSellerId);
         await manager
             .createQueryBuilder()
             .update(ShippingMethod)
             .set({ ownerSellerId: null, ownerStoreId: null, availableToSellers: false })
             .where({ id: method.id })
             .execute();
-        await manager
-            .createQueryBuilder()
-            .relation(ShippingMethod, 'channels')
-            .of(method.id)
-            .add(sellerChannels.map(c => c.id));
+        for (const channelId of sellerChannelIds) {
+            await raw.query(
+                `INSERT INTO ${esc('shipping_method_channels_channel')} (${esc('shippingMethodId')}, ${esc('channelId')})
+                 VALUES (${Number(method.id)}, ${Number(channelId)})`,
+            );
+        }
     }
 }

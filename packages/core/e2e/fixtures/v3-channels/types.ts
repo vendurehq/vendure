@@ -41,7 +41,9 @@ export interface FixtureDefinition {
      * Creates Channels which cannot be declared in `channels`, such as the Channels that a
      * plugin creates. Returns them so that the declarations below can refer to them by code.
      */
-    setup?: (clients: FixtureClients) => Promise<Array<{ id: string; code: string; token: string }>>;
+    setup?: (
+        clients: FixtureClients,
+    ) => Promise<Array<{ id: string; code: string; token: string; sellerId?: string }>>;
     channels?: FixtureChannel[];
     /**
      * Assigns products to Channels which were created by `setup`. If such a Channel has
@@ -89,7 +91,7 @@ export interface FixtureClients {
 
 export type LoadedFixture = TestEnvironment & {
     /** The id and token of every Channel of the fixture, keyed by code ({@link DEFAULT} included). */
-    channels: Record<string, { id: string; token: string }>;
+    channels: Record<string, { id: string; token: string; sellerId?: string }>;
     /** The secret of every API key of the fixture, keyed by name. */
     apiKeys: Record<string, string>;
 };

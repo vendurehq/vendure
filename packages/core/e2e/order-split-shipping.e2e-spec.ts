@@ -1,13 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
-import {
-    createErrorResultGuard,
-    createStore,
-    createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
-} from '@vendure/testing';
+import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -17,7 +11,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf } from './graphql/graphql-shop';
-import { assignProductToChannelDocument } from './graphql/shared-definitions';
+import { getProductWithVariantsDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -74,10 +68,9 @@ const GET_SELLER_ORDER_SHIPPING = gql`
             id
             sellerOrders {
                 id
+                storeId
+                sellerId
                 shippingWithTax
-                channels {
-                    code
-                }
                 shippingLines {
                     priceWithTax
                     shippingMethod {
@@ -102,7 +95,6 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         }),
     );
 
-    let sellerChannelId: string;
     let sellerId: string;
     let sellerVariantId: string;
     let shippingMethodCode: string;
@@ -140,33 +132,17 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         await server.destroy();
     });
 
-    it('sets up a seller Channel with a product', async () => {
+    it('sets up a Seller with a product offer in the default Store', async () => {
         const { createSeller } = await adminClient.query(createSellerDocument, {
             input: { name: 'Split seller' },
         });
-        const { storeId } = await createStore(adminClient, {
-            code: 'seller-channel',
-            token: 'seller-channel-token',
-            defaultLanguageCode: LanguageCode.en,
-            currencyCode: CurrencyCode.USD,
-            pricesIncludeTax: true,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-            sellerId: createSeller.id,
-        });
-        sellerChannelId = storeId;
-
-        const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: sellerChannelId, productIds: ['T_1'], priceFactor: 1 },
-        });
-        sellerVariantId = assignProductsToChannel[0].variants[0].id;
+        const { product } = await adminClient.query(getProductWithVariantsDocument, { id: 'T_1' });
+        sellerVariantId = product!.variants[0].id;
         sellerId = await listSellerOffers(server, adminClient, {
-            seller: { sellerChannelId },
+            seller: { sellerId: createSeller.id },
             variantIds: [sellerVariantId],
         });
 
-        // Guard against a false pass: the ShippingMethods from the seed data must exist in the
-        // default Channel and NOT in the seller Channel, which is the whole point of this spec.
         const inDefault = await adminClient.query(GET_SHIPPING_METHODS);
         expect(inDefault.shippingMethods.items.length).toBeGreaterThan(0);
         shippingMethodCode = inDefault.shippingMethods.items[0].code;
@@ -175,11 +151,6 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
             const { updateShippingMethod } = await adminClient.query(MAKE_AVAILABLE_TO_SELLERS, { id });
             expect(updateShippingMethod.availableToSellers).toBe(true);
         }
-
-        adminClient.setChannelToken('seller-channel-token');
-        const inSeller = await adminClient.query(GET_SHIPPING_METHODS);
-        expect(inSeller.shippingMethods.items).toEqual([]);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     });
 
     it('places an Order using a ShippingMethod which is only in the default Channel', async () => {
@@ -217,7 +188,8 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         const { order } = await adminClient.query(GET_SELLER_ORDER_SHIPPING, { id: orderId });
         expect(order.sellerOrders.length).toBe(1);
         const sellerOrder = order.sellerOrders[0];
-        expect(sellerOrder.channels.map((c: { code: string }) => c.code)).toContain('seller-channel');
+        expect(sellerOrder.sellerId).toBe(sellerId);
+        expect(sellerOrder.storeId).toBe('T_1');
         expect(sellerOrder.shippingLines.length).toBe(1);
         expect(sellerOrder.shippingLines[0].shippingMethod.code).toBe(shippingMethodCode);
         // The ShippingLine carries over at exactly the price calculated on the aggregate Order.

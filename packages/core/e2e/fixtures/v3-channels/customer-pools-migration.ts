@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    ChannelService,
     Customer,
     CustomerGroup,
     CustomerPoolsMigrationOptions,
     CustomerPoolsMigrationResult,
     migrateCustomersToPools,
     migrateCustomerStoreLinks,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';
@@ -158,7 +158,7 @@ export class CustomerPoolsMigrationRunner {
                 },
             },
         ]);
-        this.loaded.server.app.get(ChannelService).clearStoreCaches();
+        this.loaded.server.app.get(StoreService).clearCaches();
         return results[0];
     }
 
@@ -186,7 +186,7 @@ export class CustomerPoolsMigrationRunner {
         ]);
         // The server restarts after the migrations of an upgrade. This one keeps running, so it
         // drops the Stores it has cached with their old pools.
-        this.loaded.server.app.get(ChannelService).clearStoreCaches();
+        this.loaded.server.app.get(StoreService).clearCaches();
         return results[0];
     }
 

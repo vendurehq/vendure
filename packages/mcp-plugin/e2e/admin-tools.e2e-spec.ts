@@ -27,7 +27,12 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createStore, createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -352,6 +357,9 @@ describe('MCP built-in admin tools (direct mode)', () => {
         });
         secondChannelToken = secondStore.token;
         secondChannelDbId = idStrategy.decodeId(secondStore.storeId);
+        // With two Stores, requests must name the default Store explicitly.
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const adminApiUrl = `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
         // A limited administrator (ReadCustomer only) proves permission filtering and call-time rejection.
@@ -376,6 +384,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             superAdminToken: consentToken,
+            channelToken: E2E_DEFAULT_CHANNEL_TOKEN,
         });
         return flow.access_token;
     }

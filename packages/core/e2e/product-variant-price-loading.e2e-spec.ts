@@ -14,6 +14,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
@@ -32,7 +33,6 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, searchProductsShopDocument } from './graphql/shop-definitions';
@@ -158,6 +158,8 @@ describe('ProductVariant price loading', () => {
             defaultTaxZoneId: 'T_1',
         });
 
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { product: defaultChannelProduct } = await adminClient.query(getProductWithVariantsDocument, {
             id: 'T_1',
         });
@@ -204,7 +206,9 @@ describe('ProductVariant price loading', () => {
     // Saving a priced variant must not change the prices of its other Stores
     it("saving a priced variant keeps the other Stores' prices", async () => {
         const connection = server.app.get(TransactionalConnection);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
         const id = product.variants[0].id.replace('T_', '');
         const variant = await connection.getRepository(ctx, ProductVariant).findOneOrFail({
             where: { id },
@@ -264,18 +268,23 @@ describe('ProductVariant price loading', () => {
         );
     });
 
-    // A Channel still has its own Store, so two Channels in one Store are set up by hand
-    it('does not batch together two Channels which share a Store', async () => {
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+    it('does not batch together two Markets in the same Store', async () => {
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'shop', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
         const variantService = server.app.get(ProductVariantService);
         const batch = vi.spyOn(variantService as any, 'getVariantsByProductIds');
 
         const first = variantService.loadVariantsByProductId(ctx, 1);
-        const otherChannel = Object.assign(Object.create(Object.getPrototypeOf(ctx.channel)), ctx.channel, {
+        const otherMarket = Object.assign(Object.create(Object.getPrototypeOf(ctx.market!)), ctx.market, {
             id: 999,
         });
-        Object.assign(ctx, { _channel: otherChannel });
-        const second = variantService.loadVariantsByProductId(ctx, 1);
+        const otherCtx = ctx.copy({
+            store: ctx.store,
+            market: otherMarket,
+            salesChannel: ctx.salesChannel,
+        });
+        const second = variantService.loadVariantsByProductId(otherCtx, 1);
         await Promise.all([first, second]);
 
         expect(batch).toHaveBeenCalledTimes(2);
@@ -318,9 +327,28 @@ describe('ProductVariant price loading', () => {
         });
         productGuard.assertSuccess(defaultChannelProduct);
         expect(defaultChannelProduct.variants.map(v => v.price)).toEqual(product.variants.map(v => v.price));
-        expect(defaultChannelProduct.variants.map(v => v.prices.length)).toEqual(
-            product.variants.map(() => 1),
+
+        // The seeded global Product's own base price lives in the global default PriceList
+        adminClient.setChannelToken(null);
+        const { product: globalProduct } = await adminClient.query(
+            graphqlAdmin(`
+                query GetProductVariantBasePrices($id: ID!) {
+                    product(id: $id) {
+                        id
+                        variants {
+                            id
+                            prices {
+                                currencyCode
+                                price
+                            }
+                        }
+                    }
+                }
+            `),
+            { id: product.id },
         );
+        expect(globalProduct?.variants.map(v => v.prices.length)).toEqual(product.variants.map(() => 1));
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     });
 
     it('Shop API shows each Channel its own prices on the product', async () => {
@@ -475,13 +503,20 @@ describe('ProductVariant price loading', () => {
     // but each variant still returns every price of the active Channel
     it('returns every currency of the channel when the list is sorted and paginated by price', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: 'default-eur',
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
         });
         await adminClient.query(updateProductVariantsDocument, {
             input: product.variants.map((variant, i) => ({
                 id: variant.id,
-                prices: [{ currencyCode: CurrencyCode.EUR, price: 100 + i }],
+                prices: [
+                    { currencyCode: CurrencyCode.USD, price: variant.price },
+                    { currencyCode: CurrencyCode.EUR, price: 100 + i },
+                ],
             })),
         });
         const byUsdPriceDesc = [...product.variants].sort((a, b) => b.price - a.price);
@@ -532,7 +567,7 @@ describe('ProductVariant price loading', () => {
                 },
             ],
         });
-        const sortedByPrice = async (token: string) => {
+        const sortedByPrice = async (token: string | null) => {
             adminClient.setChannelToken(token);
             const { productVariants } = await adminClient.query(getVariantsSortedByPriceDocument, {
                 options: { filter: { productId: { eq: createProduct.id } }, sort: { price: SortOrder.DESC } },
@@ -541,7 +576,7 @@ describe('ProductVariant price loading', () => {
         };
         try {
             expect(await sortedByPrice(SECOND_CHANNEL_TOKEN)).toEqual(['STORE-LAMP-L', 'STORE-LAMP-S']);
-            expect(await sortedByPrice(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual(['STORE-LAMP-L', 'STORE-LAMP-S']);
+            expect(await sortedByPrice(null)).toEqual(['STORE-LAMP-L', 'STORE-LAMP-S']);
         } finally {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         }

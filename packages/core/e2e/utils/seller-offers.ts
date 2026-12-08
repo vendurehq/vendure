@@ -1,6 +1,5 @@
 import { ListingStatus, OwnerKind, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
     ID,
     PriceList,
     ProductVariant,
@@ -9,6 +8,7 @@ import {
     RequestContextService,
     StockLevelService,
     StockLocationService,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import { SimpleGraphQLClient, TestServer } from '@vendure/testing';
@@ -38,15 +38,16 @@ const toNumericId = (id: string) => Number(id.replace('T_', ''));
 export async function listSellerOffers(
     server: TestServer,
     adminClient: SimpleGraphQLClient,
-    options: { seller: { sellerId: string } | { sellerChannelId: string } } & {
+    options: { seller: { sellerId: string } } & {
         variantIds: string[];
         stockOnHand?: number;
         storeId?: string;
     },
 ): Promise<string> {
     const { variantIds, stockOnHand = 100, storeId = DEFAULT_STORE_ID } = options;
-    const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-    const sellerEntityId = await findSellerId(server, ctx, options.seller);
+    const defaultStore = await server.app.get(StoreService).getDefaultStore();
+    const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', store: defaultStore });
+    const sellerEntityId = toNumericId(options.seller.sellerId);
     const stockLocationService = server.app.get(StockLocationService);
     // The Seller's own location, which the multivendor plugin creates, or a new one
     const existing = await stockLocationService.getSellerStockLocationIds(ctx, sellerEntityId);
@@ -67,24 +68,6 @@ export async function listSellerOffers(
         });
     }
     return sellerId;
-}
-
-async function findSellerId(
-    server: TestServer,
-    ctx: RequestContext,
-    seller: { sellerId: string } | { sellerChannelId: string },
-): Promise<ID> {
-    if ('sellerId' in seller) {
-        return toNumericId(seller.sellerId);
-    }
-    const channel = await server.app
-        .get(TransactionalConnection)
-        .getRepository(ctx, Channel)
-        .findOneOrFail({ where: { id: toNumericId(seller.sellerChannelId) } });
-    if (channel.sellerId == null) {
-        throw new Error(`The Channel ${seller.sellerChannelId} has no Seller`);
-    }
-    return channel.sellerId;
 }
 
 async function createSellerStockLocation(

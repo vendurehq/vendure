@@ -87,10 +87,6 @@ export const productVariantFragment = graphql(
                 languageCode
                 name
             }
-            channels {
-                id
-                code
-            }
         }
     `,
     [assetFragment],
@@ -134,10 +130,6 @@ export const productWithVariantsFragment = graphql(
                     id
                     name
                 }
-            }
-            channels {
-                id
-                code
             }
         }
     `,

@@ -1,10 +1,17 @@
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { createStore } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 
-import { getChannelsDocument } from '../../graphql/shared-definitions';
+import {
+    assignRolesToUserDocument,
+    getAdministratorsDocument,
+    removeRolesFromUserDocument,
+} from '../../graphql/shared-definitions';
 import { registerSellerDocument } from '../../graphql/shop-definitions';
+import { sellerScope, storeScope } from '../../utils/role-scope';
 
-import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
+import { getFixtureZonesDocument } from './fixture-definitions';
 import { catalogAndOrderReader, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
 
@@ -22,8 +29,9 @@ export const multivendor: FixtureDefinition = {
             ["Bob's Parts", 'bob', 'bobs-parts'],
             ["Alice's Wares", 'alice', 'alices-wares'],
         ];
-        for (const [shopName, firstName] of shops) {
-            await shopClient.query(registerSellerDocument, {
+        const registered: Array<{ sellerId: string; emailAddress: string; code: string }> = [];
+        for (const [shopName, firstName, code] of shops) {
+            const { registerNewSeller } = await shopClient.query(registerSellerDocument, {
                 input: {
                     shopName,
                     seller: {
@@ -34,28 +42,50 @@ export const multivendor: FixtureDefinition = {
                     },
                 },
             } as never);
+            registered.push({
+                sellerId: (registerNewSeller as { id: string }).id,
+                emailAddress: `${firstName}@example.com`,
+                code,
+            });
         }
-        // v3 sold through the Channel of each Seller, which the plugin still creates for the
-        // Seller's admin
+        // In v3, each Seller had a seller Channel and its administrator held their role on that Channel.
+        adminClient.setChannelToken(null);
         await adminClient.asSuperAdmin();
-        const { channels } = await adminClient.query(getChannelsDocument);
-        const sellers = shops.map(([, , code]) => {
-            const channel = channels.items.find(c => c.code === code);
-            if (!channel) {
-                throw new Error(`The plugin created no Channel ${code}`);
+        adminClient.setChannelToken(null);
+        const { zones } = await adminClient.query(getFixtureZonesDocument);
+        const europeZoneId = zones.items.find(z => z.name === 'Europe')!.id;
+        const { administrators } = await adminClient.query(getAdministratorsDocument);
+        const sellers: Array<{ id: string; code: string; token: string; sellerId: string }> = [];
+        for (const { sellerId, emailAddress, code } of registered) {
+            const store = await createStore(adminClient, {
+                code,
+                token: `${code}-token`,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: europeZoneId,
+                defaultTaxZoneId: europeZoneId,
+            });
+            // Move the Seller admin's role assignment from Seller scope to the v3 seller Channel's Store
+            // so the v3 role table rewind matches what a v3 multivendor install had.
+            const admin = administrators.items.find(a => a.emailAddress === emailAddress);
+            const roleId = admin?.user.roles.find(r => r.code === `${code}-admin`)?.id;
+            if (admin && roleId) {
+                await adminClient.query(assignRolesToUserDocument, {
+                    input: {
+                        userId: admin.user.id,
+                        assignments: [{ roleId, scope: storeScope(store.storeId) }],
+                    },
+                });
+                await adminClient.query(removeRolesFromUserDocument, {
+                    input: {
+                        userId: admin.user.id,
+                        assignments: [{ roleId, scope: sellerScope(sellerId) }],
+                    },
+                });
             }
-            return channel;
-        });
-        // A seller needs the connected payment method to take orders on its own storefront
-        const { paymentMethods } = await adminClient.query(getPaymentMethodsDocument);
-        await adminClient.query(assignPaymentMethodsDocument, {
-            input: {
-                channelId: sellers[1].id,
-                paymentMethodIds: paymentMethods.items
-                    .filter(m => m.code === CONNECTED_PAYMENT_METHOD_CODE)
-                    .map(m => m.id),
-            },
-        });
+            sellers.push({ id: store.storeId, code, token: store.token, sellerId });
+        }
         return sellers;
     },
     productAssignments: [

@@ -3,7 +3,6 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    ChannelService,
     CustomerPool,
     Facet,
     mergeStores,
@@ -18,6 +17,7 @@ import {
     RequestContextService,
     StoreMergeOptions,
     StoreMergePreview,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
 import gql from 'graphql-tag';
@@ -390,7 +390,7 @@ describe('mergeStores', () => {
             await runGeneratedV4Statements(queryRunner);
             await migrateChannelsFromV3(queryRunner, { log: silent, poolForChannel: fixturePools(fixture) });
             await removeLegacyChannelTables(queryRunner, { log: silent });
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            loaded.server.app.get(StoreService).clearCaches();
             before = await readStorefronts(loaded);
         }, TEST_SETUP_TIMEOUT_MS * 2);
 
@@ -516,7 +516,7 @@ describe('mergeStores', () => {
             skip,
         }) => {
             skip(!merged, 'the merge did not run');
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            loaded.server.app.get(StoreService).clearCaches();
             // The source Channels are gone: their tokens are those of the moved SalesChannels
             const after = await readStorefronts(loaded);
             for (const [code, storefront] of Object.entries(after)) {
@@ -566,7 +566,7 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         const of = async (code: string) =>
             queryRunner.manager
                 .createQueryBuilder(Promotion, 'p')
-                .innerJoin('p.channels', 'c', 'c.id = :id', { id: await storeId(code) })
+                .where('p.ownerStoreId = :id', { id: await storeId(code) })
                 .getMany();
         const others = new Set((await of(other)).map(p => String(p.id)));
         return (await of(store)).filter(p => !others.has(String(p.id)));
