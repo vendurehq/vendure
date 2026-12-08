@@ -298,7 +298,7 @@ function planEntity(
  */
 function isPlainChannelRelation(relation: PropertyDeclaration): boolean {
     const decorators = relation.getDecorators();
-    const names = decorators.map(decorator => decorator.getName()).sort();
+    const names = decorators.map(decorator => decorator.getName()).sort((a, b) => a.localeCompare(b));
     if (names.join(',') !== 'JoinTable,ManyToMany') {
         return false;
     }
@@ -470,7 +470,9 @@ export function updateCoreImports(sourceFile: SourceFile, add: Set<string>, prun
     );
     const declared = (name: string) =>
         !!sourceFile.getClass(name) || !!sourceFile.getInterface(name) || !!sourceFile.getTypeAlias(name);
-    const missing = [...add].filter(name => !imported.has(name) && !declared(name)).sort();
+    const missing = [...add]
+        .filter(name => !imported.has(name) && !declared(name))
+        .sort((a, b) => a.localeCompare(b));
     const coreImports = sourceFile
         .getImportDeclarations()
         .filter(declaration => declaration.getModuleSpecifierValue() === '@vendure/core');

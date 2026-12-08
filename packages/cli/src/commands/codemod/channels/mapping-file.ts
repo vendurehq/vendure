@@ -102,7 +102,9 @@ export function readMappingFile(projectDir: string): LoadedMapping {
  * is none. Entries already in the file are kept as they are. Returns the names added.
  */
 export function writeStarterMapping(projectDir: string, loaded: LoadedMapping, unmapped: string[]): string[] {
-    const added = [...new Set(unmapped)].filter(name => !(name in loaded.raw)).sort();
+    const added = [...new Set(unmapped)]
+        .filter(name => !(name in loaded.raw))
+        .sort((a, b) => a.localeCompare(b));
     if (!added.length) {
         return [];
     }
