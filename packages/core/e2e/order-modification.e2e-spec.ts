@@ -1582,7 +1582,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_5',
                 quantity: 1,
-            });
+            } as any);
             await proceedToArrangingPayment(shopClient);
             const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderGuard.assertSuccess(order);
@@ -1725,7 +1725,7 @@ describe('Order modification', () => {
         await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
             productVariantId: 'T_1',
             quantity: 1,
-        });
+        } as any);
         await shopClient.query(applyCouponCodeDocument, {
             couponCode: '5OFF',
         });
@@ -1795,7 +1795,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            });
+            } as any);
             await proceedToArrangingPayment(shopClient);
             const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderGuard.assertSuccess(order);
@@ -1826,7 +1826,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, {
                 couponCode: 'HALF',
             });
@@ -1865,7 +1865,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 2,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, {
                 couponCode: '5OFF2',
             });
@@ -1948,7 +1948,7 @@ describe('Order modification', () => {
                 await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                     productVariantId: football.id,
                     quantity: 2,
-                });
+                } as any);
                 await proceedToArrangingPayment(shopClient);
                 const order = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
                 orderGuard.assertSuccess(order);
@@ -2401,7 +2401,7 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.items.length).toBe(1);
-            expect(pick(history.history.items[0], ['type', 'data'])).toEqual({
+            expect(pick(history.history.items[0]!, ['type', 'data'])).toEqual({
                 type: HistoryEntryType.ORDER_COUPON_APPLIED,
                 data: { couponCode: CODE_50PC_OFF, promotionId: 'T_6' },
             });
@@ -2447,7 +2447,7 @@ describe('Order modification', () => {
             orderGuard.assertSuccess(history);
 
             expect(history.history.items.length).toBe(1);
-            expect(pick(history.history.items[0], ['type', 'data'])).toEqual({
+            expect(pick(history.history.items[0]!, ['type', 'data'])).toEqual({
                 type: HistoryEntryType.ORDER_COUPON_REMOVED,
                 data: { couponCode: CODE_50PC_OFF },
             });
@@ -2457,7 +2457,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            });
+            } as any);
             await proceedToArrangingPayment(shopClient);
             const result = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
             orderWithModificationsGuard.assertSuccess(result);
@@ -2511,11 +2511,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            });
+            } as any);
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_2',
                 quantity: 1,
-            });
+            } as any);
 
             await proceedToArrangingPayment(shopClient);
             const paidOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2665,7 +2665,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 1,
-            });
+            } as AddItemInput);
             await shopClient.query(applyCouponCodeDocument, { couponCode: CODE_HALF_PRICE });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2808,7 +2808,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'HALF_5127_MODIFY' });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2851,7 +2851,7 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'HALF_5127_CANCEL' });
             await proceedToArrangingPayment(shopClient);
             const placedOrder = await addPaymentToOrder(shopClient, testSuccessfulPaymentMethod);
@@ -2899,11 +2899,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            });
+            } as any);
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ITEM_5127_COMBO_MODIFY' });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ORDER_5127_COMBO_MODIFY' });
             await proceedToArrangingPayment(shopClient);
@@ -2958,11 +2958,11 @@ describe('Order modification', () => {
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_1',
                 quantity: 20,
-            });
+            } as any);
             await shopClient.query(addItemToOrderWithCustomFieldsDocument, {
                 productVariantId: 'T_4',
                 quantity: 1,
-            });
+            } as any);
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ITEM_5127_COMBO_CANCEL' });
             await shopClient.query(applyCouponCodeDocument, { couponCode: 'ORDER_5127_COMBO_CANCEL' });
             await proceedToArrangingPayment(shopClient);
