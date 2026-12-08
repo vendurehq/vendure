@@ -5,6 +5,7 @@ import {
     Injectable,
     UnauthorizedException,
 } from '@nestjs/common';
+import { SortOrder } from '@vendure/common/lib/generated-types';
 import {
     Administrator,
     EntityNotFoundError,
@@ -349,11 +350,7 @@ export class McpOauthService {
             return false;
         }
         const storeId = ctx.store?.id;
-        if (
-            storeId != null &&
-            grant.channelId != null &&
-            !idsAreEqual(grant.channelId, storeId)
-        ) {
+        if (storeId != null && (grant.channelId == null || !idsAreEqual(grant.channelId, storeId))) {
             return false;
         }
         await this.grantSessions.revokeGrant(ctx, grant);
@@ -423,7 +420,10 @@ export class McpOauthService {
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
             channelToken = defaultSalesChannel.token;
         } else if (apiType === 'shop') {
-            const { items } = await this.storeService.findCovered(adminCtx, { take: 1 });
+            const { items } = await this.storeService.findCovered(adminCtx, {
+                take: 1,
+                sort: { id: SortOrder.ASC },
+            });
             const store = items[0];
             if (!store) {
                 await this.grantSessions.revokeGrant(adminCtx, grant);

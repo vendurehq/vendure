@@ -1014,6 +1014,53 @@ describe('MCP admin API', () => {
             expect(revoke.errors).toBeUndefined();
             expect(revoke.data.revokeMcpOauthGrant).toBe(false);
         });
+
+        it('mcpOauthGrants and revoke ignore a global (channelId: null) grant from a store-scoped context', async () => {
+            const clientName = `iso-global-client-${Math.random().toString(36).slice(2)}`;
+            await runAuthorizationCodeFlow({
+                baseUrl: baseUrl(),
+                issuer: ISSUER,
+                superAdminToken,
+                clientName,
+            });
+
+            const listed = await adminGraphQL(superAdminToken, MCP_OAUTH_GRANTS_QUERY, {
+                includeInactive: false,
+            });
+            const created = (
+                listed.data.mcpOauthGrants.items as Array<{ id: string; oauthClientName: string | null }>
+            ).find(g => g.oauthClientName === clientName);
+            expect(created).toBeDefined();
+            const grantId = created?.id;
+
+            const raw = await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .createQueryBuilder('grant')
+                .innerJoin('grant.oauthClient', 'client')
+                .where('client.clientName = :clientName', { clientName })
+                .getOne();
+            expect(raw).not.toBeNull();
+            await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .update({ id: raw?.id }, { channelId: null });
+
+            const afterMove = await adminGraphQL(superAdminToken, MCP_OAUTH_GRANTS_QUERY, {
+                includeInactive: false,
+            });
+            const stillVisible = (
+                afterMove.data.mcpOauthGrants.items as Array<{ oauthClientName: string | null }>
+            ).some(g => g.oauthClientName === clientName);
+            expect(stillVisible).toBe(false);
+
+            const revoke = await adminGraphQL(superAdminToken, REVOKE_MCP_OAUTH_GRANT, { id: grantId });
+            expect(revoke.errors).toBeUndefined();
+            expect(revoke.data.revokeMcpOauthGrant).toBe(false);
+
+            const afterAttempt = await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .findOneByOrFail({ id: raw!.id });
+            expect(afterAttempt.revokedAt).toBeNull();
+        });
     });
 
     // An admin grant records the channel the approving dashboard tab was on, so everything the
