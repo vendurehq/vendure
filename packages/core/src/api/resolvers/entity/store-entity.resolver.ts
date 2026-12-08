@@ -22,20 +22,21 @@ export class StoreEntityResolver {
     defaultMarket(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<Market> {
         return this.storeService.getDefaultMarket(ctx, store);
     }
-
-    @ResolveField()
-    defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
-        return this.storeService.getDefaultSalesChannel(ctx, store);
-    }
 }
 
 @Resolver('Store')
 export class StoreAdminEntityResolver {
     constructor(
+        private storeService: StoreService,
         private customerPoolService: CustomerPoolService,
         private marketService: MarketService,
         private salesChannelService: SalesChannelService,
     ) {}
+
+    @ResolveField()
+    defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
+        return this.storeService.getDefaultSalesChannel(ctx, store);
+    }
 
     @ResolveField()
     pool(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<CustomerPool> {

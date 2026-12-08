@@ -193,12 +193,12 @@ export const SettingsStoreScopes = {
      * @since 4.0.0
      */
     store: ({ ctx }: { ctx: RequestContext }): string => {
-        if (ctx.isGlobal || !ctx.store) {
+        if (ctx.store?.id == null) {
             throw new UserInputError(
                 'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
             );
         }
-        return `store:${ctx.storeId}`;
+        return `store:${ctx.store.id}`;
     },
 
     /**
@@ -214,12 +214,12 @@ export const SettingsStoreScopes = {
                 'SettingsStoreScopes.userAndStore requires an authenticated user in RequestContext',
             );
         }
-        if (ctx.isGlobal || !ctx.store) {
+        if (ctx.store?.id == null) {
             throw new UserInputError(
                 'SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext (not available in a global context)',
             );
         }
-        return `user:${ctx.activeUserId}:store:${ctx.storeId}`;
+        return `user:${ctx.activeUserId}:store:${ctx.store.id}`;
     },
 
     /**

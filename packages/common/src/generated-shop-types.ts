@@ -4091,8 +4091,6 @@ export type Store = Node & {
   defaultLanguageCode: LanguageCode;
   /** The Market of requests which name none */
   defaultMarket: Market;
-  /** The SalesChannel of admin requests in the Store */
-  defaultSalesChannel: SalesChannel;
   id: Scalars['ID']['output'];
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
   outOfStockThreshold: Scalars['Int']['output'];

@@ -36,6 +36,8 @@ extend type Store {
     pool: CustomerPool!
     "Which globally owned products and collections the Store sells"
     globalCatalog: StoreGlobalCatalog!
+    "The SalesChannel of admin requests in the Store"
+    defaultSalesChannel: SalesChannel!
     markets(options: MarketListOptions): MarketList!
     "Needs the ReadSettings or ReadSalesChannel permission"
     salesChannels(options: SalesChannelListOptions): SalesChannelList!

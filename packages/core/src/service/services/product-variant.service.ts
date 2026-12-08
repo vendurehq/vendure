@@ -329,6 +329,7 @@ export class ProductVariantService {
         const scope = priceScopeOf(ctx);
         const key = [
             ctx.store?.id ?? ctx.channelId,
+            ctx.channelId,
             ctx.apiType,
             scope?.storeId,
             scope?.marketId,

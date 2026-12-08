@@ -72,8 +72,9 @@ export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
  * Store, as the Admin API does.
  *
  * The service is a singleton, and `initialize()` sets the context of every later call, which
- * decides the owner of what they create and whether they write Store rows. So two imports must not
- * run at the same time in one process, for example a shared import and a Store import.
+ * The `ctx` parameter on each import method (added in 4.0.0) lets callers pass a per-call
+ * {@link RequestContext} without calling `initialize()`, so concurrent imports do not share state.
+ * When `ctx` is omitted, `initialize()` sets the fallback context on this singleton instance.
  *
  * The `update` methods let an import upsert: the {@link Importer} matches a ProductVariant by its
  * SKU, among the ProductVariants with the same owner as the import, and updates it in place,
@@ -87,8 +88,10 @@ export class FastImporterService {
     private defaultChannel: Channel;
     // TODO(v4-channels P11-2): initialize(channel) goes with Channel; take the RequestContext in each method, so concurrent imports can't share it.
     private importCtx: RequestContext;
-    /** The lists that the import writes prices to, by owner and currency */
+    /** The lists that the import writes prices to, by owner and currency (legacy `initialize()` path) */
     private priceLists = new Map<string, PriceList>();
+    /** Per-RequestContext base price list cache so per-call `ctx` imports and transactions stay isolated */
+    private priceListsByCtx = new WeakMap<RequestContext, Map<string, PriceList>>();
 
     /** @internal */
     constructor(
@@ -152,6 +155,10 @@ export class FastImporterService {
         return unique([defaultChannelId, ctx.storeId]);
     }
 
+    /**
+     * @description
+     * Creates a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
     async createProduct(input: CreateProductInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
         const storeRowChannelIds = await this.getStoreRowChannelIds(importCtx);
@@ -217,6 +224,10 @@ export class FastImporterService {
         return input.id;
     }
 
+    /**
+     * @description
+     * Creates a ProductOptionGroup. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
     async createProductOptionGroup(input: CreateProductOptionGroupInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
         const optionChannelIds = await this.getOptionChannelIds(importCtx);
@@ -233,6 +244,10 @@ export class FastImporterService {
         return group.id;
     }
 
+    /**
+     * @description
+     * Creates a ProductOption. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
     async createProductOption(input: CreateProductOptionInput, ctx?: RequestContext): Promise<ID> {
         const importCtx = this.resolveCtx(ctx);
         const optionChannelIds = await this.getOptionChannelIds(importCtx);
@@ -260,6 +275,10 @@ export class FastImporterService {
         return unique([defaultChannelId, ...(ctx.store ? [ctx.store.id] : [])]);
     }
 
+    /**
+     * @description
+     * Adds a ProductOptionGroup to a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
     async addOptionGroupToProduct(productId: ID, optionGroupId: ID, ctx?: RequestContext) {
         const importCtx = this.resolveCtx(ctx);
         await this.connection
@@ -347,6 +366,10 @@ export class FastImporterService {
         return variants.map(({ id, sku, productId }) => ({ id, sku, productId }));
     }
 
+    /**
+     * @description
+     * Creates a ProductVariant. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
     async createProductVariant(input: CreateProductVariantInput, ctx?: RequestContext): Promise<ID> {
         // The SKU is not checked for uniqueness, just as slugs are not validated here (see
         // createProduct), so that an import is not slowed down or stopped by existing data.
@@ -404,6 +427,7 @@ export class FastImporterService {
             input.price,
             input.prices ?? undefined,
             false,
+            ctx != null,
         );
 
         await this.writeStoreValues(importCtx, ProductVariant, input.customFields, createdVariant);
@@ -463,7 +487,14 @@ export class FastImporterService {
                 stockLevels ?? (stockOnHand as number),
             );
         }
-        await this.writeBasePrices(importCtx, input.id, price ?? undefined, prices ?? undefined, true);
+        await this.writeBasePrices(
+            importCtx,
+            input.id,
+            price ?? undefined,
+            prices ?? undefined,
+            true,
+            ctx != null,
+        );
         await this.writeStoreValues(importCtx, ProductVariant, input.customFields, {
             id: input.id,
         } as ProductVariant);
@@ -490,19 +521,31 @@ export class FastImporterService {
               } | null>
             | undefined,
         existing: boolean,
+        perCallCtx: boolean,
     ) {
         const owner = { storeId: ctx.isGlobal ? null : ctx.storeId };
         const writes = [
-            ...(price != null ? [{ price, currencyCode: ctx.currencyCode ?? ctx.requireMarket().currencyCode }] : []),
+            ...(price != null ? [{ price, currencyCode: ctx.requireCurrencyCode() }] : []),
             ...(prices ?? []).filter(notNullOrUndefined),
         ];
+        let cache: Map<string, PriceList>;
+        if (perCallCtx) {
+            let ctxCache = this.priceListsByCtx.get(ctx);
+            if (!ctxCache) {
+                ctxCache = new Map<string, PriceList>();
+                this.priceListsByCtx.set(ctx, ctxCache);
+            }
+            cache = ctxCache;
+        } else {
+            cache = this.priceLists;
+        }
         const repository = this.connection.getRepository(ctx, PriceListEntry);
         for (const write of writes) {
             const key = `${String(owner.storeId)}:${write.currencyCode}`;
-            let list = this.priceLists.get(key);
+            let list = cache.get(key);
             if (!list) {
                 list = await this.basePriceService.getWritableList(ctx, owner, write.currencyCode);
-                this.priceLists.set(key, list);
+                cache.set(key, list);
             }
             if ('delete' in write && write.delete === true) {
                 if (existing) {

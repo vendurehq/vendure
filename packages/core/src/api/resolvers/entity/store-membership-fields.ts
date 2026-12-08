@@ -74,7 +74,9 @@ export async function resolveChannelsOfMember(
         )
         .load(entityId);
     // TODO(v4-channels P11-2): the entity's rows point at Stores; the field lists the Channels of those Stores until Channel is removed.
-    return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.storeId)));
+    return channels.filter(channel =>
+        ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
+    );
 }
 
 /**
