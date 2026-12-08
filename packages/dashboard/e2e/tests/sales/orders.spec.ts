@@ -4,6 +4,8 @@ import { VENDURE_PORT } from '../../constants.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Orders use a multi-step draft flow rather than a single CRUD form.
@@ -1040,7 +1042,9 @@ test.describe('Orders', () => {
             );
 
             await page.goto(`/orders/${orderId}/modify`);
-            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({
+                timeout: 10_000,
+            });
             const quantityInput = page.getByTestId('order-line-quantity').first();
             await quantityInput.fill('2');
             await quantityInput.press('Enter');
@@ -1846,7 +1850,11 @@ test.describe('Orders', () => {
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
 
-            await dialog.getByTestId(/^refund-target-payment-/).getByRole('checkbox').first().uncheck();
+            await dialog
+                .getByTestId(/^refund-target-payment-/)
+                .getByRole('checkbox')
+                .first()
+                .uncheck();
             await storeCreditRow.getByRole('checkbox').first().check();
 
             const expiryInput = dialog.getByTestId('store-credit-expiry-input');
@@ -1989,7 +1997,10 @@ test.describe('Orders', () => {
                 .getByTestId('refund-target-amount')
                 .fill(remainingAmount);
 
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
 
             const toast = page
                 .locator('[data-sonner-toast]')
@@ -2162,6 +2173,108 @@ test.describe('Orders', () => {
             const menu = page.locator('[data-slot="dropdown-menu-content"]');
             await expect(menu.getByRole('menuitem', { name: /Refund/i })).toBeVisible();
             await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
+        });
+    });
+
+    test.describe('Seller orders', () => {
+        test('a two-seller order shows two seller orders named by Seller, opens the seller order page, and filters by Seller on the order list', async ({
+            browser,
+            page,
+        }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            const client = new VendureAdminClient(page);
+            await client.login();
+            try {
+                const acmeSellerId = await fixtures.createSeller('Acme Goods');
+                const boltSellerId = await fixtures.createSeller('Bolt Supplies');
+
+                const aggregateOrderId = await createPaidOrder(client);
+                const acmeOrderId = await createPaidOrder(client);
+                const boltOrderId = await createPaidOrder(client);
+
+                for (const [orderId, sellerId] of [
+                    [acmeOrderId, acmeSellerId],
+                    [boltOrderId, boltSellerId],
+                ] as const) {
+                    await client.gql(
+                        `mutation ($orderId: ID!, $aggregateOrderId: ID!, $sellerId: ID!) {
+                            e2eLinkSellerOrder(
+                                orderId: $orderId
+                                aggregateOrderId: $aggregateOrderId
+                                sellerId: $sellerId
+                            ) { id }
+                        }`,
+                        { orderId, aggregateOrderId, sellerId },
+                    );
+                }
+
+                const { order: acmeOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: acmeOrderId,
+                    },
+                );
+                const { order: boltOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: boltOrderId,
+                    },
+                );
+
+                await test.step('Aggregate order detail shows both seller orders named by Seller', async () => {
+                    await page.goto(`/orders/${aggregateOrderId}`);
+                    await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    await expect(page.getByText('Bolt Supplies')).toBeVisible();
+                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+
+                    await saveScreenshot(page, 'b3-seller-orders-card');
+                });
+
+                await test.step('Seller order page opens with the Seller badge', async () => {
+                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
+                        { timeout: 15_000 },
+                    );
+                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                });
+
+                await test.step('Orders list shows the Seller column and filters by Seller', async () => {
+                    const lp = new BaseListPage(page, {
+                        path: '/orders',
+                        title: 'Orders',
+                        newButtonLabel: 'Draft order',
+                        newButtonRole: 'button',
+                    });
+                    await lp.goto();
+                    await lp.expectLoaded();
+
+                    await expect(
+                        lp.dataTable.locator('thead th').filter({ hasText: /^Seller$/ }),
+                    ).toBeVisible();
+                    const acmeRow = lp.getRows().filter({ hasText: acmeOrder.code });
+                    const boltRow = lp.getRows().filter({ hasText: boltOrder.code });
+                    await expect(acmeRow).toContainText('Acme Goods');
+                    await expect(boltRow).toContainText('Bolt Supplies');
+
+                    await saveScreenshot(page, 'b3-order-list-seller-column');
+
+                    await lp.openAddFilterMenu();
+                    await page.getByRole('menuitem', { name: /^Seller$/i }).click();
+                    await page.getByRole('option', { name: 'Acme Goods' }).click();
+                    await page.keyboard.press('Escape');
+
+                    await expect(acmeRow).toBeVisible({ timeout: 15_000 });
+                    await expect(boltRow).toBeHidden({ timeout: 15_000 });
+                });
+            } finally {
+                await fixtures.cleanUp();
+            }
         });
     });
 });

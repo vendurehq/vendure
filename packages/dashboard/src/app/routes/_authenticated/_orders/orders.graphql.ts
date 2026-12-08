@@ -27,6 +27,11 @@ export const orderListDocument = graphql(`
                 total
                 totalWithTax
                 currencyCode
+                sellerId
+                seller {
+                    id
+                    name
+                }
                 shippingLines {
                     shippingMethod {
                         name
@@ -197,12 +202,12 @@ export const orderDetailFragment = graphql(
             channels {
                 id
                 code
-                seller {
-                    id
-                    name
-                }
             }
             sellerId
+            seller {
+                id
+                name
+            }
             code
             state
             nextStates
@@ -894,13 +899,9 @@ export const sellerOrdersDocument = graphql(`
                 currencyCode
                 totalWithTax
                 sellerId
-                channels {
+                seller {
                     id
-                    code
-                    seller {
-                        id
-                        name
-                    }
+                    name
                 }
             }
         }

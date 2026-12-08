@@ -35,6 +35,7 @@ import { Route as AuthenticatedPaymentMethodsPaymentMethodsRouteImport } from '.
 import { Route as AuthenticatedOrdersOrdersRouteImport } from './routes/_authenticated/_orders/orders'
 import { Route as AuthenticatedOptionGroupsOptionGroupsRouteImport } from './routes/_authenticated/_option-groups/option-groups'
 import { Route as AuthenticatedMarketsMarketsRouteImport } from './routes/_authenticated/_markets/markets'
+import { Route as AuthenticatedListingsListingsRouteImport } from './routes/_authenticated/_listings/listings'
 import { Route as AuthenticatedGlobalSettingsGlobalSettingsRouteImport } from './routes/_authenticated/_global-settings/global-settings'
 import { Route as AuthenticatedFacetsFacetsRouteImport } from './routes/_authenticated/_facets/facets'
 import { Route as AuthenticatedCustomersCustomersRouteImport } from './routes/_authenticated/_customers/customers'
@@ -227,6 +228,12 @@ const AuthenticatedMarketsMarketsRoute =
   AuthenticatedMarketsMarketsRouteImport.update({
     id: '/_markets/markets',
     path: '/markets',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedListingsListingsRoute =
+  AuthenticatedListingsListingsRouteImport.update({
+    id: '/_listings/listings',
+    path: '/listings',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedGlobalSettingsGlobalSettingsRoute =
@@ -519,6 +526,7 @@ export interface FileRoutesByFullPath {
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/listings': typeof AuthenticatedListingsListingsRoute
   '/markets': typeof AuthenticatedMarketsMarketsRoute
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
@@ -591,6 +599,7 @@ export interface FileRoutesByTo {
   '/customers': typeof AuthenticatedCustomersCustomersRoute
   '/facets': typeof AuthenticatedFacetsFacetsRoute
   '/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/listings': typeof AuthenticatedListingsListingsRoute
   '/markets': typeof AuthenticatedMarketsMarketsRoute
   '/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/orders': typeof AuthenticatedOrdersOrdersRoute
@@ -665,6 +674,7 @@ export interface FileRoutesById {
   '/_authenticated/_customers/customers': typeof AuthenticatedCustomersCustomersRoute
   '/_authenticated/_facets/facets': typeof AuthenticatedFacetsFacetsRoute
   '/_authenticated/_global-settings/global-settings': typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  '/_authenticated/_listings/listings': typeof AuthenticatedListingsListingsRoute
   '/_authenticated/_markets/markets': typeof AuthenticatedMarketsMarketsRoute
   '/_authenticated/_option-groups/option-groups': typeof AuthenticatedOptionGroupsOptionGroupsRoute
   '/_authenticated/_orders/orders': typeof AuthenticatedOrdersOrdersRoute
@@ -739,6 +749,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/facets'
     | '/global-settings'
+    | '/listings'
     | '/markets'
     | '/option-groups'
     | '/orders'
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | '/customers'
     | '/facets'
     | '/global-settings'
+    | '/listings'
     | '/markets'
     | '/option-groups'
     | '/orders'
@@ -884,6 +896,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_customers/customers'
     | '/_authenticated/_facets/facets'
     | '/_authenticated/_global-settings/global-settings'
+    | '/_authenticated/_listings/listings'
     | '/_authenticated/_markets/markets'
     | '/_authenticated/_option-groups/option-groups'
     | '/_authenticated/_orders/orders'
@@ -1129,6 +1142,13 @@ declare module '@tanstack/react-router' {
       path: '/markets'
       fullPath: '/markets'
       preLoaderRoute: typeof AuthenticatedMarketsMarketsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/_listings/listings': {
+      id: '/_authenticated/_listings/listings'
+      path: '/listings'
+      fullPath: '/listings'
+      preLoaderRoute: typeof AuthenticatedListingsListingsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/_global-settings/global-settings': {
@@ -1463,6 +1483,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedCustomersCustomersRoute: typeof AuthenticatedCustomersCustomersRoute
   AuthenticatedFacetsFacetsRoute: typeof AuthenticatedFacetsFacetsRoute
   AuthenticatedGlobalSettingsGlobalSettingsRoute: typeof AuthenticatedGlobalSettingsGlobalSettingsRoute
+  AuthenticatedListingsListingsRoute: typeof AuthenticatedListingsListingsRoute
   AuthenticatedMarketsMarketsRoute: typeof AuthenticatedMarketsMarketsRoute
   AuthenticatedOptionGroupsOptionGroupsRoute: typeof AuthenticatedOptionGroupsOptionGroupsRoute
   AuthenticatedOrdersOrdersRoute: typeof AuthenticatedOrdersOrdersRoute
@@ -1539,6 +1560,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedFacetsFacetsRoute: AuthenticatedFacetsFacetsRoute,
   AuthenticatedGlobalSettingsGlobalSettingsRoute:
     AuthenticatedGlobalSettingsGlobalSettingsRoute,
+  AuthenticatedListingsListingsRoute: AuthenticatedListingsListingsRoute,
   AuthenticatedMarketsMarketsRoute: AuthenticatedMarketsMarketsRoute,
   AuthenticatedOptionGroupsOptionGroupsRoute:
     AuthenticatedOptionGroupsOptionGroupsRoute,
