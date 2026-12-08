@@ -327,6 +327,7 @@ export async function probeStorefronts(
             shopClient.setMarketCode(marketCode);
             const view = await shopClient.query<StorefrontRow>(document, { take: plan.firstPage ?? 20 });
             result[marketCode ? `${name} ${marketCode}` : name] = {
+                channel: view.activeChannel.code,
                 ...(view.rehearsalScope ? { scope: view.rehearsalScope } : {}),
                 totalItems: view.products.totalItems,
                 products: Object.fromEntries(
@@ -344,6 +345,7 @@ export async function probeStorefronts(
 }
 
 interface StorefrontRow {
+    activeChannel: { code: string };
     rehearsalScope?: Record<string, string | null>;
     products: {
         totalItems: number;
@@ -483,7 +485,11 @@ const removeAllLinesDocument = gql`
     }
 `;
 
+// Wave 1 keeps `activeChannel { code }` for migration-rehearsal snapshots; Wave 2 switches to `activeStore { code }`.
 const storefrontFields = `
+    activeChannel {
+        code
+    }
     products(options: { take: $take, sort: { id: ASC } }) {
         totalItems
         items {

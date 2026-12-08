@@ -4,6 +4,7 @@ import { acceptGlobalWidening, acceptProductsLeavingStorefront, compareBehaviour
 import { BehaviourSnapshot } from './types';
 
 const storefront = (slugs: string[]) => ({
+    channel: 'default',
     scope: { store: 'default', market: 'default', salesChannel: 'default' },
     totalItems: slugs.length,
     products: Object.fromEntries(slugs.map(slug => [slug, { [`${slug}-1`]: { price: 100 } }])),

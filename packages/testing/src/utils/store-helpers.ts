@@ -35,6 +35,12 @@ export interface CreateStoreHelperInput {
     customerPoolId?: string;
     /** Defaults to `SELECTED` */
     globalCatalog?: StoreGlobalCatalog | 'ALL' | 'SELECTED';
+    /**
+     * Temporary Wave 1 shim for legacy seller-channel tests (`order-split-shipping`,
+     * `scope-visibility`); remove in Wave 2 when `Channel` and `CreateChannelInput.sellerId` go.
+     * @deprecated
+     */
+    sellerId?: string;
     taxCountryCode?: string;
     trackInventory?: boolean;
     outOfStockThreshold?: number;
@@ -129,6 +135,32 @@ const CREATE_STORE = gql`
     }
 `;
 
+// Temporary Wave 1 fallback when `sellerId` is supplied (remove in Wave 2 with `Channel`).
+const CREATE_SELLER_CHANNEL = gql`
+    mutation CreateSellerChannelHelper($input: CreateChannelInput!) {
+        createChannel(input: $input) {
+            ... on Channel {
+                id
+                token
+            }
+            ... on ErrorResult {
+                message
+            }
+        }
+    }
+`;
+
+const DEFAULT_MARKET = gql`
+    query StoreHelperMarkets($storeId: ID) {
+        markets(storeId: $storeId) {
+            items {
+                id
+                isDefault
+            }
+        }
+    }
+`;
+
 const ZONES = gql`
     query StoreHelperZones {
         zones(options: { take: 1, sort: { id: ASC } }) {
@@ -177,22 +209,57 @@ export async function createStore(
             throw new Error('createStore() needs a Zone for the default tax and shipping zones');
         }
     }
-    const {
-        code,
-        token,
-        currencyCode: inputCurrencyCode,
-        availableCurrencyCodes,
-        poolId,
-        customerPoolId,
-        customFields,
-        ...rest
-    } = input;
-    const currencyCode = inputCurrencyCode ?? CurrencyCode.USD;
+    const currencyCode = input.currencyCode ?? CurrencyCode.USD;
     const defaultLanguageCode = input.defaultLanguageCode ?? LanguageCode.en;
     const pricesIncludeTax = input.pricesIncludeTax ?? false;
     const defaultTaxZoneId = input.defaultTaxZoneId ?? firstZoneId!;
     const defaultShippingZoneId = input.defaultShippingZoneId ?? firstZoneId!;
-    const resolvedPoolId = poolId ?? customerPoolId;
+    const resolvedToken = input.token ?? `${input.code}-token`;
+    const resolvedPoolId = input.poolId ?? input.customerPoolId;
+
+    // Temporary Wave 1 fallback for legacy seller-channel core e2e specs (`order-split-shipping`,
+    // `scope-visibility`). Remove in Wave 2 once those specs are ported off seller-channels.
+    if (input.sellerId !== undefined) {
+        const { createChannel } = await adminClient.query<{
+            createChannel: { id: string; token: string } | { message: string };
+        }>(CREATE_SELLER_CHANNEL, {
+            input: {
+                code: input.code,
+                token: resolvedToken,
+                defaultLanguageCode,
+                defaultCurrencyCode: currencyCode,
+                pricesIncludeTax,
+                defaultTaxZoneId,
+                defaultShippingZoneId,
+                sellerId: input.sellerId,
+                ...(input.availableCurrencyCodes !== undefined
+                    ? { availableCurrencyCodes: input.availableCurrencyCodes }
+                    : {}),
+                ...(input.availableLanguageCodes !== undefined
+                    ? { availableLanguageCodes: input.availableLanguageCodes }
+                    : {}),
+                ...(resolvedPoolId !== undefined ? { customerPoolId: resolvedPoolId } : {}),
+                ...(input.globalCatalog !== undefined ? { globalCatalog: input.globalCatalog } : {}),
+                ...(input.taxCountryCode !== undefined ? { taxCountryCode: input.taxCountryCode } : {}),
+                ...(input.trackInventory !== undefined ? { trackInventory: input.trackInventory } : {}),
+                ...(input.outOfStockThreshold !== undefined
+                    ? { outOfStockThreshold: input.outOfStockThreshold }
+                    : {}),
+                ...(input.customFields !== undefined ? { customFields: input.customFields } : {}),
+            },
+        });
+        if (!('id' in createChannel)) {
+            throw new Error(`createStore() failed: ${createChannel.message}`);
+        }
+        const { markets } = await adminClient.query<{
+            markets: { items: Array<{ id: string; isDefault: boolean }> };
+        }>(DEFAULT_MARKET, { storeId: createChannel.id });
+        const defaultMarket = markets.items.find(market => market.isDefault);
+        if (!defaultMarket) {
+            throw new Error(`createStore() found no default Market for the Store ${createChannel.id}`);
+        }
+        return { storeId: createChannel.id, token: createChannel.token, defaultMarketId: defaultMarket.id };
+    }
 
     const { createStore: created } = await adminClient.query<{
         createStore: {
@@ -202,24 +269,32 @@ export async function createStore(
         };
     }>(CREATE_STORE, {
         input: {
-            ...rest,
-            code,
-            token: token ?? `${code}-token`,
+            code: input.code,
+            token: resolvedToken,
             defaultLanguageCode,
             currencyCode,
             pricesIncludeTax,
             defaultTaxZoneId,
             defaultShippingZoneId,
+            ...(input.availableLanguageCodes !== undefined
+                ? { availableLanguageCodes: input.availableLanguageCodes }
+                : {}),
+            ...(input.taxCountryCode !== undefined ? { taxCountryCode: input.taxCountryCode } : {}),
             ...(resolvedPoolId !== undefined ? { poolId: resolvedPoolId } : {}),
-            ...(customFields !== undefined ? { customFields } : {}),
+            ...(input.globalCatalog !== undefined ? { globalCatalog: input.globalCatalog } : {}),
+            ...(input.trackInventory !== undefined ? { trackInventory: input.trackInventory } : {}),
+            ...(input.outOfStockThreshold !== undefined
+                ? { outOfStockThreshold: input.outOfStockThreshold }
+                : {}),
+            ...(input.customFields !== undefined ? { customFields: input.customFields } : {}),
         },
     });
 
-    const extraCurrencies = [...new Set(availableCurrencyCodes ?? [])].filter(c => c !== currencyCode);
+    const extraCurrencies = [...new Set(input.availableCurrencyCodes ?? [])].filter(c => c !== currencyCode);
     for (const extraCurrency of extraCurrencies) {
         await createMarket(adminClient, {
             storeId: created.id,
-            code: `${code}-${extraCurrency.toLowerCase()}`,
+            code: `${input.code}-${extraCurrency.toLowerCase()}`,
             currencyCode: extraCurrency,
             defaultLanguageCode,
             availableLanguageCodes: input.availableLanguageCodes,
