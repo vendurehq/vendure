@@ -20,6 +20,7 @@ import {
     UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
+import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,
@@ -44,6 +45,7 @@ function ProductListPage() {
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
     const owner = useOwnerColumn(variantOwnerColumn);
+    const purchasableFilter = usePurchasableVariantFilter('product-variant-list');
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
@@ -129,6 +131,7 @@ function ProductListPage() {
             }}
             additionalColumns={{
                 ...owner.additionalColumns,
+                ...purchasableFilter.additionalColumns,
                 ...(hasNoStore
                     ? {
                           pricePrompt: {
@@ -156,9 +159,13 @@ function ProductListPage() {
                     enableColumnFilter: false,
                 },
             }}
-            transformVariables={owner.transformVariables}
+            transformVariables={variables =>
+                purchasableFilter.transformVariables(owner.transformVariables(variables))
+            }
+            transformQueryKey={purchasableFilter.transformQueryKey}
             facetedFilters={{
                 ...owner.facetedFilters,
+                ...purchasableFilter.facetedFilters,
                 facetValueId: {
                     title: t`Facet values`,
                     component: FacetValueFacetedFilter,

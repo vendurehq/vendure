@@ -13,133 +13,17 @@ import {
 import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
-import { api } from '@/vdb/graphql/api.js';
-import { graphql } from '@/vdb/graphql/graphql.js';
-import { Trans } from '@lingui/react/macro';
-import { useQuery } from '@tanstack/react-query';
-import { useDebounce } from '@uidotdev/usehooks';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import {
+    mapProductsToSearchItems,
+    mapVariantsToSearchItems,
+    SearchItem,
+    useProductMultiSelector,
+} from './use-product-multi-selector.js';
 
-// GraphQL queries
-const searchProductsDocument = graphql(`
-    query SearchProducts($input: SearchInput!) {
-        search(input: $input) {
-            totalItems
-            items {
-                enabled
-                productId
-                productName
-                slug
-                productAsset {
-                    id
-                    preview
-                }
-                productVariantId
-                productVariantName
-                productVariantAsset {
-                    id
-                    preview
-                }
-                sku
-            }
-            facetValues {
-                count
-                facetValue {
-                    id
-                    name
-                    facet {
-                        id
-                        name
-                    }
-                }
-            }
-        }
-    }
-`);
-
-type SearchItem = {
-    enabled: boolean;
-    productId: string;
-    productName: string;
-    slug: string;
-    productAsset?: { id: string; preview: string } | null;
-    productVariantId: string;
-    productVariantName: string;
-    productVariantAsset?: { id: string; preview: string } | null;
-    sku: string;
-};
-
-// Fetch the currently-selected items by ID so the dialog can show all of them,
-// even those not present in the (capped) search results. See #4832.
-const productsByIdsDocument = graphql(`
-    query ProductsByIds($ids: [String!]!, $take: Int!) {
-        products(options: { take: $take, filter: { id: { in: $ids } } }) {
-            items {
-                id
-                name
-                slug
-                featuredAsset {
-                    id
-                    preview
-                }
-            }
-        }
-    }
-`);
-
-const variantsByIdsDocument = graphql(`
-    query ProductVariantsByIds($ids: [String!]!, $take: Int!) {
-        productVariants(options: { take: $take, filter: { id: { in: $ids } } }) {
-            items {
-                id
-                name
-                sku
-                featuredAsset {
-                    id
-                    preview
-                }
-            }
-        }
-    }
-`);
-
-// The admin list-query limit (adminListQueryLimit) is 1000; passing more throws.
-const MAX_SELECTION_FETCH = 1000;
-
-/** Maps `products` results to the SearchItem shape used by the selector UI. */
-export function mapProductsToSearchItems(
-    items: Array<{ id: string; name: string; slug: string; featuredAsset?: { id: string; preview: string } | null }>,
-): SearchItem[] {
-    return items.map(item => ({
-        enabled: true,
-        productId: item.id,
-        productName: item.name,
-        slug: item.slug,
-        productAsset: item.featuredAsset ?? null,
-        productVariantId: '',
-        productVariantName: '',
-        productVariantAsset: null,
-        sku: '',
-    }));
-}
-
-/** Maps `productVariants` results to the SearchItem shape used by the selector UI. */
-export function mapVariantsToSearchItems(
-    items: Array<{ id: string; name: string; sku: string; featuredAsset?: { id: string; preview: string } | null }>,
-): SearchItem[] {
-    return items.map(item => ({
-        enabled: true,
-        productId: '',
-        productName: '',
-        slug: '',
-        productAsset: null,
-        productVariantId: item.id,
-        productVariantName: item.name,
-        productVariantAsset: item.featuredAsset ?? null,
-        sku: item.sku,
-    }));
-}
+export { mapProductsToSearchItems, mapVariantsToSearchItems };
 
 interface ProductMultiSelectorProps {
     mode: 'product' | 'variant';
@@ -244,131 +128,27 @@ export function ProductMultiSelectorDialog({
     open,
     onOpenChange,
 }: Readonly<ProductMultiSelectorProps>) {
-    const [searchTerm, setSearchTerm] = useState('');
-    const [selectedItems, setSelectedItems] = useState<SearchItem[]>([]);
-    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-
-    // Add debounced search term
-    const debouncedSearchTerm = useDebounce(searchTerm, 300);
-
-    // Search input configuration
-    const searchInput = useMemo(
-        () => ({
-            term: debouncedSearchTerm,
-            groupByProduct: mode === 'product',
-            take: 50,
-            skip: 0,
-        }),
-        [debouncedSearchTerm, mode],
-    );
-
-    // Query search results
-    const { data: searchData, isLoading } = useQuery({
-        queryKey: ['searchProducts', searchInput],
-        queryFn: () => api.query(searchProductsDocument, { input: searchInput }),
-        enabled: open,
+    const { t } = useLingui();
+    const {
+        searchTerm,
+        setSearchTerm,
+        items,
+        isLoading,
+        selectedItems,
+        selectedIds,
+        isFetchingSelected,
+        getItemId,
+        getItemName,
+        toggleSelection,
+        clearSelection,
+        handleSelect,
+    } = useProductMultiSelector({
+        mode,
+        initialSelectionIds,
+        onSelectionChange,
+        open,
+        onOpenChange,
     });
-
-    const items = searchData?.search.items || [];
-
-    // Fetch the full set of selected items by ID when the dialog opens, so the
-    // selection panel shows all of them — not just those that happen to appear
-    // in the (capped) search results. See #4832.
-    const { data: selectedItemsData, isFetching: isFetchingSelected } = useQuery({
-        queryKey: ['productMultiSelectorSelected', mode, initialSelectionIds],
-        queryFn: async () => {
-            const take = Math.min(initialSelectionIds.length, MAX_SELECTION_FETCH);
-            if (mode === 'product') {
-                const result = await api.query(productsByIdsDocument, { ids: initialSelectionIds, take });
-                return mapProductsToSearchItems(result.products.items);
-            }
-            const result = await api.query(variantsByIdsDocument, { ids: initialSelectionIds, take });
-            return mapVariantsToSearchItems(result.productVariants.items);
-        },
-        enabled: open && initialSelectionIds.length > 0,
-        // The query key carries the selection identity; never show a previous
-        // selection's data as placeholder (the global default is keepPreviousData).
-        placeholderData: undefined,
-    });
-
-    // Get the appropriate ID for an item based on mode
-    const getItemId = useCallback(
-        (item: SearchItem): string => {
-            return mode === 'product' ? item.productId : item.productVariantId;
-        },
-        [mode],
-    );
-
-    // Get the appropriate name for an item based on mode
-    const getItemName = useCallback(
-        (item: SearchItem): string => {
-            return mode === 'product' ? item.productName : item.productVariantName;
-        },
-        [mode],
-    );
-
-    // Toggle item selection
-    const toggleSelection = useCallback(
-        (item: SearchItem) => {
-            const itemId = getItemId(item);
-            const newSelectedIds = new Set(selectedIds);
-            const newSelectedItems = [...selectedItems];
-
-            if (selectedIds.has(itemId)) {
-                newSelectedIds.delete(itemId);
-                const index = newSelectedItems.findIndex(selected => getItemId(selected) === itemId);
-                if (index >= 0) {
-                    newSelectedItems.splice(index, 1);
-                }
-            } else {
-                newSelectedIds.add(itemId);
-                newSelectedItems.push(item);
-            }
-
-            setSelectedIds(newSelectedIds);
-            setSelectedItems(newSelectedItems);
-        },
-        [selectedIds, selectedItems, getItemId],
-    );
-
-    // Clear all selections
-    const clearSelection = useCallback(() => {
-        setSelectedIds(new Set());
-        setSelectedItems([]);
-    }, []);
-
-    // Handle selection confirmation
-    const handleSelect = useCallback(() => {
-        onSelectionChange(Array.from(selectedIds));
-        onOpenChange(false);
-    }, [selectedIds, onSelectionChange, onOpenChange]);
-
-    // Tracks whether we've already hydrated the selection from the by-ID fetch
-    // for the current open, so a late response can't clobber the user's edits.
-    const hydratedRef = useRef(false);
-
-    // Seed selection state from the saved IDs each time the dialog opens, and
-    // clear any stale item objects / search term left from a previous session.
-    useEffect(() => {
-        if (open) {
-            setSelectedIds(new Set(initialSelectionIds));
-            setSelectedItems([]);
-            setSearchTerm('');
-            hydratedRef.current = false;
-        }
-    }, [open, initialSelectionIds]);
-
-    // Hydrate the panel + selection from the by-ID fetch exactly once per open.
-    // selectedIds is reconciled down to the resolved items so the count always
-    // matches the panel: saved IDs that no longer resolve (deleted, or in another
-    // channel) are dropped rather than counted but left unshown and unremovable.
-    useEffect(() => {
-        if (open && !hydratedRef.current && selectedItemsData) {
-            hydratedRef.current = true;
-            setSelectedItems(selectedItemsData);
-            setSelectedIds(new Set(selectedItemsData.map(getItemId)));
-        }
-    }, [open, selectedItemsData, getItemId]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -378,7 +158,11 @@ export function ProductMultiSelectorDialog({
                         <Trans>{mode === 'product' ? 'Select Products' : 'Select Variants'}</Trans>
                     </DialogTitle>
                     <DialogDescription className="sr-only">
-                        <Trans>{mode === 'product' ? 'Search and select products from the catalog' : 'Search and select product variants from the catalog'}</Trans>
+                        <Trans>
+                            {mode === 'product'
+                                ? 'Search and select products from the catalog'
+                                : 'Search and select product variants from the catalog'}
+                        </Trans>
                     </DialogDescription>
                 </DialogHeader>
 
@@ -387,7 +171,7 @@ export function ProductMultiSelectorDialog({
                     <div className="flex-shrink-0 mb-4">
                         <Input
                             id="search"
-                            placeholder="Search products..."
+                            placeholder={mode === 'product' ? t`Search products...` : t`Search variants...`}
                             value={searchTerm}
                             onChange={e => setSearchTerm(e.target.value)}
                         />

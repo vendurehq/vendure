@@ -4619,6 +4619,7 @@ msgstr "Запазване на промените"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search products..."
 msgstr "Търсене на продукти..."
 
@@ -5551,6 +5552,7 @@ msgstr "Статус на чернова на поръчка"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search variants..."
 msgstr "Търсене на варианти..."
 
@@ -8154,6 +8156,8 @@ msgstr "пр. данък:"
 msgid "Successfully added option value"
 msgstr "Успешно добавена стойност на опцията"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -8623,6 +8627,7 @@ msgstr "Добавете нов адрес"
 msgid "Successfully updated facet"
 msgstr "Успешно актуализиран аспект"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
 msgstr ""

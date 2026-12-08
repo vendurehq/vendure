@@ -19,6 +19,7 @@ describe('ProductMultiSelector by-id mapping', () => {
             productId: 'p1',
             productName: 'Laptop',
             slug: 'laptop',
+            storeIds: [],
             productAsset: { id: 'a1', preview: 'p1.jpg' },
         });
         // No featuredAsset → null, not undefined.

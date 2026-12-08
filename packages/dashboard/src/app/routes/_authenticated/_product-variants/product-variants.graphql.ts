@@ -282,3 +282,14 @@ export const stockLocationsQueryDocument = graphql(`
         }
     }
 `);
+
+export const searchPurchasableVariantIdsDocument = graphql(`
+    query SearchPurchasableVariantIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productVariantId
+            }
+        }
+    }
+`);
