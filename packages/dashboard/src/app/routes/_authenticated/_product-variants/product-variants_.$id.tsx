@@ -2,13 +2,13 @@ import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
-import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
+import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -144,7 +144,6 @@ function ProductVariantDetailPage() {
             return {
                 id: entity.id,
                 enabled: entity.enabled,
-                enabledInChannel: entity.enabledInChannel,
                 sku: entity.sku,
                 optionIds: entity.options.map(option => option.id),
                 featuredAssetId: entity.featuredAsset?.id,
@@ -574,15 +573,6 @@ function ProductVariantDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {channels.length > 1 && (
-                    <PageBlock
-                        column="side"
-                        blockId="channel-availability"
-                        title={<Trans>Availability</Trans>}
-                    >
-                        <ChannelAvailabilityFormField control={form.control} />
-                    </PageBlock>
-                )}
                 {entity && optionGroups.length > 0 && (
                     <PageBlock column="side" blockId="options" title={<Trans>Options</Trans>}>
                         <div className="space-y-3">
@@ -911,6 +901,11 @@ function ProductVariantDetailPage() {
                         onStockLocationSelect={handleAddStockLocation}
                     />
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                        <ProductVariantStoreListingsBlock productVariantId={entity.id} />
+                    </PageBlock>
+                )}
 
                 {entity && (
                     <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>

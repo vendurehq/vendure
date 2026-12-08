@@ -1,13 +1,11 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/slug-input.js';
-import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog.js';
-import { AssignedChannels } from '@/vdb/components/shared/assigned-channels.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
-import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { ProductStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Field } from '@/vdb/components/ui/field.js';
@@ -27,9 +25,6 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannelAvailabilityOption } from '@/vdb/hooks/use-channel-availability-option.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -44,10 +39,8 @@ import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
 import {
-    assignProductsToChannelDocument,
     createProductDocument,
     productDetailDocument,
-    removeProductsFromChannelDocument,
     updateProductDocument,
 } from './products.graphql.js';
 
@@ -137,9 +130,6 @@ function ProductDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const refreshRef = useRef<() => void>(() => {});
-    const { channels } = useChannel();
-    const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
-    const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
         pageId,
@@ -153,7 +143,6 @@ function ProductDetailPage() {
             return {
                 id: entity.id,
                 enabled: entity.enabled,
-                enabledInChannel: entity.enabledInChannel,
                 featuredAssetId: entity.featuredAsset?.id,
                 assetIds: entity.assets.map(asset => asset.id),
                 facetValueIds: entity.facetValues.map(facetValue => facetValue.id),
@@ -231,11 +220,7 @@ function ProductDetailPage() {
                             render={({ field }) => (
                                 <div
                                     className="flex items-center gap-2"
-                                    title={
-                                        channels.length > 1
-                                            ? t`When enabled, a product is available in the shop of every channel where it is not hidden`
-                                            : t`When enabled, a product is available in the shop`
-                                    }
+                                    title={t`When enabled, a product is available in every Store where it is listed`}
                                     data-testid="product-enabled-switch"
                                 >
                                     <label
@@ -263,15 +248,6 @@ function ProductDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {channels.length > 1 && (
-                    <PageBlock
-                        column="side"
-                        blockId="channel-availability"
-                        title={<Trans>Availability</Trans>}
-                    >
-                        <ChannelAvailabilityFormField control={form.control} />
-                    </PageBlock>
-                )}
                 <PageBlock column="main" blockId="main-form">
                     {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
@@ -404,34 +380,9 @@ function ProductDetailPage() {
                         )}
                     />
                 </PageBlock>
-                {channels.length > 1 && entity && (
-                    <PageBlock column="side" blockId="channels" title={<Trans>Channels</Trans>}>
-                        <AssignedChannels
-                            channels={entity.channels}
-                            entityId={entity.id}
-                            entityType="product"
-                            canUpdate={!creatingNewEntity}
-                            assignMutationFn={api.mutate(assignProductsToChannelDocument)}
-                            removeMutationFn={api.mutate(removeProductsFromChannelDocument)}
-                            buildRemoveInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                            })}
-                            buildAssignInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                                priceFactor,
-                                enabledInChannel,
-                            })}
-                            additionalAssignFields={
-                                <>
-                                    {priceFactorField}
-                                    {channelAvailabilityField}
-                                </>
-                            }
-                            additionalAssignFieldsValid={priceFactorValid}
-                            queryKeyScope={['DetailPage', 'product']}
-                        />
+                {entity && (
+                    <PageBlock column="main" blockId="product-stores" title={<Trans>Stores</Trans>}>
+                        <ProductStoreListingsBlock productId={entity.id} />
                     </PageBlock>
                 )}
 

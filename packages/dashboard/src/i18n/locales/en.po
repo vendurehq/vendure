@@ -77,6 +77,11 @@ msgstr "New password"
 msgid "New role"
 msgstr "New role"
 
+#. placeholder {0}: row.pendingSellerListings
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} pending"
+msgstr "{0} pending"
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apartment, suite, etc."
 msgstr "Apartment, suite, etc."
@@ -125,6 +130,10 @@ msgstr "Using external authentication strategy: {strategy}"
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
 msgstr "Select a reason..."
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Implicit"
+msgstr "Implicit"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
@@ -325,6 +334,10 @@ msgstr "There are no items to display yet."
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Order items"
 msgstr "Order items"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hid {count} collections from selected Stores"
+msgstr "Hid {count} collections from selected Stores"
 
 #: src/lib/components/shared/asset/asset-properties.tsx
 msgid "File Size"
@@ -565,6 +578,10 @@ msgstr "Unknown error"
 msgid "Uploading image..."
 msgstr "Uploading image..."
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "List"
+msgstr "List"
+
 #. placeholder {0}: fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
@@ -623,6 +640,10 @@ msgstr "Percentage off"
 msgid "Failed to delete assets: {message}"
 msgstr "Failed to delete assets: {message}"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "List variants in Store"
+msgstr "List variants in Store"
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Return to stock"
 msgstr "Return to stock"
@@ -665,8 +686,8 @@ msgstr "Choose your preferred display language and locale settings"
 #~ msgstr "← Back"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Successfully removed {successCount} option groups from channel"
-msgstr "Successfully removed {successCount} option groups from channel"
+#~ msgid "Successfully removed {successCount} option groups from channel"
+#~ msgstr "Successfully removed {successCount} option groups from channel"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Successfully updated sales channel"
@@ -826,6 +847,10 @@ msgstr "Order Count"
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must first select an available currency to set a default currency"
 #~ msgstr "You must first select an available currency to set a default currency"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores…"
+msgstr "Remove from Stores…"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfilled items"
@@ -1061,6 +1086,10 @@ msgstr "Select address"
 msgid "Together with the Market's. None means all of the Store's stock locations."
 msgstr "Together with the Market's. None means all of the Store's stock locations."
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count} selected variants in."
+msgstr "Select one or more Stores to resume {count} selected variants in."
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Payment eligibility checker"
 msgstr "Payment eligibility checker"
@@ -1266,6 +1295,10 @@ msgstr "Dimensions"
 msgid "Show password"
 msgstr "Show password"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove stock locations from Stores"
+msgstr "Remove stock locations from Stores"
+
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default pool."
 msgstr "Defaults to the default pool."
@@ -1274,6 +1307,10 @@ msgstr "Defaults to the default pool."
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
 msgstr "(max: {0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Unlist variants from Store"
+msgstr "Unlist variants from Store"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Open storefront"
@@ -1288,11 +1325,17 @@ msgstr "Company"
 msgid "Add column after"
 msgstr "Add column after"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approved"
+msgstr "Approved"
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
 msgstr "Actions"
 
@@ -1342,6 +1385,10 @@ msgstr "Failed to create collection"
 msgid "Go to first page"
 msgstr "Go to first page"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores…"
+msgstr "Assign to Stores…"
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "Failed to create product"
@@ -1379,6 +1426,10 @@ msgstr "Page not found"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Error loading order history: {0}"
 msgstr "Error loading order history: {0}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter stores..."
+msgstr "Filter stores..."
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -1512,6 +1563,10 @@ msgstr "Sort by {display}"
 msgid "No products found"
 msgstr "No products found"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to list {count} selected variants in."
+msgstr "Select one or more Stores to list {count} selected variants in."
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Add row before"
@@ -1529,9 +1584,17 @@ msgstr "This month"
 msgid "Undo"
 msgstr "Undo"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide collections in Store"
+msgstr "Hide collections in Store"
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to create facet"
 msgstr "Failed to create facet"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to hide {count} selected collections from."
+msgstr "Select one or more Stores to hide {count} selected collections from."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to cancel order items"
@@ -1548,6 +1611,10 @@ msgstr "Transaction ID"
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Allocated"
 msgstr "Allocated"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count} selected products in."
+msgstr "Select one or more Stores to resume {count} selected products in."
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add another option group"
@@ -1700,6 +1767,10 @@ msgstr "Images"
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Choose the shared marker color used for this Store."
 msgstr "Choose the shared marker color used for this Store."
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Listed"
+msgstr "Listed"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 msgid "Saved the changes"
@@ -1939,6 +2010,11 @@ msgstr "No customers found"
 msgid "Payment state updated successfully"
 msgstr "Payment state updated successfully"
 
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to approve pending listings: {0}"
+msgstr "Failed to approve pending listings: {0}"
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Create new"
 msgstr "Create new"
@@ -2057,6 +2133,10 @@ msgstr "Select customer"
 msgid "Order transitioned"
 msgstr "Order transitioned"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "When enabled, a product is available in every Store where it is listed"
+msgstr "When enabled, a product is available in every Store where it is listed"
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
@@ -2139,6 +2219,10 @@ msgstr "Fulfillment details"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Discard remaining stock"
 msgstr "Discard remaining stock"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Unlist"
+msgstr "Unlist"
 
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
@@ -2245,6 +2329,11 @@ msgstr "Loading metrics…"
 msgid "Customer account verified"
 msgstr "Customer account verified"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store…"
+msgstr "Unlist from Store…"
+
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
 msgstr "Read"
@@ -2281,6 +2370,10 @@ msgstr "Price with tax"
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "selected collection"
 #~ msgstr "selected collection"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Resumed {count} variants in selected Stores"
+msgstr "Resumed {count} variants in selected Stores"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2368,6 +2461,10 @@ msgstr "Failed to unset billing address for order: {0}"
 msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
 msgstr "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count} selected variants from."
+msgstr "Select one or more Stores to unlist {count} selected variants from."
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer details updated"
 msgstr "Customer details updated"
@@ -2451,8 +2548,13 @@ msgstr "Search price lists..."
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Cancel"
 msgstr "Cancel"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Resume variants in Store"
+msgstr "Resume variants in Store"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
@@ -2463,6 +2565,10 @@ msgstr "Remove from all scopes"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "Failed to update order custom fields: {0}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Previous"
+msgstr "Previous"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2516,6 +2622,10 @@ msgstr "Set custom fields"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collections"
 msgstr "Collections"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count} selected variants in."
+msgstr "Select one or more Stores to pause {count} selected variants in."
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-eligibility-checker-selector.tsx
 msgid "Select Shipping Eligibility Checker"
@@ -2588,8 +2698,12 @@ msgid "Create customer"
 msgstr "Create customer"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop"
-msgstr "When enabled, a product is available in the shop"
+#~ msgid "When enabled, a product is available in the shop"
+#~ msgstr "When enabled, a product is available in the shop"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assigned {count} stock locations to selected Stores"
+msgstr "Assigned {count} stock locations to selected Stores"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -2617,6 +2731,10 @@ msgstr "Disabled"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "New promotion"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store"
+msgstr "Hide in Store"
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Default Shipping Address"
@@ -2827,6 +2945,10 @@ msgstr "Save price"
 msgid "{count, plural, one {Failed to delete {count} stock location} other {Failed to delete {count} stock locations}}"
 msgstr "{count, plural, one {Failed to delete {count} stock location} other {Failed to delete {count} stock locations}}"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist products from Store"
+msgstr "Unlist products from Store"
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
@@ -2870,6 +2992,10 @@ msgstr "Transfer to {name}"
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Remaining stock"
 msgstr "Remaining stock"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume products in Store"
+msgstr "Resume products in Store"
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Remove from zone"
@@ -3461,6 +3587,10 @@ msgstr "Collections moved successfully"
 msgid "Change selection"
 msgstr "Change selection"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count} selected products in."
+msgstr "Select one or more Stores to pause {count} selected products in."
+
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 msgid "Failed to end impersonation sessions"
 msgstr "Failed to end impersonation sessions"
@@ -3689,6 +3819,9 @@ msgstr "Manage global views"
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-scope-labels.ts
 #: src/lib/hooks/use-scope-switcher.ts
@@ -3727,6 +3860,10 @@ msgstr "Coupon code"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
 msgstr "Customer verified"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to list {count} selected products in."
+msgstr "Select one or more Stores to list {count} selected products in."
 
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 msgid "Add sales channel"
@@ -3814,12 +3951,18 @@ msgid "Remove target"
 msgstr "Remove target"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Successfully removed {successCount} facets from channel"
-msgstr "Successfully removed {successCount} facets from channel"
+#~ msgid "Successfully removed {successCount} facets from channel"
+#~ msgstr "Successfully removed {successCount} facets from channel"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading stores..."
+msgstr "Loading stores..."
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -4003,6 +4146,10 @@ msgstr "Image"
 msgid "Successfully created administrator"
 msgstr "Successfully created administrator"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count} selected products from."
+msgstr "Select one or more Stores to unlist {count} selected products from."
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -4089,6 +4236,10 @@ msgstr "System"
 msgid "Per customer usage limit"
 msgstr "Per customer usage limit"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Paused {count} variants in selected Stores"
+msgstr "Paused {count} variants in selected Stores"
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Billing address changed"
 msgstr "Billing address changed"
@@ -4100,6 +4251,10 @@ msgstr "Manage option groups"
 #: src/lib/components/data-input/select-with-options.tsx
 msgid "Select an option"
 msgstr "Select an option"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores"
+msgstr "Remove from Stores"
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
@@ -4116,6 +4271,10 @@ msgstr "Copy to Personal"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Refund total exceeds maximum refundable amount of {0}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Next"
+msgstr "Next"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4161,6 +4320,7 @@ msgid "New country"
 msgstr "New country"
 
 #: src/lib/components/shared/purchasable-status.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Not listed"
 msgstr "Not listed"
 
@@ -4223,6 +4383,10 @@ msgstr "Yesterday"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Are you sure you want to remove {0} {1} from this zone?"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product listed in Store"
+msgstr "Product listed in Store"
+
 #: src/lib/components/shared/base-data-owner-notice.tsx
 msgid "Read-only here: only {ownerLabel} can edit this base data."
 msgstr "Read-only here: only {ownerLabel} can edit this base data."
@@ -4280,6 +4444,11 @@ msgstr "matches regex"
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a sales channel"
 msgstr "Pick a sales channel"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pause"
+msgstr "Pause"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view renamed successfully"
@@ -4470,9 +4639,17 @@ msgstr "Save Layout"
 msgid "Password reset verified"
 msgstr "Password reset verified"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Listed {count} products in selected Stores"
+msgstr "Listed {count} products in selected Stores"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Failed to delete view"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Listed {count} collections in selected Stores"
+msgstr "Listed {count} collections in selected Stores"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4536,6 +4713,10 @@ msgstr "Last used"
 msgid "Is default tax category"
 msgstr "Is default tax category"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Unlisted {count} variants from selected Stores"
+msgstr "Unlisted {count} variants from selected Stores"
+
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug is set"
 msgstr "Slug is set"
@@ -4555,6 +4736,10 @@ msgstr "Successfully updated zone"
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "State/Province"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores"
+msgstr "Assign to Stores"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
@@ -4627,6 +4812,14 @@ msgstr "Select display language"
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
 msgstr "Select Payment Handler"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve pending"
+msgstr "Approve pending"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Pause variants in Store"
+msgstr "Pause variants in Store"
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Password reset links are only valid for a limited time. Request a new one to reset your password."
@@ -4802,6 +4995,14 @@ msgstr "Search facet values..."
 msgid "Note"
 msgstr "Note"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to remove {count} selected stock locations from."
+msgstr "Select one or more Stores to remove {count} selected stock locations from."
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Paused {count} products in selected Stores"
+msgstr "Paused {count} products in selected Stores"
+
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "New sales channel"
@@ -4894,6 +5095,10 @@ msgstr "This option group is in use by existing variants. Force removing it may 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
 msgstr "Email update requested"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to assign {count} selected stock locations to."
+msgstr "Select one or more Stores to assign {count} selected stock locations to."
 
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Error transitioning to state"
@@ -5028,6 +5233,10 @@ msgstr "Refresh"
 msgid "Existing customer"
 msgstr "Existing customer"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Approved {count} pending seller listings"
+msgstr "Approved {count} pending seller listings"
+
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "e.g. Size"
 #~ msgstr "e.g. Size"
@@ -5042,8 +5251,8 @@ msgstr "Settle payment"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Channels"
-msgstr "Channels"
+#~ msgid "Channels"
+#~ msgstr "Channels"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
@@ -5096,8 +5305,8 @@ msgid "Failed for: {failedCodes}"
 msgstr "Failed for: {failedCodes}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
-msgstr "When enabled, a product is available in the shop of every channel where it is not hidden"
+#~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
+#~ msgstr "When enabled, a product is available in the shop of every channel where it is not hidden"
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -5224,8 +5433,8 @@ msgstr "Assigned"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Availability"
-msgstr "Availability"
+#~ msgid "Availability"
+#~ msgstr "Availability"
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
@@ -5234,6 +5443,10 @@ msgstr "Heading 1"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resumed {count} products in selected Stores"
+msgstr "Resumed {count} products in selected Stores"
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -5278,6 +5491,10 @@ msgstr "Failed to create payment method"
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully created facet value"
 msgstr "Successfully created facet value"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Removed {count} stock locations from selected Stores"
+msgstr "Removed {count} stock locations from selected Stores"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5478,6 +5695,8 @@ msgstr "Failed to create customer group"
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
 msgstr "Store"
 
@@ -5537,6 +5756,8 @@ msgstr "API key rotated successfully"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
@@ -5842,6 +6063,10 @@ msgstr "Loading customers…"
 #~ msgid "Filter by tags"
 #~ msgstr "Filter by tags"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product paused in Store"
+msgstr "Product paused in Store"
+
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in to access the admin dashboard"
 msgstr "Sign in to access the admin dashboard"
@@ -5974,6 +6199,12 @@ msgstr "Custom fields"
 msgid "Select or create {0}"
 msgstr "Select or create {0}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store…"
+msgstr "List in Store…"
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "All possible order states and their transitions. The current state is highlighted."
@@ -6052,6 +6283,11 @@ msgstr "Payment settled"
 #: src/i18n/common-strings.ts
 msgid "orderState.Shipped"
 msgstr "Shipped"
+
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Seller listing status updated"
+msgstr "Seller listing status updated"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "This role will be owned by <0/> and can only be assigned there."
@@ -6157,6 +6393,10 @@ msgstr "Edit layout"
 msgid "This link is invalid or has expired"
 msgstr "This link is invalid or has expired"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlisted {count} products from selected Stores"
+msgstr "Unlisted {count} products from selected Stores"
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Insert link"
 #~ msgstr "Insert link"
@@ -6176,6 +6416,11 @@ msgstr "If enabled, the filters will be inherited from the parent collection and
 #: src/lib/components/shared/zone-selector.tsx
 msgid "Select a zone"
 msgstr "Select a zone"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store…"
+msgstr "Resume in Store…"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -6610,6 +6855,10 @@ msgstr "Successfully updated payment method"
 msgid "Changes save immediately."
 msgstr "Changes save immediately."
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant unlisted from Store"
+msgstr "Variant unlisted from Store"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
 msgstr "View deleted successfully"
@@ -6621,6 +6870,12 @@ msgstr "View deleted successfully"
 #: src/lib/components/data-input/combination-mode-input.tsx
 msgid "OR"
 msgstr "OR"
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update seller listing: {0}"
+msgstr "Failed to update seller listing: {0}"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "You must select a default currency from the list of available currencies"
@@ -6668,6 +6923,10 @@ msgstr "Order fulfilled"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Loading selected items..."
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant paused in Store"
+msgstr "Variant paused in Store"
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6733,6 +6992,10 @@ msgstr "Move"
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Edit or delete existing tags"
 msgstr "Edit or delete existing tags"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "List collections in Store"
+msgstr "List collections in Store"
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Stores"
@@ -7086,6 +7349,11 @@ msgstr "Sales"
 msgid "Sales channels"
 msgstr "Sales channels"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store"
+msgstr "Pause in Store"
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
 msgstr "Select a destination collection"
@@ -7118,6 +7386,7 @@ msgid "Search customer pools..."
 msgstr "Search customer pools..."
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Variants"
 msgstr "Variants"
 
@@ -7337,6 +7606,11 @@ msgstr "Variant name"
 msgid "Remove"
 msgstr "Remove"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store"
+msgstr "Resume in Store"
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts would change"
 msgstr "Discounts would change"
@@ -7383,6 +7657,10 @@ msgstr "Failed to remove customers from group"
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr "Failed to upload {0} assets"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Listed {count} variants in selected Stores"
+msgstr "Listed {count} variants in selected Stores"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
@@ -7494,6 +7772,13 @@ msgstr "Please wait"
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Failed to assign {entityIdsLength} {entityType} to channel"
 
+#. placeholder {0}: error.message
+#: src/lib/components/shared/list-in-store-bulk-action.tsx
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update Store listing: {0}"
+msgstr "Failed to update Store listing: {0}"
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
 msgstr "Default Language"
@@ -7579,6 +7864,7 @@ msgstr "Cancel order"
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr "Search stores..."
 
@@ -7659,6 +7945,8 @@ msgstr "Default language"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 #: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Status"
@@ -7677,6 +7965,14 @@ msgstr "No options found"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
 msgstr "Upload assets"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pending"
+msgstr "Pending"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause products in Store"
+msgstr "Pause products in Store"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -7700,6 +7996,10 @@ msgstr "New shipping method"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 10 seconds"
 msgstr "Every 10 seconds"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Seller listings"
+msgstr "Seller listings"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
@@ -7760,6 +8060,11 @@ msgstr "An additional payment of {formattedDiff} will be required."
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Track inventory by default"
 msgstr "Track inventory by default"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Paused"
+msgstr "Paused"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
@@ -7838,6 +8143,11 @@ msgstr "First name"
 #: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order"
 msgstr "Add item to order"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Resume"
+msgstr "Resume"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
@@ -8005,6 +8315,10 @@ msgstr "Defaults to the default language."
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
 msgstr "Remove item"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product unlisted from Store"
+msgstr "Product unlisted from Store"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "As the Market sets"
@@ -8257,6 +8571,11 @@ msgstr "Hidden in this channel"
 msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 msgstr "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
 
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems} stores)"
+msgstr "Page {0} of {totalPages} ({totalItems} stores)"
+
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr "Go to option group"
@@ -8338,6 +8657,16 @@ msgstr "is less than"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr "Recalculate tax, replacing the tax that was paid"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store"
+msgstr "Unlist from Store"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store…"
+msgstr "Pause in Store…"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "Refund ID"
@@ -8374,8 +8703,8 @@ msgid "The token of the Store's default sales channel."
 msgstr "The token of the Store's default sales channel."
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Failed to remove option group from channel: {message}"
-msgstr "Failed to remove option group from channel: {message}"
+#~ msgid "Failed to remove option group from channel: {message}"
+#~ msgstr "Failed to remove option group from channel: {message}"
 
 #: src/lib/components/shared/channel-availability.tsx
 msgid "Disabled in every channel. This setting applies once it is enabled."
@@ -8452,6 +8781,10 @@ msgstr "We couldn't load this page"
 msgid "Failed to update facet"
 msgstr "Failed to update facet"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to list {count} selected collections in."
+msgstr "Select one or more Stores to list {count} selected collections in."
+
 #: src/lib/hooks/use-widget-filters.ts
 msgid "useWidgetFilters must be used within a WidgetFiltersProvider"
 msgstr "useWidgetFilters must be used within a WidgetFiltersProvider"
@@ -8470,8 +8803,15 @@ msgid "Edit Address"
 msgstr "Edit Address"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Failed to remove facet from channel: {message}"
-msgstr "Failed to remove facet from channel: {message}"
+#~ msgid "Failed to remove facet from channel: {message}"
+#~ msgstr "Failed to remove facet from channel: {message}"
+
+#. placeholder {0}: row.variants.listed
+#. placeholder {1}: row.variants.paused
+#. placeholder {2}: row.variants.notListed
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} listed, {1} paused, {2} not listed"
+msgstr "{0} listed, {1} paused, {2} not listed"
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -8545,6 +8885,10 @@ msgstr "Sets the stock level at which this variant is considered to be out of st
 msgid "Keep original discounts"
 msgstr "Keep original discounts"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store…"
+msgstr "Hide in Store…"
+
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Create product options"
 #~ msgstr "Create product options"
@@ -8602,6 +8946,10 @@ msgstr "Add asset"
 #~ msgid "Save changes"
 #~ msgstr "Save changes"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign stock locations to Stores"
+msgstr "Assign stock locations to Stores"
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Customer added to group"
 msgstr "Customer added to group"
@@ -8621,6 +8969,12 @@ msgstr "Failed to add option value"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value to {groupName}"
 msgstr "Add option value to {groupName}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No stores found."
+msgstr "No stores found."
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -8664,6 +9018,12 @@ msgstr "New email:"
 msgid "Failed to update payment method"
 msgstr "Failed to update payment method"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store"
+msgstr "List in Store"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Deleted the price"
 msgstr "Deleted the price"
@@ -8680,6 +9040,10 @@ msgstr "Changing it empties the list of products and variants below."
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Created at"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List products in Store"
+msgstr "List products in Store"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -8756,6 +9120,7 @@ msgstr "Tax base"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Load more"
 msgstr "Load more"
 
@@ -8865,6 +9230,10 @@ msgstr "Loading..."
 msgid "You do not have access to any channel"
 msgstr "You do not have access to any channel"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve"
+msgstr "Approve"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
 msgstr "Create variants for the option combinations that don't exist yet. Combinations that already exist are shown for context and can't be edited."
@@ -8913,6 +9282,10 @@ msgstr "Failed to update value"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Failed to create API key"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant listed in Store"
+msgstr "Variant listed in Store"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx

@@ -37,6 +37,7 @@ function getChannelAvailability(enabled: boolean, enabledInChannel: boolean): Ch
  *
  * @docsCategory components
  * @since 4.0.0
+ * @deprecated Use {@link ProductStoreListingsBlock} / {@link ProductVariantStoreListingsBlock} instead.
  */
 export function ChannelAvailabilityBadge({
     enabled,
@@ -73,6 +74,7 @@ export function ChannelAvailabilityBadge({
  *
  * @docsCategory components
  * @since 4.0.0
+ * @deprecated Use {@link ProductStoreListingsBlock} / {@link ProductVariantStoreListingsBlock} instead.
  */
 export function ChannelAvailabilityControl({
     enabled,
@@ -117,6 +119,7 @@ export function ChannelAvailabilityControl({
  *
  * @docsCategory components
  * @since 4.0.0
+ * @deprecated Use {@link ProductStoreListingsBlock} / {@link ProductVariantStoreListingsBlock} instead.
  */
 export function ChannelAvailabilityFormField<T extends FieldValues>({
     control,

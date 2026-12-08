@@ -871,3 +871,61 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         await expect(dialog.getByRole('button', { name: COLLECTION_A_NAME })).not.toBeVisible();
     });
 });
+
+// v4 Channel redesign: bulk "List in Store…" on collections
+test.describe('list collections in Store', () => {
+    test('lists a collection in the second Store via the Store picker dialog', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const stamp = Date.now();
+        const storeCode = `e2e-col-store-${stamp}`;
+        const name = `E2E Store Collection ${stamp}`;
+        const channel = await client.createChannel(storeCode);
+        const { createCollection } = await client.gql(
+            `mutation ($input: CreateCollectionInput!) { createCollection(input: $input) { id } }`,
+            {
+                input: {
+                    filters: [],
+                    translations: [
+                        { languageCode: 'en', name, slug: `e2e-store-collection-${stamp}`, description: '' },
+                    ],
+                },
+            },
+        );
+        const collectionId = createCollection.id as string;
+        try {
+            const lp = new BaseListPage(page, {
+                path: '/collections',
+                title: 'Collections',
+                newButtonLabel: 'New Collection',
+            });
+            await lp.goto();
+            await lp.expectLoaded();
+            await lp.search(name);
+            await lp.getRows().filter({ hasText: name }).first().getByRole('checkbox').click();
+            await page.getByRole('button', { name: /Actions/i }).click();
+            await page.getByRole('menuitem', { name: 'List in Store…' }).click();
+
+            const dialog = page.getByTestId('store-picker-dialog');
+            await expect(dialog).toBeVisible();
+            await dialog.getByTestId(`store-picker-option-${storeCode}`).click();
+            await dialog.getByTestId('store-picker-confirm').click();
+            await expect(dialog).toBeHidden();
+            await lp.expectSuccessToast();
+
+            const { collections } = await client.gql(
+                `query ($name: String!) {
+                    collections(options: { filter: { name: { eq: $name } } }) { items { id } }
+                }`,
+                { name },
+                storeCode,
+            );
+            expect(collections.items.map((c: { id: string }) => c.id)).toContain(collectionId);
+        } finally {
+            await client.gql(`mutation ($id: ID!) { deleteCollection(id: $id) { result } }`, {
+                id: collectionId,
+            });
+            await client.deleteChannel(channel.id);
+        }
+    });
+});

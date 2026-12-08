@@ -15,9 +15,11 @@ import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
-    AssignProductVariantsToChannelBulkAction,
     DeleteProductVariantsBulkAction,
-    RemoveProductVariantsFromChannelBulkAction,
+    ListProductVariantsInStoreBulkAction,
+    PauseProductVariantsInStoreBulkAction,
+    ResumeProductVariantsInStoreBulkAction,
+    UnlistProductVariantsFromStoreBulkAction,
 } from '../../_product-variants/components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from '../products.graphql.js';
 
@@ -72,12 +74,20 @@ export function ProductVariantsTable({
             bulkActions={[
                 [
                     {
-                        component: AssignProductVariantsToChannelBulkAction,
+                        component: ListProductVariantsInStoreBulkAction,
                         order: 100,
                     },
                     {
-                        component: RemoveProductVariantsFromChannelBulkAction,
-                        order: 200,
+                        component: PauseProductVariantsInStoreBulkAction,
+                        order: 110,
+                    },
+                    {
+                        component: ResumeProductVariantsInStoreBulkAction,
+                        order: 120,
+                    },
+                    {
+                        component: UnlistProductVariantsFromStoreBulkAction,
+                        order: 130,
                     },
                     {
                         component: AssignFacetValuesToProductVariantsBulkAction,

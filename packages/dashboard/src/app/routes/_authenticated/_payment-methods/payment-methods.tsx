@@ -8,11 +8,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    AssignPaymentMethodsToChannelBulkAction,
-    DeletePaymentMethodsBulkAction,
-    RemovePaymentMethodsFromChannelBulkAction,
-} from './components/payment-method-bulk-actions.js';
+import { DeletePaymentMethodsBulkAction } from './components/payment-method-bulk-actions.js';
 import { paymentMethodListQuery } from './payment-methods.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_payment-methods/payment-methods')({
@@ -66,16 +62,6 @@ function PaymentMethodListPage() {
                 },
             }}
             bulkActions={[
-                [
-                    {
-                        component: AssignPaymentMethodsToChannelBulkAction,
-                        order: 100,
-                    },
-                    {
-                        component: RemovePaymentMethodsFromChannelBulkAction,
-                        order: 200,
-                    },
-                ],
                 [
                     {
                         component: DeletePaymentMethodsBulkAction,
