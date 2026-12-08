@@ -466,7 +466,7 @@ export class OrderModifier {
 
             const orderModificationLine = await this.connection
                 .getRepository(ctx, OrderModificationLine)
-                .save(new OrderModificationLine({ orderLine, quantity: quantity - initialQuantity }));
+                .save(new OrderModificationLine({ orderLine, quantity: correctedQuantity }));
             modification.lines.push(orderModificationLine);
         }
 
