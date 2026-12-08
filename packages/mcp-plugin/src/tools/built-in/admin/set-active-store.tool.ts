@@ -73,10 +73,11 @@ export class SetActiveStoreTool implements McpToolHandler<SetActiveStoreInput> {
         // A local-trust call has no grant to store the scope on. The Developer MCP keeps the
         // token per session and sends it with each call, in the header this server reads.
         if (caller?.localTrust) {
+            const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
             return {
                 store: serializedStore,
                 channelToken: serializedStore.token,
-                channelTokenHeader: this.configService.apiOptions.channelTokenKey,
+                channelTokenHeader: salesChannelTokenKey ?? channelTokenKey,
             };
         }
         // Update only channelId so a concurrent token refresh cannot overwrite rotated hashes.
@@ -95,6 +96,11 @@ export class SetActiveStoreTool implements McpToolHandler<SetActiveStoreInput> {
     private async findAccessibleStore(ctx: RequestContext, input: SetActiveStoreInput): Promise<Store> {
         let store: Store | null = null;
         if (input.id != null) {
+            // Check permission coverage before touching the database so sequential Store IDs
+            // cannot be probed by a Store-scoped caller to tell existing Stores from missing ones.
+            if (!userCanAccessStore(ctx, input.id)) {
+                throw new ForbiddenError();
+            }
             store = await this.connection.getRepository(ctx, Store).findOne({
                 where: { id: input.id },
                 relations: { defaultSalesChannel: true },
@@ -104,7 +110,9 @@ export class SetActiveStoreTool implements McpToolHandler<SetActiveStoreInput> {
                     `No store with id "${String(input.id)}". Call list_stores for the stores you can use.`,
                 );
             }
-        } else if (input.token != null) {
+            return store;
+        }
+        if (input.token != null) {
             const salesChannel = await this.connection.getRepository(ctx, SalesChannel).findOne({
                 where: { token: input.token },
                 relations: { store: { defaultSalesChannel: true } },
