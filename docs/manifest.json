@@ -75,7 +75,7 @@
           "title": "Search",
           "slug": "search",
           "file": "docs/guides/core-concepts/search/index.mdx",
-          "lastModified": "2026-04-08T18:11:57+02:00"
+          "lastModified": "2026-12-08T07:27:13+01:00"
         },
         {
           "title": "Facets & Filters",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-07T11:22:22+01:00"
+              "lastModified": "2026-12-08T07:27:13+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1788,34 +1788,106 @@
                   "title": "DefaultSearchPluginInitOptions",
                   "slug": "default-search-plugin-init-options",
                   "file": "docs/reference/typescript-api/default-search-plugin/default-search-plugin-init-options.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "MapToSearchResult",
+                  "slug": "map-to-search-result",
+                  "file": "docs/reference/typescript-api/default-search-plugin/map-to-search-result.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "MysqlSearchStrategy",
                   "slug": "mysql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/mysql-search-strategy.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "PostgresSearchStrategy",
                   "slug": "postgres-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/postgres-search-strategy.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchItem",
+                  "slug": "search-item",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-item.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchItemCollection",
+                  "slug": "search-item-collection",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-item-collection.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchItemFacet",
+                  "slug": "search-item-facet",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-item-facet.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchPrice",
+                  "slug": "search-price",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-price.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchSqlDialect",
+                  "slug": "search-sql-dialect",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-sql-dialect.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "SearchStrategy",
                   "slug": "search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchStrategyInclude",
+                  "slug": "search-strategy-include",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-include.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchStrategyOptions",
+                  "slug": "search-strategy-options",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-options.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchStrategyPrices",
+                  "slug": "search-strategy-prices",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-prices.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchStrategyResult",
+                  "slug": "search-strategy-result",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-result.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SearchVisibility",
+                  "slug": "search-visibility",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-visibility.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "SqliteSearchStrategy",
                   "slug": "sqlite-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sqlite-search-strategy.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
+                  "title": "SqlSearchStrategy",
+                  "slug": "sql-search-strategy",
+                  "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 }
               ],
-              "lastModified": "2026-12-06T10:11:30Z"
+              "lastModified": "2026-12-08T07:27:13+01:00"
             },
             {
               "title": "Entities",
@@ -2448,7 +2520,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "EventBus",
@@ -4164,7 +4236,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "EntityDuplicatorService",
@@ -4224,13 +4296,19 @@
                   "title": "StoreCatalogCondition",
                   "slug": "store-catalog-condition",
                   "file": "docs/reference/typescript-api/service-helpers/store-catalog-condition.mdx",
-                  "lastModified": "2026-12-03T15:41:01Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "StoreLinkService",
                   "slug": "store-link-service",
                   "file": "docs/reference/typescript-api/service-helpers/store-link-service.mdx",
                   "lastModified": "2026-12-06T11:49:24Z"
+                },
+                {
+                  "title": "StoreMembershipOptions",
+                  "slug": "store-membership-options",
+                  "file": "docs/reference/typescript-api/service-helpers/store-membership-options.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "TranslatableSaver",
@@ -4316,13 +4394,13 @@
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-04T09:54:32Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "CollectionService",
@@ -4430,7 +4508,7 @@
                   "title": "ListingService",
                   "slug": "listing-service",
                   "file": "docs/reference/typescript-api/services/listing-service.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "MarketService",
@@ -4490,7 +4568,7 @@
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "PromotionService",
@@ -4889,6 +4967,12 @@
               "file": "docs/reference/typescript-api/testing/index.mdx",
               "children": [
                 {
+                  "title": "AwaitRunningJobs",
+                  "slug": "await-running-jobs",
+                  "file": "docs/reference/typescript-api/testing/await-running-jobs.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
                   "title": "CreateErrorResultGuard",
                   "slug": "create-error-result-guard",
                   "file": "docs/reference/typescript-api/testing/create-error-result-guard.mdx",
@@ -4937,16 +5021,22 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
+                  "title": "Search Plugin Contract",
+                  "slug": "search-plugin-contract",
+                  "file": "docs/reference/typescript-api/testing/search-plugin-contract.mdx",
+                  "lastModified": "2026-12-08T07:27:13+01:00"
+                },
+                {
                   "title": "SimpleGraphQLClient",
                   "slug": "simple-graph-qlclient",
                   "file": "docs/reference/typescript-api/testing/simple-graph-qlclient.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "Store Helpers",
                   "slug": "store-helpers",
                   "file": "docs/reference/typescript-api/testing/store-helpers.mdx",
-                  "lastModified": "2026-12-07T22:16:00Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "TestConfig",
@@ -5704,7 +5794,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-07T22:33:14Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "Mutations",
@@ -5722,7 +5812,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-07T22:33:14Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5742,7 +5832,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/shop/input-types.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 },
                 {
                   "title": "Mutations",
@@ -5760,7 +5850,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T07:27:13+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
