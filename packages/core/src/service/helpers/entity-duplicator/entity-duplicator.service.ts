@@ -128,7 +128,7 @@ export class EntityDuplicatorService {
             qb,
             metadata.target as Type<any>,
             'entity',
-            ctx.channelId,
+            ctx.store?.id ?? ctx.channelId,
         );
         const existsInChannel = await qb.getExists();
         if (!existsInChannel) {

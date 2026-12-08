@@ -80,7 +80,7 @@ describe('ProductPriceApplicator', () => {
                 productVariantPriceCalculationStrategy: {
                     calculate: async ({ inputPrice, inputPriceIncludesTax, ctx }: any) => ({
                         price: inputPrice,
-                        priceIncludesTax: inputPriceIncludesTax ?? ctx.channel.pricesIncludeTax,
+                        priceIncludesTax: inputPriceIncludesTax ?? ctx.requireMarket().pricesIncludeTax,
                     }),
                 },
             },

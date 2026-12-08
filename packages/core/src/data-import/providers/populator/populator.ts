@@ -252,15 +252,13 @@ export class Populator {
             );
         }
         const defaultZoneId = defaultZone.entity.id;
+        const storeId = ctx.store?.id ?? ctx.channel.id;
         await this.channelService.update(RequestContext.empty(), {
-            id: ctx.channel.id,
+            id: storeId,
             defaultTaxZoneId: defaultZoneId,
             defaultShippingZoneId: defaultZoneId,
         });
-        const { store, market: defaultMarket } = await this.channelService.getStoreMirror(
-            ctx,
-            ctx.channel.id,
-        );
+        const { store, market: defaultMarket } = await this.channelService.getStoreMirror(ctx, storeId);
         for (const market of store ? await this.channelService.getStoreMarkets(ctx, store.id) : []) {
             if (!idsAreEqual(market.id, defaultMarket?.id)) {
                 await this.marketService.update(ctx, {

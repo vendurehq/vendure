@@ -47,7 +47,7 @@ import { VendureEntity } from '../../entity/base/base.entity';
  * class B2BAccessControlStrategy extends DefaultEntityAccessControlStrategy {
  *     async canAccess(ctx: RequestContext, permissions: Permission[]) {
  *         if (permissions.includes(Permission.Public)
- *             && ctx.channel.customFields.requireAuthentication) {
+ *             && ctx.store?.customFields.requireAuthentication) {
  *             return ctx.activeUserId != null;
  *         }
  *         return super.canAccess(ctx, permissions);
