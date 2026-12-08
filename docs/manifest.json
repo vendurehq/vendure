@@ -1836,43 +1836,49 @@
                   "title": "SearchSqlDialect",
                   "slug": "search-sql-dialect",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-sql-dialect.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchStrategy",
                   "slug": "search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchStrategyInclude",
                   "slug": "search-strategy-include",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-include.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchStrategyOptions",
                   "slug": "search-strategy-options",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-options.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchStrategyPrices",
                   "slug": "search-strategy-prices",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-prices.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchStrategyResult",
                   "slug": "search-strategy-result",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-strategy-result.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SearchVisibility",
                   "slug": "search-visibility",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-visibility.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
+                },
+                {
+                  "title": "SearchVisibilitySet",
+                  "slug": "search-visibility-set",
+                  "file": "docs/reference/typescript-api/default-search-plugin/search-visibility-set.mdx",
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SqliteSearchStrategy",
@@ -1884,7 +1890,7 @@
                   "title": "SqlSearchStrategy",
                   "slug": "sql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 }
               ],
               "lastModified": "2026-12-08T07:27:13+01:00"
@@ -4388,7 +4394,7 @@
                   "title": "BuyerVisibilityService",
                   "slug": "buyer-visibility-service",
                   "file": "docs/reference/typescript-api/services/buyer-visibility-service.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "ChannelAssignmentService",
@@ -5024,7 +5030,7 @@
                   "title": "Search Plugin Contract",
                   "slug": "search-plugin-contract",
                   "file": "docs/reference/typescript-api/testing/search-plugin-contract.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:32:10Z"
                 },
                 {
                   "title": "SimpleGraphQLClient",
