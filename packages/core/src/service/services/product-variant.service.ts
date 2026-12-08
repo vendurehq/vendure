@@ -328,7 +328,7 @@ export class ProductVariantService {
         // API type, and prices are per price scope
         const scope = priceScopeOf(ctx);
         const key = [
-            ctx.channelId,
+            ctx.store?.id ?? ctx.channelId,
             ctx.apiType,
             scope?.storeId,
             scope?.marketId,
@@ -875,7 +875,7 @@ export class ProductVariantService {
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
         if (!heldInNoStore) {
-            await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.channelId);
+            await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.storeId);
         }
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row

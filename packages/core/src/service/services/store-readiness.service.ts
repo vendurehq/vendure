@@ -339,7 +339,7 @@ export class StoreReadinessService {
     }
 
     /**
-     * Services scope their queries by `ctx.channel`, and the sample order is priced in the Channel's
+     * Services scope their queries by `ctx.store` and `ctx.market`, and the sample order is priced in the Market's
      * default currency and language, so each Channel is checked with a context of its own.
      */
     private createChannelContext(ctx: RequestContext, channel: Channel): Promise<RequestContext> {

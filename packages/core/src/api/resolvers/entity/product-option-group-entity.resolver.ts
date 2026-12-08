@@ -68,7 +68,7 @@ export class ProductOptionGroupAdminEntityResolver {
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
         // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner until Channel goes.
-        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
+        return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.storeId)));
     }
 
     @ResolveField()
