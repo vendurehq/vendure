@@ -43,6 +43,7 @@ import { McpOauthMetadataService } from '../oauth/oauth-metadata.service';
 import { McpOauthService } from '../oauth/oauth.service';
 import { McpRateLimiterService, McpRateLimitExceeded } from '../rate-limit/mcp-rate-limiter.service';
 import { McpToolRegistryService } from '../registry/mcp-tool-registry.service';
+import { withRequestContextOverrides } from '../request-context-overrides';
 import { McpShopSessionService } from '../shop-session/mcp-shop-session.service';
 
 import { createMcpServerForRequest } from './mcp-server.factory';
@@ -517,21 +518,16 @@ export class McpTransportController {
         // The token may name any SalesChannel, as in a Shop API request. The context has its Store,
         // its SalesChannel and that SalesChannel's default Market, in the requested language.
         const base = await this.requestContextService.create({
+            req,
             apiType: 'shop',
             channelOrToken: channelToken || undefined,
-        });
-        return new RequestContext({
-            apiType: 'shop',
-            channel: base.channel,
-            store: base.store,
-            market: base.market,
-            salesChannel: base.salesChannel,
             languageCode: getLanguageCodeFromQuery(req),
+        });
+        return withRequestContextOverrides(base, {
+            req,
             session: resolution.session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
-            req,
-            translationFn: req.t,
         });
     }
 

@@ -53,7 +53,7 @@ export class McpCatalogQueryService {
         if (options.includeDisabled) {
             this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.storeId);
         } else {
-            // Also restricts the query to the active Channel
+            // Also restricts the query to the active Store
             this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
         }
         const variants = await this.withChannelPrice(ctx, await query.getMany());
@@ -118,7 +118,7 @@ export class McpCatalogQueryService {
                 mcpCollectionId: collectionId,
             })
             .where('mcpVariant.deletedAt IS NULL');
-        // Also restricts the subquery to the active Channel
+        // Also restricts the subquery to the active Store
         this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }

@@ -129,14 +129,16 @@ describe('MCP admin API', () => {
         connection = server.app.get(TransactionalConnection);
         adminCtx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
 
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultChannelGqlId = activeChannel.id;
+        defaultChannelGqlId = activeScope.store.id;
 
         const adminApi = { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId };
         readOnlyToken = await provisionAdmin(adminApi, 'mcp-read-only', ['ReadMcpServer']);
@@ -1033,17 +1035,21 @@ describe('MCP admin API', () => {
             `);
             const active = await adminClient.query(gql`
                 query {
-                    activeChannel {
-                        defaultLanguageCode
-                        defaultCurrencyCode
+                    activeScope {
+                        store {
+                            defaultLanguageCode
+                            defaultMarket {
+                                currencyCode
+                            }
+                        }
                     }
                 }
             `);
             const created = await createStore(adminClient, {
                 code: 'grant-approval-channel',
                 token: 'grant-approval-channel-token',
-                defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                currencyCode: active.activeChannel.defaultCurrencyCode,
+                defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+                currencyCode: active.activeScope.store.defaultMarket.currencyCode,
                 pricesIncludeTax: false,
                 defaultShippingZoneId: zones.items[0].id,
                 defaultTaxZoneId: zones.items[0].id,

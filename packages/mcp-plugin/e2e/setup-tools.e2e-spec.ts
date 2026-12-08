@@ -150,7 +150,7 @@ describe('MCP setup-entity admin tools', () => {
         it('lists countries sorted by code', async () => {
             const result = await call('list_countries', { limit: 100 });
             const codes = result.items.map((country: { code: string }) => country.code);
-            expect(codes).toEqual([...codes].sort());
+            expect(codes).toEqual([...codes].sort((a: string, b: string) => a.localeCompare(b)));
         });
 
         it('creates a zone with members and replaces them on update', async () => {
@@ -158,14 +158,18 @@ describe('MCP setup-entity admin tools', () => {
                 input: { name: 'Pacific', memberCountryCodes: ['AU', 'NZ'] },
             });
             expect(created.zone).toMatchObject({ id: expect.anything(), name: 'Pacific' });
-            expect([...created.zone.memberCountryCodes].sort()).toEqual(['AU', 'NZ']);
+            expect(
+                [...created.zone.memberCountryCodes].sort((a: string, b: string) => a.localeCompare(b)),
+            ).toEqual(['AU', 'NZ']);
 
             const updated = await call('update_zone', {
                 id: created.zone.id,
                 input: { name: 'Pacific Rim', memberCountryCodes: ['NZ', 'US'] },
             });
             expect(updated.zone.name).toBe('Pacific Rim');
-            expect([...updated.zone.memberCountryCodes].sort()).toEqual(['NZ', 'US']);
+            expect(
+                [...updated.zone.memberCountryCodes].sort((a: string, b: string) => a.localeCompare(b)),
+            ).toEqual(['NZ', 'US']);
 
             const listed = await call('list_zones', { limit: 100 });
             expect(listed.items).toContainEqual(updated.zone);
@@ -417,10 +421,10 @@ describe('MCP setup-entity admin tools', () => {
             expect(await ids('list_zones')).not.toContain(String(zone.id));
         });
 
-        it('refuses a zone that a channel uses, before asking for consent', async () => {
+        it('refuses a zone that a market uses, before asking for consent', async () => {
             const refused = await callRaw('delete_zone', { id: europeZoneId });
             expect(refused.isError).toBe(true);
-            expect(refused.content[0].text).toContain('is a default zone of channels');
+            expect(refused.content[0].text).toContain('is a default zone of markets');
             expect(refused.content[0].text).toContain('"__default_channel__"');
             expect(await ids('list_zones')).toContain(String(europeZoneId));
         });
@@ -465,7 +469,7 @@ describe('MCP setup-entity admin tools', () => {
             expect(used.content[0].text).toMatch(/is used by \d+ product variant\(s\)/);
         });
 
-        it('deletes a shipping method, naming the channels it leaves', async () => {
+        it('deletes a shipping method', async () => {
             const { shippingMethod } = await call('create_shipping_method', {
                 input: {
                     code: 'mcp-temporary',
@@ -481,55 +485,26 @@ describe('MCP setup-entity admin tools', () => {
             const result = await deleteWithConsent(
                 'delete_shipping_method',
                 { id: shippingMethod.id },
-                'It is removed from channel "__default_channel__"',
+                'Delete shipping method "Temporary shipping"',
             );
             expect(result.isError).toBeUndefined();
             expect(await ids('list_shipping_methods')).not.toContain(String(shippingMethod.id));
         });
 
-        it('deletes a payment method that another channel uses only with force', async () => {
-            const { channel } = await call('create_channel', {
-                input: {
-                    code: 'mcp-payment-channel',
-                    token: 'mcp-payment-channel-token',
-                    defaultLanguageCode: 'en',
-                    defaultCurrencyCode: 'USD',
-                    pricesIncludeTax: false,
-                    defaultTaxZoneId: europeZoneId,
-                    defaultShippingZoneId: europeZoneId,
-                },
-            });
+        it('deletes a payment method of the active store', async () => {
             const { paymentMethod } = await call('create_payment_method', {
                 input: {
-                    code: 'mcp-shared-payment',
+                    code: 'mcp-temporary-payment',
                     handler: { code: 'e2e-secret-handler', args: { mode: 'test' } },
-                    translations: [{ languageCode: 'en', name: 'Shared payment' }],
+                    translations: [{ languageCode: 'en', name: 'Temporary payment' }],
                 },
             });
-            await adminClient.query(
-                gql`
-                    mutation ($input: AssignPaymentMethodsToChannelInput!) {
-                        assignPaymentMethodsToChannel(input: $input) {
-                            id
-                        }
-                    }
-                `,
-                { input: { paymentMethodIds: [encode(paymentMethod.id)], channelId: encode(channel.id) } },
-            );
-
-            // Without force, core would refuse it, so the tool refuses before asking for consent.
-            const refused = await callRaw('delete_payment_method', { id: paymentMethod.id });
-            expect(refused.isError).toBe(true);
-            expect(refused.content[0].text).toContain('is also used by channels "mcp-payment-channel"');
-            expect(refused.content[0].text).toContain('Pass "force": true');
-            expect(await ids('list_payment_methods')).toContain(String(paymentMethod.id));
-
-            const forced = await deleteWithConsent(
+            const deleted = await deleteWithConsent(
                 'delete_payment_method',
-                { id: paymentMethod.id, force: true },
-                'remove it from the channels that also use it: "mcp-payment-channel"',
+                { id: paymentMethod.id },
+                'Delete payment method "Temporary payment"',
             );
-            expect(forced.isError).toBeUndefined();
+            expect(deleted.isError).toBeUndefined();
             expect(await ids('list_payment_methods')).not.toContain(String(paymentMethod.id));
         });
 
@@ -623,24 +598,24 @@ describe('MCP setup-entity admin tools', () => {
             expect(refused.content[0].text).toContain('is a system role and cannot be deleted');
         });
 
-        it('refuses the active channel and the default channel, and deletes another channel', async () => {
-            const { channel } = await call('create_channel', {
+        it('refuses the active store and the default store, and deletes another store', async () => {
+            const { store } = await call('create_store', {
                 input: {
-                    code: 'mcp-temporary-channel',
-                    token: 'mcp-temporary-channel-token',
+                    code: 'mcp-temporary-store',
+                    token: 'mcp-temporary-store-token',
                     defaultLanguageCode: 'en',
-                    defaultCurrencyCode: 'USD',
+                    currencyCode: 'USD',
                     pricesIncludeTax: false,
                     defaultTaxZoneId: europeZoneId,
                     defaultShippingZoneId: europeZoneId,
                 },
             });
-            const channels = await call('list_channels', {});
-            const defaultChannel = channels.items.find(
-                (c: { code: string }) => c.code === '__default_channel__',
+            const stores = await call('list_stores', {});
+            const defaultStore = stores.items.find(
+                (s: { code: string }) => s.code === '__default_channel__',
             );
-            const switchTo = async (channelToken: string) => {
-                const message = callTool('set_active_channel', { channelToken });
+            const switchTo = async (storeToken: string) => {
+                const message = callTool('set_active_store', { token: storeToken });
                 const preview = await postMcp(baseUrl(), 'admin', message, { token });
                 const switched = await postMcp(
                     baseUrl(),
@@ -651,26 +626,26 @@ describe('MCP setup-entity admin tools', () => {
                 expect(switched.body.result.isError).toBeUndefined();
             };
 
-            // While the new channel is active, deleting it is refused, and so is the default channel.
-            await switchTo('mcp-temporary-channel-token');
+            // While the new store is active, deleting it is refused, and so is the default store.
+            await switchTo('mcp-temporary-store-token');
             try {
-                const active = await callRaw('delete_channel', { id: channel.id });
+                const active = await callRaw('delete_store', { id: store.id });
                 expect(active.isError).toBe(true);
-                expect(active.content[0].text).toContain('"mcp-temporary-channel" is the active channel');
-                const defaultRefused = await callRaw('delete_channel', { id: defaultChannel.id });
+                expect(active.content[0].text).toContain('"mcp-temporary-store" is the active store');
+                const defaultRefused = await callRaw('delete_store', { id: defaultStore.id });
                 expect(defaultRefused.isError).toBe(true);
-                expect(defaultRefused.content[0].text).toContain('The default channel cannot be deleted');
+                expect(defaultRefused.content[0].text).toContain('The default store cannot be deleted');
             } finally {
-                await switchTo(defaultChannel.token);
+                await switchTo(defaultStore.token);
             }
 
             const result = await deleteWithConsent(
-                'delete_channel',
-                { id: channel.id },
-                'Delete channel "mcp-temporary-channel"',
+                'delete_store',
+                { id: store.id },
+                'Delete store "mcp-temporary-store"',
             );
             expect(result.isError).toBeUndefined();
-            expect((await call('get_channel', { id: channel.id })).channel).toBeNull();
+            expect((await call('get_store', { id: store.id })).store).toBeNull();
         });
     });
 
@@ -715,13 +690,17 @@ describe('MCP setup-entity admin tools', () => {
                 input: { code: 'mcp-catalog', description: 'Catalog editing', permissions: ['ReadCatalog'] },
             });
             expect(created.role).toMatchObject({ code: 'mcp-catalog' });
-            expect([...created.role.permissions].sort()).toEqual(['Authenticated', 'ReadCatalog']);
+            expect(
+                [...created.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
+            ).toEqual(['Authenticated', 'ReadCatalog']);
 
             const updated = await call('update_role', {
                 id: created.role.id,
                 input: { permissions: ['ReadCatalog', 'UpdateCatalog'] },
             });
-            expect([...updated.role.permissions].sort()).toEqual([
+            expect(
+                [...updated.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
+            ).toEqual([
                 'Authenticated',
                 'ReadCatalog',
                 'UpdateCatalog',
@@ -732,7 +711,9 @@ describe('MCP setup-entity admin tools', () => {
                 id: created.role.id,
                 input: { permissions: ['UpdateCatalog'] },
             });
-            expect([...narrowed.role.permissions].sort()).toEqual(['Authenticated', 'UpdateCatalog']);
+            expect(
+                [...narrowed.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
+            ).toEqual(['Authenticated', 'UpdateCatalog']);
 
             const listed = await call('list_roles', { limit: 100 });
             expect(listed.items.map((role: { code: string }) => role.code)).toContain('mcp-catalog');
@@ -765,53 +746,63 @@ describe('MCP setup-entity admin tools', () => {
         });
     });
 
-    describe('channels', () => {
-        it('creates a channel, reads it back and updates its currencies', async () => {
-            const created = await call('create_channel', {
+    describe('stores', () => {
+        it('creates a store, reads it back and updates its settings', async () => {
+            const created = await call('create_store', {
                 input: {
                     code: 'mcp-nz',
                     token: 'mcp-nz-token',
                     defaultLanguageCode: 'en',
-                    defaultCurrencyCode: 'USD',
+                    currencyCode: 'USD',
                     pricesIncludeTax: true,
                     defaultTaxZoneId: europeZoneId,
                     defaultShippingZoneId: europeZoneId,
                 },
             });
-            expect(created.channel).toMatchObject({
+            expect(created.store).toMatchObject({
                 code: 'mcp-nz',
                 token: 'mcp-nz-token',
-                defaultCurrencyCode: 'USD',
-                pricesIncludeTax: true,
-                defaultTaxZone: { id: europeZoneId, name: 'Europe' },
-                defaultShippingZone: { id: europeZoneId, name: 'Europe' },
+                defaultLanguageCode: 'en',
+                trackInventory: true,
+                defaultMarket: {
+                    code: 'mcp-nz',
+                    currencyCode: 'USD',
+                    pricesIncludeTax: true,
+                    defaultTaxZone: { id: europeZoneId, name: 'Europe' },
+                    defaultShippingZone: { id: europeZoneId, name: 'Europe' },
+                },
+                defaultSalesChannel: {
+                    code: 'mcp-nz',
+                    token: 'mcp-nz-token',
+                },
             });
 
-            const read = await call('get_channel', { id: created.channel.id });
-            expect(read.channel).toEqual(created.channel);
+            const read = await call('get_store', { id: created.store.id });
+            expect(read.store).toEqual(created.store);
 
-            const updated = await call('update_channel', {
-                id: created.channel.id,
-                input: { availableCurrencyCodes: ['USD', 'EUR'], pricesIncludeTax: false },
+            const updated = await call('update_store', {
+                id: created.store.id,
+                input: { trackInventory: false, outOfStockThreshold: -5 },
             });
-            expect(updated.channel).toMatchObject({ pricesIncludeTax: false });
-            expect([...updated.channel.availableCurrencyCodes].sort()).toEqual(['EUR', 'USD']);
+            expect(updated.store).toMatchObject({
+                trackInventory: false,
+                outOfStockThreshold: -5,
+            });
         });
 
-        it('refuses currencies that leave out the default currency', async () => {
-            const channels = await call('list_channels', {});
-            const channel = channels.items.find((c: { code: string }) => c.code === 'mcp-nz');
-            const result = await callRaw('update_channel', {
-                id: channel.id,
-                input: { availableCurrencyCodes: ['EUR'] },
+        it('refuses an unavailable default language', async () => {
+            const stores = await call('list_stores', {});
+            const store = stores.items.find((s: { code: string }) => s.code === 'mcp-nz');
+            const result = await callRaw('update_store', {
+                id: store.id,
+                input: { defaultLanguageCode: 'de' },
             });
             expect(result.isError).toBe(true);
-            expect(result.content[0].text).toContain('defaultCurrencyCode');
         });
 
-        it('reports an unknown channel as null', async () => {
-            const read = await call('get_channel', { id: '99999' });
-            expect(read.channel).toBeNull();
+        it('reports an unknown store as null', async () => {
+            const read = await call('get_store', { id: '99999' });
+            expect(read.store).toBeNull();
         });
     });
 });
