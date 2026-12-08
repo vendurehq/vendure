@@ -13,18 +13,18 @@ function build() {
     return { service: new McpShopSessionService(sessionService as never), sessionService };
 }
 
-/** A real RequestContext (the resolver clones it via copy()), with cast channel/session fakes. */
+/** A real RequestContext (the resolver clones it via copy()), with cast store/session fakes. */
 function fakeCtx(over: { req?: unknown; session?: unknown } = {}) {
     return new RequestContext({
         apiType: 'shop',
-        channel: { id: 'ch1' } as never,
+        store: { id: 'store-1', code: 'default' } as never,
         languageCode: 'en' as never,
         currencyCode: 'USD' as never,
         req: over.req as never,
         session: over.session as never,
         isAuthorized: false,
         authorizedAsOwnerOnly: true,
-    });
+    } as never);
 }
 
 /** Narrows to the resolved outcome, failing the test on any other kind. */
@@ -165,7 +165,7 @@ describe('McpShopSessionService', () => {
             expect(outcome.ctx.req).toBe(req);
             expect(outcome.ctx.currencyCode).toBe('USD');
             expect(outcome.ctx.languageCode).toBe('en');
-            expect(outcome.ctx.channel).toEqual({ id: 'ch1' });
+            expect(outcome.ctx.store).toEqual({ id: 'store-1', code: 'default' });
             expect(outcome.ctx.apiType).toBe('shop');
         });
 

@@ -82,9 +82,13 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
             }
         `);
@@ -92,8 +96,8 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         const created = await createStore(adminClient, {
             code: 'second-channel',
             token: 'second-channel-token',
-            defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-            currencyCode: active.activeChannel.defaultCurrencyCode,
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zoneId,
             defaultTaxZoneId: zoneId,

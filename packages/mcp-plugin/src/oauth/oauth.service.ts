@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import {
     Administrator,
-    ChannelService,
     EntityNotFoundError,
     I18nRequest,
     ID,
@@ -17,6 +16,7 @@ import {
     RequestContextService,
     Session,
     SessionService,
+    StoreService,
     TransactionalConnection,
     UserService,
 } from '@vendure/core';
@@ -38,6 +38,7 @@ import { McpOauthClient } from '../entities/mcp-oauth-client.entity';
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
+import { withRequestContextOverrides } from '../request-context-overrides';
 import { McpGrantUserType } from '../types';
 
 import { McpCimdClientResolverService } from './cimd/cimd-client-resolver.service';
@@ -81,7 +82,7 @@ export class McpOauthService {
         private readonly connection: TransactionalConnection,
         private readonly requestContextService: RequestContextService,
         private readonly sessionService: SessionService,
-        private readonly channelService: ChannelService,
+        private readonly storeService: StoreService,
         private readonly userService: UserService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
         private readonly cimdClientResolver: McpCimdClientResolverService,
@@ -275,12 +276,11 @@ export class McpOauthService {
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
-            // TODO(v4-channels P11-2): the grant stores a channelId; store the Store id with a data migration of the old grants.
-            channelId: ctx.channelId ?? null,
+            channelId: ctx.store?.id ?? null,
         });
     }
 
-    /** Called from the Shop API, so `ctx` already identifies the customer and channel. */
+    /** Called from the Shop API, so `ctx` already identifies the customer and store. */
     async approveCustomerRequest(
         ctx: RequestContext,
         requestToken: string,
@@ -297,8 +297,7 @@ export class McpOauthService {
         return this.approveAuthorizationRequest(requestToken, 'shop', {
             actorId: ctx.activeUserId,
             actorType: 'customer',
-            // TODO(v4-channels P11-2): the grant stores a channelId; store the Store id with a data migration of the old grants.
-            channelId: ctx.channelId ?? null,
+            channelId: ctx.store?.id ?? null,
         });
     }
 
@@ -349,11 +348,11 @@ export class McpOauthService {
         if (!grant) {
             return false;
         }
-        // TODO(v4-channels P11-2): grants are stored with a channelId; compare Store ids once they are re-keyed.
+        const storeId = ctx.store?.id;
         if (
-            ctx.channelId != null &&
+            storeId != null &&
             grant.channelId != null &&
-            !idsAreEqual(grant.channelId, ctx.channelId)
+            !idsAreEqual(grant.channelId, storeId)
         ) {
             return false;
         }
@@ -414,28 +413,38 @@ export class McpOauthService {
             vendureSession = await this.grantSessions.recreateGrantSession(adminCtx, grant, user);
         }
 
-        const channel = grant.channelId
-            ? await this.channelService.findOne(adminCtx, grant.channelId)
-            : await this.channelService.getDefaultChannel(adminCtx);
-        if (!channel) {
-            await this.grantSessions.revokeGrant(adminCtx, grant);
-            throw new UnauthorizedException('Channel no longer exists');
+        let channelToken: string | undefined;
+        if (grant.channelId != null) {
+            const store = await this.storeService.findOne(adminCtx, grant.channelId);
+            if (!store) {
+                await this.grantSessions.revokeGrant(adminCtx, grant);
+                throw new UnauthorizedException('Store no longer exists');
+            }
+            const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
+            channelToken = defaultSalesChannel.token;
+        } else if (apiType === 'shop') {
+            const { items } = await this.storeService.findCovered(adminCtx, { take: 1 });
+            const store = items[0];
+            if (!store) {
+                await this.grantSessions.revokeGrant(adminCtx, grant);
+                throw new UnauthorizedException('Store no longer exists');
+            }
+            const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
+            channelToken = defaultSalesChannel.token;
         }
-        // With the full Store, Market and SalesChannel of the Channel, in the requested language
-        const ctx = await this.requestContextService.forChannel(
-            new RequestContext({
-                apiType,
-                channel,
-                languageCode: getLanguageCodeFromQuery(req),
-                session: vendureSession,
-                isAuthorized: true,
-                authorizedAsOwnerOnly: false,
-                req,
-                translationFn: req?.t,
-            }),
-            channel,
-            { keepCurrencyAndLanguage: true },
-        );
+        const base = await this.requestContextService.create({
+            req,
+            apiType,
+            channelOrToken: channelToken,
+            isGlobal: apiType === 'admin' && !channelToken ? true : undefined,
+            languageCode: getLanguageCodeFromQuery(req),
+        });
+        const ctx = withRequestContextOverrides(base, {
+            req,
+            session: vendureSession,
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+        });
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };
     }
