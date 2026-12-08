@@ -171,7 +171,7 @@ export async function summarizeChannels(server: TestServer): Promise<Record<stri
                 .map(k => k.translations[0].name)
                 .sort(),
             settings: settings
-                .filter(e => e.scope?.endsWith(`channel:${channel.id}`))
+                .filter(e => e.scope?.endsWith(`store:${channel.id}`))
                 .map(e => `${e.key} ${JSON.stringify(e.value)}`)
                 .sort(),
             customers: customers

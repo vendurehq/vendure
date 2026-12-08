@@ -3,6 +3,8 @@ import {
     LanguageCode,
     mergeConfig,
     Permission,
+    RequestContextService,
+    Seller,
     SettingsStoreEntry,
     SettingsStoreService,
     TransactionalConnection,
@@ -143,6 +145,28 @@ describe('SettingsStore system', () => {
         let storeAId: string;
         let storeBId: string;
 
+        it('succeeds in a single-Store global context (ctx.isGlobal === true && ctx.store != null)', async () => {
+            // Before any extra Store is created, the install has a single Store
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
+            const singleStoreGlobalCtx = await ctxService.create({
+                apiType: 'admin',
+                isGlobal: true,
+            });
+            expect(singleStoreGlobalCtx.isGlobal).toBe(true);
+            expect(singleStoreGlobalCtx.store).toBeDefined();
+
+            const setRes = await settingsStoreService.set(
+                singleStoreGlobalCtx,
+                'test.storeSetting',
+                'single-store-global-value',
+            );
+            expect(setRes.result).toBe(true);
+            expect(await settingsStoreService.get(singleStoreGlobalCtx, 'test.storeSetting')).toBe(
+                'single-store-global-value',
+            );
+        });
+
         it('should store separate values per Store', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setStoreHeader(undefined);
@@ -214,31 +238,48 @@ describe('SettingsStore system', () => {
             expect(storeAValue).toBe('store-a-value');
         });
 
-        it('should throw when accessing a Store-scoped field in a global context', async () => {
-            await adminClient.asSuperAdmin();
-            adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(null);
+        it('should throw when accessing a Store-scoped field in a global or Seller context without a Store', async () => {
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
 
-            await expect(
-                adminClient.query(getSettingsStoreValueDocument, {
-                    key: 'test.storeSetting',
-                }),
-            ).rejects.toThrow('SettingsStoreScopes.store requires a Store-scoped RequestContext');
-
-            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.storeSetting', value: 'should-fail' },
+            // Multi-Store global context has ctx.store === undefined
+            const globalNoStoreCtx = await ctxService.create({
+                apiType: 'admin',
+                isGlobal: true,
             });
-            expect(setSettingsStoreValue.result).toBe(false);
-            expect(setSettingsStoreValue.error).toContain(
+            expect(globalNoStoreCtx.isGlobal).toBe(true);
+            expect(globalNoStoreCtx.store).toBeUndefined();
+
+            await expect(settingsStoreService.get(globalNoStoreCtx, 'test.storeSetting')).rejects.toThrow(
+                'SettingsStoreScopes.store requires a Store-scoped RequestContext',
+            );
+            const setGlobalRes = await settingsStoreService.set(
+                globalNoStoreCtx,
+                'test.storeSetting',
+                'should-fail',
+            );
+            expect(setGlobalRes.result).toBe(false);
+            expect(setGlobalRes.error).toContain(
                 'SettingsStoreScopes.store requires a Store-scoped RequestContext',
             );
 
-            // Verify Store-scoped access still works when targeting a Store
-            adminClient.setStoreHeader(storeBId);
-            const { getSettingsStoreValue } = await adminClient.query(getSettingsStoreValueDocument, {
-                key: 'test.storeSetting',
+            // Seller context without a Store also has ctx.store === undefined
+            const seller = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Seller)
+                .findOneOrFail({ where: {} });
+            const sellerNoStoreCtx = await ctxService.create({
+                apiType: 'admin',
+                seller,
             });
-            expect(getSettingsStoreValue).toBe('store-b-value');
+            expect(sellerNoStoreCtx.isSellerContext).toBe(true);
+            expect(sellerNoStoreCtx.store).toBeUndefined();
+
+            await expect(settingsStoreService.get(sellerNoStoreCtx, 'test.storeSetting')).rejects.toThrow(
+                'SettingsStoreScopes.store requires a Store-scoped RequestContext',
+            );
+
+            // Restore Store scope for subsequent tests
             adminClient.setStoreHeader(undefined);
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
@@ -320,22 +361,50 @@ describe('SettingsStore system', () => {
             expect(superadminStoreAValue).toBe('superadmin-store-a');
         });
 
-        it('should throw when accessing a userAndStore-scoped field in a global context', async () => {
-            await adminClient.asSuperAdmin();
-            adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(null);
+        it('should throw when accessing a userAndStore-scoped field without a Store or without an authenticated user', async () => {
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
+
+            // Unauthenticated context (even with a Store) throws
+            const unauthStoreCtx = await ctxService.create({
+                apiType: 'admin',
+                channelOrToken: 'test-store-a-token',
+            });
+            expect(unauthStoreCtx.activeUserId).toBeUndefined();
+            expect(unauthStoreCtx.store).toBeDefined();
 
             await expect(
-                adminClient.query(getSettingsStoreValueDocument, {
-                    key: 'test.userAndStoreSetting',
-                }),
-            ).rejects.toThrow('SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext');
+                settingsStoreService.get(unauthStoreCtx, 'test.userAndStoreSetting'),
+            ).rejects.toThrow('SettingsStoreScopes.userAndStore requires an authenticated user');
+            const setUnauthRes = await settingsStoreService.set(
+                unauthStoreCtx,
+                'test.userAndStoreSetting',
+                'should-fail',
+            );
+            expect(setUnauthRes.result).toBe(false);
+            expect(setUnauthRes.error).toContain(
+                'SettingsStoreScopes.userAndStore requires an authenticated user',
+            );
 
-            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
-                input: { key: 'test.userAndStoreSetting', value: 'should-fail' },
+            // Authenticated user in a global context without a Store throws
+            const authGlobalNoStoreCtx = await ctxService.create({
+                apiType: 'admin',
+                isGlobal: true,
+                user: { id: 1 } as any,
             });
-            expect(setSettingsStoreValue.result).toBe(false);
-            expect(setSettingsStoreValue.error).toContain(
+            expect(authGlobalNoStoreCtx.activeUserId).toBe(1);
+            expect(authGlobalNoStoreCtx.store).toBeUndefined();
+
+            await expect(
+                settingsStoreService.get(authGlobalNoStoreCtx, 'test.userAndStoreSetting'),
+            ).rejects.toThrow('SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext');
+            const setGlobalRes = await settingsStoreService.set(
+                authGlobalNoStoreCtx,
+                'test.userAndStoreSetting',
+                'should-fail',
+            );
+            expect(setGlobalRes.result).toBe(false);
+            expect(setGlobalRes.error).toContain(
                 'SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext',
             );
 
