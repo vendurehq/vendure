@@ -7,11 +7,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    AssignOptionGroupsToChannelBulkAction,
-    DeleteOptionGroupsBulkAction,
-    RemoveOptionGroupsFromChannelBulkAction,
-} from './components/option-group-bulk-actions.js';
+import { DeleteOptionGroupsBulkAction } from './components/option-group-bulk-actions.js';
 import { optionGroupListDocument } from './option-groups.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_option-groups/option-groups')({
@@ -73,16 +69,6 @@ function OptionGroupListPage() {
                 };
             }}
             bulkActions={[
-                [
-                    {
-                        order: 100,
-                        component: AssignOptionGroupsToChannelBulkAction,
-                    },
-                    {
-                        order: 200,
-                        component: RemoveOptionGroupsFromChannelBulkAction,
-                    },
-                ],
                 [
                     {
                         component: DeleteOptionGroupsBulkAction,

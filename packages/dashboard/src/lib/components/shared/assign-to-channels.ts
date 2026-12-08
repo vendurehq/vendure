@@ -12,6 +12,7 @@ export interface AssignToChannelsResult {
  * @param channelIds - Channel IDs to assign to
  * @param buildInput - Builds the mutation input for a given channel ID
  * @param mutationFn - The GraphQL mutation function to call per channel
+ * @deprecated Use Store-keyed listing mutations (`setProductsStoreListing`, etc.) instead.
  */
 export async function assignToChannels(
     channelIds: string[],

@@ -65,6 +65,7 @@ function transformChannelAvailabilityFilter<V>(variables: V): V {
  *
  * @docsCategory hooks
  * @since 4.0.0
+ * @deprecated Use Store-keyed listing status instead. Scheduled for removal once Channels are removed.
  */
 export function useChannelAvailabilityList() {
     const { t } = useLingui();
