@@ -19,6 +19,7 @@ settings are the Channel's. Updating them here updates the Channel, with the
 class MarketService {
     constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
     findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
+    findAllOfStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Market | undefined>;
     isDefault(ctx: RequestContext, market: Market) => Promise<boolean>;
     getCountries(ctx: RequestContext, market: Market) => Promise<Country[]>;
@@ -40,6 +41,13 @@ class MarketService {
 
 Returns the Markets of a Store: the given Store in a global context, and otherwise the
 context's Store.
+### findAllOfStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />
+
+Returns the Markets of the given Store. Unlike findAll(), it does not check that the context
+can read the Store's rows, so the caller checks that the active user covers the Store, as the
+Store type's fields do.
 ### findOne
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}   />

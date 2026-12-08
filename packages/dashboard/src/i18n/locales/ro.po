@@ -5398,6 +5398,10 @@ msgstr "Atribuit"
 msgid "Heading 1"
 msgstr "Heading 1"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "Selectează limbile disponibile"
@@ -7383,6 +7387,10 @@ msgstr "Preț și taxă"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "We couldn't load the top products"
 msgstr "Nu s-au putut încărca cele mai vândute produse"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"

@@ -5501,6 +5501,10 @@ msgstr "割り当て済み"
 msgid "Heading 1"
 msgstr "見出し1"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "利用可能な言語を選択"
@@ -7535,6 +7539,10 @@ msgstr "価格と税"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "We couldn't load the top products"
 msgstr "人気商品を読み込めませんでした"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"

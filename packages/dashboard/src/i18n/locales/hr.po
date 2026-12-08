@@ -5501,6 +5501,10 @@ msgstr "Dodijeljeno"
 msgid "Heading 1"
 msgstr "Naslov 1"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "Odaberi dostupne jezike"
@@ -7535,6 +7539,10 @@ msgstr "Cijena i porez"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "We couldn't load the top products"
 msgstr "Nismo mogli učitati najprodavanije proizvode"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"

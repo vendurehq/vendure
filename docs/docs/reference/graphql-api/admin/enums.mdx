@@ -1435,6 +1435,30 @@ enum StoreGlobalCatalog {
 }`}
 </GraphQLDoc>
 
+<a name="storelistingstatus"></a>
+
+## StoreListingStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="StoreListingStatus"
+  typeLinks={{}}
+>
+{`"""
+Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+
+@since 4.0.0
+"""
+enum StoreListingStatus {
+  """In the Store and on sale, if it is enabled too"""
+  LISTED
+  """In the Store, taken off sale"""
+  PAUSED
+  """Not in the Store"""
+  NOT_LISTED
+}`}
+</GraphQLDoc>
+
 <a name="storereadinessseverity"></a>
 
 ## StoreReadinessSeverity

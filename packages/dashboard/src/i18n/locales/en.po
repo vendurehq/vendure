@@ -5501,6 +5501,10 @@ msgstr "Assigned"
 msgid "Heading 1"
 msgstr "Heading 1"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr "Not visible to buyer"
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
@@ -7535,6 +7539,10 @@ msgstr "Price and tax"
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "We couldn't load the top products"
 msgstr "We couldn't load the top products"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr "The buyer cannot see the variant or its product."
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
