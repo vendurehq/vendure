@@ -178,12 +178,13 @@ export function getStoreIdOfContext(ctx: RequestContext): ID {
 /**
  * @description
  * The Store id which a read in the context passes to Store-scoped helpers: `ctx.storeId`, which
- * throws without a Store. A Seller context gets its Store, or none when it names no Store.
+ * throws without a Store. A Seller context or a global non-Shop context gets its Store, or none
+ * when it names no Store.
  *
  * @internal
  */
 export function getStoreIdOfRead(ctx: RequestContext): ID | undefined {
-    return ctx.isSellerContext ? ctx.store?.id : ctx.storeId;
+    return ctx.isSellerContext || (ctx.isGlobal && ctx.apiType !== 'shop') ? ctx.store?.id : ctx.storeId;
 }
 
 /**

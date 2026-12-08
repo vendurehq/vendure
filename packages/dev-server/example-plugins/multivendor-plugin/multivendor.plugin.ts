@@ -1,7 +1,5 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import {
-    Channel,
-    ChannelService,
     configureDefaultOrderProcess,
     EventBus,
     LanguageCode,
@@ -200,7 +198,6 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
 
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private requestContextService: RequestContextService,
         private paymentMethodService: PaymentMethodService,
         private eventBus: EventBus,
@@ -233,8 +230,7 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
         });
         if (!paymentMethod) {
             const ctx = await this.requestContextService.create({ apiType: 'admin' });
-            const allChannels = await this.connection.getRepository(ctx, Channel).find();
-            const createdPaymentMethod = await this.paymentMethodService.create(ctx, {
+            await this.paymentMethodService.create(ctx, {
                 code: CONNECTED_PAYMENT_METHOD_CODE,
                 enabled: true,
                 handler: {
@@ -248,12 +244,6 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
                     },
                 ],
             });
-            await this.channelService.assignToChannels(
-                ctx,
-                PaymentMethod,
-                createdPaymentMethod.id,
-                allChannels.map(c => c.id),
-            );
         }
     }
 }

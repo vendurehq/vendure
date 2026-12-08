@@ -80,7 +80,6 @@ export function mapToSearchResult(ctx: RequestContext, raw: any, grouped: boolea
         facetIds: splitIds(raw.facetIds),
         facetValueIds: splitIds(raw.facetValueIds),
         collectionIds: splitIds(raw.collectionIds),
-        // TODO(v4-channels P11-2): channelIds is deprecated, and has the ids of the Stores, which are those of their Channels while Channel exists.
         channelIds: storeIds,
         storeIds,
         productAsset: assetOf('product'),

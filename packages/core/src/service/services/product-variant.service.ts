@@ -452,13 +452,10 @@ export class ProductVariantService {
         } else if (readsSellerRowsOnly(ctx)) {
             // The variants of the Seller's own Products
             restrictToSellerRows(qb, ctx);
-        } else {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                ProductVariant,
-                'productvariant',
-                ctx.storeId,
-            );
+        } else if (ctx.store) {
+            this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.store.id);
+        } else if (!ctx.isGlobal) {
+            this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.storeId);
         }
         return qb;
     }

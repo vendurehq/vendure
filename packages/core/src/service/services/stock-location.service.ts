@@ -502,18 +502,20 @@ export class StockLocationService {
         // the active Channel so that e.g. a numeric `stockOnHand` supplied on variant create/update is
         // recorded against a location that is actually visible in that Channel, rather than the global
         // default location (which would leave the entered stock invisible in a non-default channel).
-        const storeStockLocation = await this.connection
-            .getRepository(ctx, StockLocation)
-            .createQueryBuilder('stockLocation')
-            .innerJoin('stockLocation.stores', 'store')
-            .where('store.id = :storeId', { storeId: ctx.storeId })
-            // One which the Store owns first: it may not edit the stock of the others.
-            .orderBy('CASE WHEN stockLocation.ownerStoreId = :storeId THEN 0 ELSE 1 END', 'ASC')
-            .addOrderBy('stockLocation.createdAt', 'ASC')
-            .addOrderBy('stockLocation.id', 'ASC')
-            .getOne();
-        if (storeStockLocation) {
-            return storeStockLocation;
+        if (ctx.store) {
+            const storeStockLocation = await this.connection
+                .getRepository(ctx, StockLocation)
+                .createQueryBuilder('stockLocation')
+                .innerJoin('stockLocation.stores', 'store')
+                .where('store.id = :storeId', { storeId: ctx.store.id })
+                // One which the Store owns first: it may not edit the stock of the others.
+                .orderBy('CASE WHEN stockLocation.ownerStoreId = :storeId THEN 0 ELSE 1 END', 'ASC')
+                .addOrderBy('stockLocation.createdAt', 'ASC')
+                .addOrderBy('stockLocation.id', 'ASC')
+                .getOne();
+            if (storeStockLocation) {
+                return storeStockLocation;
+            }
         }
         // Fallback for data where the active Channel has no associated StockLocation.
         return this.connection
