@@ -2889,6 +2889,12 @@
                   "lastModified": "2026-12-06T20:45:24+01:00"
                 },
                 {
+                  "title": "BuildChannelsMigrationReport",
+                  "slug": "build-channels-migration-report",
+                  "file": "docs/reference/typescript-api/migration/build-channels-migration-report.mdx",
+                  "lastModified": "2026-12-08T07:54:22Z"
+                },
+                {
                   "title": "CatalogAssignmentsMigrationOptions",
                   "slug": "catalog-assignments-migration-options",
                   "file": "docs/reference/typescript-api/migration/catalog-assignments-migration-options.mdx",
@@ -2934,7 +2940,7 @@
                   "title": "DeletedStoreMirrorOrphan",
                   "slug": "deleted-store-mirror-orphan",
                   "file": "docs/reference/typescript-api/migration/deleted-store-mirror-orphan.mdx",
-                  "lastModified": "2026-12-05T07:22:41Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "DetectSellerChannels",
@@ -2994,7 +3000,7 @@
                   "title": "GenerateMigration",
                   "slug": "generate-migration",
                   "file": "docs/reference/typescript-api/migration/generate-migration.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "LegacyCatalogAssignmentRemovalResult",
@@ -3012,7 +3018,7 @@
                   "title": "LegacyProductVariantPriceRemovalResult",
                   "slug": "legacy-product-variant-price-removal-result",
                   "file": "docs/reference/typescript-api/migration/legacy-product-variant-price-removal-result.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "MigrateAssetTranslationData",
@@ -3090,7 +3096,7 @@
                   "title": "MigrateProductVariantPricesToPriceLists",
                   "slug": "migrate-product-variant-prices-to-price-lists",
                   "file": "docs/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "MigratePromotionAndShippingOwners",
@@ -3102,7 +3108,7 @@
                   "title": "MigrateRoleAssignmentData",
                   "slug": "migrate-role-assignment-data",
                   "file": "docs/reference/typescript-api/migration/migrate-role-assignment-data.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "MigrateStockLocationOwners",
@@ -3132,13 +3138,13 @@
                   "title": "MigrationDiagnostic",
                   "slug": "migration-diagnostic",
                   "file": "docs/reference/typescript-api/migration/migration-diagnostic.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "MigrationOptions",
                   "slug": "migration-options",
                   "file": "docs/reference/typescript-api/migration/migration-options.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "NarrowApiKeyRoleAssignments",
@@ -3240,7 +3246,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-08T08:52:21+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "PreviewOrderPricingBackfill",
@@ -3264,19 +3270,19 @@
                   "title": "ProductVariantPricesCopyOptions",
                   "slug": "product-variant-prices-copy-options",
                   "file": "docs/reference/typescript-api/migration/product-variant-prices-copy-options.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "ProductVariantPricesMigrationOptions",
                   "slug": "product-variant-prices-migration-options",
                   "file": "docs/reference/typescript-api/migration/product-variant-prices-migration-options.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "ProductVariantPricesMigrationResult",
                   "slug": "product-variant-prices-migration-result",
                   "file": "docs/reference/typescript-api/migration/product-variant-prices-migration-result.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "PromotionAndShippingOwnersMigrationResult",
@@ -3306,13 +3312,13 @@
                   "title": "RemoveLegacyProductVariantPriceTable",
                   "slug": "remove-legacy-product-variant-price-table",
                   "file": "docs/reference/typescript-api/migration/remove-legacy-product-variant-price-table.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "RemoveLegacyRoleData",
                   "slug": "remove-legacy-role-data",
                   "file": "docs/reference/typescript-api/migration/remove-legacy-role-data.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "RescaleOrderLinePromotionAdjustments",
@@ -3324,7 +3330,7 @@
                   "title": "RevertLastMigration",
                   "slug": "revert-last-migration",
                   "file": "docs/reference/typescript-api/migration/revert-last-migration.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumns",
@@ -3348,13 +3354,13 @@
                   "title": "RunMigrations",
                   "slug": "run-migrations",
                   "file": "docs/reference/typescript-api/migration/run-migrations.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "RunMigrationsOptions",
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "SharedStockLocation",
@@ -3396,7 +3402,7 @@
                   "title": "StoreMirrorDrift",
                   "slug": "store-mirror-drift",
                   "file": "docs/reference/typescript-api/migration/store-mirror-drift.mdx",
-                  "lastModified": "2026-12-05T07:22:41Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "TimestampColumnToMigrate",
@@ -4436,7 +4442,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "CollectionService",
@@ -4538,7 +4544,7 @@
                   "title": "InitializerService",
                   "slug": "initializer-service",
                   "file": "docs/reference/typescript-api/services/initializer-service.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "ListingService",
@@ -4724,7 +4730,7 @@
                   "title": "StoreReadinessService",
                   "slug": "store-readiness-service",
                   "file": "docs/reference/typescript-api/services/store-readiness-service.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "TagService",
@@ -5268,7 +5274,7 @@
                   "title": "EmailEventHandlerWithAsyncData",
                   "slug": "email-event-handler-with-async-data",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler-with-async-data.mdx",
-                  "lastModified": "2026-09-09T11:11:11Z"
+                  "lastModified": "2026-12-08T07:54:22Z"
                 },
                 {
                   "title": "EmailEventListener",
@@ -5800,7 +5806,7 @@
               "title": "vendure migrate",
               "slug": "migrate",
               "file": "docs/reference/cli/migrate.mdx",
-              "lastModified": "2026-11-26T13:50:08+01:00"
+              "lastModified": "2026-12-08T07:54:22Z"
             },
             {
               "title": "vendure seed",
@@ -5815,7 +5821,7 @@
               "lastModified": "2026-11-24T17:24:04Z"
             }
           ],
-          "lastModified": "2026-11-26T06:15:50+01:00"
+          "lastModified": "2026-12-08T07:54:22Z"
         },
         {
           "title": "GraphQL API",
