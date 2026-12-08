@@ -112,7 +112,7 @@ export interface RehearsalPlan {
  * @since 4.0.0
  */
 export interface StorefrontSnapshot {
-    channel: string;
+    channel?: string;
     scope?: Record<string, string | null>;
     totalItems: number;
     products: Record<string, Record<string, Record<string, unknown>>>;
