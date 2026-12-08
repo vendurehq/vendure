@@ -4422,7 +4422,7 @@ msgstr "Retirer du canal"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
-msgstr "Civilité"
+msgstr "Titre"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
