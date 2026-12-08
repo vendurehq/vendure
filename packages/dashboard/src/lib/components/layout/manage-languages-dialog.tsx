@@ -14,17 +14,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/vdb/components/ui/separator.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { api } from '@/vdb/graphql/api.js';
-import { graphql } from '@/vdb/graphql/graphql.js';
+import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { schemaLanguageCodes as globalLanguageCodes } from '@/vdb/graphql/schema-enums.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
 import { Trans } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-// GraphQL queries
 const globalSettingsLanguagesDocument = graphql(`
     query GlobalSettingsLanguages {
         globalSettings {
@@ -50,23 +49,27 @@ const updateGlobalSettingsLanguagesDocument = graphql(`
     }
 `);
 
-const updateChannelDocument = graphql(`
-    mutation UpdateChannelLanguages($input: UpdateChannelInput!) {
-        updateChannel(input: $input) {
-            __typename
-            ... on Channel {
-                id
-                code
-                defaultLanguageCode
-                availableLanguageCodes
-            }
-            ... on ErrorResult {
-                errorCode
-                message
-            }
+const updateMarketLanguagesDocument = graphql(`
+    mutation UpdateMarketLanguages($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
+            code
+            defaultLanguageCode
+            availableLanguageCodes
         }
     }
 `);
+
+type UpdateMarketInput = VariablesOf<typeof updateMarketLanguagesDocument>['input'];
+
+function sameLanguageList(a: readonly string[], b: readonly string[]): boolean {
+    if (a.length !== b.length) {
+        return false;
+    }
+    const sortedA = [...a].sort((x, y) => x.localeCompare(y));
+    const sortedB = [...b].sort((x, y) => x.localeCompare(y));
+    return sortedA.every((code, index) => code === sortedB[index]);
+}
 
 interface ManageLanguagesDialogProps {
     open: boolean;
@@ -74,11 +77,11 @@ interface ManageLanguagesDialogProps {
 }
 
 export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogProps) {
-    const { activeChannel } = useChannel();
+    const { scope, market, refresh } = useScope();
     const { hasPermissions } = usePermissions();
     const queryClient = useQueryClient();
 
-    const displayChannel = activeChannel;
+    const displayMarket = scope?.kind === 'GLOBAL' ? undefined : market;
 
     // Permission checks
     // The global languages are part of GlobalSettings, which any administrator may read. Updating
@@ -86,16 +89,16 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     // grants: UpdateGlobalSettings applies only globally, so UpdateSettings in a Store is not enough.
     const canReadGlobalSettings = hasPermissions(['ReadSettings']);
     const canUpdateGlobalSettings = hasPermissions(['UpdateSettings', 'UpdateGlobalSettings']);
-    const canReadChannel = hasPermissions(['ReadChannel']);
-    const canUpdateChannel = hasPermissions(['UpdateChannel']);
+    const canReadMarket = hasPermissions(['ReadSettings', 'ReadMarket']);
+    const canUpdateMarket = hasPermissions(['UpdateSettings', 'UpdateMarket']);
 
     // State for managing changes
     const [globalLanguages, setGlobalLanguages] = useState<string[]>([]);
-    const [channelLanguages, setChannelLanguages] = useState<string[]>([]);
-    const [channelDefaultLanguage, setChannelDefaultLanguage] = useState<string>('');
+    const [marketLanguages, setMarketLanguages] = useState<string[]>([]);
+    const [marketDefaultLanguage, setMarketDefaultLanguage] = useState<string>('');
 
-    // Map and sort channel languages by their formatted names
-    const sortedChannelLanguages = useSortedLanguages(channelLanguages || []);
+    // Map and sort market languages by their formatted names
+    const sortedMarketLanguages = useSortedLanguages(marketLanguages || []);
 
     // Queries
     const {
@@ -122,19 +125,16 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
         },
     });
 
-    const updateChannelMutation = useMutation({
-        mutationFn: (input: {
-            id: string;
-            availableLanguageCodes?: string[];
-            defaultLanguageCode?: string;
-        }) => api.mutate(updateChannelDocument, { input }),
+    const updateMarketMutation = useMutation({
+        mutationFn: (input: UpdateMarketInput) => api.mutate(updateMarketLanguagesDocument, { input }),
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['channels'] });
-            queryClient.invalidateQueries({ queryKey: ['activeChannel'] });
-            toast.success('Channel language settings updated successfully');
+            refresh();
+            queryClient.invalidateQueries({ queryKey: ['storeMarkets'] });
+            queryClient.invalidateQueries({ queryKey: ['markets'] });
+            toast.success('Language settings updated successfully');
         },
         onError: (error: any) => {
-            toast.error(`Failed to update channel settings: ${error.message}`);
+            toast.error(`Failed to update market settings: ${error.message}`);
         },
     });
 
@@ -143,31 +143,31 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
         if (open && globalSettingsData) {
             setGlobalLanguages(globalSettingsData.globalSettings.availableLanguages || []);
         }
-        if (open && displayChannel) {
-            setChannelLanguages(displayChannel.availableLanguageCodes || []);
-            setChannelDefaultLanguage(displayChannel.defaultLanguageCode || '');
+        if (open && displayMarket) {
+            setMarketLanguages(displayMarket.availableLanguageCodes || []);
+            setMarketDefaultLanguage(displayMarket.defaultLanguageCode || '');
         }
-    }, [open, globalSettingsData, displayChannel]);
+    }, [open, globalSettingsData, displayMarket]);
 
     const handleGlobalLanguagesChange = (newLanguages: string[]) => {
         setGlobalLanguages(newLanguages);
 
-        // Remove channel languages that are no longer in global languages
-        const updatedChannelLanguages = channelLanguages.filter(lang => newLanguages.includes(lang));
-        setChannelLanguages(updatedChannelLanguages);
+        // Remove market languages that are no longer in global languages
+        const updatedMarketLanguages = marketLanguages.filter(lang => newLanguages.includes(lang));
+        setMarketLanguages(updatedMarketLanguages);
 
         // If the default language is no longer available, reset it
-        if (!newLanguages.includes(channelDefaultLanguage)) {
-            setChannelDefaultLanguage(updatedChannelLanguages[0] || '');
+        if (!newLanguages.includes(marketDefaultLanguage)) {
+            setMarketDefaultLanguage(updatedMarketLanguages[0] || '');
         }
     };
 
-    const handleChannelLanguagesChange = (newLanguages: string[]) => {
-        setChannelLanguages(newLanguages);
+    const handleMarketLanguagesChange = (newLanguages: string[]) => {
+        setMarketLanguages(newLanguages);
 
         // If the default language is no longer available, reset it
-        if (!newLanguages.includes(channelDefaultLanguage)) {
-            setChannelDefaultLanguage(newLanguages[0] || '');
+        if (!newLanguages.includes(marketDefaultLanguage)) {
+            setMarketDefaultLanguage(newLanguages[0] || '');
         }
     };
 
@@ -177,28 +177,27 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
         // Update global settings if changed and permissions allow
         if (canUpdateGlobalSettings && globalSettingsData) {
             const currentGlobalLanguages = globalSettingsData.globalSettings.availableLanguages || [];
-            if (JSON.stringify(currentGlobalLanguages.sort()) !== JSON.stringify(globalLanguages.sort())) {
+            if (!sameLanguageList(currentGlobalLanguages, globalLanguages)) {
                 promises.push(
                     updateGlobalSettingsMutation.mutateAsync({ availableLanguages: globalLanguages }),
                 );
             }
         }
 
-        // Update channel settings if changed and permissions allow
-        if (canUpdateChannel && displayChannel) {
-            const currentChannelLanguages = displayChannel.availableLanguageCodes || [];
-            const currentChannelDefault = displayChannel.defaultLanguageCode || '';
+        // Update market settings if changed and permissions allow
+        if (canUpdateMarket && displayMarket) {
+            const currentMarketLanguages = displayMarket.availableLanguageCodes || [];
+            const currentMarketDefault = displayMarket.defaultLanguageCode || '';
 
-            const languagesChanged =
-                JSON.stringify(currentChannelLanguages.sort()) !== JSON.stringify(channelLanguages.sort());
-            const defaultChanged = currentChannelDefault !== channelDefaultLanguage;
+            const languagesChanged = !sameLanguageList(currentMarketLanguages, marketLanguages);
+            const defaultChanged = currentMarketDefault !== marketDefaultLanguage;
 
             if (languagesChanged || defaultChanged) {
                 promises.push(
-                    updateChannelMutation.mutateAsync({
-                        id: displayChannel.id,
-                        availableLanguageCodes: channelLanguages,
-                        defaultLanguageCode: channelDefaultLanguage,
+                    updateMarketMutation.mutateAsync({
+                        id: displayMarket.id,
+                        availableLanguageCodes: marketLanguages as UpdateMarketInput['availableLanguageCodes'],
+                        defaultLanguageCode: marketDefaultLanguage as UpdateMarketInput['defaultLanguageCode'],
                     }),
                 );
             }
@@ -207,7 +206,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
         try {
             await Promise.all(promises);
             onClose();
-        } catch (error) {
+        } catch {
             // Error handling is done in mutation callbacks
         }
     };
@@ -215,25 +214,25 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     const hasChanges = () => {
         if (globalSettingsData && canUpdateGlobalSettings) {
             const currentGlobal = globalSettingsData.globalSettings.availableLanguages || [];
-            if (JSON.stringify(currentGlobal.sort()) !== JSON.stringify(globalLanguages.sort())) {
+            if (!sameLanguageList(currentGlobal, globalLanguages)) {
                 return true;
             }
         }
 
-        if (displayChannel && canUpdateChannel) {
-            const currentChannelLangs = displayChannel.availableLanguageCodes || [];
-            const currentChannelDefault = displayChannel.defaultLanguageCode || '';
+        if (displayMarket && canUpdateMarket) {
+            const currentMarketLangs = displayMarket.availableLanguageCodes || [];
+            const currentMarketDefault = displayMarket.defaultLanguageCode || '';
 
             return (
-                JSON.stringify(currentChannelLangs.sort()) !== JSON.stringify(channelLanguages.sort()) ||
-                currentChannelDefault !== channelDefaultLanguage
+                !sameLanguageList(currentMarketLangs, marketLanguages) ||
+                currentMarketDefault !== marketDefaultLanguage
             );
         }
 
         return false;
     };
 
-    const isLoading = updateGlobalSettingsMutation.isPending || updateChannelMutation.isPending;
+    const isLoading = updateGlobalSettingsMutation.isPending || updateMarketMutation.isPending;
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
@@ -299,88 +298,95 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                         )}
                     </div>
 
-                    <Separator />
+                    {displayMarket && (
+                        <>
+                            <Separator />
 
-                    {/* Channel Settings Section */}
-                    <div>
-                        <div className="flex items-center gap-2 mb-3">
-                            <h3 className="font-semibold">
-                                <Trans>Channel Languages</Trans> -{' '}
-                                <ChannelCodeLabel code={displayChannel?.code} />
-                            </h3>
-                            {!canReadChannel && <Lock className="h-4 w-4 text-muted-foreground" />}
-                        </div>
-
-                        {!canReadChannel ? (
-                            <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
-                                <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                                <span className="text-sm text-muted-foreground">
-                                    <Trans>You don't have permission to view channel settings</Trans>
-                                </span>
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label className="text-sm font-medium">
-                                        <Trans>Available Languages</Trans>
-                                    </Label>
-                                    <div
-                                        className={!canUpdateChannel ? 'pointer-events-none opacity-50' : ''}
-                                    >
-                                        <LanguageSelector
-                                            value={channelLanguages}
-                                            onChange={handleChannelLanguagesChange}
-                                            multiple={true}
-                                            availableLanguageCodes={globalLanguages}
-                                        />
-                                    </div>
-                                    {globalLanguages.length === 0 ? (
-                                        <p className="text-xs text-muted-foreground">
-                                            <Trans>No global languages configured</Trans>
-                                        </p>
-                                    ) : (
-                                        <p className="text-xs text-muted-foreground">
-                                            <Trans>
-                                                Select from globally available languages for this channel
-                                            </Trans>
-                                        </p>
-                                    )}
+                            {/* Market Settings Section */}
+                            <div>
+                                <div className="flex items-center gap-2 mb-3">
+                                    <h3 className="font-semibold">
+                                        <Trans>Market Languages</Trans> -{' '}
+                                        <ChannelCodeLabel code={displayMarket.code} />
+                                    </h3>
+                                    {!canReadMarket && <Lock className="h-4 w-4 text-muted-foreground" />}
                                 </div>
 
-                                {sortedChannelLanguages.length > 0 && (
-                                    <div>
-                                        <Label className="text-sm font-medium mb-2 block">
-                                            <Trans>Default Language</Trans>
-                                        </Label>
-                                        <Select
-                                            items={Object.fromEntries(
-                                                sortedChannelLanguages.map(({ code, label }) => [
-                                                    code,
-                                                    `${label} (${code.toUpperCase()})`,
-                                                ]),
+                                {!canReadMarket ? (
+                                    <div className="flex items-center gap-2 p-3 bg-muted rounded-md">
+                                        <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                                        <span className="text-sm text-muted-foreground">
+                                            <Trans>You don't have permission to view market settings</Trans>
+                                        </span>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        <div className="space-y-2">
+                                            <Label className="text-sm font-medium">
+                                                <Trans>Available Languages</Trans>
+                                            </Label>
+                                            <div
+                                                className={
+                                                    !canUpdateMarket ? 'pointer-events-none opacity-50' : ''
+                                                }
+                                            >
+                                                <LanguageSelector
+                                                    value={marketLanguages}
+                                                    onChange={handleMarketLanguagesChange}
+                                                    multiple={true}
+                                                    availableLanguageCodes={globalLanguages}
+                                                />
+                                            </div>
+                                            {globalLanguages.length === 0 ? (
+                                                <p className="text-xs text-muted-foreground">
+                                                    <Trans>No global languages configured</Trans>
+                                                </p>
+                                            ) : (
+                                                <p className="text-xs text-muted-foreground">
+                                                    <Trans>
+                                                        Select from globally available languages for this
+                                                        market
+                                                    </Trans>
+                                                </p>
                                             )}
-                                            value={channelDefaultLanguage}
-                                            onValueChange={value => {
-                                                if (value != null) setChannelDefaultLanguage(value);
-                                            }}
-                                            disabled={!canUpdateChannel}
-                                        >
-                                            <SelectTrigger className="w-[200px]">
-                                                <SelectValue placeholder="Select default language" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {sortedChannelLanguages.map(({ code, label }) => (
-                                                    <SelectItem key={code} value={code}>
-                                                        {label} ({code.toUpperCase()})
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        </div>
+
+                                        {sortedMarketLanguages.length > 0 && (
+                                            <div>
+                                                <Label className="text-sm font-medium mb-2 block">
+                                                    <Trans>Default Language</Trans>
+                                                </Label>
+                                                <Select
+                                                    items={Object.fromEntries(
+                                                        sortedMarketLanguages.map(({ code, label }) => [
+                                                            code,
+                                                            `${label} (${code.toUpperCase()})`,
+                                                        ]),
+                                                    )}
+                                                    value={marketDefaultLanguage}
+                                                    onValueChange={value => {
+                                                        if (value != null) setMarketDefaultLanguage(value);
+                                                    }}
+                                                    disabled={!canUpdateMarket}
+                                                >
+                                                    <SelectTrigger className="w-[200px]">
+                                                        <SelectValue placeholder="Select default language" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {sortedMarketLanguages.map(({ code, label }) => (
+                                                            <SelectItem key={code} value={code}>
+                                                                {label} ({code.toUpperCase()})
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </div>
-                        )}
-                    </div>
+                        </>
+                    )}
                 </div>
 
                 <DialogFooter>

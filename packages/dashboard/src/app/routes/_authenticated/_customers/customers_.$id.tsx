@@ -32,7 +32,7 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -90,11 +90,11 @@ function CustomerDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
-    const { activeChannel } = useChannel();
-    // With several customer pools, a Customer belongs to the pool of the Channel it is created on.
-    // Creating one on the default Channel is rarely what is meant.
+    const { store } = useScope();
+    // With several customer pools, a Customer belongs to the pool of the Store it is created in.
+    // Creating one in the default Store is rarely what is meant.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && activeChannel?.code === DEFAULT_CHANNEL_CODE;
+        creatingNewEntity && hasSeveralCustomerPools && store?.code === DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);

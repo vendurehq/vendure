@@ -1,7 +1,6 @@
 import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
 import { AlertsProvider } from '@/vdb/providers/alerts-provider.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
-import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
 import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
@@ -37,11 +36,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                             <ServerConfigProvider>
                                 <FormatBridge>
                                     <ScopeProvider>
-                                        <ChannelProvider>
-                                            <AlertsProvider>
-                                                <CustomProviders location={'app'}>{children}</CustomProviders>
-                                            </AlertsProvider>
-                                        </ChannelProvider>
+                                        <AlertsProvider>
+                                            <CustomProviders location={'app'}>{children}</CustomProviders>
+                                        </AlertsProvider>
                                     </ScopeProvider>
                                 </FormatBridge>
                             </ServerConfigProvider>

@@ -165,7 +165,7 @@ export interface DashboardPageBlockDefinition {
      *
      * If you need to query aspects about the current context not immediately
      * provided in the `PageContextValue`, you can also use hooks such as
-     * `useChannel` in this function.
+     * `useScope` in this function.
      *
      * @since 3.5.0
      */

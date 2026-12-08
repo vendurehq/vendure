@@ -336,7 +336,6 @@ describe('UserSettingsProvider with AuthProvider', () => {
                               me: {
                                   id: session,
                                   identifier: session,
-                                  channels: [{ ...channels[session], code: session, permissions: [] }],
                                   scopes: {
                                       global: [],
                                       stores: [

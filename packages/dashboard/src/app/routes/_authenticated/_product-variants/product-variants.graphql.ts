@@ -158,16 +158,6 @@ export const productVariantDetailDocument = graphql(
     [assetFragment, productVariantPriceFragment],
 );
 
-export const productVariantChannelStockSettingsDocument = graphql(`
-    query ProductVariantChannelStockSettings {
-        activeChannel {
-            id
-            trackInventory
-            outOfStockThreshold
-        }
-    }
-`);
-
 export const createProductOptionDocument = graphql(`
     mutation CreateProductVariantOption($input: CreateProductOptionInput!) {
         createProductOption(input: $input) {
@@ -215,22 +205,6 @@ export const deleteProductVariantsDocument = graphql(`
         deleteProductVariants(ids: $ids) {
             result
             message
-        }
-    }
-`);
-
-export const assignProductVariantsToChannelDocument = graphql(`
-    mutation AssignProductVariantsToChannel($input: AssignProductVariantsToChannelInput!) {
-        assignProductVariantsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeProductVariantsFromChannelDocument = graphql(`
-    mutation RemoveProductVariantsFromChannel($input: RemoveProductVariantsFromChannelInput!) {
-        removeProductVariantsFromChannel(input: $input) {
-            id
         }
     }
 `);

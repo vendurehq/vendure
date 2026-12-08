@@ -1,7 +1,7 @@
 import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
@@ -36,14 +36,14 @@ interface AggregatedProduct {
 export function TopProductsWidget() {
     const { t } = useLingui();
     const { formatCurrency, formatNumber } = useLocalFormat();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { dateRange } = useWidgetFilters();
     const [config, setConfig] = useWidgetConfig<TopProductsWidgetConfig>();
     const metric = config.metric;
 
     // Revenue is only meaningful within a single currency, so orders are aggregated exclusively
-    // over the active channel's default currency; other-currency orders are excluded entirely.
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    // over the active market's currency; other-currency orders are excluded entirely.
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     const { data, isPending, isError, refetch } = useQuery({
         queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'top-products-widget', dateRange, currencyCode],

@@ -48,24 +48,3 @@ export const productsByOptionGroupDocument = graphql(`
         }
     }
 `);
-
-export const assignOptionGroupsToChannelDocument = graphql(`
-    mutation AssignOptionGroupsToChannel($input: AssignProductOptionGroupsToChannelInput!) {
-        assignProductOptionGroupsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeOptionGroupsFromChannelDocument = graphql(`
-    mutation RemoveOptionGroupsFromChannel($input: RemoveProductOptionGroupsFromChannelInput!) {
-        removeProductOptionGroupsFromChannel(input: $input) {
-            ... on ProductOptionGroup {
-                id
-            }
-            ... on ErrorResult {
-                message
-            }
-        }
-    }
-`);

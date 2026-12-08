@@ -8,7 +8,7 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { DetailFormGrid } from '@/vdb/framework/layout-engine/page-layout.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans } from '@lingui/react/macro';
 import { VariablesOf } from 'gql.tada';
@@ -53,7 +53,7 @@ export interface AddSurchargeFormProps {
 type TaxDescriptionItem = ComboboxFreeTextItem & { taxRate: number };
 
 export function AddSurchargeForm({ onAddSurcharge, taxDescriptions }: Readonly<AddSurchargeFormProps>) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
 
     const surchargeForm = useForm<SurchargeFormValues>({
         resolver: zodResolver(surchargeFormSchema),
@@ -123,7 +123,7 @@ export function AddSurchargeForm({ onAddSurcharge, taxDescriptions }: Readonly<A
                                 {...field}
                                 value={Number(field.value) || 0}
                                 onChange={value => field.onChange(value.toString())}
-                                currency={activeChannel?.defaultCurrencyCode}
+                                currency={market?.currencyCode ?? store?.defaultMarket?.currencyCode}
                             />
                         )}
                     />

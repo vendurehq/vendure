@@ -847,13 +847,10 @@ msgstr "Codeblock"
 msgid "Search options..."
 msgstr "Optionen suchen..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -884,6 +881,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
 msgstr "Filter erben"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "You don't have permission to view market settings"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
@@ -938,8 +939,8 @@ msgid "Profile picture"
 msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Successfully removed {selectionLength} {entityType} from channel"
-msgstr "{selectionLength} {entityType} erfolgreich aus Kanal entfernt"
+#~ msgid "Successfully removed {selectionLength} {entityType} from channel"
+#~ msgstr "{selectionLength} {entityType} erfolgreich aus Kanal entfernt"
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Everyone. A base or shared list is for every buyer."
@@ -1405,8 +1406,8 @@ msgid "Setting a password here verifies the account immediately. Left empty, the
 msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Same as in <0/>"
-msgstr ""
+#~ msgid "Same as in <0/>"
+#~ msgstr ""
 
 #: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
@@ -1463,8 +1464,8 @@ msgid "Metadata returned by the payment handler."
 msgstr "Vom Zahlungs-Handler zurückgegebene Metadaten."
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Hide it in {channel} without affecting other channels."
-msgstr ""
+#~ msgid "Hide it in {channel} without affecting other channels."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1889,10 +1890,9 @@ msgstr ""
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
-#. placeholder {0}: items.length
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Select all ({0})"
-msgstr ""
+#~ msgid "Select all ({0})"
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2183,8 +2183,8 @@ msgid "Items"
 msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Channel Languages"
-msgstr "Kanal-Sprachen"
+#~ msgid "Channel Languages"
+#~ msgstr "Kanal-Sprachen"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -2270,8 +2270,8 @@ msgid "We couldn't load these metrics"
 msgstr "Diese Metriken konnten nicht geladen werden"
 
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Select a channel"
-msgstr "Kanal auswählen"
+#~ msgid "Select a channel"
+#~ msgstr "Kanal auswählen"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Display language"
@@ -2511,8 +2511,8 @@ msgstr "Erstellt"
 
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Hidden"
-msgstr ""
+#~ msgid "Hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
@@ -2612,7 +2612,6 @@ msgstr ""
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/confirmation-dialog.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -2722,8 +2721,8 @@ msgstr "Keine Änderungen vorgenommen"
 #~ msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Enabled, but hidden in {channelName}"
-msgstr ""
+#~ msgid "Enabled, but hidden in {channelName}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2804,8 +2803,6 @@ msgstr ""
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
-#: src/lib/components/shared/channel-availability.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Disabled"
 msgstr "Deaktiviert"
 
@@ -2846,8 +2843,8 @@ msgid "Send reset link"
 msgstr "Link zum Zurücksetzen senden"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view channel settings"
-msgstr "Sie haben keine Berechtigung, die Kanaleinstellungen anzuzeigen"
+#~ msgid "You don't have permission to view channel settings"
+#~ msgstr "Sie haben keine Berechtigung, die Kanaleinstellungen anzuzeigen"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -3089,8 +3086,8 @@ msgid "Remove from zone"
 msgstr "Aus Zone entfernen"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this channel"
-msgstr "Aus global verfügbaren Sprachen für diesen Kanal auswählen"
+#~ msgid "Select from globally available languages for this channel"
+#~ msgstr "Aus global verfügbaren Sprachen für diesen Kanal auswählen"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
@@ -3729,6 +3726,10 @@ msgstr "Satz"
 msgid "Failed to load Store listings."
 msgstr ""
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Select from globally available languages for this market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
 msgstr ""
@@ -3922,7 +3923,6 @@ msgstr "Globale Ansichten verwalten"
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-availability.tsx
 #: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
@@ -3977,6 +3977,10 @@ msgstr ""
 msgid "Global Settings"
 msgstr "Globale Einstellungen"
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Market Languages"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
 msgstr "Passwort vergessen?"
@@ -4022,8 +4026,8 @@ msgid "Delete View"
 msgstr "Ansicht löschen"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -4147,8 +4151,8 @@ msgid "Order cancelled"
 msgstr "Bestellung storniert"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Available in {channelName}"
-msgstr ""
+#~ msgid "Available in {channelName}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
@@ -4164,10 +4168,9 @@ msgstr "Top-Produkte"
 msgid "All types"
 msgstr "Alle Typen"
 
-#. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+#~ msgid "Select channels to assign {0} {entityType} to"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -4212,8 +4215,8 @@ msgid "after"
 msgstr "nach"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Channel"
-msgstr "Kanal"
+#~ msgid "Channel"
+#~ msgstr "Kanal"
 
 #: src/lib/components/shared/copyable-text.tsx
 msgid "Copy"
@@ -4240,8 +4243,8 @@ msgid "New customer"
 msgstr "Neuer Kunde"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Visible in this channel"
-msgstr ""
+#~ msgid "Visible in this channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -5022,8 +5025,8 @@ msgid "Needed only for a customer who has no password yet, since that account ca
 msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Assign"
-msgstr "Zuweisen"
+#~ msgid "Assign"
+#~ msgstr "Zuweisen"
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Charges"
@@ -5418,8 +5421,8 @@ msgid "The list could not be loaded"
 msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed for: {failedCodes}"
-msgstr ""
+#~ msgid "Failed for: {failedCodes}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
@@ -5657,8 +5660,8 @@ msgid "Pick a Store to see whether the variant can be bought"
 msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Remove from channel"
-msgstr "Aus Kanal entfernen"
+#~ msgid "Remove from channel"
+#~ msgstr "Aus Kanal entfernen"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -5713,12 +5716,9 @@ msgstr "{0} Varianten"
 msgid "Failed to settle payment"
 msgstr "Fehler beim Abwickeln der Zahlung"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
@@ -5764,8 +5764,8 @@ msgstr "Ungespeicherte Ansicht"
 #~ msgstr ""
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Cannot remove from active channel"
-msgstr "Kann nicht aus aktivem Kanal entfernt werden"
+#~ msgid "Cannot remove from active channel"
+#~ msgstr "Kann nicht aus aktivem Kanal entfernt werden"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -6056,8 +6056,8 @@ msgid "Stock level"
 msgstr "Lagerbestand"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Visibility in the new channels"
-msgstr ""
+#~ msgid "Visibility in the new channels"
+#~ msgstr ""
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -6151,8 +6151,8 @@ msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-bulk-action.tsx
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Assign to channel"
-msgstr "Zu Kanal zuweisen"
+#~ msgid "Assign to channel"
+#~ msgstr "Zu Kanal zuweisen"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
 msgid "No Store uses this customer pool."
@@ -6259,8 +6259,8 @@ msgid "Password updated"
 msgstr "Passwort aktualisiert"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Visible"
-msgstr ""
+#~ msgid "Visible"
+#~ msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
@@ -6681,8 +6681,8 @@ msgid "Height"
 msgstr "Höhe"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Assign {entityType} to channels"
-msgstr ""
+#~ msgid "Assign {entityType} to channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -6740,8 +6740,8 @@ msgstr "Dieser Kunde gehört zum Kundenstamm des Standardkanals. Um einen Kunden
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Search channels..."
-msgstr "Kanäle suchen..."
+#~ msgid "Search channels..."
+#~ msgstr "Kanäle suchen..."
 
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Add customer groups"
@@ -6785,8 +6785,8 @@ msgid "Select Payment Eligibility Checker"
 msgstr "Zahlungsberechtigungsprüfer auswählen"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select one or more channels"
-msgstr ""
+#~ msgid "Select one or more channels"
+#~ msgstr ""
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
@@ -7434,8 +7434,6 @@ msgstr "Bundesland / Provinz"
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/layout/nav-user.tsx
-#: src/lib/components/shared/channel-availability.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Enabled"
 msgstr "Aktiviert"
 
@@ -7505,8 +7503,8 @@ msgid "Preview changes"
 msgstr "Änderungen vorschauen"
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Failed to remove {entityType} from channel"
-msgstr "{entityType} konnte nicht aus dem Kanal entfernt werden"
+#~ msgid "Failed to remove {entityType} from channel"
+#~ msgstr "{entityType} konnte nicht aus dem Kanal entfernt werden"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
@@ -7673,10 +7671,9 @@ msgstr "Passwort-Zurücksetzung angefordert"
 #~ msgid "e.g. Small"
 #~ msgstr "z.B. Klein"
 
-#. placeholder {0}: selection.length
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
-msgstr "Möchten Sie wirklich {0} {entityType} aus dem aktuellen Kanal entfernen?"
+#~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
+#~ msgstr "Möchten Sie wirklich {0} {entityType} aus dem aktuellen Kanal entfernen?"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list"
@@ -8144,8 +8141,6 @@ msgstr "Standardsprache"
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Status"
 msgstr "Status"
 
@@ -8473,8 +8468,8 @@ msgid "Customer groups"
 msgstr "Kundengruppen"
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Successfully removed {entityType} from channel"
-msgstr "{entityType} erfolgreich aus dem Kanal entfernt"
+#~ msgid "Successfully removed {entityType} from channel"
+#~ msgstr "{entityType} erfolgreich aus dem Kanal entfernt"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -8745,8 +8740,8 @@ msgid "Customer updated"
 msgstr "Kunde aktualisiert"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Price conversion factor"
-msgstr "Preisumrechnungsfaktor"
+#~ msgid "Price conversion factor"
+#~ msgstr "Preisumrechnungsfaktor"
 
 #: src/app/routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId.tsx
 msgid "Seller order"
@@ -8793,8 +8788,8 @@ msgid "All possible variant combinations already exist."
 msgstr "Alle möglichen Variantenkombinationen sind bereits vorhanden."
 
 #: src/lib/hooks/use-channel-availability-list.tsx
-msgid "Hidden in this channel"
-msgstr ""
+#~ msgid "Hidden in this channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
@@ -8935,8 +8930,8 @@ msgstr ""
 #~ msgstr "Optionsgruppe konnte nicht aus dem Kanal entfernt werden: {message}"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Disabled in every channel. This setting applies once it is enabled."
-msgstr ""
+#~ msgid "Disabled in every channel. This setting applies once it is enabled."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "View job data"
@@ -8947,7 +8942,6 @@ msgid "Move to the top level"
 msgstr "An die oberste Ebene verschieben"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Clear"
 msgstr "Leeren"
 
@@ -9146,8 +9140,8 @@ msgid "Amounts drawn from payment {label} exceed its refundable amount of {0}"
 msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Disabled in every channel"
-msgstr ""
+#~ msgid "Disabled in every channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Browse and select one or more assets"

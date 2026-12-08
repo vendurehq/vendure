@@ -479,27 +479,13 @@ describe('getSeller', () => {
     it('returns order.seller directly when present', () => {
         expect(
             getSeller({
-                sellerId: '2',
                 seller: { id: '2', name: 'Acme' },
             }),
         ).toEqual({ id: '2', name: 'Acme' });
     });
 
-    it('falls back to channels.seller for legacy unmigrated orders', () => {
-        expect(
-            getSeller({
-                sellerId: '2',
-                seller: null,
-                channels: [
-                    { code: '__default_channel__', seller: { id: '1', name: 'Default' } },
-                    { code: 'acme-channel', seller: { id: '2', name: 'Acme' } },
-                ],
-            }),
-        ).toEqual({ id: '2', name: 'Acme' });
-    });
-
-    it('returns undefined when neither seller nor channels are present', () => {
-        expect(getSeller({ sellerId: null, seller: null })).toBeUndefined();
+    it('returns undefined when seller is not present', () => {
+        expect(getSeller({ seller: null })).toBeUndefined();
     });
 });
 

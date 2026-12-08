@@ -1,5 +1,5 @@
-import { CurrencyCode, LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
-import { ChannelService, mergeConfig, Order, RequestContext, TransactionalConnection } from '@vendure/core';
+import { CurrencyCode, ID, LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
+import { mergeConfig, Order, RequestContext, Store, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -29,24 +29,22 @@ describe('Dashboard order metrics', () => {
                 collections: [],
             },
         });
-        const channel = await server.app.get(ChannelService).getDefaultChannel();
+        const connection = server.app.get(TransactionalConnection);
+        const [store] = await connection.rawConnection.getRepository(Store).find({ order: { id: 'ASC' } });
         ctx = new RequestContext({
             apiType: 'admin',
             authorizedAsOwnerOnly: false,
-            channel,
+            store,
             isAuthorized: true,
         });
         metricsService = server.app.get(MetricsService);
 
-        await server.app
-            .get(TransactionalConnection)
-            .rawConnection.getRepository(Order)
-            .save([
-                createOrder('metrics-1', channel, new Date(2026, 6, 15, 12), 1000, 200),
-                createOrder('metrics-2', channel, new Date(2026, 6, 15, 14), 3000, 0),
-                // With a surcharge, which counts towards the order total
-                createOrder('metrics-3', channel, new Date(2026, 6, 16, 12), 500, 100, 50),
-            ]);
+        await connection.rawConnection.getRepository(Order).save([
+            createOrder('metrics-1', store.id, new Date(2026, 6, 15, 12), 1000, 200),
+            createOrder('metrics-2', store.id, new Date(2026, 6, 15, 14), 3000, 0),
+            // With a surcharge, which counts towards the order total
+            createOrder('metrics-3', store.id, new Date(2026, 6, 16, 12), 500, 100, 50),
+        ]);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -87,7 +85,7 @@ describe('Dashboard order metrics', () => {
 
 function createOrder(
     code: string,
-    channel: Awaited<ReturnType<ChannelService['getDefaultChannel']>>,
+    storeId: ID,
     orderPlacedAt: Date,
     subTotalWithTax: number,
     shippingWithTax: number,
@@ -96,7 +94,7 @@ function createOrder(
     return new Order({
         active: false,
         billingAddress: {},
-        channels: [channel],
+        storeId,
         code,
         couponCodes: [],
         currencyCode: CurrencyCode.USD,

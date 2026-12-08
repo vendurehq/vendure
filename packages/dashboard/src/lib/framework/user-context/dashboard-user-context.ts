@@ -1,4 +1,20 @@
 import { SUPER_ADMIN_ROLE_CODE } from '@/vdb/constants.js';
+import type { ScopeMarket, ScopeSeller, ScopeStore } from '@/vdb/providers/scope-provider.js';
+import type { DashboardScope, DashboardScopeKind } from '@/vdb/utils/scope.js';
+
+/**
+ * @description
+ * A scope at which a role assignment is granted to the active administrator.
+ *
+ * @docsCategory extensions-api
+ * @docsPage Navigation
+ * @since 4.0.0
+ */
+export interface DashboardRoleScope {
+    kind: DashboardScopeKind;
+    storeId?: string;
+    sellerId?: string;
+}
 
 /**
  * @description
@@ -13,26 +29,11 @@ export interface DashboardUserRole {
     code: string;
     description: string;
     /**
-     * The channels this role is granted on. Note that `DashboardUserContext.roles`
-     * is NOT filtered by the active channel; check this yourself if you need
-     * channel-scoped role logic.
+     * The scopes this role is granted on (`GLOBAL`, `STORE`, or `SELLER`). Note that
+     * `DashboardUserContext.roles` is NOT filtered by the active `scope`; check this
+     * yourself if you need scope-specific role logic.
      */
-    channels: Array<{ id: string }>;
-}
-
-/**
- * @description
- * A channel the active administrator can access.
- *
- * @docsCategory extensions-api
- * @docsPage Navigation
- * @since 3.8.0
- */
-export interface DashboardUserChannel {
-    id: string;
-    token: string;
-    code: string;
-    permissions: string[];
+    scopes: DashboardRoleScope[];
 }
 
 /**
@@ -80,8 +81,8 @@ export interface DashboardAdministrator {
 
 /**
  * @description
- * Describes the logged-in dashboard user. Passed to `isVisible` predicates so they
- * can decide what this user should see.
+ * Describes the logged-in dashboard user and active scope. Passed to `isVisible` predicates
+ * so they can decide what this user should see.
  *
  * This controls presentation only. It is never an authorization mechanism: a user who
  * can call an operation on the Admin API can still call it regardless of what the
@@ -95,25 +96,31 @@ export interface DashboardUserContext {
     /** The active administrator, or undefined when logged out. */
     administrator: DashboardAdministrator | undefined;
     /**
-     * Every role the administrator holds, on any channel. This is NOT scoped to
-     * `activeChannel`, unlike `hasPermissions()`. To scope it yourself:
+     * Every role the administrator holds, across all scopes. This is NOT filtered to
+     * `scope`, unlike `hasPermissions()`. To scope it yourself:
      *
      * @example
      * ```ts
-     * const isSellerHere = (ctx: DashboardUserContext) =>
+     * const isManagerHere = (ctx: DashboardUserContext) =>
      *     ctx.roles.some(
-     *         r => r.code === 'seller' && r.channels.some(c => c.id === ctx.activeChannel?.id),
+     *         r =>
+     *             r.code === 'store-manager' &&
+     *             r.scopes.some(s => s.kind === 'GLOBAL' || s.storeId === ctx.store?.id),
      *     );
      * ```
      */
     roles: DashboardUserRole[];
-    /** All channels the administrator can access. */
-    channels: DashboardUserChannel[];
-    /** The currently selected channel. */
-    activeChannel: DashboardUserChannel | undefined;
+    /** The active dashboard scope (`GLOBAL`, `STORE`, or `SELLER`), or undefined until chosen. */
+    scope: DashboardScope | undefined;
+    /** The Store of the active scope, as resolved by the server. */
+    store: ScopeStore | undefined;
+    /** The Market of the active scope: the picked Market or the Store's default Market. */
+    market: ScopeMarket | undefined;
+    /** The Seller of a Seller scope. */
+    seller: ScopeSeller | undefined;
     /**
-     * Whether the administrator holds ANY of the given permissions on the active
-     * channel. Note the OR semantics despite the plural name.
+     * Whether the administrator holds ANY of the given permissions in the active
+     * scope. Note the OR semantics despite the plural name.
      */
     hasPermissions: (permissions: string[]) => boolean;
     /** Whether the administrator holds the SuperAdmin role. */
@@ -138,9 +145,11 @@ export interface BuildDashboardUserContextInput {
               user: { id: string; identifier: string; roles: readonly DashboardUserRole[] };
           }
         | undefined;
-    channels: readonly DashboardUserChannel[] | undefined;
-    activeChannel: DashboardUserChannel | undefined;
-    customFields: Record<string, unknown> | undefined;
+    scope?: DashboardScope;
+    store?: ScopeStore;
+    market?: ScopeMarket;
+    seller?: ScopeSeller;
+    customFields?: Record<string, unknown>;
     hasPermissions: (permissions: string[]) => boolean;
 }
 
@@ -159,7 +168,11 @@ export function buildDashboardUserContext(input: BuildDashboardUserContextInput)
               id: r.id,
               code: r.code,
               description: r.description,
-              channels: r.channels.map(c => ({ id: c.id })),
+              scopes: r.scopes.map(s => ({
+                  kind: s.kind,
+                  ...(s.storeId ? { storeId: s.storeId } : {}),
+                  ...(s.sellerId ? { sellerId: s.sellerId } : {}),
+              })),
           }))
         : [];
 
@@ -180,8 +193,10 @@ export function buildDashboardUserContext(input: BuildDashboardUserContextInput)
     return {
         administrator,
         roles,
-        channels: input.channels ? [...input.channels] : [],
-        activeChannel: input.activeChannel,
+        scope: input.scope,
+        store: input.store,
+        market: input.market,
+        seller: input.seller,
         hasPermissions: input.hasPermissions,
         isSuperAdmin: roles.some(r => r.code === SUPER_ADMIN_ROLE_CODE),
     };

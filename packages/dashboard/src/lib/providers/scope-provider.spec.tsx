@@ -27,11 +27,14 @@ const market = {
     defaultLanguageCode: 'en',
     availableLanguageCodes: ['en'],
     pricesIncludeTax: false,
+    defaultTaxZone: { id: '1' },
 };
 const store = (id: string) => ({
     id,
     code: `store-${id}`,
     defaultLanguageCode: 'en',
+    trackInventory: true,
+    outOfStockThreshold: 0,
     defaultMarket: market,
     defaultSalesChannel: { id, token: `token-${id}` },
 });

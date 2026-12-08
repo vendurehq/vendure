@@ -5,7 +5,7 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -40,7 +40,9 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -68,7 +70,7 @@ export function GenerateVariantsPanel({
     });
 
     const handleCreateVariants = form.handleSubmit(async formValues => {
-        if (!activeChannel?.defaultLanguageCode) return;
+        if (!defaultLanguageCode) return;
 
         const variantsToCreate = variants
             .filter(v => formValues.variants[v.id]?.enabled)
@@ -76,7 +78,7 @@ export function GenerateVariantsPanel({
                 buildCreateVariantInput(formValues.variants[v.id], v, {
                     productId,
                     productName,
-                    languageCode: activeChannel.defaultLanguageCode,
+                    languageCode: defaultLanguageCode,
                 }),
             );
 
@@ -237,7 +239,7 @@ export function GenerateVariantsPanel({
                                 <VariantGenerationFieldCells
                                     control={form.control}
                                     variantId={variant.id}
-                                    currency={activeChannel?.defaultCurrencyCode}
+                                    currency={currencyCode}
                                 />
                             </TableRow>
                         ))}

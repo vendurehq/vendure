@@ -9,7 +9,6 @@ describe('Dashboard MetricsService', () => {
     const queryBuilder = {
         select: vi.fn(),
         addSelect: vi.fn(),
-        innerJoin: vi.fn(),
         where: vi.fn(),
         andWhere: vi.fn(),
         groupBy: vi.fn(),
@@ -28,9 +27,8 @@ describe('Dashboard MetricsService', () => {
         },
     };
     const ctx = {
-        channelId: 1,
-        channel: { token: 'default-channel' },
-    } as RequestContext;
+        store: { id: 1, code: 'default-store' },
+    } as unknown as RequestContext;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -38,7 +36,6 @@ describe('Dashboard MetricsService', () => {
         for (const method of [
             queryBuilder.select,
             queryBuilder.addSelect,
-            queryBuilder.innerJoin,
             queryBuilder.where,
             queryBuilder.andWhere,
             queryBuilder.groupBy,
@@ -99,7 +96,7 @@ describe('Dashboard MetricsService', () => {
         expect(queryBuilder.getRawMany).toHaveBeenCalledOnce();
     });
 
-    it('fills gaps in multi-day results and scopes the query by channel and date range', async () => {
+    it('fills gaps in multi-day results and scopes the query by store and date range', async () => {
         const startDate = new Date('2026-07-14T12:00:00.000Z');
         const endDate = new Date('2026-07-18T12:00:00.000Z');
         const normalizedStart = startOfDay(startDate);
@@ -133,14 +130,14 @@ describe('Dashboard MetricsService', () => {
             expect.objectContaining({ value: 0 }),
             expect.objectContaining({ value: 0 }),
         ]);
-        expect(queryBuilder.where).toHaveBeenCalledWith('orderChannel.id = :channelId', {
-            channelId: ctx.channelId,
-        });
-        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt >= :startDate', {
+        expect(queryBuilder.where).toHaveBeenCalledWith('order.orderPlacedAt >= :startDate', {
             startDate: normalizedStart.toISOString(),
         });
-        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.orderPlacedAt <= :endDate', {
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt <= :endDate', {
             endDate: normalizedEnd.toISOString(),
+        });
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.storeId = :storeId', {
+            storeId: 1,
         });
     });
 

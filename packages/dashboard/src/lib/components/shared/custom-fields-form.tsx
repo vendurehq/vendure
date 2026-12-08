@@ -7,7 +7,7 @@ import { getInputComponent } from '@/vdb/framework/extension-api/input-component
 import { CustomFormComponent } from '@/vdb/framework/form-engine/custom-form-component.js';
 import { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
@@ -238,10 +238,10 @@ function CustomFieldItem({
     const {
         settings: { displayLanguage, contentLanguage },
     } = useUserSettings();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { watch } = useFormContext();
     const translations = watch('translations');
-    const defaultLanguageCode = activeChannel?.defaultLanguageCode;
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
 
     const getTranslation = (
         input: string | Array<{ languageCode: string; value: string }> | null | undefined,
@@ -451,10 +451,11 @@ function CustomFieldFormItem({
     children,
 }: Readonly<CustomFieldFormItemProps>) {
     const fieldId = `field-${fieldPath}`;
-    const { activeChannel, channels } = useChannel();
+    const { store, stores } = useScope();
     // A Store-scoped custom field holds a separate value in each Store, and the form shows and saves
-    // the value of the active channel's Store. Only worth saying when there is more than one channel.
-    const showStoreScopedHint = 'scope' in fieldDef && fieldDef.scope === 'store' && channels.length > 1;
+    // the value of the active Store. Only worth saying when there is more than one Store.
+    const showStoreScopedHint =
+        'scope' in fieldDef && fieldDef.scope === 'store' && !!store && stores.totalItems > 1;
     return (
         <Field data-invalid={fieldState?.invalid || undefined}>
             <FieldLabel htmlFor={fieldId}>{getTranslation(fieldDef.label) ?? fieldDef.name}</FieldLabel>
@@ -465,7 +466,7 @@ function CustomFieldFormItem({
             {showStoreScopedHint && (
                 <FieldDescription data-testid="channel-scoped-hint">
                     <Trans>
-                        Applies to <ChannelCodeLabel code={activeChannel?.code} /> only. Each channel has its
+                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its
                         own value.
                     </Trans>
                 </FieldDescription>

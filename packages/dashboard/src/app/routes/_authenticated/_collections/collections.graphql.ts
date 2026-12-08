@@ -142,22 +142,6 @@ export const getCollectionFiltersQueryOptions = queryOptions({
     queryFn: () => api.query(getCollectionFiltersDocument),
 }) as DefinedInitialDataOptions<ResultOf<typeof getCollectionFiltersDocument>>;
 
-export const assignCollectionToChannelDocument = graphql(`
-    mutation AssignCollectionsToChannel($input: AssignCollectionsToChannelInput!) {
-        assignCollectionsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeCollectionFromChannelDocument = graphql(`
-    mutation RemoveCollectionsFromChannel($input: RemoveCollectionsFromChannelInput!) {
-        removeCollectionsFromChannel(input: $input) {
-            id
-        }
-    }
-`);
-
 export const deleteCollectionsDocument = graphql(`
     mutation DeleteCollections($ids: [ID!]!) {
         deleteCollections(ids: $ids) {

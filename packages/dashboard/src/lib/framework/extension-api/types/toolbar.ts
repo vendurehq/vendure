@@ -64,7 +64,7 @@ export interface DashboardToolbarItemDefinition {
      * A React component that will be rendered in the toolbar. Typically, you would use
      * a compact component such as an icon button.
      *
-     * The component receives no props. Use hooks like `useChannel()`, `useAuth()`,
+     * The component receives no props. Use hooks like `useScope()`, `useAuth()`,
      * or `useRoute()` to access application state.
      *
      * Return `null` from the component to conditionally hide the toolbar item.

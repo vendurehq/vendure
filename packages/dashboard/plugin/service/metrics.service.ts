@@ -47,10 +47,9 @@ export class MetricsService {
     ): Promise<DashboardMetricSummary[]> {
         const calculatedStartDate = startOfDay(new Date(startDate));
         const calculatedEndDate = endOfDay(new Date(endDate));
+        const scopeLabel = this.describeScope(ctx);
         Logger.verbose(
-            `Calculating metrics from ${calculatedStartDate.toISOString()} to ${calculatedEndDate.toISOString()} for channel ${
-                ctx.channel.token
-            } for all orders`,
+            `Calculating metrics from ${calculatedStartDate.toISOString()} to ${calculatedEndDate.toISOString()} for ${scopeLabel} for all orders`,
             loggerCtx,
         );
         const data = await this.loadData(ctx, calculatedStartDate, calculatedEndDate);
@@ -81,22 +80,31 @@ export class MetricsService {
         const nrOfDays = differenceInCalendarDays(endDate, startDate) + 1;
 
         const dateExpression = this.getDateExpression();
-        const rows: RawMetricData[] = await orderRepo
+        const qb = orderRepo
             .createQueryBuilder('order')
             .select(dateExpression, 'date')
             .addSelect('COUNT(order.id)', 'orderCount')
             .addSelect('COALESCE(SUM(order.totalWithTax), 0)', 'orderTotal')
             .addSelect('COALESCE(ROUND(AVG(order.totalWithTax)), 0)', 'averageOrderValue')
-            .innerJoin('order.channels', 'orderChannel')
-            .where('orderChannel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
-            .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() })
+            .where('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
+            .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() });
+
+        if (ctx.seller?.id != null) {
+            qb.andWhere('order.sellerId = :sellerId', { sellerId: ctx.seller.id });
+            if (ctx.store?.id != null) {
+                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store.id });
+            }
+        } else if (ctx.store?.id != null) {
+            qb.andWhere('order.storeId = :storeId', { storeId: ctx.store.id });
+        }
+
+        const rows: RawMetricData[] = await qb
             .groupBy(dateExpression)
             .orderBy(dateExpression, 'ASC')
             .getRawMany();
 
         Logger.verbose(
-            `Finished aggregating order metrics for channel ${ctx.channel.token} for ${rows.length} days`,
+            `Finished aggregating order metrics for ${this.describeScope(ctx)} for ${rows.length} days`,
             loggerCtx,
         );
 
@@ -128,6 +136,16 @@ export class MetricsService {
         }
 
         return dataPerDay;
+    }
+
+    private describeScope(ctx: RequestContext): string {
+        if (ctx.seller?.id != null) {
+            return `seller ${String(ctx.seller.id)}`;
+        }
+        if (ctx.store?.code) {
+            return `store ${ctx.store.code}`;
+        }
+        return 'global scope';
     }
 
     private getDateExpression(): string {

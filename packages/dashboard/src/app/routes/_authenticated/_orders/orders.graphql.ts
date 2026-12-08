@@ -222,14 +222,6 @@ export const orderDetailFragment = graphql(
             sellerOrders {
                 id
                 code
-                channels {
-                    id
-                    code
-                }
-            }
-            channels {
-                id
-                code
             }
             sellerId
             seller {
