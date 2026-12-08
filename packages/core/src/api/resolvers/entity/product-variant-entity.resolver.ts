@@ -198,7 +198,15 @@ export class ProductVariantEntityResolver {
             // Loaded with the variant, with all their Channels.
             // A Store sees the global FacetValues and its own, even on a global variant.
             facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(
-                fv => fv.channels.some(c => idsAreEqual(c.id, ctx.storeId)) && isReadableOwned(ctx, fv),
+                fv => {
+                    const storeId = ctx.store?.id;
+                    return (
+                        (ctx.isGlobal && storeId == null
+                            ? true
+                            : storeId != null && fv.channels.some(c => idsAreEqual(c.id, storeId))) &&
+                        isReadableOwned(ctx, fv)
+                    );
+                },
             );
         } else {
             // Already limited to the active Channel.

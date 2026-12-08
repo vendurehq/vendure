@@ -19,6 +19,4 @@ type Store implements Node {
     outOfStockThreshold: Int!
     "The Market of requests which name none"
     defaultMarket: Market!
-    "The SalesChannel of admin requests in the Store"
-    defaultSalesChannel: SalesChannel!
 }
