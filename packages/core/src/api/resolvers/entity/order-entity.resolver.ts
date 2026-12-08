@@ -7,10 +7,12 @@ import { holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
 import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
+import { SellerService } from '../../../service/services/seller.service';
 import { ApiType } from '../../common/get-api-type';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
@@ -127,7 +129,21 @@ export class OrderAdminEntityResolver {
     constructor(
         private orderService: OrderService,
         private channelService: ChannelService,
+        private sellerService: SellerService,
+        private translator: TranslatorService,
     ) {}
+
+    @ResolveField()
+    async seller(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Seller | undefined> {
+        if (order.sellerId == null) {
+            return;
+        }
+        // The list queries join the Seller when it is selected; fall back if translations weren't joined
+        if (order.seller?.translations) {
+            return this.translator.translate(order.seller, ctx);
+        }
+        return this.sellerService.findOne(ctx, order.sellerId);
+    }
 
     @ResolveField()
     async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
