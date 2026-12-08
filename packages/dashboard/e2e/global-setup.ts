@@ -105,6 +105,9 @@ export default async function globalSetup() {
     const { PricingTestPlugin } = await importWithSwc<{
         PricingTestPlugin: { init(skus: typeof PRICING_TEST_SKUS): new (...args: any[]) => any };
     }>(path.join(__dirname, 'fixtures', 'pricing-test-plugin.ts'));
+    const { SellerOrderTestPlugin } = await importWithSwc<{
+        SellerOrderTestPlugin: new (...args: any[]) => any;
+    }>(path.join(__dirname, 'fixtures', 'seller-order-test-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -131,7 +134,11 @@ export default async function globalSetup() {
         },
         // PricingTestPlugin reserves the SKUs in pricing-test-skus.ts for pricing cases: a test
         // that orders them gets a deposit charge or an estimate.
-        plugins: [CustomHistoryEntryPlugin as any, PricingTestPlugin.init(PRICING_TEST_SKUS) as any],
+        plugins: [
+            CustomHistoryEntryPlugin as any,
+            PricingTestPlugin.init(PRICING_TEST_SKUS) as any,
+            SellerOrderTestPlugin as any,
+        ],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.
         catalogOptions: {

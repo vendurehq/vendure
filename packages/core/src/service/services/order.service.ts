@@ -672,7 +672,7 @@ export class OrderService implements OnApplicationBootstrap {
             where: {
                 aggregateOrderId: order.id,
             },
-            relations: { channels: true },
+            relations: { channels: true, seller: { translations: true } },
         });
     }
 

@@ -35,7 +35,7 @@ export const BUILT_IN_NAV_SECTION_IDS = {
  *
  * Under `catalog`: `Products` (`products`), `ProductVariants` (`product-variants`),
  * `OptionGroups` (`option-groups`), `Facets` (`facets`), `Collections` (`collections`),
- * `PriceLists` (`price-lists`, since 4.0.0), `Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
+ * `PriceLists` (`price-lists`, since 4.0.0), `Listings` (`listings`, since 4.0.0), `Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
  * `Customers` (`customers`), `CustomerGroups` (`customer-groups`),
  * `CustomerImpersonationSessions` (`customer-impersonation-sessions`). Under `marketing`:
  * `Promotions` (`promotions`). Under `system`: `JobQueue` (`job-queue`),
@@ -60,6 +60,7 @@ export const BUILT_IN_NAV_ITEM_IDS = {
     Facets: 'facets',
     Collections: 'collections',
     PriceLists: 'price-lists',
+    Listings: 'listings',
     Assets: 'assets',
     // sales
     Orders: 'orders',

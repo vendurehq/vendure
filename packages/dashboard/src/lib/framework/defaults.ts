@@ -75,6 +75,13 @@ export function registerDefaults() {
                         requiresPermission: ['ReadPriceList', 'ReadCatalog'],
                     },
                     {
+                        id: BUILT_IN_NAV_ITEM_IDS.Listings,
+                        title: /* i18n*/ 'Listings',
+                        url: '/listings',
+                        order: 475,
+                        requiresPermission: ['ReadProduct', 'ReadCatalog'],
+                    },
+                    {
                         id: BUILT_IN_NAV_ITEM_IDS.Assets,
                         title: /* i18n*/ 'Assets',
                         url: '/assets',
