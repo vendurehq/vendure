@@ -403,6 +403,42 @@ describe('McpPlugin logging options + retention task', () => {
     });
 });
 
+describe('McpPlugin default issuer', () => {
+    let savedOptions: ResolvedMcpPluginOptions;
+
+    beforeEach(() => {
+        savedOptions = McpPlugin.options;
+    });
+    afterEach(() => {
+        McpPlugin.options = savedOptions;
+    });
+
+    // A server on port 0 (as in the e2e tests) learns its real port only after it listens.
+    it('reads the port of the config when the issuer is needed', async () => {
+        McpPlugin.init({ oauth: { tokenSecret: 'x' } });
+        const config = await runConfiguration();
+        config.apiOptions.port = 41234;
+
+        expect(McpPlugin.options.oauth?.issuer).toBe('http://localhost:41234');
+    });
+
+    it('follows the config of the latest boot', async () => {
+        McpPlugin.init({ oauth: { tokenSecret: 'x' } });
+        await runConfiguration();
+        const config = await runConfiguration();
+        config.apiOptions.port = 41235;
+
+        expect(McpPlugin.options.oauth?.issuer).toBe('http://localhost:41235');
+    });
+
+    it('keeps an issuer that the options set', async () => {
+        McpPlugin.init({ oauth: { tokenSecret: 'x', issuer: 'https://shop.example.com' } });
+        await runConfiguration();
+
+        expect(McpPlugin.options.oauth?.issuer).toBe('https://shop.example.com');
+    });
+});
+
 describe('McpPlugin OAuth retention task', () => {
     let savedOptions: ResolvedMcpPluginOptions;
     let savedSchedule: (typeof mcpOauthRetentionTask)['options']['schedule'];
