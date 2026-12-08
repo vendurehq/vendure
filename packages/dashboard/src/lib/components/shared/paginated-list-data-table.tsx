@@ -320,6 +320,23 @@ export interface PaginatedListDataTableProps<
     actions?: React.ReactNode;
     /**
      * @description
+     * When false, pauses execution of the list query (for example while a prerequisite filter
+     * query is still loading or has errored).
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    queryEnabled?: boolean;
+    /**
+     * @description
+     * Optional callback invoked whenever the table is refreshed via the Refresh button or
+     * registered refresher.
+     *
+     * @since 4.0.0
+     */
+    onRefresh?: () => void;
+    /**
+     * @description
      * The table's frame. `'card'` (default) renders the table on its own card;
      * `'plain'` renders the same band structure without the card chrome, for a
      * table embedded in an existing card (e.g. a dashboard widget).
@@ -482,6 +499,8 @@ export function PaginatedListDataTable<
     title,
     actions,
     frame,
+    queryEnabled = true,
+    onRefresh,
 }: Readonly<PaginatedListDataTableProps<T, U, V, AC>>) {
     const [searchTerm, setSearchTerm] = React.useState<string>('');
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
@@ -499,6 +518,7 @@ export function PaginatedListDataTable<
     }, {});
 
     function refetchPaginatedList() {
+        onRefresh?.();
         queryClient.invalidateQueries({ queryKey });
     }
 
@@ -595,6 +615,7 @@ export function PaginatedListDataTable<
             return api.query(minimalListQuery, transformedVariables);
         },
         queryKey,
+        enabled: queryEnabled,
         placeholderData: keepPreviousData,
     });
     let listData = data as any;
@@ -612,7 +633,7 @@ export function PaginatedListDataTable<
                 <DataTable
                     columns={columns}
                     data={transformedData}
-                    isLoading={isFetching}
+                    isLoading={isFetching || !queryEnabled}
                     page={page}
                     itemsPerPage={itemsPerPage}
                     sorting={sorting}

@@ -4,6 +4,8 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
 import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
+import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
@@ -11,6 +13,8 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
+import { AlertCircle } from 'lucide-react';
+import { useState } from 'react';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -20,6 +24,7 @@ import {
     UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
 import { productVariantListDocument } from './product-variants.graphql.js';
+import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,
@@ -43,15 +48,67 @@ const disabledColumn = { meta: { disabled: true } };
 function ProductListPage() {
     const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
+    const [searchTerm, setSearchTerm] = useState('');
     const owner = useOwnerColumn(variantOwnerColumn);
+    const purchasableFilter = usePurchasableVariantFilter('product-variant-list', searchTerm);
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+
+    const filterBanner = purchasableFilter.error ? (
+        <Alert variant="destructive" data-testid="purchasable-filter-error">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>
+                <Trans>Could not filter by purchasable status</Trans>
+            </AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                    {purchasableFilter.isNoSearchPlugin ? (
+                        <Trans>
+                            Filtering by purchasable status requires a search plugin to be configured on the
+                            server.
+                        </Trans>
+                    ) : (
+                        <Trans>
+                            The search index could not be queried. Retry or clear the purchasable filter.
+                        </Trans>
+                    )}
+                </span>
+                <div className="flex items-center gap-2">
+                    {!purchasableFilter.isNoSearchPlugin && (
+                        <Button variant="outline" size="sm" onClick={purchasableFilter.retrySearch}>
+                            <Trans>Retry</Trans>
+                        </Button>
+                    )}
+                    <Button variant="outline" size="sm" onClick={purchasableFilter.clearFilter}>
+                        <Trans>Clear filter</Trans>
+                    </Button>
+                </div>
+            </AlertDescription>
+        </Alert>
+    ) : purchasableFilter.isTruncated ? (
+        <Alert data-testid="purchasable-filter-truncated">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>
+                <Trans>Showing the first {purchasableFilter.cap} matching variants</Trans>
+            </AlertTitle>
+            <AlertDescription>
+                <Trans>
+                    {purchasableFilter.totalMatching} variants match this purchasable filter. Use the search
+                    box to narrow the results.
+                </Trans>
+            </AlertDescription>
+        </Alert>
+    ) : undefined;
+
     return (
         <ListPage
             pageId="product-variant-list"
             title={<Trans>Product Variants</Trans>}
             listQuery={productVariantListDocument}
+            queryEnabled={purchasableFilter.queryEnabled}
+            onRefresh={purchasableFilter.invalidate}
+            banner={filterBanner}
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
@@ -129,6 +186,7 @@ function ProductListPage() {
             }}
             additionalColumns={{
                 ...owner.additionalColumns,
+                ...purchasableFilter.additionalColumns,
                 ...(hasNoStore
                     ? {
                           pricePrompt: {
@@ -156,19 +214,24 @@ function ProductListPage() {
                     enableColumnFilter: false,
                 },
             }}
-            transformVariables={owner.transformVariables}
+            transformVariables={variables =>
+                purchasableFilter.transformVariables(owner.transformVariables(variables))
+            }
+            transformQueryKey={purchasableFilter.transformQueryKey}
             facetedFilters={{
                 ...owner.facetedFilters,
+                ...purchasableFilter.facetedFilters,
                 facetValueId: {
                     title: t`Facet values`,
                     component: FacetValueFacetedFilter,
                 },
             }}
             searchPlaceholder={t`Search product variants...`}
-            onSearchTermChange={searchTerm => {
-                return searchTerm
+            onSearchTermChange={term => {
+                setSearchTerm(prev => (prev === term ? prev : term));
+                return term
                     ? {
-                          _or: [{ name: { contains: searchTerm } }, { sku: { contains: searchTerm } }],
+                          _or: [{ name: { contains: term } }, { sku: { contains: term } }],
                       }
                     : {};
             }}

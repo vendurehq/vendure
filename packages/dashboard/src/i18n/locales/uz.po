@@ -1125,6 +1125,10 @@ msgstr ""
 msgid "Metadata"
 msgstr "Metama'lumotlar"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Retry"
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set shipping method for order: {0}"
@@ -1209,6 +1213,10 @@ msgstr "Navigatsiyani tasdiqlash"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Complete draft"
 msgstr "Qoralamani yakunlash"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Could not filter by purchasable status"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
@@ -1733,6 +1741,10 @@ msgstr "Eni"
 msgid "a global admin"
 msgstr ""
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Variants"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
 msgstr ""
@@ -1811,6 +1823,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "To'lovni bekor qilish"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select products from the catalog"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -2041,8 +2057,8 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Can
 msgstr "{cancellableCount, plural, one {{cancellableCount} ta ishni bekor qilish} other {{cancellableCount} ta ishni bekor qilish}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
-msgid "{buttonText}"
-msgstr "{buttonText}"
+#~ msgid "{buttonText}"
+#~ msgstr "{buttonText}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Item added to order"
@@ -2135,6 +2151,10 @@ msgstr "Buyurtma o'tkazildi"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "When enabled, a product is available in every Store where it is listed"
+msgstr ""
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select products"
 msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -2549,6 +2569,10 @@ msgstr ""
 msgid "Remove from all scopes"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "The search index could not be queried. Retry or clear the purchasable filter."
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
@@ -2842,6 +2866,11 @@ msgstr "2-sarlavha"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order placed"
 msgstr "Buyurtma berildi"
+
+#. placeholder {0}: purchasableFilter.cap
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Showing the first {0} matching variants"
+msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
@@ -4507,6 +4536,7 @@ msgstr "Oʻzgarishlarni saqlash"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search products..."
 msgstr "Mahsulotlarni qidirish..."
 
@@ -4538,8 +4568,6 @@ msgstr "Qiymatni tanlang"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0}"
 msgstr "{0}"
 
@@ -5406,6 +5434,10 @@ msgstr ""
 msgid "Select Available Languages"
 msgstr "Mavjud tillarni tanlang"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected products"
+msgstr ""
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -5428,6 +5460,7 @@ msgstr "Qoralama buyurtma holati"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search variants..."
 msgstr "Variantlarni qidirish..."
 
@@ -5825,6 +5858,10 @@ msgstr "Manzilni saqlash"
 msgid "Make Global"
 msgstr "Global qilish"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Products"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select next state"
 msgstr "Keyingi holatni tanlang"
@@ -5898,6 +5935,10 @@ msgstr "Ko'rib chiqish yuklanmoqda…"
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
 msgstr "Qidiruvga qaytish"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Filtering by purchasable status requires a search plugin to be configured on the server."
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -6704,6 +6745,7 @@ msgstr "Kupon kodlari olib tashlandi"
 msgid "Currency"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
 msgstr "Filtrni tozalash"
@@ -6782,6 +6824,10 @@ msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant unlisted from Store"
+msgstr ""
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected variants"
 msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
@@ -7077,6 +7123,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "O'zgartirishni bekor qilish"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select product variants from the catalog"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -7941,6 +7991,8 @@ msgstr "soliqsiz:"
 msgid "Successfully added option value"
 msgstr "Optsiya qiymati muvaffaqiyatli qo'shildi"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
@@ -8257,6 +8309,11 @@ msgstr ""
 msgid "Video"
 msgstr "Video"
 
+#. placeholder {0}: purchasableFilter.totalMatching
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "{0} variants match this purchasable filter. Use the search box to narrow the results."
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "dan kichik"
@@ -8271,6 +8328,10 @@ msgstr "Variantni qo'shib bo'lmadi. Ota-mahsulot yoqilganiga ishonch hosil qilin
 
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Remove hotspot"
+msgstr ""
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Could not load search results"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -8399,6 +8460,7 @@ msgstr "Yangi manzil qo'shish"
 msgid "Successfully updated facet"
 msgstr "Faset muvaffaqiyatli yangilandi"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Not purchasable"
 msgstr ""
@@ -8842,6 +8904,10 @@ msgstr "To'plamlar yuklanmoqda..."
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Successfully updated facet value"
 msgstr "Faset qiymati muvaffaqiyatli yangilandi"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select variants"
+msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx

@@ -442,6 +442,28 @@ export interface ListPageProps<
      * scenario illustration such as `NoProductsIllustration` when one matches.
      */
     emptyStateIllustration?: React.ReactNode;
+    /**
+     * @description
+     * When false, pauses execution of the list query until prerequisite filter data is ready.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    queryEnabled?: boolean;
+    /**
+     * @description
+     * Optional callback invoked whenever the list is refreshed.
+     *
+     * @since 4.0.0
+     */
+    onRefresh?: () => void;
+    /**
+     * @description
+     * Optional banner rendered directly above the list table (e.g. filter error or truncation notice).
+     *
+     * @since 4.0.0
+     */
+    banner?: React.ReactNode;
 }
 
 /**
@@ -566,6 +588,9 @@ export function ListPage<
     disableDragAndDrop = false,
     emptyStateAction,
     emptyStateIllustration,
+    queryEnabled,
+    onRefresh,
+    banner,
 }: Readonly<ListPageProps<T, U, V, AC>>) {
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
@@ -667,6 +692,8 @@ export function ListPage<
         registerRefresher,
         emptyStateAction,
         emptyStateIllustration,
+        queryEnabled,
+        onRefresh,
     };
 
     return (
@@ -675,6 +702,7 @@ export function ListPage<
             <PageActionBar dropdownMenuItems={dropdownMenuItems}>{children}</PageActionBar>
             <PageLayout>
                 <FullWidthPageBlock blockId="list-table">
+                    {banner && <div className="mb-4">{banner}</div>}
                     <PaginatedListDataTable
                         {...commonTableProps}
                         enableViews

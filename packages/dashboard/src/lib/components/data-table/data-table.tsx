@@ -463,14 +463,22 @@ export function DataTable<TData>({
         onSearchTermChange?.(value);
     };
 
-    const nonFacetedFilters = columnFilters.filter(f => !facetedFilters?.[f.id]);
+    const knownColumnIds = new Set(
+        columns
+            .map(c => c.id ?? ('accessorKey' in c && c.accessorKey ? String(c.accessorKey) : undefined))
+            .filter((id): id is string => Boolean(id)),
+    );
+    const activeColumnFilters = columnFilters.filter(
+        f => !!facetedFilters?.[f.id] || knownColumnIds.has(f.id),
+    );
+    const nonFacetedFilters = activeColumnFilters.filter(f => !facetedFilters?.[f.id]);
     const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
     const clearNonFacetedFilters = () => setColumnFilters(old => old.filter(f => !!facetedFilters?.[f.id]));
     // Distinguishes the two empty states: `hasActiveFilters` means data may
     // exist but the current query hides it (offer clear-filters), otherwise
     // it's a genuine first-run empty (neutral message; the surrounding page
     // owns any create action, so the table can't teach it).
-    const hasActiveFilters = columnFilters.length > 0 || searchTerm.trim().length > 0;
+    const hasActiveFilters = activeColumnFilters.length > 0 || searchTerm.trim().length > 0;
     const clearFiltersAndSearch = () => {
         setColumnFilters([]);
         handleSearchChange('');
@@ -633,7 +641,7 @@ export function DataTable<TData>({
                                     onClearAll={clearNonFacetedFilters}
                                 />
                             ))}
-                        {columnFilters.length > 0 && (
+                        {activeColumnFilters.length > 0 && (
                             <Button
                                 variant="ghost"
                                 size="sm"

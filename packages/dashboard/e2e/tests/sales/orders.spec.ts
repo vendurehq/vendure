@@ -148,9 +148,11 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
         // Wait for the set-customer mutation to complete and re-render
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -159,9 +161,11 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
-        await page.getByRole('option').first().click();
         // Wait for add-line mutation — the combobox should close
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.getByRole('option').first().click(),
+        ]);
 
         // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
         // There are two "Select address" buttons (shipping + billing); target the first one
@@ -169,10 +173,11 @@ test.describe('Orders', () => {
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one
-        await page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click();
-        // Wait for set-address mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Address cards are plain divs in the popover — click the first one and wait for set-address mutation
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click(),
+        ]);
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -180,9 +185,11 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
-        await shippingLabel.click();
         // Wait for set-shipping-method mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            shippingLabel.click(),
+        ]);
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
@@ -711,10 +718,11 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('First name').fill('Inline');
         await customerPopover.getByLabel('Last name').fill('Customer');
         await customerPopover.getByLabel('Email address').fill(email);
-        await customerPopover.getByRole('button', { name: /Create customer/i }).click();
-
         // The mutation runs and the customer becomes set on the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            customerPopover.getByRole('button', { name: /Create customer/i }).click(),
+        ]);
         await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
@@ -740,8 +748,10 @@ test.describe('Orders', () => {
         await customerPopover.getByPlaceholder('Search customers...').fill('hayden');
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Open the shipping address selector and switch to the "New address" tab
         await page
@@ -762,10 +772,11 @@ test.describe('Orders', () => {
         // Country is a Select — open and pick the first available country
         await popover.getByRole('combobox').click();
         await page.getByRole('option').first().click();
-        await popover.getByRole('button', { name: /Okay/i }).click();
-
         // The new address is applied to the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            popover.getByRole('button', { name: /Okay/i }).click(),
+        ]);
         await expect(page.getByText('99 Inline Road')).toBeVisible({ timeout: 10_000 });
     });
 
