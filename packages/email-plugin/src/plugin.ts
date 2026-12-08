@@ -128,7 +128,7 @@ import {
  *
  * `globalTemplateVars` is an object that can be passed to the configuration of the Email Plugin with static object variables.
  * You can also pass an async function that will be called with the `RequestContext` and the `Injector` so you can access services
- * and e.g. load channel specific theme configurations.
+ * and e.g. load Store-specific theme configurations.
  *
  * @example
  * ```ts
@@ -145,8 +145,7 @@ import {
  *    globalTemplateVars: async (ctx, injector) => {
  *      const myAsyncService = injector.get(MyAsyncService);
  *      const asyncValue = await myAsyncService.get(ctx);
- *      const channel = ctx.channel;
- *      const { primaryColor } = channel.customFields.theme;
+ *      const primaryColor = ctx.store?.customFields?.theme?.primaryColor;
  *      const theme = {
  *         primaryColor,
  *         asyncValue,
@@ -225,7 +224,7 @@ import {
  * ## Dynamic SMTP settings
  *
  * Instead of defining static transport settings, you can also provide a function that dynamically resolves
- * channel aware transport settings.
+ * Store-aware transport settings.
  *
  * @example
  * ```ts
