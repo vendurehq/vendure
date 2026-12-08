@@ -452,6 +452,83 @@ const priceStats: SearchContractCase = {
     },
 };
 
+const buyerVisibility: SearchContractCase = {
+    id: 'buyer-visibility',
+    description:
+        'a restricted buyer finds only the variants it may see, and the total, the counts and the price range cover only those',
+    async run(env, f) {
+        const checks = new ContractChecks();
+        const v = (product: keyof SearchContractFixture['products'], sku: string) =>
+            f.products[product].variantIds[sku];
+        const end = await env.restrictShopBuyer([
+            v('kettle', 'KETTLE-RED'),
+            v('mug', 'MUG-SMALL'),
+            v('lamp', 'LAMP'),
+        ]);
+        try {
+            const extra = { response: PRICE_STATS };
+            const grouped = await search(env, storeAUsd(f), { groupByProduct: true }, extra);
+            checks.sameMembers(
+                'grouped products',
+                grouped.items.map(i => i.productId),
+                productIds(f, 'kettle', 'mug', 'lamp'),
+            );
+            checks.equal('grouped totalItems', grouped.totalItems, 3);
+            checks.equal('grouped colour counts', colourCounts(f, grouped), { red: 1, blue: 1 });
+            checks.equal('grouped collection count', collectionCount(f, grouped), 1);
+            checks.equal('grouped price range', grouped.prices?.range, { min: 1000, max: 3000 });
+            const kettle = grouped.items.find(i => i.productId === f.products.kettle.productId);
+            checks.equal('the Kettle price range covers only the visible variant', kettle?.price, {
+                min: SEARCH_CONTRACT_CATALOG.prices.usd['KETTLE-RED'],
+                max: SEARCH_CONTRACT_CATALOG.prices.usd['KETTLE-RED'],
+            });
+
+            const page = await search(env, storeAUsd(f), { groupByProduct: true, take: 1 });
+            checks.equal('grouped totalItems with take 1', page.totalItems, 3);
+
+            const variants = await search(env, storeAUsd(f), { groupByProduct: false }, extra);
+            checks.sameMembers(
+                'variants',
+                variants.items.map(i => i.sku),
+                ['KETTLE-RED', 'MUG-SMALL', 'LAMP'],
+            );
+            checks.equal('ungrouped totalItems', variants.totalItems, 3);
+            checks.equal('ungrouped colour counts', colourCounts(f, variants), { red: 1, blue: 1 });
+            checks.equal('ungrouped collection count', collectionCount(f, variants), 1);
+            checks.equal('ungrouped price range', variants.prices?.range, { min: 1000, max: 3000 });
+
+            const term = await search(env, storeAUsd(f), { groupByProduct: true, term: 'Kettle' });
+            checks.equal('term totalItems', term.totalItems, 1);
+            checks.equal('term colour counts', colourCounts(f, term), { red: 1, blue: 0 });
+
+            // Buyer visibility never applies to the Admin API
+            const admin = await search(env, { ...storeAUsd(f), admin: true }, { groupByProduct: true });
+            checks.equal('Admin grouped totalItems', admin.totalItems, 4);
+        } finally {
+            await end();
+        }
+        const guest = await search(env, storeAUsd(f), { groupByProduct: true });
+        checks.equal('guest grouped totalItems after the restriction ends', guest.totalItems, 4);
+
+        // A buyer restricted to no variants (keys: []) finds nothing
+        const endEmpty = await env.restrictShopBuyer([]);
+        try {
+            const none = await search(env, storeAUsd(f), { groupByProduct: true });
+            checks.equal('items of a buyer who may see nothing', none.items, []);
+            checks.equal('totalItems of a buyer who may see nothing', none.totalItems, 0);
+            checks.equal('colour counts of a buyer who may see nothing', colourCounts(f, none), {
+                red: 0,
+                blue: 0,
+            });
+            const noneUngrouped = await search(env, storeAUsd(f), { groupByProduct: false });
+            checks.equal('ungrouped totalItems of a buyer who may see nothing', noneUngrouped.totalItems, 0);
+        } finally {
+            await endEmpty();
+        }
+        return checks.failures;
+    },
+};
+
 const salesChannelAssortment: SearchContractCase = {
     id: 'sales-channel-assortment',
     description: 'an ONLY SalesChannel returns only its assortment, and its counts agree with it',
@@ -686,6 +763,8 @@ const languages: SearchContractCase = {
  *         adminClient,
  *         shopClient,
  *         awaitIndexed: () => awaitRunningJobs(adminClient),
+ *         // Log the Shop client in as a buyer who sees only these variants
+ *         restrictShopBuyer: variantIds => restrictToVariants(shopClient, variantIds),
  *     };
  *     let fixture: SearchContractFixture;
  *
@@ -715,6 +794,7 @@ export const searchContractCases: readonly SearchContractCase[] = [
     unpricedLast,
     unpricedOutOfPriceFilters,
     priceStats,
+    buyerVisibility,
     salesChannelAssortment,
     purchasable,
     buyBoxAndOffers,

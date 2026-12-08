@@ -184,7 +184,6 @@ export class ShopProductsResolver {
     }
 
     @Query()
-    // TODO(v4-channels P8-2): the search plugin's search still returns products and variants that the buyer may not see.
     async search(...args: any): Promise<Omit<SearchResponse, 'facetValues'>> {
         throw new InternalServerError('error.no-search-plugin-configured');
     }

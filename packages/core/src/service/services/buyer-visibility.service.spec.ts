@@ -106,7 +106,12 @@ function setUp(
     (connection as any).rawConnection = {
         hasMetadata: (entity: any) => entities.has(entity),
         getMetadata: (entity: any) => ({
-            findColumnWithPropertyName: (name: string) => entities.get(entity)?.includes(name),
+            name: entity.name,
+            tableName: entity.name.toLowerCase(),
+            findColumnWithPropertyPath: (name: string) =>
+                entities.get(entity)?.includes(name)
+                    ? { propertyPath: name, databaseName: name }
+                    : undefined,
         }),
     };
     const transactionSubscriber = { awaitRelease: vi.fn(async (queryRunner: unknown) => queryRunner) };
@@ -426,6 +431,21 @@ describe('BuyerVisibilityService', () => {
             expect(() => service.getProductCondition(qb, 'product.id', { unrestricted: true })).toThrow(
                 /Invalid query alias/,
             );
+        });
+
+        it('resolves membership metadata by strategy code and rejects unknown strategies or columns', () => {
+            const { service } = setUp([catalogs()]);
+            const meta = service.getMembershipMetadata('catalogs');
+            expect(meta.entity).toBe(CatalogMembership);
+            expect(meta.tableName).toBe('catalogmembership');
+            expect(meta.keyColumn.propertyPath).toBe('key');
+            expect(meta.variantIdColumn.propertyPath).toBe('variantId');
+
+            expect(() => service.getMembershipMetadata('unknown')).toThrow(
+                /No BuyerVisibilityStrategy with the code "unknown"/,
+            );
+            const missingCol = setUp([catalogs()], new Map([[CatalogMembership, ['key']]])).service;
+            expect(() => missingCol.getMembershipMetadata('catalogs')).toThrow(/has no column "variantId"/);
         });
     });
 });
