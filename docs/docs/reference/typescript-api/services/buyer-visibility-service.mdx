@@ -4,7 +4,7 @@ generated: true
 ---
 ## BuyerVisibilityService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="126" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="144" packageName="@vendure/core" since="4.0.0" />
 
 Checks buyer visibility with the configured [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)s. Vendure uses it in
 the purchasable checks of ProductVariants and in the checks of an Order's lines
@@ -36,6 +36,7 @@ class BuyerVisibilityService implements OnModuleInit, OnApplicationBootstrap {
     onModuleInit() => ;
     onApplicationBootstrap() => ;
     hasStrategies() => boolean;
+    getMembershipMetadata(strategyCode: string) => BuyerVisibilityMembershipMetadata;
     getVisibility(ctx: RequestContext, input: BuyerVisibilityInput) => Promise<BuyerVisibility>;
     getActiveBuyerVisibility(ctx: RequestContext) => Promise<BuyerVisibility>;
     getActiveBuyerVisibilityHash(ctx: RequestContext) => Promise<string>;
@@ -74,6 +75,12 @@ class BuyerVisibilityService implements OnModuleInit, OnApplicationBootstrap {
 <MemberInfo kind="method" type={`() => boolean`}   />
 
 Whether any [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) is configured. Without one, every buyer is unrestricted.
+### getMembershipMetadata
+
+<MemberInfo kind="method" type={`(strategyCode: string) => <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilitymembershipmetadata'>BuyerVisibilityMembershipMetadata</a>`}   />
+
+The TypeORM table and column metadata for the membership table of the configured
+[BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) with the given code.
 ### getVisibility
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityinput'>BuyerVisibilityInput</a>) => Promise<<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>>`}   />
@@ -191,7 +198,7 @@ published once the transaction commits, as every event is.
 </div>
 ## BuyerVisibilityInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="40" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
 
 The buyer whose visibility [BuyerVisibilityService](/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice) resolves.
 
@@ -226,7 +233,7 @@ same request, fresh or not, use the same keys. `OrderService.checkOrderLines()` 
 </div>
 ## BuyerVisibilitySet
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
 
 The keys of one [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) for a buyer, sorted and without duplicates.
 `versions[i]` is the version of `keys[i]`.
@@ -261,7 +268,7 @@ type BuyerVisibilitySet = {
 </div>
 ## BuyerVisibility
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="79" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="81" packageName="@vendure/core" since="4.0.0" />
 
 What a buyer may see: everything, or the ProductVariants that every set lets them see. A strategy
 that gives `unrestricted` has no set.
@@ -269,9 +276,50 @@ that gives `unrestricted` has no set.
 ```ts title="Signature"
 type BuyerVisibility = { unrestricted: true } | { unrestricted: false; sets: BuyerVisibilitySet[] }
 ```
+## BuyerVisibilityMembershipMetadata
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+
+The TypeORM table and column metadata of a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)'s membership table,
+returned by `BuyerVisibilityService.getMembershipMetadata`.
+
+```ts title="Signature"
+interface BuyerVisibilityMembershipMetadata {
+    entity: Type<VendureEntity>;
+    tableName: string;
+    keyColumn: ColumnMetadata;
+    variantIdColumn: ColumnMetadata;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/vendure-entity#vendureentity'>VendureEntity</a>>`}   />
+
+
+### tableName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### keyColumn
+
+<MemberInfo kind="property" type={`ColumnMetadata`}   />
+
+
+### variantIdColumn
+
+<MemberInfo kind="property" type={`ColumnMetadata`}   />
+
+
+
+
+</div>
 ## BUYER_VISIBILITY_KEYS_WARNING_THRESHOLD
 
-<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
 
 Above this many keys in one set, Vendure logs a warning: the keys are sent as one list of query
 parameters, and a database limits how many parameters a statement can have (SQLite to 32,766, for

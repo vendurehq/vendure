@@ -2,7 +2,7 @@
 title: "SqlSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
 
 The base of the SQL search strategies of the [DefaultSearchPlugin](/reference/typescript-api/default-search-plugin/#defaultsearchplugin). It searches the
 normalised index in one statement: a `hit` common table expression holds the variants which pass
@@ -14,10 +14,11 @@ class SqlSearchStrategy implements SearchStrategy {
     protected connection: TransactionalConnection;
     protected configService: ConfigService;
     protected collectionService: CollectionService;
+    protected buyerVisibilityService: BuyerVisibilityService;
     protected options: DefaultSearchPluginInitOptions;
     protected abstract readonly dialect: SearchSqlDialect;
     init(injector: Injector) => ;
-    search(ctx: RequestContext, input: SearchInput, { enabledOnly, include }: SearchStrategyOptions) => Promise<SearchStrategyResult>;
+    search(ctx: RequestContext, input: SearchInput, { enabledOnly, include, visibility }: SearchStrategyOptions) => Promise<SearchStrategyResult>;
 }
 ```
 * Implements: [`SearchStrategy`](/reference/typescript-api/default-search-plugin/search-strategy#searchstrategy)
@@ -46,6 +47,11 @@ class SqlSearchStrategy implements SearchStrategy {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/collection-service#collectionservice'>CollectionService</a>`}   />
 
 
+### buyerVisibilityService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice'>BuyerVisibilityService</a>`}   />
+
+
 ### options
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/default-search-plugin-init-options#defaultsearchplugininitoptions'>DefaultSearchPluginInitOptions</a>`}   />
@@ -63,7 +69,7 @@ class SqlSearchStrategy implements SearchStrategy {
 
 ### search
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, { enabledOnly, include }: <a href='/reference/typescript-api/default-search-plugin/search-strategy-options#searchstrategyoptions'>SearchStrategyOptions</a>) => Promise<<a href='/reference/typescript-api/default-search-plugin/search-strategy-result#searchstrategyresult'>SearchStrategyResult</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, { enabledOnly, include, visibility }: <a href='/reference/typescript-api/default-search-plugin/search-strategy-options#searchstrategyoptions'>SearchStrategyOptions</a>) => Promise<<a href='/reference/typescript-api/default-search-plugin/search-strategy-result#searchstrategyresult'>SearchStrategyResult</a>>`}   />
 
 
 

@@ -35,7 +35,7 @@ Parameters
 
 ## searchContractCases
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="708" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/cases.ts" sourceLine="787" packageName="@vendure/testing" since="4.0.0" />
 
 The cases of the search plugin contract, which every search plugin must pass. Each case takes
 the [SearchContractEnvironment](/reference/typescript-api/testing/search-plugin-contract#searchcontractenvironment) and the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and returns its
@@ -51,6 +51,8 @@ describe('search plugin contract', () => {
         adminClient,
         shopClient,
         awaitIndexed: () => awaitRunningJobs(adminClient),
+        // Log the Shop client in as a buyer who sees only these variants
+        restrictShopBuyer: variantIds => restrictToVariants(shopClient, variantIds),
     };
     let fixture: SearchContractFixture;
 
@@ -101,6 +103,7 @@ interface SearchContractEnvironment {
     adminClient: SimpleGraphQLClient;
     shopClient: SimpleGraphQLClient;
     awaitIndexed: () => Promise<void>;
+    restrictShopBuyer: (variantIds: string[]) => Promise<() => Promise<void>>;
 }
 ```
 
@@ -121,12 +124,17 @@ interface SearchContractEnvironment {
 <MemberInfo kind="property" type={`() => Promise<void>`}   />
 
 
+### restrictShopBuyer
+
+<MemberInfo kind="property" type={`(variantIds: string[]) => Promise<() => Promise<void>>`}   />
+
+
 
 
 </div>
 ## SearchContractStore
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="32" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="41" packageName="@vendure/testing" since="4.0.0" />
 
 One Store of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture).
 
@@ -154,7 +162,7 @@ interface SearchContractStore {
 </div>
 ## SearchContractMarket
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="46" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="55" packageName="@vendure/testing" since="4.0.0" />
 
 A Market of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture).
 
@@ -188,7 +196,7 @@ interface SearchContractMarket {
 </div>
 ## SearchContractProduct
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="60" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="69" packageName="@vendure/testing" since="4.0.0" />
 
 The ids of a Product of the [SearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#searchcontractfixture), and of its variants by SKU.
 
@@ -216,7 +224,7 @@ interface SearchContractProduct {
 </div>
 ## SearchContractFixture
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="74" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="83" packageName="@vendure/testing" since="4.0.0" />
 
 The catalogue that [setUpSearchContractFixture](/reference/typescript-api/testing/search-plugin-contract#setupsearchcontractfixture) creates. The cases know its shape; see
 [SEARCH_CONTRACT_CATALOG](/reference/typescript-api/testing/search-plugin-contract#search_contract_catalog) for the products, prices and facet values.
@@ -305,7 +313,7 @@ interface SearchContractFixture {
 </div>
 ## SearchContractCase
 
-<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="110" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/search-contract/types.ts" sourceLine="119" packageName="@vendure/testing" since="4.0.0" />
 
 One case of the search plugin contract. `run` makes its searches and returns one message per
 failed check, so an empty array is a pass. It doesn't throw on a failed check, so that a test
