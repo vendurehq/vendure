@@ -213,6 +213,25 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="adjustdraftorderlinegroup"></a>
+
+## adjustDraftOrderLineGroup
+
+<GraphQLDoc
+  type="mutation"
+  typeName="adjustDraftOrderLineGroup"
+  typeLinks={{
+    UpdateOrderItemsResult: '/reference/graphql-api/admin/object-types#updateorderitemsresult',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    OrderLineGroupInput: '/reference/graphql-api/admin/input-types#orderlinegroupinput',
+  }}
+>
+{`"""Sets the quantity of a kit in a draft Order. A quantity of 0 removes the group. Since 4.0.0"""
+type Mutation {
+  adjustDraftOrderLineGroup(orderId: ID!, input: OrderLineGroupInput!): UpdateOrderItemsResult!
+}`}
+</GraphQLDoc>
+
 <a name="applycouponcodetodraftorder"></a>
 
 ## applyCouponCodeToDraftOrder
@@ -2422,7 +2441,7 @@ type Mutation {
     ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
-{`"""Remove an OrderLine from the draft Order"""
+{`"""Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup."""
 type Mutation {
   removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
 }`}

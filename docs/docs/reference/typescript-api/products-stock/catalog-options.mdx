@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1085" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1086" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -15,6 +15,7 @@ interface CatalogOptions {
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     offerSelectionStrategy?: OfferSelectionStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
+    variantComponentStrategy?: VariantComponentStrategy;
     stockLocationStrategy?: StockLocationStrategy;
     storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
@@ -71,6 +72,12 @@ sensitive information. However, the storefront will usually want to display _som
 of whether a given ProductVariant is in stock. The default StockDisplayStrategy will
 display "IN_STOCK", "OUT_OF_STOCK" or "LOW_STOCK" rather than exposing the actual saleable
 stock level.
+### variantComponentStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy'>VariantComponentStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-variant-component-strategy#defaultvariantcomponentstrategy'>DefaultVariantComponentStrategy</a>`}  since="4.0.0"  />
+
+Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+ProductVariants. See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
 ### stockLocationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy'>StockLocationStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-location-strategy#defaultstocklocationstrategy'>DefaultStockLocationStrategy</a>`}  since="2.0.0"  />

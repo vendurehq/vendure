@@ -82,6 +82,25 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="adjustorderlinegroup"></a>
+
+## adjustOrderLineGroup
+
+<GraphQLDoc
+  type="mutation"
+  typeName="adjustOrderLineGroup"
+  typeLinks={{
+    UpdateOrderItemsResult: '/reference/graphql-api/shop/object-types#updateorderitemsresult',
+    ID: '/reference/graphql-api/shop/object-types#id',
+    Int: '/reference/graphql-api/shop/object-types#int',
+  }}
+>
+{`"""Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0"""
+type Mutation {
+  adjustOrderLineGroup(orderLineGroupId: ID!, quantity: Int!): UpdateOrderItemsResult!
+}`}
+</GraphQLDoc>
+
 <a name="applycouponcode"></a>
 
 ## applyCouponCode
@@ -310,7 +329,7 @@ type Mutation {
     ID: '/reference/graphql-api/shop/object-types#id',
   }}
 >
-{`"""Remove an OrderLine from the Order"""
+{`"""Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup."""
 type Mutation {
   removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
 }`}

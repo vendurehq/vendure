@@ -38,7 +38,9 @@ interface HeldStock {
 
 The units which are held: the requested quantity, or less when there is not enough
 saleable stock. A ProductVariant which does not track inventory is never held, and its
-`held` is the requested quantity, since its stock has no limit.
+`held` is the requested quantity, since its stock has no limit. For a kit (see
+[VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)), the components are held, and `held` is the units of the
+kit which they make up.
 
 
 </div>
