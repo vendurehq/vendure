@@ -320,6 +320,47 @@ export interface PaginatedListDataTableProps<
     actions?: React.ReactNode;
     /**
      * @description
+     * When false, pauses execution of the list query (for example while a prerequisite filter
+     * query is still loading or has errored).
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    queryEnabled?: boolean;
+    /**
+     * @description
+     * Optional external loading flag merged into the table's loading indicator (for example
+     * while a prerequisite filter query is in flight).
+     *
+     * @since 4.0.0
+     */
+    isLoading?: boolean;
+    /**
+     * @description
+     * Optional externally debounced search term. When provided alongside `onSearchInputChange`,
+     * overrides the table's internal debounced search term so callers can coordinate
+     * prerequisite queries with the list query on the same render.
+     *
+     * @since 4.0.0
+     */
+    debouncedSearchTerm?: string;
+    /**
+     * @description
+     * Optional callback invoked whenever the raw search input text changes.
+     *
+     * @since 4.0.0
+     */
+    onSearchInputChange?: (term: string) => void;
+    /**
+     * @description
+     * Optional callback invoked whenever the table is refreshed via the Refresh button or
+     * registered refresher.
+     *
+     * @since 4.0.0
+     */
+    onRefresh?: () => void;
+    /**
+     * @description
      * The table's frame. `'card'` (default) renders the table on its own card;
      * `'plain'` renders the same band structure without the card chrome, for a
      * table embedded in an existing card (e.g. a dashboard widget).
@@ -482,9 +523,15 @@ export function PaginatedListDataTable<
     title,
     actions,
     frame,
+    queryEnabled = true,
+    isLoading: externalIsLoading,
+    debouncedSearchTerm: controlledDebouncedSearchTerm,
+    onSearchInputChange,
+    onRefresh,
 }: Readonly<PaginatedListDataTableProps<T, U, V, AC>>) {
     const [searchTerm, setSearchTerm] = React.useState<string>('');
-    const debouncedSearchTerm = useDebounce(searchTerm, 500);
+    const internalDebouncedSearchTerm = useDebounce(searchTerm, 500);
+    const debouncedSearchTerm = controlledDebouncedSearchTerm ?? internalDebouncedSearchTerm;
     const queryClient = useQueryClient();
     const extendedListQuery = useExtendedListQuery(addCustomFields(listQuery));
 
@@ -499,6 +546,7 @@ export function PaginatedListDataTable<
     }, {});
 
     function refetchPaginatedList() {
+        onRefresh?.();
         queryClient.invalidateQueries({ queryKey });
     }
 
@@ -595,15 +643,19 @@ export function PaginatedListDataTable<
             return api.query(minimalListQuery, transformedVariables);
         },
         queryKey,
-        placeholderData: keepPreviousData,
+        enabled: queryEnabled,
+        placeholderData: queryEnabled ? keepPreviousData : undefined,
     });
     let listData = data as any;
     for (const path of paginatedListObjectPath) {
         listData = listData?.[path];
     }
 
-    const transformedData =
-        typeof transformData === 'function' ? transformData(listData?.items ?? []) : (listData?.items ?? []);
+    const transformedData = !queryEnabled
+        ? []
+        : typeof transformData === 'function'
+          ? transformData(listData?.items ?? [])
+          : (listData?.items ?? []);
     return (
         <PaginatedListContext.Provider value={{ refetchPaginatedList }}>
             {isError && errorState ? (
@@ -612,17 +664,24 @@ export function PaginatedListDataTable<
                 <DataTable
                     columns={columns}
                     data={transformedData}
-                    isLoading={isFetching}
+                    isLoading={isFetching || !!externalIsLoading}
                     page={page}
                     itemsPerPage={itemsPerPage}
                     sorting={sorting}
                     columnFilters={columnFilters}
-                    totalItems={listData?.totalItems ?? 0}
+                    totalItems={queryEnabled ? (listData?.totalItems ?? 0) : 0}
                     onPageChange={onPageChange}
                     onSortChange={onSortChange}
                     onFilterChange={onFilterChange}
                     onColumnVisibilityChange={handleColumnVisibilityChange}
-                    onSearchTermChange={onSearchTermChange ? term => setSearchTerm(term) : undefined}
+                    onSearchTermChange={
+                        onSearchTermChange
+                            ? term => {
+                                  setSearchTerm(term);
+                                  onSearchInputChange?.(term);
+                              }
+                            : undefined
+                    }
                     searchPlaceholder={searchPlaceholder}
                     defaultColumnVisibility={columnVisibility}
                     facetedFilters={facetedFilters}
