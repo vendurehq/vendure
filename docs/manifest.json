@@ -327,19 +327,19 @@
               "title": "Database Migration",
               "slug": "database-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/database-migration.mdx",
-              "lastModified": "2026-12-07T07:58:31+01:00"
+              "lastModified": "2026-12-08T08:52:21+01:00"
             },
             {
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-08T07:27:13+01:00"
+              "lastModified": "2026-12-08T08:52:21+01:00"
             },
             {
               "title": "Storefront Migration",
               "slug": "storefront-migration",
               "file": "docs/guides/developer-guide/migrating-from-v3/storefront-migration.mdx",
-              "lastModified": "2026-12-06T22:38:06+01:00"
+              "lastModified": "2026-12-08T08:52:21+01:00"
             },
             {
               "title": "Order Pricing",
@@ -351,10 +351,16 @@
               "title": "Role Assignments",
               "slug": "role-assignments",
               "file": "docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx",
-              "lastModified": "2026-12-07T08:24:20+01:00"
+              "lastModified": "2026-12-08T08:52:21+01:00"
+            },
+            {
+              "title": "Channels",
+              "slug": "channels",
+              "file": "docs/guides/developer-guide/migrating-from-v3/channels.mdx",
+              "lastModified": "2026-12-08T08:52:21+01:00"
             }
           ],
-          "lastModified": "2026-12-07T11:22:22+01:00"
+          "lastModified": "2026-12-08T08:52:21+01:00"
         },
         {
           "title": "Worker & Job Queue",
@@ -2931,6 +2937,12 @@
                   "lastModified": "2026-12-05T07:22:41Z"
                 },
                 {
+                  "title": "DetectSellerChannels",
+                  "slug": "detect-seller-channels",
+                  "file": "docs/reference/typescript-api/migration/detect-seller-channels.mdx",
+                  "lastModified": "2026-12-08T08:52:21+01:00"
+                },
+                {
                   "title": "DropV4UpgradeTables",
                   "slug": "drop-v4upgrade-tables",
                   "file": "docs/reference/typescript-api/migration/drop-v4upgrade-tables.mdx",
@@ -3013,6 +3025,12 @@
                   "slug": "migrate-catalog-assignments-to-stores",
                   "file": "docs/reference/typescript-api/migration/migrate-catalog-assignments-to-stores.mdx",
                   "lastModified": "2026-12-04T11:29:04Z"
+                },
+                {
+                  "title": "MigrateChannelsFromV3",
+                  "slug": "migrate-channels-from-v3",
+                  "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
+                  "lastModified": "2026-12-08T08:52:21+01:00"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3201,6 +3219,12 @@
                   "lastModified": "2026-12-06T12:04:42Z"
                 },
                 {
+                  "title": "Plugin Entity Migrations",
+                  "slug": "plugin-entity-migrations",
+                  "file": "docs/reference/typescript-api/migration/plugin-entity-migrations.mdx",
+                  "lastModified": "2026-12-08T08:52:21+01:00"
+                },
+                {
                   "title": "PrepareEntityIdForeignKeys",
                   "slug": "prepare-entity-id-foreign-keys",
                   "file": "docs/reference/typescript-api/migration/prepare-entity-id-foreign-keys.mdx",
@@ -3211,6 +3235,12 @@
                   "slug": "prepare-order-line-sellers",
                   "file": "docs/reference/typescript-api/migration/prepare-order-line-sellers.mdx",
                   "lastModified": "2026-12-06T13:06:50Z"
+                },
+                {
+                  "title": "PreviewChannelsMigration",
+                  "slug": "preview-channels-migration",
+                  "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
+                  "lastModified": "2026-12-08T08:52:21+01:00"
                 },
                 {
                   "title": "PreviewOrderPricingBackfill",
@@ -5019,6 +5049,12 @@
                   "slug": "get-test-database-name",
                   "file": "docs/reference/typescript-api/testing/get-test-database-name.mdx",
                   "lastModified": "2026-12-04T19:06:36+01:00"
+                },
+                {
+                  "title": "Migration Rehearsal",
+                  "slug": "migration-rehearsal",
+                  "file": "docs/reference/typescript-api/testing/migration-rehearsal.mdx",
+                  "lastModified": "2026-12-08T08:52:21+01:00"
                 },
                 {
                   "title": "RegisterInitializer",
