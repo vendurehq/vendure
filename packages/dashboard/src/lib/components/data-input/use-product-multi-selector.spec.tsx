@@ -118,16 +118,22 @@ describe('useProductMultiSelector()', () => {
 
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [globalItem] } });
         await renderHook({ kind: 'GLOBAL' });
-        expect(result?.items).toEqual([globalItem]);
+        await vi.waitFor(() => {
+            expect(result?.items).toEqual([globalItem]);
+        });
         expect(result?.items[0].storeIds).toEqual(['1', '2']);
 
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [storeItem] } });
         await renderHook({ kind: 'STORE', storeId: '2' });
-        expect(result?.items).toEqual([storeItem]);
+        await vi.waitFor(() => {
+            expect(result?.items).toEqual([storeItem]);
+        });
 
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [sellerItem] } });
         await renderHook({ kind: 'SELLER', sellerId: '7' });
-        expect(result?.items).toEqual([sellerItem]);
+        await vi.waitFor(() => {
+            expect(result?.items).toEqual([sellerItem]);
+        });
         expect(result?.items[0].storeIds).toEqual([]);
         expect(apiQueryMock).toHaveBeenCalledTimes(3);
     });
@@ -136,7 +142,9 @@ describe('useProductMultiSelector()', () => {
         const globalItem = makeSearchItem({ productId: 'p-global', productName: 'Global Laptop' });
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [globalItem] } });
         await renderHook({ kind: 'GLOBAL' });
-        expect(result?.items).toHaveLength(1);
+        await vi.waitFor(() => {
+            expect(result?.items).toHaveLength(1);
+        });
 
         // Pending Seller search must NOT show Global items as placeholderData
         let resolveSeller!: (value: unknown) => void;
@@ -153,9 +161,10 @@ describe('useProductMultiSelector()', () => {
         const sellerItem = makeSearchItem({ productId: 'p-seller', productName: 'Seller Only' });
         await act(async () => {
             resolveSeller({ search: { totalItems: 1, items: [sellerItem] } });
-            await new Promise(resolve => setTimeout(resolve, 0));
         });
-        expect(result?.items).toEqual([sellerItem]);
+        await vi.waitFor(() => {
+            expect(result?.items).toEqual([sellerItem]);
+        });
     });
 
     it('supports variant mode (groupByProduct: false) and exposes variant identity', async () => {
@@ -168,12 +177,14 @@ describe('useProductMultiSelector()', () => {
         apiQueryMock.mockResolvedValueOnce({ search: { totalItems: 1, items: [variantItem] } });
         await renderHook({ kind: 'SELLER', sellerId: '7' }, { mode: 'variant' });
 
-        expect(apiQueryMock).toHaveBeenCalledWith(
-            expect.anything(),
-            expect.objectContaining({
-                input: expect.objectContaining({ groupByProduct: false }),
-            }),
-        );
+        await vi.waitFor(() => {
+            expect(apiQueryMock).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({
+                    input: expect.objectContaining({ groupByProduct: false }),
+                }),
+            );
+        });
         expect(result?.getItemId(variantItem)).toBe('v-99');
         expect(result?.getItemName(variantItem)).toBe('Seller Tee XL');
     });
@@ -181,7 +192,9 @@ describe('useProductMultiSelector()', () => {
     it('surfaces search errors via isError instead of silently showing empty results', async () => {
         apiQueryMock.mockRejectedValueOnce(new Error('error.no-search-plugin-configured'));
         await renderHook({ kind: 'GLOBAL' });
-        expect(result?.isError).toBe(true);
+        await vi.waitFor(() => {
+            expect(result?.isError).toBe(true);
+        });
         expect(result?.items).toEqual([]);
     });
 });

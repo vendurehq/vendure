@@ -47,13 +47,28 @@ export class E2eKitStrategy implements VariantComponentStrategy {
     private getIdsBySku() {
         if (!this.idsBySku) {
             const skus = [E2E_KIT.sku, ...E2E_KIT.components.map(c => c.sku)];
-            this.idsBySku = this.connection.rawConnection
+            const promise = this.connection.rawConnection
                 .getRepository(ProductVariant)
                 .createQueryBuilder('variant')
                 .select(['variant.id', 'variant.sku'])
                 .where('variant.sku IN (:...skus)', { skus })
                 .getMany()
-                .then(variants => new Map(variants.map(v => [v.sku, v.id])));
+                .then(variants => {
+                    const map = new Map(variants.map(v => [v.sku, v.id]));
+                    // Do not cache an incomplete lookup (e.g. if DefaultSearchPlugin triggers
+                    // getComponents while the fixture CSV is still importing earlier products).
+                    if (map.size < skus.length && this.idsBySku === promise) {
+                        this.idsBySku = undefined;
+                    }
+                    return map;
+                })
+                .catch(err => {
+                    if (this.idsBySku === promise) {
+                        this.idsBySku = undefined;
+                    }
+                    throw err;
+                });
+            this.idsBySku = promise;
         }
         return this.idsBySku;
     }
