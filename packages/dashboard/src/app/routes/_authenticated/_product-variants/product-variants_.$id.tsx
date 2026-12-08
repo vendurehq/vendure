@@ -2,13 +2,13 @@ import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
-import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
 import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
+import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -103,7 +103,7 @@ function ProductVariantDetailPage() {
     const queryClient = useQueryClient();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel, channels } = useChannel();
+    const { activeChannel } = useChannel();
     const { isGlobal, scope, store } = useScope();
     // The purchasable status exists per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
@@ -144,7 +144,6 @@ function ProductVariantDetailPage() {
             return {
                 id: entity.id,
                 enabled: entity.enabled,
-                enabledInChannel: entity.enabledInChannel,
                 sku: entity.sku,
                 optionIds: entity.options.map(option => option.id),
                 featuredAssetId: entity.featuredAsset?.id,
@@ -534,11 +533,7 @@ function ProductVariantDetailPage() {
                             render={({ field }) => (
                                 <div
                                     className="flex items-center gap-2"
-                                    title={
-                                        channels.length > 1
-                                            ? t`When enabled, this variant is available in the shop of every channel where it is not hidden`
-                                            : t`When enabled, this variant is available in the shop`
-                                    }
+                                    title={t`When enabled, this variant is available in every Store where it is listed`}
                                     data-testid="variant-enabled-switch"
                                 >
                                     <label
@@ -574,15 +569,6 @@ function ProductVariantDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {channels.length > 1 && (
-                    <PageBlock
-                        column="side"
-                        blockId="channel-availability"
-                        title={<Trans>Availability</Trans>}
-                    >
-                        <ChannelAvailabilityFormField control={form.control} />
-                    </PageBlock>
-                )}
                 {entity && optionGroups.length > 0 && (
                     <PageBlock column="side" blockId="options" title={<Trans>Options</Trans>}>
                         <div className="space-y-3">
@@ -911,6 +897,14 @@ function ProductVariantDetailPage() {
                         onStockLocationSelect={handleAddStockLocation}
                     />
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                        <ProductVariantStoreListingsBlock
+                            productVariantId={entity.id}
+                            isSellerOwned={entity.product.owner?.kind === 'SELLER'}
+                        />
+                    </PageBlock>
+                )}
 
                 {entity && (
                     <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>

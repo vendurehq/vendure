@@ -50,6 +50,10 @@ interface AssignToChannelDialogProps {
     additionalFieldsValid?: boolean;
 }
 
+/**
+ * @deprecated Use {@link StorePickerDialog} and {@link ListInStoreBulkAction} instead.
+ * Scheduled for removal once Channels are removed.
+ */
 export function AssignToChannelDialog({
     open,
     onOpenChange,
@@ -201,6 +205,8 @@ export function AssignToChannelDialog({
  *
  * Pass `priceFactorValid` to the dialog's `additionalFieldsValid` prop, so that an invalid
  * factor cannot be submitted.
+ *
+ * @deprecated Scheduled for removal once Channels are removed.
  */
 export function usePriceFactor() {
     // The input keeps the text as typed, so that it can be cleared and intermediate values

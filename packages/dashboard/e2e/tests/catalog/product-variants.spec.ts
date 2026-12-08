@@ -2,11 +2,6 @@ import { expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import {
-    createPriceFactorFixture,
-    selectAssignChannel,
-    typePriceFactor,
-} from '../../utils/price-factor-fixture.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -102,7 +97,7 @@ test.describe('product variant generation', () => {
         // The "Product variants" block should now show the GenerateVariantsPanel
         // with rows for each option value (Small, Medium, Large)
         await expect(page.getByText('Product variants', { exact: true })).toBeVisible();
-        await expect(page.locator('table')).toBeVisible();
+        await expect(page.locator('table').first()).toBeVisible();
 
         // Each variant row should have a SKU input
         const skuInputs = page.getByTestId('variant-sku-input');
@@ -1478,96 +1473,48 @@ test.describe('two options in a group share a display name', () => {
     });
 });
 
-// #3777 — per-channel enabled: the Availability block on the variant detail page
-test.describe('per-channel enabled on the variant detail page', () => {
-    test.describe.configure({ mode: 'serial' });
-    // The Availability block is only shown when there is more than one channel
-    const channelCode = `e2e-enabled-variant-${Date.now()}`;
-    let channelId = '';
-    let variantId = '';
-
-    test.beforeAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        channelId = (await client.createChannel(channelCode)).id;
-        const { productVariants } = await client.gql(
-            `query { productVariants(options: { filter: { name: { contains: "USB Cable" } } }) { items { id } } }`,
-        );
-        variantId = productVariants.items[0].id;
-        await page.close();
-    });
-
-    test.afterAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        await client.gql(
-            `mutation ($input: [UpdateProductVariantInput!]!) { updateProductVariants(input: $input) { id } }`,
-            { input: [{ id: variantId, enabledInChannel: true }] },
-        );
-        await client.deleteChannel(channelId);
-        await page.close();
-    });
-
-    test('hides the variant in the active channel, leaving the global value', async ({ page }) => {
-        await page.goto(`/product-variants/${variantId}`);
-        const availability = page.getByTestId('channel-availability');
-        const visibleSwitch = availability.getByRole('switch', { name: 'Visible in this channel' });
-        await expect(visibleSwitch).toBeChecked();
-        await visibleSwitch.click();
-        await expect(visibleSwitch).not.toBeChecked();
-        await Promise.all([
-            page.waitForResponse(
-                response =>
-                    response.url().includes('/admin-api') &&
-                    response.request().postData()?.includes('UpdateProductVariant') === true &&
-                    response.status() === 200,
-            ),
-            page.getByRole('button', { name: 'Update' }).click(),
-        ]);
-
-        const client = new VendureAdminClient(page);
-        await client.login();
-        const { productVariant } = await client.gql(
-            `query ($id: ID!) { productVariant(id: $id) { enabled enabledInChannel } }`,
-            { id: variantId },
-        );
-        expect(productVariant).toEqual({ enabled: true, enabledInChannel: false });
-        await page.reload();
-        await expect(visibleSwitch).not.toBeChecked();
-    });
-});
-
-test.describe('product variants list assign to channel', () => {
-    // #5950 — the variant bulk action uses the same price conversion factor as the product one
-    test('blocks an invalid price conversion factor and assigns with a typed one', async ({ page }) => {
-        const fixture = await createPriceFactorFixture(page, 'variants');
+// v4 Channel redesign: the Variant "Stores" block replaces channel-availability
+test.describe('Stores block on the product variant detail page', () => {
+    test('lists Stores and supports list, pause, resume and unlist for a variant', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-variant-stores-${stamp}`;
+        const name = `E2E Variant Stores Block ${stamp}`;
         try {
-            const lp = new BaseListPage(page, {
-                path: '/product-variants',
-                title: 'Product Variants',
-                newButtonLabel: 'New',
-            });
-            await lp.goto();
-            await lp.expectLoaded();
-            await lp.search(fixture.productName);
-            await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
-            await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
-            const dialog = await selectAssignChannel(page, fixture.channelCode);
-            const assign = dialog.getByRole('button', { name: 'Assign' });
+            await fixtures.createStore(storeCode);
+            const { variantId } = await fixtures.createProduct(name);
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-variant-stores-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/product-variants/${variantId}`);
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                const block = page.getByTestId('variant-stores-block');
+                await expect(block).toBeVisible();
 
-            await typePriceFactor(dialog, '-1');
-            await expect(assign).toBeDisabled();
+                const secondRow = block.getByTestId(`store-listing-row-${storeCode}`);
+                await expect(secondRow).toBeVisible();
+                await expect(secondRow).toContainText('Not listed');
 
-            const factor = await typePriceFactor(dialog, '2');
-            await expect(factor).toHaveValue('2');
-            await assign.click();
-            await lp.expectSuccessToast();
-            await expect.poll(fixture.priceInChannel).toBe(2000);
+                await secondRow.getByRole('button', { name: 'List', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+
+                await secondRow.getByRole('button', { name: 'Pause', exact: true }).click();
+                await expect(secondRow).toContainText('Paused');
+
+                await secondRow.getByRole('button', { name: 'Resume', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+
+                await secondRow.getByRole('button', { name: 'Unlist', exact: true }).click();
+                await expect(secondRow).toContainText('Not listed');
+            } finally {
+                await close();
+            }
         } finally {
-            await fixture.cleanup();
+            await fixtures.close();
         }
     });
 });

@@ -1,62 +1,91 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { FolderTree } from 'lucide-react';
+import { EyeOffIcon, FolderTree, StoreIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { AssignToChannelBulkAction } from '@/vdb/components/shared/assign-to-channel-bulk-action.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { RemoveFromChannelBulkAction } from '@/vdb/components/shared/remove-from-channel-bulk-action.js';
+import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bulk-action.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
-import { Trans } from '@lingui/react/macro';
+import { setCollectionsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans } from '@lingui/react/macro';
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js';
-import {
-    assignCollectionToChannelDocument,
-    deleteCollectionsDocument,
-    removeCollectionFromChannelDocument,
-} from '../collections.graphql.js';
+import { deleteCollectionsDocument } from '../collections.graphql.js';
 import { MoveCollectionsDialog } from './move-collections-dialog.js';
 
-export const AssignCollectionsToChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
     const queryClient = useQueryClient();
+    const count = selection.length;
 
     return (
-        <AssignToChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="collections"
-            mutationFn={api.mutate(assignCollectionToChannelDocument)}
+            label={<Trans>List in Store…</Trans>}
+            dialogTitle={<Trans>List collections in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to list{' '}
+                    <Plural value={count} one="# selected collection" other="# selected collections" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>List in Store</Trans>}
+            icon={StoreIcon}
             requiredPermissions={['UpdateCatalog', 'UpdateCollection']}
-            buildInput={(channelId: string) => ({
-                collectionIds: selection.map(s => s.id),
-                channelId,
+            mutationFn={storeIds =>
+                api.mutate(setCollectionsStoreListingDocument, {
+                    input: {
+                        collectionIds: selection.map(s => s.id),
+                        storeIds,
+                        listed: true,
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Listed # collection in selected Stores',
+                other: 'Listed # collections in selected Stores',
             })}
             onSuccess={() => {
-                queryClient.invalidateQueries({ queryKey: ['childCollections'] });
+                void queryClient.invalidateQueries({ queryKey: ['childCollections'] });
             }}
         />
     );
 };
 
-export const RemoveCollectionsFromChannelBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
-    const { activeChannel } = useChannel();
+export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
     const queryClient = useQueryClient();
+    const count = selection.length;
 
     return (
-        <RemoveFromChannelBulkAction
-            selection={selection}
+        <ListInStoreBulkAction
             table={table}
-            entityType="collections"
-            mutationFn={api.mutate(removeCollectionFromChannelDocument)}
-            requiredPermissions={['UpdateCatalog', 'UpdateCollection']}
-            buildInput={() => ({
-                collectionIds: selection.map(s => s.id),
-                channelId: activeChannel?.id,
+            label={<Trans>Hide in Store…</Trans>}
+            dialogTitle={<Trans>Hide collections in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to hide{' '}
+                    <Plural value={count} one="# selected collection" other="# selected collections" /> from.
+                </Trans>
+            }
+            confirmLabel={<Trans>Hide in Store</Trans>}
+            icon={EyeOffIcon}
+            requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
+            mutationFn={storeIds =>
+                api.mutate(setCollectionsStoreListingDocument, {
+                    input: {
+                        collectionIds: selection.map(s => s.id),
+                        storeIds,
+                        listed: false,
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Hid # collection from selected Stores',
+                other: 'Hid # collections from selected Stores',
             })}
             onSuccess={() => {
-                queryClient.invalidateQueries({ queryKey: ['childCollections'] });
+                void queryClient.invalidateQueries({ queryKey: ['childCollections'] });
             }}
         />
     );

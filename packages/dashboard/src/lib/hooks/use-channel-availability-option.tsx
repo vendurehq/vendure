@@ -26,6 +26,7 @@ type ChannelAvailabilityOption = 'copy' | 'visible' | 'hidden';
  *
  * @docsCategory hooks
  * @since 4.0.0
+ * @deprecated Use {@link ListInStoreBulkAction} with Store-keyed listing mutations instead.
  */
 export function useChannelAvailabilityOption() {
     const { activeChannel, channels } = useChannel();

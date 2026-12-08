@@ -11,10 +11,8 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import {
-    AssignPromotionsToChannelBulkAction,
     DeletePromotionsBulkAction,
     DuplicatePromotionsBulkAction,
-    RemovePromotionsFromChannelBulkAction,
 } from './components/promotion-bulk-actions.js';
 import { promotionListDocument } from './promotions.graphql.js';
 
@@ -75,14 +73,6 @@ function PromotionListPage() {
             }
             bulkActions={[
                 [
-                    {
-                        order: 100,
-                        component: AssignPromotionsToChannelBulkAction,
-                    },
-                    {
-                        order: 200,
-                        component: RemovePromotionsFromChannelBulkAction,
-                    },
                     {
                         order: 300,
                         component: DuplicatePromotionsBulkAction,

@@ -7,11 +7,7 @@ import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    AssignShippingMethodsToChannelBulkAction,
-    DeleteShippingMethodsBulkAction,
-    RemoveShippingMethodsFromChannelBulkAction,
-} from './components/shipping-method-bulk-actions.js';
+import { DeleteShippingMethodsBulkAction } from './components/shipping-method-bulk-actions.js';
 import { TestShippingMethodsSheet } from './components/test-shipping-methods-sheet.js';
 import { shippingMethodListQuery } from './shipping-methods.graphql.js';
 
@@ -54,16 +50,6 @@ function ShippingMethodListPage() {
                 };
             }}
             bulkActions={[
-                [
-                    {
-                        component: AssignShippingMethodsToChannelBulkAction,
-                        order: 100,
-                    },
-                    {
-                        component: RemoveShippingMethodsFromChannelBulkAction,
-                        order: 200,
-                    },
-                ],
                 [
                     {
                         component: DeleteShippingMethodsBulkAction,
