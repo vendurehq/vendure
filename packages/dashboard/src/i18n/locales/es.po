@@ -2887,6 +2887,16 @@ msgstr "Líneas de cumplimiento"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
+msgid "fieldName.group"
+msgstr "Kit"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.groupQuantity"
+msgstr "Unidades por kit"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
 msgid "fieldName.id"
 msgstr "ID"
 
