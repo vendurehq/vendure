@@ -201,14 +201,13 @@ async function findNewestChange(
         .where(`entry.priceListId IN ${settingLists}`)
         .getRawOne<{ updatedAt: unknown }>();
     return [
-        market.updatedAt,
         hydrateDate(connection, PriceList, 'updatedAt', lists?.updatedAt),
         hydrateDate(connection, PriceList, 'validFrom', lists?.validFrom),
         hydrateDate(connection, PriceList, 'validUntil', lists?.validUntil),
         hydrateDate(connection, PriceListEntry, 'updatedAt', entries?.updatedAt),
     ]
         .filter((date): date is Date => date != null)
-        .reduce((newest, date) => (date > newest ? date : newest));
+        .reduce((newest, date) => (date > newest ? date : newest), market.updatedAt);
 }
 
 /**
