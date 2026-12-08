@@ -25,7 +25,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'logging-secret-000000000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('MCP tool-call logging', () => {
     const options: McpPluginOptions = { oauth: { tokenSecret: TOKEN_SECRET } };
@@ -61,7 +62,7 @@ describe('MCP tool-call logging', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         return flow.access_token;

@@ -331,7 +331,8 @@ describe('Kits as order line groups', () => {
         plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
+    const shopApiUrl = () =>
+        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({

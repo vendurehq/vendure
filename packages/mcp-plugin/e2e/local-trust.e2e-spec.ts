@@ -50,9 +50,9 @@ describe('Local trust on a dev server the CLI started', () => {
     };
     const config = mergeConfig(testConfig(), { plugins: [McpPlugin.init(options)] });
     const { server, adminClient } = createTestEnvironment(config);
-    const port = config.apiOptions.port;
-    const baseUrl = `http://localhost:${port}`;
-    const adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
+    let port: number;
+    let baseUrl: string;
+    let adminApiUrl: string;
     const project = createLocalTrustProject({ secret: SECRET });
     const asLocal = { token: SECRET };
 
@@ -65,6 +65,9 @@ describe('Local trust on a dev server the CLI started', () => {
             projectDir: project.projectDir,
             secret: SECRET,
         });
+        port = config.apiOptions.port;
+        baseUrl = `http://localhost:${port}`;
+        adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
         const { identifier } = server.app.get(ConfigService).authOptions.superadminCredentials;

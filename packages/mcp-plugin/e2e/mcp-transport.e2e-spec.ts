@@ -26,7 +26,8 @@ import {
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'mcp-transport-secret-0000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const CHANNEL_TOKEN_HEADER = 'vendure-token';
@@ -64,7 +65,7 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         adminToken = (
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken: adminClient.getAuthToken(),
             })
         ).access_token;
@@ -467,7 +468,7 @@ describe('MCP transport shopAccess: disabled', () => {
         const adminMeta = await fetch(`${baseUrl()}/.well-known/oauth-protected-resource/mcp/admin`);
         expect(adminMeta.status).toBe(200);
         const adminMetaBody = (await adminMeta.json()) as { resource: string };
-        expect(adminMetaBody.resource).toBe(`${ISSUER}/mcp/admin`);
+        expect(adminMetaBody.resource).toBe(`${getIssuer()}/mcp/admin`);
     });
 
     // resolveResource no longer recognises the shop resource at all when shopAccess is disabled,
@@ -490,7 +491,7 @@ describe('MCP transport shopAccess: disabled', () => {
         authorizeUrl.searchParams.set('redirect_uri', redirectUri);
         authorizeUrl.searchParams.set('code_challenge', PLACEHOLDER_CODE_CHALLENGE);
         authorizeUrl.searchParams.set('code_challenge_method', 'S256');
-        authorizeUrl.searchParams.set('resource', `${ISSUER}/mcp/shop`);
+        authorizeUrl.searchParams.set('resource', `${getIssuer()}/mcp/shop`);
 
         const res = await fetch(authorizeUrl, { redirect: 'manual' });
         expect(res.status).toBe(302);
@@ -552,13 +553,13 @@ describe('MCP transport shopAccess: authenticated', () => {
         expect(res.status).toBe(401);
         const challenge = res.headers.get('www-authenticate') ?? '';
         expect(challenge).toMatch(/^Bearer .*resource_metadata=/);
-        expect(challenge).toContain(`${ISSUER}/.well-known/oauth-protected-resource/mcp/shop`);
+        expect(challenge).toContain(`${getIssuer()}/.well-known/oauth-protected-resource/mcp/shop`);
     });
 
     it('a full customer OAuth flow succeeds and a subsequent tools/call with the access token succeeds', async () => {
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
         });
         expect(flow.access_token).toBeTruthy();

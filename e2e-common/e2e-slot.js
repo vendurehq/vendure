@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 /**
- * The number of slots. The port ranges in `e2e-ports.js` have room for exactly this many.
+ * The number of slots.
  */
 const SLOT_COUNT = 14;
 /**
@@ -15,9 +15,16 @@ const SLOT_COUNT = 14;
 const FIRST_LOCAL_SLOT = 1;
 /**
  * The lease of slot n is a listening socket on 127.0.0.1, port LOCK_BASE_PORT + n. These ports
- * are above the e2e port ranges of `e2e-ports.js` and below the ephemeral port range.
+ * are above the fixed e2e port ranges of older code and below the ephemeral port range.
  */
 const LOCK_BASE_PORT = 31200;
+/**
+ * The dashboard Playwright e2e tests of slot n use the ports DASHBOARD_BASE_PORT + 2n and + 2n + 1.
+ * These ports are clear of the fixed e2e port ranges of older code (11000 to 16599 and 20000 to
+ * 31199), of the Jaeger UI port (16686) of `docker-compose.yml` and of the ephemeral port range
+ * from which the e2e test servers get their ports.
+ */
+const DASHBOARD_BASE_PORT = 19900;
 const DEFAULT_SLOT_DIR = path.join(os.tmpdir(), 'vendure-e2e-slots');
 const LOCK_TIMEOUT_MS = 30_000;
 const WAIT_FOR_SLOT_MS = 15 * 60_000;
@@ -39,8 +46,8 @@ const leaseMarker = slotDir => slotDir;
 const LEASE_CODE_MARKER = 'vendure-e2e-slot-lease-v1';
 
 /**
- * Returns the e2e slot of this run. The e2e tests derive their server ports, database names and
- * Redis key prefixes from it, so that the e2e tests of several runs on one machine (for example
+ * Returns the e2e slot of this run. The e2e tests derive their database names, Redis key prefixes
+ * and dashboard Playwright ports from it, so that the e2e tests of several runs on one machine (for example
  * in several git worktrees, or several packages that Nx runs at once) never clash.
  *
  * The slot comes from `E2E_SLOT`, which `leaseE2eSlot()` sets in the top-level process of the run,
@@ -492,6 +499,22 @@ function withE2eSlot(name, slot = getE2eSlot()) {
     return slot === 0 ? name : `s${slot}-${name}`;
 }
 
+/**
+ * Returns the ports of the dashboard Playwright e2e tests in a slot. Playwright needs them when it
+ * loads its config, before any server starts, so they are fixed per slot. The e2e test servers of
+ * all other e2e tests listen on port 0 and get a free port from the operating system.
+ *
+ * @param {number} slot
+ * @return {{ vendurePort: number, vitePort: number }}
+ */
+function getDashboardE2ePorts(slot) {
+    if (!Number.isInteger(slot) || slot < 0 || slot >= SLOT_COUNT) {
+        throw new Error(`The e2e slot must be an integer from 0 to ${SLOT_COUNT - 1}, not ${slot}.`);
+    }
+    const vendurePort = DASHBOARD_BASE_PORT + slot * 2;
+    return { vendurePort, vitePort: vendurePort + 1 };
+}
+
 module.exports = {
     SLOT_COUNT,
     FIRST_LOCAL_SLOT,
@@ -502,4 +525,5 @@ module.exports = {
     acquireSlot,
     clearRedisKeys,
     withE2eSlot,
+    getDashboardE2ePorts,
 };

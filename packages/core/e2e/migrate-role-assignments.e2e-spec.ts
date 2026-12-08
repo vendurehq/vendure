@@ -70,7 +70,8 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
 
     const ADMINS = {
         orders: 'orders@test.com',
@@ -244,7 +245,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         for (const channel of channels) {
             const allowed: string[] = [];
             for (const probe of probes) {
-                const response = await fetch(adminApiUrl, {
+                const response = await fetch(adminApiUrl(), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

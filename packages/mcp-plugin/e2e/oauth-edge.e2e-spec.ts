@@ -41,7 +41,8 @@ import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'test-secret';
 // The issuer the plugin derives when none is configured: localhost on the configured API port.
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('McpPlugin OAuth edge & security cases', () => {
     const config = mergeConfig(testConfig(), {
@@ -114,13 +115,13 @@ describe('McpPlugin OAuth edge & security cases', () => {
 
     /** Runs the full admin authorization-code flow and returns the resulting values. */
     const runAdminFlow = () =>
-        runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken });
+        runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken });
 
     /** Runs the full shop authorization-code flow with the real customer session token. */
     const runShopFlow = () =>
         runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
         });
 
@@ -149,7 +150,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
     const authorizeAdminToCode = async (overrides?: { redirectUri?: string; resource?: string }) => {
         const redirectUri = overrides?.redirectUri ?? 'https://example.com/cb';
         const { code_verifier, code_challenge } = pkcePair();
-        const resource = overrides?.resource ?? `${ISSUER}/mcp/admin`;
+        const resource = overrides?.resource ?? `${getIssuer()}/mcp/admin`;
 
         const registerRes = await registerClient({
             baseUrl: baseUrl(),
@@ -243,7 +244,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 redirect_uri: 'https://evil.example.com/cb',
                 code_challenge,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
             },
         });
         expect(res.status).toBe(400);
@@ -282,7 +283,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                     redirect_uri: redirectUri,
                     code_challenge,
                     code_challenge_method: 'S256',
-                    resource: `${ISSUER}/mcp/admin`,
+                    resource: `${getIssuer()}/mcp/admin`,
                     state: 'abc',
                     ...params,
                 },
@@ -305,7 +306,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
         });
 
         it('redirects with invalid_target for a resource that is neither toolset', async () => {
-            const location = await authorizeWith({ resource: `${ISSUER}/mcp/nothing` });
+            const location = await authorizeWith({ resource: `${getIssuer()}/mcp/nothing` });
             expect(location.searchParams.get('error')).toBe('invalid_target');
         });
     });
@@ -383,7 +384,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 client_id: flow.client_id,
                 redirect_uri: flow.redirect_uri,
                 code_verifier: flow.code_verifier,
-                resource: `${ISSUER}/mcp/shop`, // valid, but not the code's resource
+                resource: `${getIssuer()}/mcp/shop`, // valid, but not the code's resource
             }),
         ).rejects.toThrow(/does not match token request resource/i);
     });
@@ -442,7 +443,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 redirect_uri: redirectUri,
                 code_challenge,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
                 state: longState,
             },
         });
@@ -474,7 +475,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 redirect_uri: redirectUri,
                 code_challenge: codeChallenge,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
             },
         });
         expect(res.status).toBe(302);
@@ -576,7 +577,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
         const stored = await repo.findOneOrFail({
             where: { accessTokenHash: lookupHash(flow.access_token) },
         });
-        stored.resource = `${ISSUER}/mcp/shop`;
+        stored.resource = `${getIssuer()}/mcp/shop`;
         await repo.save(stored);
 
         await expect(oauth.authenticateBearerToken(flow.access_token, 'admin')).rejects.toThrow(
@@ -682,7 +683,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
     it('allows cookie-authenticated admin consent from the consent page origin', async () => {
         const oauth = server.app.get(McpOauthService);
         const flow = await authorizeAdminToCodePreConsent();
-        const ctx = buildCookieAuthedAdminCtx({ origin: ISSUER });
+        const ctx = buildCookieAuthedAdminCtx({ origin: getIssuer() });
 
         const { redirectUrl } = await oauth.approveAdminRequest(ctx, flow.request_token, true);
         expect(new URL(redirectUrl).searchParams.get('code')).toBeTruthy();
@@ -694,7 +695,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
     it('rejects cookie-authenticated consent from a caller lacking the McpServer permission', async () => {
         const oauth = server.app.get(McpOauthService);
         const flow = await authorizeAdminToCodePreConsent();
-        const ctx = buildCookieAuthedAdminCtx({ origin: ISSUER, permissions: [] });
+        const ctx = buildCookieAuthedAdminCtx({ origin: getIssuer(), permissions: [] });
 
         await expect(oauth.approveAdminRequest(ctx, flow.request_token, true)).rejects.toThrow(/permission/i);
     });
@@ -758,7 +759,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                     redirect_uri: redirectUri,
                     code_challenge,
                     code_challenge_method: 'S256',
-                    resource: `${ISSUER}/mcp/shop`,
+                    resource: `${getIssuer()}/mcp/shop`,
                     state: 'state-abc',
                 },
             });
@@ -783,7 +784,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                     client_id,
                     redirect_uri: redirectUri,
                     code_verifier,
-                    resource: `${ISSUER}/mcp/shop`,
+                    resource: `${getIssuer()}/mcp/shop`,
                 },
             });
             const { access_token } = (await tokenResponse.json()) as { access_token: string };
@@ -966,7 +967,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 redirect_uri: redirectUri,
                 code_challenge,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
             },
         });
         const request_token = extractRequestToken(authorizeRes);
@@ -1014,7 +1015,7 @@ describe('shop authorization with no storefrontConsentUrl configured', () => {
                 redirect_uri: redirectUri,
                 code_challenge: PLACEHOLDER_CODE_CHALLENGE,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/shop`,
+                resource: `${getIssuer()}/mcp/shop`,
                 state: 'state-xyz',
             },
         });
@@ -1169,7 +1170,7 @@ describe('OAuth lifetime and consent-path options', () => {
                 redirect_uri: redirectUri,
                 code_challenge: PLACEHOLDER_CODE_CHALLENGE,
                 code_challenge_method: 'S256',
-                resource: `${ISSUER}/mcp/admin`,
+                resource: `${getIssuer()}/mcp/admin`,
             },
         });
         return { response, requestToken: extractRequestToken(response) };
@@ -1177,7 +1178,7 @@ describe('OAuth lifetime and consent-path options', () => {
 
     it('accessTokenTtlSeconds sets the grant access-token expiry and the token response expires_in', async () => {
         const flow = await timed(() =>
-            runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken }),
+            runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken }),
         );
 
         const grant = await connection
@@ -1205,7 +1206,7 @@ describe('OAuth lifetime and consent-path options', () => {
 
     it("refreshTokenTtlSeconds sets the grant's own lifetime", async () => {
         const flow = await timed(() =>
-            runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken }),
+            runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken }),
         );
 
         const grant = await connection

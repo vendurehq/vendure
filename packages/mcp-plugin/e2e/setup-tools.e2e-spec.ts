@@ -24,7 +24,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'setup-tools-secret-00000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const SECRET_API_KEY = 'sk_test_never_in_a_tool_result';
 const SETTINGS_KEY = 'e2eSetup.greeting';
 
@@ -77,7 +78,7 @@ describe('MCP setup-entity admin tools', () => {
         await adminClient.asSuperAdmin();
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         token = flow.access_token;

@@ -35,7 +35,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'admin-api-secret-00000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const DAY_MS = 86_400_000;
 
 const REMOVE_EXPIRED_LOGS = `
@@ -481,7 +482,7 @@ describe('MCP admin API', () => {
                 toolExposure: 'direct',
                 shopAccess: 'anonymous',
                 oauthConfigured: true,
-                issuer: ISSUER,
+                issuer: getIssuer(),
             });
 
             const readOnly = await adminGraphQL(readOnlyToken, MCP_SERVER_CONFIG_QUERY);
@@ -522,7 +523,7 @@ describe('MCP admin API', () => {
         it('disabling a tool in the admin API removes it from the protocol list and rejects calls', async () => {
             const { access_token } = await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
             });
 
@@ -574,7 +575,7 @@ describe('MCP admin API', () => {
 
             const { access_token } = await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
             });
 
@@ -613,7 +614,7 @@ describe('MCP admin API', () => {
             const clientName = `inactive-toggle-client-${Math.random().toString(36).slice(2)}`;
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName,
             });
@@ -661,8 +662,8 @@ describe('MCP admin API', () => {
         });
 
         it('defaults to newest activity first when no sort is given', async () => {
-            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken });
-            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken });
+            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken });
+            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken });
 
             const listed = await adminGraphQL(superAdminToken, MCP_OAUTH_GRANTS_QUERY, {
                 includeInactive: true,
@@ -680,13 +681,13 @@ describe('MCP admin API', () => {
             const nameZ = `sort-z-${Math.random().toString(36).slice(2)}`;
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName: nameA,
             });
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName: nameZ,
             });
@@ -703,7 +704,7 @@ describe('MCP admin API', () => {
         });
 
         it('filters by a projected field that maps onto a renamed column', async () => {
-            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: ISSUER, superAdminToken });
+            await runAuthorizationCodeFlow({ baseUrl: baseUrl(), issuer: getIssuer(), superAdminToken });
 
             // Count the admin-actor rows in an unfiltered listing, then require the filtered
             // listing to return exactly those. Comparing against the unfiltered set keeps this
@@ -737,7 +738,7 @@ describe('MCP admin API', () => {
                 const clientName = `${prefix}-${Math.random().toString(36).slice(2)}`;
                 await runAuthorizationCodeFlow({
                     baseUrl: baseUrl(),
-                    issuer: ISSUER,
+                    issuer: getIssuer(),
                     superAdminToken,
                     clientName,
                 });
@@ -973,7 +974,7 @@ describe('MCP admin API', () => {
             const clientName = `iso-foreign-client-${Math.random().toString(36).slice(2)}`;
             await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName,
             });
@@ -1054,7 +1055,7 @@ describe('MCP admin API', () => {
             clientName = `approving-channel-client-${Math.random().toString(36).slice(2)}`;
             const flow = await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken,
                 clientName,
                 channelToken: secondChannelToken,

@@ -187,7 +187,8 @@ describe('RoleAssignment security matrix', () => {
         new RoleGrantingSsoStrategy(),
     ];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
     // A second, independently authenticated admin client so one actor can hold a live session
     // while another actor mutates its assignments.
     const victimClient = new SimpleGraphQLClient(config, adminApiUrl);
