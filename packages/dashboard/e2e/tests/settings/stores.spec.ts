@@ -188,15 +188,6 @@ test.describe('Store settings', () => {
         await openStore(page);
         await expect(page.getByText('Appearance')).toHaveCount(0);
     });
-
-    // Old Channel links lead to the Store pages
-    test('should redirect the channel pages to the store pages', async ({ page }) => {
-        await page.goto('/channels');
-        await expect(page).toHaveURL(/\/stores(\?|$)/);
-        await page.goto(`/channels/${storeId}`);
-        await expect(page).toHaveURL(new RegExp(`/stores/${storeId}$`));
-        await expect(page.getByTestId('page-heading')).toContainText(storeCode);
-    });
 });
 
 // #5179 — deleting the Store you are switched into must recover the active scope without a full

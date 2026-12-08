@@ -809,8 +809,10 @@ test.describe('variant detail option & stock editing (PRD)', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
-        const channel = await client.gql(`query { activeChannel { outOfStockThreshold } }`);
-        channelThreshold = channel.activeChannel.outOfStockThreshold;
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { outOfStockThreshold } } }`,
+        );
+        channelThreshold = stores.items[0].outOfStockThreshold;
 
         const product = await client.gql(
             `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
@@ -1485,7 +1487,7 @@ test.describe('Stores block on the product variant detail page', () => {
             const { variantId } = await fixtures.createProduct(name);
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-variant-stores-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -1534,7 +1536,7 @@ test.describe('purchasable status of variants', () => {
             });
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-purchasable-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -1607,7 +1609,7 @@ test.describe('purchasable status of variants', () => {
             });
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-price-missing-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'STORE', storeId },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -1741,7 +1743,7 @@ test.describe('purchasable status of variants', () => {
 
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-purch-filter-${stamp}`,
-                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadChannel'],
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);

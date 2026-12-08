@@ -697,15 +697,17 @@ test.describe('Channel-scoped custom fields', () => {
         const page = await browser.newPage();
         const client = new VendureAdminClient(page);
         await client.login();
-        // The hint is only shown when there is more than one channel
-        channelId = (await client.createChannel(channelCode)).id;
+        // The hint is only shown when there is more than one Store
+        channelId = (await client.createStore(channelCode)).id;
         const { products } = await client.gql(
             `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id } } }`,
         );
         productId = products.items[0].id;
         await client.gql(
-            `mutation ($input: AssignProductsToChannelInput!) { assignProductsToChannel(input: $input) { id } }`,
-            { input: { channelId, productIds: [productId] } },
+            `mutation ($input: SetProductsStoreListingInput!) {
+                setProductsStoreListing(input: $input) { storeId }
+            }`,
+            { input: { storeIds: [channelId], productIds: [productId], status: 'LISTED' } },
         );
         await client.gql(
             `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
@@ -722,7 +724,7 @@ test.describe('Channel-scoped custom fields', () => {
         await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
             input: { id: productId, customFields: { channelNote: null } },
         });
-        await client.deleteChannel(channelId);
+        await client.deleteStore(channelId);
         await page.close();
     });
 
