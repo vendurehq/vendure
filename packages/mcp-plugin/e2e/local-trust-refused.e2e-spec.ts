@@ -58,7 +58,7 @@ describe.each([
         expect(listed.status).toBe(401);
         expect(listed.headers.get('www-authenticate')).toBe('Bearer error="invalid_token"');
 
-        const called = await postMcp(baseUrl, 'admin', callTool('list_channels'), { token: SECRET });
+        const called = await postMcp(baseUrl, 'admin', callTool('list_stores'), { token: SECRET });
         expect(called.status).toBe(401);
     });
 

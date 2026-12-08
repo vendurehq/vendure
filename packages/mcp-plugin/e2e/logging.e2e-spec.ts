@@ -168,17 +168,21 @@ describe('MCP tool-call logging', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
             }
         `);
         const created = await createStore(adminClient, {
             code: 'logging-second-channel',
             token: 'logging-second-channel-token',
-            defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-            currencyCode: active.activeChannel.defaultCurrencyCode,
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zones.items[0].id,
             defaultTaxZoneId: zones.items[0].id,
@@ -248,14 +252,16 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
 
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultChannelGqlId = activeChannel.id;
+        defaultChannelGqlId = activeScope.store.id;
 
         await postMcp(baseUrl(), 'shop', callTool('shop_ping', { text: 'jane.doe@example.com' }, 1));
     }, TEST_SETUP_TIMEOUT_MS);

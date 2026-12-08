@@ -60,11 +60,11 @@ const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
 const adminToolMetadata = adminToolProviders.map(
     provider => Reflect.getMetadata(McpTool.KEY, provider) as McpToolMetadata,
 );
-const adminToolNames = adminToolMetadata.map(metadata => metadata.name).sort();
+const adminToolNames = adminToolMetadata.map(metadata => metadata.name).sort((a, b) => a.localeCompare(b));
 const destructiveToolNames = adminToolMetadata
     .filter(metadata => metadata.behavior === 'destructive')
     .map(metadata => metadata.name)
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 
 /** A 1x1 red PNG, the smallest thing `upload_asset` can be asked to fetch and store. */
 const PIXEL_PNG = Buffer.from(
@@ -150,7 +150,7 @@ const READ_CUSTOMER_ADMIN = {
 const READ_CHANNEL_ADMIN = {
     emailAddress: 'channel-admin@example.test',
     roleCode: 'mcp-channel-role',
-    permissions: ['ReadChannel', 'UpdateMcpServer'],
+    permissions: ['ReadStore', 'UpdateMcpServer'],
 };
 
 /**
@@ -278,10 +278,14 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         const fixture = await adminClient.query(gql`
             query AdminToolFixture {
-                activeChannel {
-                    id
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        id
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
                 zones(options: { take: 1 }) {
                     items {
@@ -312,14 +316,14 @@ describe('MCP built-in admin tools (direct mode)', () => {
                 }
             }
         `);
-        const defaultChannelId = fixture.activeChannel.id;
+        const defaultChannelId = fixture.activeScope.store.id;
         const zoneId = fixture.zones.items[0]?.id;
         productGraphqlId = fixture.products.items[0]?.id;
         variantGraphqlId = fixture.productVariants.items[0]?.id;
         variantName = fixture.productVariants.items[0]?.name;
         variantSku = fixture.productVariants.items[0]?.sku;
         secondVariantGraphqlId = fixture.productVariants.items[1]?.id;
-        defaultCurrencyCode = fixture.activeChannel.defaultCurrencyCode;
+        defaultCurrencyCode = fixture.activeScope.store.defaultMarket.currencyCode;
         stockLocationGraphqlId = fixture.stockLocations.items[0]?.id;
         seededCustomerEmail = fixture.customers.items[0]?.emailAddress;
         if (
@@ -339,8 +343,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const secondStore = await createStore(adminClient, {
             code: SECOND_CHANNEL_CODE,
             token: 'admin-tools-second-channel-token',
-            defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
-            currencyCode: fixture.activeChannel.defaultCurrencyCode,
+            defaultLanguageCode: fixture.activeScope.store.defaultLanguageCode,
+            currencyCode: fixture.activeScope.store.defaultMarket.currencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zoneId,
             defaultTaxZoneId: zoneId,
@@ -643,9 +647,11 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const response = await postMcp(baseUrl(), 'admin', rpc('tools/list', {}, 1), { token });
 
         expect(response.status).toBe(200);
-        expect(response.body.result.tools.map((tool: { name: string }) => tool.name).sort()).toEqual(
-            adminToolNames,
-        );
+        expect(
+            response.body.result.tools
+                .map((tool: { name: string }) => tool.name)
+                .sort((a: string, b: string) => a.localeCompare(b)),
+        ).toEqual(adminToolNames);
     });
 
     it('advertises optional confirm on exactly the destructive admin tools (wire schema)', async () => {
@@ -664,7 +670,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const withConfirm = tools
             .filter(tool => tool.inputSchema?.properties?.confirm !== undefined)
             .map(tool => tool.name)
-            .sort();
+            .sort((a, b) => a.localeCompare(b));
         expect(withConfirm).toEqual(destructiveToolNames);
 
         for (const tool of tools.filter(candidate => destructiveToolNames.includes(candidate.name))) {
@@ -995,8 +1001,11 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(names).toContain('get_customer');
         expect(names).not.toContain('list_orders');
         expect(names).not.toContain('create_product');
-        // Reading the channel list is settings-level, so it is hidden from an admin who only reads customers.
-        expect(names).not.toContain('list_channels');
+        // Any logged-in admin can list their own covered stores for scope switching, while store creation
+        // and settings-level tools remain hidden from an admin who only reads customers.
+        expect(names).toContain('list_stores');
+        expect(names).not.toContain('create_store');
+        expect(names).not.toContain('list_zones');
         // Customer groups need ReadCustomerGroup, which this administrator does not hold, even though
         // it may read customers.
         expect(names).not.toContain('list_customer_groups');
@@ -1010,55 +1019,55 @@ describe('MCP built-in admin tools (direct mode)', () => {
         expect(denied.body.result).toBeUndefined();
     });
 
-    it('list_channels returns every channel to a superadmin grant', async () => {
+    it('list_stores returns every store to a superadmin grant', async () => {
         const token = await adminAccessToken();
-        const response = await postMcp(baseUrl(), 'admin', callTool('list_channels', {}, 1), { token });
+        const response = await postMcp(baseUrl(), 'admin', callTool('list_stores', {}, 1), { token });
 
         expect(response.body.result.isError).toBeUndefined();
         const listed = response.body.result.structuredContent as {
             items: Array<{ code: string }>;
             total: number;
         };
-        expect(listed.items.map(channel => channel.code)).toContain(SECOND_CHANNEL_CODE);
+        expect(listed.items.map(store => store.code)).toContain(SECOND_CHANNEL_CODE);
         expect(listed.total).toBe(listed.items.length);
     });
 
-    it('list_channels returns only the channels the caller holds a role in', async () => {
+    it('list_stores returns only the stores the caller holds a role in', async () => {
         const token = await adminAccessToken(channelAdminToken);
-        const response = await postMcp(baseUrl(), 'admin', callTool('list_channels', {}, 1), { token });
+        const response = await postMcp(baseUrl(), 'admin', callTool('list_stores', {}, 1), { token });
 
         expect(response.body.result.isError).toBeUndefined();
         const listed = response.body.result.structuredContent as {
             items: Array<{ code: string }>;
             total: number;
         };
-        // The role was created against the default channel only, so the second channel — and its
+        // The role was created against the default store only, so the second store — and its
         // token — must not reach this caller.
-        expect(listed.items.map(channel => channel.code)).not.toContain(SECOND_CHANNEL_CODE);
+        expect(listed.items.map(store => store.code)).not.toContain(SECOND_CHANNEL_CODE);
         expect(listed.total).toBe(1);
     });
 
-    it('set_active_channel refuses a channel the caller holds no role in', async () => {
+    it('set_active_store refuses a store the caller holds no role in', async () => {
         const token = await adminAccessToken(channelAdminToken);
         const response = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken }, 1),
+            callTool('set_active_store', { token: secondChannelToken }, 1),
             { token },
         );
 
         expect(response.body.result.isError).toBe(true);
-        // The refusal happens before the write, so the grant still points at the channel it was issued for.
+        // The refusal happens before the write, so the grant still points at the store it was issued for.
         const grant = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
             where: { accessTokenHash: lookupHash(token) },
         });
         expect(String(grant.channelId)).not.toBe(String(secondChannelDbId));
     });
 
-    it('set_active_channel writes the grant row and changes the active channel for later calls', async () => {
+    it('set_active_store writes the grant row and changes the active store for later calls', async () => {
         const token = await adminAccessToken();
 
-        // The seeded product is on the default channel, so it is visible before switching channels.
+        // The seeded product is on the default store, so it is visible before switching stores.
         const before = await postMcp(baseUrl(), 'admin', callTool('get_product', { id: productId }, 1), {
             token,
         });
@@ -1067,18 +1076,18 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const switched = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken }, 2),
+            callTool('set_active_store', { token: secondChannelToken }, 2),
             { token },
         );
         expect(switched.body.result.isError).toBeUndefined();
-        expect(switched.body.result.structuredContent.channel).toMatchObject({ token: secondChannelToken });
+        expect(switched.body.result.structuredContent.store).toMatchObject({ token: secondChannelToken });
 
         const grant = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
             where: { accessTokenHash: lookupHash(token) },
         });
         expect(String(grant.channelId)).toBe(String(secondChannelDbId));
 
-        // Later calls run on the newly-selected channel, where the seeded product is not assigned.
+        // Later calls run on the newly-selected store, where the seeded product is not assigned.
         const after = await postMcp(baseUrl(), 'admin', callTool('get_product', { id: productId }, 3), {
             token,
         });
@@ -1609,7 +1618,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         const switched = await postMcpConfirmed(
             baseUrl(),
             'admin',
-            callTool('set_active_channel', { channelToken: secondChannelToken }, 1),
+            callTool('set_active_store', { token: secondChannelToken }, 1),
             { token },
         );
         expect(switched.body.result.isError).toBeUndefined();
@@ -2779,16 +2788,18 @@ describe('MCP built-in admin tools (discovery mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
         limitedAdminToken = await provisionLimitedAdmin(
             adminClient,
-            activeChannel.id,
+            activeScope.store.id,
             `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`,
         );
     }, TEST_SETUP_TIMEOUT_MS);

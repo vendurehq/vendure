@@ -1,7 +1,6 @@
 import {
     Administrator,
     AuthenticatedSession,
-    Channel,
     Customer,
     mergeConfig,
     Permission,
@@ -641,7 +640,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
     }) =>
         new RequestContext({
             apiType: 'admin',
-            channel: new Channel({ id: 1 }),
+            store: { id: 1 } as any,
             session: {
                 token: 'mcp-test-session',
                 user: { id: 1, storePermissions: [{ storeId: 1, permissions }] },
@@ -649,7 +648,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
             req: { headers: { origin, ...(authorization ? { authorization } : {}) } } as any,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-        });
+        } as any);
 
     it('rejects cookie-authenticated admin consent from a foreign origin', async () => {
         const oauth = server.app.get(McpOauthService);
@@ -836,7 +835,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
             const { requestToken } = await startShopAuthorization();
             const ctx = new RequestContext({
                 apiType: 'shop',
-                channel: new Channel({ id: 1 }),
+                store: { id: 1 } as any,
                 session: {
                     token: 'mcp-test-session',
                     user: { id: administrator.user.id },
@@ -846,7 +845,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 req: { headers: { authorization: 'Bearer mcp-test' } } as any,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
-            });
+            } as any);
 
             await expect(oauth.approveCustomerRequest(ctx, requestToken, true)).rejects.toThrow(
                 /administrator/,
@@ -930,7 +929,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
             const { requestToken } = await startShopAuthorization();
             const ctx = new RequestContext({
                 apiType: 'shop',
-                channel: new Channel({ id: 1 }),
+                store: { id: 1 } as any,
                 session: {
                     token: 'mcp-test-session',
                     user: { id: customer.user.id },
@@ -938,7 +937,7 @@ describe('McpPlugin OAuth edge & security cases', () => {
                 req: { headers: { origin: 'https://attacker.example.com' } } as any,
                 isAuthorized: true,
                 authorizedAsOwnerOnly: false,
-            });
+            } as any);
 
             await expect(oauth.approveCustomerRequest(ctx, requestToken, true)).rejects.toThrow(
                 /consent page/,
