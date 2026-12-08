@@ -78,6 +78,9 @@ export const testConfig = () => {
 
 class SkippedWriteCheckInterceptor implements EntityInterceptor {
     entities = [VendureEntity];
+    willCreate() {}
+    willUpdate() {}
+    willDelete() {}
 }
 
 /**

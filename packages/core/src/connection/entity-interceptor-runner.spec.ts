@@ -16,6 +16,7 @@ class Note extends VendureEntity {
     isDefault: boolean;
     count: number | null;
     deletedAt: Date | null;
+    removedAt: Date | null;
 }
 
 class Other extends VendureEntity {}
@@ -32,7 +33,11 @@ function column(propertyPath: keyof Note) {
     };
 }
 
-function setup(interceptors: EntityInterceptor[], rows: Note[]) {
+function setup(
+    interceptors: EntityInterceptor[],
+    rows: Note[],
+    deleteDateColumn?: ReturnType<typeof column>,
+) {
     const writes = {
         update: vi.fn(() => Promise.resolve({ affected: rows.length })),
         updateAll: vi.fn(() => Promise.resolve({ affected: rows.length })),
@@ -41,10 +46,17 @@ function setup(interceptors: EntityInterceptor[], rows: Note[]) {
         softDelete: vi.fn(() => Promise.resolve({ affected: rows.length })),
         decrement: vi.fn(() => Promise.resolve({ affected: rows.length })),
     };
-    const find = vi.fn(() => Promise.resolve(rows));
+    const find = vi.fn((_target: unknown, _options: unknown) => Promise.resolve(rows));
     const metadata = {
         target: Note,
-        columns: [column('id'), column('isDefault'), column('count'), column('deletedAt')],
+        columns: [
+            column('id'),
+            column('isDefault'),
+            column('count'),
+            column('deletedAt'),
+            column('removedAt'),
+        ],
+        deleteDateColumn,
         relationsWithJoinColumns: [],
         ensureEntityIdMap: (id: unknown) => ({ id }),
         findColumnWithPropertyPath: (propertyPath: keyof Note) => column(propertyPath),
@@ -102,7 +114,7 @@ describe('EntityInterceptorRunner', () => {
             [note({ id: 1, isDefault: false }), note({ id: 2, isDefault: true })],
         );
 
-        await manager.update(Note, {}, { isDefault: false });
+        await manager.update(Note, [1, 2], { isDefault: false });
 
         expect(willUpdate).toHaveBeenCalledTimes(1);
         expect(willUpdate.mock.calls[0][1]).toMatchObject({ id: 2, isDefault: false });
@@ -110,6 +122,47 @@ describe('EntityInterceptorRunner', () => {
             before: { id: 2, isDefault: true },
             changedFields: ['isDefault'],
         });
+    });
+
+    it('does not load the rows of a bulk update when the interceptor has no hook which it calls', async () => {
+        const { manager, find, update } = setup(
+            [{ entities: [Note], willCreate: vi.fn() }],
+            [note({ id: 1, isDefault: true })],
+        );
+
+        await manager.update(Note, { isDefault: true }, { isDefault: false });
+
+        expect(find).not.toHaveBeenCalled();
+        expect(update).toHaveBeenCalledWith(Note, { isDefault: true }, { isDefault: false });
+    });
+
+    it('runs no hook for empty criteria, which TypeORM rejects', async () => {
+        const willUpdate = vi.fn();
+        const willDelete = vi.fn();
+        const { manager, find } = setup([{ entities: [Note], willUpdate, willDelete }], [note({ id: 1 })]);
+
+        await manager.update(Note, {}, { isDefault: false });
+        await manager.delete(Note, []);
+        await manager.softDelete(Note, [{}]);
+
+        expect(find).not.toHaveBeenCalled();
+        expect(willUpdate).not.toHaveBeenCalled();
+        expect(willDelete).not.toHaveBeenCalled();
+    });
+
+    it('calls willDelete() for a bulk update which sets a delete date column of another name', async () => {
+        const willUpdate = vi.fn();
+        const willDelete = vi.fn();
+        const { manager } = setup(
+            [{ entities: [Note], willUpdate, willDelete }],
+            [note({ id: 1, removedAt: null })],
+            column('removedAt'),
+        );
+
+        await manager.update(Note, 1, { removedAt: new Date() });
+
+        expect(willUpdate).not.toHaveBeenCalled();
+        expect(willDelete).toHaveBeenCalledTimes(1);
     });
 
     it('calls willDelete(), not willUpdate(), for a bulk update which sets deletedAt', async () => {

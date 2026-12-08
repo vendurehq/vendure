@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 import ms from 'ms';
+import { EntityManager } from 'typeorm';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
 import {
@@ -219,8 +220,9 @@ export class RequestContextService {
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });
-        const transactionManager = config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
-        if (transactionManager) {
+        const transactionManager: EntityManager | undefined =
+            config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
+        if (transactionManager?.queryRunner && !transactionManager.queryRunner.isReleased) {
             (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
         }
         return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;

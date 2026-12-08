@@ -48,7 +48,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
             ...event.updatedColumns.map(column => column.propertyPath),
             ...event.updatedRelations.map(relation => relation.propertyPath),
         ];
-        await this.runner.willUpdate(queryRunner, target, entity, databaseEntity, changedFields);
+        await this.runner.willUpdate(queryRunner, event.metadata, entity, databaseEntity, changedFields);
     }
 
     async beforeRemove(event: RemoveEvent<any> | SoftRemoveEvent<any>) {
@@ -60,7 +60,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         if (entity !== undefined) {
             await this.runner.willDelete(event.queryRunner, target, entity);
         } else if (event.entityId !== undefined) {
-            await this.runner.willDeleteById(
+            await this.runner.runDeleteHooks(
                 event.manager,
                 target,
                 event.metadata.ensureEntityIdMap(event.entityId),
@@ -89,7 +89,7 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         }
         const recovered = manager.merge(metadata.target, manager.create(metadata.target), entity);
         deleteDateColumn.setEntityValue(recovered, null);
-        await this.runner.willUpdate(queryRunner, metadata.target, recovered, databaseEntity, [
+        await this.runner.willUpdate(queryRunner, metadata, recovered, databaseEntity, [
             deleteDateColumn.propertyPath,
         ]);
     }

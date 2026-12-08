@@ -221,6 +221,20 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
         return true;
     }
 
+    @Transaction('manual')
+    @Mutation()
+    async commitInterceptedNotesAfterIgnoredRejection(
+        @Ctx() ctx: RequestContext,
+        @Args() { value, rejected }: { value: string; rejected: string },
+    ) {
+        await this.connection.startTransaction(ctx);
+        const repository = this.connection.getRepository(ctx, InterceptedNote);
+        await repository.save(new InterceptedNote({ value }));
+        await repository.save(new InterceptedNote({ value: rejected })).catch(() => undefined);
+        await this.connection.commitOpenTransaction(ctx);
+        return true;
+    }
+
     @Transaction()
     @Mutation()
     async createInterceptedNotesRecoveringInNestedTransaction(
@@ -285,6 +299,7 @@ class InterceptedNoteResolver extends ShopInterceptedNoteResolver {
                 renameInterceptedNotesWithQueryBuilder(from: String!, to: String!): Boolean!
                 createInterceptedNoteThroughRawConnection(value: String!): Boolean!
                 createInterceptedNotesIgnoringRejection(value: String!, rejected: String!): Boolean!
+                commitInterceptedNotesAfterIgnoredRejection(value: String!, rejected: String!): Boolean!
                 createInterceptedNotesRecoveringInNestedTransaction(
                     value: String!
                     rejected: String!

@@ -31,6 +31,16 @@ type EntityTarget = EntityMetadata['target'];
 type EntityClass = Exclude<EntityTarget, string>;
 type BulkWrite = 'update' | 'delete';
 type Write = 'insert' | BulkWrite;
+type Hook = 'willCreate' | 'willUpdate' | 'willDelete';
+
+/**
+ * The hooks a write can call. An update which sets the delete date calls `willDelete()`.
+ */
+const HOOKS_OF: Record<Write, Hook[]> = {
+    insert: ['willCreate'],
+    update: ['willUpdate', 'willDelete'],
+    delete: ['willDelete'],
+};
 
 type WriteCriteria = Parameters<Repository<ObjectLiteral>['update']>[0];
 type Target = TypeOrmEntityTarget<ObjectLiteral>;
@@ -58,19 +68,24 @@ export class EntityInterceptorRunner {
     }
 
     /**
-     * Calls `willDelete()` instead of `willUpdate()` when the update sets `deletedAt`, which is how
-     * Vendure deletes an entity such as a Product.
+     * Calls `willDelete()` instead of `willUpdate()` when the update sets the delete date, which is
+     * how Vendure deletes an entity such as a Product. Core entities declare `deletedAt` as a plain
+     * column, and plugin entities may use a `@DeleteDateColumn()`.
      */
     willUpdate(
         queryRunner: QueryRunner | undefined,
-        target: EntityTarget,
+        metadata: EntityMetadata,
         entity: ObjectLiteral,
         before: ObjectLiteral,
         changedFields: string[],
     ) {
+        const deleteDateColumn = metadata.deleteDateColumn;
+        const deleteDate = deleteDateColumn
+            ? deleteDateColumn.getEntityValue(entity)
+            : (entity as Partial<SoftDeletable>).deletedAt;
         const isSoftDelete =
-            changedFields.includes('deletedAt') && (entity as Partial<SoftDeletable>).deletedAt != null;
-        return this.run(queryRunner, target, (interceptor, ctx, context) =>
+            changedFields.includes(deleteDateColumn?.propertyPath ?? 'deletedAt') && deleteDate != null;
+        return this.run(queryRunner, metadata.target, (interceptor, ctx, context) =>
             isSoftDelete
                 ? interceptor.willDelete?.(ctx, entity as VendureEntity, context)
                 : interceptor.willUpdate?.(ctx, entity as VendureEntity, {
@@ -85,25 +100,6 @@ export class EntityInterceptorRunner {
         return this.run(queryRunner, target, (interceptor, ctx, context) =>
             interceptor.willDelete?.(ctx, entity as VendureEntity, context),
         );
-    }
-
-    /**
-     * Calls `willDelete()` for the row with the id, which is loaded first. TypeORM passes only the id
-     * of a row which save() deletes because it was removed from a relation with
-     * `orphanedRowAction: 'delete'`.
-     */
-    async willDeleteById(manager: EntityManager, target: EntityTarget, id: ObjectLiteral) {
-        if (!this.isIntercepted(manager.queryRunner, target)) {
-            return;
-        }
-        const row = await manager.findOne(target, {
-            where: id,
-            withDeleted: true,
-            loadEagerRelations: false,
-        });
-        if (row) {
-            await this.willDelete(manager.queryRunner, row.constructor, row);
-        }
     }
 
     /**
@@ -130,7 +126,10 @@ export class EntityInterceptorRunner {
                             ...rest: [options?: UpdateOptions]
                         ) =>
                             this.intercepted(
-                                () => this.runUpdateHooks(target, entity, criteria, () => values),
+                                () =>
+                                    isEmptyCriteria(criteria)
+                                        ? Promise.resolve()
+                                        : this.runUpdateHooks(target, entity, criteria, () => values),
                                 () => target.update(entity, criteria, values, ...rest),
                             );
                     case 'updateAll':
@@ -143,7 +142,10 @@ export class EntityInterceptorRunner {
                     case 'softDelete':
                         return (entity: Target, criteria: WriteCriteria) =>
                             this.intercepted(
-                                () => this.runDeleteHooks(target, entity, criteria),
+                                () =>
+                                    isEmptyCriteria(criteria)
+                                        ? Promise.resolve()
+                                        : this.runDeleteHooks(target, entity, criteria),
                                 () => target[prop](entity, criteria),
                             );
                     case 'deleteAll':
@@ -201,19 +203,35 @@ export class EntityInterceptorRunner {
         }
     }
 
-    private async runDeleteHooks(manager: EntityManager, entity: Target, criteria: WriteCriteria) {
-        const { queryRunner } = manager;
-        const metadata = manager.connection.getMetadata(entity);
-        if (!this.isIntercepted(queryRunner, metadata.target)) {
-            return;
+    /**
+     * Calls `willDelete()` for each row which matches, loaded first. The subscriber also calls it
+     * with the id of a row which save() deletes because it was removed from a relation with
+     * `orphanedRowAction: 'delete'`, the only part of the row TypeORM passes.
+     */
+    async runDeleteHooks(manager: EntityManager, entity: Target, criteria: WriteCriteria) {
+        for (const row of await this.loadRows(manager, entity, criteria, 'delete')) {
+            await this.willDelete(manager.queryRunner, row.constructor, row);
         }
-        for (const row of await manager.find(metadata.target, {
+    }
+
+    /**
+     * Loads the rows which a write matches, if an interceptor has a hook which the write calls.
+     */
+    private async loadRows(
+        manager: EntityManager,
+        entity: Target,
+        criteria: WriteCriteria,
+        write: BulkWrite,
+    ) {
+        const metadata = manager.connection.getMetadata(entity);
+        if (!this.isIntercepted(manager.queryRunner, metadata.target, write)) {
+            return [];
+        }
+        return manager.find(metadata.target, {
             where: toWhere(metadata, criteria),
             withDeleted: true,
             loadEagerRelations: false,
-        })) {
-            await this.willDelete(queryRunner, row.constructor, row);
-        }
+        });
     }
 
     /**
@@ -221,7 +239,7 @@ export class EntityInterceptorRunner {
      * the interceptors that are registered for its entity.
      */
     warnOfSkippedBulkWrite(queryRunner: QueryRunner | undefined, target: EntityTarget, write: BulkWrite) {
-        if (this.interceptedBulkWrite.getStore() || !this.isIntercepted(queryRunner, target)) {
+        if (this.interceptedBulkWrite.getStore() || !this.isIntercepted(queryRunner, target, write)) {
             return;
         }
         this.warnOnce(
@@ -238,7 +256,7 @@ export class EntityInterceptorRunner {
      */
     warnOfWriteOutsideTransaction(queryRunner: QueryRunner | undefined, target: EntityTarget, write: Write) {
         const transaction = this.transactionStorage.getTransactionOfRunningWork();
-        if (!transaction || transaction.queryRunner === queryRunner || !this.isWatched(target)) {
+        if (!transaction || transaction.queryRunner === queryRunner || !this.isWatched(target, write)) {
             return;
         }
         this.warnOnce(
@@ -263,48 +281,47 @@ export class EntityInterceptorRunner {
         criteria: WriteCriteria,
         getValues: (before: ObjectLiteral) => ObjectLiteral,
     ) {
-        const metadata = manager.connection.getMetadata(entity);
-        if (!this.isIntercepted(manager.queryRunner, metadata.target)) {
-            return;
-        }
-        for (const before of await manager.find(metadata.target, {
-            where: toWhere(metadata, criteria),
-            withDeleted: true,
-            loadEagerRelations: false,
-        })) {
+        for (const before of await this.loadRows(manager, entity, criteria, 'update')) {
             const rowClass = before.constructor as ObjectType<ObjectLiteral>;
+            const rowMetadata = manager.connection.getMetadata(rowClass);
             const values = getValues(before);
-            const changedFields = getChangedFields(manager.connection.getMetadata(rowClass), before, values);
+            const changedFields = getChangedFields(rowMetadata, before, values);
             if (changedFields.length) {
                 const updated = manager.merge(rowClass, manager.create(rowClass), before, values);
-                await this.willUpdate(manager.queryRunner, rowClass, updated, before, changedFields);
+                await this.willUpdate(manager.queryRunner, rowMetadata, updated, before, changedFields);
             }
         }
     }
 
     /**
      * Whether a write of the table of `target` in the query runner runs interceptors: it is made
-     * while the work of a transaction runs, and the table is watched.
+     * while the work of a transaction runs, and the table is watched for the write.
      */
-    private isIntercepted(queryRunner: QueryRunner | undefined, target: EntityTarget): target is EntityClass {
-        return !!this.transactionStorage.getRunningTransaction(queryRunner) && this.isWatched(target);
+    private isIntercepted(
+        queryRunner: QueryRunner | undefined,
+        target: EntityTarget,
+        write: Write,
+    ): target is EntityClass {
+        return !!this.transactionStorage.getRunningTransaction(queryRunner) && this.isWatched(target, write);
     }
 
     /**
-     * Whether an interceptor lists `tableClass`, a parent class or a subclass of it. A subclass
-     * counts because a write to the table of a parent class, such as `Session`, also writes the rows
-     * of its subclasses.
+     * Whether an interceptor which has a hook the write calls lists `tableClass`, a parent class or a
+     * subclass of it. A subclass counts because a write to the table of a parent class, such as
+     * `Session`, also writes the rows of its subclasses.
      */
-    private isWatched(tableClass: EntityTarget): tableClass is EntityClass {
+    private isWatched(tableClass: EntityTarget, write: Write): tableClass is EntityClass {
         return (
             typeof tableClass === 'function' &&
-            this.configService.entityOptions.entityInterceptors.some(interceptor =>
-                interceptor.entities.some(
-                    entityType =>
-                        entityType === tableClass ||
-                        entityType.isPrototypeOf(tableClass) ||
-                        tableClass.isPrototypeOf(entityType),
-                ),
+            this.configService.entityOptions.entityInterceptors.some(
+                interceptor =>
+                    HOOKS_OF[write].some(hook => hook in interceptor) &&
+                    interceptor.entities.some(
+                        entityType =>
+                            entityType === tableClass ||
+                            entityType.isPrototypeOf(tableClass) ||
+                            tableClass.isPrototypeOf(entityType),
+                    ),
             )
         );
     }
@@ -314,9 +331,6 @@ export class EntityInterceptorRunner {
      * class of it.
      */
     private hooksFor(rowClass: EntityTarget): EntityInterceptor[] {
-        if (typeof rowClass !== 'function') {
-            return [];
-        }
         return this.configService.entityOptions.entityInterceptors.filter(interceptor =>
             interceptor.entities.some(
                 entityType => entityType === rowClass || entityType.isPrototypeOf(rowClass),
@@ -355,6 +369,21 @@ function toWhere(
     return OrmUtils.isPrimitiveCriteria(criteria)
         ? [criteria].flat().map(id => metadata.ensureEntityIdMap(id) as FindOptionsWhere<ObjectLiteral>)
         : criteria;
+}
+
+/**
+ * Whether TypeORM rejects the criteria of `update()`, `delete()` or `softDelete()` as empty. The
+ * hooks are skipped for them, so that no interceptor sees a write which TypeORM then refuses.
+ */
+function isEmptyCriteria(criteria: WriteCriteria): boolean {
+    if (OrmUtils.isPrimitiveCriteria(criteria)) {
+        return OrmUtils.isCriteriaNullOrEmpty(criteria);
+    }
+    const criteriaList: unknown[] = Array.isArray(criteria) ? criteria : [criteria];
+    return (
+        !criteriaList.length ||
+        criteriaList.some(c => c === null || typeof c !== 'object' || !Object.keys(c).length)
+    );
 }
 
 function getChangedFields(metadata: EntityMetadata, before: ObjectLiteral, values: ObjectLiteral): string[] {

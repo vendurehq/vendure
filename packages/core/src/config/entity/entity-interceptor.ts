@@ -79,9 +79,10 @@ export interface EntityInterceptorUpdateContext<T extends VendureEntity> extends
  * entities which plugins define.
  *
  * Each method returns nothing or an empty string to let the change through, or a message to reject
- * it. A rejection throws a `UserInputError` with that message. The mutation then fails and its
- * transaction rolls back. The guide lists the few places which catch the error instead, such as
- * the merge of a guest order at login.
+ * it. A rejection throws an {@link EntityInterceptorRejection}, a `UserInputError` with that
+ * message, and the transaction rolls back, also when code catches the error and carries on. A
+ * rejection inside a nested `withTransaction()` only rolls back that nested transaction, which is
+ * how the merge of a guest order at login keeps the login working.
  *
  * Vendure translates the message as it does its own error messages, so it can be a translation
  * key. A message which is not a key is returned as it is.

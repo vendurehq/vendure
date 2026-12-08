@@ -190,10 +190,9 @@ export class TransactionalConnection {
      * The `options` parameter allows specifying additional configurations, such as the `replicationMode`,
      * which determines whether the repository should interact with the master or replica database.
      *
-     * When an {@link EntityInterceptor} is registered, `update()`, `updateAll()`, `delete()`,
-     * `deleteAll()`, `softDelete()`, `increment()` and `decrement()` of the repository run the
-     * interceptors of the entity. In a transaction, they first load the rows which match, so that
-     * each interceptor gets the rows it checks.
+     * In a transaction, when an {@link EntityInterceptor} lists the entity, `update()`, `updateAll()`,
+     * `delete()`, `deleteAll()`, `softDelete()`, `increment()` and `decrement()` of the repository
+     * load the rows which match and run its interceptors.
      *
      * @param ctx - The RequestContext, which ensures the repository is aware of any existing transactions.
      * @param target - The entity type or schema for which the repository is returned.

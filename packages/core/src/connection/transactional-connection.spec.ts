@@ -68,7 +68,7 @@ describe('TransactionalConnection', () => {
         connection = new TransactionalConnection(
             dataSource,
             {} as any,
-            { authOptions: {}, entityOptions: { entityInterceptors: [] } } as any,
+            { authOptions: {} } as any,
             {} as any,
         );
         ctx = RequestContext.empty();
@@ -138,7 +138,7 @@ describe('TransactionalConnection', () => {
             const lockingConnection = new TransactionalConnection(
                 { options: { type } } as any,
                 transactionWrapper as any,
-                { authOptions: {}, entityOptions: { entityInterceptors: [] } } as any,
+                { authOptions: {} } as any,
                 {} as any,
             );
             const txCtx = RequestContext.empty();

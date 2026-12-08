@@ -338,9 +338,11 @@ describe('EntityInterceptor', () => {
 
     describe('core entity', () => {
         it('runs an interceptor for a parent class for its subclasses', async () => {
+            createdSessions.length = 0;
+
             await adminClient.asSuperAdmin();
 
-            expect(createdSessions).toContain('AuthenticatedSession');
+            expect(createdSessions).toEqual(['AuthenticatedSession']);
         });
 
         it('rejects a create without calling the later interceptors, and saves nothing', async () => {
@@ -594,6 +596,17 @@ describe('EntityInterceptor', () => {
             ).rejects.toThrow(FIRST_REJECTION);
 
             expect(await noteValues()).not.toContain('written-before-ignored-rejection');
+        });
+
+        it('fails commitOpenTransaction() after a rejection in a manual transaction, and saves nothing', async () => {
+            await expect(
+                adminClient.query(commitInterceptedNotesAfterIgnoredRejectionDocument, {
+                    value: 'written-before-manual-commit',
+                    rejected: 'blocked-create',
+                }),
+            ).rejects.toThrow(FIRST_REJECTION);
+
+            expect(await noteValues()).not.toContain('written-before-manual-commit');
         });
 
         it('keeps the writes of a request which recovers from a rejection in a nested transaction', async () => {
@@ -883,6 +896,12 @@ const bulkDeleteInterceptedNotesDocument = gql`
 const createInterceptedNotesIgnoringRejectionDocument = gql`
     mutation CreateInterceptedNotesIgnoringRejection($value: String!, $rejected: String!) {
         createInterceptedNotesIgnoringRejection(value: $value, rejected: $rejected)
+    }
+`;
+
+const commitInterceptedNotesAfterIgnoredRejectionDocument = gql`
+    mutation CommitInterceptedNotesAfterIgnoredRejection($value: String!, $rejected: String!) {
+        commitInterceptedNotesAfterIgnoredRejection(value: $value, rejected: $rejected)
     }
 `;
 
