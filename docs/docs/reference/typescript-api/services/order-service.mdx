@@ -4,7 +4,7 @@ generated: true
 ---
 ## OrderService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="303" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="305" packageName="@vendure/core" />
 
 Contains methods relating to [Order](/reference/typescript-api/entities/order#order) entities.
 
@@ -36,6 +36,7 @@ class OrderService implements OnApplicationBootstrap {
     addItemsToOrder(ctx: RequestContext, orderId: ID, items: AddItemsInput, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
     adjustOrderLine(ctx: RequestContext, orderId: ID, orderLineId: ID, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     adjustOrderLines(ctx: RequestContext, orderId: ID, lines: Array<{ orderLineId: ID; quantity: number; customFields?: { [key: string]: any } }>, relations?: RelationPaths<Order>) => Promise<{ order: Order; errorResults: Array<JustErrorResults<UpdateOrderItemsResult>> }>;
+    adjustOrderLineGroup(ctx: RequestContext, orderId: ID, orderLineGroupId: ID, quantity: number, relations?: RelationPaths<Order>) => Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>>;
     removeItemFromOrder(ctx: RequestContext, orderId: ID, orderLineId: ID) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
     removeItemsFromOrder(ctx: RequestContext, orderId: ID, orderLineIds: ID[]) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
     removeAllItemsFromOrder(ctx: RequestContext, orderId: ID) => Promise<ErrorResultUnion<RemoveOrderItemsResult, Order>>;
@@ -64,6 +65,8 @@ class OrderService implements OnApplicationBootstrap {
     cancelPayment(ctx: RequestContext, paymentId: ID) => Promise<ErrorResultUnion<CancelPaymentResult, Payment>>;
     createFulfillment(ctx: RequestContext, input: FulfillOrderInput) => Promise<ErrorResultUnion<AddFulfillmentToOrderResult, Fulfillment>>;
     getOrderFulfillments(ctx: RequestContext, order: Order) => Promise<Fulfillment[]>;
+    getOrderLineGroups(ctx: RequestContext, orderId: ID) => Promise<OrderLineGroup[]>;
+    getOrderLineGroup(ctx: RequestContext, orderLineGroupId: ID) => Promise<OrderLineGroup | undefined>;
     getOrderSurcharges(ctx: RequestContext, orderId: ID) => Promise<Surcharge[]>;
     cancelOrder(ctx: RequestContext, input: CancelOrderInput) => Promise<ErrorResultUnion<CancelOrderResult, Order>>;
     refundOrder(ctx: RequestContext, input: RefundOrderInput) => Promise<ErrorResultUnion<RefundOrderResult, Refund>>;
@@ -202,7 +205,7 @@ bought, as `ProductVariantService.getPurchasableStatus()` does: the listing in t
 Market and SalesChannel, a price for the buyer, and stock. The check runs in the Store, Market
 and SalesChannel the Order records, for the Customer of the Order. All the customer's lines
 are checked, or only the given `lines`; the lines that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns
-never are.
+never are. A line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) is checked as the ProductVariant of its kit.
 
 A line that fails stays in the Order with its price, and its `notPurchasableReason` records
 why. A line that passes has its reason cleared. Nothing is removed. Returns the checked lines
@@ -264,6 +267,10 @@ An item with a `sellerId` adds the offer of that [Seller](/reference/typescript-
 [Listing](/reference/typescript-api/entities/listing#listing) of the variant in the Store, and is otherwise not listed. Its stock is in the
 Seller's own StockLocations. The same variant from two Sellers, or from a Seller and the shop,
 is two OrderLines.
+
+An item whose ProductVariant is a kit (see [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)) adds units to the
+[OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) of the kit with the same custom fields and Seller, or creates the group
+with one OrderLine for each component. The order limits count the units of the components.
 ### adjustOrderLine
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, customFields?: { [key: string]: any }, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -290,6 +297,17 @@ When `ctx.apiType` is `'shop'`, a quantity change on a line with `customerCanCha
 or a quantity of 0 on a line with `customerCanRemove: false`, returns an
 `OrderLineChangeNotAllowedError`. These lines belong to the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and
 its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may do with them.
+
+A quantity change on a line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) returns an
+`OrderLineChangeNotAllowedError` in every API: use `adjustOrderLineGroup()` instead.
+### adjustOrderLineGroup
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>, quantity: number, relations?: RelationPaths<<a href='/reference/typescript-api/entities/order#order'>Order</a>>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}  since="4.0.0"  />
+
+Sets the units of the kit of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup), and the quantity of each line of the
+group to match. A quantity of 0 removes the group with its lines. The units are limited to
+what the saleable stock of the components allows, with an `InsufficientStockError`; when no
+unit is left, the group is removed. The order limits count the units of the components.
 ### removeItemFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -314,6 +332,8 @@ When `ctx.apiType` is `'shop'`, removing a line with `customerCanRemove: false` 
 `OrderLineChangeNotAllowedError`, and nothing is removed. These lines belong to the
 [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy), and its [OrderPricingLineToAdd](/reference/typescript-api/orders/order-pricing-line-to-add#orderpricinglinetoadd) sets what the customer may
 do with them.
+
+Removing a line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) removes the group with all its lines.
 ### removeAllItemsFromOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveOrderItemsResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -485,11 +505,21 @@ Creates a new Fulfillment associated with the given Order and OrderItems.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/fulfillment#fulfillment'>Fulfillment</a>[]>`}   />
 
 Returns an array of all Fulfillments associated with the Order.
+### getOrderLineGroups
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>[]>`}  since="4.0.0"  />
+
+Returns the kits of the Order (see [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)), with their lines.
+### getOrderLineGroup
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLineGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a> | undefined>`}  since="4.0.0"  />
+
+Returns the OrderLineGroup with the given id, with its lines.
 ### getOrderSurcharges
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>[]>`}   />
 
-Returns an array of all Surcharges associated with the Order.
+
 ### cancelOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CancelOrderInput) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><CancelOrderResult, <a href='/reference/typescript-api/entities/order#order'>Order</a>>>`}   />
@@ -604,7 +634,7 @@ otherwise. Invoked on the active-order read path.
 </div>
 ## RepriceOrderInput
 
-<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="261" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/order.service.ts" sourceLine="263" packageName="@vendure/core" since="4.0.0" />
 
 What `OrderService.repriceOrder` prices, and why.
 

@@ -3106,6 +3106,7 @@ input IDOperators {
     ID: '/reference/graphql-api/admin/object-types#id',
     AddItemInput: '/reference/graphql-api/admin/input-types#additeminput',
     OrderLineInput: '/reference/graphql-api/admin/input-types#orderlineinput',
+    OrderLineGroupInput: '/reference/graphql-api/admin/input-types#orderlinegroupinput',
     SurchargeInput: '/reference/graphql-api/admin/input-types#surchargeinput',
     UpdateOrderAddressInput: '/reference/graphql-api/admin/input-types#updateorderaddressinput',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3119,6 +3120,8 @@ input IDOperators {
   orderId: ID!
   addItems: [AddItemInput!]
   adjustOrderLines: [OrderLineInput!]
+  """Sets the quantity of kits. A lower quantity cancels units of each line of the group. Since 4.0.0"""
+  adjustOrderLineGroups: [OrderLineGroupInput!]
   surcharges: [SurchargeInput!]
   updateShippingAddress: UpdateOrderAddressInput
   updateBillingAddress: UpdateOrderAddressInput
@@ -3335,6 +3338,24 @@ input NumberOperators {
   pricingStatus: StringOperators
   _and: [OrderFilterParameter!]
   _or: [OrderFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="orderlinegroupinput"></a>
+
+## OrderLineGroupInput
+
+<GraphQLDoc
+  type="input"
+  typeName="OrderLineGroupInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input OrderLineGroupInput {
+  orderLineGroupId: ID!
+  quantity: Int!
 }`}
 </GraphQLDoc>
 

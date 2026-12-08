@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="41" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="42" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -39,6 +39,13 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order, order => order.lines, { onDelete: 'CASCADE' })
     order: Order;
+    @Index()
+    @ManyToOne(type => OrderLineGroup, group => group.lines, { nullable: true, onDelete: 'CASCADE' })
+    group?: OrderLineGroup | null;
+    @EntityId({ nullable: true })
+    groupId?: ID | null;
+    @Column({ type: 'int', nullable: true })
+    groupQuantity?: number | null;
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];
     @OneToMany(type => Sale, sale => sale.orderLine)
@@ -179,6 +186,23 @@ The [ProductVariant](/reference/typescript-api/entities/product-variant#productv
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`}   />
 
 
+### group
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a> | null`}  since="4.0.0"  />
+
+The kit which the line is a component of, or `null` for a line which is not part of a kit.
+See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
+### groupId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### groupQuantity
+
+<MemberInfo kind="property" type={`number | null`}  since="4.0.0"  />
+
+For a line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup): the units of the component which one unit of the kit
+contains. Fixed when the group is created. `null` for a line which is not part of a kit.
 ### linesReferences
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-reference#orderlinereference'>OrderLineReference</a>[]`}   />
