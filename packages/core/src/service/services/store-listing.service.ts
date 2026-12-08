@@ -100,26 +100,30 @@ export class StoreListingService {
      * @description
      * A page of the Stores which the active administrator reads the catalog of, sorted by code: every
      * Store in a global context for a global role assignment, the Stores of their Store role
-     * assignments otherwise. A context which is not global reads only its own Store.
+     * assignments otherwise. A Store context, and a Seller context in a Store, read only that Store.
+     * A Seller context without a Store reads the Stores in which its Seller has a Listing, in any
+     * status.
      */
     async findStoresInScope(
         ctx: RequestContext,
         options: StoreListingListOptions = {},
     ): Promise<PaginatedList<Store>> {
         const { take, skip } = this.getTakeSkip(options);
-        if (!ctx.isGlobal) {
-            // A Store context, or a Seller context with or without a Store
-            // TODO(v4-channels P10-6): a Seller context lists the Stores of its Seller's Listings once the Dashboard shows them.
+        const sellerWithoutStore = ctx.isSellerContext && !ctx.store;
+        if (!ctx.isGlobal && !sellerWithoutStore) {
+            // A Store context, or a Seller context in a Store
             const store = ctx.store;
             const code = options.storeCode?.toLowerCase();
             const matches = store && (!code || store.code.toLowerCase().includes(code));
             const page = matches && skip === 0 && take > 0 ? [store] : [];
             return { items: page, totalItems: matches ? 1 : 0 };
         }
-        const scopes = await this.roleService.getActiveUserVisibleScopes(ctx, [
-            Permission.ReadCatalog,
-            Permission.ReadProduct,
-        ]);
+        const scopes = sellerWithoutStore
+            ? undefined
+            : await this.roleService.getActiveUserVisibleScopes(ctx, [
+                  Permission.ReadCatalog,
+                  Permission.ReadProduct,
+              ]);
         if (scopes && !scopes.all && !scopes.storeIds.length) {
             return { items: [], totalItems: 0 };
         }
@@ -130,7 +134,16 @@ export class StoreListingService {
             .addOrderBy('store.id', 'ASC')
             .skip(skip)
             .take(take);
-        if (scopes && !scopes.all) {
+        if (sellerWithoutStore) {
+            // The Stores in which the Seller has a Listing, in any status
+            const sellerStoreIds = qb
+                .subQuery()
+                .select('listing.storeId')
+                .from(Listing, 'listing')
+                .where('listing.sellerId = :sellerId')
+                .getQuery();
+            qb.andWhere(`store.id IN ${sellerStoreIds}`, { sellerId: ctx.sellerId });
+        } else if (scopes && !scopes.all) {
             qb.andWhere('store.id IN (:...storeIds)', { storeIds: scopes.storeIds });
         }
         if (options.storeCode) {

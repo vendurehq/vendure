@@ -5374,6 +5374,8 @@ export type Order = Node & {
   promotions: Array<Promotion>;
   /** The SalesChannel the Order was placed through. Since 4.0.0 */
   salesChannelId?: Maybe<Scalars['ID']['output']>;
+  /** The Seller of a seller Order. Null for any other Order. Since 4.0.0 */
+  seller?: Maybe<Seller>;
   /** The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0 */
   sellerId?: Maybe<Scalars['ID']['output']>;
   sellerOrders?: Maybe<Array<Order>>;
@@ -7429,8 +7431,9 @@ export type Query = {
   productOptions: ProductOptionList;
   /**
    * The listing of a Product in each Store the active administrator reads the catalog of: one row
-   * per Store, paged and sorted by Store code. In a Store context, only that Store. A Store can list
-   * the Product without a row (see the implicit field), and such Stores are included. Since 4.0.0
+   * per Store, paged and sorted by Store code. In a Store context, only that Store. A Seller context
+   * without a Store reads the Stores in which its Seller has a Listing. A Store can list the Product
+   * without a row (see the implicit field), and such Stores are included. Since 4.0.0
    */
   productStoreListings: ProductStoreListingList;
   /** Get a ProductVariant by id */
