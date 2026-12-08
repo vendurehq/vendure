@@ -1047,7 +1047,7 @@ class SellerChannelConversion {
                 blocking.add(lastSegment(reference.table));
             }
         }
-        return [...blocking].sort();
+        return [...blocking].sort((a, b) => a.localeCompare(b));
     }
 }
 
