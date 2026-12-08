@@ -18,7 +18,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { graphql } from './graphql/graphql-admin';
 import {
-    createChannelDocument,
     createCustomerDocument,
     setOrderCustomerDocument,
     updateChannelDocument,
@@ -234,9 +233,7 @@ describe('CustomerPool Admin API', () => {
         const stores = server.app.get(TransactionalConnection).rawConnection.getRepository(Store);
         const storeCount = await stores.count();
         const notFound = 'No CustomerPool with the id "999" could be found';
-        await expect(
-            adminClient.query(createChannelDocument, { input: channelInput('unknown-pool', 'T_999') }),
-        ).rejects.toThrow(notFound);
+        await expect(addStore('unknown-pool', 'T_999')).rejects.toThrow(notFound);
         await expect(
             adminClient.query(updateChannelDocument, {
                 input: { id: pooledChannelId, customerPoolId: 'T_999' },
@@ -265,9 +262,7 @@ describe('CustomerPool Admin API', () => {
                 adminClient.query(updatePoolDocument, { input: { id: poolId, code: 'x' } }),
             ).rejects.toThrow(forbidden);
             await expect(adminClient.query(deletePoolDocument, { id: poolId })).rejects.toThrow(forbidden);
-            await expect(
-                adminClient.query(createChannelDocument, { input: channelInput('refused', poolId) }),
-            ).rejects.toThrow(forbidden);
+            await expect(addStore('refused', poolId)).rejects.toThrow(forbidden);
             await expect(
                 adminClient.query(updateChannelDocument, {
                     input: { id: pooledChannelId, customerPoolId: defaultPoolId },

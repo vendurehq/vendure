@@ -22,7 +22,6 @@ import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     deleteAdministratorDocument,
     deleteChannelDocument,
@@ -1218,16 +1217,14 @@ describe('Role resolver', () => {
             await adminClient.asUserWithCredentials('channel-creator@test.com', 'test');
 
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'created-by-store-admin',
-                        token: 'created-by-store-admin-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code: 'created-by-store-admin',
+                    token: 'created-by-store-admin-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }, 'You are not currently authorized to perform this action')();
 
@@ -1258,22 +1255,30 @@ describe('Role resolver', () => {
                 await adminClient.asUserWithCredentials(emailAddress, 'test');
             }
 
-            it('a global CreateStore holder can create a Channel', async () => {
+            const createStoreMutationDocument = graphql(`
+                mutation CreateStoreForRolePermissionTest($input: CreateStoreInput!) {
+                    createStore(input: $input) {
+                        id
+                        code
+                    }
+                }
+            `);
+
+            it('a global CreateStore holder can create a Store', async () => {
                 await loginAsGlobalHolder(Permission.CreateStore, 'creator');
-                const { createChannel } = await adminClient.query(createChannelDocument, {
+                const { createStore: created } = await adminClient.query(createStoreMutationDocument, {
                     input: {
                         code: 'created-by-create-store',
                         token: 'created-by-create-store-token',
                         defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
+                        currencyCode: CurrencyCode.GBP,
                         pricesIncludeTax: true,
                         defaultShippingZoneId: 'T_1',
                         defaultTaxZoneId: 'T_1',
                     },
                 });
-                channelGuard.assertSuccess(createChannel);
-                expect(createChannel.code).toBe('created-by-create-store');
-                createdChannelId = createChannel.id;
+                expect(created.code).toBe('created-by-create-store');
+                createdChannelId = created.id;
             });
 
             it('a global UpdateStore holder can update a Channel', async () => {

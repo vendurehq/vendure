@@ -26,7 +26,7 @@ import {
     StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,7 +41,6 @@ import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -230,18 +229,16 @@ describe('Store globalCatalog', () => {
     }
 
     async function createChannel(code: string) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: code,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        return (channel as { id: string }).id;
+        return storeId;
     }
 
     async function deleteDefaultStoreRow(productId: number) {
@@ -1074,6 +1071,7 @@ describe('Store globalCatalog', () => {
         const events: StoreGlobalCatalogEvent[] = [];
 
         beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             switchChannelId = await createChannel('switch-store');
             server.app
                 .get(EventBus)

@@ -10,7 +10,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -289,16 +288,14 @@ describe('Zone and TaxRate owners', () => {
         )();
         await assertThrowsWithMessage(
             () =>
-                adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'tax-store-c',
-                        token: 'tax-store-c-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: storeAZoneId,
-                        defaultTaxZoneId: 'T_1',
-                    },
+                createStore(adminClient, {
+                    code: 'tax-store-c',
+                    token: 'tax-store-c-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: storeAZoneId,
+                    defaultTaxZoneId: 'T_1',
                 }),
             'is owned by a Store',
         )();
