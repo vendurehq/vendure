@@ -1,12 +1,13 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ID } from '@vendure/common/lib/shared-types';
 
+import { Translated } from '../../../common/types/locale-types';
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Market } from '../../../entity/market/market.entity';
 import { Country } from '../../../entity/region/country.entity';
 import { StockLocation } from '../../../entity/stock-location/stock-location.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { MarketService } from '../../../service/services/market.service';
-import { ZoneService } from '../../../service/services/zone.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
@@ -14,7 +15,7 @@ import { Ctx } from '../../decorators/request-context.decorator';
 export class MarketEntityResolver {
     constructor(
         private marketService: MarketService,
-        private zoneService: ZoneService,
+        private connection: TransactionalConnection,
     ) {}
 
     @ResolveField()
@@ -23,7 +24,7 @@ export class MarketEntityResolver {
     }
 
     @ResolveField()
-    countries(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<Country[]> {
+    countries(@Ctx() ctx: RequestContext, @Parent() market: Market): Promise<Array<Translated<Country>>> {
         return this.marketService.getCountries(ctx, market);
     }
 
@@ -32,7 +33,13 @@ export class MarketEntityResolver {
         if (market.defaultTaxZone) {
             return market.defaultTaxZone;
         }
-        return market.defaultTaxZoneId ? this.zoneService.findOne(ctx, market.defaultTaxZoneId) : undefined;
+        if (!market.defaultTaxZoneId) {
+            return undefined;
+        }
+        const zone = await this.connection
+            .getRepository(ctx, Zone)
+            .findOne({ where: { id: market.defaultTaxZoneId } });
+        return zone ?? undefined;
     }
 
     @ResolveField()
@@ -43,9 +50,13 @@ export class MarketEntityResolver {
         if (market.defaultShippingZone) {
             return market.defaultShippingZone;
         }
-        return market.defaultShippingZoneId
-            ? this.zoneService.findOne(ctx, market.defaultShippingZoneId)
-            : undefined;
+        if (!market.defaultShippingZoneId) {
+            return undefined;
+        }
+        const zone = await this.connection
+            .getRepository(ctx, Zone)
+            .findOne({ where: { id: market.defaultShippingZoneId } });
+        return zone ?? undefined;
     }
 }
 

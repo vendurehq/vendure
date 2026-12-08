@@ -38,10 +38,13 @@ export class SettingsStoreAdminResolver {
             .filter(({ config }) => {
                 const scopeType = this.settingsStoreService.getScopeType(config);
                 if (
-                    (ctx.isGlobal || !ctx.store) &&
+                    ctx.store?.id == null &&
                     (scopeType === SettingsStoreScopeType.STORE ||
                         scopeType === SettingsStoreScopeType.USER_AND_STORE)
                 ) {
+                    return false;
+                }
+                if (!ctx.activeUserId && scopeType === SettingsStoreScopeType.USER_AND_STORE) {
                     return false;
                 }
                 return true;
