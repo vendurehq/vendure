@@ -1,8 +1,10 @@
 import { RelationSelector } from '@/vdb/components/data-input/relation-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { XIcon } from 'lucide-react';
 import { ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -117,15 +119,23 @@ function CatalogItemTable({
                     </TableHeader>
                     <TableBody>
                         {items.map(item => (
-                            <TableRow key={item.id}>
+                            <TableRow key={item.id} className="group/row">
                                 <TableCell>
-                                    <Link
-                                        to={kind === 'product' ? '/products/$id' : '/product-variants/$id'}
-                                        params={{ id: item.id }}
-                                        className="hover:underline"
+                                    <DataTableRowLink
+                                        render={
+                                            <Link
+                                                to={
+                                                    kind === 'product'
+                                                        ? '/products/$id'
+                                                        : '/product-variants/$id'
+                                                }
+                                                params={{ id: item.id }}
+                                                preload={false}
+                                            />
+                                        }
                                     >
                                         {item.name ?? item.id}
-                                    </Link>
+                                    </DataTableRowLink>
                                 </TableCell>
                                 {kind === 'variant' ? <TableCell>{item.sku}</TableCell> : null}
                                 <TableCell className="w-10">
@@ -134,6 +144,7 @@ function CatalogItemTable({
                                             type="button"
                                             variant="ghost"
                                             size="icon"
+                                            className="relative z-10"
                                             disabled={disabled}
                                             aria-label={t`Remove`}
                                             onClick={() => onRemove(item.id)}
@@ -147,9 +158,7 @@ function CatalogItemTable({
                     </TableBody>
                 </Table>
             ) : (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>None</Trans>
-                </p>
+                <EmptyState size="sm" title={<Trans>None</Trans>} />
             )}
         </div>
     );
