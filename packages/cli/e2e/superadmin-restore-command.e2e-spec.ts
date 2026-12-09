@@ -7,6 +7,8 @@ import * as path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCommandInHarness } from '../src/command-host/__tests__/command-harness.js';
+import { loadMergedManifest } from '../src/command-host/manifest.js';
+import { isExposed } from '../src/command-host/mcp/server.js';
 import { superadminRestoreDefinition } from '../src/commands/superadmin/restore/superadmin-restore.command.js';
 
 import { config } from './fixtures/superadmin-restore-project/src/vendure-config.js';
@@ -30,9 +32,10 @@ function run(input: Record<string, unknown>) {
 /** Runs the command with the consent its preview asks for, as a caller that agreed would. */
 async function runWithConsent(input: Record<string, unknown>) {
     const first = await run(input);
+    expect(first.envelope.status).toBe('incomplete');
     const need = first.envelope.needs?.find(n => n.kind === 'consent');
     if (!need || need.kind !== 'consent') {
-        return first;
+        throw new Error('Expected the command to ask for consent');
     }
     return run({ ...input, [need.consent]: need.digest });
 }
@@ -154,7 +157,15 @@ describe('Restore SuperAdmin command E2E', { timeout: 120_000 }, () => {
         expect(await passwordMatches('superadmin', 'superadmin')).toBe(true);
     });
 
-    it('is not offered as an MCP tool', () => {
-        expect(superadminRestoreDefinition.expose).toEqual({ mcp: false });
+    it('is not offered as an MCP tool', async () => {
+        // Built from the command declarations, as the MCP server builds its tool list
+        const commands = await loadMergedManifest({
+            coreManifestFile: '/nonexistent/vendure-commands.json',
+            plugins: [],
+        });
+        const command = commands.find(c => c.path.join(' ') === 'superadmin restore');
+
+        expect(command).toBeDefined();
+        expect(command && isExposed(command)).toBe(false);
     });
 });
