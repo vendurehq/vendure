@@ -1,0 +1,25 @@
+{{> header title="You've been invited" }}
+
+<mj-section background-color="#fafafa">
+    <mj-column>
+        <mj-text color="#525252">
+            {{#if invitedByName}}{{ invitedByName }} added you{{else}}You have been added{{/if}} as an administrator.
+            Choose a password to finish setting up your account.
+        </mj-text>
+
+        <mj-button font-family="Helvetica"
+                   background-color="#f45e43"
+                   color="white"
+                   href="{{ adminInviteUrl }}?token={{ inviteToken }}">
+            Accept invite
+        </mj-button>
+
+        <mj-text color="#525252">
+            The link works once and expires in {{ inviteLinkLifetime }}. If you weren't expecting this email, you can ignore it.
+        </mj-text>
+
+    </mj-column>
+</mj-section>
+
+
+{{> footer }}

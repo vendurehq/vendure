@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
     AccountRegistrationEvent,
+    AdministratorInvitedEvent,
     AdministratorPasswordResetEvent,
     ConfigService,
     EntityHydrator,
@@ -23,6 +24,7 @@ import { EmailPluginOptions } from '../types';
 import { EmailEventHandler } from './event-handler';
 import {
     mockAccountRegistrationEvent,
+    mockAdminInviteEvent,
     mockAdminPasswordResetEvent,
     mockEmailAddressChangeEvent,
     mockOrderStateTransitionEvent,
@@ -102,6 +104,54 @@ export const adminPasswordResetHandler = new EmailEventListener('admin-password-
     }))
     .setMockEvent(mockAdminPasswordResetEvent);
 
+/**
+ * Describes how long an invite link works for, e.g. "7 days" or "12 hours", for the invite email.
+ */
+function describeLinkLifetime(invitedAt: Date | null, expiresAt: Date): string {
+    const lifetimeMs = expiresAt.getTime() - (invitedAt ?? new Date()).getTime();
+    const units: Array<[string, number]> = [
+        ['day', 24 * 60 * 60 * 1000],
+        ['hour', 60 * 60 * 1000],
+        ['minute', 60 * 1000],
+    ];
+    for (const [unit, unitMs] of units) {
+        const count = Math.floor(lifetimeMs / unitMs);
+        if (count >= 1) {
+            return `${count} ${unit}${count === 1 ? '' : 's'}`;
+        }
+    }
+    return 'less than a minute';
+}
+
+export const adminInviteHandler = new EmailEventListener('admin-invite')
+    .on(AdministratorInvitedEvent)
+    .loadData(async ({ injector }) => {
+        // Without this variable, the invite link would render as a dead relative URL.
+        const { globalTemplateVars } = injector.get<EmailPluginOptions>(EMAIL_PLUGIN_OPTIONS);
+        if (typeof globalTemplateVars !== 'function' && globalTemplateVars?.adminInviteUrl == null) {
+            Logger.warn(
+                'The "adminInviteUrl" global template variable is not set, so the link in the ' +
+                    '"admin-invite" email will not work. Set it in the EmailPlugin `globalTemplateVars` ' +
+                    'to the URL of your Dashboard accept-invite page, e.g. "https://my-server.com/dashboard/accept-invite".',
+                loggerCtx,
+            );
+        }
+        return {};
+    })
+    .setRecipient(event => event.administrator.emailAddress)
+    .setFrom('{{ fromAddress }}')
+    .setSubject("You've been invited as an administrator")
+    .setTemplateVars(event => ({
+        inviteToken: event.user.getNativeAuthenticationMethod().verificationToken,
+        firstName: event.administrator.firstName,
+        invitedByName: event.invitedBy
+            ? `${event.invitedBy.firstName} ${event.invitedBy.lastName}`.trim()
+            : undefined,
+        inviteExpiresAt: event.expiresAt,
+        inviteLinkLifetime: describeLinkLifetime(event.administrator.invitedAt, event.expiresAt),
+    }))
+    .setMockEvent(mockAdminInviteEvent);
+
 export const emailAddressChangeHandler = new EmailEventListener('email-address-change')
     .on(IdentifierChangeRequestEvent)
     .setRecipient(event => event.user.getNativeAuthenticationMethod().pendingIdentifier!)
@@ -117,6 +167,7 @@ export const defaultEmailHandlers: Array<EmailEventHandler<any, any>> = [
     emailVerificationHandler,
     passwordResetHandler,
     adminPasswordResetHandler,
+    adminInviteHandler,
     emailAddressChangeHandler,
 ];
 
