@@ -37,7 +37,6 @@ const WINTER = '2026-01-15T12:00:00.000Z';
 // hold one of them, and pre-v4 Vendure read it back as the first.
 const DST_FIRST = '2026-10-25T00:30:00.000Z';
 const DST_SECOND = '2026-10-25T01:30:00.000Z';
-const DB_NAME = 'e2e_timezone_migration_e2e_spec_ts';
 // The consistency check needs at least 3 orders in a month
 const ORDER_COUNT = 3;
 
@@ -102,9 +101,9 @@ function within(iso: string, [start, end]: [number, number]) {
 }
 
 describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
-    const legacy = createTestEnvironment(config('timestamp'));
+    const legacyConfig = config('timestamp');
+    const legacy = createTestEnvironment(legacyConfig);
     const migratedConfig = config('timestamptz');
-    (migratedConfig.dbConnectionOptions as any).database = DB_NAME;
     const migrated = createTestEnvironment(migratedConfig);
 
     const originalTz = process.env.TZ;
@@ -115,6 +114,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
     let legacyOrder: any;
     let dbOptions: DataSourceOptions;
     let dataSource: DataSource;
+    let dbName: string;
 
     beforeAll(async () => {
         process.env.TZ = PROCESS_TZ;
@@ -131,6 +131,8 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
             customerCount: 1,
         });
+        dbName = (legacyConfig.dbConnectionOptions as any).database;
+        (migratedConfig.dbConnectionOptions as any).database = dbName;
         await legacy.adminClient.asSuperAdmin();
         let start = Date.now();
         const { createPromotion } = await legacy.adminClient.query(CREATE_PROMOTION, {
@@ -163,7 +165,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
 
         // The v4 entity metadata (timestamptz), without starting a server
         const runtimeConfig = await preBootstrapConfig(migratedConfig);
-        dbOptions = { ...(runtimeConfig.dbConnectionOptions as any), database: DB_NAME, synchronize: false };
+        dbOptions = { ...(runtimeConfig.dbConnectionOptions as any), database: dbName, synchronize: false };
         dataSource = new DataSource({ ...(dbOptions as any), migrations: [] });
         await dataSource.initialize();
     }, TEST_SETUP_TIMEOUT_MS);
@@ -359,7 +361,7 @@ describe.skipIf(!isPostgres)('timestamp to timestamptz migration', () => {
         const legacyOptions = (await preBootstrapConfig(config('timestamp'))).dbConnectionOptions;
         try {
             await expect(
-                initializeDataSource({ ...(legacyOptions as any), database: DB_NAME, synchronize: true }),
+                initializeDataSource({ ...(legacyOptions as any), database: dbName, synchronize: true }),
             ).rejects.toThrow(/Synchronizing would drop and re-create them/);
         } finally {
             await preBootstrapConfig(migratedConfig);
