@@ -39,8 +39,9 @@ While an Administrator is disabled:
 
 - Logging in fails with the same `InvalidCredentialsError` as a wrong password.
 - Their sessions are ended at once.
-- The API keys they own are refused. The keys are not revoked, and work again once the Administrator
-  is enabled.
+- The API keys they created keep working. An API key is a credential of the store, with its own
+  roles, and not a personal token of the Administrator who created it. Delete or rotate the keys of
+  someone who should lose access.
 - A password reset request does nothing, and a reset link sent earlier no longer works.
 
 An Administrator cannot disable themselves, and the last enabled SuperAdmin cannot be disabled. Only
