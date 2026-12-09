@@ -310,6 +310,10 @@ export class UserService {
      * User's sessions, so that it is logged out at once. ApiKeys are not affected, as for a
      * soft-deleted User.
      *
+     * This method does not check that the User is not the active user, or that an enabled
+     * SuperAdmin remains. To disable an Administrator, use {@link AdministratorService.update},
+     * which checks both.
+     *
      * @since 4.0.0
      */
     async setEnabled(ctx: RequestContext, userId: ID, enabled: boolean): Promise<void> {
