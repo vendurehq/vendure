@@ -35,7 +35,8 @@ import { StoreSalesChannelsTable } from './components/store-sales-channels-table
 import { STORE_DETAIL_PAGE_ID, useStoreDetail } from './hooks/use-store-detail.js';
 import { storeDetailDocument } from './stores.graphql.js';
 
-const pageId = STORE_DETAIL_PAGE_ID;
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof STORE_DETAIL_PAGE_ID = 'store-detail';
 
 export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
     component: StoreDetailPage,
