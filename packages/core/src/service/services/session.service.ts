@@ -124,9 +124,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit, 
      * `onApplicationShutdown`.
      */
     async beforeApplicationShutdown() {
-        // The EventBus delivers an event of a committed transaction one macrotask after the commit
-        // (see TransactionSubscriber), so an eviction may not have started yet. Its timer was set
-        // before this one, so it runs first.
+        // The EventBus delivers the event of a committed transaction after a `delay(0)` timer in
+        // TransactionSubscriber.awaitTransactionEvent, so its eviction may not have started yet.
+        // That timer was set before the one below, so the event is delivered and its eviction
+        // tracked before `unawaitedEvictions` is read.
         await new Promise(resolve => setTimeout(resolve, 0));
         await Promise.allSettled([...this.unawaitedEvictions]);
     }
