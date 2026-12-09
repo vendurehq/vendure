@@ -127,6 +127,9 @@ export class TransactionWrapper {
         apiInput: EntityInterceptorApiInput | undefined,
         work: (ctx: RequestContext) => Observable<T> | Promise<T>,
     ): Promise<T> {
+        if (!this.entityInterceptorRunner.hasInterceptors) {
+            return lastValueFrom(from(work(ctx)));
+        }
         const transaction: RunningTransaction = {
             ctx,
             queryRunner,

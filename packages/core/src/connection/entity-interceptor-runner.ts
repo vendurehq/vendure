@@ -62,6 +62,10 @@ export class EntityInterceptorRunner {
         private transactionStorage: TransactionStorage,
     ) {}
 
+    get hasInterceptors(): boolean {
+        return this.configService.entityOptions.entityInterceptors.length > 0;
+    }
+
     willCreate(queryRunner: QueryRunner | undefined, target: EntityTarget, entity: ObjectLiteral) {
         return this.run(queryRunner, target, (interceptor, ctx, context) =>
             interceptor.willCreate?.(ctx, entity as VendureEntity, context),
@@ -115,7 +119,7 @@ export class EntityInterceptorRunner {
      * ChannelService tells transactions apart by their manager.
      */
     managerOf(queryRunner: QueryRunner): EntityManager {
-        if (!this.configService.entityOptions.entityInterceptors.length) {
+        if (!this.hasInterceptors) {
             return queryRunner.manager;
         }
         let manager = this.managers.get(queryRunner);

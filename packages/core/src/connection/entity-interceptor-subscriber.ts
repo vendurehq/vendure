@@ -17,7 +17,9 @@ export class EntityInterceptorSubscriber implements EntitySubscriberInterface {
         connection: TransactionalConnection,
         private runner: EntityInterceptorRunner,
     ) {
-        connection.rawConnection.subscribers.push(this);
+        if (runner.hasInterceptors) {
+            connection.rawConnection.subscribers.push(this);
+        }
     }
 
     async beforeInsert(event: InsertEvent<any>) {

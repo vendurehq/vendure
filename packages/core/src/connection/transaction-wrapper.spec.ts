@@ -24,6 +24,7 @@ function mockQueryRunner() {
         isReleased: false,
         isTransactionActive: false,
         manager: {},
+        connection: { createEntityManager: () => ({}) },
         data: {} as Record<string, unknown>,
         query: vi.fn(async (sql: string) => {
             calls.push(sql);
@@ -80,6 +81,8 @@ function mockConnection(type = 'postgres', isolationLevel?: string, { shared = f
 let transactionSubscriber: { announceRollback: ReturnType<typeof vi.fn> };
 
 let transactionStorage: TransactionStorage;
+
+const withInterceptor = { entityInterceptors: [{ entities: [] }] };
 
 function wrapper(entityOptions: Record<string, unknown> = {}) {
     transactionSubscriber = { announceRollback: vi.fn() };
@@ -343,9 +346,25 @@ describe('TransactionWrapper', () => {
     });
 
     describe('getRunningTransaction()', () => {
+        it('returns nothing when no interceptor is configured', async () => {
+            const connection = mockConnection();
+            let seen: RequestContext | undefined;
+            await wrapper().executeInTransaction(
+                ctx,
+                async () => {
+                    seen = transactionStorage.getRunningTransaction(runner)?.ctx;
+                },
+                'auto',
+                undefined,
+                connection,
+            );
+
+            expect(seen).toBeUndefined();
+        });
+
         it('returns the context of the work for its QueryRunner while the work runs', async () => {
             const connection = mockConnection();
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             let seen: Array<RequestContext | undefined> = [];
             let workCtx: RequestContext | undefined;
             await w.executeInTransaction(
@@ -368,7 +387,7 @@ describe('TransactionWrapper', () => {
 
         it('returns nothing to code which the work started but which runs after the work ended', async () => {
             const connection = mockConnection('sqlite', undefined, { shared: true });
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             let afterWork: Promise<RequestContext | undefined> = Promise.resolve(undefined);
             await w.executeInTransaction(
                 ctx,
@@ -387,7 +406,7 @@ describe('TransactionWrapper', () => {
 
         it('returns the context of the current attempt when the work is retried', async () => {
             const connection = mockConnection();
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             const seen: Array<{ found: RequestContext | undefined; ctx: RequestContext }> = [];
             await w.executeInTransaction(
                 ctx,
@@ -408,7 +427,7 @@ describe('TransactionWrapper', () => {
 
         it('returns the context of a nested transaction inside it, and the outer one after it', async () => {
             const connection = mockConnection();
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             const seen: Record<string, RequestContext | undefined> = {};
             await w.executeInTransaction(
                 ctx,
@@ -437,7 +456,7 @@ describe('TransactionWrapper', () => {
 
         it('gives a nested transaction the API input of the transaction around it', async () => {
             const connection = mockConnection();
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             const apiInput = { apiType: 'admin' as const, operation: 'createTag', args: {} };
             let inNested: unknown;
             await w.executeInTransaction(
@@ -463,7 +482,7 @@ describe('TransactionWrapper', () => {
 
         it('returns the context of each request when two requests share a QueryRunner', async () => {
             const connection = mockConnection('sqlite', undefined, { shared: true });
-            const w = wrapper();
+            const w = wrapper(withInterceptor);
             let releaseFirst: () => void = () => undefined;
             const firstMayContinue = new Promise<void>(resolve => (releaseFirst = resolve));
             const seen: Record<string, RequestContext | undefined> = {};
