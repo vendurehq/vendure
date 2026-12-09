@@ -1,3 +1,4 @@
+import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
 import {
     BulkAction,
     DashboardDataTableViewOptionDefaults,
@@ -11,6 +12,10 @@ globalRegistry.register('listQueryDocumentRegistry', new Map<string, DocumentNod
 globalRegistry.register(
     'viewOptionDefaultsRegistry',
     new Map<string, DashboardDataTableViewOptionDefaults>(),
+);
+globalRegistry.register(
+    'additionalColumnsRegistry',
+    new Map<string, Record<string, ColumnDefWithMetaDependencies<any>>>(),
 );
 
 export function getBulkActions(pageId: string, blockId = 'list-table'): BulkAction[] {
@@ -77,4 +82,35 @@ export function addViewOptionDefaults(
 
 function createKey(pageId: string, blockId: string | undefined): string {
     return `${pageId}__${blockId ?? 'list-table'}`;
+}
+
+const emptyAdditionalColumns: Record<string, ColumnDefWithMetaDependencies<any>> = {};
+
+/**
+ * @description
+ * Returns the additional columns that have been registered for the given data table via the
+ * Dashboard Extension API.
+ */
+export function getAdditionalColumns(
+    pageId: string,
+    blockId: string | undefined = 'list-table',
+): Record<string, ColumnDefWithMetaDependencies<any>> {
+    const key = createKey(pageId, blockId);
+    return globalRegistry.get('additionalColumnsRegistry').get(key) || emptyAdditionalColumns;
+}
+
+/**
+ * @description
+ * Registers additional columns for the given data table via the Dashboard Extension API.
+ * Columns registered by multiple extensions are merged, with later registrations winning for
+ * the same column id.
+ */
+export function addAdditionalColumns(
+    pageId: string,
+    blockId: string | undefined,
+    columns: Record<string, ColumnDefWithMetaDependencies<any>>,
+) {
+    const key = createKey(pageId, blockId);
+    const registry = globalRegistry.get('additionalColumnsRegistry');
+    registry.set(key, { ...(registry.get(key) || {}), ...columns });
 }

@@ -1,3 +1,4 @@
+import type { ColumnDefWithMetaDependencies } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { DashboardCustomProviderDefinition } from '@/vdb/framework/extension-api/custom-providers.js';
 import {
     BulkAction,
@@ -36,6 +37,7 @@ export interface GlobalRegistryContents {
     listQueryDocumentRegistry: Map<string, DocumentNode[]>;
     detailQueryDocumentRegistry: Map<string, DocumentNode[]>;
     viewOptionDefaultsRegistry: Map<string, DashboardDataTableViewOptionDefaults>;
+    additionalColumnsRegistry: Map<string, Record<string, ColumnDefWithMetaDependencies<any>>>;
     loginExtensions: DashboardLoginExtensions;
     historyEntries: Map<string, DashboardHistoryEntryComponent['component']>;
     refundDestinations: Map<string, DashboardRefundDestinationDefinition>;

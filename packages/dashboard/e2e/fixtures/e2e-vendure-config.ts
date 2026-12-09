@@ -2,6 +2,7 @@ import { VendureConfig } from '@vendure/core';
 
 import { AlertTestPlugin } from './alert-test-plugin';
 import { FormInputsTestPlugin } from './form-inputs-test-plugin';
+import { OrderColumnsTestPlugin } from './order-columns-test-plugin.js';
 import { RefundDestinationTestPlugin } from './refund-destination-test-plugin';
 import { RelationCfPlugin } from './relation-cf-plugin';
 
@@ -32,5 +33,11 @@ export const config: VendureConfig = {
     paymentOptions: {
         paymentMethodHandlers: [],
     },
-    plugins: [FormInputsTestPlugin, AlertTestPlugin, RefundDestinationTestPlugin, RelationCfPlugin],
+    plugins: [
+        OrderColumnsTestPlugin,
+        FormInputsTestPlugin,
+        AlertTestPlugin,
+        RefundDestinationTestPlugin,
+        RelationCfPlugin,
+    ],
 };

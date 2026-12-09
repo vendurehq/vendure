@@ -1,6 +1,7 @@
 import { parse } from 'graphql';
 
 import {
+    addAdditionalColumns,
     addBulkAction,
     addListQueryDocument,
     addViewOptionDefaults,
@@ -35,6 +36,9 @@ export function registerDataTableExtensions(dataTables?: DashboardDataTableExten
                     const { column, component } = displayComponent;
                     addDisplayComponent({ pageId, blockId, field: column, component });
                 }
+            }
+            if (dataTable.additionalColumns) {
+                addAdditionalColumns(dataTable.pageId, dataTable.blockId, dataTable.additionalColumns);
             }
             if (dataTable.viewOptionDefaults) {
                 addViewOptionDefaults(dataTable.pageId, dataTable.blockId, dataTable.viewOptionDefaults);

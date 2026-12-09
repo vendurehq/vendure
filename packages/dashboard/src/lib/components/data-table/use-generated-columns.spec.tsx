@@ -1,3 +1,5 @@
+import { addAdditionalColumns } from '@/vdb/framework/data-table/data-table-extensions.js';
+import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
 import {
     defineDashboardExtension,
     executeDashboardExtensionCallbacks,
@@ -9,6 +11,7 @@ import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { CellContext, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
 import { getByRole } from '@testing-library/dom';
+import { parse, print } from 'graphql';
 import { act, type ReactNode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -58,8 +61,9 @@ function renderColumnCell(
     pageId: string,
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
+    regenerate = true,
 ): string {
-    return renderCell(generateColumn(pageId, columnId, additionalColumns));
+    return renderCell(generateColumn(pageId, columnId, additionalColumns, regenerate));
 }
 
 function renderCell(column: { cell?: any }, context: CellContext<any, any> = cellContext): string {
@@ -70,13 +74,14 @@ function generateColumn(
     pageId: string,
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
+    regenerate = true,
 ): { id?: string; cell?: any } {
     const captured: { columns?: Array<{ id?: string; cell?: any }> } = {};
 
     function Harness() {
         const { columns } = useGeneratedColumns({
             fields,
-            customizeColumns,
+            customizeColumns: regenerate ? { ...customizeColumns } : customizeColumns,
             additionalColumns,
             includeSelectionColumn: false,
             includeActionsColumn: false,
@@ -95,6 +100,7 @@ function generateColumn(
         </I18nProvider>,
     );
 
+    expect(captured.columns?.filter(c => c.id === columnId)).toHaveLength(1);
     const column = captured.columns?.find(c => c.id === columnId);
     if (!column?.cell) {
         throw new Error(`Column "${columnId}" was not generated`);
@@ -123,7 +129,7 @@ describe('useGeneratedColumns display component precedence', () => {
             pageId,
             blockId: BLOCK_ID,
             field: 'price',
-            component: ({ value }) => <span>{`value:${value as number}`}</span>,
+            component: ({ value }: { value: unknown }) => <span>{`value:${value as number}`}</span>,
         });
 
         expect(renderColumnCell(pageId, 'price')).toBe(`<span>value:${PRICE}</span>`);
@@ -229,7 +235,7 @@ describe('useGeneratedColumns custom field columns', () => {
             pageId,
             blockId: BLOCK_ID,
             field: 'custom1',
-            component: ({ value }) => <span>{`value:${value as string}`}</span>,
+            component: ({ value }: { value: unknown }) => <span>{`value:${value as string}`}</span>,
         });
 
         const column = captured.columns?.find(c => c.id === 'custom1');
@@ -237,6 +243,71 @@ describe('useGeneratedColumns custom field columns', () => {
             throw new Error('Column "custom1" was not generated');
         }
         expect(column.meta?.isCustomField).toBe(true);
+        // A custom field is not a property of the row itself, so the accessor yields undefined.
+        const customFieldContext = {
+            cell: { getValue: () => undefined },
+            column: { id: column.id, columnDef: column },
+            row: { original: { customFields: { custom1: 'custom-field-value' } } },
+        } as unknown as CellContext<any, any>;
+        expect(renderCell(column, customFieldContext)).toBe('<span>value:custom-field-value</span>');
+    });
+    it('preserves replacement metadata through query pruning and rendered data', () => {
+        const pageId = 'replacement-custom-field';
+        const captured: { columns?: Array<{ id?: string; cell?: any; meta?: any }> } = {};
+
+        function Harness() {
+            const { columns } = useGeneratedColumns({
+                fields: [
+                    {
+                        name: 'customFields',
+                        type: 'ProductCustomFields',
+                        nullable: true,
+                        list: false,
+                        isPaginatedList: false,
+                        isScalar: false,
+                    },
+                ],
+                additionalColumns: {
+                    custom1: { cell: () => 'replacement', meta: { isCustomField: false } },
+                } as any,
+                customizeColumns: { custom1: { cell: () => <span>core-custom-field-cell</span> } } as any,
+                includeSelectionColumn: false,
+                includeActionsColumn: false,
+            });
+            captured.columns = columns as any;
+            return null;
+        }
+
+        renderToStaticMarkup(
+            <I18nProvider i18n={i18n}>
+                <PageContext.Provider value={{ pageId }}>
+                    <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                        <Harness />
+                    </PageBlockContext.Provider>
+                </PageContext.Provider>
+            </I18nProvider>,
+        );
+
+        addDisplayComponent({
+            pageId,
+            blockId: BLOCK_ID,
+            field: 'custom1',
+            component: ({ value }: { value: unknown }) => <span>{`value:${value as string}`}</span>,
+        });
+
+        const column = captured.columns?.find(c => c.id === 'custom1');
+        if (!column) {
+            throw new Error('Column "custom1" was not generated');
+        }
+        expect(column.meta?.isCustomField).toBe(true);
+        expect(column.meta?.fieldInfo).toMatchObject({ name: 'custom1' });
+        const query = includeOnlySelectedListFields(
+            parse('query { products { items { id name customFields { custom1 } } totalItems } }'),
+            [{ name: column.id!, isCustomField: column.meta?.isCustomField, dependencies: [] }],
+        );
+        expect(print(query)).toContain('customFields');
+        expect(print(query)).toContain('custom1');
+        expect(print(query)).not.toMatch(/\bname\b/);
         // A custom field is not a property of the row itself, so the accessor yields undefined.
         const customFieldContext = {
             cell: { getValue: () => undefined },
@@ -302,6 +373,73 @@ describe('useGeneratedColumns additionalColumns', () => {
 
         expect(renderCell(column, skuLabelContext)).toBe('<span>late-registered</span>');
     });
+
+    // #5768 — additional columns can render computed values that are nested on a relation
+    it('renders a value computed from nested relation data through an additional column cell', () => {
+        const pageId = 'test-page-additional-column-nested-cell';
+        const column = generateColumn(pageId, 'variantSku', {
+            variantSku: {
+                cell: ({ row }: { row: { original: { productVariant?: { sku: string } } } }) =>
+                    row.original.productVariant?.sku,
+            },
+        } as any);
+        const context = {
+            ...cellContext,
+            row: { original: { productVariant: { sku: 'SKU-1' } } },
+        } as unknown as CellContext<any, any>;
+        expect(renderCell(column, context)).toBe('SKU-1');
+    });
+
+    // #5768 - extensions can customize built-in additional columns.
+    it('lets an extension override a built-in additional column', () => {
+        const pageId = 'test-additional-precedence';
+        defineDashboardExtension({
+            dataTables: [
+                {
+                    pageId,
+                    blockId: BLOCK_ID,
+                    additionalColumns: { inventoryStatus: { cell: () => <span>extension</span> } },
+                },
+            ],
+        });
+        executeDashboardExtensionCallbacks();
+        expect(
+            renderColumnCell(pageId, 'inventoryStatus', {
+                inventoryStatus: { cell: () => <span>built-in</span> },
+            } as any),
+        ).toBe('<span>extension</span>');
+    });
+
+    it('replaces a query-generated column with an additional column of the same id', () => {
+        expect(
+            renderColumnCell('collision-5768', 'sku', {
+                sku: { cell: () => 'override' },
+            } as AdditionalColumns<any>),
+        ).toBe('override');
+    });
+
+    it('applies an additional column registered via the extension API', () => {
+        const pageId = 'test-page-additional-column-via-extension-api';
+
+        defineDashboardExtension({
+            dataTables: [
+                {
+                    pageId,
+                    blockId: BLOCK_ID,
+                    additionalColumns: {
+                        inventoryStatus: {
+                            cell: () => <span>via-extension-api-additional-column</span>,
+                        },
+                    },
+                },
+            ],
+        });
+        executeDashboardExtensionCallbacks();
+
+        expect(renderColumnCell(pageId, 'inventoryStatus')).toBe(
+            '<span>via-extension-api-additional-column</span>',
+        );
+    });
 });
 
 /**
@@ -313,11 +451,13 @@ function mountGeneratedTable(
     pageId: string,
     cell: () => ReactNode,
     additionalColumns?: AdditionalColumns<any>,
+    regenerate = true,
 ) {
+    const customizeColumns = { price: { cell } } as any;
     function Table() {
         const { columns } = useGeneratedColumns({
             fields,
-            customizeColumns: { price: { cell } } as any,
+            customizeColumns: regenerate ? { ...customizeColumns } : customizeColumns,
             additionalColumns,
             includeSelectionColumn: false,
             includeActionsColumn: false,
@@ -362,6 +502,19 @@ function mountGeneratedTable(
 }
 
 describe('useGeneratedColumns mounted table', () => {
+    it('uses an updated extension registration on the next render', () => {
+        const pageId = 'updated-columns-5768';
+        addAdditionalColumns(pageId, BLOCK_ID, { reference: { cell: () => 'first' } });
+        const table = mountGeneratedTable(pageId, () => 'price', undefined, false);
+        table.render();
+        expect(table.container.textContent).toContain('first');
+        addAdditionalColumns(pageId, BLOCK_ID, { reference: { cell: () => 'second' } });
+        table.render();
+        expect(table.container.textContent).toContain('second');
+        expect(table.container.textContent).not.toContain('first');
+        table.unmount();
+    });
+
     // #5346 — render-time lookup must not remount a stable cell when columns regenerate (see #4064)
     it('does not remount a stable custom cell when the columns are regenerated', () => {
         let mounts = 0;
@@ -487,9 +640,42 @@ it('gives the row actions button an accessible name', async () => {
             );
         });
 
-        expect(getByRole(container, 'button', { name: 'Actions', exact: true })).toBeTruthy();
+        expect(getByRole(container, 'button', { name: /^Actions$/ })).toBeTruthy();
     } finally {
         await act(async () => root.unmount());
         container.remove();
     }
+});
+
+describe('built-in ID collisions', () => {
+    it.each([true, false])('retains exactly one column per ID with built-ins active=%s', active => {
+        let captured: any[] = [];
+        function Harness() {
+            captured = useGeneratedColumns({
+                fields,
+                additionalColumns: {
+                    selection: { cell: () => <span>extension-selection</span> },
+                    actions: { cell: () => <span>extension-actions</span> },
+                },
+                includeSelectionColumn: active,
+                includeActionsColumn: active,
+                rowActions: active ? [] : undefined,
+            }).columns;
+            return null;
+        }
+        renderToStaticMarkup(
+            <I18nProvider i18n={i18n}>
+                <PageContext.Provider value={{ pageId: `collision-${active}` }}>
+                    <PageBlockContext.Provider value={{ blockId: BLOCK_ID, column: 'main' }}>
+                        <Harness />
+                    </PageBlockContext.Provider>
+                </PageContext.Provider>
+            </I18nProvider>,
+        );
+        for (const id of ['selection', 'actions']) {
+            const matching = captured.filter(column => column.id === id);
+            expect(matching).toHaveLength(1);
+            if (!active) expect(renderCell(matching[0])).toBe(`<span>extension-${id}</span>`);
+        }
+    });
 });

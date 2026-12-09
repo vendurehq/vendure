@@ -21,6 +21,91 @@ test.describe('Orders', () => {
             newButtonRole: 'button',
         });
 
+    // #5768 - assert exact nested SKU data and extension columns on a real order.
+    test('should render SKU and extension columns on order details and persist visibility', async ({
+        page,
+    }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const id = await createNewOrder(client);
+        const { order } = await client.gql(
+            `query($id: ID!) {
+            order(id: $id) { lines { productVariant { sku } } }
+        }`,
+            { id },
+        );
+        const sku: string = order.lines[0].productVariant.sku;
+        expect(sku).toBeTruthy();
+        await page.goto(`/orders/${id}`);
+        const table = page
+            .locator('table')
+            .filter({ has: page.getByRole('columnheader', { name: 'SKU', exact: true }) });
+        await expect(table.getByRole('columnheader', { name: 'SKU', exact: true })).toBeVisible();
+        await expect(table.getByRole('cell', { name: sku, exact: true })).toBeVisible();
+        const names = (await table.getByRole('columnheader').allTextContents()).map(text => text.trim());
+        expect(names.indexOf('SKU')).toBe(names.indexOf('Product') + 1);
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await page.getByRole('menuitemcheckbox', { name: /variant reference/i }).click();
+        await page.keyboard.press('Escape');
+        await expect(
+            table.getByRole('columnheader', { name: 'Variant reference', exact: true }),
+        ).toBeVisible();
+        await expect(table.getByRole('cell', { name: `Reference: ${sku}`, exact: true })).toBeVisible();
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await page.getByRole('menuitemcheckbox', { name: /sku/i }).click();
+        await page.keyboard.press('Escape');
+        await page.reload();
+        await expect(page.getByRole('columnheader', { name: 'SKU', exact: true })).toBeHidden();
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await page.getByRole('menuitemcheckbox', { name: /sku/i }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('cell', { name: sku, exact: true })).toBeVisible();
+    });
+
+    // #5768 - old preferences omit SKU, but must preserve user order and hidden columns.
+    test('should keep new columns accessible with persisted order table preferences', async ({ page }) => {
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const id = await createNewOrder(client);
+        await page.addInitScript(() => {
+            const key = 'vendure-user-settings';
+            const current = JSON.parse(localStorage.getItem(key) ?? '{}');
+            if (!current.tableSettings?.['order-detail']) {
+                current.tableSettings = {
+                    ...current.tableSettings,
+                    'order-detail': {
+                        columnVisibility: {
+                            featuredAsset: true,
+                            productVariant: true,
+                            unitPriceWithTax: true,
+                            quantity: true,
+                            linePriceWithTax: true,
+                        },
+                        columnOrder: [
+                            'quantity',
+                            'productVariant',
+                            'featuredAsset',
+                            'unitPriceWithTax',
+                            'linePriceWithTax',
+                        ],
+                    },
+                };
+                localStorage.setItem(key, JSON.stringify(current));
+            }
+        });
+        await page.goto(`/orders/${id}`);
+        await expect(page.getByRole('columnheader', { name: 'SKU', exact: true })).toBeVisible();
+        const headers = page
+            .locator('table')
+            .filter({ has: page.getByRole('columnheader', { name: 'SKU', exact: true }) })
+            .getByRole('columnheader');
+        await expect(headers.first()).toHaveText('Quantity');
+        await page.reload();
+        await expect(headers.first()).toHaveText('Quantity');
+        await page.getByTestId('dt-column-settings-trigger').click();
+        await expect(page.getByRole('menuitemcheckbox', { name: /variant reference/i })).toBeVisible();
+    });
+
     test('should display the orders list page', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();
@@ -1535,7 +1620,11 @@ test.describe('Orders', () => {
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
 
-            await dialog.getByTestId(/^refund-target-payment-/).getByRole('checkbox').first().uncheck();
+            await dialog
+                .getByTestId(/^refund-target-payment-/)
+                .getByRole('checkbox')
+                .first()
+                .uncheck();
             await storeCreditRow.getByRole('checkbox').first().check();
 
             const expiryInput = dialog.getByTestId('store-credit-expiry-input');
@@ -1678,7 +1767,10 @@ test.describe('Orders', () => {
                 .getByTestId('refund-target-amount')
                 .fill(remainingAmount);
 
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
 
             const toast = page
                 .locator('[data-sonner-toast]')
