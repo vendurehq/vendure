@@ -48,8 +48,8 @@ input UpdateAdministratorInput {
     emailAddress: String
     password: String
     """
-    Disables or re-enables the Administrator's User. Disabling ends its sessions and refuses its
-    ApiKeys until it is enabled again. An Administrator cannot disable themselves, nor the last
+    Disables or re-enables the Administrator's User. Disabling ends its sessions. ApiKeys it
+    created are not affected. An Administrator cannot disable themselves, nor the last
     enabled SuperAdmin.
 
     @since 4.0.0

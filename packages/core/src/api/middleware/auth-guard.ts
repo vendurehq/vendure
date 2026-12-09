@@ -288,17 +288,17 @@ export class AuthGuard implements CanActivate {
 
         const ctx = await this.requestContextService.fromRequest(req, info);
 
-        const apiKey = await this.apiKeyService.findOneByLookupId(ctx, parseResult.lookupId, [
-            'user',
-            'owner',
-        ]);
+        const apiKey = await this.apiKeyService.findOneByLookupId(ctx, parseResult.lookupId, ['user']);
         if (!apiKey) {
             return;
         }
-        // Checked on every request, before the cached session below is read. Disabling a User does
-        // not revoke the keys it owns, and their sessions stay in place, so that the keys work again
-        // once the User is enabled.
-        if (!apiKey.user.enabled || !apiKey.owner.enabled) {
+        // A key which authenticates as a disabled User is refused, as a login of that User is. This
+        // only concerns a key created for an existing User (see ApiKeyService.create): a key's own
+        // User is never disabled. The state of the key's owner is not checked, on the assumption
+        // that a key is a credential of the store and not a personal token of the Administrator who
+        // created it. Disabling an Administrator therefore leaves the keys they created working, as
+        // before `User.enabled` existed.
+        if (!apiKey.user.enabled) {
             return;
         }
 

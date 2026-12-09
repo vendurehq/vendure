@@ -4378,7 +4378,7 @@ export type User = Node & {
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
   /**
-   * A disabled User cannot log in, and its ApiKeys are refused.
+   * A disabled User cannot log in. ApiKeys it created are not affected.
    *
    * @since 4.0.0
    */

@@ -297,9 +297,9 @@ describe('ApiKey resolver', () => {
         expect(afterReAuthentication?.id).toBeDefined();
     });
 
-    // OSS-1878 — an API key owned by a disabled Administrator is refused, and works again once the
-    // Administrator is enabled
-    it('API-Key of a disabled owner is refused until the owner is enabled again', async ({ expect }) => {
+    // OSS-1878 — disabling an Administrator does not affect the API keys they created. A key is
+    // treated as a credential of the store, not as a personal token of its owner.
+    it('API-Key keeps working while its owner is disabled', async ({ expect }) => {
         await adminClient.asSuperAdmin();
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
@@ -315,7 +315,7 @@ describe('ApiKey resolver', () => {
             await adminClient.query(CREATE_API_KEY, {
                 input: {
                     roleIds: [fullAccessRoleId],
-                    translations: [{ languageCode: LanguageCode.en, name: 'Disabled owner key' }],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Key of a disabled owner' }],
                 },
             })
         ).createApiKey;
@@ -337,16 +337,6 @@ describe('ApiKey resolver', () => {
         await adminClient.query(setAdministratorEnabledDocument, {
             id: createAdministrator.id,
             enabled: false,
-        });
-        const refused = await readActiveChannel();
-        expect(refused.errors?.[0]?.message).toContain(
-            'You are not currently authorized to perform this action',
-        );
-        expect(refused.data?.activeChannel?.code).toBeUndefined();
-
-        await adminClient.query(setAdministratorEnabledDocument, {
-            id: createAdministrator.id,
-            enabled: true,
         });
         expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
     });

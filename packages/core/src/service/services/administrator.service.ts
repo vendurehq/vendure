@@ -354,7 +354,7 @@ export class AdministratorService {
      * Update an existing Administrator.
      *
      * `enabled` is written to the Administrator's User ({@link UserService.setEnabled}). Disabling
-     * ends the User's sessions, and refuses its ApiKeys until it is enabled again.
+     * ends the User's sessions. The ApiKeys the Administrator created are not affected.
      *
      * @throws {IllegalOperationError} if the input disables the active user's own Administrator, or
      * the last enabled SuperAdmin
