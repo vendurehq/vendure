@@ -28,7 +28,7 @@ const flatRateCalculator = new ShippingCalculator({
     return {
       price: args.rate,
       taxRate: args.taxRate,
-      priceIncludesTax: ctx.channel.pricesIncludeTax,
+      priceIncludesTax: ctx.requireMarket().pricesIncludeTax,
     };
   },
 });

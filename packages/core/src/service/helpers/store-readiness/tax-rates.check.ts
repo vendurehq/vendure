@@ -102,7 +102,11 @@ export async function checkTaxRates(
         // the default tax zone, with the orders it leaves untaxed, so it is not reported twice.
         const includedRateUnknown =
             channel.pricesIncludeTax &&
-            !(await services.taxRateService.findIncludedTaxRate(input.ctx, channel, taxCategory.id));
+            !(await services.taxRateService.findIncludedTaxRate(
+                input.ctx,
+                input.ctx.requireMarket(),
+                taxCategory.id,
+            ));
         for (const details of missing.filter(
             d => !(includedRateUnknown && isDefaultTaxZone(channel, d.zone)),
         )) {
@@ -148,10 +152,12 @@ export async function resolveTaxTargets(
         const order = countryCode
             ? new Order({ shippingAddress: { countryCode }, billingAddress: {}, lines: [] })
             : undefined;
-        const zone = await taxZoneStrategy.determineTaxZone(ctx, allZones, channel, order);
+        // The Channel's default Market, which the context of the check is in
+        const market = ctx.requireMarket();
+        const zone = await taxZoneStrategy.determineTaxZone(ctx, allZones, market, order);
         // With no tax zone, no rate applies to anything. The default-zones check reports that.
         if (zone) {
-            const taxCountryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, channel, zone, order);
+            const taxCountryCode = await resolveTaxCountryCode(taxZoneStrategy, ctx, market, zone, order);
             targets.push({ countryCode, zone, taxCountryCode });
         }
     }

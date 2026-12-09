@@ -2,7 +2,7 @@
 // One-time v4.0 migration helper: converts Postgres `timestamp` columns to `timestamptz`.
 // It must stay exported: user migrations import it directly. Every function is a no-op on a
 // database that has already been migrated, and on databases other than Postgres.
-import { QueryRunner } from 'typeorm';
+import { DataSource, QueryRunner } from 'typeorm';
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { EntityMetadata } from 'typeorm/metadata/EntityMetadata';
 
@@ -159,6 +159,47 @@ function stripMetadata({
     ...column
 }: ColumnWithMetadata): TimestampColumnToMigrate {
     return column;
+}
+
+/**
+ * Runs `fn` with the date columns which are still `timestamp` in the database declared as
+ * `timestamp` in the entity metadata, and returns them with the result of `fn`. A schema diff made
+ * by `fn` then leaves these columns to {@link migrateTimestampColumnsToTimestamptz}, instead of
+ * dropping and re-adding them, which deletes their dates.
+ *
+ * @internal
+ */
+export async function withUnconvertedTimestampColumns<T>(
+    dataSource: DataSource,
+    fn: () => Promise<T>,
+): Promise<{ result: T; columns: TimestampColumnToMigrate[] }> {
+    const queryRunner = dataSource.createQueryRunner();
+    let columns: ColumnWithMetadata[];
+    try {
+        columns = await findColumns(queryRunner, 'timestamp without time zone');
+    } finally {
+        await queryRunner.release();
+    }
+    // findColumns() lists each table column once, but entities which share a table (single table
+    // inheritance) each have their own metadata of it, and the schema builder may read any of them.
+    const keys = new Set(columns.map(c => `${c.metadata.tablePath}.${c.column}`));
+    const saved = dataSource.entityMetadatas
+        .flatMap(metadata => metadata.columns.map(column => ({ metadata, column })))
+        .filter(
+            ({ metadata, column }) =>
+                isTimestamptz(column) && keys.has(`${metadata.tablePath}.${column.databaseName}`),
+        )
+        .map(({ column }) => ({ column, type: column.type }));
+    for (const { column } of saved) {
+        column.type = 'timestamp';
+    }
+    try {
+        return { result: await fn(), columns: columns.map(stripMetadata) };
+    } finally {
+        for (const { column, type } of saved) {
+            column.type = type;
+        }
+    }
 }
 
 /**

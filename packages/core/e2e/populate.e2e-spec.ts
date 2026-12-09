@@ -1,7 +1,12 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { User } from '@vendure/core';
+import { CollectionStore, Listing, ProductStore, TransactionalConnection, User } from '@vendure/core';
 import { populate } from '@vendure/core/cli';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    CreatedStore,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -9,20 +14,16 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { InitialData } from '../src/index';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
 import {
-    createChannelDocument,
     getAssetListDocument,
     getCollectionsDocument,
     getProductListDocument,
     getProductWithVariantsDocument,
 } from './graphql/shared-definitions';
 
-type ChannelFragment = FragmentOf<typeof channelFragment>;
-
 describe('populate() function', () => {
-    let channel2: ChannelFragment;
+    let channel2: CreatedStore;
+    const CHANNEL_2_TOKEN = 'channel-2';
     const { server, adminClient } = createTestEnvironment({
         ...testConfig(),
         // logger: new DefaultLogger(),
@@ -62,21 +63,25 @@ describe('populate() function', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-empty.csv'),
             customerCount: 1,
         });
-        await adminClient.asSuperAdmin();
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'Channel 2',
-                token: 'channel-2',
-                defaultCurrencyCode: CurrencyCode.EUR,
-                defaultLanguageCode: LanguageCode.en,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_2',
-                pricesIncludeTax: true,
-            },
-        });
-        channel2 = createChannel as ChannelFragment;
         await server.destroy();
     }, TEST_SETUP_TIMEOUT_MS);
+
+    /**
+     * Each bootstrap starts from the seeded data, so a Channel to populate is created in the
+     * bootstrap of its block, before populate() looks its token up.
+     */
+    async function createStore2() {
+        await adminClient.asSuperAdmin();
+        channel2 = await createStore(adminClient, {
+            code: 'Channel 2',
+            token: CHANNEL_2_TOKEN,
+            currencyCode: CurrencyCode.EUR,
+            defaultLanguageCode: LanguageCode.en,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_2',
+            pricesIncludeTax: true,
+        });
+    }
 
     /**
      * Runs `populate()` on the test server before the tests of a `describe` block, and closes the
@@ -90,6 +95,7 @@ describe('populate() function', () => {
         initialDataForPopulate: InitialData,
         csvFile: string,
         channelToken?: () => string,
+        afterBootstrap?: () => Promise<void>,
     ): void {
         let bootstrapping: Promise<void> | undefined;
         beforeAll(async () => {
@@ -97,6 +103,7 @@ describe('populate() function', () => {
                 async () => {
                     bootstrapping = server.bootstrap();
                     await bootstrapping;
+                    await afterBootstrap?.();
                     return server.app;
                 },
                 initialDataForPopulate,
@@ -160,13 +167,26 @@ describe('populate() function', () => {
             const { collections } = await adminClient.query(getCollectionsDocument);
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 1']);
         });
+
+        // Populated without a Channel, the catalog is global: the default Store lists it without rows
+        it('writes no ProductStore, Listing or CollectionStore rows', async () => {
+            const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+            expect(await rawConnection.getRepository(ProductStore).count()).toBe(0);
+            expect(await rawConnection.getRepository(Listing).count()).toBe(0);
+            // Only the root Collection, which bootstrap creates, has a row
+            const collectionRows = await rawConnection
+                .getRepository(CollectionStore)
+                .find({ relations: { collection: true } });
+            expect(collectionRows.filter(row => !row.collection.isRoot)).toEqual([]);
+        });
     });
 
     describe('populating a non-default channel', () => {
         populateForBlock(
             initialDataWithCollection('Collection 2'),
             path.join(__dirname, 'fixtures', 'product-import-channel.csv'),
-            () => channel2.token,
+            () => CHANNEL_2_TOKEN,
+            createStore2,
         );
 
         it('populates products', async () => {

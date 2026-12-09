@@ -2,7 +2,7 @@
 title: "StockMovementService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="52" packageName="@vendure/core" />
 
 Contains methods relating to [StockMovement](/reference/typescript-api/entities/stock-movement#stockmovement) entities.
 
@@ -10,7 +10,7 @@ Contains methods relating to [StockMovement](/reference/typescript-api/entities/
 class StockMovementService {
     shippingEligibilityCheckers: ShippingEligibilityChecker[];
     shippingCalculators: ShippingCalculator[];
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
     getStockMovementsByProductVariantId(ctx: RequestContext, productVariantId: ID, options?: StockMovementListOptions) => Promise<PaginatedList<StockMovement>>;
     adjustProductVariantStock(ctx: RequestContext, productVariantId: ID, stockOnHandNumberOrInput: number | StockLevelInput[]) => Promise<StockAdjustment[]>;
     createAllocationsForOrder(ctx: RequestContext, order: Order) => Promise<Allocation[]>;

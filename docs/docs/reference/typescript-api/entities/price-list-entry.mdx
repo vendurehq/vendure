@@ -1,0 +1,103 @@
+---
+title: "PriceListEntry"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/price-list/price-list-entry.entity.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+The price of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [PriceList](/reference/typescript-api/entities/price-list#pricelist), from a minimum quantity on. An
+entry is unique per (list, variant, `minQuantity`). For a quantity, a list applies the entry with
+the highest `minQuantity` at or below it. An entry only at a higher `minQuantity` counts as no
+entry, so the list's `percentageAdjustment` applies instead, if it has one.
+
+It is named an entry rather than a price, because a `PERCENTAGE_DISCOUNT` entry is not a price.
+
+```ts title="Signature"
+class PriceListEntry extends VendureEntity implements HasCustomFields {
+    constructor(input?: DeepPartial<PriceListEntry>)
+    @ManyToOne(type => PriceList, list => list.entries, { onDelete: 'CASCADE' })
+    priceList: PriceList;
+    @EntityId()
+    priceListId: ID;
+    @ManyToOne(type => ProductVariant, { onDelete: 'CASCADE' })
+    productVariant: ProductVariant;
+    @EntityId()
+    productVariantId: ID;
+    @Column('varchar', { length: 32 })
+    type: PriceListEntryType;
+    @Money({ nullable: true })
+    price: number | null;
+    @Column({
+        type: 'decimal',
+        precision: 8,
+        scale: 4,
+        nullable: true,
+        transformer: new NullableDecimalTransformer(),
+    })
+    percentage: number | null;
+    @Column({ default: 1 })
+    minQuantity: number;
+    @Column(type => CustomPriceListEntryFields)
+    customFields: CustomPriceListEntryFields;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+* Implements: HasCustomFields
+
+
+
+<div className="members-wrapper">
+
+### priceList
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>`}   />
+
+
+### priceListId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productVariant
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### type
+
+<MemberInfo kind="property" type={`PriceListEntryType`}   />
+
+`FIXED_PRICE`: the entry's `price` is the variant's price. `PERCENTAGE_DISCOUNT`: the
+entry's `percentage` is taken off the variant's base price.
+### price
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+The price of a `FIXED_PRICE` entry, in the list's currency and with tax as the list's
+`pricesIncludeTax` says. `null` for a `PERCENTAGE_DISCOUNT` entry.
+### percentage
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+The discount of a `PERCENTAGE_DISCOUNT` entry, more than 0 and at most 100: `20` is 20% off
+the base price. The result is rounded half up to an integer amount. `null` for a
+`FIXED_PRICE` entry.
+### minQuantity
+
+<MemberInfo kind="property" type={`number`} default={`1`}   />
+
+The entry applies from this quantity on.
+### customFields
+
+<MemberInfo kind="property" type={`CustomPriceListEntryFields`}   />
+
+
+
+
+</div>

@@ -3,9 +3,10 @@ import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
 
-const PREFIX = 'job-index-migration-test';
+const PREFIX = withE2eSlot('job-index-migration-test');
 const connection = {
     host: '127.0.0.1',
     port: process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379,

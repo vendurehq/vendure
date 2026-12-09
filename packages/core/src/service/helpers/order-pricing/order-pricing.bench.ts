@@ -7,49 +7,35 @@
  * Each order has an item and an order promotion, 2 shipping lines and a surcharge, with mocked
  * services. It runs under core's `bench` target, not `test`:
  * `bunx nx run core:bench -- src/service/helpers/order-pricing/order-pricing.bench.ts`.
- * Set BENCH_OUT to write the numbers as JSON, and BENCH_ITERATIONS to change the 1,000 runs per size.
+ * Set BENCH_OUT to write the numbers as JSON, BENCH_ITERATIONS to change the 1,000 runs per size,
+ * BENCH_LINES to the sizes to run (such as `5,20`), and BENCH_PROFILE to a path prefix to write a
+ * CPU profile of each size (`<prefix>-<size>.cpuprofile`).
  */
-import { Test } from '@nestjs/testing';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { writeFileSync } from 'fs';
+import { Session } from 'inspector';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
-import { Injector } from '../../../common/injector';
 import { PromotionItemAction, PromotionOrderAction } from '../../../config';
-import { ensureConfigLoaded } from '../../../config/config-helpers';
-import { ConfigService } from '../../../config/config.service';
-import { MockConfigService } from '../../../config/config.service.mock';
-import { DefaultOrderPricingStrategy } from '../../../config/order/default-order-pricing-strategy';
 import { PromotionCondition } from '../../../config/promotion/promotion-condition';
-import { DefaultOrderTaxCalculationStrategy } from '../../../config/tax/default-order-tax-calculation-strategy';
-import { DefaultTaxLineCalculationStrategy } from '../../../config/tax/default-tax-line-calculation-strategy';
-import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
-import { EventBus } from '../../../event-bus/event-bus';
+import { createOrderPricingTestModule } from '../../../testing/order-pricing-test-module';
 import {
     createOrder,
     createRequestContext,
-    MockTaxRateService,
     taxCategoryReduced,
     taxCategoryStandard,
 } from '../../../testing/order-test-utils';
-import { ProductVariantService } from '../../services/product-variant.service';
-import { ShippingMethodService } from '../../services/shipping-method.service';
-import { TaxRateService } from '../../services/tax-rate.service';
-import { ZoneService } from '../../services/zone.service';
-import { ListQueryBuilder } from '../list-query-builder/list-query-builder';
-import { OrderCalculator } from '../order-calculator/order-calculator';
-import { ShippingCalculator } from '../shipping-calculator/shipping-calculator';
 
 import { OrderPricingRunner } from './order-pricing-runner';
 
 const ITERATIONS = Number(process.env.BENCH_ITERATIONS ?? 1000);
-const SIZES = [5, 20, 200];
+const SIZES = (process.env.BENCH_LINES ?? '5,20,200').split(',').map(Number);
+const PROFILE = process.env.BENCH_PROFILE;
 
 function stats(ms: number[]) {
     const sorted = [...ms].sort((a, b) => a - b);
@@ -140,44 +126,7 @@ describe('order pricing run', () => {
     let runner: OrderPricingRunner;
 
     beforeAll(async () => {
-        await ensureConfigLoaded();
-        const module = await Test.createTestingModule({
-            providers: [
-                // The default strategy reads the tax target helpers from it.
-                OrderCalculator,
-                OrderPricingRunner,
-                RequestContextCacheService,
-                { provide: TaxRateService, useClass: MockTaxRateService },
-                { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
-                {
-                    provide: ShippingMethodService,
-                    useValue: {
-                        findOne: (ctx: RequestContext) => ({
-                            id: 'T_1',
-                            test: () => true,
-                            applyQuotes: () => [
-                                { price: 500, priceIncludesTax: ctx.channel.pricesIncludeTax, taxRate: 20 },
-                            ],
-                        }),
-                    },
-                },
-                { provide: ProductVariantService, useValue: {} },
-                { provide: ListQueryBuilder, useValue: {} },
-                { provide: ConfigService, useClass: MockConfigService },
-                { provide: EventBus, useValue: { publish: () => ({}) } },
-                { provide: ZoneService, useValue: { getAllWithMembers: () => [] } },
-            ],
-        }).compile();
-        runner = module.get(OrderPricingRunner);
-        const config = module.get<ConfigService, MockConfigService>(ConfigService);
-        config.taxOptions = {
-            taxZoneStrategy: new DefaultTaxZoneStrategy(),
-            taxLineCalculationStrategy: new DefaultTaxLineCalculationStrategy(),
-            orderTaxCalculationStrategy: new DefaultOrderTaxCalculationStrategy(),
-        };
-        const strategy = new DefaultOrderPricingStrategy();
-        await strategy.init(new Injector(module));
-        (config.orderOptions as any).orderPricingStrategy = strategy;
+        ({ runner } = await createOrderPricingTestModule());
     });
 
     it('measures', async () => {
@@ -192,6 +141,18 @@ describe('order pricing run', () => {
             for (let i = 0; i < 20; i++) {
                 await runner.priceAndStore(ctx, order, run);
             }
+            const session = PROFILE ? new Session() : undefined;
+            const post = (method: string) =>
+                new Promise<any>((resolve, reject) =>
+                    session?.post(method, (err: Error | null, result: unknown) =>
+                        err ? reject(err) : resolve(result),
+                    ),
+                );
+            if (session) {
+                session.connect();
+                await post('Profiler.enable');
+                await post('Profiler.start');
+            }
             const price: number[] = [];
             const priceAndStore: number[] = [];
             for (let i = 0; i < ITERATIONS; i++) {
@@ -205,6 +166,11 @@ describe('order pricing run', () => {
                     // Pricing the stored order again gives its stored numbers.
                     expect(snapshot.totalWithTax).toBe(order.totalWithTax);
                 }
+            }
+            if (session) {
+                const { profile } = await post('Profiler.stop');
+                writeFileSync(`${PROFILE}-${size}.cpuprofile`, JSON.stringify(profile));
+                session.disconnect();
             }
             results[`${size} lines`] = { priceOrder: stats(price), priceAndStore: stats(priceAndStore) };
         }

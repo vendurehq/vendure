@@ -1,0 +1,115 @@
+---
+title: "MigratePoolScopedEntity"
+generated: true
+---
+## migratePoolScopedEntity
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="90" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)in v4. Each row goes to the pool of the Stores of its Channels, and, with a `linkEntity`, is
+linked to those Stores.
+
+- The memberships of the default Channel are ignored, as v3 gave them to every entity. A row
+  with no other Channel keeps its pool, or goes to the pool of the default Channel's Store, and
+  is not linked.
+- A row whose Channels are on **one** pool goes to that pool and is linked to each of those
+  Stores.
+- A row whose Channels are on **several** pools is not split. It is listed in the result's
+  `conflicts`, and nothing is linked for it.
+
+Call it after `migrateChannelsToStores()` and `migrateCustomersToPools()`, which moves Stores to
+their pools. It can be run again. It leaves the v3 join table in place.
+
+*Example*
+
+```ts
+await migrateChannelsToStores(queryRunner);
+await migrateCustomersToPools(queryRunner);
+const { conflicts } = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+    channelJoinTable: 'buyer_account_channels_channel',
+    linkEntity: BuyerAccountStore,
+});
+```
+
+```ts title="Signature"
+function migratePoolScopedEntity(queryRunner: QueryRunner, entity: Type<any>, options: PoolScopedEntityMigrationOptions): Promise<PoolScopedEntityMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### entity
+
+<MemberInfo kind="parameter" type={`Type<any>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-pool-scoped-entity#poolscopedentitymigrationoptions'>PoolScopedEntityMigrationOptions</a>`} />
+
+## PoolScopedEntityMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+
+Options for [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity).
+
+```ts title="Signature"
+interface PoolScopedEntityMigrationOptions {
+    channelJoinTable: string;
+    linkEntity?: Type<StoreLink>;
+}
+```
+
+<div className="members-wrapper">
+
+### channelJoinTable
+
+<MemberInfo kind="property" type={`string`}   />
+
+The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
+relation, such as `buyer_account_channels_channel`. Besides `channelId` it has one column,
+with the id of the entity.
+### linkEntity
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/store-link#storelink'>StoreLink</a>>`}   />
+
+The [StoreLink](/reference/typescript-api/entities/store-link#storelink) subclass of the entity. With it, each Channel of a row becomes a link
+to the Channel's Store.
+
+
+</div>
+## PoolScopedEntityMigrationResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity).
+
+```ts title="Signature"
+interface PoolScopedEntityMigrationResult {
+    assigned: number;
+    linked: number;
+    conflicts: Array<{ id: string; poolIds: string[] }>;
+}
+```
+
+<div className="members-wrapper">
+
+### assigned
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### linked
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### conflicts
+
+<MemberInfo kind="property" type={`Array<{ id: string; poolIds: string[] }>`}   />
+
+
+
+
+</div>

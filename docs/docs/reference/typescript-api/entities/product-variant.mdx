@@ -2,7 +2,7 @@
 title: "ProductVariant"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/product-variant/product-variant.entity.ts" sourceLine="88" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/product-variant/product-variant.entity.ts" sourceLine="121" packageName="@vendure/core" />
 
 A ProductVariant represents a single stock keeping unit (SKU) in the store's inventory.
 Whereas a [Product](/reference/typescript-api/entities/product#product) is a "container" of variants, the variant itself holds the
@@ -10,20 +10,22 @@ data on price, tax category etc. When one adds items to their cart, they are add
 ProductVariants, not Products.
 
 ```ts title="Signature"
-class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, ChannelAware {
+class ProductVariant extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable {
     constructor(input?: DeepPartial<ProductVariant>)
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
     name: LocaleString;
     @Column({ default: true })
     enabled: boolean;
+    @Index()
     @Column()
     sku: string;
-    listPrice: number;
+    listPrice: number | null;
     listPriceIncludesTax: boolean;
+    listPriceList: AppliedPriceList | null;
     currencyCode: CurrencyCode;
-    price: number
-    priceWithTax: number
+    price: number | null
+    priceWithTax: number | null
     taxRateApplied: TaxRate;
     @Index()
     @ManyToOne(type => Asset, asset => asset.featuredInVariants, { onDelete: 'SET NULL' })
@@ -39,8 +41,6 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
     taxCategory: TaxCategory;
     @EntityId({ nullable: true })
     taxCategoryId: ID;
-    @OneToMany(type => ProductVariantPrice, price => price.variant)
-    productVariantPrices: ProductVariantPrice[];
     @OneToMany(type => ProductVariantTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<ProductVariant>>;
     @Index()
@@ -72,10 +72,6 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
         onUpdate: 'NO ACTION',
     })
     collections: Collection[];
-    @ManyToMany(type => Channel, channel => channel.productVariants)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @OneToMany(type => OrderLine, orderLine => orderLine.productVariant)
     lines: OrderLine[];
 }
@@ -83,7 +79,7 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
 
 
 
@@ -111,7 +107,7 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 
 ### listPrice
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### listPriceIncludesTax
@@ -119,6 +115,12 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 <MemberInfo kind="property" type={`boolean`}   />
 
 
+### listPriceList
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/applied-price-list#appliedpricelist'>AppliedPriceList</a> | null`}  since="4.0.0"  />
+
+Calculated at run-time: the [PriceList](/reference/typescript-api/entities/price-list#pricelist) that `listPrice` comes from, or `null` when the
+variant has no price.
 ### currencyCode
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
@@ -126,12 +128,12 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 
 ### price
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### priceWithTax
 
-<MemberInfo kind="property" type={`number`}   />
+<MemberInfo kind="property" type={`number | null`}   />
 
 
 ### taxRateApplied
@@ -164,17 +166,6 @@ class ProductVariant extends VendureEntity implements Translatable, HasCustomFie
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
-### productVariantPrices
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant-price#productvariantprice'>ProductVariantPrice</a>[]`}  since="4.0.0 - No longer an eager relation"  />
-
-The prices of the ProductVariant, one per Channel and currency.
-
-Not loaded by default. Request the relation to read every price.
-`ProductVariantService.getProductVariantPrices()` returns the prices of the active Channel.
-[ProductPriceApplicator](/reference/typescript-api/service-helpers/product-price-applicator#productpriceapplicator) adds the prices of the active Channel when it prices the
-variant, so a priced variant may carry only those: saving it leaves the other prices
-untouched.
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>>>`}   />
@@ -237,17 +228,12 @@ is allocated or sold.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomProductVariantFields>) => Promise<Partial<CustomProductVariantFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the ProductVariant's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the ProductVariant's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A ProductVariant loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### collections
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]`}   />
-
-
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
 
 
 ### lines

@@ -15,10 +15,12 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { SellerListingsBlock } from './components/seller-listings-block.js';
 import { createSellerDocument, sellerDetailDocument, updateSellerDocument } from './sellers.graphql.js';
 
 const pageId = 'seller-detail';
@@ -49,6 +51,8 @@ function SellerDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
+    const { hasPermissions } = usePermissions();
+    const canReadListings = hasPermissions(['ReadProduct', 'ReadCatalog']);
     const { t } = useLingui();
 
     const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
@@ -56,6 +60,9 @@ function SellerDetailPage() {
         queryDocument: sellerDetailDocument,
         createDocument: createSellerDocument,
         updateDocument: updateSellerDocument,
+        // The page doesn't edit the tax origin. The create form seeds a list input with one blank
+        // entry, which would name no Market, and an empty list leaves the origins unchanged.
+        transformCreateInput: values => ({ ...values, countryCode: undefined, taxOrigins: undefined }),
         transformUpdateInput: dropUnchangedTranslationRows((): UseFormReturn<any> => form),
         setValuesForUpdate: entity => {
             return {
@@ -63,6 +70,7 @@ function SellerDetailPage() {
                 name: entity.name,
                 translations: entity.translations,
                 customFields: entity.customFields,
+                taxOrigins: [],
             };
         },
         params: { id: params.id },
@@ -107,6 +115,11 @@ function SellerDetailPage() {
                     </div>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Seller" control={form.control} />
+                {!creatingNewEntity && entity && canReadListings ? (
+                    <PageBlock column="main" blockId="seller-listings" title={<Trans>Listings</Trans>}>
+                        <SellerListingsBlock sellerId={entity.id} />
+                    </PageBlock>
+                ) : null}
             </PageLayout>
         </Page>
     );

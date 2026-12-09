@@ -61,13 +61,13 @@ function createOperation(
 
 function createRequestContext(
     languageCode: LanguageCode,
-    channelLanguageCode = LanguageCode.en,
+    storeLanguageCode = LanguageCode.en,
     acceptedLanguageCodes: LanguageCode[] = [],
 ) {
     return {
         languageCode,
         acceptedLanguageCodes,
-        channel: { defaultLanguageCode: channelLanguageCode },
+        store: { defaultLanguageCode: storeLanguageCode },
     } as unknown as RequestContext;
 }
 
@@ -117,7 +117,7 @@ describe('ConfigurableOperationDef', () => {
             );
         });
 
-        it('falls back to the channel default language', () => {
+        it("falls back to the Store's default language", () => {
             const operation = createOperation(
                 { description: inlineDescription },
                 stubTranslator({ de: catalogDescription('Catalog German') }),

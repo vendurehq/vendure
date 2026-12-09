@@ -1,0 +1,31 @@
+---
+title: "DefaultOrderPricingStrategyOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="83" packageName="@vendure/core" since="4.0.0" />
+
+Options of [DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy).
+
+```ts title="Signature"
+interface DefaultOrderPricingStrategyOptions {
+    stepStrategies?: {
+        /** Replaces `orderOptions.orderItemPriceCalculationStrategy` in step 1. */
+        orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+        /** Replaces `taxOptions.taxLineCalculationStrategy` in steps 2 and 5. */
+        taxLineCalculationStrategy?: TaxLineCalculationStrategy;
+    };
+}
+```
+
+<div className="members-wrapper">
+
+### stepStrategies
+
+<MemberInfo kind="property" type={`{         /** Replaces \`orderOptions.orderItemPriceCalculationStrategy\` in step 1. */         orderItemPriceCalculationStrategy?: <a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy'>OrderItemPriceCalculationStrategy</a>;         /** Replaces \`taxOptions.taxLineCalculationStrategy\` in steps 2 and 5. */         taxLineCalculationStrategy?: <a href='/reference/typescript-api/tax/tax-line-calculation-strategy#taxlinecalculationstrategy'>TaxLineCalculationStrategy</a>;     }`}   />
+
+Strategies that this instance uses instead of the configured ones, for example the built-in
+ones to price an estimate while an external price service is down. The instance calls their
+`init()` and `destroy()`.
+
+
+</div>

@@ -1,6 +1,6 @@
 import { ConfigArg } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -8,6 +8,21 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { createRequestContext } from '../../../testing/order-test-utils';
 
 import { containsProducts } from './contains-products-condition';
+
+// The kit of each group, by group id
+const kitVariants: Record<string, ID> = { g1: 'kit1' };
+
+vi.mock('../utils/kit-lines', async importOriginal => ({
+    ...(await importOriginal<typeof import('../utils/kit-lines')>()),
+    KitLines: class {
+        init() {
+            // The stub needs no services
+        }
+        getKitVariantId(_ctx: unknown, l: OrderLine) {
+            return Promise.resolve(l.groupId != null ? kitVariants[String(l.groupId)] : null);
+        }
+    },
+}));
 
 /**
  * Unit tests for the `contains_products` promotion condition.
@@ -32,6 +47,16 @@ function line(variantId: ID, quantity: number): OrderLine {
     return new OrderLine({
         productVariant: new ProductVariant({ id: variantId }),
         quantity,
+    });
+}
+
+/** A line of a kit: `units` of the component in each kit */
+function kitLine(variantId: ID, kits: number, units: number, groupId = 'g1'): OrderLine {
+    return new OrderLine({
+        productVariant: new ProductVariant({ id: variantId }),
+        quantity: kits * units,
+        groupId,
+        groupQuantity: units,
     });
 }
 
@@ -96,5 +121,27 @@ describe('containsProducts', () => {
         });
     });
 
+    describe('kits', () => {
+        it('counts the units of a kit once, not the units of each of its lines', async () => {
+            // 2 kits of 1 body + 2 batteries: 2 units of the kit, 6 units of components
+            const order = orderWith([kitLine('body', 2, 1), kitLine('battery', 2, 2)]);
 
+            expect(await check(order, buildArgs(2, ['kit1']))).toBe(true);
+            expect(await check(order, buildArgs(3, ['kit1']))).toBe(false);
+        });
+
+        it('still matches a component line of a kit by its own variant', async () => {
+            const order = orderWith([kitLine('body', 1, 1), kitLine('battery', 1, 2)]);
+
+            expect(await check(order, buildArgs(2, ['battery']))).toBe(true);
+        });
+
+        it('counts the kit and its component when both are in the list', async () => {
+            // 1 kit + 2 batteries
+            const order = orderWith([kitLine('body', 1, 1), kitLine('battery', 1, 2)]);
+
+            expect(await check(order, buildArgs(3, ['kit1', 'battery']))).toBe(true);
+            expect(await check(order, buildArgs(4, ['kit1', 'battery']))).toBe(false);
+        });
+    });
 });

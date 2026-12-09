@@ -18,9 +18,9 @@ import {
     Separator,
     Skeleton,
     useAuth,
-    useChannel,
     useMutation,
     useQuery,
+    useScope,
     z,
 } from '@vendure/dashboard';
 import { AlertTriangleIcon, ArrowRightIcon, ShieldCheckIcon } from 'lucide-react';
@@ -160,8 +160,8 @@ function ConsentDetails({
     const signedInAccount = user
         ? { name: `${user.firstName} ${user.lastName}`.trim(), emailAddress: user.emailAddress }
         : undefined;
-    // The grant is bound to whichever channel the dashboard's channel selector is on.
-    const { activeChannel } = useChannel();
+    // The grant is bound to whichever store the dashboard's scope selector is on.
+    const { store } = useScope();
 
     const redirectHost = hostnameOf(info.redirect_uri);
     const isCimdClient = info.client_id_source === 'cimd';
@@ -273,13 +273,19 @@ function ConsentDetails({
                 </Badge>
                 <span className="text-sm text-muted-foreground">{scope.grant}</span>
             </div>
-            {info.toolset === 'admin' && activeChannel ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>The client will act on this channel:</Trans>{' '}
-                    <span className="font-medium text-foreground">
-                        <ChannelCodeLabel code={activeChannel.code} />
-                    </span>
-                </p>
+            {info.toolset === 'admin' ? (
+                store ? (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act on this store:</Trans>{' '}
+                        <span className="font-medium text-foreground">
+                            <ChannelCodeLabel code={store.code} />
+                        </span>
+                    </p>
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        <Trans>The client will act across all stores (global scope).</Trans>
+                    </p>
+                )
             ) : null}
         </ConsentShell>
     );

@@ -277,7 +277,7 @@ when writing a `navSections` function.
 
 ## BUILT_IN_NAV_ITEM_IDS
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="53" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="55" packageName="@vendure/dashboard" since="3.8.0" />
 
 The ids of the navigation items nested inside the built-in sections. These are the ids
 to pass as the `items` of a [NavMenuTarget](/reference/dashboard/extensions-api/navigation#navmenutarget).
@@ -287,11 +287,13 @@ item do. This is why a [NavMenuTarget](/reference/dashboard/extensions-api/navig
 
 Under `catalog`: `Products` (`products`), `ProductVariants` (`product-variants`),
 `OptionGroups` (`option-groups`), `Facets` (`facets`), `Collections` (`collections`),
-`Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
-`Customers` (`customers`), `CustomerGroups` (`customer-groups`). Under `marketing`:
+`PriceLists` (`price-lists`, since 4.0.0), `Listings` (`listings`, since 4.0.0), `Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
+`Customers` (`customers`), `CustomerGroups` (`customer-groups`),
+`CustomerImpersonationSessions` (`customer-impersonation-sessions`). Under `marketing`:
 `Promotions` (`promotions`). Under `system`: `JobQueue` (`job-queue`),
 `ScheduledTasks` (`scheduled-tasks`), `SettingsStore` (`settings-store`),
-`ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Channels` (`channels`),
+`ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Stores` (`stores`),
+`Markets` (`markets`), `SalesChannels` (`sales-channels`), `CustomerPools` (`customer-pools`),
 `StockLocations` (`stock-locations`), `Administrators` (`administrators`),
 `Roles` (`roles`), `ShippingMethods` (`shipping-methods`),
 `PaymentMethods` (`payment-methods`), `TaxCategories` (`tax-categories`),
@@ -300,7 +302,7 @@ Under `catalog`: `Products` (`products`), `ProductVariants` (`product-variants`)
 
 ## BuiltInNavSectionId
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="96" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="104" packageName="@vendure/dashboard" since="3.8.0" />
 
 The id of a built-in top-level navigation entry.
 
@@ -309,7 +311,7 @@ type BuiltInNavSectionId = (typeof BUILT_IN_NAV_SECTION_IDS)[keyof typeof BUILT_
 ```
 ## BuiltInNavItemId
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="106" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/nav-menu/nav-menu-ids.ts" sourceLine="114" packageName="@vendure/dashboard" since="3.8.0" />
 
 The id of a built-in navigation item.
 

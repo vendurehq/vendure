@@ -2,6 +2,7 @@ import { Injector, Logger, ProcessContext } from '@vendure/core';
 import Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { BullMQJobQueueStrategy } from '../src/bullmq/bullmq-job-queue-strategy';
 import { BULLMQ_PLUGIN_OPTIONS } from '../src/bullmq/constants';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
@@ -11,7 +12,7 @@ import { BullMQPluginOptions } from '../src/bullmq/types';
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
-const PREFIX = 'destroy-e2e';
+const PREFIX = withE2eSlot('destroy-e2e');
 const CONNECTION_NAME = 'destroy-e2e-connection';
 
 async function countConnections(redis: Redis, connectionName: string) {

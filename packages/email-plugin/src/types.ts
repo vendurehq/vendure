@@ -14,7 +14,7 @@ import { TemplateLoader } from './template-loader/template-loader';
 /**
  * @description
  * A VendureEvent which also includes a `ctx` property containing the current
- * {@link RequestContext}, which is used to determine the channel and language
+ * {@link RequestContext}, which is used to determine the Store, Market and language
  * to use when generating the email.
  *
  * @docsCategory core plugins/EmailPlugin
@@ -45,8 +45,7 @@ export type EventWithAsyncData<Event extends EventWithContext, R> = Event & { da
  *    globalTemplateVars: async (ctx, injector) => {
  *          const myAsyncService = injector.get(MyAsyncService);
  *          const asyncValue = await myAsyncService.get(ctx);
- *          const channel = ctx.channel;
- *          const { primaryColor } = channel.customFields.theme;
+ *          const primaryColor = ctx.store?.customFields?.theme?.primaryColor;
  *          const theme = {
  *              primaryColor,
  *              asyncValue,
@@ -401,7 +400,7 @@ export type IntermediateEmailDetails = {
 
 /**
  * @description
- * Configures the {@link EmailEventHandler} to handle a particular channel & languageCode
+ * Configures the {@link EmailEventHandler} to handle a particular Store & languageCode
  * combination.
  *
  * @deprecated Use a custom {@link TemplateLoader} instead.
@@ -409,10 +408,20 @@ export type IntermediateEmailDetails = {
 export interface EmailTemplateConfig {
     /**
      * @description
-     * Specifies the channel to which this configuration will apply. If set to `'default'`, it will be applied to all
-     * channels.
+     * Specifies the Store (or SalesChannel) code to which this configuration will apply. If set to `'default'`,
+     * it will be applied to all Stores.
+     *
+     * @since 4.0.0
      */
-    channelCode: string | 'default';
+    storeCode?: string | 'default';
+    /**
+     * @description
+     * Specifies the Store (formerly Channel) code to which this configuration will apply. If set to `'default'`,
+     * it will be applied to all Stores.
+     *
+     * @deprecated Use `storeCode` or a custom {@link TemplateLoader} instead.
+     */
+    channelCode?: string | 'default';
     /**
      * @description
      * Specifies the languageCode to which this configuration will apply. If set to `'default'`, it will be applied to all

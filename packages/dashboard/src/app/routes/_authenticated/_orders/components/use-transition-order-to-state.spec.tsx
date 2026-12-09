@@ -27,11 +27,20 @@ vi.stubGlobal('CSS', { escape: (value: string) => value });
 // Renders the dialog the way the order modify page does. `revision` stands for any change
 // that renders the page again, such as a refetch of the order.
 function OrderPage({ revision }: { revision: number }) {
-    const { selectNextState, nextStateDialogProps } = useTransitionOrderToState('1');
+    const { selectNextState, nextStateDialogProps, transitionToState } = useTransitionOrderToState('1');
     return (
         <>
             <button type="button" data-testid="open" onClick={() => selectNextState({})}>
                 {revision}
+            </button>
+            <button
+                type="button"
+                onClick={async () => {
+                    const initialError = await transitionToState('PaymentSettled');
+                    if (initialError) selectNextState({ initialError });
+                }}
+            >
+                Restore state
             </button>
             <ManuallySelectNextState
                 {...nextStateDialogProps}
@@ -137,6 +146,23 @@ describe('ManuallySelectNextState', () => {
         expect(dialog()?.textContent).toContain('Not allowed');
     });
 
+    // OSS-1815
+    it('shows a failed request in the dialog and lets the user retry', async () => {
+        await click('[data-slot="dialog-close"]');
+        mocks.transition.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        await click('button', 'Restore state');
+
+        expect(dialog()?.textContent).toContain('Failed to fetch');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error('Connection lost'));
+        await click('button', 'Transition to selected state');
+        expect(dialog()?.textContent).toContain('Connection lost');
+
+        mocks.transition.mockResolvedValueOnce({ transitionOrderToState: { __typename: 'Order' } });
+        await click('button', 'Transition to selected state');
+        expect(dialog()).toBeNull();
+    });
+
     it('has no state picked when it opens again', async () => {
         await pickState('Shipped');
 
@@ -144,5 +170,72 @@ describe('ManuallySelectNextState', () => {
         await click('[data-testid="open"]');
 
         expect(selectTrigger()?.textContent).toContain('Select a state');
+    });
+});
+
+// OSS-1815 — a request that fails, rather than answering with an OrderStateTransitionError,
+// must still be reported to the user instead of rejecting unhandled.
+describe('a failed transition request', () => {
+    let hook!: ReturnType<typeof useTransitionOrderToState>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+
+    function HookProbe() {
+        hook = useTransitionOrderToState('1');
+        return null;
+    }
+
+    beforeEach(() => {
+        unhandled.length = 0;
+        process.on('unhandledRejection', onUnhandled);
+    });
+
+    afterEach(() => {
+        process.off('unhandledRejection', onUnhandled);
+    });
+
+    it('returns the request error from transitionToState', async () => {
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <QueryClientProvider client={queryClient}>
+                        <HookProbe />
+                    </QueryClientProvider>
+                </I18nProvider>,
+            );
+        });
+        mocks.transition.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+        let result: string | undefined;
+        await act(async () => {
+            result = await hook.transitionToState('PaymentSettled');
+        });
+
+        expect(result).toContain('Failed to fetch');
+    });
+
+    it('shows the request error in the dialog without an unhandled rejection', async () => {
+        await renderPage();
+        await click('[data-testid="open"]');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error('Connection lost'));
+
+        await click('button', 'Transition to selected state');
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+
+        expect(dialog()?.textContent).toContain('Connection lost');
+        expect(unhandled).toEqual([]);
+    });
+
+    it('shows a fallback message for a failed request with no message', async () => {
+        await renderPage();
+        await click('[data-testid="open"]');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error(''));
+
+        await click('button', 'Transition to selected state');
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+
+        expect(dialog()?.textContent).toContain('Failed to transition order to state');
     });
 });

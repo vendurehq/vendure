@@ -1,0 +1,48 @@
+---
+title: "CollectionStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.entities.ts" sourceLine="75" packageName="@vendure/core" since="4.0.0" />
+
+The assignment of a [Collection](/reference/typescript-api/entities/collection#collection) to a [Store](/reference/typescript-api/entities/store#store). See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
+
+```ts title="Signature"
+class CollectionStore extends StoreAssignment {
+    collectionId: ID;
+    collection: Collection;
+    @Column({ default: true })
+    enabled: boolean;
+    customFields: Partial<CustomCollectionFields>;
+}
+```
+* Extends: [`StoreAssignment`](/reference/typescript-api/entities/store-assignment#storeassignment)
+
+
+
+<div className="members-wrapper">
+
+### collectionId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### collection
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Whether the Collection is listed in this Store. A row with `enabled: false` hides a global
+Collection in a Store whose `globalCatalog` is `ALL`, where it is listed without a row.
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomCollectionFields>`}  since="4.0.0"  />
+
+The values of the Collection's Store-scoped custom fields in this Store. See
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+
+
+</div>

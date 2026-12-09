@@ -1,18 +1,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import {
-    ChannelService,
-    EntityHydrator,
-    idsAreEqual,
-    Injector,
-    mergeConfig,
-    Order,
-    OrderLine,
-    OrderSellerStrategy,
-    RequestContext,
-    SplitOrderContents,
-} from '@vendure/core';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { mergeConfig } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -26,7 +17,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { FragmentOf } from './graphql/graphql-shop';
-import { assignProductToChannelDocument, createChannelDocument } from './graphql/shared-definitions';
+import { assignProductToChannelDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -39,57 +30,8 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
-
-/**
- * A minimal OrderSellerStrategy which splits the Order by the seller Channel of each OrderLine,
- * i.e. what a real multivendor implementation does. Deliberately does not use the multivendor
- * example plugin, so that this spec exercises core behaviour only.
- */
-class TestSellerStrategy implements OrderSellerStrategy {
-    private channelService: ChannelService;
-    private entityHydrator: EntityHydrator;
-
-    init(injector: Injector) {
-        this.channelService = injector.get(ChannelService);
-        this.entityHydrator = injector.get(EntityHydrator);
-    }
-
-    async setOrderLineSellerChannel(ctx: RequestContext, orderLine: OrderLine) {
-        await this.entityHydrator.hydrate(ctx, orderLine.productVariant, { relations: ['channels'] });
-        const defaultChannel = await this.channelService.getDefaultChannel();
-        // A ProductVariant assigned to exactly 2 Channels belongs to the default Channel and
-        // one seller Channel.
-        if (orderLine.productVariant.channels?.length === 2) {
-            return orderLine.productVariant.channels.find(c => !idsAreEqual(c.id, defaultChannel.id));
-        }
-    }
-
-    async splitOrder(ctx: RequestContext, order: Order): Promise<SplitOrderContents[]> {
-        const partialOrders = new Map<string, SplitOrderContents>();
-        for (const line of order.lines) {
-            if (!line.sellerChannelId) {
-                continue;
-            }
-            const key = line.sellerChannelId.toString();
-            let partialOrder = partialOrders.get(key);
-            if (!partialOrder) {
-                partialOrder = {
-                    channelId: line.sellerChannelId,
-                    shippingLines: [],
-                    lines: [],
-                    state: 'ArrangingPayment',
-                };
-                partialOrders.set(key, partialOrder);
-            }
-            partialOrder.lines.push(line);
-        }
-        for (const partialOrder of partialOrders.values()) {
-            const shippingLineIds = new Set(partialOrder.lines.map(l => l.shippingLineId));
-            partialOrder.shippingLines = order.shippingLines.filter(sl => shippingLineIds.has(sl.id));
-        }
-        return [...partialOrders.values()];
-    }
-}
+import { createSellerDocument } from './utils/marketplace-fixture';
+import { listSellerOffers } from './utils/seller-offers';
 
 const GET_SHIPPING_METHODS = gql`
     query {
@@ -98,6 +40,15 @@ const GET_SHIPPING_METHODS = gql`
                 id
                 code
             }
+        }
+    }
+`;
+
+const MAKE_AVAILABLE_TO_SELLERS = gql`
+    mutation ($id: ID!) {
+        updateShippingMethod(input: { id: $id, availableToSellers: true, translations: [] }) {
+            id
+            availableToSellers
         }
     }
 `;
@@ -139,16 +90,12 @@ const GET_SELLER_ORDER_SHIPPING = gql`
 `;
 
 // https://github.com/vendurehq/vendure/issues/4117
-// Seller Order price adjustments are applied in a RequestContext scoped to the seller Channel,
-// which also scopes ShippingMethod resolution (ShippingMethodService.findOne is channel-scoped).
 // A ShippingMethod which exists only in the default Channel must not be dropped from the seller
-// Order as a result.
+// Order. The DefaultOrderSellerStrategy splits the Order by the Seller of its lines, and the seller
+// Order is priced in the Store of the aggregate Order, which resolves the ShippingMethod.
 describe('Order splitting with a default-Channel-only ShippingMethod', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            orderOptions: {
-                orderSellerStrategy: new TestSellerStrategy(),
-            },
             paymentOptions: {
                 paymentMethodHandlers: [testSuccessfulPaymentMethod],
             },
@@ -156,6 +103,7 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
     );
 
     let sellerChannelId: string;
+    let sellerId: string;
     let sellerVariantId: string;
     let shippingMethodCode: string;
     let orderId: string;
@@ -193,30 +141,40 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
     });
 
     it('sets up a seller Channel with a product', async () => {
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'seller-channel',
-                token: 'seller-channel-token',
-                defaultLanguageCode: 'en',
-                defaultCurrencyCode: 'USD',
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-                sellerId: 'T_1',
-            },
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Split seller' },
         });
-        sellerChannelId = (createChannel as { id: string }).id;
+        const { storeId } = await createStore(adminClient, {
+            code: 'seller-channel',
+            token: 'seller-channel-token',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+            sellerId: createSeller.id,
+        });
+        sellerChannelId = storeId;
 
         const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: sellerChannelId, productIds: ['T_1'], priceFactor: 1 },
         });
         sellerVariantId = assignProductsToChannel[0].variants[0].id;
+        sellerId = await listSellerOffers(server, adminClient, {
+            seller: { sellerChannelId },
+            variantIds: [sellerVariantId],
+        });
 
         // Guard against a false pass: the ShippingMethods from the seed data must exist in the
         // default Channel and NOT in the seller Channel, which is the whole point of this spec.
         const inDefault = await adminClient.query(GET_SHIPPING_METHODS);
         expect(inDefault.shippingMethods.items.length).toBeGreaterThan(0);
         shippingMethodCode = inDefault.shippingMethods.items[0].code;
+        // A Store's ShippingMethod ships the lines of Sellers only when it is available to them
+        for (const { id } of inDefault.shippingMethods.items) {
+            const { updateShippingMethod } = await adminClient.query(MAKE_AVAILABLE_TO_SELLERS, { id });
+            expect(updateShippingMethod.availableToSellers).toBe(true);
+        }
 
         adminClient.setChannelToken('seller-channel-token');
         const inSeller = await adminClient.query(GET_SHIPPING_METHODS);
@@ -229,6 +187,7 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: sellerVariantId,
             quantity: 1,
+            sellerId,
         });
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '12 the street', postalCode: '123456', countryCode: 'US' },
@@ -266,10 +225,9 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         expect(sellerOrder.shippingLines[0].priceWithTax).toBe(aggregateShippingWithTax);
     });
 
-    // A shipping Promotion assigned only to the default Channel must not discount the seller
-    // Order's shipping: the ShippingLine adjustments are duplicated from the aggregate Order, so
-    // they have to be re-evaluated against the seller Channel's Promotions.
-    it('a default-Channel shipping Promotion does not discount the seller Order', async () => {
+    // The seller Order belongs to the Store of the aggregate Order, so a shipping Promotion of that
+    // Store discounts its shipping as it does the aggregate's.
+    it("a shipping Promotion of the aggregate's Store discounts the seller Order too", async () => {
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: {
                 enabled: true,
@@ -293,6 +251,7 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         await shopClient.query(addItemToOrderDocument, {
             productVariantId: sellerVariantId,
             quantity: 1,
+            sellerId,
         });
         await shopClient.query(setShippingAddressDocument, {
             input: { streetLine1: '12 the street', postalCode: '123456', countryCode: 'US' },
@@ -319,6 +278,7 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         const { order } = await adminClient.query(GET_SELLER_ORDER_SHIPPING, { id: secondOrderId });
         const sellerOrder = order.sellerOrders[0];
         expect(sellerOrder.shippingLines.length).toBe(1);
-        expect(sellerOrder.shippingWithTax).toBe(aggregateShippingWithTax);
+        expect(aggregateShippingWithTax).toBeGreaterThan(0);
+        expect(sellerOrder.shippingWithTax).toBe(0);
     });
 });

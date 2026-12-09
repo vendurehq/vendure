@@ -48,10 +48,6 @@ export class ListMyOrdersTool implements McpToolHandler<ListMyOrdersInput> {
             ORDER_LIST_RELATIONS,
         );
         translateLineVariants(result.items, this.translator, ctx);
-        return page(
-            result.items.map(order => this.serializer.order(order)),
-            result.totalItems,
-            input,
-        );
+        return page(await this.serializer.orders(ctx, result.items), result.totalItems, input);
     }
 }

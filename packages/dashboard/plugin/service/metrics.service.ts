@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { OrderType } from '@vendure/common/lib/generated-types';
 import { getDatabaseType, Logger, Order, RequestContext, TransactionalConnection } from '@vendure/core';
 import { addDays, differenceInCalendarDays, endOfDay, format, startOfDay } from 'date-fns';
 
@@ -29,6 +30,12 @@ type RawMetricData = {
     averageOrderValue: string | number;
 };
 
+type DayAggregate = {
+    orderCount: number;
+    orderTotal: number;
+    averageOrderValue: number;
+};
+
 @Injectable()
 export class MetricsService {
     metricCalculations: MetricCalculation[];
@@ -47,10 +54,9 @@ export class MetricsService {
     ): Promise<DashboardMetricSummary[]> {
         const calculatedStartDate = startOfDay(new Date(startDate));
         const calculatedEndDate = endOfDay(new Date(endDate));
+        const scopeLabel = this.describeScope(ctx);
         Logger.verbose(
-            `Calculating metrics from ${calculatedStartDate.toISOString()} to ${calculatedEndDate.toISOString()} for channel ${
-                ctx.channel.token
-            } for all orders`,
+            `Calculating metrics from ${calculatedStartDate.toISOString()} to ${calculatedEndDate.toISOString()} for ${scopeLabel} for all orders`,
             loggerCtx,
         );
         const data = await this.loadData(ctx, calculatedStartDate, calculatedEndDate);
@@ -76,32 +82,51 @@ export class MetricsService {
     }
 
     async loadData(ctx: RequestContext, startDate: Date, endDate: Date): Promise<Map<string, MetricData>> {
-        const orderRepo = this.connection.getRepository(ctx, Order);
-
         const nrOfDays = differenceInCalendarDays(endDate, startDate) + 1;
+        const hasSellerScope = ctx.seller?.id != null;
+        const hasStoreScope = ctx.store?.id != null;
 
+        // Fail closed if a non-global context has neither a Seller nor a Store (e.g. RequestContext.empty())
+        if (!hasSellerScope && !hasStoreScope && !ctx.isGlobal) {
+            return this.buildDateSeries(startDate, nrOfDays, new Map());
+        }
+
+        const orderRepo = this.connection.getRepository(ctx, Order);
         const dateExpression = this.getDateExpression();
-        const rows: RawMetricData[] = await orderRepo
+        const qb = orderRepo
             .createQueryBuilder('order')
             .select(dateExpression, 'date')
             .addSelect('COUNT(order.id)', 'orderCount')
             .addSelect('COALESCE(SUM(order.totalWithTax), 0)', 'orderTotal')
             .addSelect('COALESCE(ROUND(AVG(order.totalWithTax)), 0)', 'averageOrderValue')
-            .innerJoin('order.channels', 'orderChannel')
-            .where('orderChannel.id = :channelId', { channelId: ctx.channelId })
-            .andWhere('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
-            .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() })
+            .where('order.orderPlacedAt >= :startDate', { startDate: startDate.toISOString() })
+            .andWhere('order.orderPlacedAt <= :endDate', { endDate: endDate.toISOString() });
+
+        if (hasSellerScope) {
+            qb.andWhere('order.sellerId = :sellerId', { sellerId: ctx.seller!.id });
+            if (hasStoreScope) {
+                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store!.id });
+            }
+        } else {
+            // Split Seller sub-orders share storeId with their parent Aggregate order; exclude them
+            // in Store and Global scopes so multi-vendor orders are not double-counted.
+            qb.andWhere('order.type != :sellerOrderType', { sellerOrderType: OrderType.Seller });
+            if (hasStoreScope) {
+                qb.andWhere('order.storeId = :storeId', { storeId: ctx.store!.id });
+            }
+        }
+
+        const rows: RawMetricData[] = await qb
             .groupBy(dateExpression)
             .orderBy(dateExpression, 'ASC')
             .getRawMany();
 
         Logger.verbose(
-            `Finished aggregating order metrics for channel ${ctx.channel.token} for ${rows.length} days`,
+            `Finished aggregating order metrics for ${this.describeScope(ctx)} for ${rows.length} days`,
             loggerCtx,
         );
 
-        const dataPerDay = new Map<string, MetricData>();
-        const metricsByDate = new Map(
+        const metricsByDate = new Map<string, DayAggregate>(
             rows.map(row => [
                 row.date,
                 {
@@ -112,11 +137,18 @@ export class MetricsService {
             ]),
         );
 
-        // Create a map entry for each day in the range
+        return this.buildDateSeries(startDate, nrOfDays, metricsByDate);
+    }
+
+    private buildDateSeries(
+        startDate: Date,
+        nrOfDays: number,
+        metricsByDate: ReadonlyMap<string, DayAggregate>,
+    ): Map<string, MetricData> {
+        const dataPerDay = new Map<string, MetricData>();
         for (let i = 0; i < nrOfDays; i++) {
             const currentDate = addDays(startDate, i);
             const dateKey = format(currentDate, 'yyyy-MM-dd');
-
             const data = metricsByDate.get(dateKey);
 
             dataPerDay.set(dateKey, {
@@ -126,8 +158,24 @@ export class MetricsService {
                 averageOrderValue: data?.averageOrderValue ?? 0,
             });
         }
-
         return dataPerDay;
+    }
+
+    describeScope(ctx: RequestContext): string {
+        const storeLabel =
+            ctx.store?.code ?? (ctx.store?.id != null ? String(ctx.store.id) : undefined);
+        if (ctx.seller?.id != null) {
+            return storeLabel
+                ? `seller ${String(ctx.seller.id)} in store ${storeLabel}`
+                : `seller ${String(ctx.seller.id)}`;
+        }
+        if (storeLabel) {
+            return `store ${storeLabel}`;
+        }
+        if (ctx.isGlobal) {
+            return 'global scope';
+        }
+        return 'unscoped context';
     }
 
     private getDateExpression(): string {

@@ -1,8 +1,9 @@
 import { LS_KEY_SELECTED_CHANNEL_TOKEN } from '@/vdb/constants.js';
 import { forgetRememberedNavEntries } from '@/vdb/framework/nav-menu/remembered-nav-menu.js';
-import { api } from '@/vdb/graphql/api.js';
+import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { chooseLoginScope, getSavedScopes, getScopeCoverage, writeStoredScope } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
@@ -30,8 +31,7 @@ export interface AuthContext {
     /**
      * @description
      * Whether the user can use the Dashboard: they have an active session with access to
-     * at least one Channel. An Administrator without access to any Channel is not
-     * authenticated, as every Channel-scoped query is forbidden for them.
+     * at least one scope (globally, in a Store, or for a Seller).
      */
     isAuthenticated: boolean;
     /**
@@ -55,9 +55,12 @@ export interface AuthContext {
         | undefined;
     /**
      * @description
-     * The channels object.
+     * The permissions the user holds globally, per Store and per Seller, as the server checks
+     * them.
+     *
+     * @since 4.0.0
      */
-    channels: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined;
+    scopes: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined;
     /**
      * @description
      * The function to refresh the current user.
@@ -103,11 +106,16 @@ const CurrentUserQuery = graphql(`
         me {
             id
             identifier
-            channels {
-                id
-                token
-                code
-                permissions
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+                sellers {
+                    sellerId
+                    permissions
+                }
             }
         }
         activeAdministrator {
@@ -119,7 +127,11 @@ const CurrentUserQuery = graphql(`
                 id
                 identifier
                 roleAssignments {
-                    channelId
+                    scope {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     role {
                         id
                         code
@@ -132,12 +144,14 @@ const CurrentUserQuery = graphql(`
 `);
 
 /**
- * An Administrator needs access to at least one Channel to use the Dashboard. Without it, every
- * Channel-scoped query is forbidden, including the server config which the Dashboard waits for
- * before it renders. See #5617
+ * An Administrator needs a role assignment with a permission, globally, in a Store or for a Seller,
+ * to use the Dashboard. Without one, every scoped query is forbidden, including the server config
+ * which the Dashboard waits for before it renders. See #5617. A Seller's admins have no Channel,
+ * so the Channels of `me` don't tell.
  */
 function hasDashboardAccess(currentUser: ResultOf<typeof CurrentUserQuery> | undefined): boolean {
-    return !!currentUser?.me?.channels.length;
+    const coverage = getScopeCoverage(currentUser?.me?.scopes);
+    return coverage.global || coverage.storeIds.length > 0 || coverage.sellerIds.length > 0;
 }
 
 const CurrentAdministratorAvatarQuery = `
@@ -159,7 +173,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     const [status, setStatus] = React.useState<AuthContext['status']>('initial');
     const [authenticationError, setAuthenticationError] = React.useState<string | undefined>();
     const [isLoginLogoutInProgress, setIsLoginLogoutInProgress] = React.useState(false);
-    const { settings, setActiveChannelId, resetServerSettings } = useUserSettings();
+    const { settings, resetServerSettings } = useUserSettings();
     const queryClient = useQueryClient();
     const { t } = useLingui();
     const noChannelAccessError = t`You do not have access to any channel`;
@@ -172,8 +186,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         refetch: refetchCurrentUser,
     } = useQuery({
         queryKey: ['currentUser'],
+        // Without the scope headers: a saved scope which the administrator no longer covers would
+        // have the server refuse the request.
         queryFn: () => {
-            return api.query(CurrentUserQuery);
+            return api.query(CurrentUserQuery, undefined, WITHOUT_SCOPE_HEADERS);
         },
         // login() and logout() wait for this query, so it must answer after one attempt
         retry: false,
@@ -181,13 +197,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         // background refetches re-verify on every focus / re-mount.
         staleTime: Infinity,
     });
-
-    // Set active channel if needed
-    React.useEffect(() => {
-        if (!settings.activeChannelId && currentUserData?.me?.channels?.length) {
-            setActiveChannelId(currentUserData.me.channels[0].id);
-        }
-    }, [settings.activeChannelId, currentUserData?.me?.channels]);
 
     // Determine isAuthenticated from currentUserData
     const isAuthenticated = hasDashboardAccess(currentUserData);
@@ -204,6 +213,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     // removes the cached user, so that `user` is not set while `isAuthenticated` is false.
     const endSessionWithoutChannelAccess = React.useCallback(async () => {
         setIsLoginLogoutInProgress(true);
+        // The saved scope is no longer covered, and the server would refuse the logout with it
+        writeStoredScope(undefined);
         try {
             await api.mutate(LogOutMutation)({});
         } catch {
@@ -229,28 +240,16 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                             await endSessionWithoutChannelAccess();
                             return;
                         }
-                        // Synchronously set the channel token in localStorage before
-                        // invalidating queries. This is critical for non-superadmin users
-                        // whose roles are scoped only to non-default channels. Without this,
-                        // the invalidateQueries() call below triggers the activeChannel and
-                        // channels queries before React effects in ChannelProvider have a
-                        // chance to write the token to localStorage. When no vendure-token
-                        // header is present, the backend defaults to the default channel,
-                        // and the user gets FORBIDDEN because they have no permissions on it.
-                        if (refetchedData?.me?.channels?.length) {
-                            const previousChannel = settings.activeChannelId
-                                ? refetchedData.me.channels.find(c => c.id === settings.activeChannelId)
-                                : undefined;
-                            const channel = previousChannel ?? refetchedData.me.channels[0];
-                            try {
-                                localStorage.setItem(LS_KEY_SELECTED_CHANNEL_TOKEN, channel.token);
-                            } catch (e) {
-                                console.error('Failed to store selected channel in localStorage', e);
-                            }
-                            setActiveChannelId(channel.id);
-                        }
+                        // Write the scope to localStorage before the queries are invalidated, so
+                        // that they are sent with its headers. An admin whose assignments are only in
+                        // Stores or for Sellers is refused without a Store or Seller header. The
+                        // ScopeProvider then adopts it, and saves it in the user settings. A global
+                        // admin gets their first Store from the ScopeProvider, once the Stores load.
+                        writeStoredScope(
+                            chooseLoginScope(refetchedData?.me?.scopes, getSavedScopes(settings)),
+                        );
                         // Queries enabled by the refetched user may still be running with the
-                        // previous session's channel token. invalidateQueries() would wait for them
+                        // previous session's scope headers. invalidateQueries() would wait for them
                         // instead of refetching, so cancel them first. See #5623
                         await queryClient.cancelQueries();
                         // Invalidate all queries to ensure fresh data after login
@@ -288,13 +287,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                     setIsLoginLogoutInProgress(false);
                 });
         },
-        [
-            refetchCurrentUser,
-            queryClient,
-            settings.activeChannelId,
-            setActiveChannelId,
-            endSessionWithoutChannelAccess,
-        ],
+        [refetchCurrentUser, queryClient, settings, endSessionWithoutChannelAccess],
     );
 
     const logout = React.useCallback(
@@ -340,6 +333,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                     // logout already succeeded — don't let storage cleanup
                     // failure block the UI state transition below.
                     localStorage.removeItem(LS_KEY_SELECTED_CHANNEL_TOKEN);
+                    writeStoredScope(undefined);
                 } catch {
                     // intentionally swallowed — see comment above
                 }
@@ -410,7 +404,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                           avatar: avatarData?.activeAdministrator?.avatar ?? null,
                       }
                     : undefined,
-                channels: currentUserData?.me?.channels,
+                scopes: currentUserData?.me?.scopes,
                 login,
                 logout,
                 refreshCurrentUser,

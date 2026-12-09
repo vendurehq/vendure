@@ -1,19 +1,23 @@
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import { FacetService, FacetValueService, RequestContextService } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    CreatedStore,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment, facetWithValuesFragment } from './graphql/fragments-admin';
+import { facetWithValuesFragment } from './graphql/fragments-admin';
 import { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import {
     assignFacetsToChannelDocument,
     assignProductToChannelDocument,
-    createChannelDocument,
     createFacetDocument,
     createFacetValueDocument,
     createFacetValuesDocument,
@@ -489,27 +493,23 @@ describe('Facet resolver', () => {
 
     describe('channels', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-        let secondChannel: FragmentOf<typeof channelFragment>;
+        let secondStore: CreatedStore;
         let createdFacet: ResultOf<typeof createFacetDocument>['createFacet'];
 
         beforeAll(async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            secondStore = await createStore(adminClient, {
+                code: 'second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-
-            secondChannel = createChannel as FragmentOf<typeof channelFragment>;
 
             const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
                 input: {
-                    channelId: secondChannel.id,
+                    channelId: secondStore.storeId,
                     productIds: ['T_1'],
                     priceFactor: 0.5,
                 },
@@ -669,7 +669,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
                 input: {
-                    channelId: secondChannel.id,
+                    channelId: secondStore.storeId,
                     facetIds: [createdFacet.id],
                     force: false,
                 },
@@ -698,7 +698,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
                 input: {
-                    channelId: secondChannel.id,
+                    channelId: secondStore.storeId,
                     facetIds: [createdFacet.id],
                     force: true,
                 },
@@ -719,7 +719,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { assignFacetsToChannel } = await adminClient.query(assignFacetsToChannelDocument, {
                 input: {
-                    channelId: secondChannel.id,
+                    channelId: secondStore.storeId,
                     facetIds: [createdFacet.id],
                 },
             });
@@ -793,16 +793,14 @@ describe('Facet resolver', () => {
                 ['facet-cross-a', CHANNEL_A_TOKEN],
                 ['facet-cross-b', CHANNEL_B_TOKEN],
             ]) {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code,
-                        token,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
@@ -995,16 +993,14 @@ describe('Facet translation language fallback', () => {
         });
 
         // Create a channel whose default language is German
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'de-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.de,
-                defaultCurrencyCode: CurrencyCode.EUR,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'de-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.de,
+            currencyCode: CurrencyCode.EUR,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);

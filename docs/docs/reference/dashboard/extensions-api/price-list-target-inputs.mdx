@@ -1,0 +1,94 @@
+---
+title: "PriceListTargetInputs"
+generated: true
+---
+## PriceListTargetInputProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/price-list-target-inputs.ts" sourceLine="11" packageName="@vendure/dashboard" since="4.0.0" />
+
+The props passed to the input component of a price list target type.
+
+```ts title="Signature"
+interface PriceListTargetInputProps {
+    value: string | undefined;
+    onChange: (value: string | undefined) => void;
+}
+```
+
+<div className="members-wrapper">
+
+### value
+
+<MemberInfo kind="property" type={`string | undefined`}   />
+
+The `targetId` of the target: the id of the targeted entity, or the type's own value.
+### onChange
+
+<MemberInfo kind="property" type={`(value: string | undefined) => void`}   />
+
+Sets the `targetId` of the target.
+
+
+</div>
+## DashboardPriceListTargetInputDefinition
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/price-list-target-inputs.ts" sourceLine="49" packageName="@vendure/dashboard" since="4.0.0" />
+
+An input for the targets of one type on the price list page. A plugin which registers a
+`BuyerTargetStrategy` with its own target type can register an input for it here. Without one,
+the price list page shows a text input for the type's `targetId`.
+
+*Example*
+
+```tsx
+defineDashboardExtension({
+    priceListTargetInputs: [
+        {
+            type: 'loyaltyTier',
+            label: 'Loyalty tier',
+            component: ({ value, onChange }) => (
+                <LoyaltyTierSelect value={value} onChange={onChange} />
+            ),
+        },
+    ],
+});
+```
+
+```ts title="Signature"
+interface DashboardPriceListTargetInputDefinition {
+    type: string;
+    label?: string;
+    component: React.ComponentType<PriceListTargetInputProps>;
+}
+```
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={`string`}   />
+
+The target type, as the server's `BuyerTargetStrategy` names it.
+### label
+
+<MemberInfo kind="property" type={`string`}   />
+
+The name of the type in the target type select. Defaults to the type.
+### component
+
+<MemberInfo kind="property" type={`React.ComponentType<<a href='/reference/dashboard/extensions-api/price-list-target-inputs#pricelisttargetinputprops'>PriceListTargetInputProps</a>>`}   />
+
+The input for the `targetId` of a target of the type.
+
+
+</div>
+## getPriceListTargetInputExtensions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/price-list/price-list-target-input-extensions.ts" sourceLine="16" packageName="@vendure/dashboard" since="4.0.0" />
+
+The inputs which extensions registered for price list target types, through
+`priceListTargetInputs` in `defineDashboardExtension`.
+
+```ts title="Signature"
+function getPriceListTargetInputExtensions(): DashboardPriceListTargetInputDefinition[]
+```

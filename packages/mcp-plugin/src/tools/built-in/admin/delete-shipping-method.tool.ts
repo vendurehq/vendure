@@ -4,7 +4,6 @@ import { idSchema, McpTool, McpToolHandler } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
 import { deletionResult } from './deletion-result';
-import { channelList } from './preview-text';
 
 const deleteShippingMethodInput = z.strictObject({
     id: idSchema.describe('Shipping method ID.'),
@@ -16,8 +15,7 @@ type DeleteShippingMethodToolInput = z.infer<typeof deleteShippingMethodInput>;
     name: 'delete_shipping_method',
     toolset: 'admin',
     description:
-        'Delete a shipping method of the active channel. It is removed from every channel it is assigned to. ' +
-        'Orders that used it keep their shipping lines.',
+        'Delete a shipping method of the active store. Orders that used it keep their shipping lines.',
     keywords: [
         'delete a delivery option',
         'remove a shipping method for good',
@@ -35,14 +33,11 @@ export class DeleteShippingMethodTool implements McpToolHandler<DeleteShippingMe
     constructor(private readonly shippingMethodService: ShippingMethodService) {}
 
     async describe(ctx: RequestContext, input: DeleteShippingMethodToolInput) {
-        const method = await this.shippingMethodService.findOne(ctx, input.id, false, ['channels']);
+        const method = await this.shippingMethodService.findOne(ctx, input.id, false);
         if (!method) {
             throw new EntityNotFoundError('ShippingMethod', input.id);
         }
-        return (
-            `Delete shipping method "${method.name}" (code ${method.code}, id ${method.id}). ` +
-            `It is removed from ${channelList(method.channels)}.`
-        );
+        return `Delete shipping method "${method.name}" (code ${method.code}, id ${method.id}).`;
     }
 
     async execute(ctx: RequestContext, input: DeleteShippingMethodToolInput) {

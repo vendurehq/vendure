@@ -1,11 +1,23 @@
-import { defaultShippingCalculator, LanguageCode, mergeConfig } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import {
+    DefaultJobQueuePlugin,
+    DefaultSearchPlugin,
+    defaultShippingCalculator,
+    Facet,
+    FacetService,
+    LanguageCode,
+    mergeConfig,
+    RequestContextService,
+    TransactionalConnection,
+    TranslatorService,
+} from '@vendure/core';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { testConfig, TEST_SETUP_TIMEOUT_MS } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import * as DE_CATALOG from '../src/i18n/messages/de.json';
 import * as JA from '../src/i18n/messages/ja.json';
 
@@ -17,11 +29,24 @@ import {
     TRANSLATED_SHIPPING_CALCULATOR_CODE,
     TranslationTestPlugin,
 } from './fixtures/test-plugins/translation-test-plugin';
+import { reindexDocument, searchProductsAdminDocument } from './graphql/admin-definitions';
+import {
+    assignFacetsToChannelDocument,
+    assignProductToChannelDocument,
+    createFacetDocument,
+    createProductDocument,
+    getFacetWithValuesDocument,
+    getProductSimpleDocument,
+    updateChannelDocument,
+    updateGlobalSettingsDocument,
+    updateProductDocument,
+} from './graphql/shared-definitions';
+import { awaitRunningJobs } from './utils/await-running-jobs';
 
 describe('Translation', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            plugins: [TranslationTestPlugin],
+            plugins: [TranslationTestPlugin, DefaultSearchPlugin, DefaultJobQueuePlugin],
         }),
     );
 
@@ -224,6 +249,187 @@ describe('Translation', () => {
                 expect(calculator.description).toBe(
                     JA.configurableOperation.ShippingCalculator['default-shipping-calculator'].description,
                 );
+            });
+        });
+    });
+
+    describe('default language fallback', () => {
+        const STORE_TOKEN = 'german-store-token';
+        let facetId: string;
+
+        beforeAll(async () => {
+            await adminClient.query(updateGlobalSettingsDocument, {
+                input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.fr] },
+            });
+            // The facet has no French translation, so a French read falls back.
+            const { createFacet } = await adminClient.query(createFacetDocument, {
+                input: {
+                    code: 'language-fallback',
+                    isPrivate: false,
+                    translations: [
+                        { languageCode: LanguageCode.en, name: 'Colour' },
+                        { languageCode: LanguageCode.de, name: 'Farbe' },
+                    ],
+                },
+            });
+            facetId = createFacet.id;
+            const { storeId } = await createStore(adminClient, {
+                code: 'german-store',
+                token: STORE_TOKEN,
+                defaultLanguageCode: LanguageCode.de,
+                availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            await adminClient.query(assignFacetsToChannelDocument, {
+                input: { channelId: storeId, facetIds: [facetId] },
+            });
+        });
+
+        afterEach(() => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        describe('in a Store without the requested language', () => {
+            // The Store offers en and de, so the search index has no French rows to read
+            const SEARCH_STORE_TOKEN = 'german-search-store-token';
+            let otherProductId: string;
+
+            beforeAll(async () => {
+                await adminClient.query(updateProductDocument, {
+                    input: {
+                        id: 'T_1',
+                        translations: [
+                            {
+                                languageCode: LanguageCode.de,
+                                name: 'Laptop DE',
+                                slug: 'gemeinsam',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                const { createProduct } = await adminClient.query(createProductDocument, {
+                    input: {
+                        translations: [
+                            {
+                                languageCode: LanguageCode.en,
+                                name: 'Other',
+                                slug: 'gemeinsam',
+                                description: '',
+                            },
+                        ],
+                    },
+                });
+                otherProductId = createProduct.id;
+                const { storeId } = await createStore(adminClient, {
+                    code: 'german-search-store',
+                    token: SEARCH_STORE_TOKEN,
+                    defaultLanguageCode: LanguageCode.de,
+                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+                    currencyCode: CurrencyCode.EUR,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                });
+                await adminClient.query(assignProductToChannelDocument, {
+                    input: {
+                        channelId: storeId,
+                        productIds: ['T_1', otherProductId],
+                    },
+                });
+                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                await adminClient.query(reindexDocument);
+                await awaitRunningJobs(adminClient);
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            });
+
+            it('searches in the default language of the Store', async () => {
+                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                const { search } = await adminClient.query(
+                    searchProductsAdminDocument,
+                    { input: { term: 'laptop', groupByProduct: true } },
+                    { languageCode: LanguageCode.fr },
+                );
+
+                expect(search.items.map(i => i.productName)).toEqual(['Laptop DE']);
+            });
+
+            it('resolves a slug in the default language of the Store first', async () => {
+                // T_1 has the slug in German, the other Product in English
+                adminClient.setChannelToken(SEARCH_STORE_TOKEN);
+                const { product } = await adminClient.query(
+                    getProductSimpleDocument,
+                    { slug: 'gemeinsam' },
+                    { languageCode: LanguageCode.fr },
+                );
+
+                expect(product?.id).toBe('T_1');
+            });
+        });
+
+        it("falls back to the default language of the context's Store", async () => {
+            adminClient.setChannelToken(STORE_TOKEN);
+            const { facet } = await adminClient.query(
+                getFacetWithValuesDocument,
+                { id: facetId },
+                { languageCode: LanguageCode.fr },
+            );
+
+            expect(facet?.name).toBe('Farbe');
+        });
+
+        describe('with a default Channel whose language differs from the config', () => {
+            beforeAll(async () => {
+                await adminClient.query(updateChannelDocument, {
+                    input: {
+                        id: 'T_1',
+                        defaultLanguageCode: LanguageCode.de,
+                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
+                    },
+                });
+            });
+
+            afterAll(async () => {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', defaultLanguageCode: LanguageCode.en },
+                });
+            });
+
+            it("a global context with the default Channel's Store uses that Store's language", async () => {
+                const { facet } = await adminClient.query(
+                    getFacetWithValuesDocument,
+                    { id: facetId },
+                    { languageCode: LanguageCode.fr },
+                );
+
+                expect(facet?.name).toBe('Farbe');
+            });
+
+            it("a global context without a Store uses the config's default language", async () => {
+                // There are two Stores, so an explicitly global context has none.
+                const ctx = await server.app.get(RequestContextService).create({
+                    apiType: 'admin',
+                    isGlobal: true,
+                    languageCode: LanguageCode.fr,
+                });
+                expect(ctx.store).toBeUndefined();
+
+                const byCode = await server.app
+                    .get(FacetService)
+                    .findByCode(ctx, 'language-fallback', LanguageCode.fr);
+                expect(byCode?.name).toBe('Colour');
+
+                const facet = await server.app
+                    .get(TransactionalConnection)
+                    .getRepository(ctx, Facet)
+                    .findOneOrFail({
+                        where: { code: 'language-fallback' },
+                        relations: { translations: true },
+                    });
+                expect(server.app.get(TranslatorService).translate(facet, ctx).name).toBe('Colour');
             });
         });
     });

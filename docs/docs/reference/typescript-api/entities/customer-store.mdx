@@ -1,0 +1,69 @@
+---
+title: "CustomerStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/customer-store/customer-store.entity.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
+
+Links a [Customer](/reference/typescript-api/entities/customer#customer) to a [Store](/reference/typescript-api/entities/store#store) of its [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool). A Customer is linked
+to a Store when it is created there (registration, guest checkout or an administrator), when it
+places an order there, and when it signs in there, unless the
+[CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy) declines.
+
+The link grants the Customer the `Authenticated` permission in the Store, and the Store's
+administrators see the Customers linked to it. The `ReadPoolCustomers` permission shows the
+whole pool.
+
+It also holds the values of the Customer's Store-scoped custom fields in the Store.
+
+```ts title="Signature"
+class CustomerStore extends StoreLink {
+    constructor(input?: DeepPartial<CustomerStore>)
+    @Index()
+    @JoinColumn()
+    @ManyToOne(type => Store, { onDelete: 'CASCADE' })
+    store: Store;
+    @EntityId({ primary: true })
+    storeId: ID;
+    @Index()
+    @JoinColumn()
+    @ManyToOne(type => Customer, { onDelete: 'CASCADE' })
+    customer: Customer;
+    @EntityId({ primary: true })
+    customerId: ID;
+    customFields: Partial<CustomCustomerFields>;
+}
+```
+* Extends: [`StoreLink`](/reference/typescript-api/entities/store-link#storelink)
+
+
+
+<div className="members-wrapper">
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### customer
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>`}   />
+
+
+### customerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomCustomerFields>`}   />
+
+The values of the Customer's Store-scoped custom fields in this Store.
+
+
+</div>

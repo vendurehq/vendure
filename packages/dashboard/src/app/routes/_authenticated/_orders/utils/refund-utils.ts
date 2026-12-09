@@ -57,6 +57,25 @@ export function getOrderLineInputFromSelections(
 }
 
 /**
+ * Returns the selection of each line of a kit for refunding the given number of kits: the kits
+ * times the units of the line in one kit, limited to what can still be refunded on the line. With
+ * `cancel`, the units are cancelled too, which releases the stock of each component.
+ */
+export function getKitLineSelections<L extends { id: string; groupQuantity?: number | null }>(
+    lines: L[],
+    kits: number,
+    cancel: boolean,
+    maxQuantity: (line: L) => number,
+): Record<string, LineSelection> {
+    return Object.fromEntries(
+        lines.map(line => {
+            const quantity = Math.min(kits * (line.groupQuantity || 1), maxQuantity(line));
+            return [line.id, { quantity, cancel: cancel && quantity > 0 }];
+        }),
+    );
+}
+
+/**
  * A single row in the refund dialog: either one of the Order's Payments, or a refund destination
  * contributed by a plugin. Both draw their funds from a Payment, which is what limits how much
  * may be refunded.

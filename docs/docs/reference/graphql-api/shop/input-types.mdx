@@ -20,6 +20,8 @@ generated: true
 {`input AddItemInput {
   productVariantId: ID!
   quantity: Int!
+  """The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -93,6 +95,8 @@ The input of the \`buyerPrices\` query. When OrderLine custom fields are defined
 input BuyerPriceInput {
   productVariantId: ID!
   quantity: Int
+  """The Seller whose offer the price is for. Omit it for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -936,6 +940,24 @@ input PaymentInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricerangeinput"></a>
+
+## PriceRangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceRangeInput"
+  typeLinks={{
+    Money: '/reference/graphql-api/shop/object-types#money',
+  }}
+>
+{`"""A range of prices, both inclusive. Since 4.0.0"""
+input PriceRangeInput {
+  min: Money!
+  max: Money!
+}`}
+</GraphQLDoc>
+
 <a name="productfilterparameter"></a>
 
 ## ProductFilterParameter
@@ -1037,9 +1059,21 @@ input PaymentInput {
   languageCode: StringOperators
   sku: StringOperators
   name: StringOperators
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
+  """
   price: NumberOperators
   currencyCode: StringOperators
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
+  """
   priceWithTax: NumberOperators
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: StringOperators
   _and: [ProductVariantFilterParameter!]
   _or: [ProductVariantFilterParameter!]
@@ -1092,8 +1126,20 @@ input PaymentInput {
   updatedAt: SortOrder
   sku: SortOrder
   name: SortOrder
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
+  """
   price: SortOrder
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
+  """
   priceWithTax: SortOrder
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: SortOrder
 }`}
 </GraphQLDoc>
@@ -1133,6 +1179,7 @@ input PaymentInput {
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     Int: '/reference/graphql-api/shop/object-types#int',
     SearchResultSortParameter: '/reference/graphql-api/shop/input-types#searchresultsortparameter',
+    PriceRangeInput: '/reference/graphql-api/shop/input-types#pricerangeinput',
   }}
 >
 {`input SearchInput {
@@ -1146,6 +1193,12 @@ input PaymentInput {
   take: Int
   skip: Int
   sort: SearchResultSortParameter
+  """Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRange: PriceRangeInput
+  """Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRangeWithTax: PriceRangeInput
+  """Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"""
+  purchasable: Boolean
 }`}
 </GraphQLDoc>
 

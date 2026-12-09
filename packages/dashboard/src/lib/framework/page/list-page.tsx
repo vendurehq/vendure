@@ -10,8 +10,9 @@ import {
     PaginatedListRefresherRegisterFn,
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { getScopeTargetKey } from '@/vdb/utils/scope.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { AnyRoute, AnyRouter, useNavigate } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
@@ -466,6 +467,49 @@ export interface ListPageProps<
      * @since 4.0.0
      */
     rowLinks?: boolean;
+    /**
+     * @description
+     * When false, pauses execution of the list query until prerequisite filter data is ready.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    queryEnabled?: boolean;
+    /**
+     * @description
+     * Optional external loading flag merged into the list table's loading indicator.
+     *
+     * @since 4.0.0
+     */
+    isLoading?: boolean;
+    /**
+     * @description
+     * Optional externally debounced search term coordinated with `onSearchInputChange`.
+     *
+     * @since 4.0.0
+     */
+    debouncedSearchTerm?: string;
+    /**
+     * @description
+     * Optional callback invoked whenever the raw search input text changes.
+     *
+     * @since 4.0.0
+     */
+    onSearchInputChange?: (term: string) => void;
+    /**
+     * @description
+     * Optional callback invoked whenever the list is refreshed.
+     *
+     * @since 4.0.0
+     */
+    onRefresh?: () => void;
+    /**
+     * @description
+     * Optional banner rendered directly above the list table (e.g. filter error or truncation notice).
+     *
+     * @since 4.0.0
+     */
+    banner?: React.ReactNode;
 }
 
 /**
@@ -592,16 +636,22 @@ export function ListPage<
     emptyStateIllustration,
     skeletonCells,
     rowLinks = true,
+    queryEnabled,
+    isLoading,
+    debouncedSearchTerm,
+    onSearchInputChange,
+    onRefresh,
+    banner,
 }: Readonly<ListPageProps<T, U, V, AC>>) {
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
     const navigate = useNavigate<AnyRouter>({ from: route.fullPath });
     const { setTableSettings, settings, settingsReady } = useUserSettings();
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
-    const { activeChannel } = useChannel();
-    // The selection belongs to this list in this channel: another list or channel
-    // starts with its own.
-    const selectionStorageKey = activeChannel ? `${route.id}:${activeChannel.id}` : undefined;
+    const { scope } = useScope();
+    // The selection belongs to this list in this Store or Seller scope: another list or
+    // scope starts with its own.
+    const selectionStorageKey = scope ? `${route.id}:${getScopeTargetKey(scope)}` : undefined;
 
     const pagination = {
         page: routeSearch.page ? Number.parseInt(routeSearch.page) : 1,
@@ -732,6 +782,11 @@ export function ListPage<
         emptyStateIllustration,
         skeletonCells,
         rowLinks,
+        queryEnabled,
+        isLoading,
+        debouncedSearchTerm,
+        onSearchInputChange,
+        onRefresh,
     };
 
     return (
@@ -740,11 +795,12 @@ export function ListPage<
             <PageActionBar dropdownMenuItems={dropdownMenuItems}>{children}</PageActionBar>
             <PageLayout>
                 <FullWidthPageBlock blockId="list-table">
+                    {banner && <div className="mb-4">{banner}</div>}
                     <PaginatedListDataTable
                         {...commonTableProps}
                         enableViews
                         selectionStorageKey={selectionStorageKey}
-                        // Not scoped by channel: the active channel loads after the list
+                        // Not scoped by Store or Seller: the active scope loads after the list
                         // mounts, and the count is read once, before the first paint.
                         rowCountKey={route.id}
                         onReorder={onReorder}

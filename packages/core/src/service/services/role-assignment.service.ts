@@ -3,7 +3,7 @@ import { Permission, RoleAssignmentInput } from '@vendure/common/lib/generated-t
 import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { IsNull, NotBrackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { Brackets, IsNull, NotBrackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -15,26 +15,37 @@ import {
     UserInputError,
 } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
+import { scopeAsTarget } from '../../common/permission-coverage';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Administrator } from '../../entity/administrator/administrator.entity';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
-import { Channel } from '../../entity/channel/channel.entity';
-import { Role } from '../../entity/role/role.entity';
 import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
+import { Role } from '../../entity/role/role.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { RoleAssignmentEvent } from '../../event-bus/events/role-assignment-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    dedupePairs,
+    getDeprecatedInputPair,
+    isGlobalScope,
+    pairFromInput,
+    RoleAssignmentPair,
+    RoleAssignmentScope,
+    scopesAreEqual,
+} from '../helpers/utils/role-assignment-scope';
 import { withLockIfSupported } from '../helpers/utils/with-lock-if-supported';
 
 import { RoleService } from './role.service';
 
 /**
  * @description
- * Contains methods relating to {@link RoleAssignment} entities — the `(user, role, channel)`
- * triples which grant a User a Role's permissions on a specific Channel.
+ * Contains methods relating to {@link RoleAssignment} entities — the `(user, role, scope)`
+ * triples which grant a User a Role's permissions globally, in a Store or for a Seller.
  *
  * The actor-made writes are {@link assign} and {@link remove}. Both authorize every pair
  * through {@link RoleService.canGrant}, and the filtered reads ({@link findAll},
@@ -44,9 +55,7 @@ import { RoleService } from './role.service';
  * for writes which have no actor to check against. Every one of these publishes a
  * {@link RoleAssignmentEvent} for the pairs it actually changed.
  *
- * The SuperAdmin Role is stored as a single row on the default Channel (see
- * {@link RoleAssignment}). {@link assign} and {@link remove} rewrite a SuperAdmin pair on any
- * Channel to that row, so there is never more than one SuperAdmin row per User.
+ * The SuperAdmin Role can only be assigned globally, so a SuperAdmin holds one row.
  *
  * All writes go through entity-based repository operations so that {@link SessionService}'s
  * entity subscriber observes them and evicts the affected User's cached sessions — permission
@@ -72,7 +81,7 @@ export class RoleAssignmentService {
      * Since that authority means the active user may grant every assignment the User holds
      * ({@link RoleService.canGrant}), a User's assignments are either all listed or none.
      * Assignments outside that set are neither returned nor counted, so for an actor who does
-     * not hold every permission on every Channel the list is partial.
+     * not hold every permission globally the list is partial.
      */
     async findAll(
         ctx: RequestContext,
@@ -96,7 +105,7 @@ export class RoleAssignmentService {
      * operate over the visible rows only.
      *
      * With `unassignedAdministratorPermission`, an Administrator holding no assignments is
-     * kept only if the active user holds that permission on every Channel (see
+     * kept only if the active user holds that permission globally (see
      * {@link activeUserCanManageUser}).
      *
      * @param userIdProperty the property of the query's main alias which holds the User id
@@ -107,13 +116,16 @@ export class RoleAssignmentService {
         userIdProperty = 'userId',
         unassignedAdministratorPermission?: Permission,
     ): Promise<void> {
+        if (ctx.isSellerContext) {
+            restrictToUsersOfSeller(qb, ctx.sellerId, userIdProperty);
+        }
         // A SuperAdmin may grant every assignment. This early return only saves the query.
-        if (ctx.userHasPermissions([Permission.SuperAdmin])) {
+        if (ctx.userHasPermissions([Permission.SuperAdmin], 'global')) {
             return;
         }
         if (
             unassignedAdministratorPermission &&
-            !(await this.activeUserHoldsPermissionOnEveryChannel(ctx, unassignedAdministratorPermission))
+            !ctx.userHasPermissions([unassignedAdministratorPermission], 'global')
         ) {
             qb.andWhere(outerQb => {
                 const assignedQuery = outerQb
@@ -125,7 +137,7 @@ export class RoleAssignmentService {
                 return `${userId} IN ${assignedQuery}`;
             });
         }
-        const grantable = await this.roleService.getGrantableChannelIdsByRole(ctx);
+        const grantable = await this.roleService.getGrantableScopesByRole(ctx);
         const roleCount = await this.connection.getRepository(ctx, Role).count();
         if (grantable.length === roleCount && grantable.every(g => g.everywhere)) {
             return;
@@ -139,21 +151,58 @@ export class RoleAssignmentService {
             if (grantable.length) {
                 ungrantableQuery.where(
                     new NotBrackets(grantableQb => {
-                        // A Role grantable on every Channel it may be assigned on needs no Channel
-                        // list, which keeps the parameter count down on instances with many
-                        // Channels.
-                        grantable.forEach(({ roleId, channelIds, everywhere }, i) => {
-                            if (everywhere) {
-                                grantableQb.orWhere(`ungrantable.roleId = :grantableRole${i}`, {
-                                    [`grantableRole${i}`]: roleId,
-                                });
-                            } else {
+                        // A Role grantable at every scope it may be assigned at needs no Store
+                        // list, which keeps the parameter count down on instances with many Stores.
+                        grantable.forEach(
+                            (
+                                { roleId, everywhere, global, allStores, storeIds, allSellers, sellerIds },
+                                i,
+                            ) => {
+                                const role = { [`grantableRole${i}`]: roleId };
+                                if (everywhere) {
+                                    grantableQb.orWhere(`ungrantable.roleId = :grantableRole${i}`, role);
+                                    return;
+                                }
                                 grantableQb.orWhere(
-                                    `(ungrantable.roleId = :grantableRole${i} AND ungrantable.channelId IN (:...grantableChannels${i}))`,
-                                    { [`grantableRole${i}`]: roleId, [`grantableChannels${i}`]: channelIds },
+                                    new Brackets(roleQb => {
+                                        roleQb
+                                            .where(`ungrantable.roleId = :grantableRole${i}`, role)
+                                            .andWhere(
+                                                new Brackets(scopeQb => {
+                                                    // A condition which is never true, so that each
+                                                    // scope below can be added with orWhere
+                                                    scopeQb.where('1 = 0');
+                                                    if (global) {
+                                                        scopeQb.orWhere(
+                                                            'ungrantable.storeId IS NULL AND ungrantable.sellerId IS NULL',
+                                                        );
+                                                    }
+                                                    if (allStores) {
+                                                        scopeQb.orWhere('ungrantable.storeId IS NOT NULL');
+                                                    } else if (storeIds.length) {
+                                                        // IS NOT NULL keeps the condition false rather than NULL on
+                                                        // a global or Seller row, which NOT would keep NULL
+                                                        scopeQb.orWhere(
+                                                            `(ungrantable.storeId IS NOT NULL AND ungrantable.storeId IN (:...grantableStores${i}))`,
+                                                            {
+                                                                [`grantableStores${i}`]: storeIds,
+                                                            },
+                                                        );
+                                                    }
+                                                    if (allSellers) {
+                                                        scopeQb.orWhere('ungrantable.sellerId IS NOT NULL');
+                                                    } else if (sellerIds.length) {
+                                                        scopeQb.orWhere(
+                                                            `(ungrantable.sellerId IS NOT NULL AND ungrantable.sellerId IN (:...grantableSellers${i}))`,
+                                                            { [`grantableSellers${i}`]: sellerIds },
+                                                        );
+                                                    }
+                                                }),
+                                            );
+                                    }),
                                 );
-                            }
-                        });
+                            },
+                        );
                     }),
                 );
             }
@@ -164,7 +213,7 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Returns all RoleAssignments of the given User across all Channels, unfiltered. For
+     * Returns all RoleAssignments of the given User at every scope, unfiltered. For
      * what the active user may see of them, use {@link getGrantableAssignmentsForUser}.
      */
     getAssignmentsForUser(ctx: RequestContext, userId: ID): Promise<RoleAssignment[]> {
@@ -181,7 +230,7 @@ export class RoleAssignmentService {
     async getGrantableAssignmentsForUser(ctx: RequestContext, userId: ID): Promise<RoleAssignment[]> {
         const assignments = await this.getAssignmentsForUser(ctx, userId);
         for (const assignment of assignments) {
-            if (!(await this.roleService.canGrant(ctx, assignment.roleId, assignment.channelId))) {
+            if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
                 return [];
             }
         }
@@ -195,30 +244,47 @@ export class RoleAssignmentService {
      * therefore in a SuperAdmin's authority only. This decides which Administrators the active
      * user may see, update and delete.
      *
-     * An Administrator holding no assignments belongs to no Channel, for instance after all of
+     * An Administrator holding no assignments belongs to no Store, for instance after all of
      * their Roles were removed to suspend them. Such an Administrator is in the authority of an
-     * active user holding `unassignedAdministratorPermission` on every Channel only, so that an
-     * Administrator of one Channel cannot take over a suspended Administrator of another. The
-     * User of an ApiKey holding no assignments is in anyone's authority: ApiKeys are looked up
-     * on the active Channel, which already scopes them.
+     * active user holding `unassignedPermission` globally only, so that an
+     * Administrator of one Store cannot take over a suspended Administrator of another. The
+     * same goes for the User of an ApiKey holding no assignments, which belongs to no Store: it is
+     * in the authority of the User who owns the key, and of an active user holding
+     * `unassignedPermission` globally. A caller managing keys passes the permission of the
+     * operation, such as `ReadApiKey`, `UpdateApiKey` or `DeleteApiKey`, so that changing a key
+     * needs more than seeing it ({@link restrictUnassignedApiKeys} applies the same rule to lists).
      */
     async activeUserCanManageUser(
         ctx: RequestContext,
         userId: ID,
-        unassignedAdministratorPermission: Permission = Permission.ReadAdministrator,
+        unassignedPermission: Permission = Permission.ReadAdministrator,
     ): Promise<boolean> {
         const assignments = await this.getAssignmentsForUser(ctx, userId);
+        if (ctx.isSellerContext) {
+            // A Seller context has authority only over the Users of its Seller, also a global admin
+            const sellerId = ctx.sellerId;
+            if (
+                !assignments.length ||
+                !assignments.every(a => a.sellerId != null && idsAreEqual(a.sellerId, sellerId))
+            ) {
+                return false;
+            }
+        }
         if (assignments.length === 0) {
             const isAdministrator = await this.connection
                 .getRepository(ctx, Administrator)
                 .exists({ where: { user: { id: userId } } });
-            return (
-                !isAdministrator ||
-                this.activeUserHoldsPermissionOnEveryChannel(ctx, unassignedAdministratorPermission)
-            );
+            if (isAdministrator) {
+                return ctx.userHasPermissions([unassignedPermission], 'global');
+            }
+            const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
+                where: { userId, deletedAt: IsNull() },
+                select: { id: true, ownerId: true },
+            });
+            return !apiKey || this.activeUserOwnsOrHoldsGlobally(ctx, apiKey.ownerId, unassignedPermission);
         }
         for (const assignment of assignments) {
-            if (!(await this.roleService.canGrant(ctx, assignment.roleId, assignment.channelId))) {
+            if (!(await this.roleService.canGrant(ctx, assignment.roleId, scopeOf(assignment)))) {
                 return false;
             }
         }
@@ -226,8 +292,52 @@ export class RoleAssignmentService {
     }
 
     /**
+     * The rule for an ApiKey which holds no role assignments, so belongs to no Store: only the
+     * User who owns it, and an active user holding the permission globally, have authority over
+     * it. {@link activeUserCanManageUser} and {@link restrictUnassignedApiKeys} both apply it.
+     */
+    private activeUserOwnsOrHoldsGlobally(ctx: RequestContext, ownerId: ID | null, permission: Permission) {
+        return (
+            (ownerId != null && idsAreEqual(ownerId, ctx.activeUserId)) ||
+            ctx.userHasPermissions([permission], 'global')
+        );
+    }
+
+    /**
      * @description
-     * Returns the distinct Roles assigned to the given User across all Channels.
+     * Restricts a list query of ApiKeys, where a key holds no role assignments, to the keys in the
+     * authority of the active user: the rule of {@link activeUserCanManageUser}, applied to the
+     * query so that `totalItems` and pagination stay correct. Keys which hold assignments are not
+     * affected, {@link restrictToManageableUsers} decides on those.
+     */
+    async restrictUnassignedApiKeys(
+        ctx: RequestContext,
+        qb: SelectQueryBuilder<ApiKey>,
+        permission: Permission,
+    ): Promise<void> {
+        // A global holder has authority over every unassigned key, whoever owns it
+        if (this.activeUserOwnsOrHoldsGlobally(ctx, null, permission)) {
+            return;
+        }
+        qb.andWhere(
+            new Brackets(unassignedQb => {
+                const alias = qb.alias;
+                unassignedQb
+                    .where(`${alias}.ownerId = :activeUserId`, { activeUserId: ctx.activeUserId })
+                    .orWhere(
+                        `${alias}.userId IN ${qb
+                            .subQuery()
+                            .select('assigned.userId')
+                            .from(RoleAssignment, 'assigned')
+                            .getQuery()}`,
+                    );
+            }),
+        );
+    }
+
+    /**
+     * @description
+     * Returns the distinct Roles assigned to the given User at every scope.
      */
     async resolveUserRoles(ctx: RequestContext, userId: ID): Promise<Role[]> {
         const assignments = await this.connection.getRepository(ctx, RoleAssignment).find({
@@ -237,7 +347,7 @@ export class RoleAssignmentService {
         const roles = assignments.map(({ role }) => role);
         // Customer permissions are membership-derived (see RolePermissionResolver), so a
         // customer User holds no Roles here.
-        // The same Role assigned on several Channels yields one row per Channel.
+        // The same Role assigned at several scopes yields one row per scope.
         return unique(roles, 'id');
     }
 
@@ -285,52 +395,39 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Grants the User each of the given `(roleId, channelId)` pairs. The active user must be
+     * Grants the User each of the given `(roleId, scope)` pairs. The active user must be
      * permitted to grant every pair ({@link RoleService.canGrant}), pairs the User already
      * holds included; those are then left as-is and not reported, so a write which changes
-     * nothing publishes nothing. A SuperAdmin pair on any Channel is stored as the single
-     * default-channel row (see {@link RoleAssignment}): the {@link RolePermissionResolver}
-     * derives SuperAdmin access on every Channel from that one row.
+     * nothing publishes nothing.
      *
      * Publishes an `assigned` {@link RoleAssignmentEvent} for the pairs actually added, and
      * returns the User's assignments after the write.
      *
-     * @throws {EntityNotFoundError} if the User, a Role or a Channel does not exist
+     * @throws {EntityNotFoundError} if the User, a Role, a Store or a Seller does not exist
      * @throws {UserInputError} if the active user may not grant one of the pairs
      */
-    async assign(ctx: RequestContext, userId: ID, pairs: RoleAssignmentInput[]): Promise<RoleAssignment[]> {
-        const allChannels = await this.connection.getRepository(ctx, Channel).find();
-        const target = await this.anchorSuperAdminPairs(ctx, pairs);
+    async assign(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]): Promise<RoleAssignment[]> {
+        const target = dedupePairs(pairs);
         await this.roleService.assertActiveUserCanGrantRoles(ctx, target);
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             where: { userId, deletedAt: IsNull() },
-            relations: { channels: true },
+            select: { id: true },
         });
         if (apiKey) {
-            await this.assertValidApiKeyGrants(
-                ctx,
-                apiKey.channels.map(channel => channel.id),
-                pairs,
-            );
+            await this.assertValidApiKeyGrants(ctx, target);
         }
-        for (const channelId of unique(pairs.map(pair => pair.channelId))) {
-            if (!allChannels.some(channel => idsAreEqual(channel.id, channelId))) {
-                throw new EntityNotFoundError('Channel', channelId);
-            }
-        }
+        await this.assertScopesExist(ctx, target);
         await this.createAssignments(ctx, userId, target);
         return this.getAssignmentsForUser(ctx, userId);
     }
 
     /**
      * @description
-     * Revokes each of the given `(roleId, channelId)` pairs from the User. The rule is the
-     * same as for {@link assign}: the active user must be permitted to grant every pair
-     * ({@link RoleService.canGrant}), so what an actor may take away is exactly what they
-     * could hand out. Pairs the User does not hold pass the same check and are then left
-     * as-is and not reported. A SuperAdmin pair on any Channel addresses the single
-     * default-channel row, mirroring {@link assign}, so removing SuperAdmin on any Channel
-     * removes it everywhere. The sole SuperAdmin cannot have the SuperAdmin Role taken away.
+     * Revokes each of the given `(roleId, scope)` pairs from the User. The rule is the same as
+     * for {@link assign}: the active user must be permitted to grant every pair
+     * ({@link RoleService.canGrant}), so what an actor may take away is exactly what they could
+     * hand out. Pairs the User does not hold pass the same check and are then left as-is and not
+     * reported. The sole SuperAdmin cannot have the SuperAdmin Role taken away.
      *
      * Publishes a `removed` {@link RoleAssignmentEvent} for the pairs actually removed, and
      * returns the User's assignments after the write.
@@ -339,11 +436,13 @@ export class RoleAssignmentService {
      * @throws {UserInputError} if the active user may not grant one of the pairs
      * @throws {InternalServerError} if a pair names the SuperAdmin Role and the User is the sole SuperAdmin
      */
-    async remove(ctx: RequestContext, userId: ID, pairs: RoleAssignmentInput[]): Promise<RoleAssignment[]> {
+    async remove(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]): Promise<RoleAssignment[]> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        const target = await this.anchorSuperAdminPairs(ctx, pairs);
+        const target = dedupePairs(pairs);
         await this.roleService.assertActiveUserCanGrantRoles(ctx, target);
-        const removesSuperAdmin = target.some(pair => idsAreEqual(pair.roleId, superAdminRole.id));
+        const removesSuperAdmin = target.some(
+            pair => idsAreEqual(pair.roleId, superAdminRole.id) && isGlobalScope(pair.scope),
+        );
         if (removesSuperAdmin && (await this.isSoleSuperAdminHolder(ctx, userId))) {
             throw new InternalServerError('error.superadmin-must-have-superadmin-role');
         }
@@ -353,7 +452,7 @@ export class RoleAssignmentService {
             // since the grant rule still applies.
             const existing = await this.getAssignmentsForUser(ctx, userId);
             const remaining = existing.filter(
-                assignment => !this.selectRows([assignment], target, superAdminRole.id).length,
+                assignment => !target.some(pair => this.matches(assignment, pair)),
             );
             if (existing.length && !remaining.length) {
                 throw new UserInputError('error.cannot-remove-own-last-role-assignment');
@@ -365,11 +464,10 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Asserts that the active user may change the given `(roleId, channelId)` pairs of the
-     * User through an actor-made {@link assign} or {@link remove}:
+     * Asserts that the active user may change the given `(roleId, scope)` pairs of the User
+     * through an actor-made {@link assign} or {@link remove}:
      *
-     * - The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey which
-     *   belongs to the active Channel. Any other User, a Customer's User included, is reported
+     * - The User must be a non-deleted Administrator, or the User of a non-deleted ApiKey. Any other User, a Customer's User included, is reported
      *   as not found, so that admin Roles cannot be granted to it and its existence is not
      *   disclosed.
      * - The active user must have authority over the User ({@link activeUserCanManageUser}):
@@ -377,52 +475,53 @@ export class RoleAssignmentService {
      *   grant themselves. This is the same rule which decides which Administrators they may
      *   see, so a User outside it is reported as not found too.
      * - The active user must hold `UpdateAdministrator` (for an Administrator) or
-     *   `UpdateApiKey` (for an ApiKey) on the Channel of every pair, not just on the active
+     *   `UpdateApiKey` (for an ApiKey) at the scope of every pair, not just on the active
      *   Channel which the `@Allow()` decorator checks.
      *
      * {@link assign} and {@link remove} do not call this themselves: the services which create
      * Administrators and ApiKeys assign Roles to a User whose entity they are still writing.
-     * They check the pairs' Channels with {@link assertActiveUserHasPermissionOnChannels}.
+     * They check the pairs' scopes with {@link assertActiveUserHasPermissionAtScopes}.
      *
      * @throws {EntityNotFoundError} if the User is neither a non-deleted Administrator nor the
-     * User of a non-deleted ApiKey on the active Channel, or the active user has no authority
+     * User of a non-deleted ApiKey, or the active user has no authority
      * over it
-     * @throws {ForbiddenError} if the active user lacks the update permission on the active
-     * Channel or on the Channel of one of the pairs
+     * @throws {ForbiddenError} if the active user lacks the update permission at the scope of
+     * one of the pairs
      */
     async assertManageableSubject(
         ctx: RequestContext,
         userId: ID,
-        pairs: RoleAssignmentInput[],
+        pairs: RoleAssignmentPair[],
     ): Promise<void> {
         const permission = await this.getSubjectUpdatePermission(ctx, userId);
         if (!(await this.activeUserCanManageUser(ctx, userId, permission))) {
             throw new EntityNotFoundError('User', userId);
         }
-        this.assertActiveUserHasPermissionOnChannels(ctx, permission, [
-            ctx.channelId,
-            ...pairs.map(pair => pair.channelId),
-        ]);
+        this.assertActiveUserHasPermissionAtScopes(
+            ctx,
+            permission,
+            pairs.map(pair => pair.scope),
+        );
     }
 
     /**
      * @description
-     * Asserts that the active user holds the permission on every one of the given Channels,
-     * typically the Channels of the `(roleId, channelId)` pairs an actor-made write names. The
+     * Asserts that the active user holds the permission at every one of the given scopes,
+     * typically the scopes of the `(roleId, scope)` pairs an actor-made write names. The
      * `@Allow()` decorator checks a mutation's permission on the active Channel only, while a
-     * pair may name any Channel: without this check an actor holding `UpdateAdministrator` on
-     * one Channel and a Role's permissions on another could change that other Channel's
-     * assignments.
+     * pair may name any scope: without this check an actor holding `UpdateAdministrator` in
+     * one Store and a Role's permissions in another could change that other Store's
+     * assignments. A global scope needs the permission globally.
      *
-     * @throws {ForbiddenError} if the active user lacks the permission on one of the Channels
+     * @throws {ForbiddenError} if the active user lacks the permission at one of the scopes
      */
-    assertActiveUserHasPermissionOnChannels(
+    assertActiveUserHasPermissionAtScopes(
         ctx: RequestContext,
         permission: Permission,
-        channelIds: ID[],
+        scopes: RoleAssignmentScope[],
     ): void {
-        for (const channelId of unique(channelIds)) {
-            if (!ctx.userHasPermissions([permission], channelId)) {
+        for (const scope of scopes) {
+            if (!ctx.userHasPermissions([permission], scopeAsTarget(scope))) {
                 throw new ForbiddenError();
             }
         }
@@ -430,19 +529,8 @@ export class RoleAssignmentService {
 
     /**
      * The permission which guards changing the assignments of the User: `UpdateAdministrator`
-     * for an Administrator, `UpdateApiKey` for the User of an ApiKey on the active Channel.
+     * for an Administrator, `UpdateApiKey` for the User of an ApiKey.
      */
-    private async activeUserHoldsPermissionOnEveryChannel(
-        ctx: RequestContext,
-        permission: Permission,
-    ): Promise<boolean> {
-        if (ctx.userHasPermissions([Permission.SuperAdmin])) {
-            return true;
-        }
-        const channels = await this.connection.getRepository(ctx, Channel).find({ select: { id: true } });
-        return channels.every(channel => ctx.userHasPermissions([permission], channel.id));
-    }
-
     private async getSubjectUpdatePermission(ctx: RequestContext, userId: ID): Promise<Permission> {
         const administrator = await this.connection.getRepository(ctx, Administrator).findOne({
             where: { user: { id: userId }, deletedAt: IsNull() },
@@ -452,10 +540,9 @@ export class RoleAssignmentService {
         }
         const apiKey = await this.connection.getRepository(ctx, ApiKey).findOne({
             where: { userId, deletedAt: IsNull() },
+            select: { id: true },
         });
-        const apiKeyOnChannel =
-            apiKey && (await this.connection.findOneInChannel(ctx, ApiKey, apiKey.id, ctx.channelId));
-        if (!apiKeyOnChannel) {
+        if (!apiKey) {
             throw new EntityNotFoundError('User', userId);
         }
         return Permission.UpdateApiKey;
@@ -463,64 +550,104 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Asserts that the given `(roleId, channelId)` pairs may be granted to the User of an API key
-     * which belongs to the given Channels:
-     *
-     * - The SuperAdmin Role cannot be granted to an API key. A key holding it would be a
-     *   credential with every permission on every Channel, outside the guard which keeps at
-     *   least one Administrator a SuperAdmin. Keys which already hold it, e.g. after migrating
-     *   from v3, keep it until it is removed.
-     * - A Role can only be granted on a Channel the key belongs to. An API key authenticates
-     *   only on its own Channels, so a grant elsewhere could never be used.
+     * Asserts that the given `(roleId, scope)` pairs may be granted to the User of an API key.
+     * A key belongs to no Store: its scope comes only from its role assignments, which may be
+     * global, in a Store or for a Seller. The only limit is the SuperAdmin Role, which cannot be
+     * granted to an API key. A key holding it would be a credential with every permission
+     * everywhere, outside the guard which keeps at least one Administrator a SuperAdmin. Keys
+     * which already hold it, e.g. after migrating from v3, keep it until it is removed.
      *
      * {@link assign} applies this to the User of an existing API key. Call it directly for a
      * key which is still being created.
      *
-     * @throws {UserInputError} if a pair names the SuperAdmin Role or a Channel the key does not
-     * belong to
+     * @throws {UserInputError} if a pair names the SuperAdmin Role
      */
-    async assertValidApiKeyGrants(
-        ctx: RequestContext,
-        apiKeyChannelIds: ID[],
-        pairs: RoleAssignmentInput[],
-    ): Promise<void> {
+    async assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]): Promise<void> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         if (pairs.some(pair => idsAreEqual(pair.roleId, superAdminRole.id))) {
             throw new UserInputError('error.api-key-cannot-hold-superadmin-role');
-        }
-        if (pairs.some(pair => !apiKeyChannelIds.some(channelId => idsAreEqual(channelId, pair.channelId)))) {
-            throw new UserInputError('error.api-key-role-channel-not-assigned');
         }
     }
 
     /**
      * @description
-     * Implements the deprecated `roleIds` inputs of the administrator and API-key mutations,
-     * which replace the User's Roles on one Channel. The replacement is applied as deltas:
-     * Roles in `roleIds` not yet held on the Channel are granted through {@link assign},
-     * Roles held there but absent from `roleIds` are revoked through {@link remove}, so every
-     * changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which
-     * omits a pair the active user may not revoke fails rather than being applied in part.
+     * The pairs a deprecated input which names no scope makes for the given Roles: each Role in
+     * the request's Store, as in v3, except in a request to the default Channel, which assigns
+     * them globally, and the SuperAdmin Role always globally (see `getDeprecatedInputPair()`).
+     * The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
+     * authentication strategy returns all resolve their pairs here.
+     *
+     * @since 4.0.0
+     */
+    async getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]): Promise<RoleAssignmentPair[]> {
+        if (!roleIds.length) {
+            return [];
+        }
+        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
+        return unique(roleIds).map(roleId => getDeprecatedInputPair(ctx, roleId, superAdminRole.id));
+    }
+
+    /**
+     * @description
+     * The pairs a create input requests: its `roleAssignments`, or for the deprecated `roleIds`
+     * input (since 4.0.0) the pairs of {@link getDeprecatedInputPairs}. Throws if both are
+     * given, or if a scope does not match its kind. Remove the `roleIds` alternative in v5.0.0.
+     *
+     * @since 4.0.0
+     */
+    async getRequestedRoleAssignments(
+        ctx: RequestContext,
+        input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null },
+    ): Promise<RoleAssignmentPair[]> {
+        if (input.roleIds && input.roleAssignments) {
+            throw new UserInputError('error.role-ids-and-role-assignments-are-mutually-exclusive');
+        }
+        if (input.roleAssignments) {
+            return input.roleAssignments.map(pairFromInput);
+        }
+        return this.getDeprecatedInputPairs(ctx, input.roleIds ?? []);
+    }
+
+    /**
+     * @description
+     * Implements the deprecated `roleIds` inputs of the administrator and API-key update
+     * mutations, which replace the User's Roles at the scope {@link getDeprecatedInputPairs} assigns
+     * them at: the global assignments in a request to the default Channel, and those in the
+     * request's Store in a request to any other Channel, as in v3. The SuperAdmin Role is held
+     * globally: a request to the default Channel, where the v3 SuperAdmin Role was, replaces it
+     * with the other global assignments, and a request to any other Channel can add it but not
+     * remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
+     * {@link assign}, and pairs held but absent from `roleIds` are revoked through {@link remove}, so
+     * every changed pair is authorized by {@link RoleService.canGrant}. A `roleIds` list which omits
+     * a pair the active user may not revoke fails rather than being applied in part.
      *
      * The `roleIds` inputs are deprecated since 4.0.0 in favor of the `assignRolesToUser` and
      * `removeRolesFromUser` mutations. Remove this method in v5.0.0 together with them.
+     *
+     * @since 4.0.0
      */
-    async replaceRolesOnChannel(
-        ctx: RequestContext,
-        userId: ID,
-        roleIds: ID[],
-        channelId: ID = ctx.channelId,
-    ): Promise<void> {
-        const existing = await this.connection
-            .getRepository(ctx, RoleAssignment)
-            .find({ where: { userId, channelId } });
-        const targetRoleIds = unique(roleIds);
-        const toAdd = targetRoleIds
-            .filter(roleId => !existing.some(assignment => idsAreEqual(assignment.roleId, roleId)))
-            .map(roleId => ({ roleId, channelId }));
-        const toRemove = existing
-            .filter(assignment => !targetRoleIds.some(roleId => idsAreEqual(roleId, assignment.roleId)))
-            .map(assignment => ({ roleId: assignment.roleId, channelId }));
+    async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
+        const target = await this.getDeprecatedInputPairs(ctx, roleIds);
+        // The pairs the input replaces: the global ones in the default Channel, where the v3
+        // SuperAdmin Role was too, and those in the request's Store elsewhere, where `roleIds` can
+        // add SuperAdmin but never takes it away.
+        const existing = (await this.getAssignmentsForUser(ctx, userId))
+            .map(assignment => ({ roleId: assignment.roleId, scope: scopeOf(assignment) }))
+            .filter(
+                pair =>
+                    (ctx.isGlobal || !idsAreEqual(pair.roleId, superAdminRole.id)) &&
+                    scopesAreEqual(
+                        pair.scope,
+                        getDeprecatedInputPair(ctx, pair.roleId, superAdminRole.id).scope,
+                    ),
+            );
+        const isIn = (pairs: RoleAssignmentPair[], pair: RoleAssignmentPair) =>
+            pairs.some(
+                other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
+            );
+        const toAdd = target.filter(pair => !isIn(existing, pair));
+        const toRemove = existing.filter(pair => !isIn(target, pair));
         if (toAdd.length) {
             await this.assign(ctx, userId, toAdd);
         }
@@ -531,89 +658,79 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Creates a RoleAssignment for each of the given `(roleId, channelId)` pairs the User does
-     * not already hold, and publishes one `assigned` {@link RoleAssignmentEvent} for the pairs
+     * Creates a RoleAssignment for each of the given `(roleId, scope)` pairs the User does not
+     * already hold, and publishes one `assigned` {@link RoleAssignmentEvent} for the pairs
      * added. Nothing is published when nothing changes.
      *
      * Performs no authorization: this is the row primitive beneath {@link assign}, for writes
      * which have no actor to check against, such as granting a User created by an
      * authentication strategy the Roles that strategy resolved. Actor-made changes go through
-     * {@link assign}. A SuperAdmin pair on any Channel is stored as the single default-channel
-     * row, as in {@link assign}, so no write path can create a SuperAdmin row elsewhere. Role
-     * ownership still applies ({@link RoleService.roleIsAssignableOnChannel}): no write path
-     * can assign a Role owned by one Channel on another.
+     * {@link assign}. Role ownership still applies ({@link RoleService.roleIsAssignableAt}): no
+     * write path can assign a Role owned by one Store in another, nor the SuperAdmin Role
+     * anywhere but globally.
      *
      * @throws {EntityNotFoundError} if the User or a Role does not exist
      * @throws {IllegalOperationError} if a pair names the legacy Customer role
-     * @throws {UserInputError} if a Role may not be assigned on the pair's Channel
+     * @throws {UserInputError} if a Role may not be assigned at the pair's scope
      */
-    async createAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentInput[]): Promise<void> {
+    async createAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]): Promise<void> {
         const user = await this.connection.getEntityOrThrow(ctx, User, userId);
         const repository = this.connection.getRepository(ctx, RoleAssignment);
         const existing = await repository.find({ where: { userId } });
-        const toAdd = (await this.anchorSuperAdminPairs(ctx, pairs)).filter(
+        const toAdd = dedupePairs(pairs).filter(
             pair => !existing.some(assignment => this.matches(assignment, pair)),
         );
         if (!toAdd.length) {
             return;
         }
         await this.assertNoLegacyCustomerRole(ctx, toAdd);
-        for (const { roleId, channelId } of toAdd) {
+        for (const { roleId, scope } of toAdd) {
             const role = await this.connection.getEntityOrThrow(ctx, Role, roleId);
-            if (!(await this.roleService.roleIsAssignableOnChannel(ctx, role, channelId))) {
-                throw new UserInputError('error.role-not-assignable-on-channel', { roleCode: role.code });
+            if (!this.roleService.roleIsAssignableAt(role, scope)) {
+                throw new UserInputError('error.role-not-assignable-at-scope', { roleCode: role.code });
             }
         }
         await repository.save(
-            toAdd.map(({ roleId, channelId }) => new RoleAssignment({ userId, roleId, channelId })),
+            toAdd.map(
+                ({ roleId, scope }) =>
+                    new RoleAssignment({ userId, roleId, storeId: scope.storeId, sellerId: scope.sellerId }),
+            ),
         );
+        this.roleService.invalidateRequestCachedPermissions(ctx, userId);
         await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, toAdd, 'assigned'));
     }
 
     /**
      * @description
-     * Deletes the User's RoleAssignments matching the given `(roleId, channelId)` pairs, and
+     * Deletes the User's RoleAssignments matching the given `(roleId, scope)` pairs, and
      * publishes one `removed` {@link RoleAssignmentEvent} for the pairs removed. Pairs the User
      * does not hold are ignored, and nothing is published when nothing changes.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the row primitive beneath
-     * {@link remove}. Actor-made changes go through {@link remove}. A SuperAdmin pair on any
-     * Channel removes the User's SuperAdmin row, as in {@link remove}.
+     * {@link remove}. Actor-made changes go through {@link remove}.
      *
      * @throws {EntityNotFoundError} if the User does not exist
      */
-    async deleteAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentInput[]): Promise<void> {
+    async deleteAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]): Promise<void> {
         const user = await this.connection.getEntityOrThrow(ctx, User, userId);
         const existing = await this.getAssignmentsForUser(ctx, userId);
-        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        await this.removeRows(ctx, user, this.selectRows(existing, pairs, superAdminRole.id));
-    }
-
-    /**
-     * The rows among `rows` which the pairs address. A SuperAdmin pair names the SuperAdmin Role
-     * on every Channel, so it addresses the User's SuperAdmin row wherever it is stored: rows which
-     * predate the anchoring in {@link createAssignments} may name another Channel than the
-     * default one.
-     */
-    private selectRows(rows: RoleAssignment[], pairs: RoleAssignmentInput[], superAdminRoleId: ID) {
-        const removesSuperAdmin = pairs.some(pair => idsAreEqual(pair.roleId, superAdminRoleId));
-        return rows.filter(
-            assignment =>
-                pairs.some(pair => this.matches(assignment, pair)) ||
-                (removesSuperAdmin && idsAreEqual(assignment.roleId, superAdminRoleId)),
+        await this.removeRows(
+            ctx,
+            user,
+            existing.filter(assignment => pairs.some(pair => this.matches(assignment, pair))),
         );
     }
 
     /**
      * @description
-     * Deletes every RoleAssignment of the User across all Channels, and publishes one
-     * `removed` {@link RoleAssignmentEvent} for them. Nothing is published for a User
-     * holding no assignments.
+     * Deletes every RoleAssignment of the User at every scope, and publishes one `removed`
+     * {@link RoleAssignmentEvent} for them. Nothing is published for a User holding no
+     * assignments.
      *
      * Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind
      * the Administrator and API-Key soft-deletes, which must clear the rows of the deleted
-     * User. Left in place, those rows would keep counting towards the Channels a Role is
-     * assigned on (see {@link RoleService}) and so keep gating the Role for live administrators.
+     * User. Left in place, those rows would keep counting towards the scopes a Role is
+     * assigned at (see {@link RoleService}) and so keep gating the Role for live administrators.
      *
      * @throws {EntityNotFoundError} if the User does not exist
      */
@@ -625,19 +742,24 @@ export class RoleAssignmentService {
 
     /**
      * @description
-     * Deletes every RoleAssignment on the given Channel, and publishes one `removed`
-     * {@link RoleAssignmentEvent} per affected User. Call it before the Channel row is
-     * deleted: the foreign key would otherwise cascade the rows away with no event and no
-     * eviction of the affected Users' cached sessions.
+     * Deletes every RoleAssignment in the given Store, or for the given Seller, and publishes
+     * one `removed` {@link RoleAssignmentEvent} per affected User. Call it before the Store or
+     * Seller row is deleted, which the foreign key would otherwise refuse.
      *
-     * Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind
-     * the Channel delete. The SuperAdmin row lives on the default Channel, which cannot be
-     * deleted.
+     * Performs no authorization and no sole-SuperAdmin guard: this is the primitive behind the
+     * Store and Seller deletes. A SuperAdmin holds the SuperAdmin Role globally, so no
+     * SuperAdmin row is removed here.
+     *
+     * @since 4.0.0
      */
-    async removeAllAssignmentsOnChannel(ctx: RequestContext, channelId: ID): Promise<void> {
+    async removeAllAssignmentsOnScope(
+        ctx: RequestContext,
+        scope: { storeId: ID; sellerId?: null } | { storeId?: null; sellerId: ID },
+    ): Promise<void> {
+        const where = scope.storeId != null ? { storeId: scope.storeId } : { sellerId: scope.sellerId };
         const rows = await this.connection
             .getRepository(ctx, RoleAssignment)
-            .find({ where: { channelId }, relations: { user: true } });
+            .find({ where, relations: { user: true } });
         await this.removeRowsPerUser(ctx, rows);
     }
 
@@ -668,15 +790,24 @@ export class RoleAssignmentService {
         if (!rows.length) {
             return;
         }
+        const pairs = rows.map(row => ({ roleId: row.roleId, scope: scopeOf(row) }));
         await this.connection.getRepository(ctx, RoleAssignment).remove(rows);
-        await this.eventBus.publish(
-            new RoleAssignmentEvent(
-                ctx,
-                user,
-                rows.map(({ roleId, channelId }) => ({ roleId, channelId })),
-                'removed',
-            ),
-        );
+        this.roleService.invalidateRequestCachedPermissions(ctx, user.id);
+        await this.eventBus.publish(new RoleAssignmentEvent(ctx, user, pairs, 'removed'));
+    }
+
+    /**
+     * Throws if a pair names a Store or Seller which does not exist. A global scope names none.
+     */
+    private async assertScopesExist(ctx: RequestContext, pairs: RoleAssignmentPair[]): Promise<void> {
+        const storeIds = unique(pairs.map(pair => pair.scope.storeId).filter((id): id is ID => id != null));
+        const sellerIds = unique(pairs.map(pair => pair.scope.sellerId).filter((id): id is ID => id != null));
+        for (const storeId of storeIds) {
+            await this.connection.getEntityOrThrow(ctx, Store, storeId);
+        }
+        for (const sellerId of sellerIds) {
+            await this.connection.getEntityOrThrow(ctx, Seller, sellerId);
+        }
     }
 
     /**
@@ -686,7 +817,7 @@ export class RoleAssignmentService {
      */
     private async assertNoLegacyCustomerRole(
         ctx: RequestContext,
-        pairs: RoleAssignmentInput[],
+        pairs: RoleAssignmentPair[],
     ): Promise<void> {
         const customerRole = await this.connection
             .getRepository(ctx, Role)
@@ -696,43 +827,44 @@ export class RoleAssignmentService {
         }
     }
 
-    private matches(assignment: RoleAssignment, pair: RoleAssignmentInput): boolean {
-        return (
-            idsAreEqual(assignment.roleId, pair.roleId) && idsAreEqual(assignment.channelId, pair.channelId)
-        );
+    private matches(assignment: RoleAssignment, pair: RoleAssignmentPair): boolean {
+        return idsAreEqual(assignment.roleId, pair.roleId) && scopesAreEqual(scopeOf(assignment), pair.scope);
     }
+}
 
-    private dedupePairs(pairs: RoleAssignmentInput[]): RoleAssignmentInput[] {
-        return pairs.filter(
-            (pair, index) =>
-                pairs.findIndex(
-                    other =>
-                        idsAreEqual(other.roleId, pair.roleId) &&
-                        idsAreEqual(other.channelId, pair.channelId),
-                ) === index,
-        );
-    }
+/**
+ * The scope of a RoleAssignment row.
+ */
+function scopeOf(assignment: RoleAssignment): RoleAssignmentScope {
+    return { storeId: assignment.storeId ?? null, sellerId: assignment.sellerId ?? null };
+}
 
-    /**
-     * The SuperAdmin Role is held everywhere or not at all, so it is stored as exactly one
-     * row per User, on the default Channel (see {@link RoleAssignment}). Rewrites every
-     * SuperAdmin pair to that row, so that assign and remove on any Channel address it.
-     */
-    private async anchorSuperAdminPairs(
-        ctx: RequestContext,
-        pairs: RoleAssignmentInput[],
-    ): Promise<RoleAssignmentInput[]> {
-        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
-        if (!pairs.some(pair => idsAreEqual(pair.roleId, superAdminRole.id))) {
-            return this.dedupePairs(pairs);
-        }
-        const defaultChannelId = await this.roleService.getDefaultChannelId(ctx);
-        return this.dedupePairs(
-            pairs.map(pair =>
-                idsAreEqual(pair.roleId, superAdminRole.id)
-                    ? { roleId: pair.roleId, channelId: defaultChannelId }
-                    : pair,
-            ),
-        );
-    }
+/**
+ * Limits a query to the Users of a Seller, which a Seller context has authority over: those whose
+ * role assignments, at least one, are all for the Seller.
+ */
+function restrictToUsersOfSeller<E extends ObjectLiteral>(
+    qb: SelectQueryBuilder<E>,
+    sellerId: ID,
+    userIdProperty: string,
+): void {
+    qb.andWhere(
+        outerQb => {
+            const userId = `${outerQb.escape(outerQb.alias)}.${outerQb.escape(userIdProperty)}`;
+            const ofSeller = outerQb
+                .subQuery()
+                .select('ofSeller.userId')
+                .from(RoleAssignment, 'ofSeller')
+                .where('ofSeller.sellerId = :usersOfSellerId')
+                .getQuery();
+            const elsewhere = outerQb
+                .subQuery()
+                .select('elsewhere.userId')
+                .from(RoleAssignment, 'elsewhere')
+                .where('(elsewhere.sellerId IS NULL OR elsewhere.sellerId != :usersOfSellerId)')
+                .getQuery();
+            return `${userId} IN ${ofSeller} AND ${userId} NOT IN ${elsewhere}`;
+        },
+        { usersOfSellerId: sellerId },
+    );
 }

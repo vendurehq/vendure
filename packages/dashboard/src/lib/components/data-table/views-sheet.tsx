@@ -236,20 +236,20 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
                                                             <DropdownMenuItem
                                                                 onClick={() => handleStartEdit(view)}
                                                             >
-                                                                <Edit className="h-4 w-4 mr-2" />
+                                                                <Edit className="h-4 w-4" />
                                                                 <Trans>Rename</Trans>
                                                             </DropdownMenuItem>
                                                             <DropdownMenuItem
                                                                 onClick={() => handleDuplicate(view)}
                                                             >
-                                                                <Copy className="h-4 w-4 mr-2" />
+                                                                <Copy className="h-4 w-4" />
                                                                 <Trans>Duplicate</Trans>
                                                             </DropdownMenuItem>
                                                             {isGlobal ? (
                                                                 <DropdownMenuItem
                                                                     onClick={() => handleConvertToUser(view)}
                                                                 >
-                                                                    <Copy className="h-4 w-4 mr-2" />
+                                                                    <Copy className="h-4 w-4" />
                                                                     <Trans>Copy to Personal</Trans>
                                                                 </DropdownMenuItem>
                                                             ) : (
@@ -259,7 +259,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
                                                                             handleConvertToGlobal(view)
                                                                         }
                                                                     >
-                                                                        <Globe className="h-4 w-4 mr-2" />
+                                                                        <Globe className="h-4 w-4" />
                                                                         <Trans>Make Global</Trans>
                                                                     </DropdownMenuItem>
                                                                 )
@@ -268,7 +268,7 @@ export const ViewsSheet: React.FC<ViewsSheetProps> = ({ open, onOpenChange, type
                                                                 onClick={() => setDeleteConfirmId(view.id)}
                                                                 variant="destructive"
                                                             >
-                                                                <Trash2 className="h-4 w-4 mr-2" />
+                                                                <Trash2 className="h-4 w-4" />
                                                                 <Trans>Delete</Trans>
                                                             </DropdownMenuItem>
                                                         </DropdownMenuContent>

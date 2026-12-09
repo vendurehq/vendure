@@ -13,15 +13,13 @@ import { testServerInit } from './utils/test-server';
 
 // The MCP endpoints are served relative to the configured OAuth `issuer`, and the official
 // client auto-discovers every endpoint from the published metadata. The issuer must therefore be
-// the real base URL the test server listens on; it is set explicitly here, though the derived
-// default (localhost on the configured API port) would resolve to the same value.
+// the real base URL the test server listens on, which is the derived default (localhost on the
+// port that the test server listens on).
 const baseConfig = testConfig();
-const PORT = baseConfig.apiOptions.port;
-const ISSUER = `http://localhost:${PORT}`;
 const TOKEN_SECRET = 'sdk-interop-test-secret';
 
 const config = mergeConfig(baseConfig, {
-    plugins: [McpPlugin.init({ oauth: { tokenSecret: TOKEN_SECRET, issuer: ISSUER } }), McpZodToolsPlugin],
+    plugins: [McpPlugin.init({ oauth: { tokenSecret: TOKEN_SECRET } }), McpZodToolsPlugin],
 });
 
 const { server, adminClient } = createTestEnvironment(config);

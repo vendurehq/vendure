@@ -1,6 +1,17 @@
-import { CreateProductInput, ProductTranslationInput } from '@vendure/common/lib/generated-types';
-import { ensureConfigLoaded, FastImporterService, LanguageCode } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import {
+    CreateProductInput,
+    CurrencyCode,
+    ProductTranslationInput,
+} from '@vendure/common/lib/generated-types';
+import {
+    ensureConfigLoaded,
+    FastImporterService,
+    LanguageCode,
+    Listing,
+    ProductStore,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -46,5 +57,51 @@ describe('FastImporterService resolver', () => {
         });
 
         expect(product?.slug).toMatch('test-product');
+    });
+
+    // Without an argument the import runs in the default Channel, in a global context, also when
+    // there are other Channels: it needs the Channel for the default stock location
+    it('initialize() without an argument imports global data when there are several Channels', async () => {
+        await createStore(adminClient, {
+            code: 'second-channel',
+            token: 'second-channel',
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
+        await fastImporterService.initialize();
+        expect(fastImporterService.isSharedImport).toBe(true);
+        const productId = await fastImporterService.createProduct({
+            translations: [
+                {
+                    languageCode: LanguageCode.en,
+                    name: 'global product',
+                    slug: 'global-product',
+                    description: '',
+                },
+            ],
+        });
+        const variantId = await fastImporterService.createProductVariant({
+            productId,
+            sku: 'GLOBAL-1',
+            price: 100,
+            stockOnHand: 3,
+            taxCategoryId: 1,
+            translations: [{ languageCode: LanguageCode.en, name: 'global product' }],
+        });
+
+        const { product } = await adminClient.query(getProductWithVariantsDocument, {
+            id: productId as string,
+        });
+        expect(product?.variants.map(v => ({ sku: v.sku, stockOnHand: v.stockOnHand }))).toEqual([
+            { sku: 'GLOBAL-1', stockOnHand: 3 },
+        ]);
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        expect(await connection.getRepository(ProductStore).countBy({ productId: productId as any })).toBe(0);
+        expect(await connection.getRepository(Listing).countBy({ productVariantId: variantId as any })).toBe(
+            0,
+        );
     });
 });

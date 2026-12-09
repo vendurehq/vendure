@@ -1,8 +1,10 @@
 import { GlobalFlag } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     ID,
     idsAreEqual,
     mergeConfig,
+    NoStockReservationStrategy,
     Order,
     OrderService,
     OrderState,
@@ -124,6 +126,8 @@ describe('StockLevelService concurrency', () => {
             },
             orderOptions: {
                 stockAllocationStrategy: new AllocateOnCheckoutStrategy(),
+                // These tests check the stock behaviour without stock reservations
+                stockReservationStrategy: new NoStockReservationStrategy(),
             },
         }),
     );
@@ -379,7 +383,7 @@ describe('StockLevelService concurrency', () => {
 
             const config = testConfig();
             // Only the URL is taken from this config; the running server is the one built above.
-            const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+            const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                 config.apiOptions.shopApiPath,
             )}`;
             const clients: SimpleGraphQLClient[] = [];
@@ -483,7 +487,7 @@ describe('StockLevelService concurrency', () => {
 
             const config = testConfig();
             // Only the URL is taken from this config; the running server is the one built above.
-            const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+            const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                 config.apiOptions.shopApiPath,
             )}`;
             const rawOrderIds: number[] = [];
@@ -749,7 +753,7 @@ describe('StockLevelService concurrency', () => {
 
                 const config = testConfig();
                 // Only the URL is taken from this config; the running server is the one built above.
-                const shopApiUrl = `http://localhost:${String(config.apiOptions.port)}/${String(
+                const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(
                     config.apiOptions.shopApiPath,
                 )}`;
                 const client = new SimpleGraphQLClient(config, shopApiUrl);

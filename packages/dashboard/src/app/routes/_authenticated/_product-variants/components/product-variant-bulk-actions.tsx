@@ -1,29 +1,40 @@
-import { TagIcon } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { PauseIcon, PlayIcon, StoreIcon, TagIcon, XCircleIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { AssignToChannelBulkAction } from '@/vdb/components/shared/assign-to-channel-bulk-action.js';
-import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog.js';
-import { RemoveFromChannelBulkAction } from '@/vdb/components/shared/remove-from-channel-bulk-action.js';
+import { ListInStoreBulkAction } from '@/vdb/components/shared/list-in-store-bulk-action.js';
 import { BulkActionComponent } from '@/vdb/framework/extension-api/types/data-table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannelAvailabilityOption } from '@/vdb/hooks/use-channel-availability-option.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { setProductVariantsStoreListingDocument } from '@/vdb/graphql/store-listings.graphql.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans } from '@lingui/react/macro';
 import { DeleteBulkAction } from '../../../../common/delete-bulk-action.js';
 
 import { AssignFacetValuesDialog } from '../../_products/components/assign-facet-values-dialog.js';
 import {
-    assignProductVariantsToChannelDocument,
     deleteProductVariantsDocument,
     getProductVariantsWithFacetValuesByIdsDocument,
     productVariantDetailDocument,
-    removeProductVariantsFromChannelDocument,
     updateProductVariantsDocument,
 } from '../product-variants.graphql.js';
+import { PURCHASABLE_VARIANT_IDS_QUERY_KEY } from '../utils/purchasable-filter.js';
 
-export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
+function useInvalidateStoreListings() {
+    const queryClient = useQueryClient();
+    return () => {
+        void queryClient.invalidateQueries({ queryKey: ['productStoreListings'] });
+        void queryClient.invalidateQueries({ queryKey: ['productVariantStoreListings'] });
+        void queryClient.invalidateQueries({ queryKey: [PURCHASABLE_VARIANT_IDS_QUERY_KEY] });
+    };
+}
+
+export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductVariantsDocument}
@@ -36,61 +47,156 @@ export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({ sele
     );
 };
 
-export const AssignProductVariantsToChannelBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
-    const { t } = useLingui();
-    const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
-    const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
-
+export const ListProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
     return (
-        <AssignToChannelBulkAction
-            selection={selection}
-            selectedRowIds={selectedRowIds}
+        <ListInStoreBulkAction
             table={table}
-            entityType={t`variants`}
-            mutationFn={api.mutate(assignProductVariantsToChannelDocument)}
-            requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
-            buildInput={(channelId: string) => ({
-                productVariantIds: selectedRowIds,
-                channelId,
-                priceFactor,
-                enabledInChannel,
-            })}
-            additionalFields={
-                <>
-                    {priceFactorField}
-                    {channelAvailabilityField}
-                </>
+            label={<Trans>List in Store…</Trans>}
+            dialogTitle={<Trans>List variants in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to list{' '}
+                    <Plural value={count} one="# selected variant" other="# selected variants" /> in.
+                </Trans>
             }
-            additionalFieldsValid={priceFactorValid}
+            confirmLabel={<Trans>List in Store</Trans>}
+            icon={StoreIcon}
+            requiredPermissions={['UpdateCatalog']}
+            mutationFn={storeIds =>
+                api.mutate(setProductVariantsStoreListingDocument, {
+                    input: {
+                        productVariantIds: selectedRowIds,
+                        storeIds,
+                        status: 'LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Listed # variant in selected Stores',
+                other: 'Listed # variants in selected Stores',
+            })}
+            onSuccess={invalidateStoreListings}
         />
     );
 };
 
-export const RemoveProductVariantsFromChannelBulkAction: BulkActionComponent<any> = ({
-    selection,
+export const PauseProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
     selectedRowIds,
     table,
 }) => {
-    const { activeChannel } = useChannel();
-
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
     return (
-        <RemoveFromChannelBulkAction
-            selection={selection}
-            selectedRowIds={selectedRowIds}
+        <ListInStoreBulkAction
             table={table}
-            entityType="product variants"
-            mutationFn={api.mutate(removeProductVariantsFromChannelDocument)}
-            requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
-            buildInput={() => ({
-                productVariantIds: selectedRowIds,
-                channelId: activeChannel?.id,
+            label={<Trans>Pause in Store…</Trans>}
+            dialogTitle={<Trans>Pause variants in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to pause{' '}
+                    <Plural value={count} one="# selected variant" other="# selected variants" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>Pause in Store</Trans>}
+            icon={PauseIcon}
+            requiredPermissions={['UpdateCatalog']}
+            mutationFn={storeIds =>
+                api.mutate(setProductVariantsStoreListingDocument, {
+                    input: {
+                        productVariantIds: selectedRowIds,
+                        storeIds,
+                        status: 'PAUSED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Paused # variant in selected Stores',
+                other: 'Paused # variants in selected Stores',
             })}
+            onSuccess={invalidateStoreListings}
+        />
+    );
+};
+
+export const ResumeProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
+    return (
+        <ListInStoreBulkAction
+            table={table}
+            label={<Trans>Resume in Store…</Trans>}
+            dialogTitle={<Trans>Resume variants in Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to resume{' '}
+                    <Plural value={count} one="# selected variant" other="# selected variants" /> in.
+                </Trans>
+            }
+            confirmLabel={<Trans>Resume in Store</Trans>}
+            icon={PlayIcon}
+            requiredPermissions={['UpdateCatalog']}
+            mutationFn={storeIds =>
+                api.mutate(setProductVariantsStoreListingDocument, {
+                    input: {
+                        productVariantIds: selectedRowIds,
+                        storeIds,
+                        status: 'LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Resumed # variant in selected Stores',
+                other: 'Resumed # variants in selected Stores',
+            })}
+            onSuccess={invalidateStoreListings}
+        />
+    );
+};
+
+export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
+    const invalidateStoreListings = useInvalidateStoreListings();
+    const count = selectedRowIds.length;
+    return (
+        <ListInStoreBulkAction
+            table={table}
+            label={<Trans>Unlist from Store…</Trans>}
+            dialogTitle={<Trans>Unlist variants from Store</Trans>}
+            dialogDescription={
+                <Trans>
+                    Select one or more Stores to unlist{' '}
+                    <Plural value={count} one="# selected variant" other="# selected variants" /> from.
+                </Trans>
+            }
+            confirmLabel={<Trans>Unlist from Store</Trans>}
+            icon={XCircleIcon}
+            requiredPermissions={['UpdateCatalog']}
+            mutationFn={storeIds =>
+                api.mutate(setProductVariantsStoreListingDocument, {
+                    input: {
+                        productVariantIds: selectedRowIds,
+                        storeIds,
+                        status: 'NOT_LISTED',
+                    },
+                })
+            }
+            successMessage={plural(count, {
+                one: 'Unlisted # variant from selected Stores',
+                other: 'Unlisted # variants from selected Stores',
+            })}
+            onSuccess={invalidateStoreListings}
         />
     );
 };
 
 export const AssignFacetValuesToProductVariantsBulkAction: BulkActionComponent<any> = ({
-    selection,
     selectedRowIds,
     table,
 }) => {

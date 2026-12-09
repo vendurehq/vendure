@@ -32,7 +32,6 @@
     "list-query-limit-exceeded": "Es können nicht mehr als { limit } Einträge gleichzeitig abgefragt werden",
     "no-active-tax-zone": "Es konnte keine aktive Steuerzone für diesen Kanal gefunden werden",
     "no-configurable-operation-def-with-code-found": "Es konnte kein { type } mit dem code \"{ code }\" gefunden werden",
-    "no-price-found-for-channel": "Es konnten keine Preisinformationen für die Produktvariante mit der ID \"{ variantId }\" in dem Kanal \"{ channel }\" gefunden werden",
     "no-search-plugin-configured": "Es wurde kein Suchplugin konfiguriert",
     "order-does-not-contain-line-with-id": "Die Bestellung beeinhaltet keine OrderLine mit der ID { id }",
     "pending-identifier-missing": "Die zu ändernde E-Mail-Adresse konnte nicht gefunden werden",

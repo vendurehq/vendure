@@ -4,13 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-strategy';
-import { SearchIndexItem } from '../plugin/default-search-plugin/entities/search-index-item.entity';
+import { initializeDataSource } from '../connection/initialize-data-source';
+import { searchIndexEntities } from '../plugin/default-search-plugin/entities/search-index-entities';
 
 import { coreEntitiesMap } from './entities';
 import { setEntityIdStrategy } from './set-entity-id-strategy';
 
 // Cast as in getAllEntities(): several core entities are abstract STI bases.
-const entities = [...Object.values(coreEntitiesMap), SearchIndexItem] as Array<Type<any>>;
+const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
 
 /**
  * TypeORM's EntityMetadataBuilder creates an index for every STI discriminator, but
@@ -26,7 +27,10 @@ const singlyIndexedColumns = [
     ['region', 'discriminator'],
     ['session', 'type'],
     ['stock_movement', 'discriminator'],
-    ['search_index_item', 'productId'],
+    ['search_item', 'productVariantId'],
+    ['search_item_facet', 'facetValueId'],
+    ['search_item_collection', 'collectionId'],
+    ['search_price', 'productVariantId'],
     ['authentication_method', 'type'],
     ['order_line_reference', 'discriminator'],
 ] as const;
@@ -42,8 +46,8 @@ describe('entity indexes', () => {
         // EntityMetadataBuilder before any driver sees them. MySQL and MariaDB add their own index
         // for a foreign key only when no index leads with its column, and every foreign key column
         // tested below already leads one.
-        dataSource = new DataSource({ type: 'sqljs', entities, synchronize: true });
-        await dataSource.initialize();
+        // Owned entities need the owner metadata aligned before the schema is created
+        dataSource = await initializeDataSource({ type: 'sqljs', entities, synchronize: true });
         const queryRunner = dataSource.createQueryRunner();
         tables = await queryRunner.getTables();
         await queryRunner.release();

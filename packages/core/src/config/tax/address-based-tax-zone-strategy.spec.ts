@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { Channel, Order, RequestContext, Zone } from '../../';
+import { Market, Order, RequestContext, Zone } from '../../';
 
 import { AddressBasedTaxZoneStrategy } from './address-based-tax-zone-strategy';
 
@@ -9,7 +9,7 @@ describe('AddressBasedTaxZoneStrategy', () => {
 
     const ctx = {} as RequestContext;
     const defaultZone = { name: 'Default Zone' } as Zone;
-    const channel = { defaultTaxZone: defaultZone } as Channel;
+    const market = { code: 'default', defaultTaxZone: defaultZone } as Market;
 
     const zones: Zone[] = [
         defaultZone,
@@ -22,24 +22,24 @@ describe('AddressBasedTaxZoneStrategy', () => {
             billingAddress: { countryCode: 'US' },
             shippingAddress: { countryCode: 'DE' },
         } as Order;
-        const result = strategy.determineTaxZone(ctx, zones, channel, order);
-        expect(result.name).toBe('DE Zone');
+        const result = strategy.determineTaxZone(ctx, zones, market, order);
+        expect(result?.name).toBe('DE Zone');
     });
 
     it('Returns the default zone if no matching zone is found', () => {
         const order = { billingAddress: { countryCode: 'FR' } } as Order;
-        const result = strategy.determineTaxZone(ctx, zones, channel, order);
-        expect(result.name).toBe('Default Zone');
+        const result = strategy.determineTaxZone(ctx, zones, market, order);
+        expect(result?.name).toBe('Default Zone');
     });
 
     it('Returns the default zone if no order is provided', () => {
-        const result = strategy.determineTaxZone(ctx, zones, channel);
-        expect(result.name).toBe('Default Zone');
+        const result = strategy.determineTaxZone(ctx, zones, market);
+        expect(result?.name).toBe('Default Zone');
     });
 
     it('Returns the default zone if no address is set on order', () => {
         const order = {} as Order;
-        const result = strategy.determineTaxZone(ctx, zones, channel, order);
-        expect(result.name).toBe('Default Zone');
+        const result = strategy.determineTaxZone(ctx, zones, market, order);
+        expect(result?.name).toBe('Default Zone');
     });
 });

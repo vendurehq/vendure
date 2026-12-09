@@ -3,8 +3,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -43,43 +43,44 @@ export interface SetupChecklistState {
     isPending: boolean;
     /** The query failed, for example on a server without the `storeReadiness` query. */
     isError: boolean;
-    /** The active Channel. Its id names the fold memory of the card. */
-    channelId: string | undefined;
-    channelCode: string | undefined;
+    /** The active Store. Its id names the fold memory of the card. */
+    storeId: string | undefined;
+    storeCode: string | undefined;
 }
 
 /**
  * @description
- * The state of the store setup checklist for the active Channel, from the Admin API
+ * The state of the store setup checklist for the active Store, from the Admin API
  * `storeReadiness` query.
  *
  * The card shows on its own while the report has findings. Folding its list is the only way to
- * put it away: the fold is remembered per Channel, and a new finding opens the list again. With
+ * put it away: the fold is remembered per Store, and a new finding opens the list again. With
  * `open`, as from the "Setup" item of the user menu, the card also shows without findings.
  *
  * A person without `ReadSettings`, which the query needs, gets no card. Neither does a server
  * without the `storeReadiness` query, unless the card is opened on purpose.
  */
 export function useSetupChecklist(open: boolean): SetupChecklistState {
-    const { activeChannel } = useChannel();
+    const { scope, store } = useScope();
     const { hasPermissions } = usePermissions();
-    const channelId = activeChannel?.id;
+    // A Seller scope has no Store of its own to check.
+    const storeId = scope?.kind === 'SELLER' ? undefined : store?.id;
     const canRead = hasPermissions(['ReadSettings']);
 
     const { data, isError, isPending } = useQuery({
-        queryKey: ['storeReadiness', channelId],
-        queryFn: () => api.query(storeReadinessDocument, { channelIds: [channelId!] }),
-        enabled: canRead && !!channelId,
+        queryKey: ['storeReadiness', storeId],
+        queryFn: () => api.query(storeReadinessDocument, { channelIds: [storeId!] }),
+        enabled: canRead && !!storeId,
         staleTime: query => (query.state.data?.storeReadiness.ready === false ? 0 : READY_REPORT_STALE_MS),
-        // Never show the report of the Channel that was active before.
+        // Never show the report of the Store that was active before.
         placeholderData: undefined,
     });
 
     const report = data?.storeReadiness;
     const hasFindings = !!report && report.findings.length > 0;
-    const visible = canRead && !!channelId && (open || hasFindings);
+    const visible = canRead && !!storeId && (open || hasFindings);
 
-    return { visible, report, isPending, isError, channelId, channelCode: activeChannel?.code };
+    return { visible, report, isPending, isError, storeId, storeCode: store?.code };
 }
 
 interface FindingCopy {
@@ -154,12 +155,12 @@ function findingKeys(findings: readonly Finding[]): string[] {
 
 /**
  * @description
- * Lists what needs the administrator on the active Channel, with a button to the page that fixes
+ * Lists what needs the administrator on the active Store, with a button to the page that fixes
  * each finding. The fixes of a finding are MCP admin tool calls, written for an agent, so the card
  * leaves them out. The home page renders it when {@link useSetupChecklist} says that it is visible.
  */
 export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState }>) {
-    const { report, isPending, isError, channelId, channelCode } = state;
+    const { report, isPending, isError, storeId, storeCode } = state;
     const { i18n } = useLingui();
     const findings = report?.findings ?? [];
     const hasErrors = report?.ready === false;
@@ -172,7 +173,7 @@ export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState 
                 key: keys[index],
                 tone: finding.severity === 'ERROR' ? 'critical' : 'warning',
                 title: i18n._(copy.title),
-                description: readableFindingMessage(finding.message, channelCode),
+                description: readableFindingMessage(finding.message, storeCode),
                 action: finding.dashboardUrl ? (
                     <Button variant="outline" size="sm" render={<Link to={finding.dashboardUrl} />}>
                         {i18n._(copy.action)}
@@ -204,7 +205,7 @@ export function SetupChecklist({ state }: Readonly<{ state: SetupChecklistState 
                     title={title}
                     description={description}
                     items={items}
-                    memoryKey={channelId ? `dashboard:setup-checklist:${channelId}` : undefined}
+                    memoryKey={storeId ? `dashboard:setup-checklist:${storeId}` : undefined}
                     countLabel={(count, tone) =>
                         tone === 'critical'
                             ? plural(count, { one: '# error', other: '# errors' })

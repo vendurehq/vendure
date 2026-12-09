@@ -7,12 +7,15 @@ import { FindOptionsUtils } from 'typeorm/find-options/FindOptionsUtils';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { Translatable } from '../../common/types/locale-types';
 import {
-    isChannelScopedCustomField,
+    isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureEntity } from '../../entity/base/base.entity';
+import { getAssignmentScopeId } from '../../entity/channel-assignment/assignment-scope-id';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { ChannelAssignmentService } from '../../service/helpers/channel-assignment/channel-assignment.service';
 import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-checker/channel-enabled-checker';
@@ -22,6 +25,9 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
+import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
+import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 
 import { RequestContext } from './request-context';
 
@@ -41,6 +47,7 @@ export class CustomFieldRelationResolverService {
         private translator: TranslatorService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private channelAssignmentService: ChannelAssignmentService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     /**
@@ -57,13 +64,14 @@ export class CustomFieldRelationResolverService {
         ctx: RequestContext,
         fieldDef: RelationCustomFieldConfig,
         value: VendureEntity | VendureEntity[],
+        ownerEntityName?: string,
     ): Promise<VendureEntity | VendureEntity[] | null> {
         if (!isScopedRelationTarget(getRelationTargetScope(this.connection.rawConnection, fieldDef.entity))) {
             return value;
         }
         const loader = this.requestCache.get(
             ctx,
-            `CustomFieldRelationVisibility:${fieldDef.entity.name}`,
+            `CustomFieldRelationVisibility:${fieldDef.entity.name}:${String(appliesBuyerVisibility(ownerEntityName))}`,
             () =>
                 new DataLoader<string, boolean>(async ids => {
                     const qb = this.connection
@@ -71,7 +79,7 @@ export class CustomFieldRelationResolverService {
                         .createQueryBuilder('relation')
                         .select('relation.id')
                         .where('relation.id IN (:...ids)', { ids });
-                    this.applyTargetScope(ctx, qb, fieldDef);
+                    await this.applyTargetScope(ctx, qb, fieldDef, ownerEntityName);
                     const visible = new Set((await qb.getMany()).map(e => String(e.id)));
                     return ids.map(id => visible.has(id));
                 }),
@@ -147,8 +155,8 @@ export class CustomFieldRelationResolverService {
         ids: ID[],
     ): Promise<VendureEntity[][]> {
         // Fetch the parent -> relation id mapping for all batched parent ids in a single query.
-        // Channel-scoped fields live on the entity's channel assignment row for the active Channel.
-        const assignment = isChannelScopedCustomField(fieldDef)
+        // Store-scoped fields live on the entity's assignment row in the active Store.
+        const assignment = isStoreScopedCustomField(fieldDef)
             ? this.channelAssignmentService.getMetadataByEntityName(entityName)
             : undefined;
         // Only the queried table, its id column and the Channel condition differ
@@ -161,7 +169,12 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
-            mappingQb.andWhere('entity.channelId = :channelId', { channelId: ctx.channelId });
+            const scopeId = getAssignmentScopeId(ctx, assignment.scopeIdProperty);
+            if (scopeId == null) {
+                // No Store in the context, so no Store-scoped values
+                return ids.map(() => []);
+            }
+            mappingQb.andWhere(`entity.${assignment.scopeIdProperty} = :scopeId`, { scopeId });
         }
 
         const rawMappings = await mappingQb.getRawMany();
@@ -195,7 +208,7 @@ export class CustomFieldRelationResolverService {
                 .getRepository(ctx, fieldDef.entity)
                 .createQueryBuilder('relation')
                 .where('relation.id IN (:...allRelationIds)', { allRelationIds });
-            this.applyTargetScope(ctx, relationQb, fieldDef);
+            await this.applyTargetScope(ctx, relationQb, fieldDef, entityName);
 
             FindOptionsUtils.joinEagerRelations(
                 relationQb,
@@ -222,28 +235,54 @@ export class CustomFieldRelationResolverService {
 
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
-     * Channel if the target is ChannelAware, and in the Shop API, entities which are not
+     * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
+     * Store record (except in a global admin context), entities in the pool the context reads if it
+     * is PoolScoped, and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
-    private applyTargetScope(
+    private async applyTargetScope(
         ctx: RequestContext,
         qb: SelectQueryBuilder<any>,
         fieldDef: RelationCustomFieldConfig,
-    ) {
+        ownerEntityName?: string,
+    ): Promise<void> {
         const scope = getRelationTargetScope(this.connection.rawConnection, fieldDef.entity);
         const isShop = ctx.apiType === 'shop';
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context reads only its Seller's own rows
+            restrictToSellerRows(qb, ctx);
+            return;
+        }
         if (isShop && scope.channelEnabled) {
             // Also restricts the query to entities assigned to the active Channel.
-            this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
+            // Nor a Product or ProductVariant which the active buyer may not see, except on an Order
+            // record, which keeps showing its variants
+            if (appliesBuyerVisibility(ownerEntityName)) {
+                if (fieldDef.entity === ProductVariant) {
+                    await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, qb.alias);
+                } else if (fieldDef.entity === Product) {
+                    await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
+                }
+            }
         } else if (scope.channelAware) {
-            qb.innerJoin(
-                `${qb.alias}.channels`,
-                'relation_channel',
-                'relation_channel.id = :relationChannelId',
-                {
-                    relationChannelId: ctx.channelId,
-                },
+            this.channelAssignmentService.restrictToChannel(
+                qb,
+                fieldDef.entity,
+                qb.alias,
+                ctx.store?.id ?? ctx.channelId,
             );
+        } else if (scope.storeScope) {
+            const storeId = getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStore(qb, scope.storeScope, qb.alias, storeId);
+            }
+        }
+        if (scope.poolScoped) {
+            const poolId = await getReadPoolId(ctx, this.connection);
+            if (poolId != null) {
+                restrictToPool(qb, qb.alias, poolId);
+            }
         }
         if (isShop && scope.softDeletable) {
             qb.andWhere(`${qb.alias}.deletedAt IS NULL`);
@@ -310,4 +349,42 @@ export class CustomFieldRelationResolverService {
                 }),
         );
     }
+}
+
+/**
+ * The entities of an Order, whose relation custom fields keep showing their Products and variants
+ * whatever the buyer may see now, as order lines and order history do. A spec checks that every
+ * core entity with a relation to an Order or OrderLine is listed or deliberately left out.
+ *
+ * @internal
+ */
+export const ORDER_RECORD_ENTITIES = new Set([
+    'Order',
+    'OrderLine',
+    // The kits of an Order
+    'OrderLineGroup',
+    'OrderModification',
+    'ShippingLine',
+    'Surcharge',
+    'Payment',
+    'Refund',
+    'Fulfillment',
+    'OrderHistoryEntry',
+    'OrderChannel',
+    'StockReservation',
+    // The lines of fulfillments, refunds, cancellations and modifications
+    'OrderLineReference',
+    'FulfillmentLine',
+    'RefundLine',
+    'CancellationLine',
+    'OrderModificationLine',
+    // The stock movements of order lines
+    'Allocation',
+    'Sale',
+    'Cancellation',
+    'Release',
+]);
+
+function appliesBuyerVisibility(ownerEntityName: string | undefined): boolean {
+    return ownerEntityName == null || !ORDER_RECORD_ENTITIES.has(ownerEntityName);
 }

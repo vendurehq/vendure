@@ -3,13 +3,15 @@ import {
     CreateZoneInput,
     DeletionResponse,
     DeletionResult,
+    LanguageCode,
     MutationAddMembersToZoneArgs,
     MutationRemoveMembersFromZoneArgs,
+    Permission,
     UpdateZoneInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { In } from 'typeorm';
+import { FindOptionsRelations, In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { Instrument } from '../../common/instrument-decorator';
@@ -19,6 +21,7 @@ import { assertFound } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel, TaxRate } from '../../entity';
+import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
@@ -26,7 +29,9 @@ import { ZoneEvent } from '../../event-bus/events/zone-event';
 import { ZoneMembersEvent } from '../../event-bus/events/zone-members-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 /**
@@ -49,6 +54,7 @@ export class ZoneService {
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
         private customFieldRelationService: CustomFieldRelationService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     /** @internal */
@@ -77,7 +83,7 @@ export class ZoneService {
 
     async findAll(ctx: RequestContext, options?: ListQueryOptions<Zone>): Promise<PaginatedList<Zone>> {
         return this.listQueryBuilder
-            .build(Zone, options, { relations: ['members'], ctx })
+            .build(Zone, options, { relations: ['members'], ctx, owners: getReadableOwners(ctx) })
             .getManyAndCount()
             .then(([items, totalItems]) => {
                 const translated = items.map((zone, i) => {
@@ -100,25 +106,42 @@ export class ZoneService {
                 relations: { members: true },
             })
             .then(zone => {
-                if (zone) {
+                if (zone && isReadableOwned(ctx, zone)) {
                     zone.members = zone.members.map(country => this.translator.translate(country, ctx));
                     return zone;
                 }
             });
     }
 
+    /**
+     * @description
+     * Returns the Zones which apply in the Store of the context, with their members: the global
+     * Zones and the Store's own. A context without a Store gets the global ones only. This is what
+     * tax and shipping calculations use, so it also applies to a global admin.
+     */
     async getAllWithMembers(ctx: RequestContext): Promise<Zone[]> {
-        return this.zones.memoize([], [ctx], zones => {
-            return zones.map((zone, i) => {
-                const cloneZone = { ...zone };
-                cloneZone.members = zone.members.map(country => this.translator.translate(country, ctx));
-                return cloneZone;
-            });
-        });
+        const storeId = ctx.store?.id ?? null;
+        return this.zones.memoize<[ID | null, LanguageCode], Zone[]>(
+            [storeId, ctx.languageCode],
+            [ctx],
+            zones => {
+                const visible = zones.filter(zone => isVisibleInStore(zone, storeId));
+                return visible.map((zone, i) => {
+                    const cloneZone = { ...zone };
+                    cloneZone.members = zone.members.map(country => this.translator.translate(country, ctx));
+                    return cloneZone;
+                });
+            },
+        );
     }
 
     async create(ctx: RequestContext, input: CreateZoneInput): Promise<Zone> {
-        const zone = new Zone(input);
+        const { owner: ownerInput, ...zoneInput } = input;
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
+            Permission.CreateSettings,
+            Permission.CreateZone,
+        ]);
+        const zone = new Zone({ ...zoneInput, ...owner });
         if (input.memberIds) {
             zone.members = await this.getCountriesFromIds(ctx, input.memberIds);
         }
@@ -130,7 +153,10 @@ export class ZoneService {
     }
 
     async update(ctx: RequestContext, input: UpdateZoneInput): Promise<Zone> {
-        const zone = await this.connection.getEntityOrThrow(ctx, Zone, input.id);
+        const zone = await this.getEditableOrThrow(ctx, input.id, [
+            Permission.UpdateSettings,
+            Permission.UpdateZone,
+        ]);
         const updatedZone = patchEntity(zone, input);
         await this.connection.getRepository(ctx, Zone).save(updatedZone, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Zone, input, updatedZone);
@@ -140,7 +166,10 @@ export class ZoneService {
     }
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
-        const zone = await this.connection.getEntityOrThrow(ctx, Zone, id);
+        const zone = await this.getEditableOrThrow(ctx, id, [
+            Permission.DeleteSettings,
+            Permission.DeleteZone,
+        ]);
         const deletedZone = new Zone(zone);
         const channelsUsingZone = await this.connection
             .getRepository(ctx, Channel)
@@ -154,6 +183,23 @@ export class ZoneService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.zone-used-in-channels', {
                     channelCodes: channelsUsingZone.map(t => t.code).join(', '),
+                }),
+            };
+        }
+
+        // Further Markets of a Store have zones of their own
+        const marketsUsingZone = await this.connection
+            .getRepository(ctx, Market)
+            .createQueryBuilder('market')
+            .where('market.defaultTaxZoneId = :id', { id })
+            .orWhere('market.defaultShippingZoneId = :id', { id })
+            .getMany();
+
+        if (0 < marketsUsingZone.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.zone-used-in-markets', {
+                    marketCodes: marketsUsingZone.map(m => m.code).join(', '),
                 }),
             };
         }
@@ -187,9 +233,12 @@ export class ZoneService {
         { memberIds, zoneId }: MutationAddMembersToZoneArgs,
     ): Promise<Zone> {
         const countries = await this.getCountriesFromIds(ctx, memberIds);
-        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId, {
-            relations: ['members'],
-        });
+        const zone = await this.getEditableOrThrow(
+            ctx,
+            zoneId,
+            [Permission.UpdateSettings, Permission.UpdateZone],
+            { members: true },
+        );
         const members = unique(zone.members.concat(countries), 'id');
         zone.members = members;
         await this.connection.getRepository(ctx, Zone).save(zone, { reload: false });
@@ -202,14 +251,30 @@ export class ZoneService {
         ctx: RequestContext,
         { memberIds, zoneId }: MutationRemoveMembersFromZoneArgs,
     ): Promise<Zone> {
-        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId, {
-            relations: ['members'],
-        });
+        const zone = await this.getEditableOrThrow(
+            ctx,
+            zoneId,
+            [Permission.UpdateSettings, Permission.UpdateZone],
+            { members: true },
+        );
         zone.members = zone.members.filter(country => !memberIds.includes(country.id));
         await this.connection.getRepository(ctx, Zone).save(zone, { reload: false });
         await this.zones.refresh(ctx);
         await this.eventBus.publish(new ZoneMembersEvent(ctx, zone, 'removed', memberIds));
         return assertFound(this.findOne(ctx, zone.id));
+    }
+
+    /**
+     * A Zone which the context can read and may edit: its own, or any for a global admin.
+     */
+    private async getEditableOrThrow(
+        ctx: RequestContext,
+        id: ID,
+        permissions: Permission[],
+        relations?: FindOptionsRelations<Zone>,
+    ): Promise<Zone> {
+        const zone = await this.connection.getEntityOrThrow(ctx, Zone, id, { relations });
+        return this.ownerAccessChecker.getEditableOrThrow(ctx, zone, permissions);
     }
 
     private getCountriesFromIds(ctx: RequestContext, ids: ID[]): Promise<Country[]> {

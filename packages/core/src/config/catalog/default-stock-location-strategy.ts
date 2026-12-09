@@ -15,6 +15,7 @@ import { Logger } from '../logger/vendure-logger';
 
 import { resolveOutOfStockThreshold } from './out-of-stock-threshold';
 import { AvailableStock, LocationWithQuantity, StockLocationStrategy } from './stock-location-strategy';
+import { getStockSettings } from './stock-settings';
 import { resolveTrackInventory } from './track-inventory';
 
 const loggerCtx = 'StockLocationStrategy';
@@ -138,7 +139,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         return resolveTrackInventory({
             stockLevel: stockLevel?.trackInventory,
             variant: productVariant.trackInventory,
-            channel: ctx.channel.trackInventory,
+            store: getStockSettings(ctx).trackInventory,
         });
     }
 
@@ -246,7 +247,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
 
     /**
      * Resolves the ProductVariant setting which decides how much of it may be allocated: the
-     * threshold below which its stock may not fall, taken from `ctx.channel` when the variant
+     * threshold below which its stock may not fall, taken from `ctx.store` when the variant
      * uses the Channel's threshold (see {@link resolveOutOfStockThreshold}).
      *
      * `inventoryNotTracked` is the variant/Channel-level setting only. It ignores StockLevel
@@ -258,13 +259,14 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
         ctx: RequestContext,
         variant: ProductVariant,
     ): Promise<{ inventoryNotTracked: boolean; effectiveOutOfStockThreshold: number }> {
-        const effectiveOutOfStockThreshold = resolveOutOfStockThreshold(variant, ctx.channel);
+        const settings = getStockSettings(ctx);
+        const effectiveOutOfStockThreshold = resolveOutOfStockThreshold(variant, settings);
         return {
             get inventoryNotTracked() {
                 // Kept for subclasses written before v4.0, and only computed if read.
                 return !resolveTrackInventory({
                     variant: variant.trackInventory,
-                    channel: ctx.channel.trackInventory,
+                    store: getStockSettings(ctx).trackInventory,
                 });
             },
             effectiveOutOfStockThreshold,
@@ -399,18 +401,21 @@ export class DefaultStockLocationStrategy extends BaseStockLocationStrategy {
         const variant = await this.getVariant(ctx, orderLine.productVariantId);
         const { effectiveOutOfStockThreshold } = await this.getVariantStockSettings(ctx, variant);
         const levels = await this.getStockLevelsForAllocation(ctx, variant);
-        if (!levels.length && !(await this.isInventoryTracked(ctx, variant))) {
+        if (!stockLocations.length) {
+            return [];
+        }
+        const inScope = this.orderLevelsByLocation(levels, stockLocations);
+        if (!inScope.length && !(await this.isInventoryTracked(ctx, variant))) {
             // Nothing is counted for an untracked variant, so there is nothing to cap it against.
             return [{ location: stockLocations[0], quantity, tracked: false }];
         }
-        const trackedLevels = levels.filter(l => l.tracked).map(l => l.level);
-        const inScope = this.orderLevelsByLocation(levels, stockLocations);
+        const trackedLevels = inScope.filter(l => l.tracked).map(l => l.level);
         const result: LocationWithQuantity[] = [];
         let remaining = quantity;
 
         // A variant with no StockLevel at all is tracked here (checked above), and counts as zero
         // of both figures, which is what the saleable stock check makes of it too.
-        if (trackedLevels.length || !levels.length) {
+        if (trackedLevels.length || !inScope.length) {
             const stockOnHand = trackedLevels.reduce((sum, l) => sum + l.stockOnHand, 0);
             const stockAllocated = trackedLevels.reduce((sum, l) => sum + l.stockAllocated, 0);
             // A negative threshold is a permitted backorder depth, so this stays above

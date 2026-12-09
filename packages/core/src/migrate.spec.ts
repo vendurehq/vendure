@@ -3,14 +3,19 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
+import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { VendureEntity } from './entity/base/base.entity';
 import {
     flattenReplication,
     generateMigration,
+    getOrderPricingBackfillTemplate,
+    getOrderPricingConstraintsTemplate,
     getTemplate,
+    getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    splitChannelsMigrationStatements,
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
@@ -27,6 +32,31 @@ class MigrationEntityPlugin {}
 
 @VendurePlugin({ plugins: [MigrationEntityPlugin] })
 class CompositeMigrationPlugin {}
+
+/**
+ * Runs the statements of the `up()` method of a generated migration file. TypeORM records generated
+ * columns, such as an owner scope key, with a parameterized insert into its metadata table, which a
+ * migration run would create.
+ */
+function runUpStatements(db: BetterSqlite3.Database, migrationFile: string) {
+    const src = fs.readFileSync(migrationFile, 'utf-8');
+    const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
+    // The parameters are a JSON array literal, which TypeORM writes on one line
+    const re = /queryRunner\.query\(`([\s\S]*?)`,\s*(undefined|\[[^\n]*?\])\);/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(upBody)) !== null) {
+        const sql = match[1].replace(/\\`/g, '`');
+        if (match[2] === 'undefined') {
+            db.exec(sql);
+        } else {
+            db.exec(
+                'CREATE TABLE IF NOT EXISTS "typeorm_metadata" ("type" varchar NOT NULL, "database" varchar, ' +
+                    '"schema" varchar, "table" varchar, "name" varchar, "value" text)',
+            );
+            db.prepare(sql).run(...(JSON.parse(match[2]) as unknown[]));
+        }
+    }
+}
 
 /**
  * Integration coverage for the `fromEmpty` (shadow-database) baseline generation. Uses
@@ -49,28 +79,13 @@ describe('generateMigration fromEmpty', () => {
         },
     };
 
-    /** Extracts the `up()` SQL statements from a generated migration file. */
-    function extractUpSql(migrationFile: string): string[] {
-        const src = fs.readFileSync(migrationFile, 'utf-8');
-        const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
-        const re = /queryRunner\.query\(`([\s\S]*?)`,\s*undefined\)/g;
-        const statements: string[] = [];
-        let match: RegExpExecArray | null;
-        while ((match = re.exec(upBody)) !== null) {
-            statements.push(match[1].replace(/\\`/g, '`'));
-        }
-        return statements;
-    }
-
     // Populate the on-disk database up front (via a shadow-generated baseline) so the tests below do
     // not depend on execution order.
     beforeAll(async () => {
         const seed = await generateMigration(config, { name: 'seed', outputDir, fromEmpty: true });
         const db = new BetterSqlite3(dbPath);
         db.pragma('foreign_keys = OFF');
-        for (const statement of extractUpSql(seed as string)) {
-            db.exec(statement);
-        }
+        runUpStatements(db, seed as string);
         db.pragma('foreign_keys = ON');
         db.close();
     }, 60_000);
@@ -449,6 +464,183 @@ describe('getTemplate()', () => {
     });
 });
 
+describe('the migration of a v3 database with Channels', () => {
+    const queries = [
+        'ALTER TABLE "api_key_channels_channel" DROP CONSTRAINT "FK_1"',
+        'CREATE TABLE "store" ("id" SERIAL NOT NULL)',
+        'DROP TABLE "api_key_channels_channel"',
+        'ALTER TABLE "order_line" DROP COLUMN "sellerChannelId"',
+    ];
+    const formatted = queries.map(q => `        await queryRunner.query(\`${q}\`);`);
+
+    it('moves the statements which drop api_key_channels_channel after the composer', () => {
+        expect(splitChannelsMigrationStatements(queries, formatted)).toEqual({
+            beforeComposer: [formatted[1], formatted[3]],
+            afterComposer: [formatted[0], formatted[2]],
+        });
+    });
+
+    it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
+        const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);
+        const template = getTemplate('v4-upgrade', 1700000000000, beforeComposer, [], [], { afterComposer });
+        expect(template).toContain(
+            'import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
+        const order = [
+            'await prepareChannelsMigration(queryRunner);',
+            formatted[1],
+            formatted[3],
+            'await migrateChannelsFromV3(queryRunner);',
+            formatted[0],
+            formatted[2],
+            'await removeLegacyChannelTables(queryRunner);',
+            'public async down(',
+        ].map(text => template.indexOf(text));
+        expect(order.every(index => index > template.indexOf('public async up('))).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+
+    it('passes the entity mapping to migrateChannelsFromV3 as an object literal', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
+            afterComposer: [],
+            entityMapping: { Review: 'PoolScoped', Banner: null },
+        });
+        expect(template).not.toContain('.json"');
+        expect(template).toContain(
+            [
+                'await migrateChannelsFromV3(queryRunner, {',
+                '            // From vendure-v4-entities.json, when this migration was generated',
+                '            entities: {',
+                '                "Banner": null,',
+                '                "Review": "PoolScoped",',
+                '            },',
+                '        });',
+            ].join('\n'),
+        );
+    });
+
+    // A generated migration must compile in a project with the default tsconfig, which has no
+    // resolveJsonModule. @vendure/core resolves to the source of the three functions it imports.
+    it('generates a migration which type-checks', () => {
+        const template = getTemplate(
+            'v4-upgrade',
+            1700000000000,
+            ['        await queryRunner.query(`SELECT 1`);'],
+            [],
+            ['product_translation'],
+            {
+                afterComposer: ['        await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);'],
+                entityMapping: { Review: 'PoolScoped', Banner: null },
+            },
+        );
+        // Inside the package, so that typeorm resolves from its node_modules
+        const dir = fs.mkdtempSync(path.join(__dirname, '..', '.migration-template-'));
+        try {
+            const file = path.join(dir, '1700000000000-v4-upgrade.ts');
+            fs.writeFileSync(file, template);
+            const stub = path.join(dir, 'vendure-core.ts');
+            const source = (name: string) =>
+                path.join(__dirname, 'migration-utils', name).split(path.sep).join('/');
+            fs.writeFileSync(
+                stub,
+                `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
+                    `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
+            );
+            const program = ts.createProgram([file], {
+                noEmit: true,
+                strict: true,
+                skipLibCheck: true,
+                experimentalDecorators: true,
+                emitDecoratorMetadata: true,
+                target: ts.ScriptTarget.ES2021,
+                module: ts.ModuleKind.CommonJS,
+                moduleResolution: ts.ModuleResolutionKind.Node10,
+                esModuleInterop: true,
+                baseUrl: dir,
+                paths: { '@vendure/core': [stub] },
+            });
+            const diagnostics = ts
+                .getPreEmitDiagnostics(program)
+                .filter(d => d.file?.fileName === file)
+                .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+            expect(diagnostics).toEqual([]);
+        } finally {
+            fs.removeSync(dir);
+        }
+    }, 120_000);
+
+    it('combines the core imports with deduplicateTranslations', () => {
+        const template = getTemplate('v4-upgrade', 1700000000000, [], [], ['product_translation'], {
+            afterComposer: [],
+        });
+        expect(template).toContain(
+            'import { deduplicateTranslations, migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from "@vendure/core";',
+        );
+    });
+});
+
+// OSS-1835: the migrations that the generator adds after the schema migration of a v3 database.
+describe('getOrderPricingBackfillTemplate()', () => {
+    const backfill = (upgrade: { v37: boolean; rescaledLines: number }) =>
+        getOrderPricingBackfillTemplate('v4-order-pricing-backfill', 1700000000001, upgrade);
+
+    it('runs the backfill outside a transaction', () => {
+        const template = backfill({ v37: false, rescaledLines: 0 });
+        expect(template).toContain('export class V4OrderPricingBackfill1700000000001');
+        expect(template).toContain('transaction = false as const;');
+        // TypeORM's migrationsTransactionMode 'all' refuses a migration that sets `transaction`.
+        expect(template).toContain('delete the line below and pass { workers: 1 }');
+        expect(template).toContain('await backfillOrderPricingSnapshot(queryRunner, {');
+        expect(template).toContain('import { backfillOrderPricingSnapshot } from "@vendure/core";');
+        expect(template).not.toContain('v38RescaleRan');
+    });
+
+    it('passes v38RescaleRan: false on a database from before 3.8', () => {
+        expect(backfill({ v37: true, rescaledLines: 0 })).toMatch(/^ {12}v38RescaleRan: false,$/m);
+    });
+
+    it('asks for v38RescaleRan when lines were partly cancelled before 3.8', () => {
+        const template = backfill({ v37: false, rescaledLines: 3 });
+        expect(template).toContain('3 order line(s) were partly cancelled before Vendure 3.8');
+        expect(template).toMatch(/^ {12}\/\/ v38RescaleRan: true,$/m);
+    });
+});
+
+describe('getOrderPricingConstraintsTemplate()', () => {
+    it('sets the constraints, and reverts them', () => {
+        const template = getOrderPricingConstraintsTemplate('v4-order-pricing-constraints', 1700000000002);
+        expect(template).toContain('export class V4OrderPricingConstraints1700000000002');
+        expect(template).toContain('await finishOrderPricingSnapshotColumns(queryRunner);');
+        expect(template).toContain('await revertOrderPricingSnapshotColumns(queryRunner);');
+        expect(template).not.toContain('transaction = false');
+    });
+
+    // OSS-1839: the constraints migration drops the 3.9 quote columns, which its down() adds back.
+    it('adds back the 3.9 quote columns on revert, when the database had them', () => {
+        const template = getOrderPricingConstraintsTemplate('v4-order-pricing-constraints', 1700000000002, {
+            restoreQuoteColumns: true,
+        });
+        expect(template).toContain(
+            'await revertOrderPricingSnapshotColumns(queryRunner, { restoreQuoteColumns: true });',
+        );
+    });
+});
+
+describe('getTimestamptzMigrationTemplate()', () => {
+    it('converts the date columns, and reverts them', () => {
+        const template = getTimestamptzMigrationTemplate('v4-upgrade-timestamptz', 1700000000000, 138);
+        expect(template).toContain('export class V4UpgradeTimestamptz1700000000000');
+        expect(template).toContain(
+            'import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";',
+        );
+        expect(template).toContain('await migrateTimestampColumnsToTimestamptz(queryRunner);');
+        expect(template).toContain('await revertTimestamptzMigration(queryRunner);');
+        expect(template).toContain('// Converts the 138 date columns which are still `timestamp`');
+        // The helper needs a transaction, which is the default for migrations.
+        expect(template).not.toContain('transaction = false');
+    });
+});
+
 /**
  * Reproduces the column and join column naming of `SnakeNamingStrategy` from the
  * `typeorm-naming-strategies` package, e.g. `languageCode` -> `language_code` and
@@ -496,18 +688,6 @@ describe.each([
     ({ naming, namingStrategy, columnName, expectedTargets }) => {
         const col = (propertyName: string) => `"${columnName(propertyName)}"`;
 
-        function extractUpSql(migrationFile: string): string[] {
-            const src = fs.readFileSync(migrationFile, 'utf-8');
-            const upBody = src.slice(src.indexOf('up(queryRunner'), src.indexOf('public async down'));
-            const re = /queryRunner\.query\(`([\s\S]*?)`,\s*undefined\)/g;
-            const statements: string[] = [];
-            let match: RegExpExecArray | null;
-            while ((match = re.exec(upBody)) !== null) {
-                statements.push(match[1].replace(/\\`/g, '`'));
-            }
-            return statements;
-        }
-
         /** Evaluates the array which the generated migration passes to `deduplicateTranslations`. */
         function extractDeduplicationTargets(migrationFile: string) {
             const src = fs.readFileSync(migrationFile, 'utf-8');
@@ -543,9 +723,7 @@ describe.each([
                     });
                     const db = new BetterSqlite3(dbPath);
                     db.pragma('foreign_keys = OFF');
-                    for (const statement of extractUpSql(seed as string)) {
-                        db.exec(statement);
-                    }
+                    runUpStatements(db, seed as string);
                     const { sql: createSql } = db
                         .prepare(
                             "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'product_translation'",
@@ -615,9 +793,7 @@ describe.each([
                     }
                     const db = new BetterSqlite3(dbPath);
                     db.pragma('foreign_keys = OFF');
-                    for (const statement of extractUpSql(migrationFile as string)) {
-                        db.exec(statement);
-                    }
+                    runUpStatements(db, migrationFile as string);
                     const rows = db
                         .prepare(
                             `SELECT ${col('languageCode')} AS "languageCode", "name" FROM "product_translation" ORDER BY ${col('languageCode')}`,

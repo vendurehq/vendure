@@ -1,0 +1,286 @@
+---
+title: "Order Pricing"
+metaTitle: "Vendure v4 Order Pricing - Migration Guide"
+metaDescription: "Vendure v4 stores the prices and totals of every Order and prices it with an OrderPricingStrategy. What breaks, how to tell if you are affected, and how to migrate the order data."
+order: 11
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+Vendure v4 stores the price of every part of an Order, and every total, in the database. In v3 most of them were getters that computed the value from the list prices, adjustments and tax rates each time they were read. In v4 a new [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy/) prices the Order, Vendure adds up the totals, checks that every cent is on a part of the Order, and stores the result. See [Order pricing](/core-concepts/pricing/order-pricing/) for how it works.
+
+Most projects need no code changes: the default strategy runs the strategies you already configure, under the same config keys. This page lists what can break, and how to migrate the existing orders.
+
+## What changes
+
+- **Prices are stored, not computed on read.** `order.subTotal`, `line.unitPrice`, `line.proratedLinePrice` and the other price fields keep their names and their values, but they are columns. Writing an input, such as `line.listPrice`, no longer changes them. See [Code that writes prices](#code-that-writes-prices).
+- **`subTotal` no longer includes the surcharges.** They are in the new `surchargeTotal`. See [`subTotal` no longer includes surcharges](#subtotal-no-longer-includes-surcharges).
+- **Vendure adds up the totals itself.** `OrderTaxCalculationStrategy` is removed. See [Order totals and tax strategies](#order-totals-and-tax-strategies).
+- **Every cent is on a part.** Adjustments store their gross amount, and lines can have charges. See [Adjustments and charges](#adjustments-and-charges).
+- **An Order has a `pricingStatus`**, `estimate` or `final`, and the move to `ArrangingPayment` is refused while it is an `estimate`. See [Checkout](#checkout).
+- **The existing orders are converted by a backfill** in the v4 migration, and Vendure refuses to start until it has run. See [Migrating the order data](#migrating-the-order-data).
+
+## How to tell if you're affected
+
+Search your project and plugins for each pattern:
+
+```bash
+rg -n "orderTaxCalculationStrategy|OrderTaxCalculationStrategy|calculateOrderTotals\(|calculateTaxSummary\("
+rg -n "calculateShippingLineTaxLines|calculateSurchargeTaxLines|calculateLinePrices\("
+rg -n "\.listPrice =|\.listPriceIncludesTax =|addAdjustment\(|clearAdjustments\(|\.adjustments ="
+rg -n "itemDistribution|OrderCalculator|ApplyPriceAdjustmentsOptions|applyPriceAdjustments\("
+rg -n "subTotal|surcharges" -g "*.ts" -g "*.sql" -g "*.graphql"
+rg -n "shippingMethod\." -g "*.ts" -g "*.tsx" -g "*.graphql"
+rg -n "taxLines|\.amount\b" -g "*.ts" | rg -i "process|arrangingpayment"
+```
+
+| Match | What to do |
+|---|---|
+| `orderTaxCalculationStrategy`, `OrderTaxCalculationStrategy`, `calculateOrderTotals(`, `calculateTaxSummary(` | See [Order totals and tax strategies](#order-totals-and-tax-strategies). Vendure refuses to start until it is changed. |
+| `calculateShippingLineTaxLines`, `calculateSurchargeTaxLines`, an `amount` returned from `TaxLineCalculationStrategy.calculate()` | See [Tax amounts from 3.9](#tax-amounts-from-39). |
+| `calculateLinePrices(` | It is now called with every line of the Order. See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| Writes to `listPrice`, `adjustments` or a price field, `addAdjustment(`, `clearAdjustments(` | See [Code that writes prices](#code-that-writes-prices). |
+| `itemDistribution`, `OrderCalculator`, `ApplyPriceAdjustmentsOptions` | See [Promotions](/developer-guide/migrating-from-v3/breaking-api-changes#promotions) and [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals). |
+| `applyPriceAdjustments(` | `OrderService.applyPriceAdjustments()` still works, but is deprecated. Call `OrderService.repriceOrder()` with the reason for the run, as in [Code that writes prices](#code-that-writes-prices). |
+| `subTotal` in code, reports or SQL on Orders with surcharges | See [`subTotal` no longer includes surcharges](#subtotal-no-longer-includes-surcharges). |
+| `shippingMethod.` on a ShippingLine | It can be `null`. See [Shipping options](/developer-guide/migrating-from-v3/breaking-api-changes#shipping-options). |
+| An `OrderProcess` that refuses `ArrangingPayment` for a tax line without an `amount` | Remove it. See [Checkout](#checkout). |
+
+**Done when:** every match is updated, and Vendure v4 starts with your config.
+
+## `subTotal` no longer includes surcharges
+
+In v3, `Order.subTotal` and `subTotalWithTax` were the total of the lines plus the surcharges. In v4 they are the total of the lines only. The surcharges are in the new `surchargeTotal` and `surchargeTotalWithTax`, and `total` is `subTotal + surchargeTotal + shipping`. `total` and `totalWithTax` don't change.
+
+This changes what a promotion sees. The built-in `minimum_order_amount` condition, the `order_percentage_discount` action and a free-shipping threshold all read `subTotal` or `subTotalWithTax`. A voucher or a platform fee booked as a negative surcharge no longer lowers the amount they are based on.
+
+For example, a marketplace splits an Order, and Bob's seller Order has lines worth 1,558.80 with tax, and a platform fee surcharge of -169.10. Bob has a promotion of 10% off the order:
+
+| | v3 | v4 |
+|---|---|---|
+| `subTotalWithTax` | 1,389.70 (lines and the surcharge) | 1,558.80 (lines only) |
+| Bob's 10% discount | -138.97 | -155.88 |
+
+If your promotions should keep taking the surcharges into account, write a custom condition or action that reads `subTotalWithTax + surchargeTotalWithTax`.
+
+The backfill gives the existing orders the new meaning too, so reports across the upgrade use one definition. To get the v3 figure in SQL, add the two columns:
+
+```sql
+SELECT id, code, "subTotal" + "surchargeTotal" AS "v3SubTotal",
+       "subTotalWithTax" + "surchargeTotalWithTax" AS "v3SubTotalWithTax"
+FROM "order";
+```
+
+Only orders with surcharges differ. On MySQL and MariaDB, quote the columns with backticks.
+
+## Order totals and tax strategies
+
+`OrderTaxCalculationStrategy` is removed, with `calculateOrderTotals()`, `calculateTaxSummary()`, `DefaultOrderTaxCalculationStrategy` and `OrderLevelTaxCalculationStrategy`. Vendure adds up the totals from the parts of the Order, so that every cent of a total is on a line, a shipping line or a surcharge. If your config still sets `taxOptions.orderTaxCalculationStrategy`, Vendure stops at startup with the error code `core.config.removed-order-tax-calculation-strategy`. The error names the class in your strategy chain that has each removed method, and the replacement. See [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals) for the full list of removed APIs.
+
+Pick the recipe for what your strategy did.
+
+### It used one of the built-in strategies
+
+Remove `orderTaxCalculationStrategy` and set `taxOptions.taxRounding`:
+
+```ts
+taxOptions: {
+    // Was DefaultOrderTaxCalculationStrategy: round the tax of each line
+    taxRounding: 'line',
+    // Was OrderLevelTaxCalculationStrategy: round the tax once per rate
+    // taxRounding: 'rate-group',
+},
+```
+
+With `'rate-group'` the order totals and the tax summary stay as in v3, but the tax of a single line can move by one minor unit. The rounded tax of each rate group is spread over the lines of the group, so that each line holds its share. In a Channel whose prices include tax, a part keeps its gross price and its net price moves instead, so a net total can differ by one minor unit for each rate group. For details and an example, see [Order totals](/developer-guide/migrating-from-v3/breaking-api-changes#order-totals).
+
+### It changed the tax amounts
+
+Return the amounts from `TaxLineCalculationStrategy.calculateOrderTaxLines()`. Vendure calls it once per pricing run with every part of the Order, and it is the only source of tax amounts. Each amount is stored on its part, so the totals add up to the cent. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+
+### It changed the total in another way
+
+For a rounding to a cash unit, a difference to an external system's total, or a fee on the Order, add an `OrderPricingStrategy` layer that adds a surcharge of type `rounding` or `fee`:
+
+```ts
+import {
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
+    RequestContext,
+    StrategyLayer,
+} from '@vendure/core';
+
+export class CashRoundingLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
+        const result = await this.inner.priceOrder(ctx, input);
+        const totalWithTax = sumWithTax(result);
+        // Round the total to the nearest 0.05
+        const difference = Math.round(totalWithTax / 5) * 5 - totalWithTax;
+        if (difference === 0) {
+            return result;
+        }
+        return {
+            ...result,
+            surcharges: [
+                ...result.surcharges,
+                {
+                    type: 'rounding',
+                    description: 'Cash rounding',
+                    sku: 'CASH-ROUNDING',
+                    price: difference,
+                    priceWithTax: difference,
+                    taxLines: [],
+                },
+            ],
+        };
+    }
+}
+```
+
+Here `sumWithTax()` stands for your own sum of the gross values of the result's parts. Add the layer in your config with `composeStrategy(CashRoundingLayer, new DefaultOrderPricingStrategy())`, or from a plugin. See [Changing a configured strategy with layers](/developer-guide/strategies-configurable-operations/#changing-a-configured-strategy-with-layers).
+
+The layer returns its surcharge on every run, and Vendure replaces the layer's surcharges each time, so a stale one is never left on the Order. The `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`, by default one minor unit per tax line. For a cash rounding, raise it, for example to `2` for a rounding to 0.05. Over the limit, the prices are an estimate and the Order can't move to `ArrangingPayment`. See [Pricing problems](/core-concepts/pricing/order-pricing/#pricing-problems).
+
+### It changed the tax summary
+
+Vendure builds `Order.taxSummary` from the tax lines of the parts, grouped by description, rate and code. To change it, return a `taxSummary` from an `OrderPricingStrategy` layer, in the same way as the surcharge above.
+
+### Tax amounts from 3.9
+
+If you implemented the tax amount hooks of v3.9, move the amount logic from up to three methods into `calculateOrderTaxLines()`, which returns the tax of every order line, shipping line, surcharge and charge in one call:
+
+- `calculateShippingLineTaxLines()` and `calculateSurchargeTaxLines()` are removed.
+- An `amount` returned from `calculate()` is ignored. `calculate()` returns the rates, which promotions and shipping eligibility use.
+- A `TaxLine` always has an `amount`. In 3.9 a missing amount meant the tax was not known yet, and some projects added an `OrderProcess` that refused the move to `ArrangingPayment` for it. Remove that check. A strategy that can't get the tax returns an `estimate` instead, and the default `OrderProcess` refuses the move to `ArrangingPayment` while the prices are an estimate. See [Checkout](#checkout).
+
+See [Tax amounts from an external system](/developer-guide/migrating-from-v3/breaking-api-changes#tax-amounts-from-an-external-system) for the details.
+
+## Adjustments and charges
+
+Every cent of an Order is on one of its parts, so the parts store more:
+
+- **Each entry of `OrderLine.adjustments` and `ShippingLine.adjustments` stores its gross amount**, `amountWithTax`, next to its net `amount`. Both are line totals, as since v3.8. Read the gross amount from the entry rather than computing it from the line's tax rate. In GraphQL, `Discount.amountWithTax` is read from it.
+- **`OrderLine.charges`** holds the positive amounts on a line that are not part of its price, such as a deposit or an eco fee. A charge counts towards the line's prorated price, and can have its own tax lines when it is taxed at another rate than its line. `Order.charges` lists the charges of every line. An order-level promotion action can no longer return a positive amount: use a charge.
+- **A tax line has an `amount`**, and can have a `code` from a tax engine. The tax summary groups by it.
+- **`Surcharge.type`** is `surcharge`, `rounding`, `fee` or a type of your own, and `Surcharge.source` says who owns it: `INTENT` for a surcharge an administrator or a plugin added, `PRICING` for one the `OrderPricingStrategy` adds on each run.
+
+Code that sums the adjustments or the tax of a line keeps working. If you show a line's charges, read `charges`: they are not in `adjustments`.
+
+## Code that writes prices
+
+In v3, setting `line.listPrice` or calling `line.addAdjustment()` and then saving changed the line's price, because the price getters computed it from those inputs on the next read. In v4 the prices are stored, and nothing recomputes them on read. Such a write does nothing until the Order is priced again, and the next pricing run replaces the price with what the strategy returns. TypeScript doesn't catch this, so search for it as shown in [How to tell if you're affected](#how-to-tell-if-youre-affected).
+
+Change what the customer asked for instead, and let Vendure price the Order:
+
+| v3 code | v4 |
+|---|---|
+| Sets `line.listPrice` to a custom price | Return the price from an [`OrderItemPriceCalculationStrategy`](/reference/typescript-api/orders/order-item-price-calculation-strategy/), for example from a custom field of the line. |
+| Adds a discount with `line.addAdjustment()` | Use a [Promotion](/core-concepts/promotions/), or return the discount from `calculateLinePrices()` as a line adjustment. |
+| Adds a fee or a deposit to a line | Return it as a charge from `calculateLinePrices()`, or add it from an `OrderPricingStrategy` layer. |
+| Adds a fee to the Order | `OrderService.addSurchargeToOrder()`, before the Order moves to `ArrangingPayment`. |
+| Changes an input and saves the Order | Change the input, then call `OrderService.repriceOrder(ctx, order, { reason: 'cart' })`, which prices the Order and saves it. |
+
+## Checkout
+
+The move to `ArrangingPayment` prices the Order once, and the customer pays that price. Nothing prices the Order in `ArrangingPayment`, and changing the coupon codes, the addresses or the customer there returns an `OrderModificationError`. See [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once) and [The price is frozen in ArrangingPayment](/developer-guide/migrating-from-v3/storefront-migration#the-price-is-frozen-in-arrangingpayment).
+
+The new `arrangingPaymentRequiresFinalPrices` option of the [`DefaultOrderProcess`](/reference/typescript-api/orders/order-process/#defaultorderprocessoptions) refuses the move to `ArrangingPayment` while the Order's `pricingStatus` is `estimate`. It is on by default. An Order's prices are an estimate when the strategy says so, for example while an external price service is down (see [`EstimateOnErrorLayer`](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down)), or when a pricing problem makes them one. The default strategy returns `final` prices, and only `rounding` surcharges over `orderOptions.roundingPartLimit` make them an estimate, so without an external system or a rounding layer the option changes nothing.
+
+To keep the v3 behaviour, turn it off:
+
+```ts
+import { configureDefaultOrderProcess } from '@vendure/core';
+
+orderOptions: {
+    process: [configureDefaultOrderProcess({ arrangingPaymentRequiresFinalPrices: false })],
+},
+```
+
+Storefronts can read `Order.pricingStatus` and `Order.pricingProblems` to tell the customer why they can't pay yet.
+
+## Migrating the order data
+
+The v4 migration adds the new price columns and fills them for every existing Order. It's done by [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot/), which `vendure migrate generate` writes into a migration of its own. See [Database migration](/developer-guide/migrating-from-v3/database-migration#with-migrations) for the order of the generated migrations.
+
+### What the backfill writes
+
+- **It uses v3's arithmetic on the stored values, and calls no strategy.** It reads each Order's list prices, adjustments, tax rates and, from 3.9, the quoted line prices and tax amounts, and computes the values v3 showed for that Order. Your configured strategies aren't called, because today's config can differ from the one the Order was priced with.
+- **No paid total changes.** v3 stored `subTotal`, `subTotalWithTax`, `shipping` and `shippingWithTax`. When they differ from the sum of the parts, the difference goes into a surcharge, so every cent is on a part and the totals stay as paid. A difference of up to one minor unit per tax line is a `rounding` surcharge called "v3 migration rounding". A larger one is called "v3 migration difference". Both are owned by the Order (`INTENT`), so later pricing runs keep them. Orders that weren't placed, such as open carts, get no such surcharge: their totals become the sum of their parts, as v3 would have recalculated them on their next change.
+- **`subTotal` gets the v4 meaning** on every Order: the lines only.
+- **The Orders are marked.** Their `pricingStatus` is `final`, and their `pricingMeta` is `{ source: 'v3-backfill' }`, or `{ source: 'v3-import' }` for an imported Order.
+- **Cancellations get a value.** 3.9's `CancellationLine` rows get their v4 values, and rows are created for units cancelled before 3.9.
+- **Broken data is written as it is, and counted.** An Order whose stored values break a rule of the v4 snapshot is written as v3 stored it, and listed in the result.
+
+### Imported orders
+
+An Order imported from another platform often has a stored `shipping` and no shipping line. Pass `isImportedOrder` to the backfill to say which Orders are imported, for example from a custom field. Without it, an Order with a stored `shipping` and no shipping line counts as imported. An imported Order:
+
+- gets a shipping line with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Its price is fixed: later pricing runs keep it. The GraphQL field `ShippingLine.shippingMethod` is nullable for this reason;
+- puts any other difference into one "Imported order difference" surcharge, never a rounding one.
+
+### The 3.8 rescale check
+
+Vendure 3.8's migration `rescaleOrderLinePromotionAdjustments()` rescaled the item promotions of lines that were partly cancelled before 3.8. The data can't show whether it ran. When the database has such a line, the backfill stops until you pass `v38RescaleRan: true` or `false`. The generated migration includes the option, commented out, when it is needed. On a shop that never ran 3.8, pass `false`.
+
+### Previewing the backfill
+
+Before you migrate production, run [`previewOrderPricingBackfill`](/reference/typescript-api/migration/preview-order-pricing-backfill/) on a copy of the production database, with the options the migration will use. It reports:
+
+- the number of Orders to backfill, and of imported Orders;
+- each Order that would get a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge, with counts by size;
+- each Order whose stored values break a rule of the snapshot;
+- the estimated time of the backfill, measured on a sample of 20,000 Orders that it writes and rolls back.
+
+The preview needs the columns that the v4 schema migration adds, so it runs where the backfill runs. On the copy, change the generated backfill migration to call the preview and stop:
+
+```ts
+import { previewOrderPricingBackfill } from '@vendure/core';
+
+// In the up() of <timestamp>-v4-upgrade-order-pricing-backfill.ts, on the copy only
+const preview = await previewOrderPricingBackfill(queryRunner, { v38RescaleRan: true });
+console.log(`${preview.ordersToBackfill} orders, about ${Math.round(preview.estimatedSeconds)} s`);
+console.log(preview.result.differenceSurcharges, preview.result.violationOrders);
+throw new Error('Preview only');
+```
+
+Then run `npx vendure migrate run` against the copy. The migrations before the backfill run, the preview prints its report, and the run stops. Throw the copy away afterwards, and undo the change to the migration.
+
+**Done when:** you know how long the backfill takes, you have checked the Orders that get a "v3 migration difference" surcharge, and you have chosen `isImportedOrder` and `v38RescaleRan`.
+
+### Run time
+
+The backfill runs in chunks of 500 Orders, one transaction each, on 4 parallel connections by default (`workers` and `chunkSize`). SQLite always uses one. It runs in a migration with `transaction = false`, which the generator writes. If it stops, run the migrations again: it continues with the Orders that are left.
+
+Most of the time is spent writing. As a guide, a production database of 784,369 Orders on PostgreSQL took about 80 seconds with 4 workers and 220 seconds with one, at a round trip of 1 ms to the database, and about 100 and 300 seconds at 5 ms. The store is down for that time, because v4 refuses to start until the backfill has finished.
+
+### With `synchronize: true`
+
+Vendure refuses to synchronize a database that has v3 Orders, because synchronizing would add the new columns with totals of 0. Set `synchronize` to `false` for the upgrade and run the migration. See [With `synchronize: true`](/developer-guide/migrating-from-v3/database-migration#with-synchronize-true).
+
+## Startup checks
+
+Vendure v4 refuses to start:
+
+- while the database has v3 Orders without the new price columns, or any Order has no stored `total`, which means the backfill hasn't run or hasn't finished. The error names the migration to run. Once the backfill has finished but the migration that sets the constraints hasn't run, Vendure starts and logs a warning;
+- when the config sets `taxOptions.orderTaxCalculationStrategy`. See [Order totals and tax strategies](#order-totals-and-tax-strategies).
+
+## Large shops: preparing on 3.9
+
+If the backfill would take too long, prepare the database on Vendure 3.9 while the shop keeps running:
+
+1. Add `V4UpgradePlugin` from `@vendure/v4-upgrade-plugin` to your 3.9 config, then generate and run a migration. It adds the v4 price columns under staging names that v3 doesn't read, such as `order.v4Total`.
+2. Run `preBackfillOrderPricingSnapshot()` from a script, with the same options you will give the v4 backfill. It fills the staging columns with the values the v4 backfill would write, and records a high-water mark. Run it as often as you like, and once more just before the upgrade.
+3. Upgrade as usual, and remove the plugin: v4 refuses to start with it. The v4 migration renames the staging columns into place, and the backfill converts only the Orders that changed since the last run, and those the plugin left for it, such as imported Orders without a shipping line.
+
+See the [v4 upgrade plugin](https://docs.vendure.io/reference/core-plugins/v4-upgrade-plugin/) and [`preBackfillOrderPricingSnapshot`](https://docs.vendure.io/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot) in the v3 documentation.
+
+## Checklist for plugin authors
+
+- [ ] No `OrderTaxCalculationStrategy`. Tax amounts come from `calculateOrderTaxLines()`, and other changes to the total from an `OrderPricingStrategy` layer.
+- [ ] No writes to `listPrice`, adjustments or price fields that rely on the price being computed on read.
+- [ ] Code that reads `subTotal` expects the lines only.
+- [ ] Code that reads `shippingLine.shippingMethod` handles `null`.
+- [ ] Promotion actions return zero or a negative amount, and don't read `data.itemDistribution`.
+- [ ] A fee is added before the move to `ArrangingPayment`.
+- [ ] A strategy that can fail returns an `estimate`, rather than letting the customer pay a price it couldn't confirm.

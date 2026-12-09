@@ -2,7 +2,7 @@
 title: "OrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="675" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="806" packageName="@vendure/core" />
 
 
 
@@ -12,8 +12,12 @@ interface OrderOptions {
     orderLineItemsLimit?: number;
     orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
     orderPricingStrategy?: OrderPricingStrategy;
+    roundingPartLimit?:
+        | number
+        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
     process?: Array<OrderProcess<any>>;
     stockAllocationStrategy?: StockAllocationStrategy;
+    stockReservationStrategy?: StockReservationStrategy;
     mergeStrategy?: OrderMergeStrategy;
     checkoutMergeStrategy?: OrderMergeStrategy;
     orderCodeStrategy?: OrderCodeStrategy;
@@ -64,8 +68,25 @@ item to an Order.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy'>OrderPricingStrategy</a>`} default={`<a href='/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy'>DefaultOrderPricingStrategy</a>`}  since="4.0.0"  />
 
 Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
-with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
-steps of `OrderCalculator` over a working copy of the Order.
+with their discounts and tax) that Vendure adds up and stores. The default is
+[DefaultOrderPricingStrategy](/reference/typescript-api/orders/default-order-pricing-strategy#defaultorderpricingstrategy).
+It runs its pricing steps over a working copy of the Order.
+### roundingPartLimit
+
+<MemberInfo kind="property" type={`| number         | ((ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, defaultLimit: number) => number | Promise<number>)`} default={`(ctx, order, defaultLimit) => defaultLimit`}  since="4.0.0"  />
+
+The largest total of the `rounding` surcharges that a pricing run may return, in stored
+money units. Over it, Vendure stores the prices as an `estimate` with a
+`ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
+`ArrangingPayment` until the difference is explained.
+
+The default is one of the currency's smallest units (such as one cent) per tax line on the
+Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
+larger limit. A function gets the RequestContext, the Order as priced and the default
+limit, and may return a Promise, so the limit can depend on the Channel or the currency.
+The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
+and totals, but not its Channels, payments, fulfillments, modifications or seller Orders.
+Read the Channel from the RequestContext.
 ### process
 
 <MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/orders/order-process#orderprocess'>OrderProcess</a><any>>`} default={`[]`}   />
@@ -77,6 +98,12 @@ Takes an array of objects implementing the [OrderProcess](/reference/typescript-
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/stock-allocation-strategy#stockallocationstrategy'>StockAllocationStrategy</a>`} default={`<a href='/reference/typescript-api/orders/default-stock-allocation-strategy#defaultstockallocationstrategy'>DefaultStockAllocationStrategy</a>`}   />
 
 Determines the point of the order process at which stock gets allocated.
+### stockReservationStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy'>StockReservationStrategy</a>`} default={`<a href='/reference/typescript-api/orders/cart-hold-stock-reservation-strategy#cartholdstockreservationstrategy'>CartHoldStockReservationStrategy</a>`}  since="4.0.0"  />
+
+Decides whether the lines of an active Order reserve stock, how many units, and for how
+long. Set [NoStockReservationStrategy](/reference/typescript-api/orders/no-stock-reservation-strategy#nostockreservationstrategy) to reserve nothing.
 ### mergeStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-merge-strategy#ordermergestrategy'>OrderMergeStrategy</a>`} default={`<a href='/reference/typescript-api/orders/merge-strategies#mergeordersstrategy'>MergeOrdersStrategy</a>`}   />

@@ -24,7 +24,8 @@ import { runAuthorizationCodeFlow, runShopAuthorizationCodeFlow } from './utils/
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'test-secret';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 // #5701 - with UuidIdStrategy on Postgres, Session.id is a uuid column while the grant's
 // vendureSessionId is a varchar column, so any query comparing the two columns fails.
@@ -88,7 +89,7 @@ describe('McpPlugin OAuth with UuidIdStrategy', () => {
     it('accepts an admin bearer token issued by the OAuth flow', async () => {
         const { access_token } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
 
@@ -101,7 +102,7 @@ describe('McpPlugin OAuth with UuidIdStrategy', () => {
     it('accepts a customer bearer token issued by the storefront OAuth flow', async () => {
         const { access_token } = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
         });
 
@@ -114,7 +115,7 @@ describe('McpPlugin OAuth with UuidIdStrategy', () => {
     it('replaces a deleted Vendure session on the next request', async () => {
         const { access_token } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
         const before = await grantFor(access_token);
@@ -135,7 +136,7 @@ describe('McpPlugin OAuth with UuidIdStrategy', () => {
     it('refuses a revoked grant', async () => {
         const { access_token } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
         const grant = await grantFor(access_token);
@@ -150,7 +151,7 @@ describe('McpPlugin OAuth with UuidIdStrategy', () => {
     it('deletes the Vendure session of an expired grant during retention', async () => {
         const { access_token } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken,
         });
         const grant = await grantFor(access_token);

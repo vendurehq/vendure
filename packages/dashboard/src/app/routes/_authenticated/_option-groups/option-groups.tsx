@@ -3,14 +3,11 @@ import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
-import {
-    AssignOptionGroupsToChannelBulkAction,
-    DeleteOptionGroupsBulkAction,
-    RemoveOptionGroupsFromChannelBulkAction,
-} from './components/option-group-bulk-actions.js';
+import { DeleteOptionGroupsBulkAction } from './components/option-group-bulk-actions.js';
 import { optionGroupListDocument } from './option-groups.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_option-groups/option-groups')({
@@ -19,18 +16,24 @@ export const Route = createFileRoute('/_authenticated/_option-groups/option-grou
 });
 
 function OptionGroupListPage() {
+    const owner = useOwnerColumn();
     return (
         <ListPage
             pageId="option-group-list"
+            transformVariables={owner.transformVariables}
+            facetedFilters={owner.facetedFilters}
+            additionalColumns={owner.additionalColumns}
             title={<Trans>Option Groups</Trans>}
             listQuery={optionGroupListDocument}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 name: true,
                 code: true,
                 options: true,
                 productCount: true,
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
@@ -70,16 +73,6 @@ function OptionGroupListPage() {
                 };
             }}
             bulkActions={[
-                [
-                    {
-                        order: 100,
-                        component: AssignOptionGroupsToChannelBulkAction,
-                    },
-                    {
-                        order: 200,
-                        component: RemoveOptionGroupsFromChannelBulkAction,
-                    },
-                ],
                 [
                     {
                         component: DeleteOptionGroupsBulkAction,

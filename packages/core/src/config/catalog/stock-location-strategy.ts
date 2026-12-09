@@ -40,6 +40,22 @@ export interface AvailableStock {
 
 /**
  * @description
+ * What the customer chose about the fulfilment of an OrderLine, as passed to
+ * {@link StockLocationStrategy}`.forAllocation()`.
+ *
+ * @docsCategory products & stock
+ * @since 4.0.0
+ */
+export interface AllocationOptions {
+    /**
+     * @description
+     * Where the Order is collected. The `stockLocations` passed with it hold only this one.
+     */
+    collectAtStockLocation?: StockLocation;
+}
+
+/**
+ * @description
  * Returned by the `StockLocationStrategy` methods to indicate how much stock from each
  * location should be used in the allocation/sale/release/cancellation of an OrderLine.
  *
@@ -95,7 +111,7 @@ export interface StockLocationStrategy extends InjectableStrategy {
      *   and relations may not be loaded; load them yourself if your rule needs them.
      * - `stockLevel` has its columns but no relations (`stockLocation` is not loaded; use
      *   `stockLevel.stockLocationId`).
-     * - `ctx.channel` is the Channel whose rules apply: for anything to do with an Order, the
+     * - `ctx.store` is the Store whose rules apply: for anything to do with an Order, the
      *   Order's own Channel, even when an Administrator acts from another Channel.
      *
      * @since 4.0.0
@@ -133,6 +149,7 @@ export interface StockLocationStrategy extends InjectableStrategy {
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
+        options?: AllocationOptions,
     ): LocationWithQuantity[] | Promise<LocationWithQuantity[]>;
 
     /**

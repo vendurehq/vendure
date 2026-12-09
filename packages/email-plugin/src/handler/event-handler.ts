@@ -47,7 +47,7 @@ import {
  *
  * ## Handling other languages
  *
- * By default, the handler will respond to all events on all channels and use the same subject ("Order confirmation for #12345" above)
+ * By default, the handler will respond to all events on all Stores and use the same subject ("Order confirmation for #12345" above)
  * and body template.
  *
  * Since v2.0 the `.addTemplate()` method has been **deprecated**. To serve different templates — for example, based on the current
@@ -341,7 +341,7 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
     /**
      * @description
      * Add configuration for another template other than the default `"body.hbs"`. Use this method to define specific
-     * templates for channels or languageCodes other than the default.
+     * templates for Stores or languageCodes other than the default.
      *
      * @deprecated Define a custom TemplateLoader on plugin initalization to define templates based on the RequestContext.
      * E.g. `EmailPlugin.init({ templateLoader: new CustomTemplateLoader() })`
@@ -438,7 +438,8 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
         }
         const { ctx } = event;
         const languageCode = this.setLanguageCodeFn?.(event) || ctx.languageCode;
-        const configuration = this.getBestConfiguration(ctx.channel.code, languageCode);
+        const scopeCode = ctx.store?.code ?? ctx.salesChannel?.code;
+        const configuration = this.getBestConfiguration(scopeCode, languageCode);
         const subject = configuration
             ? configuration.subject
             : this.setSubjectFn
@@ -495,28 +496,38 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
     }
 
     private getBestConfiguration(
-        channelCode: string,
+        scopeCode: string | undefined,
         languageCode: LanguageCode,
     ): EmailTemplateConfig | undefined {
         if (this.configurations.length === 0) {
             return;
         }
-        const exactMatch = this.configurations.find(c => {
-            return (
-                (c.channelCode === channelCode || c.channelCode === 'default') &&
-                c.languageCode === languageCode
-            );
-        });
-        if (exactMatch) {
-            return exactMatch;
+        const targetCodeOf = (c: EmailTemplateConfig) => c.storeCode ?? c.channelCode ?? 'default';
+        const exactScopeAndLang =
+            scopeCode != null
+                ? this.configurations.find(
+                      c => targetCodeOf(c) === scopeCode && c.languageCode === languageCode,
+                  )
+                : undefined;
+        if (exactScopeAndLang) {
+            return exactScopeAndLang;
         }
-        const channelMatch = this.configurations.find(
-            c => c.channelCode === channelCode && c.languageCode === 'default',
+        const defaultScopeExactLang = this.configurations.find(
+            c => targetCodeOf(c) === 'default' && c.languageCode === languageCode,
         );
-        if (channelMatch) {
-            return channelMatch;
+        if (defaultScopeExactLang) {
+            return defaultScopeExactLang;
         }
-        return;
+        const exactScopeDefaultLang =
+            scopeCode != null
+                ? this.configurations.find(
+                      c => targetCodeOf(c) === scopeCode && c.languageCode === 'default',
+                  )
+                : undefined;
+        if (exactScopeDefaultLang) {
+            return exactScopeDefaultLang;
+        }
+        return this.configurations.find(c => targetCodeOf(c) === 'default' && c.languageCode === 'default');
     }
 }
 

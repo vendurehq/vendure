@@ -2,19 +2,23 @@ import { DataSource, DataSourceOptions, EntityMetadata } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 import { getChannelAssignmentEntities } from '../entity/channel-assignment/channel-assignment-registry';
+import { assertNoCustomersWithoutPoolToSynchronize } from '../migration-utils/v4_0_customer_pools';
 import { assertEntityIdColumnsMigrated } from '../migration-utils/v4_0_entity_id_foreign_keys';
+import { assertNoV3OrdersToSynchronize } from '../migration-utils/v4_0_order_pricing_upgrade';
 import {
     findTimestampColumnsToMigrate,
     findTimestamptzColumnsDeclaredAsTimestamp,
 } from '../migration-utils/v4_0_timestamptz';
 
+import { alignOwnerMetadata, createMissingOwnerChecks } from './owner-metadata';
 import { getDriverTimezone, isMysqlDatabase, isPostgresDatabase, isUtcTimezone } from './timezone-utils';
 
 /**
  * @description
  * Creates and initializes a TypeORM DataSource, like `new DataSource(options).initialize()`, but
- * applies {@link alignChannelAssignmentMetadata} after the entity metadata is built and before
- * migrations and schema synchronization run.
+ * applies {@link alignChannelAssignmentMetadata} and {@link alignOwnerMetadata} after the entity
+ * metadata is built and before migrations and schema synchronization run. After schema
+ * synchronization it adds the owner checks which TypeORM does not create on MySQL and MariaDB.
  *
  * It keeps TypeORM's behaviour otherwise: `dropSchema` runs during initialization, then
  * `migrationsRun`, then `synchronize`, and the DataSource is destroyed if any of them fails.
@@ -25,6 +29,7 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
     await dataSource.initialize();
     try {
         alignChannelAssignmentMetadata(dataSource);
+        alignOwnerMetadata(dataSource);
         // Restore the configured values, which other code reads from the DataSource
         Object.assign(dataSource.options, {
             synchronize: options.synchronize,
@@ -36,7 +41,9 @@ export async function initializeDataSource(options: DataSourceOptions): Promise<
         if (options.synchronize) {
             await assertDateColumnTypesMatch(dataSource);
             await assertEntityIdColumnsReady(dataSource);
+            await refuseToSynchronizeV3Orders(dataSource);
             await dataSource.synchronize();
+            await createMissingOwnerChecks(dataSource);
         }
     } catch (e) {
         if (dataSource.isInitialized) {
@@ -160,6 +167,21 @@ async function assertEntityIdColumnsReady(dataSource: DataSource) {
     const queryRunner = dataSource.createQueryRunner();
     try {
         await assertEntityIdColumnsMigrated(queryRunner);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * Synchronizing a database with v3 orders would give them all totals of 0 (see
+ * assertNoV3OrdersToSynchronize()), and one with v3 Customers fails on the NOT NULL poolId (see
+ * assertNoCustomersWithoutPoolToSynchronize()).
+ */
+async function refuseToSynchronizeV3Orders(dataSource: DataSource) {
+    const queryRunner = dataSource.createQueryRunner();
+    try {
+        await assertNoV3OrdersToSynchronize(queryRunner);
+        await assertNoCustomersWithoutPoolToSynchronize(queryRunner);
     } finally {
         await queryRunner.release();
     }

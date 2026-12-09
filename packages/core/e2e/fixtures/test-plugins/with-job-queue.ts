@@ -1,5 +1,15 @@
 import { Controller, Get, OnModuleInit } from '@nestjs/common';
-import { JobQueue, JobQueueService, Logger, PluginCommonModule, VendurePlugin } from '@vendure/core';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import {
+    JobQueue,
+    JobQueueService,
+    Logger,
+    PluginCommonModule,
+    RequestContext,
+    RequestContextService,
+    SerializedRequestContext,
+    VendurePlugin,
+} from '@vendure/core';
 import { Subject } from 'rxjs';
 import { take } from 'rxjs/operators';
 
@@ -7,8 +17,12 @@ import { take } from 'rxjs/operators';
 class TestController implements OnModuleInit {
     private queue: JobQueue<{ returnValue?: string }>;
     private progressQueue: JobQueue<{ duration: number }>;
+    private ctxQueue: JobQueue<{ ctx: SerializedRequestContext }>;
 
-    constructor(private jobQueueService: JobQueueService) {}
+    constructor(
+        private jobQueueService: JobQueueService,
+        private requestContextService: RequestContextService,
+    ) {}
 
     async onModuleInit(): Promise<void> {
         this.queue = await this.jobQueueService.createQueue({
@@ -37,6 +51,35 @@ class TestController implements OnModuleInit {
             },
         });
 
+        this.ctxQueue = await this.jobQueueService.createQueue({
+            name: 'test-ctx',
+            process: async job => {
+                const ctx = RequestContext.deserialize(job.data.ctx);
+                const fullCtx = await this.requestContextService.deserialize(job.data.ctx);
+                return {
+                    serializedPoolId: ctx.pool?.id,
+                    poolId: fullCtx.pool?.id,
+                    poolCode: fullCtx.pool?.code,
+                    salesChannelToken: fullCtx.salesChannel?.token,
+                    defaultChannelToken: fullCtx.channel.token,
+                    channelDefaultCurrencyCode: fullCtx.channel.defaultCurrencyCode,
+                    fullLanguageCode: fullCtx.languageCode,
+                    currencyCode: ctx.currencyCode,
+                    fullCurrencyCode: fullCtx.currencyCode,
+                    channelId: ctx.channelId,
+                    storeId: ctx.storeId,
+                    marketId: ctx.market?.id,
+                    marketCode: ctx.market?.code,
+                    fullMarketId: fullCtx.market?.id,
+                    salesChannelId: ctx.salesChannel?.id,
+                    fullSalesChannelId: fullCtx.salesChannel?.id,
+                    storeCode: ctx.store?.code,
+                    isGlobal: ctx.isGlobal,
+                    languageCode: ctx.languageCode,
+                };
+            },
+        });
+
         // Queue for testing that updates() emits multiple times until job completion
         this.progressQueue = await this.jobQueueService.createQueue({
             name: 'test-progress',
@@ -51,6 +94,41 @@ class TestController implements OnModuleInit {
                 return 'completed';
             },
         });
+    }
+
+    /**
+     * Runs a job which rebuilds its RequestContext and returns the scope it sees. With `oldShape`,
+     * the job data has the shape written before the Store, Market and SalesChannel were added.
+     */
+    private async runCtxJob(oldShape: boolean) {
+        // Not the Channel defaults, so that the job shows it keeps what it was enqueued with
+        const ctx = await this.requestContextService.create({
+            apiType: 'admin',
+            languageCode: LanguageCode.fr,
+            currencyCode: CurrencyCode.JPY,
+        });
+        const serialized: Record<string, unknown> = ctx.serialize();
+        if (oldShape) {
+            // The shape written by v3.8: no scope fields and no currency
+            for (const key of ['_store', '_market', '_salesChannel', '_isGlobal', '_currencyCode']) {
+                delete serialized[key];
+            }
+        }
+        const job = await this.ctxQueue.add({ ctx: serialized as SerializedRequestContext });
+        return job
+            .updates({ pollInterval: 50 })
+            .toPromise()
+            .then(update => update?.result);
+    }
+
+    @Get('ctx')
+    runCtxJobNewShape() {
+        return this.runCtxJob(false);
+    }
+
+    @Get('ctx-old-shape')
+    runCtxJobOldShape() {
+        return this.runCtxJob(true);
     }
 
     @Get()

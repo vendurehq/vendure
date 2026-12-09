@@ -1,5 +1,10 @@
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    CreatedStore,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -7,12 +12,11 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { omit } from '../../common/lib/omit';
 
-import { channelFragment, productOptionGroupFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
+import { productOptionGroupFragment } from './graphql/fragments-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     addOptionGroupToProductDocument,
     assignProductOptionGroupsToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductOptionGroupDocument,
     createProductVariantsDocument,
@@ -509,22 +513,19 @@ describe('ProductOption resolver', () => {
 
     describe('channels', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-        let secondChannel: FragmentOf<typeof channelFragment>;
+        let secondChannel: CreatedStore;
         let channelGroup: ResultOf<typeof productOptionGroupFragment>;
 
         beforeAll(async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            secondChannel = await createStore(adminClient, {
+                code: 'second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            secondChannel = createChannel as FragmentOf<typeof channelFragment>;
 
             // Create a group in the default channel
             const { createProductOptionGroup } = await adminClient.query(createProductOptionGroupDocument, {
@@ -558,7 +559,7 @@ describe('ProductOption resolver', () => {
                 {
                     input: {
                         productOptionGroupIds: [channelGroup.id],
-                        channelId: secondChannel.id,
+                        channelId: secondChannel.storeId,
                     },
                 },
             );
@@ -583,7 +584,7 @@ describe('ProductOption resolver', () => {
                 {
                     input: {
                         productOptionGroupIds: [channelGroup.id],
-                        channelId: secondChannel.id,
+                        channelId: secondChannel.storeId,
                     },
                 },
             );
@@ -625,38 +626,29 @@ describe('ProductOption resolver', () => {
                 ['opt-cross-a', CHANNEL_A_TOKEN],
                 ['opt-cross-b', CHANNEL_B_TOKEN],
             ]) {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code,
-                        token,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
-            const { createProductOptionGroup } = await adminClient.query(
-                createProductOptionGroupDocument,
-                {
-                    input: {
-                        code: 'cross-channel-group',
-                        translations: [
-                            { languageCode: LanguageCode.en, name: 'Cross Channel Group' },
-                        ],
-                        options: [
-                            {
-                                code: 'cross-channel-opt',
-                                translations: [
-                                    { languageCode: LanguageCode.en, name: 'Cross Channel Option' },
-                                ],
-                            },
-                        ],
-                    },
+            const { createProductOptionGroup } = await adminClient.query(createProductOptionGroupDocument, {
+                input: {
+                    code: 'cross-channel-group',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Cross Channel Group' }],
+                    options: [
+                        {
+                            code: 'cross-channel-opt',
+                            translations: [{ languageCode: LanguageCode.en, name: 'Cross Channel Option' }],
+                        },
+                    ],
                 },
-            );
+            });
             targetGroupId = createProductOptionGroup.id;
             targetOptionId = createProductOptionGroup.options[0].id;
         });
@@ -671,18 +663,15 @@ describe('ProductOption resolver', () => {
                 adminClient.query(updateProductOptionGroupLocalDocument, {
                     input: {
                         id: targetGroupId,
-                        translations: [
-                            { languageCode: LanguageCode.en, name: 'PWNED-GROUP' },
-                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: 'PWNED-GROUP' }],
                     },
                 }),
             ).rejects.toThrow(/No ProductOptionGroup with the id .* could be found/);
 
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
-            const { productOptionGroup } = await adminClient.query(
-                getProductOptionGroupDocument,
-                { id: targetGroupId },
-            );
+            const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
+                id: targetGroupId,
+            });
             expect(productOptionGroup?.name).toBe('Cross Channel Group');
         });
 
@@ -692,21 +681,16 @@ describe('ProductOption resolver', () => {
                 adminClient.query(updateProductOptionDocument, {
                     input: {
                         id: targetOptionId,
-                        translations: [
-                            { languageCode: LanguageCode.en, name: 'PWNED-OPTION' },
-                        ],
+                        translations: [{ languageCode: LanguageCode.en, name: 'PWNED-OPTION' }],
                     },
                 }),
             ).rejects.toThrow(/No ProductOption with the id .* could be found/);
 
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
-            const { productOptionGroup } = await adminClient.query(
-                getProductOptionGroupDocument,
-                { id: targetGroupId },
-            );
-            const option = productOptionGroup?.options.find(
-                (o: any) => o.id === targetOptionId,
-            );
+            const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
+                id: targetGroupId,
+            });
+            const option = productOptionGroup?.options.find((o: any) => o.id === targetOptionId);
             expect(option?.name).toBe('Cross Channel Option');
         });
 
@@ -739,13 +723,10 @@ describe('ProductOption resolver', () => {
             ).rejects.toThrow(/No ProductOption with the id .* could be found/);
 
             adminClient.setChannelToken(CHANNEL_A_TOKEN);
-            const { productOptionGroup } = await adminClient.query(
-                getProductOptionGroupDocument,
-                { id: targetGroupId },
-            );
-            const option = productOptionGroup?.options.find(
-                (o: any) => o.id === targetOptionId,
-            );
+            const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
+                id: targetGroupId,
+            });
+            const option = productOptionGroup?.options.find((o: any) => o.id === targetOptionId);
             expect(option?.name).toBe('Cross Channel Option');
         });
     });

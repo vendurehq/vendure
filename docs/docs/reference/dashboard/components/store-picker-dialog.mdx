@@ -1,0 +1,84 @@
+---
+title: "StorePickerDialog"
+generated: true
+---
+## StorePickerDialogProps
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="28" packageName="@vendure/dashboard" since="4.0.0" />
+
+Props for [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog).
+
+```ts title="Signature"
+interface StorePickerDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: React.ReactNode;
+    description?: React.ReactNode;
+    confirmLabel: React.ReactNode;
+    isPending?: boolean;
+    requiredPermissions?: readonly string[];
+    onConfirm: (storeIds: string[]) => void;
+}
+```
+
+<div className="members-wrapper">
+
+### open
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### onOpenChange
+
+<MemberInfo kind="property" type={`(open: boolean) => void`}   />
+
+
+### title
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### confirmLabel
+
+<MemberInfo kind="property" type={`React.ReactNode`}   />
+
+
+### isPending
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### requiredPermissions
+
+<MemberInfo kind="property" type={`readonly string[]`}   />
+
+
+### onConfirm
+
+<MemberInfo kind="property" type={`(storeIds: string[]) => void`}   />
+
+
+
+
+</div>
+## StorePickerDialog
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/store-picker-dialog.tsx" sourceLine="49" packageName="@vendure/dashboard" since="4.0.0" />
+
+Paged, searchable multi-select dialog for picking one or more Stores that the active
+administrator covers. Stores where the administrator lacks `requiredPermissions` are disabled.
+
+```ts title="Signature"
+function StorePickerDialog(props: Readonly<StorePickerDialogProps>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/components/store-picker-dialog#storepickerdialogprops'>StorePickerDialogProps</a>>`} />
+

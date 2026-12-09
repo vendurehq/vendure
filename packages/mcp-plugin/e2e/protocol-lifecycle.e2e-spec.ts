@@ -24,7 +24,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'protocol-lifecycle-secret-000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 
 describe('MCP protocol conformance (direct mode)', () => {
@@ -46,7 +47,7 @@ describe('MCP protocol conformance (direct mode)', () => {
         await adminClient.asSuperAdmin();
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         adminToken = flow.access_token;
@@ -416,7 +417,7 @@ describe('MCP rate limiting of bodies the SDK will refuse', () => {
         await adminClient.asSuperAdmin();
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         adminToken = flow.access_token;

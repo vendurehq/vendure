@@ -1,29 +1,16 @@
 import { log } from '@clack/prompts';
 import fs from 'fs-extra';
-import type * as GraphQL from 'graphql';
 import type { DocumentNode, FieldNode, OperationDefinitionNode, SelectionSetNode } from 'graphql';
-import { Node, SourceFile, SyntaxKind, TemplateLiteral } from 'ts-morph';
+import { SourceFile } from 'ts-morph';
 
-import { requireFromProject } from '../../../../shared/project-core.js';
+import { findGraphqlTemplates, graphql, maskSubstitutions } from '../../shared/graphql-templates.js';
 import { Messages } from '../core-entities.js';
-
-let graphqlModule: typeof GraphQL | undefined;
-
-/**
- * The project's `graphql` package. It is not a dependency of the CLI, so a globally installed
- * CLI does not have it (see {@link requireFromProject}); every Vendure project does.
- */
-function graphql(): typeof GraphQL {
-    graphqlModule ??= requireFromProject<typeof GraphQL>('graphql');
-    return graphqlModule;
-}
 
 type SelectionType = 'Role' | 'RoleList' | 'other';
 
 /** Fields of the Admin API whose selection is a Role, in any parent type. */
 const ROLE_FIELDS = new Set(['role', 'createRole', 'updateRole']);
 const ROLE_MUTATIONS = new Set(['createRole', 'updateRole']);
-const GRAPHQL_TAGS = new Set(['gql', 'graphql']);
 
 export interface GraphqlNote {
     /** Offset of the note in the document text. */
@@ -263,51 +250,6 @@ export async function transformGraphqlFile(filePath: string): Promise<number> {
         await fs.writeFile(filePath, result.output, 'utf-8');
     }
     return result.changes;
-}
-
-function findGraphqlTemplates(sourceFile: SourceFile): TemplateLiteral[] {
-    const templates: TemplateLiteral[] = [];
-    for (const tagged of sourceFile.getDescendantsOfKind(SyntaxKind.TaggedTemplateExpression)) {
-        if (GRAPHQL_TAGS.has(tagged.getTag().getText())) {
-            templates.push(tagged.getTemplate());
-        }
-    }
-    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
-        const [firstArgument] = call.getArguments();
-        if (
-            GRAPHQL_TAGS.has(call.getExpression().getText()) &&
-            firstArgument &&
-            (Node.isNoSubstitutionTemplateLiteral(firstArgument) || Node.isTemplateExpression(firstArgument))
-        ) {
-            templates.push(firstArgument);
-        }
-    }
-    return templates;
-}
-
-/**
- * Replaces each `${...}` in the template text with spaces, keeping line breaks so offsets and
- * line numbers still match.
- */
-function maskSubstitutions(template: TemplateLiteral, textStart: number, text: string): string {
-    if (!Node.isTemplateExpression(template)) {
-        return text;
-    }
-    const chars = [...text];
-    let previousLiteralEnd = template.getHead().getEnd();
-    for (const span of template.getTemplateSpans()) {
-        const literal = span.getLiteral();
-        // From the `${` that ends the previous literal to the `}` that starts this one
-        const from = previousLiteralEnd - 2 - textStart;
-        const to = literal.getStart() + 1 - textStart;
-        for (let i = from; i < to; i++) {
-            if (chars[i] !== '\n') {
-                chars[i] = ' ';
-            }
-        }
-        previousLiteralEnd = literal.getEnd();
-    }
-    return chars.join('');
 }
 
 function getChildType(parentType: SelectionType, field: FieldNode): SelectionType {
