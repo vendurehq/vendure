@@ -39,6 +39,19 @@ const pageId = STORE_DETAIL_PAGE_ID;
 
 export const Route = createFileRoute('/_authenticated/_stores/stores_/$id')({
     component: StoreDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 3 },
+                { column: 'main', blockId: 'store-stock', title: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Store' },
+                { column: 'main', blockId: 'store-markets', content: 'list', rows: 2, title: true },
+                { column: 'main', blockId: 'store-sales-channels', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'store-default-market', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: storeDetailDocument,
@@ -279,10 +292,12 @@ function StoreDetailPage() {
                     </>
                 ) : null}
                 {!creatingNewEntity && entity && canEditColors && colorsAvailable ? (
-                    <PageBlock column="side" blockId="appearance" title={<Trans>Appearance</Trans>}>
-                        <p className="mb-4 text-sm text-muted-foreground">
-                            <Trans>Choose the shared marker color used for this Store.</Trans>
-                        </p>
+                    <PageBlock
+                        column="side"
+                        blockId="appearance"
+                        title={<Trans>Appearance</Trans>}
+                        description={<Trans>Choose the shared marker color used for this Store.</Trans>}
+                    >
                         <ChannelColorPicker channelId={entity.id} />
                     </PageBlock>
                 ) : null}
