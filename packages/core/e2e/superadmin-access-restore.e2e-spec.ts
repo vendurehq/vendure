@@ -4,6 +4,7 @@ import {
     AdministratorService,
     EventBus,
     idsAreEqual,
+    NativeAuthenticationMethod,
     RequestContext,
     RequestContextService,
     RoleAssignmentService,
@@ -73,12 +74,44 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         );
     }
 
-    async function createLockedOutAdministrator(emailAddress: string, roleIds: string[]) {
+    async function createLockedOutAdministrator(
+        emailAddress: string,
+        { superAdmin }: { superAdmin: boolean },
+    ) {
         await adminClient.asSuperAdmin();
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
-            input: { emailAddress, firstName: 'Locked', lastName: 'Out', password: 'old-password', roleIds },
+            input: {
+                emailAddress,
+                firstName: 'Locked',
+                lastName: 'Out',
+                password: 'old-password',
+                roleIds: [],
+            },
         });
+        if (superAdmin) {
+            const superAdminRole = await server.app.get(RoleService).getSuperAdminRole(ctx);
+            await server.app
+                .get(RoleAssignmentService)
+                .createAssignments(ctx, await storedUserId(createAdministrator.id), [
+                    { roleId: superAdminRole.id, scope: { storeId: null, sellerId: null } },
+                ]);
+        }
         return createAdministrator;
+    }
+
+    async function storedUserId(administratorId: string): Promise<ID> {
+        const { user } = await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, Administrator)
+            .findOneOrFail({ where: { id: storedId(administratorId) }, relations: { user: true } });
+        return user.id;
+    }
+
+    async function nativeLoginOf(administratorId: string) {
+        return server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, NativeAuthenticationMethod)
+            .findOneOrFail({ where: { user: { id: await storedUserId(administratorId) } } });
     }
 
     it('creates a SuperAdmin when no user has the identifier', async () => {
@@ -98,7 +131,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('gives an existing administrator the SuperAdmin role and a new password', async () => {
-        await createLockedOutAdministrator('no-role@example.com', []);
+        await createLockedOutAdministrator('no-role@example.com', { superAdmin: false });
 
         const result = await administratorService.restoreSuperAdminAccess(ctx, {
             identifier: 'no-role@example.com',
@@ -115,7 +148,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('does not assign the role again to an administrator who holds it', async () => {
-        await createLockedOutAdministrator('has-role@example.com', ['1']);
+        await createLockedOutAdministrator('has-role@example.com', { superAdmin: true });
 
         const result = await administratorService.restoreSuperAdminAccess(ctx, {
             identifier: 'has-role@example.com',
@@ -126,7 +159,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('ends the sessions of the administrator', async () => {
-        await createLockedOutAdministrator('logged-in@example.com', ['1']);
+        await createLockedOutAdministrator('logged-in@example.com', { superAdmin: true });
         expect(await canLogIn('logged-in@example.com', 'old-password')).toBe(true);
         const before = await adminClient.query(getActiveAdministratorDocument);
         expect(before.activeAdministrator?.emailAddress).toBe('logged-in@example.com');
@@ -141,7 +174,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('restores a deleted administrator', async () => {
-        const administrator = await createLockedOutAdministrator('deleted@example.com', ['1']);
+        const administrator = await createLockedOutAdministrator('deleted@example.com', { superAdmin: true });
         await adminClient.asSuperAdmin();
         await adminClient.query(deleteAdministratorDocument, { id: administrator.id });
         expect(await canLogIn('deleted@example.com', 'old-password')).toBe(false);
@@ -155,14 +188,53 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         expect(await canLogIn('deleted@example.com', 'new-password')).toBe(true);
     });
 
+    it('adds a native login to an administrator who has none', async () => {
+        const administrator = await createLockedOutAdministrator('no-native-login@example.com', {
+            superAdmin: true,
+        });
+        const nativeLogin = await nativeLoginOf(administrator.id);
+        await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, NativeAuthenticationMethod)
+            .delete({ id: nativeLogin.id });
+
+        const result = await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'no-native-login@example.com',
+            password: 'new-password',
+        });
+
+        expect(result).toMatchObject({ result: 'restored', created: false });
+        expect(await canLogIn('no-native-login@example.com', 'new-password')).toBe(true);
+    });
+
+    it('invalidates a pending password reset', async () => {
+        const administrator = await createLockedOutAdministrator('pending-reset@example.com', {
+            superAdmin: true,
+        });
+        const nativeLogin = await nativeLoginOf(administrator.id);
+        await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, NativeAuthenticationMethod)
+            .update({ id: nativeLogin.id }, { passwordResetToken: 'pending-reset-token' });
+
+        await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'pending-reset@example.com',
+            password: 'new-password',
+        });
+
+        expect((await nativeLoginOf(administrator.id)).passwordResetToken).toBeNull();
+    });
+
     it('refuses a password the password validation strategy rejects, and writes nothing', async () => {
+        await createLockedOutAdministrator('short-password@example.com', { superAdmin: false });
+
         const result = await administratorService.restoreSuperAdminAccess(ctx, {
             identifier: 'short-password@example.com',
             password: 'ab',
         });
 
         expect(result).toEqual({ result: 'invalid-password', message: expect.any(String) });
-        expect(await canLogIn('short-password@example.com', 'ab')).toBe(false);
+        expect(await canLogIn('short-password@example.com', 'old-password')).toBe(true);
     });
 
     it('creates an administrator when only a customer has the identifier, and leaves the customer alone', async () => {
@@ -191,10 +263,10 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('restores the live administrator, not a deleted one with the same identifier', async () => {
-        const deleted = await createLockedOutAdministrator('reused@example.com', ['1']);
+        const deleted = await createLockedOutAdministrator('reused@example.com', { superAdmin: true });
         await adminClient.asSuperAdmin();
         await adminClient.query(deleteAdministratorDocument, { id: deleted.id });
-        const live = await createLockedOutAdministrator('reused@example.com', []);
+        const live = await createLockedOutAdministrator('reused@example.com', { superAdmin: false });
 
         const result = await administratorService.restoreSuperAdminAccess(ctx, {
             identifier: 'reused@example.com',
@@ -215,14 +287,13 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     });
 
     it('finds an administrator whose identifier is stored in mixed case', async () => {
-        const administrator = await createLockedOutAdministrator('mixed-case@example.com', []);
-        const connection = server.app.get(TransactionalConnection);
-        const { user } = await connection
-            .getRepository(ctx, Administrator)
-            .findOneOrFail({ where: { id: storedId(administrator.id) }, relations: { user: true } });
-        await connection
+        const administrator = await createLockedOutAdministrator('mixed-case@example.com', {
+            superAdmin: false,
+        });
+        await server.app
+            .get(TransactionalConnection)
             .getRepository(ctx, User)
-            .update({ id: user.id }, { identifier: 'Mixed-Case@Example.com' });
+            .update({ id: await storedUserId(administrator.id) }, { identifier: 'Mixed-Case@Example.com' });
 
         const result = await administratorService.restoreSuperAdminAccess(ctx, {
             identifier: 'mixed-case@example.com',
@@ -243,6 +314,8 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             ['has-role@example.com', false],
             ['logged-in@example.com', false],
             ['deleted@example.com', false],
+            ['no-native-login@example.com', false],
+            ['pending-reset@example.com', false],
             ['customer@example.com', true],
             ['reused@example.com', false],
             ['mixed-case@example.com', false],
