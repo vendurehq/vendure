@@ -416,20 +416,7 @@ export class AdministratorService {
             await this.connection.getRepository(ctx, User).save(updatedAdministrator.user);
         }
         if (input.password) {
-            const user = await this.userService.getUserById(ctx, administrator.user.id);
-            if (user) {
-                const nativeAuthMethod = user.getNativeAuthenticationMethod();
-                nativeAuthMethod.passwordHash = await this.passwordCipher.hash(input.password);
-                if (administrator.invitedAt) {
-                    // Setting the password of an invited Administrator does what creating them with a
-                    // password would have done, so the invite link must stop working.
-                    nativeAuthMethod.verificationToken = null;
-                }
-                await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
-            }
-            if (administrator.invitedAt) {
-                await this.completeInvite(ctx, administrator, administrator.user);
-            }
+            await this.setPassword(ctx, administrator, input.password);
         }
         if (input.roleIds) {
             const isSoleSuperAdmin = await this.isSoleSuperadmin(ctx, input.id);
@@ -710,6 +697,23 @@ export class AdministratorService {
         }
         const administrator = await this.findOneByUserId(ctx, user.id);
         return administrator?.invitedAt ? administrator : undefined;
+    }
+
+    private async setPassword(ctx: RequestContext, administrator: Administrator, password: string) {
+        const user = await this.userService.getUserById(ctx, administrator.user.id);
+        if (user) {
+            const nativeAuthMethod = user.getNativeAuthenticationMethod();
+            nativeAuthMethod.passwordHash = await this.passwordCipher.hash(password);
+            if (administrator.invitedAt) {
+                // Setting the password of an invited Administrator does what creating them with a
+                // password would have done, so the invite link must stop working.
+                nativeAuthMethod.verificationToken = null;
+            }
+            await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+        }
+        if (administrator.invitedAt) {
+            await this.completeInvite(ctx, administrator, administrator.user);
+        }
     }
 
     /**

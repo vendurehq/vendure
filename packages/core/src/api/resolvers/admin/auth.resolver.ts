@@ -209,7 +209,7 @@ export class AuthResolver extends BaseAuthResolver {
     }
 
     protected nativeAuthStrategyIsConfigured(): boolean {
-        return !!this.configService.authOptions.adminAuthenticationStrategy.find(
+        return this.configService.authOptions.adminAuthenticationStrategy.some(
             strategy => strategy.name === NATIVE_AUTH_STRATEGY_NAME,
         );
     }

@@ -286,7 +286,7 @@ export class UserService {
      *
      * @since 3.9.0
      */
-    async createInvitedAdminUser(ctx: RequestContext, identifier: string): Promise<User> {
+    createInvitedAdminUser(ctx: RequestContext, identifier: string): Promise<User> {
         const user = new User({
             identifier: normalizeEmailAddress(identifier),
             verified: false,

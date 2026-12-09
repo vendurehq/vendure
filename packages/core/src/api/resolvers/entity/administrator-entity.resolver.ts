@@ -52,7 +52,7 @@ export class AdministratorEntityResolver {
 
 @Resolver('AdministratorInvite')
 export class AdministratorInviteEntityResolver {
-    constructor(private administratorService: AdministratorService) {}
+    constructor(private readonly administratorService: AdministratorService) {}
 
     /**
      * Read through `AdministratorService.findOne()`, so that an Administrator the active user may not
