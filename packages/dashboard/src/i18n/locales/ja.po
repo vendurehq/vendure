@@ -30,6 +30,10 @@ msgstr "アイテムを選択"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -339,6 +343,10 @@ msgstr "注文をシミュレートしてこの配送方法が適格かどうか
 msgid "Stock Locations"
 msgstr "在庫ロケーション"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Fulfillment handler"
@@ -548,6 +556,10 @@ msgstr "新しい顧客グループ"
 msgid "Create \"{0}\""
 msgstr "「{0}」を作成"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "注文を読み込めませんでした"
@@ -587,6 +599,10 @@ msgstr "税率"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -720,6 +736,10 @@ msgstr "すべてのユーザーに表示されるグローバル保存ビュー
 msgid "Search payment methods..."
 msgstr "支払い方法を検索..."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "注文の配送先住所が解除されました"
@@ -768,6 +788,10 @@ msgstr "より後"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "商品オプションを正常に更新しました"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -828,6 +852,10 @@ msgstr "{selectionLength}個のアセットを削除してもよろしいです�
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "ログイン"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -982,6 +1010,10 @@ msgstr "ナビゲーションを確認"
 msgid "Complete draft"
 msgstr "下書きを完了"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
 msgstr ""
@@ -1072,6 +1104,7 @@ msgstr "後に列を追加"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "アクション"
 
@@ -1082,6 +1115,10 @@ msgstr "割引"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
 msgstr "返金メモを入力"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1116,6 +1153,10 @@ msgstr "コレクションの作成に失敗しました"
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
 msgstr "最初のページへ"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
@@ -1214,10 +1255,13 @@ msgid "Failed to update zone"
 msgstr "ゾーンの更新に失敗しました"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "パスワード"
@@ -1306,6 +1350,10 @@ msgstr "割り当て済み"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "注文のクーポンコードの設定に失敗しました: {0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1444,6 +1492,7 @@ msgid "Assets"
 msgstr "アセット"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "メールアドレス"
@@ -1680,6 +1729,10 @@ msgstr "{0}の複製設定を構成"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "現在のフィルターに一致するバリアントはありません。"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2085,6 +2138,10 @@ msgstr "新しい税カテゴリ"
 #~ msgid "Partial refund completed"
 #~ msgstr "一部返金が完了しました"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
 msgstr "カスタムフィールドを設定"
@@ -2114,6 +2171,10 @@ msgstr "デフォルト配送ゾーン"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "理由:"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2408,6 +2469,10 @@ msgstr "オプショングループの割り当てに失敗しました"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Failed to update asset"
 msgstr "アセットの更新に失敗しました"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -3277,6 +3342,10 @@ msgstr "アセット"
 msgid "Uploading..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "この商品からすべてのオプショングループが削除され、バリエーション設定の選択に戻ります。"
@@ -3291,6 +3360,10 @@ msgstr "請求先住所"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "ファセット値を追加"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr ""
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3318,6 +3391,10 @@ msgstr "ロールを選択"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "注文をキャンセルしました"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3348,6 +3425,10 @@ msgstr "下書き注文のみ完了できます"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to update product"
 msgstr "商品の更新に失敗しました"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3428,6 +3509,10 @@ msgstr "{0, plural, other {# 件のコレクションをトップレベルに移
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Creating..."
@@ -3486,6 +3571,10 @@ msgstr "請求先住所を変更しました"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -3860,6 +3949,11 @@ msgstr "フォーカルポイントの更新に失敗しました"
 msgid "Successfully updated zone"
 msgstr "ゾーンを更新しました"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "都道府県"
@@ -3923,6 +4017,10 @@ msgstr "新しいパスワードを確認"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
 msgstr "表示言語を選択"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
+msgstr ""
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4081,6 +4179,10 @@ msgstr "太字"
 msgid "Available languages"
 msgstr "利用可能な言語"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expires"
+msgstr ""
+
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
 msgstr ""
@@ -4138,6 +4240,10 @@ msgstr "useWidgetDimensionsはDashboardBaseWidget内で使用する必要があ�
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "このオプショングループは既存のバリエーションで使用されています。強制削除するとそれらのバリエーションに影響する可能性があります。よろしいですか？"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "The link expires in {days} days."
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -4350,6 +4456,8 @@ msgstr "低在庫ウィジェット"
 msgid "Search API keys..."
 msgstr "APIキーを検索..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "パスワードが一致しません"
@@ -4427,6 +4535,10 @@ msgstr "税合計"
 msgid "Draft order status"
 msgstr "下書き注文のステータス"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 msgid "Search variants..."
@@ -4473,6 +4585,10 @@ msgstr "メトリクスウィジェット"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "通貨を検索..."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -4598,6 +4714,10 @@ msgstr "AND"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "顧客グループの作成に失敗しました"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -4848,6 +4968,7 @@ msgstr ""
 msgid "Countries"
 msgstr "国"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Something went wrong"
@@ -5462,6 +5583,11 @@ msgstr "すべてのユーザーが利用できるように、ビューを「グ
 msgid "Search tags..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Failed to create variants"
@@ -5560,6 +5686,7 @@ msgstr "新しいオプショングループ"
 #~ msgid "Last updated {0}"
 #~ msgstr "最終更新{0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -6234,6 +6361,10 @@ msgstr "グループからの顧客の削除に失敗しました"
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr "最新の顧客を読み込めませんでした"
@@ -6318,6 +6449,7 @@ msgstr "ネイティブ認証戦略を使用"
 msgid "Exists"
 msgstr "既存"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6347,6 +6479,10 @@ msgstr "フルフィルメント中..."
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "コレクションを検索..."
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6466,6 +6602,7 @@ msgstr "グローバルビューの削除に失敗しました"
 msgid "Default language"
 msgstr "デフォルト言語"
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Status"
@@ -6711,6 +6848,10 @@ msgstr "新しい支払い方法"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "重複する値「{trimmed}」はすでに存在します"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -7167,6 +7308,11 @@ msgstr "住所を編集"
 msgid "Failed to remove facet from channel: {message}"
 msgstr "チャネルからのファセットの削除に失敗しました：{message}"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "リンクを設定"
@@ -7340,6 +7486,11 @@ msgstr "商品バリエーションの作成に失敗しました"
 msgid "Search..."
 msgstr "検索..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr ""
+
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Language: {0}"
@@ -7388,6 +7539,11 @@ msgstr "さらに読み込む"
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 msgstr ""
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "返金を決済しました"
@@ -7403,6 +7559,10 @@ msgstr "{count}個の{entityName}を複製しました"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "新しいオプショングループ"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7572,6 +7732,10 @@ msgstr "プロモーションを作成しました"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "オプション"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

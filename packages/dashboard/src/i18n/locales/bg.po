@@ -30,6 +30,10 @@ msgstr "Изберете елементи"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -339,6 +343,10 @@ msgstr "Тествайте този метод на доставка, като �
 msgid "Stock Locations"
 msgstr "Складови местоположения"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{firstName} hasn't accepted the invite yet, so no password is set. {firstName} picks one when opening the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Fulfillment handler"
@@ -554,6 +562,10 @@ msgstr "Нова клиентска група"
 msgid "Create \"{0}\""
 msgstr "Създаване на „{0}“"
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Choose a password to finish setting up your administrator account."
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
 msgstr "Поръчките не можаха да бъдат заредени"
@@ -593,6 +605,10 @@ msgstr "Данъчна ставка"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The link only goes out by email. Resend sends a new one and cancels the old one. Revoke deletes this administrator."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -726,6 +742,10 @@ msgstr "Управлявайте глобални запазени изглед�
 msgid "Search payment methods..."
 msgstr "Търсете начини на плащане..."
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address unset for order"
 msgstr "Адресът за доставка не е зададен за поръчка"
@@ -774,6 +794,10 @@ msgstr "е след"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Successfully updated product option"
 msgstr "Успешно актуализирана продуктова опция"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "The previous link no longer works."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
@@ -834,6 +858,10 @@ msgstr "Сигурни ли сте, че искате да изтриете {sel
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "Вход"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Welcome, {firstName}. Choose a password to finish setting up your administrator account."
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -988,6 +1016,10 @@ msgstr "Потвърдете навигацията"
 msgid "Complete draft"
 msgstr "Приключи черновата"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "This deletes the administrator. They can no longer use the invite link."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
 msgstr ""
@@ -1078,6 +1110,7 @@ msgstr "Добавете колона след"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "Действия"
 
@@ -1088,6 +1121,10 @@ msgstr "Отстъпки"
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Enter refund note"
 msgstr "Въведете бележка за възстановяване"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite revoked"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Order line removed"
@@ -1122,6 +1159,10 @@ msgstr "Неуспешно създаване на колекция"
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
 msgstr "Към първа страница"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to resend the invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
@@ -1220,10 +1261,13 @@ msgid "Failed to update zone"
 msgstr "Неуспешно актуализиране на зоната"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "Парола"
@@ -1312,6 +1356,10 @@ msgstr "Разпределени"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set coupon code for order: {0}"
 msgstr "Неуспешно задаване на код на купон за поръчката: {0}"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Select what to do with remaining stock"
@@ -1450,6 +1498,7 @@ msgid "Assets"
 msgstr "Медия"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "Имейл адрес"
@@ -1686,6 +1735,10 @@ msgstr "Конфигуриране на настройките за дублир
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "No variants match the current filter."
 msgstr "Няма варианти, отговарящи на текущия филтър."
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent by"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2097,6 +2150,10 @@ msgstr "Нова данъчна категория"
 #~ msgid "Partial refund completed"
 #~ msgstr "Частичното възстановяване е завършено"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invited"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Set custom fields"
 msgstr "Задайте потребителски полета"
@@ -2126,6 +2183,10 @@ msgstr "Зона за доставка по подразбиране"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "Причина:"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "They choose their own password. The link works once."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -2424,8 +2485,9 @@ msgstr "Неуспешно присвояване на група опции"
 msgid "Failed to update asset"
 msgstr "Неуспешно актуализиране на актива"
 
-#~ msgid "Active"
-#~ msgstr "Активен"
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Active"
+msgstr "Активен"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
@@ -3294,6 +3356,10 @@ msgstr "Медия"
 msgid "Uploading..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "This will remove all option groups from this product and return to the variant setup choice."
 msgstr "Това ще премахне всички групи опции от този продукт и ще се върне към избора за настройка на варианти."
@@ -3308,6 +3374,10 @@ msgstr "Адрес за фактуриране"
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Add facet value"
 msgstr "Добавете стойност на аспекта"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "How will they sign in?"
+msgstr ""
 
 #: src/lib/components/shared/error-page.tsx
 msgid "You do not have permission to view this page."
@@ -3335,6 +3405,10 @@ msgstr "Изберете роля"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order cancelled"
 msgstr "Поръчката е отменена"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Sent"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 msgid "Discount"
@@ -3365,6 +3439,10 @@ msgstr "Само черновите на поръчки могат да бъда
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to update product"
 msgstr "Неуспешно актуализиране на продукта"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "For scripts, seeding, or shops without email set up."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/collection-filters-selector.tsx
 msgid "Add collection filter"
@@ -3445,6 +3523,10 @@ msgstr "{0, plural, one {Преместване на # колекция на н�
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set password and sign in"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Creating..."
@@ -3506,6 +3588,10 @@ msgstr "Адресът за фактуриране е променен"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Send invite"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -3880,6 +3966,11 @@ msgstr "Неуспешно актуализиране на фокусната т
 msgid "Successfully updated zone"
 msgstr "Успешно актуализирана зона"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Revoke invite"
+msgstr ""
+
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "Област/провинция"
@@ -3943,6 +4034,10 @@ msgstr "Потвърди новата парола"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
 msgstr "Изберете език на дисплея"
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Invite links work once and expire after a while. Ask the administrator who invited you to send a new one."
+msgstr ""
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4101,6 +4196,10 @@ msgstr "Удебелен"
 msgid "Available languages"
 msgstr "Налични езици"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expires"
+msgstr ""
+
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
 msgstr ""
@@ -4158,6 +4257,10 @@ msgstr "useWidgetDimensions трябва да се използва в рамк�
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "Тази група опции се използва от съществуващи варианти. Принудителното й премахване може да ги засегне. Сигурни ли сте?"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "The link expires in {days} days."
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
@@ -4370,6 +4473,8 @@ msgstr "Уиджет „Ниска наличност“"
 msgid "Search API keys..."
 msgstr "Търсене на API ключове..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Passwords do not match"
 msgstr "Паролите не съвпадат"
@@ -4447,6 +4552,10 @@ msgstr "Данък общо"
 msgid "Draft order status"
 msgstr "Статус на чернова на поръчка"
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Expired"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
 msgid "Search variants..."
@@ -4493,6 +4602,10 @@ msgstr "Уиджет за показатели"
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Search currencies..."
 msgstr "Търсене на валути..."
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -4618,6 +4731,10 @@ msgstr "И"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to create customer group"
 msgstr "Неуспешно създаване на клиентска група"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend"
+msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
@@ -4868,6 +4985,7 @@ msgstr ""
 msgid "Countries"
 msgstr "Държави"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Something went wrong"
@@ -5485,6 +5603,11 @@ msgstr "Запазете изглед като „Глобален“, за да
 msgid "Search tags..."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Failed to revoke the invite"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Failed to create variants"
@@ -5586,6 +5709,7 @@ msgstr "Нова група опции"
 #~ msgid "Last updated {0}"
 #~ msgstr "Последна актуализация {0}"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
@@ -6263,6 +6387,10 @@ msgstr "Неуспешно премахване на клиенти от гру�
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
 
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Set up your account"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr "Не успяхме да заредим последните клиенти"
@@ -6347,6 +6475,7 @@ msgstr "Използване на собствена стратегия за у�
 msgid "Exists"
 msgstr "Съществува"
 
+#: src/lib/components/login/accept-invite-form.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6376,6 +6505,10 @@ msgstr "Изпълнение..."
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Търсене на колекции..."
+
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "This invite link is invalid or has expired"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
@@ -6495,6 +6628,7 @@ msgstr "Неуспешно изтриване на глобалния изгле
 msgid "Default language"
 msgstr "Език по подразбиране"
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Status"
@@ -6743,6 +6877,10 @@ msgstr "Нов метод на плащане"
 #: src/app/routes/_authenticated/_products/components/option-value-input.tsx
 msgid "Duplicate value \"{trimmed}\" already exists"
 msgstr "Дублираната стойност \"{trimmed}\" вече съществува"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Email them an invite link"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Create your first customer"
@@ -7199,6 +7337,11 @@ msgstr "Редакция на адрес"
 msgid "Failed to remove facet from channel: {message}"
 msgstr "Неуспешно премахване на атрибут от канала: {message}"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/lib/components/login/accept-invite-form.tsx
+msgid "Confirm password"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "Задайте връзка"
@@ -7377,6 +7520,11 @@ msgstr "Неуспешно създаване на вариант на прод�
 msgid "Search..."
 msgstr "Търсене..."
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Invite sent to {emailAddress}"
+msgstr ""
+
 #. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
 msgid "Language: {0}"
@@ -7425,6 +7573,11 @@ msgstr "Зареди още"
 msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 msgstr ""
 
+#. placeholder {0}: daysLeft(invite.expiresAt)
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "{0, plural, one {# day left} other {# days left}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
 msgstr "Възстановяването е приключено"
@@ -7440,6 +7593,10 @@ msgstr "Успешно дублирани {count} {entityName}"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "Нова група опции"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "Set a password now"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -7609,6 +7766,10 @@ msgstr "Успешно създадена промоция"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option"
 msgstr "Опция"
+
+#: src/app/routes/_authenticated/_administrators/components/administrator-invite.tsx
+msgid "Resend invite"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "Order process"

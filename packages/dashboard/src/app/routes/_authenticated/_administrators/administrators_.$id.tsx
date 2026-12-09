@@ -1,29 +1,41 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { RoleSelector } from '@/vdb/components/shared/role-selector.js';
+import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { Label } from '@/vdb/components/ui/label.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
+import { RadioGroup, RadioGroupItem } from '@/vdb/components/ui/radio-group.js';
+import { Separator } from '@/vdb/components/ui/separator.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
-import {    CustomFieldsPageBlock,
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    CustomFieldsPageBlock,
     Page,
     PageActionBar,
     PageBlock,
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { ClockIcon, MailIcon } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     administratorDetailDocument,
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
+import { AdministratorInviteCard, useAdministratorSignInOptions } from './components/administrator-invite.js';
 import { RolePermissionsDisplay } from './components/role-permissions-display.js';
+
+type SignInMethod = 'invite' | 'password';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const pageId = 'administrator-detail';
 
@@ -48,8 +60,21 @@ function AdministratorDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
+    const { canInvite, canSetPassword } = useAdministratorSignInOptions();
+    const [chosenSignInMethod, setSignInMethod] = useState<SignInMethod>('invite');
+    // Only the options the configured strategies support can be in effect.
+    const signInMethod: SignInMethod = !canInvite
+        ? 'password'
+        : !canSetPassword
+          ? 'invite'
+          : chosenSignInMethod;
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const inviting = creatingNewEntity && signInMethod === 'invite';
+    // Read at submit time, so that the input reflects the option selected then.
+    const invitingRef = useRef(inviting);
+    invitingRef.current = inviting;
 
-    const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
+    const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
         queryDocument: administratorDetailDocument,
         createDocument: createAdministratorDocument,
@@ -65,6 +90,10 @@ function AdministratorDetailPage() {
                 roleIds: entity.user.roles.map(role => role.id),
             };
         },
+        transformCreateInput: input => {
+            // With an invite, the server sends the link and the invitee chooses their own password.
+            return { ...input, password: invitingRef.current ? undefined : input.password || undefined };
+        },
         transformUpdateInput: input => {
             return {
                 ...input,
@@ -73,6 +102,17 @@ function AdministratorDetailPage() {
         },
         params: { id: params.id },
         onSuccess: async data => {
+            if (creatingNewEntity && 'invite' in data && data.invite) {
+                const emailAddress = data.emailAddress;
+                const days = Math.round((new Date(data.invite.expiresAt).getTime() - Date.now()) / DAY_MS);
+                toast.success(t`Invite sent to ${emailAddress}`, {
+                    description: days >= 1 ? t`The link expires in ${days} days.` : undefined,
+                });
+                resetForm();
+                // The invite is saved, so there are no unsaved changes to warn about.
+                await navigate({ to: '/administrators', ignoreBlocker: true });
+                return;
+            }
             toast(
                 creatingNewEntity
                     ? t`Successfully created administrator`
@@ -92,6 +132,12 @@ function AdministratorDetailPage() {
 
     const name = `${entity?.firstName} ${entity?.lastName}`;
     const roleIds = form.watch('roleIds');
+    const password: string | undefined = form.watch('password');
+    const choosingPassword = creatingNewEntity && signInMethod === 'password';
+    const passwordsMismatch = choosingPassword && !!confirmPassword && password !== confirmPassword;
+    const passwordIncomplete = choosingPassword && (!password || password !== confirmPassword);
+    const invite = entity?.invite;
+    const firstName = entity?.firstName;
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -101,9 +147,21 @@ function AdministratorDetailPage() {
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateAdministrator']}>
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            passwordIncomplete ||
+                            isPending
+                        }
                     >
-                        {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
+                        {inviting && <MailIcon />}
+                        {inviting ? (
+                            <Trans>Send invite</Trans>
+                        ) : creatingNewEntity ? (
+                            <Trans>Create</Trans>
+                        ) : (
+                            <Trans>Update</Trans>
+                        )}
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
@@ -128,14 +186,82 @@ function AdministratorDetailPage() {
                             label={<Trans>Email Address or identifier</Trans>}
                             render={({ field }) => <Input placeholder="" {...field} />}
                         />
-                        <FormFieldWrapper
-                            control={form.control}
-                            name="password"
-                            label={<Trans>Password</Trans>}
-                            render={({ field }) => <PasswordInput {...field} />}
-                        />
+                        {!creatingNewEntity && !invite && (
+                            <FormFieldWrapper
+                                control={form.control}
+                                name="password"
+                                label={<Trans>Password</Trans>}
+                                render={({ field }) => <PasswordInput {...field} />}
+                            />
+                        )}
                     </div>
+                    {creatingNewEntity && (canInvite || canSetPassword) && (
+                        <>
+                            <Separator className="my-6" />
+                            <SignInMethodChoice
+                                value={signInMethod}
+                                onChange={setSignInMethod}
+                                canInvite={canInvite}
+                                canSetPassword={canSetPassword}
+                            />
+                            {choosingPassword && (
+                                <div className="md:grid md:grid-cols-2 gap-4 mt-4">
+                                    <FormFieldWrapper
+                                        control={form.control}
+                                        name="password"
+                                        label={<Trans>Password</Trans>}
+                                        render={({ field }) => <PasswordInput {...field} />}
+                                    />
+                                    <div className="flex flex-col gap-2">
+                                        <Label htmlFor="confirm-password">
+                                            <Trans>Confirm password</Trans>
+                                        </Label>
+                                        <PasswordInput
+                                            id="confirm-password"
+                                            value={confirmPassword}
+                                            onChange={event => setConfirmPassword(event.target.value)}
+                                            aria-invalid={passwordsMismatch || undefined}
+                                        />
+                                        {passwordsMismatch && (
+                                            <p className="text-sm text-destructive">
+                                                <Trans>Passwords do not match</Trans>
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
+                    {!creatingNewEntity && invite && (
+                        <>
+                            <Separator className="my-6" />
+                            <div className="flex flex-col gap-2">
+                                <Label>
+                                    <Trans>Password</Trans>
+                                </Label>
+                                <Alert>
+                                    <ClockIcon />
+                                    <AlertDescription>
+                                        <Trans>
+                                            {firstName} hasn't accepted the invite yet, so no password is set.{' '}
+                                            {firstName} picks one when opening the invite link.
+                                        </Trans>
+                                    </AlertDescription>
+                                </Alert>
+                            </div>
+                        </>
+                    )}
                 </PageBlock>
+                {!creatingNewEntity && entity && invite && (
+                    <PageBlock column="side" blockId="invite" title={<Trans>Invite</Trans>}>
+                        <AdministratorInviteCard
+                            administratorId={entity.id}
+                            invite={invite}
+                            onResent={() => refreshEntity()}
+                            onRevoked={() => navigate({ to: '/administrators', ignoreBlocker: true })}
+                        />
+                    </PageBlock>
+                )}
                 <CustomFieldsPageBlock column="main" entityType="Administrator" control={form.control} />
                 <PageBlock column="main" blockId="roles" title={<Trans>Roles</Trans>}>
                     <FormFieldWrapper
@@ -153,5 +279,59 @@ function AdministratorDetailPage() {
                 </PageBlock>
             </PageLayout>
         </Page>
+    );
+}
+
+function SignInMethodChoice({
+    value,
+    onChange,
+    canInvite,
+    canSetPassword,
+}: Readonly<{
+    value: SignInMethod;
+    onChange: (value: SignInMethod) => void;
+    canInvite: boolean;
+    canSetPassword: boolean;
+}>) {
+    const optionClassName =
+        'flex items-start gap-3 rounded-md border p-4 cursor-pointer has-[[data-checked]]:border-primary has-[[data-checked]]:bg-primary/5';
+    return (
+        <div className="flex flex-col gap-3">
+            <Label>
+                <Trans>How will they sign in?</Trans>
+            </Label>
+            <RadioGroup
+                value={value}
+                onValueChange={(next: unknown) => onChange(next as SignInMethod)}
+                className="md:grid md:grid-cols-2 gap-4"
+            >
+                {canInvite && (
+                    <label htmlFor="sign-in-invite" className={optionClassName}>
+                        <RadioGroupItem value="invite" id="sign-in-invite" className="mt-0.5" />
+                        <span className="flex flex-col gap-1">
+                            <span className="font-medium">
+                                <Trans>Email them an invite link</Trans>
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                                <Trans>They choose their own password. The link works once.</Trans>
+                            </span>
+                        </span>
+                    </label>
+                )}
+                {canSetPassword && (
+                    <label htmlFor="sign-in-password" className={optionClassName}>
+                        <RadioGroupItem value="password" id="sign-in-password" className="mt-0.5" />
+                        <span className="flex flex-col gap-1">
+                            <span className="font-medium">
+                                <Trans>Set a password now</Trans>
+                            </span>
+                            <span className="text-sm text-muted-foreground">
+                                <Trans>For scripts, seeding, or shops without email set up.</Trans>
+                            </span>
+                        </span>
+                    </label>
+                )}
+            </RadioGroup>
+        </div>
     );
 }

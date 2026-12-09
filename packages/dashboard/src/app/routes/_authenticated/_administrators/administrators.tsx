@@ -2,22 +2,40 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { RoleCodeLabel } from '@/vdb/components/shared/role-code-label.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { NoMembersIllustration } from '@/vdb/components/ui/illustrations.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { administratorListDocument } from './administrators.graphql.js';
 import { DeleteAdministratorsBulkAction } from './components/administrator-bulk-actions.js';
+import {
+    AdministratorInviteActions,
+    AdministratorStatusBadge,
+    useAdministratorSignInOptions,
+} from './components/administrator-invite.js';
 
 export const Route = createFileRoute('/_authenticated/_administrators/administrators')({
     component: AdministratorListPage,
     loader: () => ({ breadcrumb: () => <Trans>Administrators</Trans> }),
 });
 
+function InviteActionsCell({ administratorId }: Readonly<{ administratorId: string }>) {
+    const { refetchPaginatedList } = usePaginatedList();
+    return (
+        <AdministratorInviteActions
+            administratorId={administratorId}
+            onResent={refetchPaginatedList}
+            onRevoked={refetchPaginatedList}
+        />
+    );
+}
+
 function AdministratorListPage() {
     const { t } = useLingui();
+    const { canCreate } = useAdministratorSignInOptions();
     return (
         <ListPage
             pageId="administrator-list"
@@ -65,6 +83,17 @@ function AdministratorListPage() {
                         );
                     },
                 },
+                status: {
+                    meta: { dependencies: ['invite'] },
+                    header: () => <Trans>Status</Trans>,
+                    cell: ({ row }) => <AdministratorStatusBadge invite={row.original.invite} />,
+                },
+                inviteActions: {
+                    meta: { dependencies: ['id', 'invite'] },
+                    header: () => null,
+                    cell: ({ row }) =>
+                        row.original.invite ? <InviteActionsCell administratorId={row.original.id} /> : null,
+                },
             }}
             customizeColumns={{
                 emailAddress: {
@@ -77,20 +106,24 @@ function AdministratorListPage() {
             defaultVisibility={{
                 emailAddress: true,
                 name: true,
+                status: true,
+                inviteActions: true,
             }}
-            defaultColumnOrder={['name', 'emailAddress', 'roles']}
+            defaultColumnOrder={['name', 'emailAddress', 'roles', 'status', 'inviteActions']}
             bulkActions={[
                 {
                     component: DeleteAdministratorsBulkAction,
                 },
             ]}
         >
-            <ActionBarItem itemId="create-button" requiresPermission={['CreateAdministrator']}>
-                <Button render={<Link to="./new" />}>
-                    <PlusIcon />
-                    New Administrator
-                </Button>
-            </ActionBarItem>
+            {canCreate && (
+                <ActionBarItem itemId="create-button" requiresPermission={['CreateAdministrator']}>
+                    <Button render={<Link to="./new" />}>
+                        <PlusIcon />
+                        <Trans>New Administrator</Trans>
+                    </Button>
+                </ActionBarItem>
+            )}
         </ListPage>
     );
 }
