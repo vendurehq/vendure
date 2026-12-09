@@ -1,6 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     Administrator,
+    AdministratorEvent,
     AdministratorService,
     EventBus,
     idsAreEqual,
@@ -36,7 +37,8 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
     let ctx: RequestContext;
     let administratorService: AdministratorService;
     const events: SuperAdminAccessRestoredEvent[] = [];
-    let subscription: Subscription;
+    const administratorEvents: AdministratorEvent[] = [];
+    const subscriptions: Subscription[] = [];
 
     beforeAll(async () => {
         await server.init({
@@ -47,14 +49,15 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         await adminClient.asSuperAdmin();
         administratorService = server.app.get(AdministratorService);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', isGlobal: true });
-        subscription = server.app
-            .get(EventBus)
-            .ofType(SuperAdminAccessRestoredEvent)
-            .subscribe(event => events.push(event));
+        const eventBus = server.app.get(EventBus);
+        subscriptions.push(
+            eventBus.ofType(SuperAdminAccessRestoredEvent).subscribe(event => events.push(event)),
+            eventBus.ofType(AdministratorEvent).subscribe(event => administratorEvents.push(event)),
+        );
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
-        subscription.unsubscribe();
+        subscriptions.forEach(subscription => subscription.unsubscribe());
         await server.destroy();
     });
 
@@ -320,5 +323,16 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             ['reused@example.com', false],
             ['mixed-case@example.com', false],
         ]);
+    });
+
+    it('publishes an AdministratorEvent, created for a new administrator and updated otherwise', () => {
+        const typesFor = (emailAddress: string) =>
+            administratorEvents
+                .filter(event => event.entity.emailAddress === emailAddress)
+                .map(event => event.type);
+        expect(typesFor('recovery@example.com')).toEqual(['created']);
+        // The first event is from creating the administrator through the Admin API
+        expect(typesFor('no-role@example.com')).toEqual(['created', 'updated']);
+        expect(typesFor('customer@example.com')).toEqual(['created']);
     });
 });

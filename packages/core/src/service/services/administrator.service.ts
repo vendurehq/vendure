@@ -515,11 +515,17 @@ export class AdministratorService {
      * - restores the Administrator and its User if they were deleted,
      * - sets the password of the User's native login, adding a native login if the User has none,
      *   and invalidates any pending password reset,
-     * - ends every session of the User, and
+     * - deletes every session of the User, and
      * - assigns the User the SuperAdmin Role, unless it already holds it.
      *
-     * Everything is written in one transaction. Afterwards it publishes a
-     * {@link SuperAdminAccessRestoredEvent}, so that a recovery can be recorded.
+     * The sessions are deleted in the database and in the session cache of the calling process. A
+     * running server whose session cache is in its own memory, as with the default cache, keeps
+     * accepting its cached copies until `sessionCacheTTL` expires. A shared cache, such as Redis, is
+     * cleared right away.
+     *
+     * Everything is written in one transaction. Afterwards it publishes an {@link AdministratorEvent},
+     * `created` or `updated`, and a {@link SuperAdminAccessRestoredEvent}, so that a recovery can be
+     * recorded.
      *
      * It performs no authorization. It is for the `vendure superadmin restore` command,
      * whose caller already has the server and its database. Never call it to serve an API request.
@@ -601,6 +607,9 @@ export class AdministratorService {
             return { result: 'restored', administrator, created: false, undeleted, roleAssigned } as const;
         });
         if (outcome.result === 'restored') {
+            await this.eventBus.publish(
+                new AdministratorEvent(ctx, outcome.administrator, outcome.created ? 'created' : 'updated'),
+            );
             await this.eventBus.publish(
                 new SuperAdminAccessRestoredEvent(ctx, outcome.administrator, outcome.created),
             );
