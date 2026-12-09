@@ -144,8 +144,8 @@ function AdministratorDetailPage() {
                                     <Trans>You cannot disable your own account</Trans>
                                 ) : (
                                     <Trans>
-                                        A disabled administrator cannot log in, and their API keys stop
-                                        working
+                                        A disabled administrator cannot log in. API keys they created keep
+                                        working.
                                     </Trans>
                                 )
                             }

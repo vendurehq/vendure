@@ -9407,7 +9407,7 @@ msgid "Phone number"
 msgstr "Număr de telefon"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in, and their API keys stop working"
+msgid "A disabled administrator cannot log in. API keys they created keep working."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
