@@ -454,7 +454,9 @@ describe('Administrator invites', () => {
             const originalDuration = authOptions.verificationTokenDuration;
             authOptions.verificationTokenDuration = 1;
             try {
-                await new Promise(resolve => setTimeout(resolve, 5));
+                // MySQL stores `invitedAt` rounded to the nearest second, so it can be up to half a
+                // second later than the real invite time. Wait until the invite is past that too.
+                await new Promise(resolve => setTimeout(resolve, 1000));
                 const result = await adminClient.query(getAdministratorDocument, { id: administrator.id });
                 expect(result.administrator?.invite?.status).toBe(AdministratorInviteStatus.EXPIRED);
 
