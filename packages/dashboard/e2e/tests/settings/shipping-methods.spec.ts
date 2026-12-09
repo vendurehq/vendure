@@ -27,8 +27,9 @@ async function openShippingTestCountrySelect(page: Page) {
     await lp.expectLoaded();
     await lp.search('Standard Shipping');
     await lp.clickEntity('Standard Shipping');
-    // The list page stays on screen until the detail page has loaded its data, and it has
-    // its own "Test" button. A sheet opened there closes when the navigation finishes.
+    // The list page stays on screen for up to 200 ms (`defaultPendingMs`) while the detail
+    // route loads, and it has its own "Test" button. A sheet opened there closes when the
+    // navigation finishes.
     // The timeout is the one the page objects use for a detail page load.
     await expect(page.getByTestId('page-heading')).toHaveText('Standard Shipping', { timeout: 10_000 });
     await page.getByRole('button', { name: 'Test' }).click();
