@@ -379,20 +379,35 @@ export class RoleAssignmentService {
             qb => qb.getOne(),
         );
         const holders = await withLockIfSupported(
-            this.connection
-                .getRepository(ctx, Administrator)
-                .createQueryBuilder('administrator')
-                .innerJoin('administrator.user', 'user')
-                .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
-                .select('user.id', 'userId')
-                .where('assignment.roleId = :roleId', { roleId: superAdminRole.id })
-                .andWhere('administrator.deletedAt IS NULL')
-                .andWhere('user.enabled = :enabled', { enabled: true }),
+            this.enabledSuperAdminHolders(ctx, superAdminRole.id).select('user.id', 'userId'),
             'pessimistic_read',
             qb => qb.getRawMany<{ userId: ID }>(),
         );
         const holderIds = unique(holders.map(holder => holder.userId));
         return holderIds.length === 1 && idsAreEqual(holderIds[0], userId);
+    }
+
+    /**
+     * @description
+     * Whether any non-deleted, enabled Administrator holds the SuperAdmin Role. Unlike
+     * {@link isSoleSuperAdminHolder} this takes no lock.
+     *
+     * @since 4.0.0
+     */
+    async hasEnabledSuperAdmin(ctx: RequestContext): Promise<boolean> {
+        const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
+        return this.enabledSuperAdminHolders(ctx, superAdminRole.id).getExists();
+    }
+
+    private enabledSuperAdminHolders(ctx: RequestContext, superAdminRoleId: ID) {
+        return this.connection
+            .getRepository(ctx, Administrator)
+            .createQueryBuilder('administrator')
+            .innerJoin('administrator.user', 'user')
+            .innerJoin(RoleAssignment, 'assignment', 'assignment.userId = user.id')
+            .where('assignment.roleId = :roleId', { roleId: superAdminRoleId })
+            .andWhere('administrator.deletedAt IS NULL')
+            .andWhere('user.enabled = :enabled', { enabled: true });
     }
 
     /**

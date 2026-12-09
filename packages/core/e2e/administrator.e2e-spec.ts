@@ -15,6 +15,7 @@ import {
 import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
+import { IsNull } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -589,6 +590,42 @@ describe('Administrator resolver', () => {
                     id: superAdminId,
                     enabled: true,
                 });
+            }
+        });
+
+        // OSS-1878 — when no enabled SuperAdmin is left, bootstrap enables the built-in superadmin
+        // again. The guard in updateAdministrator prevents this, so both are disabled in the database.
+        it('initAdministrators enables the built-in superadmin when no enabled SuperAdmin is left', async () => {
+            const userRepository = server.app.get(TransactionalConnection).rawConnection.getRepository(User);
+            const superAdminUser = await userRepository.findOneOrFail({
+                where: { identifier: SUPER_ADMIN_USER_IDENTIFIER },
+            });
+            // An earlier test deleted an Administrator with this identifier
+            const secondSuperAdminUser = await userRepository.findOneOrFail({
+                where: { identifier: 'newest-email', deletedAt: IsNull() },
+            });
+            await userRepository.update({ id: superAdminUser.id }, { enabled: false });
+            await userRepository.update({ id: secondSuperAdminUser.id }, { enabled: false });
+
+            try {
+                await server.app.get(AdministratorService).initAdministrators();
+
+                await adminClient.asAnonymousUser();
+                const { login } = await adminClient.query(attemptLoginDocument, {
+                    username: SUPER_ADMIN_USER_IDENTIFIER,
+                    password: 'superadmin',
+                });
+                expect(login).toEqual(
+                    expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }),
+                );
+                const secondSuperAdmin = await userRepository.findOneByOrFail({
+                    id: secondSuperAdminUser.id,
+                });
+                expect(secondSuperAdmin.enabled).toBe(false);
+            } finally {
+                await userRepository.update({ id: superAdminUser.id }, { enabled: true });
+                await userRepository.update({ id: secondSuperAdminUser.id }, { enabled: true });
+                await adminClient.asSuperAdmin();
             }
         });
     });
