@@ -50,11 +50,9 @@ export function OrderModificationSummary({
     onRecalculateShippingChange,
     onRecalculateTaxChange,
 }: Readonly<OrderModificationSummaryProps>) {
-    // Only orders whose tax came as absolute amounts from a tax strategy, such as an ERP, can have
-    // their paid tax replaced.
-    const hasTaxAmounts = originalOrder.lines.some(line =>
-        line.taxLines?.some(taxLine => taxLine.amount != null),
-    );
+    // A placed order keeps the tax that was paid unless the modification recalculates it, so the
+    // option applies to every order that has tax lines.
+    const hasTax = originalOrder.taxSummary.length > 0;
     // Map by line id for quick lookup
     const originalLineMap = new Map(originalOrder.lines.map(line => [line.id, line]));
 
@@ -80,6 +78,16 @@ export function OrderModificationSummary({
             return null;
         })
         .filter(Boolean) as LineAdjustment[];
+
+    // Kits with a new quantity. A quantity of 0 removes the kit.
+    const adjustedKits = (modifyOrderInput.adjustOrderLineGroups ?? [])
+        .map(adj => {
+            const orig = originalOrder.lineGroups.find(group => group.id === adj.orderLineGroupId);
+            return orig
+                ? { id: orig.id, name: orig.name, oldQuantity: orig.quantity, newQuantity: adj.quantity }
+                : null;
+        })
+        .filter(kit => kit != null);
 
     // Added lines: from addItems
     const addedLines = (modifyOrderInput.addItems ?? [])
@@ -137,6 +145,7 @@ export function OrderModificationSummary({
 
     const hasNoModifications =
         adjustedLines.length === 0 &&
+        adjustedKits.length === 0 &&
         addedLines.length === 0 &&
         removedLines.length === 0 &&
         addedCouponCodes.length === 0 &&
@@ -196,6 +205,22 @@ export function OrderModificationSummary({
                                         <Trans>Custom fields changed</Trans>
                                     </span>
                                 )}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {adjustedKits.length > 0 && (
+                <div className="mb-2">
+                    <div className="font-medium">
+                        <Trans>Adjusting {adjustedKits.length} kit(s)</Trans>
+                    </div>
+                    <ul className="list-disc ml-4">
+                        {adjustedKits.map(kit => (
+                            <li key={kit.id}>
+                                {kit.name}:{' '}
+                                <span className="text-muted-foreground">{kit.oldQuantity} → </span>
+                                {kit.newQuantity === 0 ? <Trans>removed</Trans> : kit.newQuantity}
                             </li>
                         ))}
                     </ul>
@@ -284,7 +309,7 @@ export function OrderModificationSummary({
                     <Trans>Recalculate shipping</Trans>
                 </FieldLabel>
             </Field>
-            {hasTaxAmounts && (
+            {hasTax && (
                 <Field orientation="horizontal" className="mt-2" data-testid="recalculate-tax-field">
                     <Checkbox
                         id="recalculate-tax"

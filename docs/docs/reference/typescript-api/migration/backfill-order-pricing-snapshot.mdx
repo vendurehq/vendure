@@ -1,0 +1,64 @@
+---
+title: "BackfillOrderPricingSnapshot"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1527" packageName="@vendure/core" since="4.0.0" />
+
+Fills the order pricing snapshot of every order whose `total` is null: the orders placed before
+Vendure 4.0. It uses v3's arithmetic on the stored values and no [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy),
+so every value it writes is what v3 showed for the order:
+
+- v3.9's quoted line prices and stored tax amounts are kept
+- v3.9 `CancellationLine` rows get their v4 values, and units cancelled before v3.9 get a new
+  `CancellationLine` row, older than the line's other rows
+- an imported order (see `isImportedOrder`) without a shipping line gets one with no
+  ShippingMethod, from its stored `shipping` and `shippingWithTax`
+- when the parts of a placed order don't add up to v3's stored `subTotal`, `subTotalWithTax`,
+  `shipping` and `shippingWithTax`, the difference goes into one surcharge without a source
+  (read as `INTENT`), so no paid total changes and a later pricing run keeps it: "Imported
+  order difference" on an imported order, "v3 migration rounding" up to 1 minor unit per tax
+  line, otherwise "v3 migration difference"
+- an order that wasn't placed, such as an open cart, gets no such surcharge: its totals become
+  the sum of its parts, as v3 would have recalculated them on its next change (`repricedCarts`)
+- `subTotal` becomes the total of the lines only
+- the orders are `final`, with `pricingMeta` `{ source: 'v3-backfill' }`, or
+  `{ source: 'v3-import' }` for an imported order
+- an order whose stored values break an invariant of the snapshot is written as it is, and
+  counted in the result
+
+When `@vendure/v4-upgrade-plugin` backfilled the orders on 3.x, its `v4_upgrade_state` table
+holds a high-water mark, and the orders that changed at or after it are backfilled again. Their
+v3 columns must still hold v3 values.
+
+It runs in chunks of `chunkSize` orders, one transaction each, on `workers` parallel
+connections, and can be stopped and run again: it continues with the orders that are left.
+With more than one worker it can't run inside the migration's transaction, so call it from a
+migration with `transaction = false`.
+
+Run [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill) on a copy of the production database first.
+
+*Example*
+
+```ts
+export class V4OrderPricingBackfill1700000000000 implements MigrationInterface {
+    transaction = false as const;
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await backfillOrderPricingSnapshot(queryRunner, { v38RescaleRan: true });
+    }
+    public async down(queryRunner: QueryRunner): Promise<any> {}
+}
+```
+
+```ts title="Signature"
+function backfillOrderPricingSnapshot(queryRunner: QueryRunner, options: OrderPricingBackfillOptions = {}): Promise<OrderPricingBackfillResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/order-pricing-backfill-options#orderpricingbackfilloptions'>OrderPricingBackfillOptions</a>`} />
+

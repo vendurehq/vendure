@@ -2,6 +2,7 @@ import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/
 import { mergeConfig } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -23,12 +24,9 @@ import {
     testSetStockLevelInLocationDocument,
     testUpdateStockLocationDocument,
 } from './graphql/admin-definitions';
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
 } from './graphql/shared-definitions';
@@ -176,9 +174,6 @@ describe('Stock location', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
         let channelStockLocationId: string;
         let secondChannelId: string;
-        const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard<
-            FragmentOf<typeof channelFragment>
-        >(input => !!input.defaultLanguageCode);
 
         beforeAll(async () => {
             const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
@@ -187,19 +182,16 @@ describe('Stock location', () => {
                 },
             });
             channelStockLocationId = createStockLocation.id;
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId: secondStoreId } = await createStore(adminClient, {
+                code: 'second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            secondChannelId = createChannel.id;
+            secondChannelId = secondStoreId;
 
             await adminClient.query(assignProductToChannelDocument, {
                 input: {
@@ -380,16 +372,14 @@ describe('Stock location', () => {
                     ['stock-loc-cross-a', CHANNEL_A_TOKEN],
                     ['stock-loc-cross-b', CHANNEL_B_TOKEN],
                 ]) {
-                    await adminClient.query(createChannelDocument, {
-                        input: {
-                            code,
-                            token,
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.GBP,
-                            pricesIncludeTax: true,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
+                    await createStore(adminClient, {
+                        code,
+                        token,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.GBP,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
                     });
                 }
                 // Create a StockLocation in Channel A
@@ -476,19 +466,16 @@ describe('Stock location', () => {
                         ],
                     },
                 });
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'cache-test-channel',
-                        token: CACHE_TEST_CHANNEL_TOKEN,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const { storeId: cacheTestStoreId } = await createStore(adminClient, {
+                    code: 'cache-test-channel',
+                    token: CACHE_TEST_CHANNEL_TOKEN,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
-                channelGuard.assertSuccess(createChannel);
-                cacheTestChannelId = createChannel.id;
+                cacheTestChannelId = cacheTestStoreId;
                 await adminClient.query(assignProductToChannelDocument, {
                     input: {
                         channelId: cacheTestChannelId,
@@ -536,28 +523,25 @@ describe('Stock location', () => {
                     },
                 });
                 const removalLocationId = createStockLocation.id;
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'cache-removal-test-channel',
-                        token: CACHE_REMOVAL_CHANNEL_TOKEN,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                const { storeId: removalStoreId } = await createStore(adminClient, {
+                    code: 'cache-removal-test-channel',
+                    token: CACHE_REMOVAL_CHANNEL_TOKEN,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
-                channelGuard.assertSuccess(createChannel);
                 await adminClient.query(assignProductToChannelDocument, {
                     input: {
-                        channelId: createChannel.id,
+                        channelId: removalStoreId,
                         productIds: ['T_1'],
                     },
                 });
                 await adminClient.query(testAssignStockLocationToChannelDocument, {
                     input: {
                         stockLocationIds: [removalLocationId],
-                        channelId: createChannel.id,
+                        channelId: removalStoreId,
                     },
                 });
                 await adminClient.query(testSetStockLevelInLocationDocument, {
@@ -580,7 +564,7 @@ describe('Stock location', () => {
                 await adminClient.query(testRemoveStockLocationsFromChannelDocument, {
                     input: {
                         stockLocationIds: [removalLocationId],
-                        channelId: createChannel.id,
+                        channelId: removalStoreId,
                     },
                 });
 

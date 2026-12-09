@@ -11,6 +11,8 @@ const TARGET_DIRS = ['components', 'framework', 'hooks', 'lib', 'graphql'];
 const EXCLUDED_PATHS = [
     'framework/nav-menu/resolve-nav-menu.ts',
     'components/data-input/day-picker-locales.ts',
+    'components/data-input/product-multi-selector.graphql.ts',
+    'components/data-input/use-product-multi-selector.ts',
     'hooks/use-admin-custom-fields.ts',
     'framework/form-engine/relation-id-value.ts',
     'framework/page/strip-unchanged-translations.ts',

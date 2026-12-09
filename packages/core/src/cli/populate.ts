@@ -13,7 +13,10 @@ const loggerCtx = 'Populate';
  * [Importing Product Data](/developer-guide/importing-data/).
  *
  * If the `channelOrToken` argument is provided, all ChannelAware entities (Products, ProductVariants,
- * Assets, ShippingMethods, PaymentMethods etc.) will be assigned to the specified Channel.
+ * Assets, ShippingMethods, PaymentMethods etc.) will be assigned to the specified Channel, and the
+ * products are imported for the Channel's Store: they are owned by it. Without it, the data is
+ * populated in a global context, and the products are a shared import of global data, which writes
+ * no Store rows (see {@link FastImporterService}).
  * The argument can be either a Channel object or a valid channel `token`.
  *
  * Internally the `populate()` function does the following:

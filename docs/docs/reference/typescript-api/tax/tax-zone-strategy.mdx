@@ -2,7 +2,9 @@
 title: "TaxZoneStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/tax/tax-zone-strategy.ts" sourceLine="32" packageName="@vendure/core" />
+## TaxZoneStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-zone-strategy.ts" sourceLine="39" packageName="@vendure/core" />
 
 Defines how the active [Zone](/reference/typescript-api/entities/zone#zone) is determined for the purposes of calculating taxes.
 
@@ -20,6 +22,11 @@ The strategy can also choose the country whose country [TaxRate](/reference/type
 optional `determineTaxCountryCode()` method. By default this is the country of the shipping address,
 see [defaultTaxCountryCode](/reference/typescript-api/tax/default-tax-country-code#defaulttaxcountrycode).
 
+For the OrderLines of a [Seller](/reference/typescript-api/entities/seller#seller), both methods also receive the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin):
+the country its goods are taxed from in the Market. The built-in strategies ignore it, so a
+Seller's lines are taxed as the shop's are. A marketplace whose sellers are taxed from their own
+country can use it, for example to apply the rates of that country for some buyers.
+
 :::info
 
 This is configured via the `taxOptions.taxZoneStrategy` property of
@@ -32,14 +39,16 @@ interface TaxZoneStrategy extends InjectableStrategy {
     determineTaxZone(
         ctx: RequestContext,
         zones: Zone[],
-        channel: Channel,
+        market: Market,
         order?: Order,
+        origin?: TaxOrigin,
     ): Zone | Promise<Zone> | undefined;
     determineTaxCountryCode?(
         ctx: RequestContext,
-        channel: Channel,
+        market: Market,
         activeTaxZone: Zone,
         order?: Order,
+        origin?: TaxOrigin,
     ): string | undefined | Promise<string | undefined>;
 }
 ```
@@ -51,12 +60,18 @@ interface TaxZoneStrategy extends InjectableStrategy {
 
 ### determineTaxZone
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>> | undefined`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, zones: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>[], market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, origin?: <a href='/reference/typescript-api/tax/tax-zone-strategy#taxorigin'>TaxOrigin</a>) => <a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | Promise<<a href='/reference/typescript-api/entities/zone#zone'>Zone</a>> | undefined`}   />
 
 Returns the active tax Zone. The zone rate of this Zone applies when no country rate does.
+
+`market` is the Market the price is calculated in, with its `defaultTaxZone` loaded. Since
+v4.0 it replaces the Channel argument: the tax settings belong to the Market.
+
+`origin` (since v4.0) is given for the OrderLines of a Seller, and for the price of a
+Seller's offer: see [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). Its result is not cached on the request then.
 ### determineTaxCountryCode
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, activeTaxZone: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => string | undefined | Promise<string | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, activeTaxZone: <a href='/reference/typescript-api/entities/zone#zone'>Zone</a>, order?: <a href='/reference/typescript-api/entities/order#order'>Order</a>, origin?: <a href='/reference/typescript-api/tax/tax-zone-strategy#taxorigin'>TaxOrigin</a>) => string | undefined | Promise<string | undefined>`}  since="4.0.0"  />
 
 Returns the country code used to look up country [TaxRate](/reference/typescript-api/entities/tax-rate#taxrate)s. A country rate for this
 country wins over the zone rate of `activeTaxZone`, which is the Zone that `determineTaxZone()`
@@ -74,27 +89,81 @@ Order as `Order.taxCountryCode`, and when it changes, every OrderLine is taxed a
 Like `determineTaxZone()`, this method is called very often, and its result is not cached.
 A strategy that does expensive work should cache it itself.
 
+`origin` is given for the OrderLines of a Seller, as for `determineTaxZone()`. The result
+for a Seller's lines is not recorded on the Order.
+
 *Example*
 
 ```ts
 // B2B reverse charge: no VAT for business customers, the default rules for everyone else.
 export class ReverseChargeTaxZoneStrategy implements TaxZoneStrategy {
-    determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order) {
+    determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order) {
         if (isBusinessCustomer(order)) {
             return zones.find(zone => zone.name === 'Reverse charge');
         }
-        return channel.defaultTaxZone;
+        return market.defaultTaxZone ?? undefined;
     }
 
-    determineTaxCountryCode(ctx: RequestContext, channel: Channel, activeTaxZone: Zone, order?: Order) {
+    determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
         if (isBusinessCustomer(order)) {
             // No country rate, so the 0% zone rate of the 'Reverse charge' Zone applies
             return undefined;
         }
-        return defaultTaxCountryCode(channel, activeTaxZone, order);
+        return defaultTaxCountryCode(market, activeTaxZone, order);
     }
 }
 ```
+
+
+</div>
+## TaxOrigin
+
+<GenerationInfo sourceFile="packages/core/src/config/tax/tax-zone-strategy.ts" sourceLine="141" packageName="@vendure/core" since="4.0.0" />
+
+Where a [Seller](/reference/typescript-api/entities/seller#seller)'s goods are taxed from, passed to the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) for the
+Seller's OrderLines. `countryCode` is the Seller's tax origin in the Market: its
+[SellerTaxOrigin](/reference/typescript-api/entities/seller-tax-origin#sellertaxorigin) there, otherwise the Seller's own `countryCode`. It is
+`undefined` when the Seller has neither.
+
+*Example*
+
+```ts
+// Sellers outside the EU sell without VAT
+export class SellerOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ) {
+        if (origin?.countryCode && !EU_COUNTRIES.includes(origin.countryCode)) {
+            return undefined;
+        }
+        return defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+```
+
+```ts title="Signature"
+interface TaxOrigin {
+    sellerId: ID;
+    countryCode: string | undefined;
+}
+```
+
+<div className="members-wrapper">
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### countryCode
+
+<MemberInfo kind="property" type={`string | undefined`}   />
+
+
 
 
 </div>

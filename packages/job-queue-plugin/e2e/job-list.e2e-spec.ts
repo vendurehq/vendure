@@ -17,6 +17,7 @@ import { firstValueFrom, Subject } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
 import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
@@ -40,7 +41,7 @@ import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
-const PREFIX = 'joblist-e2e';
+const PREFIX = withE2eSlot('joblist-e2e');
 
 @Injectable()
 class ListTestService implements OnModuleInit {

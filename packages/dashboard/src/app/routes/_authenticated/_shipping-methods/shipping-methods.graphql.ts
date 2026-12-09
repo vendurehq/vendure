@@ -4,6 +4,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const shippingMethodItemFragment = graphql(`
     fragment ShippingMethodItem on ShippingMethod {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         name
         code
         description
@@ -87,24 +92,6 @@ export const deleteShippingMethodsDocument = graphql(`
         deleteShippingMethods(ids: $ids) {
             result
             message
-        }
-    }
-`);
-
-export const assignShippingMethodsToChannelDocument = graphql(`
-    mutation AssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
-export const removeShippingMethodsFromChannelDocument = graphql(`
-    mutation RemoveShippingMethodsFromChannel($input: RemoveShippingMethodsFromChannelInput!) {
-        removeShippingMethodsFromChannel(input: $input) {
-            id
-            name
         }
     }
 `);

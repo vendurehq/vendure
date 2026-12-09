@@ -1,0 +1,82 @@
+---
+title: "EstimateOnErrorLayer"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/estimate-on-error-layer.ts" sourceLine="76" packageName="@vendure/core" since="4.0.0" />
+
+Prices an active Order with Vendure's own steps when the strategy inside it throws an error that
+`shouldEstimate` accepts, for example because an external price service is down. The result is
+an `estimate` with a `PRICING_UNAVAILABLE` pricing problem. The problem has a fixed message,
+because the Shop API shows it, and the error is logged. The customer sees prices, and the
+default [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) refuses the move to `ArrangingPayment` while
+`arrangingPaymentRequiresFinalPrices` is on. The next pricing run that succeeds replaces the
+estimate.
+
+The estimate uses [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy),
+[DefaultTaxLineCalculationStrategy](/reference/typescript-api/tax/default-tax-line-calculation-strategy#defaulttaxlinecalculationstrategy), the Order's promotions and its shipping. The discounts
+and charges that the strategy inside put on the lines are dropped, and the stored `pricingMeta`
+is kept, so the strategy can pick up where it was. A line the strategy owns, one with a
+`pricingKey` such as a free gift, keeps its stored price, discounts and charges.
+
+A placed Order is never estimated: the error is thrown, so a modification fails and the paid
+prices stay.
+
+It is added with `with()`, because it needs its options. Its priority of 100 puts it outside
+the usual layers, so it catches their errors too.
+
+*Example*
+
+```ts
+import { composeStrategy, DefaultOrderPricingStrategy, EstimateOnErrorLayer } from '@vendure/core';
+
+export const config: VendureConfig = {
+    orderOptions: {
+        orderPricingStrategy: composeStrategy(
+            EstimateOnErrorLayer.with({ shouldEstimate: error => error instanceof ErpUnavailableError }),
+            ErpPricingLayer,
+            new DefaultOrderPricingStrategy(),
+        ),
+    },
+};
+```
+
+```ts title="Signature"
+class EstimateOnErrorLayer extends StrategyLayer.passThrough<
+    OrderPricingStrategy,
+    EstimateOnErrorLayerOptions
+>() {
+    static priority = 100;
+    init(injector: Injector) => ;
+    destroy() => ;
+    priceOrder(ctx: RequestContext, input: OrderPricingInput) => Promise<OrderPriceResult>;
+}
+```
+* Extends: [`StrategyLayer`](/reference/typescript-api/configuration/strategy-layer#strategylayer)`.passThrough<     `[`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy),     [`EstimateOnErrorLayerOptions`](/reference/typescript-api/orders/estimate-on-error-layer-options#estimateonerrorlayeroptions)` >()`
+
+
+
+<div className="members-wrapper">
+
+### priority
+
+<MemberInfo kind="property" type={``}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### destroy
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### priceOrder
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OrderPricingInput) => Promise<OrderPriceResult>`}   />
+
+
+
+
+</div>

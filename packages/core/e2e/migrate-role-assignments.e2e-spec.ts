@@ -8,29 +8,50 @@ import {
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    probeVisibleOrders,
+} from '@vendure/testing';
 import path from 'path';
-import { QueryRunner, Table } from 'typeorm';
+import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import {
     assertRoleAssignmentDataMigrated,
+    DefaultChannelAssignments,
     ensureRoleAssignmentDataMigrated,
     migrateRoleAssignmentData,
     removeLegacyRoleData,
 } from '../src/migration-utils/v4_0_role_assignments';
+import { previewRoleAssignmentMigration } from '../src/migration-utils/v4_0_role_assignments_preview';
 
+import {
+    DEFAULT,
+    FixtureDefinition,
+    LoadedFixture,
+    loadFixture,
+    v3ChannelFixtures,
+} from './fixtures/v3-channels';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     MeDocument,
 } from './graphql/shared-definitions';
+import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import {
+    countTableRows,
+    createLegacyTables,
+    getAssignmentTriples,
+    GLOBAL,
+} from './utils/role-assignments-v3';
+import { storeScope } from './utils/role-scope';
 
 /**
  * Permissions per user (keyed by identifier, or `api-key`) and per channel code, as the
@@ -45,12 +66,16 @@ type PermissionSnapshot = Record<string, Record<string, string[]>>;
 // grants created through the v4 API: user_roles_role and role_channels_channel get the
 // rows a v3 instance would have held for the same grants, and role_assignment is emptied.
 // The oracle is the API: every user must have the same permissions after the migration as
-// before it, which the helper's own check cannot show.
-describe('migrateRoleAssignmentData()', () => {
+// before it, which the helper's own check cannot show. That holds with
+// defaultChannelAssignments: 'store', which this suite migrates with. The default, 'global', is
+// covered by the v3 fixtures suite below.
+describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", () => {
+    const options = { defaultChannelAssignments: 'store' } as const;
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
 
     const ADMINS = {
         orders: 'orders@test.com',
@@ -99,13 +124,13 @@ describe('migrateRoleAssignmentData()', () => {
             Permission.DeleteRole,
         ]);
         const ordersGrants = [
-            { roleId: ordersRole.id, channelId: 'T_1' },
-            { roleId: ordersRole.id, channelId: channelB.id },
+            { roleId: ordersRole.id, scope: storeScope('T_1') },
+            { roleId: ordersRole.id, scope: storeScope(channelB.id) },
         ];
-        const catalogGrants = [{ roleId: catalogRole.id, channelId: channelC.id }];
+        const catalogGrants = [{ roleId: catalogRole.id, scope: storeScope(channelC.id) }];
         await createAdministrator(ADMINS.orders, ordersGrants);
         await createAdministrator(ADMINS.ordersAndCatalog, [...ordersGrants, ...catalogGrants]);
-        await createAdministrator(ADMINS.roleCrud, [{ roleId: roleCrudRole.id, channelId: 'T_1' }]);
+        await createAdministrator(ADMINS.roleCrud, [{ roleId: roleCrudRole.id, scope: storeScope('T_1') }]);
         await createAdministrator(REVOKED_ON_V3, ordersGrants);
 
         // An API key can only be used on the channels it was created on
@@ -130,7 +155,7 @@ describe('migrateRoleAssignmentData()', () => {
 
         triplesBefore = await getTriples();
         permissionsBefore = await snapshotPermissions();
-        legacyRowCounts = await createLegacyTables();
+        legacyRowCounts = await createLegacyTables(queryRunner);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -141,21 +166,16 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     async function createChannel(code: string) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: `${code}-token`,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId, token } = await createStore(adminClient, {
+            code,
+            token: `${code}-token`,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        if (!('token' in channel)) {
-            throw new Error(`Could not create channel ${code}`);
-        }
-        return channel;
+        return { id: storeId, token, code };
     }
 
     async function createRole(code: string, permissions: Permission[]) {
@@ -167,126 +187,16 @@ describe('migrateRoleAssignmentData()', () => {
 
     async function createAdministrator(
         emailAddress: string,
-        roleAssignments: Array<{ roleId: string; channelId: string }>,
+        roleAssignments: Array<{ roleId: string; scope: ReturnType<typeof storeScope> }>,
     ) {
         await adminClient.query(createAdministratorDocument, {
             input: { firstName: 'Test', lastName: 'Admin', emailAddress, password: 'test', roleAssignments },
         });
     }
 
-    /**
-     * The role_assignment rows as `identifier / role code / channel code`, sorted.
-     */
-    async function getTriples(): Promise<string[]> {
-        const rows: Array<{ identifier: string; roleCode: string; channelCode: string }> =
-            await queryRunner.query(
-                `SELECT u.${esc('identifier')} AS ${esc('identifier')}, r.${esc('code')} AS ${esc('roleCode')},
-                        c.${esc('code')} AS ${esc('channelCode')}
-                 FROM ${esc('role_assignment')} ra
-                 INNER JOIN ${esc('user')} u ON u.${esc('id')} = ra.${esc('userId')}
-                 INNER JOIN ${esc('role')} r ON r.${esc('id')} = ra.${esc('roleId')}
-                 INNER JOIN ${esc('channel')} c ON c.${esc('id')} = ra.${esc('channelId')}`,
-            );
-        return rows.map(row => `${row.identifier} / ${row.roleCode} / ${row.channelCode}`).sort();
-    }
-
-    async function countRows(tableName: string): Promise<number> {
-        const rows: Array<{ count: string | number }> = await queryRunner.query(
-            `SELECT COUNT(*) AS ${esc('count')} FROM ${esc(tableName)}`,
-        );
-        return Number(rows[0].count);
-    }
-
-    async function getRoleOwners(): Promise<Record<string, string | null>> {
-        const rows: Array<{ code: string; channelCode: string | null }> = await queryRunner.query(
-            `SELECT r.${esc('code')} AS ${esc('code')}, c.${esc('code')} AS ${esc('channelCode')}
-             FROM ${esc('role')} r
-             LEFT JOIN ${esc('channel')} c ON c.${esc('id')} = r.${esc('channelId')}`,
-        );
-        return Object.fromEntries(rows.map(row => [row.code, row.channelCode]));
-    }
-
-    /**
-     * Rebuilds the pre-v4 join tables from the current role_assignment rows, the way a v3
-     * instance stored the same grants: each user's Roles in user_roles_role, each Role's
-     * Channels in role_channels_channel, the SuperAdmin and Customer roles on every Channel
-     * and every customer holding the Customer role. Then empties role_assignment and clears
-     * the owning Channel of every Role, which v3 did not have.
-     */
-    async function createLegacyTables(): Promise<{ userRoles: number; roleChannels: number }> {
-        await queryRunner.query(`UPDATE ${esc('role')} SET ${esc('channelId')} = NULL`);
-        await queryRunner.query(
-            `INSERT INTO ${esc('role')} (${esc('createdAt')}, ${esc('updatedAt')}, ${esc('code')}, ${esc('description')}, ${esc('permissions')})
-             VALUES (CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '${CUSTOMER_ROLE_CODE}', 'Customer', 'Authenticated')`,
-        );
-        const idType = (await queryRunner.getTable('user'))?.findColumnByName('id')?.type;
-        if (!idType) {
-            throw new Error('Could not inspect the id column of the user table');
-        }
-        const joinTable = (name: string, left: string, right: string) =>
-            new Table({
-                name,
-                columns: [
-                    { name: `${left}Id`, type: idType, isPrimary: true },
-                    { name: `${right}Id`, type: idType, isPrimary: true },
-                ],
-                foreignKeys: [left, right].map(entity => ({
-                    columnNames: [`${entity}Id`],
-                    referencedTableName: entity,
-                    referencedColumnNames: ['id'],
-                    onDelete: 'CASCADE',
-                })),
-            });
-        await queryRunner.createTable(joinTable('user_roles_role', 'user', 'role'));
-        await queryRunner.createTable(joinTable('role_channels_channel', 'role', 'channel'));
-
-        await queryRunner.query(
-            `INSERT INTO ${esc('user_roles_role')} (${esc('userId')}, ${esc('roleId')})
-             SELECT DISTINCT ${esc('userId')}, ${esc('roleId')} FROM ${esc('role_assignment')}`,
-        );
-        await queryRunner.query(
-            `INSERT INTO ${esc('user_roles_role')} (${esc('userId')}, ${esc('roleId')})
-             SELECT cu.${esc('userId')}, r.${esc('id')}
-             FROM ${esc('customer')} cu
-             CROSS JOIN ${esc('role')} r
-             WHERE r.${esc('code')} = '${CUSTOMER_ROLE_CODE}'
-             AND cu.${esc('userId')} IS NOT NULL AND cu.${esc('deletedAt')} IS NULL`,
-        );
-        await queryRunner.query(
-            `INSERT INTO ${esc('role_channels_channel')} (${esc('roleId')}, ${esc('channelId')})
-             SELECT DISTINCT ra.${esc('roleId')}, ra.${esc('channelId')}
-             FROM ${esc('role_assignment')} ra
-             INNER JOIN ${esc('role')} r ON r.${esc('id')} = ra.${esc('roleId')}
-             WHERE r.${esc('code')} <> '${SUPER_ADMIN_ROLE_CODE}'`,
-        );
-        await queryRunner.query(
-            `INSERT INTO ${esc('role_channels_channel')} (${esc('roleId')}, ${esc('channelId')})
-             SELECT r.${esc('id')}, c.${esc('id')}
-             FROM ${esc('role')} r
-             CROSS JOIN ${esc('channel')} c
-             WHERE r.${esc('code')} IN ('${SUPER_ADMIN_ROLE_CODE}', '${CUSTOMER_ROLE_CODE}')`,
-        );
-
-        // A grant the legacy tables cannot express (a Role held on different Channels by
-        // different users) would surface as a confusing verification failure later on.
-        const crossProduct: Array<{ count: string | number }> = await queryRunner.query(
-            `SELECT COUNT(*) AS ${esc('count')}
-             FROM ${esc('user_roles_role')} ur
-             INNER JOIN ${esc('role_channels_channel')} rc ON rc.${esc('roleId')} = ur.${esc('roleId')}
-             INNER JOIN ${esc('role')} r ON r.${esc('id')} = ur.${esc('roleId')}
-             WHERE r.${esc('code')} NOT IN ('${SUPER_ADMIN_ROLE_CODE}', '${CUSTOMER_ROLE_CODE}')`,
-        );
-        const superAdminRows = (await getTriples()).filter(t => t.includes(`/ ${SUPER_ADMIN_ROLE_CODE} /`));
-        if (Number(crossProduct[0].count) !== (await countRows('role_assignment')) - superAdminRows.length) {
-            throw new Error('The role assignment fixture cannot be expressed in the legacy tables');
-        }
-
-        await queryRunner.query(`DELETE FROM ${esc('role_assignment')}`);
-        return {
-            userRoles: await countRows('user_roles_role'),
-            roleChannels: await countRows('role_channels_channel'),
-        };
-    }
+    const getTriples = () => getAssignmentTriples(queryRunner);
+    const countRows = (tableName: string) => countTableRows(queryRunner, tableName);
+    const getRoleOwners = () => getRoleOwnerStores(queryRunner);
 
     /**
      * Signs in as every administrator, the API key and every customer and reads their
@@ -334,7 +244,7 @@ describe('migrateRoleAssignmentData()', () => {
         for (const channel of channels) {
             const allowed: string[] = [];
             for (const probe of probes) {
-                const response = await fetch(adminApiUrl, {
+                const response = await fetch(adminApiUrl(), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -391,6 +301,28 @@ describe('migrateRoleAssignmentData()', () => {
         );
     });
 
+    it('previewRoleAssignmentMigration lists the administrators with grants on the default channel', async () => {
+        expect(
+            (await previewRoleAssignmentMigration(queryRunner)).defaultChannelGrants
+                .defaultChannelAssignments,
+        ).toBe('global');
+
+        const preview = await previewRoleAssignmentMigration(queryRunner, options);
+
+        expect(preview.migration.assignmentCount).toBe(triplesBefore.length);
+        expect(preview.administrators.superAdminCount).toBe(1);
+        expect(preview.defaultChannelGrants.defaultChannelAssignments).toBe('store');
+        expect(preview.defaultChannelGrants.users.map(u => [u.identifier, u.roleCodes])).toEqual(
+            [
+                [ADMINS.orders, ['orders']],
+                [ADMINS.ordersAndCatalog, ['orders']],
+                [REVOKED_ON_V3, ['orders']],
+                [ADMINS.roleCrud, ['role-crud']],
+            ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        );
+        expect(preview.rolesBecomingGlobal.map(r => r.roleCode)).toEqual(['orders']);
+    });
+
     it('administrators have no permissions before the migration', async () => {
         const permissions = await snapshotPermissions();
         expect(permissions.superadmin).toEqual({});
@@ -399,7 +331,7 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     it('migrateRoleAssignmentData copies the grants and leaves the legacy tables untouched', async () => {
-        const insertedCount = await migrateRoleAssignmentData(queryRunner);
+        const insertedCount = await migrateRoleAssignmentData(queryRunner, options);
 
         expect(insertedCount).toBe(triplesBefore.length);
         expect(await getTriples()).toEqual(triplesBefore);
@@ -409,16 +341,17 @@ describe('migrateRoleAssignmentData()', () => {
         expect((await queryRunner.getTable('role_channels_channel'))?.foreignKeys).toHaveLength(2);
     });
 
-    it('gives a Role on one channel that channel as its owner, and every other Role the default channel', async () => {
+    it("makes a Role on one non-default channel owned by that channel's Store, and every other Role global", async () => {
         expect(await getRoleOwners()).toEqual({
-            [SUPER_ADMIN_ROLE_CODE]: DEFAULT_CHANNEL_CODE,
-            [ROLE_EDITOR_ROLE_CODE]: DEFAULT_CHANNEL_CODE,
-            [CUSTOMER_ROLE_CODE]: DEFAULT_CHANNEL_CODE,
-            // on the default channel and channel-b: a shared Role
-            orders: DEFAULT_CHANNEL_CODE,
-            // on channel-c only: private to it
+            [SUPER_ADMIN_ROLE_CODE]: GLOBAL,
+            [ROLE_EDITOR_ROLE_CODE]: GLOBAL,
+            [CUSTOMER_ROLE_CODE]: GLOBAL,
+            // on the default channel and channel-b: global
+            orders: GLOBAL,
+            // on channel-c only: private to its Store
             catalog: 'channel-c',
-            'role-crud': DEFAULT_CHANNEL_CODE,
+            // on the default channel only: global
+            'role-crud': GLOBAL,
         });
     });
 
@@ -436,8 +369,8 @@ describe('migrateRoleAssignmentData()', () => {
             // The same Channels as the other holders of the orders role, so that the legacy
             // tables can express it in the synchronize test below
             await createAdministrator(ADDED_ON_V4, [
-                { roleId: ordersRoleId, channelId: 'T_1' },
-                { roleId: ordersRoleId, channelId: channelB.id },
+                { roleId: ordersRoleId, scope: storeScope('T_1') },
+                { roleId: ordersRoleId, scope: storeScope(channelB.id) },
             ]);
 
             expect(await getTriples()).toContain(`${ADDED_ON_V4} / orders / ${DEFAULT_CHANNEL_CODE}`);
@@ -456,7 +389,7 @@ describe('migrateRoleAssignmentData()', () => {
                             lastName: 'Admin',
                             emailAddress: 'customer-role@test.com',
                             password: 'test',
-                            roleAssignments: [{ roleId: `T_${customerRole.id}`, channelId: 'T_1' }],
+                            roleAssignments: [{ roleId: `T_${customerRole.id}`, scope: storeScope('T_1') }],
                         },
                     }),
                 'The pre-v4 Customer role cannot be assigned',
@@ -502,9 +435,9 @@ describe('migrateRoleAssignmentData()', () => {
         expect(triples.filter(t => t.includes(`/ ${CUSTOMER_ROLE_CODE} /`))).toEqual([]);
     });
 
-    it('SuperAdmin holds one default-channel row and is SuperAdmin on channels created afterwards', async () => {
+    it('SuperAdmin holds one global row and is SuperAdmin on channels created afterwards', async () => {
         expect((await getTriples()).filter(t => t.includes(`/ ${SUPER_ADMIN_ROLE_CODE} /`))).toEqual([
-            `superadmin / ${SUPER_ADMIN_ROLE_CODE} / ${DEFAULT_CHANNEL_CODE}`,
+            `superadmin / ${SUPER_ADMIN_ROLE_CODE} / ${GLOBAL}`,
         ]);
 
         await createChannel('channel-d');
@@ -513,13 +446,26 @@ describe('migrateRoleAssignmentData()', () => {
         expect(channelD?.permissions).toContain(Permission.SuperAdmin);
     });
 
-    it('RoleEditor is granted to nobody and former Role CRUD holders keep those permissions', async () => {
+    // The default Channel's grants become grants in its Store, so the Role CRUD holder keeps
+    // those permissions there. A Role created in the default Channel is global, which needs
+    // CreateRole globally.
+    it('RoleEditor is granted to nobody and former Role CRUD holders keep those permissions in their Store', async () => {
         expect((await getTriples()).filter(t => t.includes(`/ ${ROLE_EDITOR_ROLE_CODE} /`))).toEqual([]);
 
         await adminClient.asUserWithCredentials(ADMINS.roleCrud, 'test');
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const role = await createRole('created-after-migration', []);
-        expect(role.code).toBe('created-after-migration');
+        const { me } = await adminClient.query(MeDocument);
+        const defaultChannel = me?.channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+        expect(defaultChannel?.permissions).toEqual(
+            expect.arrayContaining([Permission.CreateRole, Permission.UpdateRole, Permission.DeleteRole]),
+        );
+        await assertThrowsWithMessage(
+            () =>
+                adminClient.query(createRoleDocument, {
+                    input: { code: 'global-from-store-admin', description: '', permissions: [] },
+                }),
+            'Active user does not have sufficient permissions',
+        )();
 
         adminClient.setChannelToken(channelB.token);
         await assertThrowsWithMessage(
@@ -535,7 +481,7 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     it('is idempotent', async () => {
-        expect(await migrateRoleAssignmentData(queryRunner)).toBe(0);
+        expect(await migrateRoleAssignmentData(queryRunner, options)).toBe(0);
         await removeLegacyRoleData(queryRunner);
         expect(await getTriples()).toEqual(triplesAfter);
     });
@@ -551,27 +497,163 @@ describe('migrateRoleAssignmentData()', () => {
     });
 
     // With synchronize enabled there is no migration to call the helper from, so Vendure
-    // migrates on startup instead.
-    it('migrates on startup when synchronize is enabled', async () => {
-        const expectedPermissions = await snapshotPermissions();
-        const expectedTriples = await getTriples();
-        await createLegacyTables();
+    // migrates on startup instead, with the default option: the grants on the default Channel
+    // become global.
+    it('migrates on startup when synchronize is enabled, with the default option', async () => {
+        const triplesInStores = await getTriples();
+        await createLegacyTables(queryRunner);
 
         expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
 
-        expect(await getTriples()).toEqual(expectedTriples);
-        expect(await snapshotPermissions()).toEqual(expectedPermissions);
+        const defaultStore = ` / ${DEFAULT_CHANNEL_CODE}`;
+        expect(await getTriples()).toEqual(
+            triplesInStores
+                .map(t => (t.endsWith(defaultStore) ? t.slice(0, -defaultStore.length) + ` / ${GLOBAL}` : t))
+                .sort(),
+        );
+        // Widened from the default Channel and channel-b to every Store
+        const permissions = await snapshotPermissions();
+        expect(permissions[ADMINS.orders]['channel-c']).toEqual([
+            Permission.Authenticated,
+            Permission.ReadOrder,
+            Permission.UpdateOrder,
+        ]);
+        // A Role on channel-c only is unaffected
+        expect(permissions['api-key']).toEqual(permissionsBefore['api-key']);
         expect((await getRoleOwners()).catalog).toBe('channel-c');
-        expect(Object.values(await getRoleOwners())).not.toContain(null);
+        expect((await getRoleOwners()).orders).toBe(GLOBAL);
         await expect(assertRoleAssignmentDataMigrated(queryRunner)).resolves.toBeUndefined();
     });
 
     it('changes role assignments once the migration has finished', async () => {
-        await createAdministrator('after-upgrade@test.com', [{ roleId: ordersRoleId, channelId: 'T_1' }]);
+        await createAdministrator('after-upgrade@test.com', [
+            { roleId: ordersRoleId, scope: storeScope('T_1') },
+        ]);
 
         expect(await getTriples()).toContain(`after-upgrade@test.com / orders / ${DEFAULT_CHANNEL_CODE}`);
     });
 });
+
+/**
+ * The orders each Administrator can see, per Channel code: the sorted order codes, or
+ * {@link FORBIDDEN} where the Administrator may not read orders.
+ */
+type OrderVisibility = Record<string, Record<string, string[] | typeof FORBIDDEN>>;
+
+const FORBIDDEN = 'forbidden';
+
+// The partial migration rehearsal of the v3 multi-channel fixtures: before migrating, each
+// Administrator's visible orders per Channel are recorded; after migrating, the visible orders
+// per Store (the Store of a Channel has its id and token) must be the same with
+// defaultChannelAssignments: 'store'. With the default, 'global', the Administrators with grants
+// on the default Channel are widened to every Store on purpose, and see there what a SuperAdmin
+// sees.
+describe('migrateRoleAssignmentData() on the v3 fixtures: which orders each role can see', () => {
+    const config = testConfig();
+
+    describe.each(v3ChannelFixtures)('$name', fixture => {
+        let loaded: LoadedFixture;
+        let queryRunner: QueryRunner;
+        let before: OrderVisibility;
+        let superAdminView: Record<string, string[] | typeof FORBIDDEN>;
+        const admins = fixture.admins ?? [];
+
+        beforeAll(async () => {
+            loaded = await loadFixture(fixture, config);
+            queryRunner = loaded.server.app.get(TransactionalConnection).rawConnection.createQueryRunner();
+            before = await snapshotVisibleOrders(loaded, fixture);
+            superAdminView = before.superadmin;
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        afterAll(async () => {
+            if (queryRunner?.isReleased === false) {
+                await queryRunner.release();
+            }
+            await loaded?.server.destroy();
+        });
+
+        async function migrate(defaultChannelAssignments?: DefaultChannelAssignments) {
+            await createLegacyTables(queryRunner);
+            await migrateRoleAssignmentData(
+                queryRunner,
+                defaultChannelAssignments ? { defaultChannelAssignments } : undefined,
+            );
+            await removeLegacyRoleData(queryRunner);
+        }
+
+        it('fixture: some administrator sees orders', () => {
+            const seen = Object.values(before).flatMap(view => Object.values(view));
+            expect(seen.some(orders => orders !== FORBIDDEN && orders.length > 0)).toBe(true);
+        });
+
+        it("with defaultChannelAssignments: 'store', every administrator sees the same orders in each Store", async () => {
+            const triples = await getAssignmentTriples(queryRunner);
+            await migrate('store');
+
+            expect(await getAssignmentTriples(queryRunner)).toEqual(triples);
+            expect(await snapshotVisibleOrders(loaded, fixture)).toEqual(before);
+        });
+
+        it("by default (defaultChannelAssignments: 'global'), the administrators of the default channel are widened to every Store", async () => {
+            // The previous test left the Store assignments of the fixture in place
+            await migrate();
+
+            const expected: OrderVisibility = Object.fromEntries([
+                ['superadmin', superAdminView],
+                ...admins.map(admin => [
+                    admin.name,
+                    admin.channels.includes(DEFAULT) && admin.permissions.includes(Permission.ReadOrder)
+                        ? superAdminView
+                        : before[admin.name],
+                ]),
+            ]);
+            const after = await snapshotVisibleOrders(loaded, fixture);
+            expect(after).toEqual(expected);
+            for (const admin of admins) {
+                const scopes = (await getAssignmentTriples(queryRunner))
+                    .filter(t => t.startsWith(`${admin.name}@example.com /`))
+                    .map(t => t.split(' / ')[2]);
+                expect(scopes.includes(GLOBAL)).toBe(admin.channels.includes(DEFAULT));
+            }
+        });
+    });
+});
+
+/**
+ * The orders which the SuperAdmin (as `superadmin`) and each Administrator of the fixture can see
+ * with the token of every Channel of the fixture: the `visibleOrders` probe of the migration
+ * rehearsal, keyed by Administrator name. The session cache is cleared first, so that the
+ * permissions are resolved from the database.
+ */
+async function snapshotVisibleOrders(
+    loaded: LoadedFixture,
+    fixture: FixtureDefinition,
+): Promise<OrderVisibility> {
+    await loaded.server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
+    const seen = await probeVisibleOrders(loaded.adminClient, {
+        ...fixturePlan(fixture, loaded),
+        apiKeys: {},
+    });
+    loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    return Object.fromEntries(
+        Object.entries(seen).map(([actor, view]) => [actor.replace(/^admin:/, ''), view]),
+    );
+}
+
+/** The owner of every Role, by code: the code of the owning Store, or {@link GLOBAL}. */
+async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<string, string>> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const rows: Array<{ code: string; storeCode: string | null; ownerSellerId: unknown }> =
+        await queryRunner.query(
+            `SELECT r.${esc('code')} AS ${esc('code')}, s.${esc('code')} AS ${esc('storeCode')},
+                    r.${esc('ownerSellerId')} AS ${esc('ownerSellerId')}
+             FROM ${esc('role')} r
+             LEFT JOIN ${esc('store')} s ON s.${esc('id')} = r.${esc('ownerStoreId')}`,
+        );
+    return Object.fromEntries(
+        rows.map(row => [row.code, row.ownerSellerId != null ? 'seller' : (row.storeCode ?? GLOBAL)]),
+    );
+}
 
 const createApiKeyDocument = graphql(`
     mutation CreateApiKeyForMigration($input: CreateApiKeyInput!) {

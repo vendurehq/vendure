@@ -68,8 +68,18 @@ const columnsOutsideTheList: Record<OrderPricingSnapshotColumn['entity'], string
         'billingAddress',
         'currencyCode',
         'taxCountryCode',
+        // Not a price: the customer's refusals of strategy-owned lines. Existing orders keep null.
+        'refusedPricingKeys',
     ],
-    OrderLine: ['initialListPrice', 'listPrice', 'quotedLinePrice', 'adjustments', 'taxLines'],
+    OrderLine: [
+        'initialListPrice',
+        'listPrice',
+        'appliedPriceList',
+        'adjustments',
+        'taxLines',
+        // Not a price: the reason of the last check of the line. Existing orders keep null.
+        'notPurchasableReason',
+    ],
     ShippingLine: ['listPrice', 'adjustments', 'taxLines', 'shippingOptionCode', 'shippingOptionName'],
     Surcharge: ['listPrice', 'description', 'sku', 'taxLines'],
     CancellationLine: ['price', 'priceWithTax'],

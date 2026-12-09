@@ -2,6 +2,7 @@
 import { CurrencyCode, freeShipping, LanguageCode, minimumOrderAmount, Permission } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -12,13 +13,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { ResultOf } from './graphql/graphql-admin';
 import {
     assignFacetsToChannelDocument,
     assignProductToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createFacetValuesDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -33,6 +32,7 @@ import {
     getPromotionListDocument,
     removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
+import { storeScope } from './utils/role-scope';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
 const CHANNEL_B_ADMIN_IDENTIFIER = 'channel-b@test.com';
@@ -54,9 +54,6 @@ describe('duplicateEntity channel scope', () => {
     const duplicateEntityGuard: ErrorResultGuard<
         Exclude<ResultOf<typeof duplicateEntityDocument>['duplicateEntity'], { errorCode: unknown }>
     > = createErrorResultGuard(result => !!result.newEntityId);
-    const createChannelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        result => !!result.id,
-    );
     const promotionGuard: ErrorResultGuard<{ id: string }> = createErrorResultGuard(result => !!result.id);
 
     let channelBId: string;
@@ -80,19 +77,16 @@ describe('duplicateEntity channel scope', () => {
         });
         await adminClient.asSuperAdmin();
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'channel-b',
-                token: CHANNEL_B_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: false,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code: 'channel-b',
+            token: CHANNEL_B_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        createChannelGuard.assertSuccess(createChannel);
-        channelBId = createChannel.id;
+        channelBId = storeId;
 
         // A Product with a variant which exists in the default channel (channel A) only.
         const { createProduct } = await adminClient.query(createProductDocument, {
@@ -171,7 +165,10 @@ describe('duplicateEntity channel scope', () => {
                 lastName: 'Admin',
                 emailAddress: CHANNEL_B_ADMIN_IDENTIFIER,
                 password: CHANNEL_B_ADMIN_PASSWORD,
-                roleAssignments: [channelBId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [channelBId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);

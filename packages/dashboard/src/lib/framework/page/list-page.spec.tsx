@@ -1,3 +1,4 @@
+import { getScopeTargetKey } from '@/vdb/utils/scope.js';
 import {
     createMemoryHistory,
     createRootRoute,
@@ -39,8 +40,8 @@ vi.mock('@/vdb/hooks/use-user-settings.js', () => ({
     useUserSettings: () => ({ setTableSettings, settings, settingsReady: true }),
 }));
 
-vi.mock('@/vdb/hooks/use-channel.js', () => ({
-    useChannel: () => ({ activeChannel: { id: '2' } }),
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ scope: { kind: 'STORE', storeId: '2' } }),
 }));
 
 describe('ListPage', () => {
@@ -97,11 +98,13 @@ describe('ListPage', () => {
         expect(captured.props?.includeSelectionColumn).toBe(false);
     });
 
-    // OSS-1157 — the selection is kept per list and per channel
-    it('keys the stored selection by route and active channel', async () => {
+    // OSS-1157 — the selection is kept per list and per Store or Seller scope
+    it('keys the stored selection by route and active scope', async () => {
         await renderList();
 
-        expect(captured.props?.selectionStorageKey).toBe('/products:2');
+        expect(captured.props?.selectionStorageKey).toBe(
+            `/products:${getScopeTargetKey({ kind: 'STORE', storeId: '2' })}`,
+        );
     });
 
     // OSS-1614

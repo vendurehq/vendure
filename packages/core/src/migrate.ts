@@ -3,8 +3,9 @@ import { randomBytes } from 'crypto';
 import fs from 'fs-extra';
 import path from 'path';
 import pc from 'picocolors';
-import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor } from 'typeorm';
+import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
@@ -12,12 +13,38 @@ import { resetConfig } from './config/config-helpers';
 import { VendureConfig } from './config/vendure-config';
 import { getDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
+import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
 import { Product } from './entity/product/product.entity';
+import {
+    mergeStores,
+    previewStoreMerge,
+    StoreMergeOptions,
+    StoreMergePreview,
+} from './migration-utils/store-merge';
 import {
     DEFAULT_TRANSLATION_TABLE_COLUMN_NAMES,
     TranslationTableColumnNames,
     TranslationTableToDeduplicate,
 } from './migration-utils/translation-deduplication';
+import {
+    ChannelsMigrationOptions,
+    ChannelsMigrationPreview,
+    isV3ChannelSchema,
+    previewChannelsMigration,
+} from './migration-utils/v4_0_channels';
+import {
+    buildChannelsMigrationReport,
+    ChannelsMigrationReport,
+} from './migration-utils/v4_0_channels_report';
+import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_pools';
+import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
+import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
+import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
+import {
+    findTimestamptzColumnsDeclaredAsTimestamp,
+    withUnconvertedTimestampColumns,
+} from './migration-utils/v4_0_timestamptz';
+import { detectV4UpgradeLayout, withV4UpgradeLayoutNames } from './migration-utils/v4_0_upgrade_layout';
 
 /**
  * @description
@@ -149,6 +176,21 @@ export async function runMigrations(
     return migrationsRan;
 }
 
+/**
+ * The schema changes TypeORM's schema builder finds, plus the owner checks which TypeORM does not
+ * create on MySQL and MariaDB (see `getMissingOwnerCheckQueries()`). These are the queries
+ * `generateMigration()` writes.
+ *
+ * @internal
+ */
+export async function logSchemaChanges(connection: DataSource): Promise<SqlInMemory> {
+    const sqlInMemory = await connection.driver.createSchemaBuilder().log();
+    const ownerChecks = await getMissingOwnerCheckQueries(connection);
+    sqlInMemory.upQueries.push(...ownerChecks.upQueries);
+    sqlInMemory.downQueries.push(...ownerChecks.downQueries);
+    return sqlInMemory;
+}
+
 async function checkMigrationStatus(connection: DataSource, report: (d: MigrationDiagnostic) => void) {
     // Against a database with no tables at all the schema builder reports the entire schema as
     // pending, which is what a project looks like before it has been set up. That is not drift,
@@ -161,7 +203,7 @@ async function checkMigrationStatus(connection: DataSource, report: (d: Migratio
     if (!(await hasBeenSetUp(connection))) {
         return;
     }
-    const builderLog = await connection.driver.createSchemaBuilder().log();
+    const builderLog = await logSchemaChanges(connection);
     if (builderLog.upQueries.length) {
         report({
             code: 'schema-out-of-sync',
@@ -291,45 +333,7 @@ export async function generateMigration(
 
     let migrationName: string | undefined;
     try {
-        // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
-        // See https://github.com/typeorm/typeorm/issues/4494
-        const sqlInMemory = await connection.driver.createSchemaBuilder().log();
-        // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
-        // double quotes; every other driver uses template-literal backticks.
-        const isMysql = connection.driver instanceof MysqlDriver;
-        const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
-        const downSqls = sqlInMemory.downQueries.map(q =>
-            formatMigrationQuery(q.query, q.parameters, isMysql),
-        );
-        const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
-            connection.entityMetadatas,
-            sqlInMemory.upQueries.map(q => q.query),
-        );
-
-        if (upSqls.length) {
-            if (options.name) {
-                const timestamp = new Date().getTime();
-                const filename = timestamp.toString() + '-' + options.name + '.ts';
-                const directory = options.outputDir;
-                const fileContent = getTemplate(
-                    options.name as any,
-                    timestamp,
-                    upSqls,
-                    downSqls.reverse(),
-                    translationTablesToDeduplicate,
-                );
-                const outputPath = directory
-                    ? path.join(directory, filename)
-                    : path.join(process.cwd(), filename);
-                await fs.ensureFile(outputPath);
-                fs.writeFileSync(outputPath, fileContent);
-
-                log(pc.green(`Migration ${pc.blue(outputPath)} has been generated successfully.`));
-                migrationName = outputPath;
-            }
-        } else {
-            log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
-        }
+        migrationName = await writeMigrationFiles(connection, options);
     } finally {
         // Nested so that a failing connection.destroy() still drops the shadow database (cleanup)
         // and resets the config, rather than orphaning the shadow DB and leaking the admin
@@ -344,6 +348,292 @@ export async function generateMigration(
         }
     }
     return migrationName;
+}
+
+/**
+ * @description
+ * Opens the database of the config and runs {@link previewChannelsMigration} on it: what the
+ * v4.0 data migration of Channels will write, predicted from the v3 tables, with the
+ * {@link buildChannelsMigrationReport} of the same data in `report`. It only reads, so it is safe
+ * to run against production. `vendure migrate channels` calls it.
+ *
+ * @docsCategory migration
+ * @docsPage previewChannelsMigration
+ * @since 4.0.0
+ */
+export async function previewChannelsMigrationOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: Pick<ChannelsMigrationOptions, 'defaultChannelAssignments' | 'sellerChannels' | 'entities'> = {},
+): Promise<ChannelsMigrationPreview & { report: ChannelsMigrationReport }> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            const preview = await previewChannelsMigration(queryRunner, options);
+            const report = await buildChannelsMigrationReport(queryRunner, options, {
+                sellerChannels: preview.sellerChannels,
+            });
+            return { ...preview, report };
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * @description
+ * Runs {@link previewStoreMerge} against the database of the config, as `vendure store merge`
+ * does without `--apply`. It changes nothing.
+ *
+ * @docsCategory migration
+ * @docsPage mergeStores
+ * @since 4.0.0
+ */
+export async function previewStoreMergeOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: StoreMergeOptions,
+): Promise<StoreMergePreview> {
+    return withMigrationQueryRunner(userConfig, queryRunner => previewStoreMerge(queryRunner, options));
+}
+
+/**
+ * @description
+ * Runs {@link mergeStores} against the database of the config, as `vendure store merge --apply`
+ * does.
+ *
+ * @docsCategory migration
+ * @docsPage mergeStores
+ * @since 4.0.0
+ */
+export async function mergeStoresOfDatabase(
+    userConfig: Partial<VendureConfig>,
+    options: StoreMergeOptions & { expectedPreview?: StoreMergePreview },
+): Promise<StoreMergePreview> {
+    return withMigrationQueryRunner(userConfig, queryRunner => mergeStores(queryRunner, options));
+}
+
+async function withMigrationQueryRunner<T>(
+    userConfig: Partial<VendureConfig>,
+    work: (queryRunner: QueryRunner) => Promise<T>,
+): Promise<T> {
+    const config = await preBootstrapConfig(userConfig);
+    try {
+        const connection = await createDataSource({ ...createDataSourceOptions(config), logging: false });
+        const queryRunner = connection.createQueryRunner();
+        try {
+            return await work(queryRunner);
+        } finally {
+            await queryRunner.release();
+            await connection.destroy();
+        }
+    } finally {
+        resetConfig();
+    }
+}
+
+/**
+ * Writes the migration files of the schema changes of `connection`. On Postgres with date columns
+ * which are still `timestamp`, the first one converts them to `timestamptz`. Then come the schema
+ * migration, and on a database with v3 orders the order pricing backfill and constraints. Returns
+ * the path of the schema migration, or of the timestamptz conversion when there are no other
+ * schema changes.
+ *
+ * @internal
+ */
+export async function writeMigrationFiles(
+    connection: DataSource,
+    options: MigrationOptions,
+): Promise<string | undefined> {
+    if (!options.fromEmpty) {
+        await assertNoTimestamptzColumnsDeclaredAsTimestamp(connection);
+    }
+    const pricingUpgrade = options.fromEmpty ? undefined : await getOrderPricingUpgrade(connection);
+    const channelsUpgrade = options.fromEmpty ? false : await hasV3ChannelSchema(connection);
+    // On a v3 database the order pricing columns are added nullable: the backfill finds the
+    // orders it hasn't converted by `total IS NULL`, and the last migration sets the constraints.
+    // TODO: This can hopefully be simplified if/when TypeORM exposes this CLI command directly.
+    // See https://github.com/typeorm/typeorm/issues/4494
+    // A database that @vendure/v4-upgrade-plugin prepared has the order pricing columns under
+    // staging names: the diff keeps them, and the layout migration renames them.
+    const logPricingChanges = () =>
+        pricingUpgrade?.layout
+            ? withV4UpgradeLayoutNames(connection, () => logSchemaChanges(connection))
+            : logSchemaChanges(connection);
+    const logChanges = () =>
+        pricingUpgrade
+            ? withSnapshotColumnsNullable(connection, logPricingChanges)
+            : logSchemaChanges(connection);
+    // The date columns which are still `timestamp` are left out of the diff, which would drop and
+    // re-add them. The timestamptz migration converts them, keeping their values.
+    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
+    // migrateCustomersToPools fills them and then sets NOT NULL.
+    let poolUpgrade = false;
+    const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
+        ? { result: await logChanges(), columns: [] }
+        : await withUnconvertedTimestampColumns(connection, () =>
+              withMissingPoolColumnsNullable(connection, columnsAdded => {
+                  poolUpgrade = columnsAdded > 0;
+                  return logChanges();
+              }),
+          );
+    // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
+    // double quotes; every other driver uses template-literal backticks.
+    const isMysql = connection.driver instanceof MysqlDriver;
+    const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const downSqls = sqlInMemory.downQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
+        connection.entityMetadatas,
+        sqlInMemory.upQueries.map(q => q.query),
+    );
+
+    if (!upSqls.length && !timestampColumns.length) {
+        log(pc.yellow('No changes in database schema were found - cannot generate a migration.'));
+        return;
+    }
+    if (!options.name) {
+        return;
+    }
+    const directory = options.outputDir;
+    const outputPath = (file: string) =>
+        directory ? path.join(directory, file) : path.join(process.cwd(), file);
+    let timestamp = new Date().getTime();
+    const files: Array<{ file: string; content: string }> = [];
+    if (timestampColumns.length) {
+        const timestamptzName = `${options.name}-timestamptz`;
+        files.push({
+            file: `${timestamp}-${timestamptzName}.ts`,
+            content: getTimestamptzMigrationTemplate(timestamptzName, timestamp, timestampColumns.length),
+        });
+        timestamp++;
+    }
+    let schemaFile: string | undefined;
+    if (upSqls.length) {
+        const pricingFiles: Array<{ file: string; content: string }> = [];
+        if (pricingUpgrade) {
+            let next = timestamp + 1;
+            if (pricingUpgrade.layout) {
+                const layoutName = `${options.name}-upgrade-plugin-layout`;
+                pricingFiles.push({
+                    file: `${next}-${layoutName}.ts`,
+                    content: getV4UpgradeLayoutTemplate(layoutName, next),
+                });
+                next++;
+            }
+            const backfillName = `${options.name}-order-pricing-backfill`;
+            const constraintsName = `${options.name}-order-pricing-constraints`;
+            pricingFiles.push(
+                {
+                    file: `${next}-${backfillName}.ts`,
+                    content: getOrderPricingBackfillTemplate(backfillName, next, pricingUpgrade),
+                },
+                {
+                    file: `${next + 1}-${constraintsName}.ts`,
+                    content: getOrderPricingConstraintsTemplate(constraintsName, next + 1, {
+                        dropUpgradeTables: !!pricingUpgrade.layout,
+                        restoreQuoteColumns: pricingUpgrade.quoteColumns,
+                    }),
+                },
+            );
+        }
+        const channelStatements = channelsUpgrade
+            ? splitChannelsMigrationStatements(
+                  sqlInMemory.upQueries.map(q => q.query),
+                  upSqls,
+              )
+            : undefined;
+        schemaFile = `${timestamp}-${options.name}.ts`;
+        files.push(
+            {
+                file: schemaFile,
+                content: getTemplate(
+                    options.name,
+                    timestamp,
+                    channelStatements?.beforeComposer ?? upSqls,
+                    downSqls.reverse(),
+                    translationTablesToDeduplicate,
+                    channelStatements && {
+                        afterComposer: channelStatements.afterComposer,
+                        entityMapping: readEntityMapping(),
+                    },
+                    (pricingFiles.length
+                        ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
+                          `// them and then set their constraints: ${pricingFiles.map(f => f.file).join(', ')}.\n`
+                        : '') +
+                        (poolUpgrade
+                            ? `// The poolId columns of the Customers and CustomerGroups are added nullable here. Call\n` +
+                              (channelsUpgrade
+                                  ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
+                                  : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
+                            : ''),
+                ),
+            },
+            ...pricingFiles,
+        );
+    }
+    for (const { file, content } of files) {
+        await fs.ensureFile(outputPath(file));
+        fs.writeFileSync(outputPath(file), content);
+        log(pc.green(`Migration ${pc.blue(outputPath(file))} has been generated successfully.`));
+    }
+    return outputPath(schemaFile ?? files[0].file);
+}
+
+/**
+ * The generator cannot write the reverse of the timestamptz migration: `revertTimestamptzMigration()`
+ * only finds the columns which the entity metadata declares as `timestamptz`. Diffing them would
+ * drop and re-add them, so it refuses, as synchronize does.
+ */
+async function assertNoTimestamptzColumnsDeclaredAsTimestamp(connection: DataSource) {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        const columns = await findTimestamptzColumnsDeclaredAsTimestamp(queryRunner);
+        if (columns.length) {
+            const { table, column } = columns[0];
+            throw new Error(
+                `${columns.length} date columns (e.g. "${table}"."${column}") are timestamptz in the database, ` +
+                    `but entityOptions.timestampColumnType is "timestamp". A generated migration would drop and ` +
+                    `re-create them, which deletes their data. With timestampColumnType still "timestamptz", run a ` +
+                    `migration whose up() calls revertTimestamptzMigration(), and then change it to "timestamp".`,
+            );
+        }
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/** What the generated migration of a v3 database needs to know for the order pricing backfill. */
+interface OrderPricingUpgrade {
+    /** The database is from before 3.8: it has no `pricingUpdatedAt`. */
+    v37: boolean;
+    /** The lines the 3.8 rescale changed, for which the backfill needs `v38RescaleRan`. */
+    rescaledLines: number;
+    /** The layout of `@vendure/v4-upgrade-plugin` that prepared the database, if any. */
+    layout?: 1;
+    /** The database has the quote columns of 3.9, which the constraints migration drops. */
+    quoteColumns: boolean;
+}
+
+async function getOrderPricingUpgrade(connection: DataSource): Promise<OrderPricingUpgrade | undefined> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        if (!(await hasV3OrderTable(queryRunner))) {
+            return;
+        }
+        const layout = await detectV4UpgradeLayout(queryRunner);
+        const { ran, lines } = await findV38RescaledLines(queryRunner);
+        return {
+            v37: !ran,
+            rescaledLines: lines,
+            layout,
+            quoteColumns: await hasV39QuoteColumns(queryRunner),
+        };
+    } finally {
+        await queryRunner.release();
+    }
 }
 
 function createDataSourceOptions(userConfig: Partial<VendureConfig>): DataSourceOptions {
@@ -461,7 +751,7 @@ async function provisionShadowDatabase(
         entities: [],
         migrations: [],
         logging: false,
-    } as DataSourceOptions);
+    });
 
     // Match the configured charset for mysql so the shadow schema is built identically to the
     // real target. The charset comes from config (validated as an identifier), the name is
@@ -527,9 +817,9 @@ function emptySqliteOptions(baseOptions: DataSourceOptions): DataSourceOptions {
             database: undefined,
             autoSave: false,
             autoSaveCallback: undefined,
-        } as unknown as DataSourceOptions;
+        };
     }
-    return { ...baseOptions, database: ':memory:' } as DataSourceOptions;
+    return { ...baseOptions, database: ':memory:' };
 }
 
 /**
@@ -673,6 +963,88 @@ function formatDeduplicationTarget(table: TranslationTableToDeduplicate): string
     return `{ tableName: ${JSON.stringify(table.tableName)}, columns: { ${columns} } }`;
 }
 
+async function hasV3ChannelSchema(connection: DataSource): Promise<boolean> {
+    const queryRunner = connection.createQueryRunner();
+    try {
+        return await isV3ChannelSchema(queryRunner);
+    } finally {
+        await queryRunner.release();
+    }
+}
+
+/**
+ * Splits the generated statements of a v3 database into those which run before
+ * `migrateChannelsFromV3()`, and those which drop the v3 `api_key_channels_channel` table or its
+ * keys: `narrowApiKeyRoleAssignments()` reads that table, so they run after it.
+ *
+ * @internal
+ */
+export function splitChannelsMigrationStatements(
+    queries: string[],
+    formatted: string[],
+): { beforeComposer: string[]; afterComposer: string[] } {
+    const dropsApiKeyChannels = (query: string) =>
+        /\bapi_key_channels_channel\b/.test(query) && /^\s*(DROP|ALTER)\b/i.test(query);
+    return {
+        beforeComposer: formatted.filter((_, i) => !dropsApiKeyChannels(queries[i])),
+        afterComposer: formatted.filter((_, i) => dropsApiKeyChannels(queries[i])),
+    };
+}
+
+/** The file which maps the plugin entities to their v4 shape, written by `vendure codemod channels`. */
+const ENTITY_MAPPING_FILE = 'vendure-v4-entities.json';
+
+/**
+ * The entity mapping of the project root, if it has the file. The generated migration gets the
+ * mapping as an object literal, so that it needs no JSON import (and no `resolveJsonModule`), and
+ * still runs from the compiled migrations, where the file is not copied.
+ */
+function readEntityMapping(): Record<string, unknown> | undefined {
+    const file = path.join(process.cwd(), ENTITY_MAPPING_FILE);
+    if (!fs.existsSync(file)) {
+        return;
+    }
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    } catch (e: unknown) {
+        throw new Error(`${file} is not valid JSON: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error(`${file} must be a JSON object of entity names and their v4 shapes`);
+    }
+    // The shapes are checked by migrateChannelsFromV3(), before it writes anything
+    return parsed as Record<string, unknown>;
+}
+
+/** The `entities` option of the generated `migrateChannelsFromV3()` call, one entity per line. */
+function formatEntityMapping(mapping: Record<string, unknown>): string {
+    const entries = Object.keys(mapping)
+        .sort((a, b) => a.localeCompare(b))
+        .map(name => `                ${JSON.stringify(name)}: ${JSON.stringify(mapping[name])},`);
+    return [
+        `, {`,
+        `            // From ${ENTITY_MAPPING_FILE}, when this migration was generated`,
+        `            entities: {`,
+        ...entries,
+        `            },`,
+        `        }`,
+    ].join('\n');
+}
+
+/**
+ * What the migration of a v3 database adds around the generated statements: the calls of the
+ * Channel data migration, and the generated statements which must run after it.
+ *
+ * @internal
+ */
+export interface ChannelsMigrationTemplate {
+    /** The generated statements which drop `api_key_channels_channel`. */
+    afterComposer: string[];
+    /** The content of `vendure-v4-entities.json`, if the project has one. */
+    entityMapping?: Record<string, unknown>;
+}
+
 /**
  * Gets contents of the migration file.
  *
@@ -684,11 +1056,16 @@ export function getTemplate(
     upSqls: string[],
     downSqls: string[],
     translationTablesToDeduplicate: TranslationTableToDeduplicate[] = [],
+    channels?: ChannelsMigrationTemplate,
+    comment = '',
 ): string {
-    const deduplicateImport = translationTablesToDeduplicate.length
-        ? `import { deduplicateTranslations } from "@vendure/core";
-`
-        : '';
+    const coreImports = [
+        ...(translationTablesToDeduplicate.length ? ['deduplicateTranslations'] : []),
+        ...(channels
+            ? ['migrateChannelsFromV3', 'prepareChannelsMigration', 'removeLegacyChannelTables']
+            : []),
+    ];
+    const imports = coreImports.length ? `import { ${coreImports.join(', ')} } from "@vendure/core";\n` : '';
     const deduplicateCall = translationTablesToDeduplicate.length
         ? `        // Remove any duplicate (baseId, languageCode) translation rows left over from before the
         // unique constraint existed, keeping the most recently updated row of each pair. This must
@@ -698,18 +1075,192 @@ export function getTemplate(
             .join(', ')}]);
 `
         : '';
+    const channelsBefore = channels
+        ? `        // The v3 Channels: copies the data which the generated statements below drop, such as the
+        // seller Channel of each order line. Must run before them.
+        await prepareChannelsMigration(queryRunner);
+`
+        : '';
+    const channelsAfter = channels
+        ? `
+        // The v3 Channels: migrates them to Stores, Markets, SalesChannels and CustomerPools, with
+        // their role assignments, catalog, prices and Orders. Preview it with "npx vendure migrate channels".
+        await migrateChannelsFromV3(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});
+        // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
+        // these statements to a later migration, and run it once the last v3 server has stopped.
+${[...channels.afterComposer, '        await removeLegacyChannelTables(queryRunner);'].join(`
+`)}
+`
+        : '';
     return `import {MigrationInterface, QueryRunner} from "typeorm";
-${deduplicateImport}
-export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+${imports}
+${comment}export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
 
    public async up(queryRunner: QueryRunner): Promise<any> {
-${deduplicateCall}${upSqls.join(`
+${deduplicateCall}${channelsBefore}${upSqls.join(`
 `)}
-   }
+${channelsAfter}   }
 
    public async down(queryRunner: QueryRunner): Promise<any> {
 ${downSqls.join(`
 `)}
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that fills the order pricing snapshot of a v3 database, after the schema migration
+ * has added its columns.
+ *
+ * @internal
+ */
+export function getOrderPricingBackfillTemplate(
+    name: string,
+    timestamp: number,
+    upgrade: OrderPricingUpgrade,
+): string {
+    const options = [
+        ...(upgrade.v37
+            ? [
+                  `            // This database is from before Vendure 3.8, so the 3.8 migration`,
+                  `            // rescaleOrderLinePromotionAdjustments() never ran on it.`,
+                  `            v38RescaleRan: false,`,
+              ]
+            : upgrade.rescaledLines > 0
+              ? [
+                    `            // ${upgrade.rescaledLines} order line(s) were partly cancelled before Vendure 3.8. Say whether the`,
+                    `            // 3.8 migration rescaleOrderLinePromotionAdjustments() ran on this database:`,
+                    `            // the backfill stops until this is set.`,
+                    `            // v38RescaleRan: true,`,
+                ]
+              : []),
+        `            // Orders imported from another platform, if any, for example:`,
+        `            // isImportedOrder: order => order.customFields.isLegacyOrder === true,`,
+        `            log: message => console.log(message),`,
+    ];
+    return `import { backfillOrderPricingSnapshot } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+   // The backfill commits each chunk of orders on its own, on parallel workers, so it runs outside
+   // a transaction. If it stops, running the migrations again continues with the orders that are
+   // left. With migrationsTransactionMode 'all', which refuses a migration that sets
+   // \`transaction\`, delete the line below and pass { workers: 1 }.
+   transaction = false as const;
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        const result = await backfillOrderPricingSnapshot(queryRunner, {
+${options.join('\n')}
+        });
+        console.log(\`The order pricing backfill converted \${result.orders} orders in \${result.seconds} s.\`);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        // The backfill overwrites v3 values, so it can't be undone.
+   }
+
+}
+`;
+}
+
+/**
+ * The migration which converts the date columns which are still `timestamp` to `timestamptz`, before
+ * the schema migration.
+ *
+ * @internal
+ */
+export function getTimestamptzMigrationTemplate(name: string, timestamp: number, columns: number): string {
+    return `import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// Converts the ${columns} date columns which are still \`timestamp\` to \`timestamptz\`, keeping their dates.
+// The existing values are read as wall-clock times in the timezone of this process (dates written by
+// Vendure) and of the database session (createdAt/updatedAt). If the server or the database ran in
+// another timezone, pass processTimezone or databaseTimezone. The helper checks both against the orders
+// and throws if they don't match. See previewTimestamptzMigration().
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await migrateTimestampColumnsToTimestamptz(queryRunner);
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        await revertTimestamptzMigration(queryRunner);
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that takes over the staging columns of `@vendure/v4-upgrade-plugin`, between the
+ * schema migration and the backfill.
+ *
+ * @internal
+ */
+export function getV4UpgradeLayoutTemplate(name: string, timestamp: number): string {
+    return `import { applyV4UpgradeLayout } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+// This database was prepared with @vendure/v4-upgrade-plugin. Its staging columns get their v4
+// names here, and the orders it filled keep their prices. The backfill after this converts the
+// orders it didn't fill, and those that changed after it filled them.
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        const result = await applyV4UpgradeLayout(queryRunner);
+        console.log(
+            \`Took over \${result.columns} staging columns and \${result.surcharges} staged surcharges. \` +
+                \`\${result.ordersToConvertAgain} filled orders are converted again.\`,
+        );
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        // The staged prices overwrite v3 values, so this can't be undone.
+   }
+
+}
+`;
+}
+
+/**
+ * The migration that sets the constraints of the order pricing snapshot columns after the backfill.
+ * With `dropUpgradeTables`, it then drops the tables of `@vendure/v4-upgrade-plugin`. With
+ * `restoreQuoteColumns`, its `down()` adds back the 3.9 quote columns that the constraints drop.
+ *
+ * @internal
+ */
+export function getOrderPricingConstraintsTemplate(
+    name: string,
+    timestamp: number,
+    {
+        dropUpgradeTables = false,
+        restoreQuoteColumns = false,
+    }: { dropUpgradeTables?: boolean; restoreQuoteColumns?: boolean } = {},
+): string {
+    const imports = [
+        ...(dropUpgradeTables ? ['dropV4UpgradeTables'] : []),
+        'finishOrderPricingSnapshotColumns',
+        'revertOrderPricingSnapshotColumns',
+    ];
+    const drop = dropUpgradeTables
+        ? `
+        // The backfill has read the tables of @vendure/v4-upgrade-plugin; they aren't needed any more.
+        await dropV4UpgradeTables(queryRunner);`
+        : '';
+    return `import { ${imports.join(', ')} } from "@vendure/core";
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class ${camelCase(name, true)}${timestamp} implements MigrationInterface {
+
+   public async up(queryRunner: QueryRunner): Promise<any> {
+        await finishOrderPricingSnapshotColumns(queryRunner);${drop}
+   }
+
+   public async down(queryRunner: QueryRunner): Promise<any> {
+        await revertOrderPricingSnapshotColumns(queryRunner${restoreQuoteColumns ? ', { restoreQuoteColumns: true }' : ''});
    }
 
 }

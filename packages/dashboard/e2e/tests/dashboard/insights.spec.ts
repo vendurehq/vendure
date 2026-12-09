@@ -212,7 +212,10 @@ test.describe('Setup checklist', () => {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const password = 'test-password';
         const emailAddress = `no-read-settings-${suffix}@test.com`;
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
         const { createRole } = await client.gql(
             `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
             {
@@ -231,7 +234,9 @@ test.describe('Setup checklist', () => {
                     lastName: 'Settings',
                     emailAddress,
                     password,
-                    roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                    roleAssignments: [
+                        { roleId: createRole.id, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                    ],
                 },
             },
         );

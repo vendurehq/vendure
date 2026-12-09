@@ -121,14 +121,17 @@ test.describe('Facet values', () => {
     });
 
     test('should navigate to facet value detail', async ({ page }) => {
-        // Reload the facet detail page and wait for the values API response
+        // Reload the facet detail page and wait for the table row to render
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
         // Wait for the table row to render
         await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 10_000 });
 
         // Use .first() in case a retry created duplicate entries
-        const testValueLink = page.locator('table').getByRole('link', { name: 'E2E Test Value', exact: true }).first();
+        const testValueLink = page
+            .locator('table')
+            .getByRole('link', { name: 'E2E Test Value', exact: true })
+            .first();
         await testValueLink.scrollIntoViewIfNeeded();
         await testValueLink.click();
         await expect(page).toHaveURL(new RegExp(`/facets/${seededFacetId}/values/[^/]+`));
@@ -143,8 +146,12 @@ test.describe('Facet values', () => {
     test('should update a facet value', async ({ page }) => {
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 10_000 });
 
-        const testValueLink = page.locator('table').getByRole('link', { name: 'E2E Test Value', exact: true }).first();
+        const testValueLink = page
+            .locator('table')
+            .getByRole('link', { name: 'E2E Test Value', exact: true })
+            .first();
         await testValueLink.scrollIntoViewIfNeeded();
         await testValueLink.click();
         await expect(page).toHaveURL(new RegExp(`/facets/${seededFacetId}/values/[^/]+`));
@@ -174,6 +181,7 @@ test.describe('Facet values', () => {
     test('should delete the facet value', async ({ page }) => {
         await page.goto(`/facets/${seededFacetId}`);
         await expect(page.getByText('Facet values', { exact: true })).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 10_000 });
 
         // Find the row with our test value
         const valuesTable = page.locator('table');
@@ -341,7 +349,12 @@ test.describe('Facet list & detail improvements', () => {
         await expect(page.locator('table tbody tr').first()).toBeVisible({ timeout: 10_000 });
 
         // Open the first facet value's detail page.
-        await page.locator('table tbody tr').first().locator('[data-slot="data-table-row-link"]').first().click();
+        await page
+            .locator('table tbody tr')
+            .first()
+            .locator('[data-slot="data-table-row-link"]')
+            .first()
+            .click();
         await expect(page).toHaveURL(new RegExp(`/facets/${bigFacetId}/values/[^/]+`));
 
         // The breadcrumb links to the parent facet…

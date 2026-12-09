@@ -43,6 +43,7 @@ class FacetValueChecker implements OnModuleInit {
     constructor(connection: TransactionalConnection, cacheService: CacheService, eventBus: EventBus, requestContextCache?: RequestContextCacheService)
     onModuleInit() => any;
     hasFacetValues(orderLine: OrderLine, facetValueIds: ID[], ctx?: RequestContext) => Promise<boolean>;
+    variantHasFacetValues(variantId: ID, facetValueIds: ID[], ctx?: RequestContext) => Promise<boolean>;
 }
 ```
 * Implements: OnModuleInit
@@ -63,6 +64,13 @@ class FacetValueChecker implements OnModuleInit {
 Checks a given [OrderLine](/reference/typescript-api/entities/order-line#orderline) against the facetValueIds and returns
 `true` if the associated [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) & [Product](/reference/typescript-api/entities/product#product) together
 have *all* the specified [FacetValue](/reference/typescript-api/entities/facet-value#facetvalue)s.
+### variantHasFacetValues
+
+<MemberInfo kind="method" type={`(variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, facetValueIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns `true` if the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) with the given id and its [Product](/reference/typescript-api/entities/product#product)
+together have *all* the specified [FacetValue](/reference/typescript-api/entities/facet-value#facetvalue)s. For example, a promotion uses it to
+check the ProductVariant of a kit (see [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup)).
 
 
 </div>

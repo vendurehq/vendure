@@ -2,7 +2,7 @@
 title: "StockLevelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="101" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-level.service.ts" sourceLine="122" packageName="@vendure/core" since="2.0.0" />
 
 The StockLevelService is responsible for managing the stock levels of ProductVariants.
 Whenever you need to adjust the `stockOnHand` or `stockAllocated` for a ProductVariant,
@@ -11,6 +11,9 @@ you should use this service.
 ```ts title="Signature"
 class StockLevelService {
     constructor(connection: TransactionalConnection, stockLocationService: StockLocationService, configService: ConfigService, requestCache: RequestContextCacheService, globalSettingsService: GlobalSettingsService)
+    getVariantComponents(ctx: RequestContext, productVariant: ID | ProductVariant) => Promise<VariantComponent[]>;
+    isKit(ctx: RequestContext, productVariant: ID | ProductVariant) => Promise<boolean>;
+    getVariantsUsingComponents(ctx: RequestContext, componentVariantIds: ID[]) => Promise<ID[]>;
     getStockLevel(ctx: RequestContext, productVariantId: ID, stockLocationId: ID) => Promise<StockLevel>;
     getStockLevelsForVariant(ctx: RequestContext, productVariantId: ID) => Promise<StockLevel[]>;
     getAvailableStock(ctx: RequestContext, productVariantId: ID, options?: StockLevelReadOptions) => Promise<AvailableStock>;
@@ -28,6 +31,27 @@ class StockLevelService {
 
 <div className="members-wrapper">
 
+### getVariantComponents
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<<a href='/reference/typescript-api/products-stock/variant-component#variantcomponent'>VariantComponent</a>[]>`}  since="4.0.0"  />
+
+Returns the components of the ProductVariant, as the configured
+[VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy) gives them. Components with the same ProductVariant are
+merged. A ProductVariant which is not a kit returns itself with quantity 1. The result is
+cached for the duration of the request.
+### isKit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => Promise<boolean>`}  since="4.0.0"  />
+
+Returns `true` when the ProductVariant is a kit: it has components other than itself (see
+[VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)).
+### getVariantsUsingComponents
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, componentVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="4.0.0"  />
+
+Returns the ids of the kits which contain any of the given ProductVariants, as the
+`getVariantsUsingComponents` method of the [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy) gives them.
+Returns an empty list when the strategy does not have that method.
 ### getStockLevel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, stockLocationId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-level#stocklevel'>StockLevel</a>>`}   />
@@ -101,6 +125,8 @@ in ascending id order and each variant's rows in id order. A transaction which c
 stock of more than one variant should call this once, before its first stock read or write.
 Two such transactions then take their locks in the same order, so they cannot deadlock, and
 later stock writes in the transaction meet rows it already holds.
+
+A kit (see [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)) locks the StockLevels of its components.
 
 Variants which do not track inventory are skipped by default: nothing is checked or counted
 for them, so locking them would only serialize their checkouts. Pass

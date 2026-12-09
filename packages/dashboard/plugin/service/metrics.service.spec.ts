@@ -1,3 +1,4 @@
+import { OrderType } from '@vendure/common/lib/generated-types';
 import { RequestContext, TransactionalConnection } from '@vendure/core';
 import { addDays, endOfDay, format, startOfDay } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,6 @@ describe('Dashboard MetricsService', () => {
     const queryBuilder = {
         select: vi.fn(),
         addSelect: vi.fn(),
-        innerJoin: vi.fn(),
         where: vi.fn(),
         andWhere: vi.fn(),
         groupBy: vi.fn(),
@@ -27,10 +27,10 @@ describe('Dashboard MetricsService', () => {
             },
         },
     };
-    const ctx = {
-        channelId: 1,
-        channel: { token: 'default-channel' },
-    } as RequestContext;
+    const storeCtx = {
+        store: { id: 1, code: 'default-store' },
+        isGlobal: false,
+    } as unknown as RequestContext;
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -38,7 +38,6 @@ describe('Dashboard MetricsService', () => {
         for (const method of [
             queryBuilder.select,
             queryBuilder.addSelect,
-            queryBuilder.innerJoin,
             queryBuilder.where,
             queryBuilder.andWhere,
             queryBuilder.groupBy,
@@ -61,7 +60,7 @@ describe('Dashboard MetricsService', () => {
         ]);
         const service = new MetricsService(connection as unknown as TransactionalConnection);
 
-        const result = await service.getMetrics(ctx, {
+        const result = await service.getMetrics(storeCtx, {
             startDate: date.toISOString(),
             endDate: date.toISOString(),
             types: [
@@ -99,7 +98,7 @@ describe('Dashboard MetricsService', () => {
         expect(queryBuilder.getRawMany).toHaveBeenCalledOnce();
     });
 
-    it('fills gaps in multi-day results and scopes the query by channel and date range', async () => {
+    it('fills gaps in multi-day results, scopes by store, and excludes split Seller sub-orders', async () => {
         const startDate = new Date('2026-07-14T12:00:00.000Z');
         const endDate = new Date('2026-07-18T12:00:00.000Z');
         const normalizedStart = startOfDay(startDate);
@@ -120,7 +119,7 @@ describe('Dashboard MetricsService', () => {
         ]);
         const service = new MetricsService(connection as unknown as TransactionalConnection);
 
-        const result = await service.getMetrics(ctx, {
+        const result = await service.getMetrics(storeCtx, {
             startDate: startDate.toISOString(),
             endDate: endDate.toISOString(),
             types: [DashboardMetricType.OrderCount, DashboardMetricType.OrderTotal],
@@ -133,15 +132,102 @@ describe('Dashboard MetricsService', () => {
             expect.objectContaining({ value: 0 }),
             expect.objectContaining({ value: 0 }),
         ]);
-        expect(queryBuilder.where).toHaveBeenCalledWith('orderChannel.id = :channelId', {
-            channelId: ctx.channelId,
-        });
-        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt >= :startDate', {
+        expect(queryBuilder.where).toHaveBeenCalledWith('order.orderPlacedAt >= :startDate', {
             startDate: normalizedStart.toISOString(),
         });
-        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.orderPlacedAt <= :endDate', {
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt <= :endDate', {
             endDate: normalizedEnd.toISOString(),
         });
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.type != :sellerOrderType', {
+            sellerOrderType: OrderType.Seller,
+        });
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(3, 'order.storeId = :storeId', {
+            storeId: 1,
+        });
+    });
+
+    it('scopes by sellerId only in Seller-without-Store scope', async () => {
+        const sellerOnlyCtx = {
+            seller: { id: 7 },
+            store: undefined,
+            isGlobal: false,
+        } as unknown as RequestContext;
+        queryBuilder.getRawMany.mockResolvedValue([]);
+        const service = new MetricsService(connection as unknown as TransactionalConnection);
+        const start = startOfDay(new Date('2026-07-15T12:00:00.000Z'));
+        const end = endOfDay(new Date('2026-07-15T12:00:00.000Z'));
+
+        await service.loadData(sellerOnlyCtx, start, end);
+
+        expect(queryBuilder.andWhere).toHaveBeenCalledTimes(2);
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.sellerId = :sellerId', {
+            sellerId: 7,
+        });
+        expect(service.describeScope(sellerOnlyCtx)).toBe('seller 7');
+    });
+
+    it('scopes by both sellerId and storeId in Seller+Store scope', async () => {
+        const sellerInStoreCtx = {
+            seller: { id: 7 },
+            store: { id: 2, code: 'eu-store' },
+            isGlobal: false,
+        } as unknown as RequestContext;
+        queryBuilder.getRawMany.mockResolvedValue([]);
+        const service = new MetricsService(connection as unknown as TransactionalConnection);
+        const start = startOfDay(new Date('2026-07-15T12:00:00.000Z'));
+        const end = endOfDay(new Date('2026-07-15T12:00:00.000Z'));
+
+        await service.loadData(sellerInStoreCtx, start, end);
+
+        expect(queryBuilder.andWhere).toHaveBeenCalledTimes(3);
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.sellerId = :sellerId', {
+            sellerId: 7,
+        });
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(3, 'order.storeId = :storeId', {
+            storeId: 2,
+        });
+        expect(service.describeScope(sellerInStoreCtx)).toBe('seller 7 in store eu-store');
+    });
+
+    it('aggregates across all Stores while excluding split Seller sub-orders in Global scope', async () => {
+        const globalCtx = {
+            seller: undefined,
+            store: undefined,
+            isGlobal: true,
+        } as unknown as RequestContext;
+        queryBuilder.getRawMany.mockResolvedValue([]);
+        const service = new MetricsService(connection as unknown as TransactionalConnection);
+        const start = startOfDay(new Date('2026-07-15T12:00:00.000Z'));
+        const end = endOfDay(new Date('2026-07-15T12:00:00.000Z'));
+
+        await service.loadData(globalCtx, start, end);
+
+        expect(queryBuilder.andWhere).toHaveBeenCalledTimes(2);
+        expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.type != :sellerOrderType', {
+            sellerOrderType: OrderType.Seller,
+        });
+        expect(service.describeScope(globalCtx)).toBe('global scope');
+    });
+
+    it('fails closed with zeroed metrics when a non-global context has neither Store nor Seller', async () => {
+        const emptyCtx = {
+            seller: undefined,
+            store: undefined,
+            isGlobal: false,
+        } as unknown as RequestContext;
+        const service = new MetricsService(connection as unknown as TransactionalConnection);
+        const start = startOfDay(new Date('2026-07-15T12:00:00.000Z'));
+        const end = endOfDay(new Date('2026-07-16T12:00:00.000Z'));
+
+        const data = await service.loadData(emptyCtx, start, end);
+
+        expect(connection.getRepository).not.toHaveBeenCalled();
+        expect(queryBuilder.getRawMany).not.toHaveBeenCalled();
+        expect([...data.values()].map(d => [d.orderCount, d.orderTotal, d.averageOrderValue])).toEqual([
+            [0, 0, 0],
+            [0, 0, 0],
+        ]);
+        expect(service.describeScope(emptyCtx)).toBe('unscoped context');
     });
 
     it.each([
@@ -158,7 +244,7 @@ describe('Dashboard MetricsService', () => {
         const service = new MetricsService(connection as unknown as TransactionalConnection);
 
         await service.loadData(
-            ctx,
+            storeCtx,
             startOfDay(new Date('2026-07-15T12:00:00.000Z')),
             endOfDay(new Date('2026-07-15T12:00:00.000Z')),
         );

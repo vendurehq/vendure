@@ -21,9 +21,9 @@ declare const ctx: RequestContext;
 declare const facet: Facet;
 declare const stockLocation: StockLocation;
 
-// #490: channel-scoped custom fields are declared and read like other custom fields: entities loaded
+// #490: Store-scoped custom fields are declared and read like other custom fields: entities loaded
 // with a RequestContext have the values of its Channel on `customFields`.
-describe('channel-scoped custom fields of Facet (#490)', () => {
+describe('Store-scoped custom fields of Facet (#490)', () => {
     it('are part of customFields, like other custom fields', () => {
         expectTypeOf(facet.customFields.channelNote).toEqualTypeOf<string | null | undefined>();
     });

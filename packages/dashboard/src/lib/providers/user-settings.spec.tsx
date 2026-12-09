@@ -11,7 +11,7 @@ import { UserSettingsContext, type UserSettingsContextType, UserSettingsProvider
 
 const apiMock = vi.hoisted(() => ({ query: vi.fn(), mutate: vi.fn() }));
 
-vi.mock('../graphql/api.js', () => ({ api: apiMock }));
+vi.mock('../graphql/api.js', () => ({ api: apiMock, WITHOUT_SCOPE_HEADERS: {} }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -80,10 +80,10 @@ describe('UserSettingsProvider', () => {
         expect(context.settingsReady).toBe(true);
         expect(context.settings.displayLanguage).toBe('de');
 
-        await act(async () => context.setActiveChannelId('1'));
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(savedValues()).toEqual([
-            expect.objectContaining({ displayLanguage: 'de', activeChannelId: '1' }),
+            expect.objectContaining({ displayLanguage: 'de', activeScope: { kind: 'STORE', storeId: '1' } }),
         ]);
     });
 
@@ -94,8 +94,8 @@ describe('UserSettingsProvider', () => {
         await render();
 
         expect(context.settingsReady).toBe(false);
-        // The login sets the active channel before it invalidates the queries
-        await act(async () => context.setActiveChannelId('1'));
+        // The login sets the active scope before it invalidates the queries
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
@@ -108,17 +108,17 @@ describe('UserSettingsProvider', () => {
         expect(context.settingsReady).toBe(true);
         expect(context.settings.displayLanguage).toBe('de');
         expect(context.settings.tableSettings).toEqual({ products: { pageSize: 37 } });
-        // The stored value has no active channel, so it replaces the one which the login set
-        expect(context.settings.activeChannelId).toBe('');
+        // The stored value has no active scope, so it replaces the one which the login set
+        expect(context.settings.activeScope).toBeUndefined();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
-        // Stands in for the "Set active channel if needed" effect in AuthProvider
-        await act(async () => context.setActiveChannelId('1'));
+        // Stands in for the ScopeProvider saving the chosen scope
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '1' }));
         await flush();
         expect(savedValues()).toEqual([
             expect.objectContaining({
                 displayLanguage: 'de',
-                activeChannelId: '1',
+                activeScope: { kind: 'STORE', storeId: '1' },
                 tableSettings: { products: { pageSize: 37 } },
             }),
         ]);
@@ -190,7 +190,7 @@ describe('UserSettingsProvider', () => {
         await flush();
         expect(context.settingsReady).toBe(false);
 
-        await act(async () => context.setActiveChannelId('2'));
+        await act(async () => context.setActiveScope({ kind: 'STORE', storeId: '2' }));
         await flush();
         expect(apiMock.mutate).not.toHaveBeenCalled();
 
@@ -336,7 +336,13 @@ describe('UserSettingsProvider with AuthProvider', () => {
                               me: {
                                   id: session,
                                   identifier: session,
-                                  channels: [{ ...channels[session], code: session, permissions: [] }],
+                                  scopes: {
+                                      global: [],
+                                      stores: [
+                                          { storeId: channels[session].id, permissions: ['ReadSettings'] },
+                                      ],
+                                      sellers: [],
+                                  },
                               },
                               activeAdministrator: null,
                           }
@@ -404,7 +410,6 @@ describe('UserSettingsProvider with AuthProvider', () => {
             expect.objectContaining({
                 displayLanguage: 'en',
                 theme: 'dark',
-                activeChannelId: '3',
                 tableSettings: {},
             }),
         );

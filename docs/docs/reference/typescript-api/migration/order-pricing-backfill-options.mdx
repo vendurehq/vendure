@@ -1,0 +1,82 @@
+---
+title: "OrderPricingBackfillOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+The options of [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) and [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill).
+
+```ts title="Signature"
+interface OrderPricingBackfillOptions {
+    workers?: number;
+    chunkSize?: number;
+    v38RescaleRan?: boolean;
+    v38AmbiguousOrderLineQuantityBases?: Readonly<Record<string, number>>;
+    v38UpgradedAt?: Date;
+    isImportedOrder?: (order: { id: ID; customFields: Record<string, unknown> }) => boolean;
+    log?: (message: string) => void;
+}
+```
+
+<div className="members-wrapper">
+
+### workers
+
+<MemberInfo kind="property" type={`number`} default={`4`}   />
+
+Parallel workers, each with its own connection and its own range of order IDs. SQLite
+always uses 1. More than 1 needs window functions (`NTILE`): MySQL 8, MariaDB 10.2 or later.
+### chunkSize
+
+<MemberInfo kind="property" type={`number`} default={`500`}   />
+
+Orders per chunk. Each chunk is one transaction.
+### v38RescaleRan
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this
+database. It rescaled the item promotions of lines that were partly cancelled before 3.8;
+when it didn't run, the backfill rescales them as it would have. Such a line looks the same
+either way, so when the database has one, the backfill stops unless this is set, to `true`
+or `false`. On a shop that never ran 3.8, pass `false`.
+
+The backfill takes it as `false` without asking only when the database has no
+`pricingUpdatedAt` column, which v3.8 added. The v4 schema migration adds that column too,
+so this holds only when the backfill runs before it.
+### v38AmbiguousOrderLineQuantityBases
+
+<MemberInfo kind="property" type={`Readonly<Record<string, number>>`}   />
+
+The `ambiguousOrderLineQuantityBases` that were given to
+`rescaleOrderLinePromotionAdjustments()`, by OrderLine ID, if any.
+### v38UpgradedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+When the shop moved to Vendure 3.8. From then on, a cancellation rescaled the item
+promotions of its line. Without it, the backfill takes the earliest `pricingUpdatedAt`,
+which v3.8 added and sets on each pricing run. That can be later than the upgrade, because a
+repricing overwrites it and deleted orders take theirs with them, so pass this when the
+date is known. The result reports the time used.
+### isImportedOrder
+
+<MemberInfo kind="property" type={`(order: { id: <a href='/reference/typescript-api/common/id#id'>ID</a>; customFields: Record<string, unknown> }) => boolean`}   />
+
+Whether an order was imported from another platform, for example
+`order => order.customFields.isLegacyOrder`. The custom fields are as TypeORM reads them,
+except that a boolean is a boolean on every database. An imported order without a shipping line gets
+one with no ShippingMethod, from its stored `shipping` and `shippingWithTax`. Any difference
+from its stored totals goes into an "Imported order difference" surcharge, and its
+`pricingMeta` is `{ source: 'v3-import' }`.
+
+Without this option, an order with a stored `shipping` and no shipping line counts as
+imported.
+### log
+
+<MemberInfo kind="property" type={`(message: string) => void`}   />
+
+Called with a progress message after each chunk.
+
+
+</div>

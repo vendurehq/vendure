@@ -12,6 +12,7 @@ import {
     Order,
     Permission,
     RequestContext,
+    RequestContextService,
     SettingsStoreService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -113,6 +114,7 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
         private readonly configService: ConfigService,
         private readonly connection: TransactionalConnection,
         private readonly consent: McpConsentService,
+        private readonly requestContextService: RequestContextService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
     ) {}
 
@@ -511,9 +513,8 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
         };
     }
 
-    // Core reprices a cart into the request's currency on every change. A storefront sends the cart's
-    // currency with each request, but an MCP call has none, so the tool gets a copy of the context in
-    // the cart's currency.
+    // A cart is priced in its own Market, which an MCP call doesn't name, so the tool gets a copy of the
+    // context in the cart's Market. Then the prices it reads are those of the cart.
     private async inCartCurrency(
         tool: McpRegisteredTool,
         callContext: McpExecutionContext,
@@ -524,13 +525,11 @@ export class McpToolRegistryService implements OnApplicationBootstrap {
             return callContext;
         }
         const cart = await this.findCart(ctx);
-        if (!cart || cart.currencyCode === ctx.currencyCode) {
+        if (!cart) {
             return callContext;
         }
-        // Set the same private field core sets when it changes a cart's currency. findOrCreateActiveOrder
-        // in @vendure/mcp-sdk does the same; keep the two in step.
-        const cartCtx = ctx.copy();
-        (cartCtx as any)._currencyCode = cart.currencyCode;
+        // findOrCreateActiveOrder in @vendure/mcp-sdk does the same; keep the two in step.
+        const cartCtx = await this.requestContextService.forOrderMarket(ctx, cart);
         return { ...callContext, ctx: cartCtx };
     }
 

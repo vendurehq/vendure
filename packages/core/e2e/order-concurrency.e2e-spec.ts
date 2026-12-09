@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { HistoryEntryType } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     configureDefaultOrderProcess,
     defaultFulfillmentProcess,
     defaultPaymentProcess,
@@ -325,7 +326,7 @@ describeOnRealDb('Order concurrency', () => {
         const config = testConfig();
         const client = new SimpleGraphQLClient(
             config,
-            `http://localhost:${String(config.apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`,
+            `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`,
         );
         await client.asAnonymousUser();
         await client.query(getActiveOrderDocument);

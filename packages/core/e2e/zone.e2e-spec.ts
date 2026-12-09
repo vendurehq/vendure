@@ -75,9 +75,25 @@ describe('Zone resolver', () => {
     });
 
     it('zone.members field resolver', async () => {
-        const { activeChannel } = await adminClient.query(getActiveChannelWithZoneMembersDocument);
+        const { activeScope } = await adminClient.query(
+            graphql(`
+                query GetActiveScopeWithZoneMembers {
+                    activeScope {
+                        market {
+                            defaultShippingZone {
+                                id
+                                members {
+                                    id
+                                    name
+                                }
+                            }
+                        }
+                    }
+                }
+            `),
+        );
 
-        expect(activeChannel.defaultShippingZone?.members.length).toBe(2);
+        expect(activeScope.market?.defaultShippingZone?.members.length).toBe(2);
     });
 
     it('updateZone', async () => {

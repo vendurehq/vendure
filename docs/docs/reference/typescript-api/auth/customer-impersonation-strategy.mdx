@@ -1,0 +1,91 @@
+---
+title: "CustomerImpersonationStrategy"
+generated: true
+---
+## CustomerImpersonationStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/auth/customer-impersonation-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+Determines whether the administrator of the RequestContext may log in to the storefront as
+the given Customer. It is consulted by the `createCustomerImpersonationCode` mutation of the
+Admin API, after the check of the `ImpersonateCustomer` permission and after the Customer
+was found in the scope of the context.
+
+Use it to add rules, for example to limit an administrator to the Customers of the companies
+assigned to them. The [DefaultCustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#defaultcustomerimpersonationstrategy) allows every administrator
+with the `ImpersonateCustomer` permission in the Store of the context.
+
+*Example*
+
+```ts
+// Only Customers of the "key-accounts" group can be impersonated
+class KeyAccountsOnlyStrategy extends DefaultCustomerImpersonationStrategy {
+    private customerService: CustomerService;
+
+    init(injector: Injector) {
+        this.customerService = injector.get(CustomerService);
+    }
+
+    async canImpersonate(ctx: RequestContext, customer: Customer) {
+        if (!(await super.canImpersonate(ctx, customer))) {
+            return false;
+        }
+        const groups = await this.customerService.getCustomerGroups(ctx, customer.id);
+        return groups.some(group => group.name === 'key-accounts');
+    }
+}
+```
+
+:::info
+
+This is configured via the `authOptions.customerImpersonation.impersonationStrategy` property
+of your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface CustomerImpersonationStrategy extends InjectableStrategy {
+    canImpersonate(ctx: RequestContext, customer: Customer): boolean | Promise<boolean>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### canImpersonate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => boolean | Promise<boolean>`}   />
+
+Returns `true` if the active administrator of the context may log in as the Customer.
+
+
+</div>
+## DefaultCustomerImpersonationStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/auth/default-customer-impersonation-strategy.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+
+The default [CustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy). It allows an administrator who has the
+`ImpersonateCustomer` permission in the Store of the context to log in as any Customer which the
+administrator can see.
+
+```ts title="Signature"
+class DefaultCustomerImpersonationStrategy implements CustomerImpersonationStrategy {
+    canImpersonate(ctx: RequestContext, customer: Customer) => boolean | Promise<boolean>;
+}
+```
+* Implements: [`CustomerImpersonationStrategy`](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy)
+
+
+
+<div className="members-wrapper">
+
+### canImpersonate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => boolean | Promise<boolean>`}   />
+
+
+
+
+</div>

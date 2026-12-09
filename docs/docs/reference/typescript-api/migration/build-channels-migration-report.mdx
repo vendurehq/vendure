@@ -1,0 +1,238 @@
+---
+title: "BuildChannelsMigrationReport"
+generated: true
+---
+## buildChannelsMigrationReport
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="198" packageName="@vendure/core" since="4.0.0" />
+
+Reports what to check before and after [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), from the v3 tables, and
+suggests merges for the patterns it detects. It only reads, so it is safe to run against
+production before the v4 migration. `vendure migrate channels` prints it.
+
+- **Patterns:** regions, touchpoints, B2B segments, tenants and marketplace Sellers (see
+  [ChannelPatternKind](/reference/typescript-api/migration/build-channels-migration-report#channelpatternkind)). The detection compares the products, promotions, prices,
+  currencies, languages, tax zones and Customers of the Channels. It is a suggestion: the
+  migration turns every Channel into a Store, or a Seller, whatever the report says.
+- **Review items:** the Administrators with grants on the default Channel, Store Roles with
+  global-only permissions, shared StockLocations and their owners, the Promotions, ShippingMethods
+  and PaymentMethods which are copied, slug and SKU conflicts, and `PoolScoped` plugin entity rows
+  whose Channels span two pools.
+
+Pass the options you will migrate with. Without `poolForChannel` every Store is on the default
+pool, so `poolConflicts` is null. Seller Channels are left out of the patterns other than
+`marketplace`. The shared locations and the copies count them, as the migration does, and name
+those which go to the Seller as `Seller of <code>`.
+
+```ts title="Signature"
+function buildChannelsMigrationReport(queryRunner: QueryRunner, options: ChannelsMigrationReportOptions = {}, known: { sellerChannels?: SellerChannelClassification[] } = {}): Promise<ChannelsMigrationReport>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/build-channels-migration-report#channelsmigrationreportoptions'>ChannelsMigrationReportOptions</a>`} />
+
+### known
+
+<MemberInfo kind="parameter" type={`{ sellerChannels?: <a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelclassification'>SellerChannelClassification</a>[] }`} />
+
+## ChannelPatternKind
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+
+A pattern of v3 Channels which the report of `vendure migrate channels` detects:
+
+- `regions`: regions of one brand, with mostly the same products and promotions, which differ in
+  currency, language or tax zone. They can be merged into Markets of one Store.
+- `touchpoints`: the same products and prices, with another token. They can be merged into
+  SalesChannels of one Store.
+- `b2bSegments`: the products of the default Channel at other prices, for some Customers. They
+  can be merged into price lists for customer groups in the default Channel's Store.
+- `b2bSegmentsWithOtherProducts`: B2B segments with their own product subset. No automatic merge:
+  price lists and a buyer catalog plugin can replace them.
+- `tenants`: Channels on their own CustomerPool, or with products and Customers which no other
+  Channel shares. Nothing to merge: they stay separate Stores.
+- `marketplace`: the Seller Channels which the migration converts to Sellers.
+
+```ts title="Signature"
+type ChannelPatternKind = | 'regions'
+    | 'touchpoints'
+    | 'b2bSegments'
+    | 'b2bSegmentsWithOtherProducts'
+    | 'tenants'
+    | 'marketplace'
+```
+## ChannelPattern
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
+
+A detected pattern of v3 Channels, with what the report suggests for it. The migration changes
+nothing for it: every Channel becomes a Store, or a Seller.
+
+```ts title="Signature"
+interface ChannelPattern {
+    kind: ChannelPatternKind;
+    channelCodes: string[];
+    signals: string[];
+    mergeInto: 'markets' | 'salesChannels' | 'priceLists' | null;
+    suggestion: string;
+}
+```
+
+<div className="members-wrapper">
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/build-channels-migration-report#channelpatternkind'>ChannelPatternKind</a>`}   />
+
+
+### channelCodes
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### signals
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### mergeInto
+
+<MemberInfo kind="property" type={`'markets' | 'salesChannels' | 'priceLists' | null`}   />
+
+
+### suggestion
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## ChannelsMigrationMethodCopy
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+
+A Promotion, ShippingMethod or PaymentMethod which several Stores used: the migration keeps it
+in one Store and copies it to each of the others.
+
+```ts title="Signature"
+interface ChannelsMigrationMethodCopy {
+    entity: 'Promotion' | 'ShippingMethod' | 'PaymentMethod';
+    id: string;
+    name: string;
+    ownerChannelCode: string;
+    copyChannelCodes: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`'<a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>' | '<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>' | '<a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>'`}   />
+
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### ownerChannelCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### copyChannelCodes
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## ChannelsMigrationReport
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
+
+The report of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport).
+
+```ts title="Signature"
+interface ChannelsMigrationReport {
+    patterns: ChannelPattern[];
+    review: {
+        /**
+         * The Administrators with grants on the default Channel, which saw every Channel's data
+         * in v3, and where `defaultChannelAssignments` puts their grants.
+         */
+        defaultChannelAdmins: RoleAssignmentMigrationPreview['defaultChannelGrants'] | null;
+        /** Roles which become owned by a Store and hold permissions which apply only globally. */
+        storeRolesWithGlobalOnlyPermissions:
+            | RoleAssignmentMigrationPreview['storeRolesWithGlobalOnlyPermissions']
+            | null;
+        /**
+         * StockLocations which several Stores use, with the owner the migration chooses. An owner
+         * which is a Seller Channel is named `Seller of <code>`: its locations go to the Seller.
+         */
+        sharedStockLocations: Array<{
+            id: string;
+            name: string;
+            ownerChannelCode: string;
+            channelCodes: string[];
+        }>;
+        methodCopies: ChannelsMigrationMethodCopy[];
+        slugConflicts: SlugConflict[];
+        /**
+         * SKUs which variants of the same predicted owner share: a Product which is assigned to one
+         * Channel other than the default Channel becomes owned by its Store, the others are global.
+         * SKUs are compared exactly; MySQL and MariaDB may also find SKUs which differ in case.
+         */
+        skuConflicts: Array<{ owner: string; sku: string; variantIds: string[] }>;
+        /**
+         * Rows of `PoolScoped` plugin entities whose Channels have Stores in more than one pool:
+         * the migration leaves them as they are. Null without `poolForChannel`, which decides the
+         * pools: without it, every Store is on the default pool.
+         */
+        poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;
+    };
+}
+```
+
+<div className="members-wrapper">
+
+### patterns
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/build-channels-migration-report#channelpattern'>ChannelPattern</a>[]`}   />
+
+
+### review
+
+<MemberInfo kind="property" type={`{         /**          * The Administrators with grants on the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>, which saw every <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s data          * in v3, and where \`defaultChannelAssignments\` puts their grants.          */         defaultChannelAdmins: <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['defaultChannelGrants'] | null;         /** Roles which become owned by a <a href='/reference/typescript-api/entities/store#store'>Store</a> and hold permissions which apply only globally. */         storeRolesWithGlobalOnlyPermissions:             | <a href='/reference/typescript-api/migration/preview-role-assignment-migration#roleassignmentmigrationpreview'>RoleAssignmentMigrationPreview</a>['storeRolesWithGlobalOnlyPermissions']             | null;         /**          * StockLocations which several Stores use, with the owner the migration chooses. An owner          * which is a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> is named \`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> of <code>\`: its locations go to the <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>.          */         sharedStockLocations: Array<{             id: string;             name: string;             ownerChannelCode: string;             channelCodes: string[];         }>;         methodCopies: <a href='/reference/typescript-api/migration/build-channels-migration-report#channelsmigrationmethodcopy'>ChannelsMigrationMethodCopy</a>[];         slugConflicts: <a href='/reference/typescript-api/migration/slug-conflict#slugconflict'>SlugConflict</a>[];         /**          * SKUs which variants of the same predicted owner share: a <a href='/reference/typescript-api/entities/product#product'>Product</a> which is assigned to one          * <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> other than the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> becomes owned by its <a href='/reference/typescript-api/entities/store#store'>Store</a>, the others are global.          * SKUs are compared exactly; MySQL and MariaDB may also find SKUs which differ in case.          */         skuConflicts: Array<{ owner: string; sku: string; variantIds: string[] }>;         /**          * Rows of \`<a href='/reference/typescript-api/entities/interfaces#poolscoped'>PoolScoped</a>\` plugin entities whose Channels have Stores in more than one pool:          * the migration leaves them as they are. Null without \`poolForChannel\`, which decides the          * pools: without it, every <a href='/reference/typescript-api/entities/store#store'>Store</a> is on the default pool.          */         poolConflicts: Array<{ entity: string; id: string; pools: string[] }> | null;     }`}   />
+
+
+
+
+</div>
+## ChannelsMigrationReportOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="157" packageName="@vendure/core" since="4.0.0" />
+
+Options of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport): those of the migration that change what it
+reports.
+
+```ts title="Signature"
+type ChannelsMigrationReportOptions = Pick<
+    ChannelsMigrationOptions,
+    'defaultChannelAssignments' | 'poolForChannel' | 'sellerChannels' | 'entities'
+>
+```

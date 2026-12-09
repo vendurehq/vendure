@@ -4,6 +4,7 @@ import { summate } from '@vendure/common/lib/shared-utils';
 import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
+import type { NotPurchasableReason } from '../../common/error/errors';
 import { PricedAdjustment, PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import {
     isQuotedLine,
@@ -12,17 +13,19 @@ import {
 } from '../../common/order-pricing/price-arithmetic';
 import { roundMoney } from '../../common/round-money';
 import { grossPriceOf, netPriceOf } from '../../common/tax-utils';
+import { AppliedPriceList } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomOrderLineFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Money } from '../money.decorator';
+import { OrderLineGroup } from '../order-line-group/order-line-group.entity';
 import type { CancellationLine } from '../order-line-reference/cancellation-line.entity';
 import { OrderLineReference } from '../order-line-reference/order-line-reference.entity';
 import { Order } from '../order/order.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
 import { Allocation } from '../stock-movement/allocation.entity';
 import { Cancellation } from '../stock-movement/cancellation.entity';
@@ -45,14 +48,19 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The {@link Channel} of the {@link Seller} for a multivendor setup.
+     * The {@link Seller} whose offer the line is, or `null` for the shop's own offer. It is set when
+     * the line is added, from the `sellerId` of the input, which needs the Seller's approved
+     * {@link Listing} of the variant in the Store. It is part of what makes a line: the same variant
+     * from two Sellers is two lines. The {@link OrderSellerStrategy} splits the Order by it.
+     *
+     * @since 4.0.0
      */
     @Index()
-    @ManyToOne(type => Channel, { nullable: true, onDelete: 'SET NULL' })
-    sellerChannel?: Channel;
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
 
     @EntityId({ nullable: true })
-    sellerChannelId?: ID;
+    sellerId?: ID | null;
 
     /**
      * @description
@@ -95,6 +103,30 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     @ManyToOne(type => Order, order => order.lines, { onDelete: 'CASCADE' })
     order: Order;
 
+    /**
+     * @description
+     * The kit which the line is a component of, or `null` for a line which is not part of a kit.
+     * See {@link VariantComponentStrategy}.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => OrderLineGroup, group => group.lines, { nullable: true, onDelete: 'CASCADE' })
+    group?: OrderLineGroup | null;
+
+    @EntityId({ nullable: true })
+    groupId?: ID | null;
+
+    /**
+     * @description
+     * For a line of an {@link OrderLineGroup}: the units of the component which one unit of the kit
+     * contains. Fixed when the group is created. `null` for a line which is not part of a kit.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'int', nullable: true })
+    groupQuantity?: number | null;
+
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];
 
@@ -130,24 +162,37 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The line total returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`, in the
-     * same tax basis as `listPrice`. When set, the line prices derive from this total rather than
-     * from `listPrice`, which then holds the rounded unit price for display only.
+     * The line total that `OrderItemPriceCalculationStrategy.calculateLinePrices` returned in this
+     * request, in the same tax basis as `listPrice`, for `quotedQuantity` units. While the line has
+     * that quantity, its prices derive from this total rather than from `listPrice`, which then holds
+     * the rounded unit price. It isn't stored: a line read from the database is priced from its
+     * stored line price.
      *
      * @internal
      */
-    @Money({ nullable: true })
     quotedLinePrice?: number | null;
 
     /**
      * @description
-     * The quantity that `quotedLinePrice` covers. It is kept when units are cancelled, so the
-     * quote can be scaled to the remaining quantity without requesting a new one.
+     * The quantity that `quotedLinePrice` covers.
      *
      * @internal
      */
-    @Column({ type: 'int', nullable: true })
     quotedQuantity?: number | null;
+
+    /**
+     * @description
+     * The {@link PriceList} that `listPrice` comes from, as the `metadata.appliedPriceList` of the
+     * price calculation that set it. A quote from `calculateLinePrices` records the
+     * `metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
+     * example a price that an outer layer replaced without naming a list, or a line priced before
+     * v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
+     * deleted.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    appliedPriceList: AppliedPriceList | null;
 
     /**
      * @description
@@ -199,6 +244,37 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      */
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+
+    /**
+     * @description
+     * Why the line can't be bought, as found by the last check of the line, or `null` when it can.
+     * It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
+     *
+     * @since 4.0.0
+     */
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
+
+    /**
+     * @description
+     * Whether the customer may remove the line in the Shop API. Always `true` for a line that the
+     * customer added. For a line with a `pricingKey`, the {@link OrderPricingStrategy} sets it.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    customerCanRemove: boolean;
+
+    /**
+     * @description
+     * Whether the customer may change the quantity of the line in the Shop API. Always `true` for a
+     * line that the customer added. For a line with a `pricingKey`, the {@link OrderPricingStrategy}
+     * sets it.
+     *
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    customerCanChangeQuantity: boolean;
 
     // The stored prices. The OrderPricingStrategy sets them and nothing derives them on read.
 
@@ -394,8 +470,8 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
         if (includesTax === this.listPriceIncludesTax) {
             return roundMoney(amount);
         }
-        // Promotions run while absolute tax amounts are detached (see OrderCalculator), so the
-        // conversion always uses the rate.
+        // Promotions run while absolute tax amounts are detached (see DefaultOrderPricingStrategy),
+        // so the conversion always uses the rate.
         return roundMoney(
             includesTax ? netPriceOf(amount, this.taxRate) : grossPriceOf(amount, this.taxRate),
         );
@@ -431,12 +507,13 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
      * @description
      * Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
      * the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-     * quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
-     * before the Order is priced again with its promotions frozen.
+     * quantity. Used where an order modification lowers a line's quantity, before the Order is
+     * priced again with its promotions frozen.
      *
      * A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
      * record of the discount that had applied is kept for plugins and accounting exports.
      */
+    // OSS-1839: only the v3 price arithmetic specs call this. It goes with that code.
     setQuantityRescalingAdjustments(newQuantity: number) {
         if (0 < newQuantity && 0 < this.quantity) {
             const scaleFactor = newQuantity / this.quantity;
@@ -476,14 +553,16 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 
     /**
      * @description
-     * The unit price that a promotion should discount, in the requested tax basis. For a line priced
-     * by `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
-     * quantity, before rounding, so a percentage discount matches the quoted line total. For other
-     * lines it is `unitPrice` or `unitPriceWithTax`.
+     * The unit price that a promotion should discount, in the requested tax basis: the line price
+     * divided by the quantity, before rounding. For a line priced by
+     * `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
+     * quantity. For other lines it is the `listPrice` converted to the requested tax basis. Since it
+     * is not rounded, a percentage discount on the unit price matches the same discount on the line
+     * total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithTax`.
      *
      * @example
      * ```ts
-     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+     * const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
      * return -unitPrice * (args.discount / 100);
      * ```
      *
@@ -495,10 +574,14 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
 }
 
 /**
- * An adjustment as stored on a line or shipping line: `amount` is net and `amountWithTax` gross.
- * In a pricing working copy `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
+ * @description
+ * An adjustment as stored on an OrderLine or ShippingLine: `amount` is net and `amountWithTax`
+ * gross. Rows written before 4.0 have no `amountWithTax`. In a pricing working copy
+ * `amountWithTax` is absent and `amount` is in the basis of `listPrice`.
+ *
+ * @internal
  */
-type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
+export type StoredAdjustment = Adjustment & Partial<Pick<PricedAdjustment, 'amountWithTax'>>;
 
 /**
  * @description
@@ -522,6 +605,7 @@ export function groupDiscounts(adjustments: StoredAdjustment[] | undefined): Dis
                 description: adjustment.description,
                 amount: adjustment.amount,
                 amountWithTax,
+                ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
             });
         }
     }

@@ -293,8 +293,11 @@ msgstr "Activity"
 msgid "Grants"
 msgstr "Grants"
 
-msgid "The client will act on this channel:"
-msgstr "The client will act on this channel:"
+msgid "The client will act on this store:"
+msgstr "The client will act on this store:"
+
+msgid "The client will act across all stores (global scope)."
+msgstr "The client will act across all stores (global scope)."
 
 msgid "This destination is not on the application's own host ({clientHost}). Only approve if you expect the code to be sent there."
 msgstr "This destination is not on the application's own host ({clientHost}). Only approve if you expect the code to be sent there."

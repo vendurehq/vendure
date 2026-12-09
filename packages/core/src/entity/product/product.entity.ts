@@ -2,7 +2,7 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Asset } from '../asset/asset.entity';
@@ -15,8 +15,11 @@ import { Channel } from '../channel/channel.entity';
 import { CustomProductFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { FacetValue } from '../facet-value/facet-value.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductVariant } from '../product-variant/product-variant.entity';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { ProductAsset } from './product-asset.entity';
 import { ProductTranslation } from './product-translation.entity';
@@ -28,14 +31,20 @@ import { ProductTranslation } from './product-translation.entity';
  *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class Product
     extends VendureEntity
-    implements Translatable, HasCustomFields, ChannelAware, SoftDeletable
+    implements Translatable, HasCustomFields, ChannelAware, SoftDeletable, Owned
 {
     constructor(input?: DeepPartial<Product>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -74,8 +83,14 @@ export class Product
     facetValues: FacetValue[];
 
     @ManyToMany(type => Channel, channel => channel.products)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
+    // point at Stores, and each Store has the id of the Channel it mirrors.
+    @JoinTable({
+        name: 'product_store',
+        joinColumn: { name: 'productId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 
     @Column(type => CustomProductFields)
@@ -83,7 +98,7 @@ export class Product
 
     /**
      * @description
-     * Returns the values of the Product's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Product's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. A Product loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.

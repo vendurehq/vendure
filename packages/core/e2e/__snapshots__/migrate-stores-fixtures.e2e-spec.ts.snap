@@ -1,0 +1,1124 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`v3 multi-channel fixtures > 'b2b_segments' > has the expected data in each channel 1`] = `
+{
+  "default": {
+    "admins": [
+      "sales",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "retail@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+      "Regular PaymentSettled USD",
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "education-payment",
+      "trade-payment",
+      "wholesale-payment",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "bulk",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"sales"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "education-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+      "trade-shipping",
+      "wholesale-shipping",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "education": {
+    "admins": [],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "school@example.com default Schools",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "education-payment",
+    ],
+    "prices": [
+      "LAMP USD 4320",
+      "MUG USD 540",
+      "POSTER USD 2160",
+      "TSHIRT USD 1080",
+      "TSHIRT-L USD 1296",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"channel":"education"}",
+      "fixture.theme "education-theme"",
+    ],
+    "shippingMethods": [
+      "education-shipping",
+    ],
+    "stockLocations": [],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "trade": {
+    "admins": [
+      "key-accounts",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [],
+    "collections": [],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "builder@example.com default Tradespeople",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "trade-payment",
+    ],
+    "prices": [
+      "LAMP USD 3840",
+      "POSTER USD 1920",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "poster",
+    ],
+    "promotions": [],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"key-accounts"}",
+      "fixture.tableFilters {"channel":"trade"}",
+      "fixture.theme "trade-theme"",
+    ],
+    "shippingMethods": [
+      "trade-shipping",
+    ],
+    "stockLocations": [
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "POSTER",
+    ],
+  },
+  "wholesale": {
+    "admins": [
+      "key-accounts",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "wholesale@example.com default Wholesalers",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "wholesale-payment",
+    ],
+    "prices": [
+      "LAMP USD 3360",
+      "MUG USD 420",
+      "POSTER USD 1680",
+      "TSHIRT USD 840",
+      "TSHIRT-L USD 1008",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "bulk",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"key-accounts"}",
+      "fixture.tableFilters {"channel":"wholesale"}",
+      "fixture.theme "wholesale-theme"",
+    ],
+    "shippingMethods": [
+      "wholesale-shipping",
+    ],
+    "stockLocations": [
+      "Wholesale Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each channel 1`] = `
+{
+  "at": {
+    "admins": [
+      "dach",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "EUR",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [],
+    "paymentMethods": [],
+    "prices": [
+      "MUG EUR 660",
+      "POSTER EUR 2640",
+      "TSHIRT EUR 1320",
+      "TSHIRT-L EUR 1584",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"dach"}",
+      "fixture.tableFilters {"channel":"at"}",
+      "fixture.theme "at-theme"",
+    ],
+    "shippingMethods": [],
+    "stockLocations": [
+      "EU Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "ch": {
+    "admins": [
+      "dach",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "CHF",
+      "EUR",
+    ],
+    "customers": [
+      "ben@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled CHF",
+    ],
+    "paymentMethods": [
+      "ch-payment",
+    ],
+    "prices": [
+      "LAMP CHF 9600",
+      "LAMP EUR 7200",
+      "MUG CHF 1200",
+      "MUG EUR 900",
+      "TSHIRT CHF 2400",
+      "TSHIRT EUR 1800",
+      "TSHIRT-L CHF 2880",
+      "TSHIRT-L EUR 2160",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"dach"}",
+      "fixture.tableFilters {"channel":"ch"}",
+      "fixture.theme "ch-theme"",
+    ],
+    "shippingMethods": [
+      "ch-shipping",
+    ],
+    "stockLocations": [
+      "Swiss Warehouse",
+    ],
+    "taxZone": "Switzerland",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "de": {
+    "admins": [
+      "dach",
+      "de-catalog",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "EUR",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled EUR",
+    ],
+    "paymentMethods": [
+      "de-payment",
+    ],
+    "prices": [
+      "MUG EUR 600",
+      "POSTER EUR 2400",
+      "TSHIRT EUR 1200",
+      "TSHIRT-L EUR 1440",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"dach"}",
+      "fixture.tableFilters {"admin":"de-catalog"}",
+      "fixture.tableFilters {"channel":"de"}",
+      "fixture.theme "de-theme"",
+    ],
+    "shippingMethods": [
+      "de-shipping",
+    ],
+    "stockLocations": [
+      "EU Warehouse",
+    ],
+    "taxZone": "Germany",
+    "variants": [
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "default": {
+    "admins": [
+      "head-office",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled CHF",
+      "Regular PaymentSettled EUR",
+    ],
+    "paymentMethods": [
+      "ch-payment",
+      "de-payment",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"head-office"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "ch-shipping",
+      "de-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "EU Warehouse",
+      "Swiss Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'single_shop' > has the expected data in each channel 1`] = `
+{
+  "default": {
+    "admins": [
+      "orders",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default VIP",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "default-payment",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"orders"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "default-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Default Stock Location",
+      "Second Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'tenants' > has the expected data in each channel 1`] = `
+{
+  "acme": {
+    "admins": [
+      "acme-admin",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "acme-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com acme",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "acme-payment",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "TSHIRT USD 1200",
+      "TSHIRT-L USD 1440",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "tshirt",
+    ],
+    "promotions": [
+      "acme-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"acme-admin"}",
+      "fixture.tableFilters {"channel":"acme"}",
+      "fixture.theme "acme-theme"",
+    ],
+    "shippingMethods": [
+      "acme-shipping",
+    ],
+    "stockLocations": [
+      "Acme Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "MUG",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "default": {
+    "admins": [
+      "platform",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "Plants",
+      "acme-picks",
+      "globex-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "acme-payment",
+      "globex-payment",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "acme-sale",
+      "globex-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"platform"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "acme-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "globex-shipping",
+      "standard-shipping",
+    ],
+    "stockLocations": [
+      "Acme Warehouse",
+      "Default Stock Location",
+      "Globex Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "globex": {
+    "admins": [
+      "globex-admin",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [],
+    "collections": [
+      "globex-picks",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com globex",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "globex-payment",
+    ],
+    "prices": [
+      "LAMP USD 7200",
+      "POSTER USD 3600",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "lamp",
+      "poster",
+    ],
+    "promotions": [
+      "globex-sale",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"globex-admin"}",
+      "fixture.tableFilters {"channel":"globex"}",
+      "fixture.theme "globex-theme"",
+    ],
+    "shippingMethods": [
+      "globex-shipping",
+    ],
+    "stockLocations": [
+      "Globex Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "POSTER",
+    ],
+  },
+}
+`;
+
+exports[`v3 multi-channel fixtures > 'touchpoints' > has the expected data in each channel 1`] = `
+{
+  "app": {
+    "admins": [
+      "support",
+    ],
+    "apiKeyAssignments": [
+      "integration",
+    ],
+    "apiKeys": [
+      "integration",
+    ],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "app-payment",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "POSTER USD 2400",
+      "TSHIRT USD 1200",
+      "TSHIRT-L USD 1440",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"support"}",
+      "fixture.tableFilters {"channel":"app"}",
+      "fixture.theme "app-theme"",
+    ],
+    "shippingMethods": [
+      "app-shipping",
+    ],
+    "stockLocations": [
+      "App Pickup Point",
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "default": {
+    "admins": [
+      "manager",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "Plants",
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "app-payment",
+      "web-payment",
+    ],
+    "prices": [
+      "LAMP USD 4000",
+      "MUG USD 500",
+      "POSTER USD 2000",
+      "TSHIRT USD 1000",
+      "TSHIRT-L USD 1200",
+    ],
+    "pricesIncludeTax": false,
+    "products": [
+      "lamp",
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"manager"}",
+      "fixture.tableFilters {"channel":"default"}",
+      "fixture.theme "default-theme"",
+    ],
+    "shippingMethods": [
+      "app-shipping",
+      "express-shipping",
+      "express-shipping-taxed",
+      "standard-shipping",
+      "web-shipping",
+    ],
+    "stockLocations": [
+      "App Pickup Point",
+      "Default Stock Location",
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "LAMP",
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+  "web": {
+    "admins": [
+      "support",
+    ],
+    "apiKeyAssignments": [],
+    "apiKeys": [],
+    "assets": [
+      "derick-david-409858-unsplash.jpg",
+    ],
+    "collections": [
+      "featured",
+    ],
+    "currencies": [
+      "USD",
+    ],
+    "customers": [
+      "ann@example.com default",
+    ],
+    "facetValues": [
+      "apparel",
+      "decor",
+      "kitchen",
+    ],
+    "facets": [
+      "category",
+    ],
+    "optionGroups": [
+      "tshirt-size",
+    ],
+    "orders": [
+      "Regular PaymentSettled USD",
+    ],
+    "paymentMethods": [
+      "web-payment",
+    ],
+    "prices": [
+      "MUG USD 600",
+      "POSTER USD 2400",
+      "TSHIRT USD 1200",
+      "TSHIRT-L USD 1440",
+    ],
+    "pricesIncludeTax": true,
+    "products": [
+      "mug",
+      "poster",
+      "tshirt",
+    ],
+    "promotions": [
+      "welcome",
+    ],
+    "seller": "Default Seller",
+    "settings": [
+      "fixture.tableFilters {"admin":"support"}",
+      "fixture.tableFilters {"channel":"web"}",
+      "fixture.theme "web-theme"",
+    ],
+    "shippingMethods": [
+      "web-shipping",
+    ],
+    "stockLocations": [
+      "Shared Warehouse",
+    ],
+    "taxZone": "Europe",
+    "variants": [
+      "MUG",
+      "POSTER",
+      "TSHIRT",
+      "TSHIRT-L",
+    ],
+  },
+}
+`;

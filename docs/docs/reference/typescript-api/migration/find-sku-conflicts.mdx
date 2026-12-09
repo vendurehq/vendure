@@ -1,0 +1,43 @@
+---
+title: "FindSkuConflicts"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_sku_conflicts.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+
+Lists the SKUs that break the v4 rule that a ProductVariant's SKU is unique per owner: among the
+variants of global Products, and among those of each Store's and each Seller's Products. Deleted
+variants and Products, and empty SKUs, are ignored. SKUs are compared as the database compares
+them, which on MySQL and MariaDB usually ignores case, as the check in v4 does.
+
+Before v4 SKUs did not have to be unique, so an existing database can hold such duplicates.
+They keep their SKU, and can be edited as long as the SKU is not changed, but no other variant
+of the same owner can take it. Call it after [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog), which sets the owners:
+
+*Example*
+
+```ts
+import { findSkuConflicts, formatSkuConflicts, migrateStoreCatalog } from '@vendure/core';
+
+export class V4StoreCatalog1700000000000 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<void> {
+        await migrateStoreCatalog(queryRunner);
+        // e.g. "1 SKU conflict(s) found:
+        //       SKU "TSHIRT" between global products: variant ids 4, 5"
+        console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<void> {}
+}
+```
+
+This helper only reads.
+
+```ts title="Signature"
+function findSkuConflicts(queryRunner: QueryRunner): Promise<SkuConflict[]>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

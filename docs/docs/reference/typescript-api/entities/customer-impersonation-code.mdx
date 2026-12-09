@@ -1,0 +1,87 @@
+---
+title: "CustomerImpersonationCode"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/customer-impersonation-code/customer-impersonation-code.entity.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+
+A one-time code which an [Administrator](/reference/typescript-api/entities/administrator#administrator) creates to log in to the storefront as a
+[Customer](/reference/typescript-api/entities/customer#customer). The storefront exchanges the code for an impersonation session with the
+`startImpersonationSession` mutation of the Shop API.
+
+Only the SHA-256 hash of the code is stored. The exchange deletes the row, so a code can be
+used once only.
+
+```ts title="Signature"
+class CustomerImpersonationCode extends VendureEntity {
+    constructor(input?: DeepPartial<CustomerImpersonationCode>)
+    @Index({ unique: true })
+    @Column()
+    codeHash: string;
+    @Column()
+    expiresAt: Date;
+    @EntityId()
+    administratorId: ID;
+    @ManyToOne(type => Administrator, { onDelete: 'CASCADE' })
+    administrator: Administrator;
+    @EntityId()
+    customerId: ID;
+    @ManyToOne(type => Customer, { onDelete: 'CASCADE' })
+    customer: Customer;
+    @EntityId({ nullable: true })
+    storeId: ID | null;
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
+    store: Store | null;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### codeHash
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### expiresAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+### administratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### administrator
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>`}   />
+
+
+### customerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### customer
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+The [Store](/reference/typescript-api/entities/store#store) in which the code can be exchanged, and to which the session is bound.
+Null if the code can be exchanged in every Store of the Customer's pool: this is the case
+only for a code which an administrator with the global permission created in a global
+context.
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+
+
+</div>

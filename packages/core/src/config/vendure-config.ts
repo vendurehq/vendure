@@ -5,10 +5,14 @@ import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { ValidationContext } from 'graphql';
 import { DataSourceOptions } from 'typeorm';
 
+import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
+import type { Customer } from '../entity/customer/customer.entity';
+import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
+import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
 import { ScheduledTask } from '../scheduler/scheduled-task';
 import { SchedulerStrategy } from '../scheduler/scheduler-strategy';
 
@@ -18,19 +22,21 @@ import { AssetNamingStrategy } from './asset-naming-strategy/asset-naming-strate
 import { AssetPreviewStrategy } from './asset-preview-strategy/asset-preview-strategy';
 import { AssetStorageStrategy } from './asset-storage-strategy/asset-storage-strategy';
 import { AuthenticationStrategy } from './auth/authentication-strategy';
-import { CustomerChannelAssignmentStrategy } from './auth/customer-channel-assignment-strategy';
+import { CustomerImpersonationStrategy } from './auth/customer-impersonation-strategy';
+import { CustomerStoreLinkStrategy } from './auth/customer-store-link-strategy';
 import { EntityAccessControlStrategy } from './auth/entity-access-control-strategy';
-import { IdentityScopeStrategy } from './auth/identity-scope-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
+import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
+import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
+import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
-import { ProductVariantPriceSelectionStrategy } from './catalog/product-variant-price-selection-strategy';
-import { ProductVariantPriceUpdateStrategy } from './catalog/product-variant-price-update-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
@@ -41,6 +47,7 @@ import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
 import { FulfillmentProcess } from './fulfillment/fulfillment-process';
 import { JobQueueStrategy } from './job-queue/job-queue-strategy';
 import { VendureLogger } from './logger/vendure-logger';
+import { MarketResolutionStrategy } from './market/market-resolution-strategy';
 import { ActiveOrderStrategy } from './order/active-order-strategy';
 import { ChangedPriceHandlingStrategy } from './order/changed-price-handling-strategy';
 import { GuestCheckoutStrategy } from './order/guest-checkout-strategy';
@@ -57,6 +64,7 @@ import { OrderRecalculationStrategy } from './order/order-recalculation-strategy
 import { OrderSellerStrategy } from './order/order-seller-strategy';
 import { PromotionFreezeStrategy } from './order/promotion-freeze-strategy';
 import { StockAllocationStrategy } from './order/stock-allocation-strategy';
+import { StockReservationStrategy } from './order/stock-reservation-strategy';
 import { PaymentMethodEligibilityChecker } from './payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from './payment/payment-method-handler';
 import { PaymentProcess } from './payment/payment-process';
@@ -74,7 +82,7 @@ import { EncryptionStrategy } from './system/encryption-strategy';
 import { ErrorHandlerStrategy } from './system/error-handler-strategy';
 import { InstrumentationStrategy } from './system/instrumentation-strategy';
 import { SecretAccessStrategy } from './system/secret-access-strategy';
-import { OrderTaxCalculationStrategy } from './tax/order-tax-calculation-strategy';
+import { OrderTaxRounding } from './tax/order-tax-rounding';
 import { TaxLineCalculationStrategy } from './tax/tax-line-calculation-strategy';
 import { TaxZoneStrategy } from './tax/tax-zone-strategy';
 
@@ -148,13 +156,79 @@ export interface ApiOptions {
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
     /**
      * @description
+     * The name of the request header, or query parameter, which contains the token of the
+     * request's {@link SalesChannel}, and so names its Store.
+     *
+     * A request which sends no token in it may send it in `channelTokenKey` instead, which is
+     * deprecated.
+     *
+     * A Shop API request which sends no token gets its Store's only SalesChannel. When the Store
+     * has several SalesChannels, such a request fails: it must name one. Admin API requests and
+     * custom routes without a token get the Store's default SalesChannel. A token in this key which
+     * names no SalesChannel and no Channel fails, also when there is a single Channel; one in the
+     * deprecated `channelTokenKey` then gives that Channel, as before v4.0.
+     *
+     * @default 'vendure-sales-channel-token'
+     * @since 4.0.0
+     */
+    salesChannelTokenKey?: string;
+    /**
+     * @description
      * The name of the property which contains the token of the
      * active channel. This property can be included either in
      * the request header or as a query string.
      *
+     * Since v4.0, a token names a {@link SalesChannel}, and is sent in `salesChannelTokenKey`.
+     * A token in this one is still read when there is none in `salesChannelTokenKey`.
+     *
      * @default 'vendure-token'
+     * @deprecated Send the token in `salesChannelTokenKey`.
      */
     channelTokenKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the request's
+     * {@link Market} by its code. The {@link DefaultMarketResolutionStrategy} reads it.
+     *
+     * @default 'vendure-market'
+     * @since 4.0.0
+     */
+    marketCodeKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the {@link Store} of an
+     * Admin API request by its id. The administrator must hold a role assignment which covers the
+     * Store: a global one, or one in that Store. A request which names a Store it does not cover
+     * fails with a `ForbiddenError`.
+     *
+     * A request without it is global for a global administrator. The deprecated `channelTokenKey`
+     * is still read when it is not sent, and gives the Store of that Channel.
+     *
+     * @default 'vendure-store'
+     * @since 4.0.0
+     */
+    storeHeaderKey?: string;
+    /**
+     * @description
+     * The name of the request header, or query parameter, which names the {@link Seller} of an
+     * Admin API request by its id, and so makes it a Seller context. The administrator must hold a
+     * role assignment which covers the Seller: a global one, or one for that Seller. A request
+     * which names a Seller it does not cover fails with a `ForbiddenError`.
+     *
+     * An administrator whose only role assignments are for one Seller does not need to send it.
+     *
+     * @default 'vendure-seller'
+     * @since 4.0.0
+     */
+    sellerHeaderKey?: string;
+    /**
+     * @description
+     * Picks the {@link Market} of each request which has a Store.
+     *
+     * @default DefaultMarketResolutionStrategy
+     * @since 4.0.0
+     */
+    marketResolutionStrategy?: MarketResolutionStrategy;
     /**
      * @description
      * Set the CORS handling for the server. See the [express CORS docs](https://github.com/expressjs/cors#configuration-options).
@@ -572,6 +646,9 @@ export interface AuthOptions {
      * Allows custom Permissions to be defined, which can be used to restrict access to custom
      * GraphQL resolvers defined in plugins.
      *
+     * Each definition may list the `scopes` at which it applies: `global`, `store` and `seller`.
+     * A definition without `scopes` applies at all three.
+     *
      * @default []
      */
     customPermissions?: PermissionDefinition[];
@@ -639,23 +716,14 @@ export interface AuthOptions {
     entityAccessControlStrategy?: EntityAccessControlStrategy;
     /**
      * @description
-     * Determines whether an authenticated Customer is auto-assigned to the active Channel.
-     * This is skipped for the default channel, `disableAuth`, and registration/checkout flows.
-     * The default strategy always assigns.
+     * Determines whether an authenticated Customer is linked to the active Store of its pool when
+     * it signs in there. It is not consulted in a global context, under `disableAuth`, or when a
+     * Customer is created in the Store. The default strategy always links.
      *
-     * @default DefaultCustomerChannelAssignmentStrategy
-     * @since 3.7.0
-     */
-    customerChannelAssignmentStrategy?: CustomerChannelAssignmentStrategy;
-    /**
-     * @description
-     * Decides which Channels share one customer base. Within an identity scope an email address
-     * identifies one Customer. The default puts every Channel in one global scope.
-     *
-     * @default GlobalIdentityScopeStrategy
+     * @default DefaultCustomerStoreLinkStrategy
      * @since 4.0.0
      */
-    identityScopeStrategy?: IdentityScopeStrategy;
+    customerStoreLinkStrategy?: CustomerStoreLinkStrategy;
     /**
      * @description
      * When set to `true`, the `User.lastLogin` field is not updated when a user logs in.
@@ -666,6 +734,69 @@ export interface AuthOptions {
      * @since 3.8.0
      */
     disableLastLoginUpdate?: boolean;
+    /**
+     * @description
+     * Configures how administrators log in to the storefront as a Customer. See
+     * {@link CustomerImpersonationOptions}.
+     *
+     * @since 4.0.0
+     */
+    customerImpersonation?: CustomerImpersonationOptions;
+}
+
+/**
+ * @description
+ * Options for logging in to the storefront as a Customer ("impersonation").
+ *
+ * An administrator with the `ImpersonateCustomer` permission calls the
+ * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
+ * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
+ * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ *
+ * @docsCategory auth
+ * @since 4.0.0
+ */
+export interface CustomerImpersonationOptions {
+    /**
+     * @description
+     * The time after which an impersonation session ends. It counts from the start of the
+     * session and is not extended by activity.
+     *
+     * If passed as a number should represent milliseconds and if passed as a string describes a
+     * time span per [zeit/ms](https://github.com/zeit/ms.js). Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+     *
+     * @default '30m'
+     */
+    sessionDuration?: string | number;
+    /**
+     * @description
+     * Returns the URL of the storefront page which exchanges the code for a session. The
+     * Dashboard opens this URL in a new tab. Without this function, the
+     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
+     * administrator that logging in as a Customer is not configured.
+     *
+     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
+     * the storefront page redirect to a URL without the code at once, so that it does not stay
+     * in browser history, server logs or `Referer` headers.
+     *
+     * @example
+     * ```ts
+     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+     * ```
+     *
+     * @default undefined
+     */
+    getStorefrontUrl?: (
+        ctx: RequestContext,
+        input: { code: string; customer: Customer; expiresAt: Date },
+    ) => string | undefined | Promise<string | undefined>;
+    /**
+     * @description
+     * Decides whether an administrator may log in as a given Customer.
+     *
+     * @default DefaultCustomerImpersonationStrategy
+     */
+    impersonationStrategy?: CustomerImpersonationStrategy;
 }
 
 /**
@@ -709,13 +840,35 @@ export interface OrderOptions {
     /**
      * @description
      * Prices an order: returns the parts of its price (the lines, shipping lines and surcharges,
-     * with their discounts and tax) that Vendure adds up and stores. The default runs the pricing
-     * steps of `OrderCalculator` over a working copy of the Order.
+     * with their discounts and tax) that Vendure adds up and stores. The default is
+     * {@link DefaultOrderPricingStrategy}.
+     * It runs its pricing steps over a working copy of the Order.
      *
      * @default DefaultOrderPricingStrategy
      * @since 4.0.0
      */
     orderPricingStrategy?: OrderPricingStrategy;
+    /**
+     * @description
+     * The largest total of the `rounding` surcharges that a pricing run may return, in stored
+     * money units. Over it, Vendure stores the prices as an `estimate` with a
+     * `ROUNDING_LIMIT_EXCEEDED` pricing problem and logs an error, so the Order can't move to
+     * `ArrangingPayment` until the difference is explained.
+     *
+     * The default is one of the currency's smallest units (such as one cent) per tax line on the
+     * Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
+     * larger limit. A function gets the RequestContext, the Order as priced and the default
+     * limit, and may return a Promise, so the limit can depend on the Channel or the currency.
+     * The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
+     * and totals, but not its Channels, payments, fulfillments, modifications or seller Orders.
+     * Read the Channel from the RequestContext.
+     *
+     * @default (ctx, order, defaultLimit) => defaultLimit
+     * @since 4.0.0
+     */
+    roundingPartLimit?:
+        | number
+        | ((ctx: RequestContext, order: Order, defaultLimit: number) => number | Promise<number>);
     /**
      * @description
      * Allows the definition of custom states and transition logic for the order process state machine.
@@ -731,6 +884,15 @@ export interface OrderOptions {
      * @default DefaultStockAllocationStrategy
      */
     stockAllocationStrategy?: StockAllocationStrategy;
+    /**
+     * @description
+     * Decides whether the lines of an active Order reserve stock, how many units, and for how
+     * long. Set {@link NoStockReservationStrategy} to reserve nothing.
+     *
+     * @default CartHoldStockReservationStrategy
+     * @since 4.0.0
+     */
+    stockReservationStrategy?: StockReservationStrategy;
     /**
      * @description
      * Defines the strategy used to merge a guest Order and an existing Order when
@@ -931,13 +1093,24 @@ export interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
     /**
      * @description
-     * Defines the strategy used to select the price of a ProductVariant, based on factors
-     * such as the active Channel and active CurrencyCode.
+     * The types of buyer target, in addition to the public: what price lists, and other features
+     * which are only for some buyers, can target. A plugin pushes its own onto this array.
      *
-     * @since 2.0.0
-     * @default DefaultProductVariantPriceSelectionStrategy
+     * @since 4.0.0
+     * @default defaultBuyerTargetStrategies
      */
-    productVariantPriceSelectionStrategy?: ProductVariantPriceSelectionStrategy;
+    buyerTargetStrategies?: BuyerTargetStrategy[];
+    /**
+     * @description
+     * The strategies that decide which ProductVariants each buyer may see, for example the buyer
+     * catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+     * Market and SalesChannel allow. With several, a variant is visible only when every strategy
+     * allows it. A plugin pushes its own onto this array. See {@link BuyerVisibilityStrategy}.
+     *
+     * @since 4.0.0
+     * @default []
+     */
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
     /**
      * @description
      * Defines the strategy used for calculating the price of ProductVariants based
@@ -948,16 +1121,6 @@ export interface CatalogOptions {
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     /**
      * @description
-     * Defines the strategy which determines what happens to a ProductVariant's prices
-     * when one of the prices gets updated. For instance, this can be used to synchronize
-     * prices across multiple Channels.
-     *
-     * @default DefaultProductVariantPriceUpdateStrategy
-     * @since 2.2.0
-     */
-    productVariantPriceUpdateStrategy?: ProductVariantPriceUpdateStrategy;
-    /**
-     * @description
      * Defines the strategy that calculates the unit price of a ProductVariant for a buyer and a
      * quantity. The default OrderItemPriceCalculationStrategy uses it for the price of each OrderLine,
      * and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
@@ -966,6 +1129,16 @@ export interface CatalogOptions {
      * @since 4.0.0
      */
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
+    /**
+     * @description
+     * Selects the default offer of a ProductVariant among the shop's offer and the offers of the
+     * Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
+     * `ProductVariant.defaultOffer`; the variant's own price stays the shop's.
+     *
+     * @default DefaultOfferSelectionStrategy
+     * @since 4.0.0
+     */
+    offerSelectionStrategy?: OfferSelectionStrategy;
     /**
      * @description
      * Defines how the `ProductVariant.stockLevel` value is obtained. It is usually not desirable
@@ -980,6 +1153,15 @@ export interface CatalogOptions {
     stockDisplayStrategy?: StockDisplayStrategy;
     /**
      * @description
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
+     *
+     * @default DefaultVariantComponentStrategy
+     * @since 4.0.0
+     */
+    variantComponentStrategy?: VariantComponentStrategy;
+    /**
+     * @description
      * Defines the strategy used to determine which StockLocation should be used when performing
      * stock operations such as allocating and releasing stock as well as determining the
      * amount of stock available for sale.
@@ -988,6 +1170,17 @@ export interface CatalogOptions {
      * @since 2.0.0
      */
     stockLocationStrategy?: StockLocationStrategy;
+    /**
+     * @description
+     * The options of the Store catalog migration when Vendure runs it on startup, which it does
+     * only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
+     * migration passes them to {@link migrateStoreCatalog} instead. See
+     * {@link StoreCatalogMigrationOptions}.
+     *
+     * @default { allStores: 'detect' }
+     * @since 4.0.0
+     */
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 
 /**
@@ -1139,17 +1332,13 @@ export interface TaxOptions {
     taxLineCalculationStrategy?: TaxLineCalculationStrategy;
     /**
      * @description
-     * Defines how order-level tax totals and the tax summary are calculated.
+     * How the tax of an Order is rounded when it comes from the rates: for each line, or once for
+     * each tax rate. See {@link OrderTaxRounding}.
      *
-     * The default strategy rounds tax at the individual line level and then sums
-     * (per-line rounding). The {@link OrderLevelTaxCalculationStrategy} alternative
-     * groups net subtotals by tax rate and rounds once per group (per-total rounding),
-     * which is required by certain jurisdictions and ERP systems.
-     *
-     * @default DefaultOrderTaxCalculationStrategy
-     * @since 3.6.0
+     * @default 'line'
+     * @since 4.0.0
      */
-    orderTaxCalculationStrategy?: OrderTaxCalculationStrategy;
+    taxRounding?: OrderTaxRounding;
 }
 
 /**

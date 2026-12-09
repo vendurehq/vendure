@@ -9,6 +9,7 @@ import {
     Permission,
     QueryChannelArgs,
     QueryChannelsArgs,
+    QueryMyChannelsArgs,
     UpdateChannelResult,
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
@@ -31,7 +32,19 @@ export class ChannelResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QueryChannelsArgs,
     ): Promise<PaginatedList<Channel>> {
-        return this.channelService.findAll(ctx, args.options || undefined);
+        return this.channelService.findAllVisible(ctx, args.options || undefined, [
+            Permission.ReadSettings,
+            Permission.ReadChannel,
+        ]);
+    }
+
+    @Query()
+    @Allow(Permission.Authenticated)
+    async myChannels(
+        @Ctx() ctx: RequestContext,
+        @Args() args: QueryMyChannelsArgs,
+    ): Promise<PaginatedList<Channel>> {
+        return this.channelService.findAllVisible(ctx, args.options || undefined);
     }
 
     @Query()
@@ -43,12 +56,13 @@ export class ChannelResolver {
     @Query()
     @Allow(Permission.Authenticated)
     async activeChannel(@Ctx() ctx: RequestContext): Promise<Channel> {
+        // TODO(v4-channels P11-2): activeChannel goes with Channel; activeScope returns the active Store, Market, SalesChannel and Seller.
         return ctx.channel;
     }
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.CreateChannel)
+    @Allow(Permission.SuperAdmin, Permission.CreateChannel, Permission.CreateStore)
     async createChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationCreateChannelArgs,
@@ -58,7 +72,7 @@ export class ChannelResolver {
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.UpdateChannel)
+    @Allow(Permission.SuperAdmin, Permission.UpdateChannel, Permission.UpdateStore)
     async updateChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationUpdateChannelArgs,
@@ -68,7 +82,7 @@ export class ChannelResolver {
 
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.DeleteChannel)
+    @Allow(Permission.SuperAdmin, Permission.DeleteChannel, Permission.DeleteStore)
     async deleteChannel(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeleteChannelArgs,
@@ -83,7 +97,7 @@ export class ChannelResolver {
      */
     @Transaction()
     @Mutation()
-    @Allow(Permission.SuperAdmin, Permission.DeleteChannel)
+    @Allow(Permission.SuperAdmin, Permission.DeleteChannel, Permission.DeleteStore)
     async deleteChannels(
         @Ctx() ctx: RequestContext,
         @Args() args: MutationDeleteChannelsArgs,

@@ -1,0 +1,197 @@
+---
+title: "CurrencyConversionBuyerPriceLayer"
+generated: true
+---
+## CurrencyConversionBuyerPriceLayer
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/currency-conversion-buyer-price-layer.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
+
+A [StrategyLayer](/reference/typescript-api/configuration/strategy-layer#strategylayer) over the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) which converts the buyer
+price from another currency, when a variant has no price in the currency of the Market. It is off
+unless you add it to the strategy.
+
+The layer converts only when the variant has no catalog price in the currency and the inner
+strategy gives no price either. So a price list in the Market's currency always wins, and a
+variant with "price on request" stays so. To convert, the layer runs the inner strategy again in
+a Market of the Store in the `sourceCurrencyCode` (see `RequestContextService.forCurrency()`), so
+the price lists of that Market apply, at the same quantity and for the same buyer. It then
+multiplies the price by the rate of the [ExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#exchangerateprovider) and rounds it with the
+[MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy). A tax-inclusive price whose tax rate differs from that of the request is
+converted without its tax, so that the tax of the request applies.
+
+The result's `metadata` has `convertedFrom` (the source currency) and `rate`. It has no
+`appliedPriceList`, as the price is not the price of that list.
+
+A converted price is a buyer price only. The catalog price (`ProductVariant.price`, the prices of
+offers and the search index) stays empty, so a storefront reads `buyerPrice` or `buyerPrices`.
+
+*Example*
+
+```ts
+import {
+    composeStrategy,
+    CurrencyCode,
+    CurrencyConversionBuyerPriceLayer,
+    DefaultProductVariantBuyerPriceStrategy,
+    FixedExchangeRateProvider,
+    VendureConfig,
+} from '@vendure/core';
+
+export const config: VendureConfig = {
+    catalogOptions: {
+        productVariantBuyerPriceStrategy: composeStrategy(
+            CurrencyConversionBuyerPriceLayer.with({
+                sourceCurrencyCode: CurrencyCode.EUR,
+                exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } }),
+            }),
+            new DefaultProductVariantBuyerPriceStrategy(),
+        ),
+    },
+};
+```
+
+```ts title="Signature"
+class CurrencyConversionBuyerPriceLayer extends StrategyLayer<ProductVariantBuyerPriceStrategy, CurrencyConversionBuyerPriceLayerOptions> implements ProductVariantBuyerPriceStrategy {
+    static priority = 900;
+    init(injector: Injector) => ;
+    destroy() => ;
+    calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant, args: ProductVariantBuyerPriceArgs) => Promise<PriceCalculationResult | undefined>;
+}
+```
+* Extends: [`StrategyLayer`](/reference/typescript-api/configuration/strategy-layer#strategylayer)`<`[`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy), [`CurrencyConversionBuyerPriceLayerOptions`](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#currencyconversionbuyerpricelayeroptions)`>`
+
+
+* Implements: [`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
+
+
+
+<div className="members-wrapper">
+
+### priority
+
+<MemberInfo kind="property" type={``}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### destroy
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### calculateUnitPrice
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, args: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpriceargs'>ProductVariantBuyerPriceArgs</a>) => Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined>`}   />
+
+
+
+
+</div>
+## CurrencyConversionBuyerPriceLayerOptions
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/currency-conversion-buyer-price-layer.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+The options of the [CurrencyConversionBuyerPriceLayer](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#currencyconversionbuyerpricelayer).
+
+```ts title="Signature"
+interface CurrencyConversionBuyerPriceLayerOptions {
+    sourceCurrencyCode: CurrencyCode;
+    exchangeRateProvider: ExchangeRateProvider;
+}
+```
+
+<div className="members-wrapper">
+
+### sourceCurrencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+The currency to convert from. A Store converts only if it has a Market in this currency.
+### exchangeRateProvider
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#exchangerateprovider'>ExchangeRateProvider</a>`}   />
+
+Gives the exchange rates.
+
+
+</div>
+## ExchangeRateProvider
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/exchange-rate-provider.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+
+Gives the exchange rates for the [CurrencyConversionBuyerPriceLayer](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#currencyconversionbuyerpricelayer). Vendure core has no
+provider of live rates. Implement this interface to read the rates from your bank, your ERP or a
+rate service, or use the [FixedExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#fixedexchangerateprovider).
+
+The layer calls `getRate()` for each price that it converts, so a provider that reads from a
+remote service must cache the rates itself.
+
+```ts title="Signature"
+interface ExchangeRateProvider extends InjectableStrategy {
+    getRate(
+        ctx: RequestContext,
+        args: { from: CurrencyCode; to: CurrencyCode },
+    ): number | undefined | Promise<number | undefined>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### getRate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, args: { from: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>; to: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> }) => number | undefined | Promise<number | undefined>`}   />
+
+Returns the amount of the `to` currency that one unit of the `from` currency is worth, or
+`undefined` if there is no rate. Then the variant gets no converted price.
+
+
+</div>
+## FixedExchangeRates
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/fixed-exchange-rate-provider.ts" sourceLine="13" packageName="@vendure/core" since="4.0.0" />
+
+The rates of a [FixedExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#fixedexchangerateprovider), as `rates[from][to]`.
+
+```ts title="Signature"
+type FixedExchangeRates = Partial<Record<CurrencyCode, Partial<Record<CurrencyCode, number>>>>
+```
+## FixedExchangeRateProvider
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/fixed-exchange-rate-provider.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+
+An [ExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#exchangerateprovider) with rates that are set in the config. It does not derive the
+inverse of a rate, and it throws for a rate that is not a positive number.
+
+*Example*
+
+```ts
+// 1 EUR is 0.95 CHF
+new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } });
+```
+
+```ts title="Signature"
+class FixedExchangeRateProvider implements ExchangeRateProvider {
+    constructor(rates: FixedExchangeRates)
+    getRate(ctx: RequestContext, { from, to }: { from: CurrencyCode; to: CurrencyCode }) => number | undefined;
+}
+```
+* Implements: [`ExchangeRateProvider`](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#exchangerateprovider)
+
+
+
+<div className="members-wrapper">
+
+### getRate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, { from, to }: { from: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>; to: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> }) => number | undefined`}   />
+
+
+
+
+</div>

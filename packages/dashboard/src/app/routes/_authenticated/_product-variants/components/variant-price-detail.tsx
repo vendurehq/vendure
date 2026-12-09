@@ -2,7 +2,7 @@ import { Money } from '@/vdb/components/data-display/money.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 
@@ -30,7 +30,7 @@ export const TAX_RATES_QUERY_KEY = ['taxRates'];
 interface VariantPriceDetailProps {
     priceIncludesTax: boolean;
     price: number | undefined;
-    currencyCode: string;
+    currencyCode: string | undefined;
     taxCategoryId: string | undefined;
 }
 
@@ -41,19 +41,22 @@ export function VariantPriceDetail({
     taxCategoryId,
 }: VariantPriceDetailProps) {
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const { market, store, isLoading: scopeLoading } = useScope();
 
     const { data: taxRatesData, isError } = useQuery({
         queryKey: TAX_RATES_QUERY_KEY,
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    // The rate is unknown until the tax rates and the Channel have loaded. Until then the line
+    // The rate is unknown until the tax rates and the scope have loaded. Until then the line
     // shows as a skeleton, not as 0% and the net price. If the tax rates
     // cannot load, the rate falls back to 0%, as the stock labels fall back to their plain text.
+    // The tax zone is the active Market's, or the Store's default Market's.
     const taxRate = getTaxRate(
         taxRatesData?.taxRates.items ?? (isError ? [] : undefined),
-        activeChannel,
+        scopeLoading
+            ? undefined
+            : { defaultTaxZone: market?.defaultTaxZone ?? store?.defaultMarket?.defaultTaxZone },
         taxCategoryId,
     );
     const grossPrice =

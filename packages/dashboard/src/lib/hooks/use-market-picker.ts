@@ -1,0 +1,41 @@
+import { api } from '@/vdb/graphql/api.js';
+import { storeMarketsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useQuery } from '@tanstack/react-query';
+
+/**
+ * The most Markets the picker lists. A Store with more Markets shows the first ones by code.
+ */
+const MARKET_PICKER_LIMIT = 100;
+
+/**
+ * @description
+ * The Markets of the active Store and the means to pick one, without rendering. `isVisible` is
+ * true only when the Store has more than one Market. It lists up to 100 Markets, by code.
+ *
+ * @docsCategory hooks
+ * @docsPage useMarketPicker
+ * @since 4.0.0
+ */
+export function useMarketPicker() {
+    const { scope, market, setMarket } = useScope();
+    const storeId = scope?.storeId;
+    const { data } = useQuery({
+        queryKey: ['storeMarkets', storeId],
+        queryFn: () =>
+            api.query(storeMarketsDocument, {
+                id: storeId as string,
+                options: { take: MARKET_PICKER_LIMIT, sort: { code: 'ASC' } },
+            }),
+        enabled: !!storeId,
+        // The Markets of one Store must not show while another Store's load
+        placeholderData: undefined,
+    });
+    const markets = data?.store?.markets.items ?? [];
+    return {
+        markets,
+        activeMarketCode: scope?.marketCode ?? market?.code,
+        setMarket,
+        isVisible: markets.length > 1,
+    };
+}

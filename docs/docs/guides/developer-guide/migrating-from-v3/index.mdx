@@ -11,17 +11,22 @@ This section contains guides for migrating from Vendure v3 to v4. Follow the ste
 
 | Change | Affects | Guide |
 |---|---|---|
+| A Channel's jobs are split between a Store, its Markets, a SalesChannel and a CustomerPool. Marketplace Seller Channels become Sellers. The storefront token header is `vendure-sales-channel-token`, and `?currencyCode=` no longer chooses the currency. | Database, plugins which read `ctx.channel` or have `ChannelAware` entities, storefronts, marketplaces | [Channels](/developer-guide/migrating-from-v3/channels) |
 | Roles are granted per Channel through role assignments. Customers no longer hold a Customer role. | Database, plugins, Admin API clients, multi-channel storefronts | [Role assignments](/developer-guide/migrating-from-v3/role-assignments) |
 | TypeORM v1 is the default dependency. TypeORM 0.3 is still supported. | Plugins with custom entities, queries or migrations | [TypeORM v1](/developer-guide/migrating-from-v3/typeorm-v1) |
 | On PostgreSQL, date columns are `timestamptz`. On MySQL and MariaDB, the session time zone is UTC. | PostgreSQL databases, plugins with raw SQL on date columns | [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns) |
 | Inventory tracking is set per stock level, variant and channel, and the out-of-stock threshold per channel. `GlobalSettings.trackInventory` and `GlobalSettings.outOfStockThreshold` are removed. | Database, plugins and custom stock strategies, Admin API clients | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking) |
-| `order.taxZoneId` and `product_variant_price.channelId` get foreign keys. With UUID ids, `@EntityId()` columns are `uuid`. | Database, plugins with `@EntityId()` columns on UUID ids | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns) |
-| `ProductVariant.productVariantPrices` is no longer eager. Variants are priced with the prices of the active Channel only. | Plugins which read `productVariantPrices`, custom price selection and calculation strategies | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#productvariant-prices-are-loaded-per-channel) |
+| `order.taxZoneId` gets a foreign key. With UUID ids, `@EntityId()` columns are `uuid`. | Database, plugins with `@EntityId()` columns on UUID ids | [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns) |
+| The prices of ProductVariants are PriceList entries. `ProductVariantPrice`, its selection and update strategies, `syncPricesAcrossChannels` and `ProductVariantPriceEvent` are removed. | Database, plugins which read prices, custom price strategies and `ProductVariantPrice` custom fields | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#productvariant-prices-are-pricelist-entries) |
 | A TaxRate targets a country or a Zone, and a country rate wins. `TaxRate.zone` is nullable and `CreateTaxRateInput.zoneId` is optional. | Plugins and Admin API clients which read `TaxRate.zone` or create tax rates | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#tax-rates) |
 | The browser login API of `@vendure/cli` (`loginWithBrowser`, `refreshSession`) is removed. The CLI signs in with a device login. | CLI plugins that sign in to Vendure Console | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#cli-login-api) |
 | Concurrent writes to the same Order are serialized with a row lock. MySQL and MariaDB transactions run at `READ COMMITTED`. Deadlocked transactions are retried, unless they have called a payment provider. | MySQL and MariaDB servers with `binlog_format=STATEMENT`, plugins which write Orders or call external services in a transaction | [Order concurrency](/developer-guide/migrating-from-v3/order-concurrency) |
+| Carts reserve stock by default, so a second cart cannot add the last unit of a variant. Stock reservations are stored in a new table. | Database, storefronts, end-to-end tests which add the last unit to two carts | [Stock reservations](/developer-guide/migrating-from-v3/stock-reservations) |
+| Vendure stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. `subTotal` no longer includes surcharges, `OrderTaxCalculationStrategy` is removed, and the existing Orders are converted by a backfill. | Database, plugins which write prices or change the order totals, custom tax strategies, reports on `subTotal` | [Order pricing](/developer-guide/migrating-from-v3/order-pricing) |
 | `vendure dev` takes the project directory as `--dir`, ends with exit code 0 when it is stopped, and can no longer be extended with `extendCommands`. | Scripts and CI jobs that run `vendure dev --project`, CLI plugins that extend `dev` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-dev) |
 | `vendure console` takes the project directory as `--dir` and the Console Project as `--project`, needs a named consent to replace or remove a link, and writes the standard envelope with `--json`. | Scripts and CI jobs that run `vendure console`, CLI plugins that extend `console` | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#vendure-console) |
+| Administrators can log in to the storefront as a Customer. A new `customer_impersonation_code` table, the `authenticated_session.impersonatingAdministratorId` and `impersonationStoreId` columns and an `ImpersonateCustomer` permission are added. | Database, custom `SessionCacheStrategy` implementations, plugins with Shop API operations that change credentials | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#customer-impersonation) |
+| A ProductVariant can be a kit of other variants. A kit in an Order is an `OrderLineGroup` with one OrderLine for each component. A new `order_line_group` table and the `order_line.groupId` and `groupQuantity` columns are added. | Database, plugins which read the lines of an Order, Admin API and Shop API clients | [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#kits-in-orders) |
 | APIs deprecated during v3 or earlier are removed, including the built-in health check strategies and the API playground options. | VendureConfig, plugins | [Removed deprecated APIs](/developer-guide/migrating-from-v3/breaking-api-changes#removed-deprecated-apis) |
 
 ## Migration steps
@@ -62,7 +67,7 @@ Set every `@vendure/*` package in your `package.json` to the same v4 version, in
 
 Do this before the database migration: generating the migration loads your Vendure config and plugins, so they must compile against v4.
 
-1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods).
+1. Run the v4 codemods listed in [Breaking API changes](/developer-guide/migrating-from-v3/breaking-api-changes#codemods). `npx vendure codemod channels` writes `vendure-v4-entities.json` on its first run: name the v4 shape of each plugin entity in it, and run the codemod again. See [Update your plugin code](/developer-guide/migrating-from-v3/channels#update-your-plugin-code).
 2. Fix each `// TODO(vendure-v4):` comment the codemods leave.
 3. Search for the code the codemods do not change, using the [search list](/developer-guide/migrating-from-v3/breaking-api-changes#finding-code-to-update), and update it.
 
@@ -70,13 +75,13 @@ Do this before the database migration: generating the migration loads your Vendu
 
 ### 5. Preview the data migrations
 
-Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations).
+Run the read-only previews against your production data. See [Previewing the data migrations](/developer-guide/migrating-from-v3/database-migration#previewing-the-data-migrations). `npx vendure migrate channels` shows what each Channel becomes, including the Channels that Seller detection makes Sellers. See [Preview the migration](/developer-guide/migrating-from-v3/channels#preview-the-migration). The order pricing preview runs on a copy of the production database, and estimates how long the store is down while the existing Orders are converted. See [Previewing the backfill](/developer-guide/migrating-from-v3/order-pricing#previewing-the-backfill).
 
 **Done when:** you have read each preview report and acted on any section marked "action needed".
 
 ### 6. Migrate your database
 
-On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: the date columns must be converted by the migration. Generate and run the v4 migration. It copies the role grants and keeps the v3 tables, then drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
+On PostgreSQL, set `dbConnectionOptions.synchronize` to `false` for this step: the date columns must be converted by the migration. Generate and run the v4 migration. On a database with v3 Channels, it calls `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which migrates the Channels and keeps the v3 tables, then `removeLegacyChannelTables`, which drops them: in the same migration if you stop v3 first, or in a later one for a rolling deployment. See [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration) and [Migrate the data](/developer-guide/migrating-from-v3/channels#migrate-the-data).
 
 **Done when:** the migration has run, each data-migration helper logged its result, and Vendure v4 starts. For a rolling deployment, also once the migration that drops the v3 tables has run.
 
@@ -88,4 +93,4 @@ See [Storefront migration](/developer-guide/migrating-from-v3/storefront-migrati
 
 ### 8. Finish the steps after go-live
 
-- Role assignments: [clear the session cache](/developer-guide/migrating-from-v3/role-assignments#clear-the-session-cache) once the last v3 server has stopped, and [grant the RoleEditor Role](/developer-guide/migrating-from-v3/role-assignments#grant-the-roleeditor-role) to the Administrators who manage Roles.
+- Role assignments: [keep v4 sessions out of the v3 session cache](/developer-guide/migrating-from-v3/role-assignments#sessions-cached-by-v3) during a rolling upgrade, and [grant the RoleEditor Role](/developer-guide/migrating-from-v3/role-assignments#grant-the-roleeditor-role) to the Administrators who manage Roles.

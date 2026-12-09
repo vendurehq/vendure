@@ -1,5 +1,5 @@
 import { RequestContext } from '../../api/common/request-context';
-import { Channel, Order, Zone } from '../../entity';
+import { Market, Order, Zone } from '../../entity';
 import { Logger } from '../logger/vendure-logger';
 
 import { TaxZoneStrategy } from './tax-zone-strategy';
@@ -12,7 +12,7 @@ const loggerCtx = 'AddressBasedTaxZoneStrategy';
  * country of the shipping address of the Order.
  * This is useful for shops that do cross-border B2C orders and use the One-Stop-Shop (OSS) VAT scheme.
  *
- * Returns the default {@link Channel}'s default tax zone if no applicable zone is found.
+ * Returns the Market's default tax zone if no applicable zone is found.
  *
  * :::info
  *
@@ -37,7 +37,7 @@ const loggerCtx = 'AddressBasedTaxZoneStrategy';
  * @docsCategory tax
  */
 export class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
-    determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order): Zone {
+    determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Zone | undefined {
         const countryCode = order?.shippingAddress?.countryCode;
         if (order && countryCode) {
             const zone = zones.find(z => z.members?.find(member => member.code === countryCode));
@@ -45,10 +45,10 @@ export class AddressBasedTaxZoneStrategy implements TaxZoneStrategy {
                 return zone;
             }
             Logger.debug(
-                `No tax zone found for country ${countryCode}. Returning default ${channel.defaultTaxZone.name} for order ${order.code}`,
+                `No tax zone found for country ${countryCode}. Returning the default of the Market ${market.code} for order ${order.code}`,
                 loggerCtx,
             );
         }
-        return channel.defaultTaxZone;
+        return market.defaultTaxZone ?? undefined;
     }
 }

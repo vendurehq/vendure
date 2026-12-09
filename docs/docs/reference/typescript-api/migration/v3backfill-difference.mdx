@@ -1,0 +1,43 @@
+---
+title: "V3BackfillDifference"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill_order.ts" sourceLine="172" packageName="@vendure/core" since="4.0.0" />
+
+A difference between the parts of a v3 Order and its stored totals. The backfill adds it to
+the Order as a surcharge, so the totals stay as they were paid.
+
+```ts title="Signature"
+interface V3BackfillDifference {
+    kind: V3BackfillDifferenceKind;
+    price: number;
+    priceWithTax: number;
+    cause: 'lines' | 'shipping' | 'both';
+}
+```
+
+<div className="members-wrapper">
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/v3backfill-difference-kind#v3backfilldifferencekind'>V3BackfillDifferenceKind</a>`}   />
+
+
+### price
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### priceWithTax
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### cause
+
+<MemberInfo kind="property" type={`'lines' | 'shipping' | 'both'`}   />
+
+
+
+
+</div>

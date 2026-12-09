@@ -1,0 +1,66 @@
+---
+title: "StoreCatalogMigrationResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_catalog.ts" sourceLine="171" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog). Stores are named by their code.
+
+```ts title="Signature"
+interface StoreCatalogMigrationResult {
+    migrated: boolean;
+    allStores: string[];
+    selectedStores: string[];
+    owned: Record<OwnedCatalogKey, number>;
+    madeGlobal: Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>;
+    productStoreRows: { hidden: number; removed: number };
+    collectionStoreRows: { hidden: number; removed: number };
+    listings: { approved: number; paused: number };
+}
+```
+
+<div className="members-wrapper">
+
+### migrated
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### allStores
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### selectedStores
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### owned
+
+<MemberInfo kind="property" type={`Record<OwnedCatalogKey, number>`}   />
+
+
+### madeGlobal
+
+<MemberInfo kind="property" type={`Record<'collections' | 'facets' | 'productOptionGroups' | 'assets' | 'facetValues', number>`}   />
+
+
+### productStoreRows
+
+<MemberInfo kind="property" type={`{ hidden: number; removed: number }`}   />
+
+
+### collectionStoreRows
+
+<MemberInfo kind="property" type={`{ hidden: number; removed: number }`}   />
+
+
+### listings
+
+<MemberInfo kind="property" type={`{ approved: number; paused: number }`}   />
+
+
+
+
+</div>

@@ -15,13 +15,21 @@ export const productVariantListDocument = graphql(
                     name
                     sku
                     enabled
-                    enabledInChannel
                     currencyCode
                     price
                     priceWithTax
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
                     product {
                         id
                         name
+                        owner {
+                            kind
+                            storeId
+                            sellerId
+                        }
                     }
                     stockLevels {
                         id
@@ -54,6 +62,11 @@ export const productVariantDetailDocument = graphql(
                 product {
                     id
                     name
+                    owner {
+                        kind
+                        storeId
+                        sellerId
+                    }
                     optionGroups {
                         id
                         code
@@ -74,7 +87,6 @@ export const productVariantDetailDocument = graphql(
                     }
                 }
                 enabled
-                enabledInChannel
                 featuredAsset {
                     ...Asset
                 }
@@ -119,10 +131,15 @@ export const productVariantDetailDocument = graphql(
                 prices {
                     ...ProductVariantPrice
                 }
+                purchasable {
+                    isPurchasable
+                    reason
+                }
                 trackInventory
                 tracksInventory
                 outOfStockThreshold
                 useGlobalOutOfStockThreshold
+                stockReserved
                 stockLevels {
                     id
                     stockOnHand
@@ -140,16 +157,6 @@ export const productVariantDetailDocument = graphql(
     `,
     [assetFragment, productVariantPriceFragment],
 );
-
-export const productVariantChannelStockSettingsDocument = graphql(`
-    query ProductVariantChannelStockSettings {
-        activeChannel {
-            id
-            trackInventory
-            outOfStockThreshold
-        }
-    }
-`);
 
 export const createProductOptionDocument = graphql(`
     mutation CreateProductVariantOption($input: CreateProductOptionInput!) {
@@ -202,22 +209,6 @@ export const deleteProductVariantsDocument = graphql(`
     }
 `);
 
-export const assignProductVariantsToChannelDocument = graphql(`
-    mutation AssignProductVariantsToChannel($input: AssignProductVariantsToChannelInput!) {
-        assignProductVariantsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeProductVariantsFromChannelDocument = graphql(`
-    mutation RemoveProductVariantsFromChannel($input: RemoveProductVariantsFromChannelInput!) {
-        removeProductVariantsFromChannel(input: $input) {
-            id
-        }
-    }
-`);
-
 export const getProductVariantsWithFacetValuesByIdsDocument = graphql(`
     query GetProductVariantsWithFacetValuesByIds($ids: [String!]!) {
         productVariants(options: { filter: { id: { in: $ids } } }) {
@@ -261,6 +252,17 @@ export const stockLocationsQueryDocument = graphql(`
                 id
                 name
                 description
+            }
+        }
+    }
+`);
+
+export const searchPurchasableVariantIdsDocument = graphql(`
+    query SearchPurchasableVariantIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productVariantId
             }
         }
     }

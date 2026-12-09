@@ -1,10 +1,9 @@
 import { Adjustment, Discount, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
-import { BeforeInsert, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 
 import { Calculated } from '../../common/calculated-decorator';
-import { PricedCharge } from '../../common/order-pricing/order-price-snapshot-types';
 import { shippingLineTaxableTotal } from '../../common/order-pricing/price-arithmetic';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -107,15 +106,6 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
     @Money({ default: 0 })
     discountedPriceWithTax: number;
 
-    /**
-     * @description
-     * Positive amounts on the shipping that are not part of its price.
-     *
-     * @since 4.0.0
-     */
-    @Column('simple-json')
-    charges: PricedCharge[];
-
     @Calculated()
     get taxRate(): number {
         return summate(this.taxLines ?? [], 'taxRate');
@@ -124,11 +114,6 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
     @Calculated()
     get discounts(): Discount[] {
         return groupDiscounts(this.adjustments);
-    }
-
-    @BeforeInsert()
-    protected setEmptyCharges() {
-        this.charges = this.charges ?? [];
     }
 
     addAdjustment(adjustment: Adjustment) {

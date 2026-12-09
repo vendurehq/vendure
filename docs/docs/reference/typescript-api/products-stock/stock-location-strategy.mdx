@@ -4,7 +4,7 @@ generated: true
 ---
 ## StockLocationStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/stock-location-strategy.ts" sourceLine="82" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/stock-location-strategy.ts" sourceLine="98" packageName="@vendure/core" since="2.0.0" />
 
 The StockLocationStrategy is responsible for determining which [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation)s
 should be used to fulfill an [OrderLine](/reference/typescript-api/entities/order-line#orderline) and how much stock should be allocated
@@ -36,6 +36,7 @@ interface StockLocationStrategy extends InjectableStrategy {
         stockLocations: StockLocation[],
         orderLine: OrderLine,
         quantity: number,
+        options?: AllocationOptions,
     ): LocationWithQuantity[] | Promise<LocationWithQuantity[]>;
     forRelease(
         ctx: RequestContext,
@@ -93,7 +94,7 @@ the stock levels at each StockLocation.
 so that implementations need not load it. Callers written before v4.0 omit it.
 ### forAllocation
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocations: <a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[], orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => <a href='/reference/typescript-api/products-stock/stock-location-strategy#locationwithquantity'>LocationWithQuantity</a>[] | Promise<<a href='/reference/typescript-api/products-stock/stock-location-strategy#locationwithquantity'>LocationWithQuantity</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocations: <a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[], orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number, options?: <a href='/reference/typescript-api/products-stock/allocation-options#allocationoptions'>AllocationOptions</a>) => <a href='/reference/typescript-api/products-stock/stock-location-strategy#locationwithquantity'>LocationWithQuantity</a>[] | Promise<<a href='/reference/typescript-api/products-stock/stock-location-strategy#locationwithquantity'>LocationWithQuantity</a>[]>`}   />
 
 Determines which StockLocations should be used to when allocating stock when
 and Order is placed.
@@ -160,7 +161,7 @@ setting, which is the pre-v4 behaviour.
 </div>
 ## LocationWithQuantity
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/stock-location-strategy.ts" sourceLine="50" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/stock-location-strategy.ts" sourceLine="66" packageName="@vendure/core" since="2.0.0" />
 
 Returned by the `StockLocationStrategy` methods to indicate how much stock from each
 location should be used in the allocation/sale/release/cancellation of an OrderLine.

@@ -1,25 +1,17 @@
 import { mergeConfig } from '@vendure/core';
 import {
     testConfig as defaultTestConfig,
+    getTestDatabaseName,
     MysqlInitializer,
     PostgresInitializer,
     registerInitializer,
     SqljsInitializer,
 } from '@vendure/testing';
-import fs from 'fs-extra';
 import path from 'path';
 import { DataSourceOptions } from 'typeorm';
 
+import { getE2eSlot } from './e2e-slot';
 import { getPackageDir } from './get-package-dir';
-import { getTestFileIndex } from './get-test-file-index';
-
-declare global {
-    namespace NodeJS {
-        interface Global {
-            e2eServerPortsUsed: number[];
-        }
-    }
-}
 
 /**
  * We use a relatively long timeout on the initial beforeAll() function of the
@@ -30,26 +22,35 @@ export const TEST_SETUP_TIMEOUT_MS = process.env.E2E_DEBUG ? 1800 * 1000 : 12000
 
 const packageDir = getPackageDir();
 
-registerInitializer('sqljs', new SqljsInitializer(path.join(packageDir, '__data__')));
-registerInitializer('postgres', new PostgresInitializer());
-registerInitializer('mysql', new MysqlInitializer());
-registerInitializer('mariadb', new MysqlInitializer());
+if (typeof getTestDatabaseName !== 'function') {
+    // An older build of @vendure/testing ignores the database name prefix, so the e2e tests of
+    // several checkouts would drop each other's databases.
+    throw new Error('@vendure/testing is out of date. Build it with `bunx nx build testing`.');
+}
+/**
+ * The database server is shared by the e2e tests of all checkouts on the machine, so the name of
+ * each database contains the e2e slot of the run (see e2e-common/e2e-slot.js). A checkout can get
+ * another slot on each run, so a database named after a slot may hold the schema of another
+ * branch. The initializers drop and create each database at the start of its test file, and never
+ * reuse one. The SQLite seed caches in `e2e/__data__` belong to the checkout.
+ */
+const slot = getE2eSlot();
+const databaseNamePrefix = slot === 0 ? 'e2e_' : `e2e_s${slot}_`;
 
+registerInitializer('sqljs', new SqljsInitializer(path.join(packageDir, '__data__')));
+registerInitializer('postgres', new PostgresInitializer({ databaseNamePrefix }));
+registerInitializer('mysql', new MysqlInitializer({ databaseNamePrefix }));
+registerInitializer('mariadb', new MysqlInitializer({ databaseNamePrefix }));
+
+/**
+ * The test server listens on port 0, so the operating system gives it a free port. The TestServer
+ * writes the real port into `apiOptions.port` when it listens, so read the port after
+ * `server.init()`.
+ */
 export const testConfig = () => {
-    const testFilePath = getCallerFilename(1);
-    const index = getTestFileIndex(path.dirname(packageDir), testFilePath);
-    const { basePort, size } = getPortRange();
-    if (index === -1) {
-        throw new Error(`${testFilePath} is not a test file of ${path.dirname(packageDir)}.`);
-    }
-    if (index >= size) {
-        throw new Error(
-            `${path.dirname(packageDir)} has more than ${size} test files. Make its port range in e2e-common/test-config.ts larger.`,
-        );
-    }
     return mergeConfig(defaultTestConfig, {
         apiOptions: {
-            port: basePort + index,
+            port: 0,
         },
         importExportOptions: {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
@@ -57,64 +58,6 @@ export const testConfig = () => {
         dbConnectionOptions: getDbConfig(),
     });
 };
-
-const CORE_BASE_PORT = 3010;
-/** Core has the most e2e specs. Its range ends at 3199. */
-const CORE_PORTS = 190;
-/**
- * The other packages get ports from here. The ports are far from the ports of the services in
- * `docker-compose.yml`, and below the ephemeral port range of Linux and macOS.
- */
-const PACKAGE_BASE_PORT = 20000;
-const PORTS_PER_PACKAGE = 50;
-
-/**
- * Returns a port range unique to the current package, so that e2e tests
- * from different packages (which Nx may run in parallel) never collide.
- * Each package other than core gets PORTS_PER_PACKAGE ports, in the order of the folder
- * names in `packages`. A new package moves the ranges after it. That is safe, because
- * the ports only have to be unique in one checkout.
- */
-function getPortRange(): { basePort: number; size: number } {
-    const packageName = path.basename(path.dirname(packageDir));
-    if (packageName === 'core') {
-        return { basePort: CORE_BASE_PORT, size: CORE_PORTS };
-    }
-    const packages = fs
-        .readdirSync(path.dirname(path.dirname(packageDir)))
-        .filter(name => name !== 'core')
-        .sort((a, b) => a.localeCompare(b));
-    return {
-        basePort: PACKAGE_BASE_PORT + packages.indexOf(packageName) * PORTS_PER_PACKAGE,
-        size: PORTS_PER_PACKAGE,
-    };
-}
-
-/**
- * Returns the full path to the file which called the function.
- * @param depth
- */
-function getCallerFilename(depth: number): string {
-    let stack: any;
-    let file: any;
-    let frame: any;
-
-    const pst = Error.prepareStackTrace;
-    Error.prepareStackTrace = (_, _stack) => {
-        Error.prepareStackTrace = pst;
-        return _stack;
-    };
-
-    stack = new Error().stack;
-    stack = stack.slice(depth + 1);
-
-    do {
-        frame = stack.shift();
-        file = frame && frame.getFileName();
-    } while (stack.length && file === 'module.js');
-
-    return file;
-}
 
 export function getDbConfig(): DataSourceOptions {
     const dbType = process.env.DB || 'sqljs';

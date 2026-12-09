@@ -1,0 +1,105 @@
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { api } from '@/vdb/graphql/api.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { z } from '@/vdb/lib/zod.js';
+import { useLingui } from '@lingui/react/macro';
+import { useNavigate } from '@tanstack/react-router';
+import { toast } from 'sonner';
+
+import { useStoreMarkets } from '../../_stores/hooks/use-store-settings-lists.js';
+import {
+    addToSalesChannelAssortmentDocument,
+    createSalesChannelDocument,
+    removeFromSalesChannelAssortmentDocument,
+    salesChannelDetailDocument,
+    updateSalesChannelDocument,
+} from '../sales-channels.graphql.js';
+
+export const SALES_CHANNEL_DETAIL_PAGE_ID = 'sales-channel-detail';
+
+/**
+ * The form, the mutations, the Store's Markets and the permission checks of the SalesChannel
+ * detail page. A new SalesChannel is created in the Store given by `storeId`, or in the active Store.
+ */
+export function useSalesChannelDetail(id: string, storeIdOfNew: string | undefined) {
+    const navigate = useNavigate();
+    const { t } = useLingui();
+    const { store } = useScope();
+    const { hasPermissions } = usePermissions();
+    const creatingNewEntity = id === NEW_ENTITY_PATH;
+
+    const detail = useDetailPage({
+        pageId: SALES_CHANNEL_DETAIL_PAGE_ID,
+        queryDocument: salesChannelDetailDocument,
+        createDocument: createSalesChannelDocument,
+        updateDocument: updateSalesChannelDocument,
+        setValuesForUpdate: entity => ({
+            id: entity.id,
+            code: entity.code,
+            token: entity.token,
+            defaultMarketId: entity.defaultMarket?.id,
+            allowedMarketIds: entity.allowedMarkets.map(market => market.id),
+            assortment: entity.assortment,
+            stockLocationIds: entity.stockLocations.map(location => location.id),
+            customFields: entity.customFields,
+        }),
+        setValuesForCreate: () => ({ assortment: 'ALL_EXCEPT' as const }),
+        transformCreateInput: input => ({
+            ...input,
+            storeId: storeIdOfNew,
+            // The server generates a token when none is given
+            token: input.token || undefined,
+            defaultMarketId: input.defaultMarketId || undefined,
+        }),
+        extendSchema: schema =>
+            schema.extend({ code: z.string().min(1, { message: t`This field is required` }) }),
+        params: { id },
+        onSuccess: async data => {
+            toast.success(
+                creatingNewEntity
+                    ? t`Successfully created sales channel`
+                    : t`Successfully updated sales channel`,
+            );
+            detail.resetForm();
+            if (creatingNewEntity) {
+                await navigate({ to: '/sales-channels/$id', params: { id: data.id } });
+            }
+        },
+        onError: err => {
+            toast.error(
+                creatingNewEntity ? t`Failed to create sales channel` : t`Failed to update sales channel`,
+                {
+                    description: err instanceof Error ? err.message : undefined,
+                },
+            );
+        },
+    });
+
+    const storeId = detail.entity?.storeId ?? storeIdOfNew ?? store?.id ?? '';
+    const markets = useStoreMarkets(storeId);
+    const salesChannelId = detail.entity?.id;
+
+    return {
+        ...detail,
+        creatingNewEntity,
+        storeId,
+        marketOptions: (markets.data?.items ?? []).map(market => ({ value: market.id, label: market.code })),
+        canUpdate: hasPermissions(['UpdateSettings', 'UpdateSalesChannel']),
+        assortmentLists: {
+            storeId,
+            productIds: detail.entity?.assortmentProductIds ?? [],
+            variantIds: detail.entity?.assortmentVariantIds ?? [],
+            add: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
+                api.mutate(addToSalesChannelAssortmentDocument, {
+                    input: { salesChannelId: salesChannelId!, ...input },
+                }),
+            remove: (input: { productIds?: string[]; productVariantIds?: string[] }) =>
+                api.mutate(removeFromSalesChannelAssortmentDocument, {
+                    input: { salesChannelId: salesChannelId!, ...input },
+                }),
+            onChanged: () => void detail.refreshEntity(),
+        },
+    };
+}

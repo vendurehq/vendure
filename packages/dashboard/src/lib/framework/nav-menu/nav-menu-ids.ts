@@ -35,11 +35,13 @@ export const BUILT_IN_NAV_SECTION_IDS = {
  *
  * Under `catalog`: `Products` (`products`), `ProductVariants` (`product-variants`),
  * `OptionGroups` (`option-groups`), `Facets` (`facets`), `Collections` (`collections`),
- * `Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
- * `Customers` (`customers`), `CustomerGroups` (`customer-groups`). Under `marketing`:
+ * `PriceLists` (`price-lists`, since 4.0.0), `Listings` (`listings`, since 4.0.0), `Assets` (`assets`). Under `sales`: `Orders` (`orders`). Under `customers`:
+ * `Customers` (`customers`), `CustomerGroups` (`customer-groups`),
+ * `CustomerImpersonationSessions` (`customer-impersonation-sessions`). Under `marketing`:
  * `Promotions` (`promotions`). Under `system`: `JobQueue` (`job-queue`),
  * `ScheduledTasks` (`scheduled-tasks`), `SettingsStore` (`settings-store`),
- * `ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Channels` (`channels`),
+ * `ApiKeys` (`api-keys`). Under `settings`: `Sellers` (`sellers`), `Stores` (`stores`),
+ * `Markets` (`markets`), `SalesChannels` (`sales-channels`), `CustomerPools` (`customer-pools`),
  * `StockLocations` (`stock-locations`), `Administrators` (`administrators`),
  * `Roles` (`roles`), `ShippingMethods` (`shipping-methods`),
  * `PaymentMethods` (`payment-methods`), `TaxCategories` (`tax-categories`),
@@ -57,12 +59,15 @@ export const BUILT_IN_NAV_ITEM_IDS = {
     OptionGroups: 'option-groups',
     Facets: 'facets',
     Collections: 'collections',
+    PriceLists: 'price-lists',
+    Listings: 'listings',
     Assets: 'assets',
     // sales
     Orders: 'orders',
     // customers
     Customers: 'customers',
     CustomerGroups: 'customer-groups',
+    CustomerImpersonationSessions: 'customer-impersonation-sessions',
     // marketing
     Promotions: 'promotions',
     // system
@@ -72,7 +77,10 @@ export const BUILT_IN_NAV_ITEM_IDS = {
     ApiKeys: 'api-keys',
     // settings
     Sellers: 'sellers',
-    Channels: 'channels',
+    Stores: 'stores',
+    Markets: 'markets',
+    SalesChannels: 'sales-channels',
+    CustomerPools: 'customer-pools',
     StockLocations: 'stock-locations',
     Administrators: 'administrators',
     Roles: 'roles',

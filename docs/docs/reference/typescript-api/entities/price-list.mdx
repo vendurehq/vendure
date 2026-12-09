@@ -1,0 +1,206 @@
+---
+title: "PriceList"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/price-list/price-list.entity.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
+
+A list of prices for [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in one currency. A PriceList is owned globally, by a
+[Store](/reference/typescript-api/entities/store#store) or by a [Seller](/reference/typescript-api/entities/seller#seller) (see [OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns)). It applies in the Markets of its
+currency within its owner's reach, or only in the Markets it names.
+
+Each Store has a base list for each currency it sells in (`isBase`). It holds the Store's own
+prices, and is created with the Store. Other lists, such as a sale or a contract price for a
+customer group, apply on top of the base price, by their `priority`, validity, status and targets.
+A Seller marks one public list per currency as its base list when it creates it. It prices the
+Seller's offers in every Store where the Seller sells.
+
+The prices themselves are the list's [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) rows. A list may also set a
+`percentageAdjustment`, which applies to every variant without an entry.
+
+These rules hold for every list, and the PriceListService enforces them:
+
+- A base list is public, always enabled, has no validity dates, no named Markets, priority 0, no
+  `percentageAdjustment` and no `PERCENTAGE_DISCOUNT` entries. It sets `pricesIncludeTax`.
+  There is at most one base list per owner and currency.
+- A global list is public, never a base list, has no `percentageAdjustment` and no
+  `PERCENTAGE_DISCOUNT` entries. It sets `pricesIncludeTax`.
+
+```ts title="Signature"
+class PriceList extends VendureEntity implements Owned, HasCustomFields {
+    constructor(input?: DeepPartial<PriceList>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
+    @ScopeKeyColumn(['ownerStoreId', 'ownerSellerId'])
+    readonly ownerScopeKey: string;
+    @Column()
+    name: string;
+    @Column()
+    code: string;
+    @Column('varchar')
+    currencyCode: CurrencyCode;
+    @ManyToMany(type => Market)
+    @JoinTable()
+    markets: Market[];
+    @Column({ type: 'boolean', nullable: true })
+    pricesIncludeTax: boolean | null;
+    @Column({ default: 0 })
+    priority: number;
+    @Column({ type: Date, nullable: true })
+    validFrom: Date | null;
+    @Column({ type: Date, nullable: true })
+    validUntil: Date | null;
+    @Column({ default: true })
+    enabled: boolean;
+    @Column({ default: false })
+    isBase: boolean;
+    @Column({ type: 'varchar', nullable: true })
+    baseCurrencyCode: CurrencyCode | null;
+    @Column({
+        type: 'decimal',
+        precision: 8,
+        scale: 4,
+        nullable: true,
+        transformer: new NullableDecimalTransformer(),
+    })
+    percentageAdjustment: number | null;
+    @OneToMany(type => PriceListTarget, target => target.priceList, { cascade: true })
+    targets: PriceListTarget[];
+    @OneToMany(type => PriceListEntry, entry => entry.priceList)
+    entries: PriceListEntry[];
+    @Column(type => CustomPriceListFields)
+    customFields: CustomPriceListFields;
+    setBaseCurrencyCode() => ;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+* Implements: [`Owned`](/reference/typescript-api/entities/interfaces#owned), HasCustomFields
+
+
+
+<div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
+
+### ownerScopeKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+The owner as one key, so that `code` and the base flag are unique per owner, also for global
+lists. See [ScopeKeyColumn](/reference/typescript-api/entities/scope-key-column#scopekeycolumn).
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+Unique per owner.
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### markets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}   />
+
+The Markets the list applies in. When empty, it applies in every Market of its currency
+within its owner's reach: a Store's Markets for a Store list, and every Store's for a global
+list.
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean | null`}   />
+
+Whether the amounts include tax. `null` means the Market's setting applies. Base lists and
+global lists set it, because they span Markets.
+### priority
+
+<MemberInfo kind="property" type={`number`} default={`0`}   />
+
+Among the lists which price a variant, the one with the highest priority wins, even when its
+price is above the base price. Lists with equal priority compete on price. A base list has
+priority 0.
+### validFrom
+
+<MemberInfo kind="property" type={`Date | null`}   />
+
+The list applies from this time on. `null` means it has no start.
+### validUntil
+
+<MemberInfo kind="property" type={`Date | null`}   />
+
+The list applies until this time, exclusive. `null` means it has no end.
+### enabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+A disabled list does not apply. A base list is always enabled.
+### isBase
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+True for the base list of its owner and currency. It is set by Vendure when it creates a
+Store's base list, or by a Seller when it creates its own, and can't be changed.
+### baseCurrencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a> | null`}   />
+
+The currency of a base list, and `null` for any other list. It exists for the unique index
+which allows one base list per owner and currency: a unique index treats NULLs as distinct,
+so other lists don't collide. It is set from `isBase` and `currencyCode` whenever the entity
+is saved. Code which writes a PriceList with raw SQL must set it too.
+### percentageAdjustment
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+A percentage applied to the base price of every variant without an entry in the list.
+A positive number is a discount: `20` is 20% off, and `-10` is 10% above the base price.
+The result is rounded half up to an integer amount.
+### targets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/price-list-target#pricelisttarget'>PriceListTarget</a>[]`}   />
+
+Who the list is for. A list for the public sets catalog prices. A list with any other target
+applies only to the buyer prices of the buyers it targets.
+### entries
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>[]`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`CustomPriceListFields`}   />
+
+
+### setBaseCurrencyCode
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+
+
+</div>

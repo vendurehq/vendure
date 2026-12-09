@@ -1,0 +1,59 @@
+---
+title: "MigrateProductVariantPricesToPriceLists"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_prices.ts" sourceLine="146" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the prices of ProductVariants.
+
+In v4, the prices of ProductVariants are the entries of PriceLists. The v3
+`product_variant_price` table, with one price per Channel and currency, is no longer read or
+written. This helper copies each v3 price to a [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) with `minQuantity` 1:
+
+- The prices of the default Channel go to the global default list of their currency, the list
+  that a plain `price` writes to in a global context. It is created if it is missing: public,
+  with priority 0, no Markets, and the default Channel's `pricesIncludeTax`.
+- The prices of any other Channel go to the base list of the Channel's Store in that currency.
+  [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores) creates a base list for each currency of each Channel, and this
+  helper creates one for a currency which only the prices still use.
+
+The values of the custom fields which both tables have are copied: move the
+`ProductVariantPrice` custom fields of your config to `PriceListEntry` before you generate the
+migration. If a v3 Channel has more than one price for a variant in a currency, the newest row
+wins.
+
+Call it after `migrateChannelsToStores()`, since the copied prices refer to the Stores. It copies
+only the prices whose entry is missing, so it can be run again. A second run also restores the
+entries which v4 servers deleted in between, so once v4 servers are live, pass `onlyChannelIds`.
+Prices of a Channel which has no Store are skipped, counted in the result and logged with the
+Channel ids. Copy them with `onlyChannelIds` once their Stores exist. It leaves the v3 table
+in place for v3 servers. Once none is running, drop it with
+[removeLegacyProductVariantPriceTable](/reference/typescript-api/migration/remove-legacy-product-variant-price-table#removelegacyproductvariantpricetable).
+
+*Example*
+
+```ts
+import { migrateChannelsToStores, migrateProductVariantPricesToPriceLists } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+        await migrateProductVariantPricesToPriceLists(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateProductVariantPricesToPriceLists(queryRunner: QueryRunner, options: ProductVariantPricesCopyOptions = {}): Promise<ProductVariantPricesMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/product-variant-prices-copy-options#productvariantpricescopyoptions'>ProductVariantPricesCopyOptions</a>`} />
+

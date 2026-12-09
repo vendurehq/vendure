@@ -125,7 +125,7 @@ export class CreateFulfillmentTool implements McpToolHandler<CreateFulfillmentIn
                         updated?.fulfillments?.find(item => idsAreEqual(item.id, fulfillment.id))?.lines ??
                             [],
                     ),
-                    order: this.serializer.order(updated),
+                    order: await this.serializer.order(txCtx, updated),
                 };
             });
         } catch (e) {

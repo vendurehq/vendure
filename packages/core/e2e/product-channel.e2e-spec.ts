@@ -2,12 +2,18 @@ import {
     CurrencyCode,
     DeletionResult,
     LanguageCode,
+    OwnerKind,
     Permission,
     SortOrder,
 } from '@vendure/common/lib/generated-types';
 import { ProductOption, ProductVariant, TransactionalConnection } from '@vendure/core';
 import type { ErrorResultGuard } from '@vendure/testing';
-import { createErrorResultGuard, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import { fail } from 'assert';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -25,7 +31,6 @@ import {
     assignProductVariantToChannelDocument,
     createAdministratorDocument,
     createAssetsDocument,
-    createChannelDocument,
     createProductDocument,
     createProductOptionGroupDocument,
     createProductVariantsDocument,
@@ -45,6 +50,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 describe('ChannelAware Products and ProductVariants', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -69,28 +75,24 @@ describe('ChannelAware Products and ProductVariants', () => {
         });
         await adminClient.asSuperAdmin();
 
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'second-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'third-channel',
-                token: THIRD_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.EUR,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'third-channel',
+            token: THIRD_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.EUR,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
         const { createRole } = await adminClient.query(createRoleDocument, {
@@ -114,7 +116,7 @@ describe('ChannelAware Products and ProductVariants', () => {
                 lastName: 'Two',
                 emailAddress: 'admin2@test.com',
                 password: 'test',
-                roleAssignments: [{ roleId: secondChannelAdminRole.id, channelId: 'T_2' }],
+                roleAssignments: [{ roleId: secondChannelAdminRole.id, scope: storeScope('T_2') }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -304,25 +306,28 @@ describe('ChannelAware Products and ProductVariants', () => {
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
 
-            // If no price fields are requested on the ProductVariant, then the query will
-            // succeed even if the ProductVariant is no longer assigned to the channel.
-            const GET_ORDER_WITHOUT_VARIANT_PRICE = `
-            query GetOrderWithoutVariantPrice($id: ID!) {
-              order(id: $id) {
-                id
-                lines {
-                  id
-                  linePrice
-                  productVariant {
-                    id
-                    name
-                  }
-                }
-              }
-            }`;
-            const { order } = await adminClient.query(gql(GET_ORDER_WITHOUT_VARIANT_PRICE), {
-                id: addItemToOrder.id,
-            });
+            // The variant has no price in the second channel any more: its price fields are null,
+            // and the order line keeps its own price
+            const { order } = await adminClient.query(
+                gql(`
+                    query GetOrderWithVariantPrice($id: ID!) {
+                        order(id: $id) {
+                            id
+                            lines {
+                                id
+                                linePrice
+                                productVariant {
+                                    id
+                                    name
+                                    price
+                                    priceWithTax
+                                }
+                            }
+                        }
+                    }
+                `),
+                { id: addItemToOrder.id },
+            );
 
             expect(order).toEqual({
                 id: 'T_1',
@@ -333,37 +338,12 @@ describe('ChannelAware Products and ProductVariants', () => {
                         productVariant: {
                             id: 'T_1',
                             name: 'Laptop 13 inch 8GB',
+                            price: null,
+                            priceWithTax: null,
                         },
                     },
                 ],
             });
-
-            try {
-                // The API will only throw if one of the price fields is requested in the query
-                const GET_ORDER_WITH_VARIANT_PRICE = `
-                query GetOrderWithVariantPrice($id: ID!) {
-                  order(id: $id) {
-                    id
-                    lines {
-                      id
-                      linePrice
-                      productVariant {
-                        id
-                        name
-                        price
-                      }
-                    }
-                  }
-                }`;
-                await adminClient.query(gql(GET_ORDER_WITH_VARIANT_PRICE), {
-                    id: addItemToOrder.id,
-                });
-                fail(`Should have thrown`);
-            } catch (e: unknown) {
-                expect((e as Error).message).toContain(
-                    'No price information was found for ProductVariant ID "1" in the Channel "second-channel"',
-                );
-            }
         });
     });
 
@@ -604,9 +584,12 @@ describe('ChannelAware Products and ProductVariants', () => {
             });
             assetId = createAssets[0].id;
 
-            // Create a product in the default channel
+            // Create a product in the default channel, owned by its Store: an administrator with
+            // a role in that Store only may add variants to it, while a global product's base
+            // data needs a global role assignment
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
+                    owner: { kind: OwnerKind.STORE, storeId: 'T_1' },
                     translations: [
                         {
                             languageCode: LanguageCode.en,
@@ -800,70 +783,65 @@ describe('ChannelAware Products and ProductVariants', () => {
             expect(blueVariant!.options[0].groupId).toBe(product.optionGroups[0].id);
         });
 
-        it(
-            'respects permissions: throws if user lacks UpdateCatalog on a target channel',
-            assertThrowsWithMessage(async () => {
-                await adminClient.asSuperAdmin();
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-
-                // Create a new option so we have a valid optionId for the variant
-                const { createProductOption } = await adminClient.query(createProductOptionDocument, {
-                    input: {
-                        productOptionGroupId: colorGroupId,
-                        code: 'green',
-                        translations: [{ languageCode: LanguageCode.en, name: 'Green' }],
-                    },
-                });
-
-                // Create a role with UpdateCatalog only on the default channel
-                const { createRole } = await adminClient.query(createRoleDocument, {
-                    input: {
-                        description: 'default-channel-catalog-admin',
-                        code: 'default-channel-catalog-admin',
-                        permissions: [Permission.UpdateCatalog, Permission.ReadCatalog],
-                    },
-                });
-                await adminClient.query(createAdministratorDocument, {
-                    input: {
-                        firstName: 'Limited',
-                        lastName: 'Admin',
-                        emailAddress: 'limited-admin@test.com',
-                        password: 'test',
-                        roleAssignments: ['T_1'].map(channelId => ({ roleId: createRole.id, channelId })),
-                    },
-                });
-
-                // This user can create variants on the default channel,
-                // but lacks UpdateCatalog on T_3 where the product is also assigned.
-                // assignProductVariantsToChannel should throw ForbiddenError.
-                await adminClient.asUserWithCredentials('limited-admin@test.com', 'test');
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(createProductVariantsDocument, {
-                    input: [
-                        {
-                            productId: testProduct.id,
-                            sku: 'CHAN-VAR-GREEN',
-                            price: 3000,
-                            optionIds: [createProductOption.id],
-                            translations: [{ languageCode: LanguageCode.en, name: 'Green Variant' }],
-                        },
-                    ],
-                });
-            }, 'You are not currently authorized to perform this action'),
-        );
-
-        it('does not leave an orphaned variant after a permission-denied create', async () => {
-            // The create above runs inside a @Transaction(), so the ForbiddenError thrown
-            // by assignProductVariantsToChannel must roll back the whole operation — no
-            // partially-created CHAN-VAR-GREEN variant should remain.
+        // #6183 — a variant is listed in the Stores which list its Product, so an admin who may
+        // edit the Product needs no rights in those Stores to add one
+        it('lists a new variant in the other Stores of the Product without rights there', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
+            // Create a new option so we have a valid optionId for the variant
+            const { createProductOption } = await adminClient.query(createProductOptionDocument, {
+                input: {
+                    productOptionGroupId: colorGroupId,
+                    code: 'green',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Green' }],
+                },
+            });
+
+            // A role with UpdateCatalog only on the default channel
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    description: 'default-channel-catalog-admin',
+                    code: 'default-channel-catalog-admin',
+                    permissions: [Permission.UpdateCatalog, Permission.ReadCatalog],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Limited',
+                    lastName: 'Admin',
+                    emailAddress: 'limited-admin@test.com',
+                    password: 'test',
+                    roleAssignments: ['T_1'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
+                },
+            });
+
+            // The user lacks UpdateCatalog on T_3, where the product is also listed
+            await adminClient.asUserWithCredentials('limited-admin@test.com', 'test');
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId: testProduct.id,
+                        sku: 'CHAN-VAR-GREEN',
+                        price: 3000,
+                        optionIds: [createProductOption.id],
+                        translations: [{ languageCode: LanguageCode.en, name: 'Green Variant' }],
+                    },
+                ],
+            });
+            productVariantGuard.assertSuccess(createProductVariants[0]);
+
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: testProduct.id,
             });
             productGuard.assertSuccess(product);
-            expect(product.variants.some(v => v.sku === 'CHAN-VAR-GREEN')).toBe(false);
+            expect(product.variants.some(v => v.sku === 'CHAN-VAR-GREEN')).toBe(true);
         });
 
         afterAll(async () => {
@@ -1095,7 +1073,10 @@ describe('ChannelAware Products and ProductVariants', () => {
                     lastName: 'Two',
                     emailAddress: 'deleter2@test.com',
                     password: 'test',
-                    roleAssignments: ['T_2'].map(channelId => ({ roleId: createRole.id, channelId })),
+                    roleAssignments: ['T_2'].map(channelId => ({
+                        roleId: createRole.id,
+                        scope: storeScope(channelId),
+                    })),
                 },
             });
         });
@@ -1155,6 +1136,8 @@ describe('ChannelAware Products and ProductVariants', () => {
                             description: '',
                         },
                     ],
+                    // Owned by the second channel's Store, so that its admin may delete it.
+                    owner: { kind: OwnerKind.STORE, storeId: 'T_2' },
                 },
             });
             // Two variants (via an option group), so removing one from a channel leaves the other —
@@ -1178,14 +1161,16 @@ describe('ChannelAware Products and ProductVariants', () => {
                     {
                         productId: createProduct.id,
                         sku: 'OSS-666-CASCADE-S',
-                        price: 1000,
+                        // The owner Store sells in GBP, so the price goes to its GBP base list
+                        prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }],
                         optionIds: [createProductOptionGroup.options[0].id],
                         translations: [{ languageCode: LanguageCode.en, name: 'Cascade S' }],
                     },
                     {
                         productId: createProduct.id,
                         sku: 'OSS-666-CASCADE-L',
-                        price: 1000,
+                        // The owner Store sells in GBP, so the price goes to its GBP base list
+                        prices: [{ currencyCode: CurrencyCode.GBP, price: 1000 }],
                         optionIds: [createProductOptionGroup.options[1].id],
                         translations: [{ languageCode: LanguageCode.en, name: 'Cascade L' }],
                     },

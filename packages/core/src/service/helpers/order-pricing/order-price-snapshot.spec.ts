@@ -1,20 +1,27 @@
-import { AdjustmentType } from '@vendure/common/lib/generated-types';
+import { AdjustmentType, SurchargeSource } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { InternalServerError } from '../../../common/error/errors';
+import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { largestRemainder, splitTax } from '../../../config/order/default-order-pricing-strategy';
+import { OrderItemPriceCalculationStrategy } from '../../../config/order/order-item-price-calculation-strategy';
 import { OrderLinePriceResult, OrderPriceResult } from '../../../config/order/order-pricing-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
+import { createRequestContext } from '../../../testing/order-test-utils';
+import { setOrderLinePrices } from '../utils/set-order-line-price';
 
 import {
     assembleOrderPriceSnapshot,
+    assignSurchargeSources,
     OrderPricingValidationError,
     storeOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from './order-price-snapshot';
+import { createPricingWorkingCopy } from './order-pricing-working-copy';
 
 const vat = (amount: number) => [{ description: 'VAT', taxRate: 19, amount }];
 
@@ -153,6 +160,33 @@ describe('order price snapshot', () => {
         ).toEqual(['I6']);
     });
 
+    it('I6: on a cancellation, the remaining and cancelled shares add up to the shares before', () => {
+        const share = (amount: number, amountWithTax: number) => ({
+            adjustmentSource: 'PROMOTION:2',
+            type: AdjustmentType.DISTRIBUTED_ORDER_PROMOTION,
+            description: 'order',
+            amount,
+            amountWithTax,
+        });
+        const previous = assembleOrderPriceSnapshot(
+            result({ lines: [line({ adjustments: [share(-100, -119)], taxLines: vat(450) })] }),
+        );
+        const snapshot = assembleOrderPriceSnapshot(
+            result({ lines: [line({ adjustments: [share(-60, -71)], taxLines: vat(458) })] }),
+        );
+        const i6 = (cancelled: ReturnType<typeof share>) =>
+            validateOrderPriceSnapshot(snapshot, {
+                previous,
+                cancelledLines: [{ orderLineId: 1, adjustments: [cancelled] }],
+            })
+                .filter(v => v.invariant === 'I6')
+                .map(v => v.message);
+        expect(i6(share(-40, -48))).toEqual([]);
+        expect(i6(share(-30, -36))).toEqual([
+            'remaining shares -60/-71 + cancelled shares -30/-36 != shares before -100/-119',
+        ]);
+    });
+
     it('I7: rejects a negative prorated line and a negative order total', () => {
         const adjustments = [
             {
@@ -256,6 +290,54 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.totalWithTax).toBe(2939 - 294 + 595 + 119);
     });
 
+    it('stores the line custom fields that the steps wrote on the working copy', () => {
+        const o = order();
+        const persistedCustomFields = { giftWrap: true, appliedPriceRule: null };
+        o.lines[0].customFields = persistedCustomFields;
+        const copy = order();
+        copy.lines[0].customFields = { giftWrap: true, appliedPriceRule: 'bulk' };
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].customFields).toBe(persistedCustomFields);
+        expect(o.lines[0].customFields).toEqual({ giftWrap: true, appliedPriceRule: 'bulk' });
+    });
+
+    it('leaves a line without custom fields alone', () => {
+        const o = order();
+        (o.lines[0] as any).customFields = undefined;
+        const copy = order();
+        copy.lines[0].customFields = { appliedPriceRule: 'bulk' };
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].customFields).toBeUndefined();
+        expect(o.lines[0].linePrice).toBe(2470);
+    });
+
+    it('stores the line custom fields that calculateLinePrices writes for a quoted line', async () => {
+        await ensureConfigLoaded();
+        const o = order();
+        o.lines[0].customFields = { appliedPriceRule: null };
+        const copy = createPricingWorkingCopy(o);
+        const strategy: OrderItemPriceCalculationStrategy = {
+            calculateUnitPrice: () => ({ price: 1235, priceIncludesTax: false }),
+            calculateLinePrices: (ctx, _order, lines) =>
+                lines.map(input => {
+                    input.orderLineCustomFields.appliedPriceRule = 'erp';
+                    return { price: 2470, priceIncludesTax: false };
+                }),
+        };
+        await setOrderLinePrices(createRequestContext({ pricesIncludeTax: false }), strategy, copy, [
+            {
+                line: copy.lines[0],
+                variant: new ProductVariant({ listPrice: 1235, listPriceIncludesTax: false }),
+            },
+        ]);
+        expect(copy.lines[0].quotedLinePrice).toBe(2470);
+        expect(o.lines[0].customFields).toEqual({ appliedPriceRule: null });
+
+        storeOrderPriceSnapshot(o, copy, snapshotOf(result()));
+        expect(o.lines[0].quotedLinePrice).toBe(2470);
+        expect(o.lines[0].customFields).toEqual({ appliedPriceRule: 'erp' });
+    });
+
     it('matches the parts of a mock Order, which have no IDs, by position', () => {
         const o = order(false);
         const r = result({
@@ -313,10 +395,112 @@ describe('storeOrderPriceSnapshot()', () => {
         expect(o.totalWithTax).toBeUndefined();
     });
 
+    // OSS-1821
+    it("stores the strategy's parts on its rows from the last run", () => {
+        const o = order();
+        o.surcharges.push(
+            new Surcharge({
+                id: 2,
+                source: SurchargeSource.PRICING,
+                sku: 'OLD',
+                description: 'old',
+                taxLines: [],
+            }),
+        );
+        const part = { ...result().surcharges[0], surchargeId: undefined, source: SurchargeSource.PRICING };
+        const r = result({
+            surcharges: [{ ...result().surcharges[0], source: SurchargeSource.INTENT }, part],
+        });
+        storeOrderPriceSnapshot(o, order(), snapshotOf(r));
+        // The part takes the strategy's row from the last run, so its ID stays the same
+        expect(o.surcharges.map(s => [s.id, s.source, s.sku])).toEqual([
+            [1, undefined, 'FEE'],
+            [2, SurchargeSource.PRICING, 'FEE'],
+        ]);
+        expect(o.surcharges[1].priceWithTax).toBe(119);
+        expect(o.surchargeTotalWithTax).toBe(238);
+    });
+
+    // OSS-1821
+    it('keeps a stored part of the strategy that the result lists by its ID, as a cancellation does', () => {
+        const o = order();
+        o.surcharges.push(
+            new Surcharge({
+                id: 2,
+                source: SurchargeSource.PRICING,
+                sku: 'R',
+                description: 'rounding',
+                taxLines: [],
+            }),
+        );
+        const part = { ...result().surcharges[0], surchargeId: 2, sku: 'R', source: SurchargeSource.PRICING };
+        storeOrderPriceSnapshot(
+            o,
+            order(),
+            snapshotOf(result({ surcharges: [...result().surcharges, part] })),
+        );
+        expect(o.surcharges.map(s => s.id)).toEqual([1, 2]);
+        expect(o.surcharges[1].price).toBe(100);
+    });
+
     it('does not match a part without an ID to a saved part at its position', () => {
         const o = order();
         const r = result({ surcharges: [{ ...result().surcharges[0], surchargeId: undefined, price: 0 }] });
         expect(() => storeOrderPriceSnapshot(o, order(), snapshotOf(r))).toThrow(InternalServerError);
         expect(o.surcharges[0].price).toBeUndefined();
+    });
+});
+
+// OSS-1821
+describe('assignSurchargeSources()', () => {
+    const surcharge = (id?: number | string) =>
+        new Surcharge({ id, sku: 'FEE', description: 'fee', listPrice: 100, listPriceIncludesTax: false });
+    const priced = (surchargeId?: number | string, price = 100) => ({
+        ...result().surcharges[0],
+        surchargeId,
+        price,
+        priceWithTax: price + 19,
+    });
+
+    it("marks the surcharges of the Order as intent, and the others as the strategy's parts", () => {
+        const copy = new Order({ surcharges: [surcharge(1)] });
+        const surcharges = [priced(1), priced(undefined)];
+        expect(assignSurchargeSources(copy, surcharges)).toEqual([]);
+        expect(surcharges.map(s => s.source)).toEqual([SurchargeSource.INTENT, SurchargeSource.PRICING]);
+    });
+
+    it('matches a surcharge that is not saved yet by its temporary ID', () => {
+        const unsaved = surcharge(undefined);
+        unsaved.id = 'unsaved-surcharge:1';
+        const copy = new Order({ surcharges: [surcharge(1), unsaved] });
+        const surcharges = [priced(undefined), priced(1), priced('unsaved-surcharge:1')];
+        expect(assignSurchargeSources(copy, surcharges)).toEqual([]);
+        expect(surcharges.map(s => s.source)).toEqual([
+            SurchargeSource.PRICING,
+            SurchargeSource.INTENT,
+            SurchargeSource.INTENT,
+        ]);
+    });
+
+    it('lets the strategy change the tax of an intent surcharge, but not its price', () => {
+        const copy = new Order({ surcharges: [surcharge(1)] });
+        expect(assignSurchargeSources(copy, [{ ...priced(1), priceWithTax: 107 }])).toEqual([]);
+        const violations = assignSurchargeSources(copy, [priced(1, 90)]);
+        expect(violations.map(v => [v.invariant, v.part])).toEqual([['intent-surcharge', 'Surcharge:1']]);
+    });
+
+    it('checks a gross-priced surcharge on its gross price', () => {
+        const gross = new Surcharge({
+            id: 1,
+            sku: 'G',
+            description: 'g',
+            listPrice: 119,
+            listPriceIncludesTax: true,
+        });
+        const copy = new Order({ surcharges: [gross] });
+        expect(assignSurchargeSources(copy, [{ ...priced(1), price: 95, priceWithTax: 119 }])).toEqual([]);
+        expect(assignSurchargeSources(copy, [priced(1, 90)]).map(v => v.invariant)).toEqual([
+            'intent-surcharge',
+        ]);
     });
 });

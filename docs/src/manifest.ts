@@ -50,6 +50,18 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Pricing',
                     slug: 'pricing',
                     file: file('docs/guides/core-concepts/pricing/index.mdx'),
+                    children: [
+                        {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/core-concepts/pricing/order-pricing.mdx'),
+                        },
+                        {
+                            title: 'Buyer Visibility',
+                            slug: 'buyer-visibility',
+                            file: file('docs/guides/core-concepts/pricing/buyer-visibility.mdx'),
+                        },
+                    ],
                 },
                 {
                     title: 'Products',
@@ -262,6 +274,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/api-keys/index.mdx'),
                 },
                 {
+                    title: 'Customer Impersonation',
+                    slug: 'customer-impersonation',
+                    file: file('docs/guides/developer-guide/customer-impersonation/index.mdx'),
+                },
+                {
                     title: 'Strategies & Configurable Operations',
                     slug: 'strategies-configurable-operations',
                     file: file('docs/guides/developer-guide/strategies-configurable-operations/index.mdx'),
@@ -303,9 +320,19 @@ const manifestInput: DocsPackageManifestInput = {
                             ),
                         },
                         {
+                            title: 'Order Pricing',
+                            slug: 'order-pricing',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/order-pricing.mdx'),
+                        },
+                        {
                             title: 'Role Assignments',
                             slug: 'role-assignments',
                             file: file('docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx'),
+                        },
+                        {
+                            title: 'Channels',
+                            slug: 'channels',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
                         },
                     ],
                 },
@@ -620,6 +647,11 @@ const manifestInput: DocsPackageManifestInput = {
                     title: 'Alerts',
                     slug: 'alerts',
                     file: file('docs/guides/extending-the-dashboard/alerts/index.mdx'),
+                },
+                {
+                    title: 'Hotspot Editor',
+                    slug: 'hotspot-editor',
+                    file: file('docs/guides/extending-the-dashboard/hotspot-editor/index.mdx'),
                 },
                 {
                     title: 'Data Fetching',
