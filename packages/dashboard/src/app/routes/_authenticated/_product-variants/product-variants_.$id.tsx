@@ -804,7 +804,7 @@ function ProductVariantDetailPage() {
                         ) : null}
                         {entity && (
                             <p className="text-sm mt-4">
-                                <TextLink href="#variant-price-lists" tone="quiet">
+                                <TextLink href="#variant-price-lists">
                                     <Trans>Prices in other price lists</Trans>
                                 </TextLink>
                             </p>
