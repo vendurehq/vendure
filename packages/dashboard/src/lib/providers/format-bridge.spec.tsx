@@ -105,9 +105,9 @@ describe('FormatBridge calendar locale', () => {
     });
 });
 
-const catalogs = import.meta.glob<{ messages: Messages }>('../../i18n/locales/{de,ar}.po');
+const catalogs = import.meta.glob<{ messages: Messages }>('../../i18n/locales/{de,ar,he,fa}.po');
 
-async function activate(locale: 'de' | 'ar') {
+async function activate(locale: 'de' | 'ar' | 'he' | 'fa') {
     const { messages } = await catalogs[`../../i18n/locales/${locale}.po`]();
     i18n.loadAndActivate({ locale, messages });
 }
@@ -164,7 +164,7 @@ describe('FormatBridge texts', () => {
         expect(container.querySelector('[aria-label="Red entfernen"]')).not.toBeNull();
     });
 
-    async function readMessages(locale: 'en' | 'de' | 'ar') {
+    async function readMessages(locale: 'en' | 'de' | 'ar' | 'he' | 'fa') {
         if (locale === 'en') {
             i18n.loadAndActivate({ locale, messages: {} });
         } else {
@@ -197,6 +197,18 @@ describe('FormatBridge texts', () => {
         const arabic = await readMessages('ar');
 
         expect(arabic.tablePagination.range).toBe('\u2066{start}–{end}\u2069 من {total}');
+    });
+
+    it('isolates the numeric interval in the Hebrew pagination range', async () => {
+        const hebrew = await readMessages('he');
+
+        expect(hebrew.tablePagination.range).toBe('\u2066{start}–{end}\u2069 מתוך {total}');
+    });
+
+    it('isolates the numeric interval in the Persian pagination range', async () => {
+        const persian = await readMessages('fa');
+
+        expect(persian.tablePagination.range).toBe('\u2066{start}–{end}\u2069 از {total}');
     });
 
     // Tests and extensions find these by the library's English name, so English must not change.
