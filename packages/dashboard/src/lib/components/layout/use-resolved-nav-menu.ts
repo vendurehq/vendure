@@ -9,8 +9,6 @@ import {
     resolveNavMenu,
 } from '@/vdb/framework/nav-menu/resolve-nav-menu.js';
 import { useDashboardUserContext } from '@/vdb/hooks/use-dashboard-user-context.js';
-import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import * as React from 'react';
 
 /**
@@ -47,10 +45,8 @@ export function useResolvedNavMenu(items: Array<NavMenuSection | NavMenuItem>) {
     // Until the permissions load, every entry that requires one would be hidden,
     // and appear a moment later: the sections below would move down. The entries
     // of the last visit stand in for them meanwhile. The menu is resolved from
-    // `ctx`, whose permissions are known once the scopes and the active scope have loaded.
-    const { permissionsLoaded } = usePermissions();
-    const { isLoading: scopeLoading } = useScope();
-    const settled = permissionsLoaded && !scopeLoading && (!hasUserDependentRules || ready);
+    // `ctx`, whose permissions are known once it has the active scope.
+    const settled = !!ctx.scope && (!hasUserDependentRules || ready);
     const [remembered] = React.useState(readRememberedNavEntries);
     React.useEffect(() => {
         if (settled) rememberNavEntries(navMenuEntryIds(resolved));
