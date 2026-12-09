@@ -29,6 +29,34 @@ can perform.
 Administrators interact exclusively with the Admin API. Their access is governed entirely by the
 [permissions](/core-concepts/permissions/) granted through their assigned roles.
 
+### Inviting administrators
+
+Since v3.9.0, you can create an Administrator without a password. Leave `password` out of the
+`createAdministrator` mutation, and Vendure invites the Administrator by email instead:
+
+1. Vendure creates the Administrator with an unverified User, and publishes an
+   [`AdministratorInvitedEvent`](/reference/typescript-api/events/event-types#administratorinvitedevent)
+   which carries the invite token.
+2. The [EmailPlugin](/core-concepts/email/) sends the "admin-invite" email, which links to
+   the `adminInviteUrl` global template variable with the token appended, e.g.
+   `https://my-server.com/dashboard/accept-invite?token=...`.
+3. The Administrator opens the link, chooses a password, and the `acceptAdministratorInvite` mutation
+   signs them in. The token works once.
+
+Until then, the Administrator cannot log in. The link expires after the `authOptions.verificationTokenDuration`
+(7 days by default). The Admin API shows the state of the invite in `Administrator.invite`, and the
+`resendAdministratorInvite` and `revokeAdministratorInvite` mutations send a new link or delete the
+invited Administrator.
+
+The Admin API never returns the token. It only reaches the Administrator through the `AdministratorInvitedEvent`,
+so invites need the EmailPlugin, or your own handler of that event which delivers the link.
+
+The `NativeAuthenticationStrategy` sends invites. A custom `AuthenticationStrategy` can support them by
+implementing the experimental `inviteAdministrator()` method. If none of the configured admin authentication
+strategies can invite, `createAdministrator` requires a password. The `adminAuthenticationStrategies` field of
+`serverConfig` lists the strategies and whether each can invite, and the Dashboard uses it to choose which
+sign-in options to offer.
+
 ## Customers
 
 A Customer represents someone who shops in the storefront. A registered customer relates to a User

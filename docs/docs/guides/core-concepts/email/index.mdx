@@ -99,7 +99,8 @@ export const config: VendureConfig = {
                 verifyEmailAddressUrl: 'https://www.myshop.com/verify', // [!code highlight]
                 passwordResetUrl: 'https://www.myshop.com/password-reset', // [!code highlight]
                 changeEmailAddressUrl: 'https://www.myshop.com/verify-email-address-change', // [!code highlight]
-                adminPasswordResetUrl: 'https://my-server.com/dashboard/reset-password' // [!code highlight]
+                adminPasswordResetUrl: 'https://my-server.com/dashboard/reset-password', // [!code highlight]
+                adminInviteUrl: 'https://my-server.com/dashboard/accept-invite', // [!code highlight]
             }, // [!code highlight]
         }),
     ],
@@ -110,6 +111,12 @@ export const config: VendureConfig = {
 The `adminPasswordResetUrl` variable is used by the `adminPasswordResetHandler` (one of the default email handlers since v3.8.0)
 and should point to the password reset page of your Dashboard. If it is not set, the reset link in the
 "admin-password-reset" email will not work.
+:::
+
+:::note
+The `adminInviteUrl` variable is used by the `adminInviteHandler` (one of the default email handlers since v3.9.0)
+and should point to the accept-invite page of your Dashboard. If it is not set, the link in the
+"admin-invite" email will not work. See [Inviting administrators](/core-concepts/user-management/#inviting-administrators).
 :::
 
 ### Email integrations
