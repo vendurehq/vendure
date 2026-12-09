@@ -196,7 +196,7 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(scopeSelect.locator('option[value="SELLER"]')).toBeDisabled();
         // The owner Store is picked, and is the only Store offered
         await expect(page.getByTestId('add-role-assignment')).toContainText(ownerStoreCode);
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
         await expect(page.getByRole('option', { name: otherStoreCode })).toHaveCount(0);
     });
@@ -241,12 +241,12 @@ test.describe('Role owners and assignment scopes', () => {
         await expect(page.getByRole('row').filter({ hasText: /Global ?settings/i })).toHaveCount(0);
         // The default Store can't own a role, so it is not offered
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
         await expect(page.getByRole('option', { name: 'Default channel' })).toHaveCount(0);
         await page.keyboard.press('Escape');
         await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
-        await page.getByRole('button', { name: 'Select Sellers' }).click();
+        await page.getByRole('combobox', { name: 'Select Sellers' }).click();
         await page.getByRole('option', { name: sellerName, exact: true }).click();
         await expect(page.getByTestId('role-owner-picked')).toHaveText(sellerName);
         await expect(page.getByTestId('role-owner-note')).toContainText(
