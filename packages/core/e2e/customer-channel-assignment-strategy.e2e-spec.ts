@@ -8,13 +8,33 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { ResultOf } from './graphql/graphql-admin';
-import { createChannelDocument, getCustomerListDocument, MeDocument } from './graphql/shared-definitions';
-import { getProductsTake3Document } from './graphql/shop-definitions';
+import { graphql } from './graphql/graphql-shop';
+import {
+    assignProductVariantToChannelDocument,
+    attemptLoginDocument,
+    createChannelDocument,
+    getCustomerListDocument,
+    MeDocument,
+} from './graphql/shared-definitions';
+import { addItemToOrderDocument, getProductsTake3Document } from './graphql/shop-definitions';
 
 const NO_AUTOJOIN_CHANNEL_CODE = 'no-autojoin-channel';
 const NO_AUTOJOIN_CHANNEL_TOKEN = 'no_autojoin_channel_token';
 const OPEN_CHANNEL_CODE = 'open-channel';
 const OPEN_CHANNEL_TOKEN = 'open_channel_token';
+const SIGN_IN_CHANNEL_CODE = 'sign-in-channel';
+const SIGN_IN_CHANNEL_TOKEN = 'sign_in_channel_token';
+
+const getActiveOrderCustomerDocument = graphql(`
+    query GetActiveOrderCustomer {
+        activeOrder {
+            id
+            customer {
+                emailAddress
+            }
+        }
+    }
+`);
 
 /**
  * Suppresses the silent auto-join for the no-autojoin channel. Every other channel behaves as the
@@ -52,6 +72,7 @@ describe('CustomerChannelAssignmentStrategy', () => {
         for (const [code, token] of [
             [NO_AUTOJOIN_CHANNEL_CODE, NO_AUTOJOIN_CHANNEL_TOKEN],
             [OPEN_CHANNEL_CODE, OPEN_CHANNEL_TOKEN],
+            [SIGN_IN_CHANNEL_CODE, SIGN_IN_CHANNEL_TOKEN],
         ]) {
             await adminClient.query(createChannelDocument, {
                 input: {
@@ -63,6 +84,13 @@ describe('CustomerChannelAssignmentStrategy', () => {
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
                 },
+            });
+        }
+
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        for (const channelId of ['T_2', 'T_4']) {
+            await adminClient.query(assignProductVariantToChannelDocument, {
+                input: { channelId, productVariantIds: ['T_1'] },
             });
         }
     }, TEST_SETUP_TIMEOUT_MS);
@@ -104,6 +132,30 @@ describe('CustomerChannelAssignmentStrategy', () => {
         shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
         const { me } = await shopClient.query(MeDocument);
         expect(me?.identifier).toBe(customer.emailAddress);
+
+        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+    });
+
+    it('attaches the signed-in Customer to a guest Order when they have not joined the channel yet', async () => {
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await shopClient.asAnonymousUser();
+        shopClient.setChannelToken(SIGN_IN_CHANNEL_TOKEN);
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+        await shopClient.query(attemptLoginDocument, { username: customer.emailAddress, password: 'test' });
+
+        const { activeOrder } = await shopClient.query(getActiveOrderCustomerDocument);
+        expect(activeOrder?.customer?.emailAddress).toBe(customer.emailAddress);
+        expect(await channelMembers(SIGN_IN_CHANNEL_TOKEN)).toContain(customer.emailAddress);
+    });
+
+    it('does not join the Customer when signing in with a guest Order on a no-autojoin channel', async () => {
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await shopClient.asAnonymousUser();
+        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+
+        await shopClient.query(attemptLoginDocument, { username: customer.emailAddress, password: 'test' });
 
         expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
     });
