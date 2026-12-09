@@ -5,6 +5,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { MultiSelect } from '@/vdb/components/shared/multi-select.js';
 import { OwnerLabel } from '@/vdb/components/shared/owner-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
@@ -164,12 +165,14 @@ function PriceListDetailPage() {
                                 )}
                             />
                         ) : (
-                            <div className="flex flex-col gap-2 text-sm">
-                                <span className="font-medium">
+                            <Field>
+                                <FieldLabel>
                                     <Trans>Currency</Trans>
-                                </span>
-                                <span data-testid="price-list-currency">{entity?.currencyCode}</span>
-                            </div>
+                                </FieldLabel>
+                                <div className="text-sm pt-1.5" data-testid="price-list-currency">
+                                    {entity?.currencyCode}
+                                </div>
+                            </Field>
                         )}
                         {rules.markets && (
                             <FormFieldWrapper
