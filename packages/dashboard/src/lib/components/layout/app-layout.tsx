@@ -157,8 +157,8 @@ export function AppLayout() {
                 <AppSidebar />
                 <SidebarInset render={<div />} className="overflow-hidden">
                     <PageActionsSlotContext.Provider value={pageActionsSlot}>
-                        <AppShellHeader>
-                            <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1">
+                        <AppShellHeader className="max-sm:h-auto max-sm:min-h-13 max-sm:flex-wrap max-sm:gap-y-0">
+                            <div className="flex flex-1 items-center justify-start gap-1.5 min-w-0 overflow-hidden -m-1 p-1 max-sm:h-13">
                                 <Tooltip>
                                     <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
                                     <TooltipContent>
@@ -175,11 +175,12 @@ export function AppLayout() {
                                 <ToolbarItems />
                             </div>
                             {/*
-                             * The page actions are items of the header itself. The breadcrumbs take
-                             * the free space, so when the skeleton action is replaced by the page's
-                             * actions, no element that stays on screen moves.
+                             * On phones the actions get their own row so they cannot squeeze the page name.
                              */}
-                            <div ref={setPageActionsSlot} className="contents" />
+                            <div
+                                ref={setPageActionsSlot}
+                                className="contents max-sm:flex max-sm:w-full max-sm:justify-end max-sm:pb-2 max-sm:empty:hidden"
+                            />
                         </AppShellHeader>
                         <AppShellMain>
                             <div className={pageFrameClassName}>
