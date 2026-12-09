@@ -521,7 +521,10 @@ test.describe('bulk Store actions in the product list', () => {
                 await lp.expectLoaded();
                 await lp.search(productName);
                 await lp.getRows().filter({ hasText: productName }).first().getByRole('checkbox').click();
-                await page.getByRole('button', { name: /Actions/i }).click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
                 await page.getByRole('menuitem', { name: 'Pause in Store…' }).click();
 
                 const dialog = page.getByTestId('store-picker-dialog');

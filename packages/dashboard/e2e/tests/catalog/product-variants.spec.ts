@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { closePopup } from '../../utils/base-ui-popups.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -1805,6 +1806,7 @@ test.describe('purchasable status of variants', () => {
                     title: 'Product Variants',
                     newButtonLabel: 'New',
                 });
+                const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
                 // Starts in the default Store scope
                 await lp.goto();
                 await lp.expectLoaded();
@@ -1822,17 +1824,18 @@ test.describe('purchasable status of variants', () => {
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
                 await saveScreenshot(page, 'b4-purchasable-filter');
 
-                // Switch filter to Purchasable only
-                await page.getByRole('button', { name: /Purchasable/i }).click();
-                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                // Switch filter to Purchasable only. Pick the new value first: a filter left without
+                // values is removed.
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Purchasable', exact: true }).click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
 
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
 
                 // Selecting both Purchasable and Not purchasable shows both variants (no restriction)
-                await page.getByRole('button', { name: /Purchasable/i }).click();
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
@@ -1842,7 +1845,7 @@ test.describe('purchasable status of variants', () => {
                 // the out-of-stock (not purchasable) variant is listed. Reloading into Store B
                 // must preserve the active Purchasable filter (0 rows while filtered, rather
                 // than wiping the filter on reload and showing the out-of-stock variant).
-                await page.getByRole('button', { name: /Purchasable/i }).click();
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
@@ -1868,7 +1871,7 @@ test.describe('purchasable status of variants', () => {
                 );
                 await setDashboardScope(page, { kind: 'STORE', storeId: secondStoreId });
                 await lp.expectLoaded();
-                await expect(page.getByRole('button', { name: /Purchasable/i })).toBeVisible();
+                await expect(purchasableChip).toBeVisible();
                 await lp.search(prefix);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
@@ -1885,7 +1888,7 @@ test.describe('purchasable status of variants', () => {
                     .not.toContain('purchasableFilter');
                 await lp.openAddFilterMenu();
                 await expect(page.getByRole('menuitem', { name: 'Purchasable', exact: true })).toHaveCount(0);
-                await page.keyboard.press('Escape');
+                await closePopup(page.getByTestId('dt-add-filter-trigger'));
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
 
@@ -1894,7 +1897,7 @@ test.describe('purchasable status of variants', () => {
                 await page.getByTestId('scope-switcher').click();
                 await page.getByRole('menuitem', { name: secondStoreCode }).click();
                 await expect(page.getByTestId('scope-switcher')).toContainText(secondStoreCode);
-                await expect(page.getByRole('button', { name: /Purchasable/i })).toHaveCount(0);
+                await expect(purchasableChip).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
             } finally {

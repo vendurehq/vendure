@@ -810,7 +810,12 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_A_NAME, slug: 'e2e-move-filter-a', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_A_NAME,
+                            slug: 'e2e-move-filter-a',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -823,7 +828,12 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
                 input: {
                     filters: [],
                     translations: [
-                        { languageCode: 'en', name: COLLECTION_B_NAME, slug: 'e2e-move-filter-b', description: '' },
+                        {
+                            languageCode: 'en',
+                            name: COLLECTION_B_NAME,
+                            slug: 'e2e-move-filter-b',
+                            description: '',
+                        },
                     ],
                 },
             },
@@ -917,7 +927,10 @@ test.describe('list collections in Store', () => {
             await lp.expectLoaded();
             await lp.search(name);
             await lp.getRows().filter({ hasText: name }).first().getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
             await page.getByRole('menuitem', { name: 'List in Store…' }).click();
 
             const dialog = page.getByTestId('store-picker-dialog');

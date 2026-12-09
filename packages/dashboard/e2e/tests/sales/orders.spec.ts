@@ -2346,22 +2346,22 @@ test.describe('Orders', () => {
                     await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
                     await expect(page.getByText('Acme Goods')).toBeVisible();
                     await expect(page.getByText('Bolt Supplies')).toBeVisible();
-                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
-                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: boltOrder.code })).toBeVisible();
 
                     await saveScreenshot(page, 'b3-seller-orders-card');
                 });
 
-                await test.step('Seller order page opens with the Seller badge', async () => {
-                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                await test.step('Seller order page opens and names its Seller', async () => {
+                    await page.getByRole('link', { name: acmeOrder.code }).click();
                     await expect(page).toHaveURL(
                         new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
                         { timeout: 15_000 },
                     );
-                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
-                        timeout: 15_000,
-                    });
-                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    // The page title is for screen readers: it names the seller order and its Seller
+                    const title = page.getByRole('heading', { level: 1 });
+                    await expect(title).toContainText('Seller order', { timeout: 15_000 });
+                    await expect(title).toContainText('Acme Goods');
                 });
 
                 await test.step('Orders list shows the Seller column and filters by Seller', async () => {

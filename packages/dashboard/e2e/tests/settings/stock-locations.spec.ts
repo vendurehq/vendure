@@ -181,7 +181,10 @@ test.describe('Stock Locations', () => {
             await listPage.expectLoaded();
             await listPage.search(locationName);
             await listPage.getRows().filter({ hasText: locationName }).first().getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
             await page.getByRole('menuitem', { name: 'Assign to Stores…' }).click();
 
             const dialog = page.getByTestId('store-picker-dialog');
