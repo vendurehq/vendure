@@ -52,22 +52,22 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *
  * @example
  * ```tsx
- * import { BulkActionComponent, DataTableBulkActionItem, usePaginatedList } from '\@vendure/dashboard';
+ * import { BulkActionComponent, DataTableBulkActionItem, usePaginatedList } from '\@vendure/dashboard'
  *
  * // This is an example of a bulk action that shows some typical
  * // uses of the provided props
  * export const MyBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
- *   const { refetchPaginatedList } = usePaginatedList();
+ *   const { refetchPaginatedList } = usePaginatedList()
  *
  *   const doTheAction = async () => {
  *     // Actual logic of the action
  *     // goes here...
  *
  *     // On success, we refresh the list
- *     refetchPaginatedList();
+ *     refetchPaginatedList()
  *     // and un-select any selected rows in the table
- *     table.resetRowSelection();
- *   };
+ *     table.resetRowSelection()
+ *   }
  *
  *  return (
  *    <DataTableBulkActionItem
@@ -77,7 +77,7 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *      icon={Check}
  *      className="text-destructive"
  *    />
- *  );
+ *  )
  * }
  * ```
  *
@@ -85,7 +85,7 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *
  * @example
  * ```tsx
- * import { BulkActionComponent, DeleteProductsBulkAction } from '\@vendure/dashboard';
+ * import { BulkActionComponent, DeleteProductsBulkAction } from '\@vendure/dashboard'
  *
  * // Define the BulkAction component. This one uses
  * // a built-in wrapper for "delete" actions, which includes
@@ -99,8 +99,8 @@ export type BulkActionComponent<Item extends { id: string } & Record<string, any
  *             selection={selection}
  *             table={table}
  *         />
- *     );
- * };
+ *     )
+ * }
  * ```
  *
  * @docsCategory list-views
@@ -232,6 +232,8 @@ export interface DashboardDataTableExtensionDefinition {
      *
      * @example
      * ```ts
+     * import { defineDashboardExtension, useLingui } from '@vendure/dashboard'
+     *
      * defineDashboardExtension({
      *     dataTables: [
      *         {
@@ -239,20 +241,23 @@ export interface DashboardDataTableExtensionDefinition {
      *             blockId: 'order-table',
      *             additionalColumns: {
      *                 sku: {
-     *                     header: 'SKU',
+     *                     header: () => {
+     *                         const { i18n } = useLingui()
+     *                         return i18n._('SKU')
+     *                     },
      *                     cell: ({ row }) => row.original.productVariant?.sku,
      *                 },
      *             },
      *         },
      *     ],
-     * });
+     * })
      * ```
      *
      * Registrations are scoped to pageId and blockId (default: `list-table`). Later
      * extensions override earlier columns with the same id and built-in additional
      * columns. A matching query column is replaced, so ids remain unique.
      * Referenced data must already be selected by the table query. Column visibility
-     * follows the table defaults and saved user preferences; hidden columns can be
+     * follows the table defaults and saved user preferences hidden columns can be
      * enabled through column settings.
      *
      * @docsCategory extensions-api

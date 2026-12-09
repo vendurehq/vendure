@@ -4,7 +4,7 @@ generated: true
 ---
 ## DashboardDataTableDisplayComponent
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="18" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="19" packageName="@vendure/dashboard" since="3.4.0" />
 
 Allows you to define custom display components for specific columns in data tables.
 The pageId is already defined in the data table extension, so only the column name is needed.
@@ -34,7 +34,7 @@ It receives the TanStack Table `CellContext`, including `value`, `cell`, `row`, 
 </div>
 ## DashboardDataTableExtensionDefinition
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="198" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="199" packageName="@vendure/dashboard" since="3.4.0" />
 
 This allows you to customize aspects of existing data tables in the dashboard.
 
@@ -45,6 +45,7 @@ interface DashboardDataTableExtensionDefinition {
     bulkActions?: BulkAction[];
     extendListDocument?: string | DocumentNode | (() => DocumentNode | string);
     displayComponents?: DashboardDataTableDisplayComponent[];
+    additionalColumns?: Record<string, ColumnDefWithMetaDependencies<any>>;
     viewOptionDefaults?: DashboardDataTableViewOptionDefaults;
 }
 ```
@@ -78,6 +79,44 @@ Allows you to extend the list document for the data table.
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/data-tables#dashboarddatatabledisplaycomponent'>DashboardDataTableDisplayComponent</a>[]`}   />
 
 Custom display components for specific columns in the data table.
+### additionalColumns
+
+<MemberInfo kind="property" type={`Record<string, ColumnDefWithMetaDependencies<any>>`}  since="3.9.0"  />
+
+Allows you to add additional columns to the data table that are not backed by a field
+of the queried entity. Use this to render computed columns built from nested relation
+data, such as the SKU of a product variant on an order line.
+
+*Example*
+
+```ts
+import { defineDashboardExtension, useLingui } from '@vendure/dashboard';
+
+defineDashboardExtension({
+    dataTables: [
+        {
+            pageId: 'order-detail',
+            blockId: 'order-table',
+            additionalColumns: {
+                sku: {
+                    header: () => {
+                        const { i18n } = useLingui();
+                        return i18n._('SKU');
+                    },
+                    cell: ({ row }) => row.original.productVariant?.sku,
+                },
+            },
+        },
+    ],
+});
+```
+
+Registrations are scoped to pageId and blockId (default: `list-table`). Later
+extensions override earlier columns with the same id and built-in additional
+columns. A matching query column is replaced, so ids remain unique.
+Referenced data must already be selected by the table query. Column visibility
+follows the table defaults and saved user preferences; hidden columns can be
+enabled through column settings.
 ### viewOptionDefaults
 
 <MemberInfo kind="property" type={`DashboardDataTableViewOptionDefaults`}   />

@@ -191,18 +191,33 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
 
         const allAdditionalColumns = { ...(additionalColumns ?? {}), ...registeredColumns };
 
+        const generatedColumnsById = new Map(finalColumns.map(column => [column.id, column]));
+
         // Additional definitions replace query columns with the same id.
         finalColumns = finalColumns.filter(column => !column.id || !(column.id in allAdditionalColumns));
         for (const [id, column] of Object.entries(allAdditionalColumns)) {
             if (!id) {
                 throw new Error('Column id is required');
             }
+            const generatedMeta = generatedColumnsById.get(id)?.meta as
+                | { isCustomField?: boolean; fieldInfo?: FieldInfo }
+                | undefined;
             const displayComponentId = getDisplayComponentId(id);
 
             finalColumns.push(
                 columnHelper.accessor(id as any, {
                     enableColumnFilter: false,
                     ...column,
+                    meta: {
+                        ...generatedMeta,
+                        ...column.meta,
+                        ...(generatedMeta?.isCustomField
+                            ? {
+                                  isCustomField: true,
+                                  fieldInfo: generatedMeta?.fieldInfo,
+                              }
+                            : {}),
+                    },
                     // Outside a page block there is no registry key, so the column keeps its own
                     // `cell`, or TanStack's default when it has none.
                     ...(displayComponentId
@@ -237,11 +252,13 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
         if (includeActionsColumn && (rowActions || deleteMutation || bulkActions)) {
             const rowActionColumn = getRowActions(rowActions, deleteMutation, allBulkActions);
             if (rowActionColumn) {
+                finalColumns = finalColumns.filter(column => column.id !== rowActionColumn.id);
                 finalColumns.push(rowActionColumn);
             }
         }
 
         if (includeSelectionColumn) {
+            finalColumns = finalColumns.filter(column => column.id !== 'selection');
             // Add the row selection column, following the v2 data-table molecule's
             // selection treatment: the checkbox is floated over a zero-width cell
             // and stays hidden until the row is hovered, keyboard-focused, or

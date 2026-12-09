@@ -16,8 +16,10 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 export function useViewOptionDefaults<T extends string | number | symbol>(
     defaultColumnVisibility: Partial<Record<T, boolean>> | undefined,
     defaultColumnOrder: T[] | undefined,
+    explicitPageId?: string,
 ) {
-    const { pageId } = usePage();
+    const { pageId: contextPageId } = usePage();
+    const pageId = explicitPageId ?? contextPageId;
     const pageBlock = usePageBlock({ optional: true });
     const { settings } = useUserSettings();
     const userTableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;

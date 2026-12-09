@@ -11,6 +11,7 @@ import { addCustomFields } from '@/vdb/framework/document-introspection/add-cust
 import { getFieldsFromDocumentNode } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { Trans } from '@lingui/react/macro';
 import { EllipsisVertical } from 'lucide-react';
 import { Fragment, useMemo } from 'react';
@@ -143,26 +144,20 @@ function createCustomizeColumns(currencyCode: string) {
 }
 
 export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
-    const { setTableSettings, settings } = useUserSettings();
-    const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
+    const { setTableSettings } = useUserSettings();
 
-    const defaultColumnVisibility = {
-        featuredAsset: true,
-        productVariant: true,
-        sku: true,
-        unitPriceWithTax: true,
-        quantity: true,
-        linePriceWithTax: true,
-        ...tableSettings?.columnVisibility,
-    };
-    const columnOrder = tableSettings?.columnOrder ?? [
-        'featuredAsset',
-        'productVariant',
-        'sku',
-        'unitPriceWithTax',
-        'quantity',
-        'linePriceWithTax',
-    ];
+    const { defaultColumnVisibility, defaultColumnOrder: columnOrder } = useViewOptionDefaults(
+        {
+            featuredAsset: true,
+            productVariant: true,
+            sku: true,
+            unitPriceWithTax: true,
+            quantity: true,
+            linePriceWithTax: true,
+        },
+        ['featuredAsset', 'productVariant', 'sku', 'unitPriceWithTax', 'quantity', 'linePriceWithTax'],
+        pageId,
+    );
     const currencyCode = order.currencyCode;
 
     // `orderDetailFragment` selects `lines.taxLines` to tell whether the order has tax amounts from

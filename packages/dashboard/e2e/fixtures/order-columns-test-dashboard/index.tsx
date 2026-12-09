@@ -1,4 +1,4 @@
-import { defineDashboardExtension } from '@vendure/dashboard';
+import { defineDashboardExtension, useLingui } from '@vendure/dashboard';
 
 // #5768 - exercise registration on the real order details table.
 defineDashboardExtension({
@@ -8,8 +8,14 @@ defineDashboardExtension({
             blockId: 'order-table',
             additionalColumns: {
                 variantReference: {
-                    header: 'Variant reference',
-                    cell: ({ row }) => `Reference: ${row.original.productVariant?.sku}`,
+                    header: () => {
+                        const { i18n } = useLingui();
+                        return i18n._('Variant reference');
+                    },
+                    cell: ({ row }) => {
+                        const { i18n } = useLingui();
+                        return `${i18n._('Reference:')} ${row.original.productVariant?.sku}`;
+                    },
                 },
             },
         },
