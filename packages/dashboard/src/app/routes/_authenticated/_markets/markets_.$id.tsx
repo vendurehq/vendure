@@ -19,6 +19,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { Trans } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 
 import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
 import { withDefaultLanguage } from '../../../common/language-codes.js';
@@ -32,12 +33,26 @@ import { TaxCountrySelect } from '../../../common/tax-country-select.js';
 import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
 import { marketDetailDocument } from './markets.graphql.js';
 
-const pageId = MARKET_DETAIL_PAGE_ID;
+// A literal, so the skeleton check can read it; the type keeps it equal to the hook's
+const pageId: typeof MARKET_DETAIL_PAGE_ID = 'market-detail';
 
 export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
     component: MarketDetailPage,
     // The Store of a new Market, when it is not the active Store
     validateSearch: validateStoreIdSearch,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 2 },
+                { column: 'main', blockId: 'market-tax', rows: 2, title: true },
+                { column: 'main', blockId: 'market-reach', title: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Market' },
+                { column: 'main', blockId: 'market-exclusions', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'market-store', content: 'list', rows: 1, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: marketDetailDocument,
@@ -229,13 +244,12 @@ function MarketDetailPage() {
                 ) : null}
                 {entity ? (
                     <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
-                        <Link
-                            to="/stores/$id"
-                            params={{ id: entity.storeId }}
-                            className="text-sm hover:underline"
+                        <TextLink
+                            render={<Link to="/stores/$id" params={{ id: entity.storeId }} />}
+                            className="text-sm"
                         >
                             <Trans>Open the Store</Trans>
-                        </Link>
+                        </TextLink>
                     </PageBlock>
                 ) : null}
             </PageLayout>
