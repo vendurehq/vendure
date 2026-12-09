@@ -2777,15 +2777,15 @@ describe('Order modification', () => {
             }
         });
 
-        async function getOrderLines(id: string) {
-            const { order } = await adminClient.query(getOrderWithLineDiscountsDocument, { id });
+        async function getOrderLines(orderId: string) {
+            const { order } = await adminClient.query(getOrderWithLineDiscountsDocument, { id: orderId });
             return order!.lines;
         }
 
         type LineWithDiscounts = Awaited<ReturnType<typeof getOrderLines>>[number];
 
-        async function getLinesByVariant(id: string) {
-            const lines = await getOrderLines(id);
+        async function getLinesByVariant(orderId: string) {
+            const lines = await getOrderLines(orderId);
             return new Map<string, LineWithDiscounts>(lines.map(line => [line.productVariant.id, line]));
         }
 
