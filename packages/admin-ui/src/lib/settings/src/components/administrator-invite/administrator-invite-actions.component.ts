@@ -59,14 +59,14 @@ import { finalize, switchMap } from 'rxjs/operators';
 export class AdministratorInviteActionsComponent {
     @Input() administratorId: string;
     @Input() fullWidth = false;
-    @Output() resent = new EventEmitter<void>();
-    @Output() revoked = new EventEmitter<void>();
+    @Output() readonly resent = new EventEmitter<void>();
+    @Output() readonly revoked = new EventEmitter<void>();
     inProgress = false;
 
     constructor(
-        private dataService: DataService,
-        private modalService: ModalService,
-        private notificationService: NotificationService,
+        private readonly dataService: DataService,
+        private readonly modalService: ModalService,
+        private readonly notificationService: NotificationService,
     ) {}
 
     resend() {

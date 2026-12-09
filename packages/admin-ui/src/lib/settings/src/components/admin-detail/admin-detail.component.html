@@ -78,10 +78,12 @@
                     </vdr-form-field>
                     <ng-container *ngIf="isNew$ | async">
                         <div class="form-grid-span" *ngIf="availableSignInMethods.length > 1">
-                            <label class="sign-in-method-label">{{
-                                'admin.sign-in-method' | translate
-                            }}</label>
+                            <div class="sign-in-method-label" id="sign-in-method-label">
+                                {{ 'admin.sign-in-method' | translate }}
+                            </div>
                             <vdr-radio-card-fieldset
+                                role="radiogroup"
+                                aria-labelledby="sign-in-method-label"
                                 [idFn]="signInMethodIdFn"
                                 [selectedItemId]="signInMethod"
                                 (selectItem)="setSignInMethod($event.id)"
@@ -107,6 +109,7 @@
                                     id="confirmPassword"
                                     type="password"
                                     formControlName="confirmPassword"
+                                    [attr.aria-label]="'admin.confirm-password' | translate"
                                 />
                             </vdr-form-field>
                         </ng-container>

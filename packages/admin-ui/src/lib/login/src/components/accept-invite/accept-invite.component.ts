@@ -25,8 +25,8 @@ type InvitedAdministrator = { emailAddress: string; firstName: string; lastName:
 })
 export class AcceptInviteComponent implements OnInit {
     direction$: LocalizationDirectionType;
-    brand = getAppConfig().brand;
-    hideVendureBranding = getAppConfig().hideVendureBranding;
+    readonly brand = getAppConfig().brand;
+    readonly hideVendureBranding = getAppConfig().hideVendureBranding;
     state: 'loading' | 'invalid' | 'ready' = 'loading';
     invite: InvitedAdministrator | undefined;
     password = '';
@@ -36,11 +36,11 @@ export class AcceptInviteComponent implements OnInit {
     private token = '';
 
     constructor(
-        private route: ActivatedRoute,
-        private router: Router,
-        private dataService: DataService,
-        private authService: AuthService,
-        private localizationService: LocalizationService,
+        private readonly route: ActivatedRoute,
+        private readonly router: Router,
+        private readonly dataService: DataService,
+        private readonly authService: AuthService,
+        private readonly localizationService: LocalizationService,
     ) {}
 
     ngOnInit() {
