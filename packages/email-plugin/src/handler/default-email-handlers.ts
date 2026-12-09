@@ -125,7 +125,7 @@ function describeLinkLifetime(invitedAt: Date | null, expiresAt: Date): string {
 
 export const adminInviteHandler = new EmailEventListener('admin-invite')
     .on(AdministratorInvitedEvent)
-    .loadData(async ({ injector }) => {
+    .loadData(({ injector }) => {
         // Without this variable, the invite link would render as a dead relative URL.
         const { globalTemplateVars } = injector.get<EmailPluginOptions>(EMAIL_PLUGIN_OPTIONS);
         if (typeof globalTemplateVars !== 'function' && globalTemplateVars?.adminInviteUrl == null) {
@@ -136,7 +136,7 @@ export const adminInviteHandler = new EmailEventListener('admin-invite')
                 loggerCtx,
             );
         }
-        return {};
+        return Promise.resolve({});
     })
     .setRecipient(event => event.administrator.emailAddress)
     .setFrom('{{ fromAddress }}')
