@@ -87,7 +87,7 @@ export class CartHoldStockReservationStrategy implements StockReservationStrateg
         return new Date(Date.now() + holdTimeMs);
     }
 
-    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine): number {
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine): number {
         return Math.min(orderLine.quantity, this.maxReservedQuantityPerOrderLine);
     }
 }

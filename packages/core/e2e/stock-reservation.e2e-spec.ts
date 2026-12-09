@@ -20,7 +20,7 @@ import {
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -43,8 +43,8 @@ class SwitchableStockReservationStrategy implements StockReservationStrategy {
         return this.inner.getReservationExpiry(ctx, order);
     }
 
-    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine) {
-        return this.inner.getReservedQuantity(ctx, order, orderLine);
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine) {
+        return this.inner.getQuantityToReserve(ctx, order, orderLine);
     }
 }
 
@@ -323,9 +323,7 @@ describe('Stock reservations', () => {
     }
 
     async function getVariant(variantId: string) {
-        const { productVariant } = await adminClient.query(variantReservationsDocument, {
-            id: variantId,
-        });
+        const { productVariant } = await adminClient.query(variantReservationsDocument, { id: variantId });
         return productVariant!;
     }
 
@@ -342,10 +340,7 @@ describe('Stock reservations', () => {
     }
 
     async function addItem(client: SimpleGraphQLClient, productVariantId: string, quantity: number) {
-        const { addItemToOrder } = await client.query(addItemDocument, {
-            productVariantId,
-            quantity,
-        });
+        const { addItemToOrder } = await client.query(addItemDocument, { productVariantId, quantity });
         return addItemToOrder as any;
     }
 
@@ -481,11 +476,32 @@ describe('Stock reservations', () => {
                 quantity: 2,
             });
 
-            const expiries = (adjustOrderLine as any).lines.map(
-                (line: any) => line.stockReservationExpiresAt,
+            const expiry = lineOf(adjustOrderLine, 'T_2').stockReservationExpiresAt;
+            expect(lineOf(adjustOrderLine, 'T_1').stockReservationExpiresAt).toBe(expiry);
+            expect(new Date(expiry).getTime()).toBeGreaterThanOrEqual(firstExpiry + 1000);
+        });
+
+        it('a change to one line writes the reservations with two updates, whatever the number of lines', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            for (const variantId of ['T_1', 'T_2', 'T_3']) {
+                await setVariantStock(variantId, 5);
+                await addItem(client, variantId, 1);
+            }
+            const order = await addItem(client, 'T_1', 1);
+            const logQuery = vi.spyOn(
+                server.app.get(TransactionalConnection).rawConnection.logger,
+                'logQuery',
             );
-            expect(new Set(expiries).size).toBe(1);
-            expect(new Date(expiries[0]).getTime()).toBeGreaterThanOrEqual(firstExpiry + 1000);
+
+            await client.query(adjustLineDocument, { orderLineId: lineOf(order, 'T_1').id, quantity: 3 });
+
+            const reservationWrites = logQuery.mock.calls
+                .map(([query]) => query.trim())
+                .filter(
+                    query => /^(INSERT|UPDATE|DELETE)\b/i.test(query) && /stock_reservation/i.test(query),
+                );
+            logQuery.mockRestore();
+            expect(reservationWrites).toHaveLength(2);
         });
 
         it('an expired reservation no longer counts, and checkout checks the stock again', async () => {
@@ -541,9 +557,7 @@ describe('Stock reservations', () => {
 
     describe('maximum reserved quantity per order line', () => {
         it('accepts the line, and reserves only the maximum', async () => {
-            strategy.inner = new CartHoldStockReservationStrategy({
-                maxReservedQuantityPerOrderLine: 2,
-            });
+            strategy.inner = new CartHoldStockReservationStrategy({ maxReservedQuantityPerOrderLine: 2 });
             await setVariantStock('T_4', 5);
             const clientA = await customerClient(CUSTOMER_A);
             const clientB = await customerClient(CUSTOMER_B);
@@ -576,10 +590,7 @@ describe('Stock reservations', () => {
             const client = await customerClient(CUSTOMER_A);
             const order = await addItem(client, 'T_1', 3);
 
-            await client.query(adjustLineDocument, {
-                orderLineId: lineOf(order, 'T_1').id,
-                quantity: 1,
-            });
+            await client.query(adjustLineDocument, { orderLineId: lineOf(order, 'T_1').id, quantity: 1 });
             expect((await getVariant('T_1')).stockReserved).toBe(1);
         });
 
@@ -646,9 +657,7 @@ describe('Stock reservations', () => {
                 expect(releaseStockReservation.result).toBe('NOT_DELETED');
                 adminClient.setChannelToken(null);
                 adminClient.setStoreHeader(storeId);
-                const byHeader = await adminClient.query(releaseReservationDocument, {
-                    id: reservation.id,
-                });
+                const byHeader = await adminClient.query(releaseReservationDocument, { id: reservation.id });
                 expect(byHeader.releaseStockReservation.result).toBe('NOT_DELETED');
             } finally {
                 adminClient.setStoreHeader(undefined);
@@ -761,7 +770,7 @@ describe('Stock reservations', () => {
 
             strategy.inner = {
                 getReservationExpiry: () => undefined,
-                getReservedQuantity: (ctx, o, orderLine) => orderLine.quantity,
+                getQuantityToReserve: (ctx, o, orderLine) => orderLine.quantity,
             };
             const { adjustOrderLine } = await client.query(adjustLineDocument, {
                 orderLineId: lineOf(order, 'T_1').id,

@@ -24,7 +24,7 @@ export const config: VendureConfig = {
 ```ts title="Signature"
 class NoStockReservationStrategy implements StockReservationStrategy {
     getReservationExpiry() => undefined;
-    getReservedQuantity() => number;
+    getQuantityToReserve() => number;
 }
 ```
 * Implements: [`StockReservationStrategy`](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy)
@@ -38,7 +38,7 @@ class NoStockReservationStrategy implements StockReservationStrategy {
 <MemberInfo kind="method" type={`() => undefined`}   />
 
 
-### getReservedQuantity
+### getQuantityToReserve
 
 <MemberInfo kind="method" type={`() => number`}   />
 

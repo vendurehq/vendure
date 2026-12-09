@@ -58,7 +58,8 @@ export interface StockReservationStrategy extends InjectableStrategy {
      * @description
      * Returns the number of units which the given line of an active Order reserves. It can be less
      * than the quantity of the line, for example to limit how much one cart can hold. Values above
-     * the quantity of the line are reduced to it, and 0 reserves nothing for the line.
+     * the quantity of the line are reduced to it, and 0 reserves nothing for the line. The
+     * `customer` of the Order, with its `user`, is loaded when the Order has one.
      */
-    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
 }

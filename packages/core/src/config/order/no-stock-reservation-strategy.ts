@@ -26,7 +26,7 @@ export class NoStockReservationStrategy implements StockReservationStrategy {
         return undefined;
     }
 
-    getReservedQuantity(): number {
+    getQuantityToReserve(): number {
         return 0;
     }
 }

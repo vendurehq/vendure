@@ -34,7 +34,7 @@ export const config: VendureConfig = {
 class CartHoldStockReservationStrategy implements StockReservationStrategy {
     constructor(options: CartHoldStockReservationStrategyOptions = {})
     getReservationExpiry(ctx: RequestContext, order: Order) => Date;
-    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine) => number;
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine) => number;
 }
 ```
 * Implements: [`StockReservationStrategy`](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy)
@@ -48,7 +48,7 @@ class CartHoldStockReservationStrategy implements StockReservationStrategy {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Date`}   />
 
 
-### getReservedQuantity
+### getQuantityToReserve
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => number`}   />
 

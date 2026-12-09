@@ -248,11 +248,7 @@ export class StockReservationService {
         productVariantId: ID,
     ): Promise<StockReservation[]> {
         return this.connection.getRepository(ctx, StockReservation).find({
-            where: {
-                productVariantId,
-                expiresAt: MoreThan(new Date()),
-                ...this.sellerRowsWhere(ctx),
-            },
+            where: { productVariantId, expiresAt: MoreThan(new Date()), ...this.sellerRowsWhere(ctx) },
             order: { expiresAt: 'ASC', id: 'ASC' },
         });
     }
@@ -329,7 +325,9 @@ export class StockReservationService {
             return;
         }
         const stockCtx = ctx.isGlobal ? await this.requestContextService.forOrder(ctx, order.id) : ctx;
-        const expiresAt = await this.getReservationExpiry(stockCtx, order);
+        await this.loadCustomer(stockCtx, order);
+        const { stockReservationStrategy } = this.configService.orderOptions;
+        const expiresAt = await stockReservationStrategy.getReservationExpiry(stockCtx, order);
         if (!expiresAt) {
             await this.releaseOrderReservations(ctx, order.id);
             return;
@@ -356,7 +354,7 @@ export class StockReservationService {
             wanted.filter(want => checkedVariantIds.some(id => idsAreEqual(id, want.productVariantId))),
         );
         const refreshed: ID[] = [];
-        const resized: Array<{ id: ID; quantity: number }> = [];
+        const idsByNewQuantity = new Map<number, ID[]>();
         const created: StockReservation[] = [];
         for (const want of [...wanted].sort((a, b) => Number(needsCheck(a)) - Number(needsCheck(b)))) {
             const offerKey = this.offerKey(want.productVariantId, want.sellerId);
@@ -384,7 +382,7 @@ export class StockReservationService {
             } else if (quantity === want.existing.quantity) {
                 refreshed.push(want.existing.id);
             } else {
-                resized.push({ id: want.existing.id, quantity });
+                idsByNewQuantity.set(quantity, [...(idsByNewQuantity.get(quantity) ?? []), want.existing.id]);
             }
         }
         if (released.length) {
@@ -393,11 +391,11 @@ export class StockReservationService {
         if (refreshed.length) {
             await repository.update({ id: In(refreshed) }, { expiresAt });
         }
-        for (const { id, quantity } of resized) {
-            await repository.update(id, { quantity, expiresAt });
+        for (const [quantity, ids] of idsByNewQuantity) {
+            await repository.update({ id: In(ids) }, { quantity, expiresAt });
         }
         if (created.length) {
-            await repository.save(created);
+            await repository.insert(created);
         }
     }
 
@@ -535,10 +533,7 @@ export class StockReservationService {
     async release(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const reservation = await this.findOne(ctx, id);
         if (!reservation) {
-            return {
-                result: DeletionResult.NOT_DELETED,
-                message: `No StockReservation with the id ${id}`,
-            };
+            return { result: DeletionResult.NOT_DELETED, message: `No StockReservation with the id ${id}` };
         }
         await this.connection.getRepository(ctx, StockReservation).delete({ id: reservation.id });
         return { result: DeletionResult.DELETED };
@@ -595,14 +590,13 @@ export class StockReservationService {
         );
     }
 
-    private async getReservationExpiry(ctx: RequestContext, order: Order): Promise<Date | undefined> {
+    private async loadCustomer(ctx: RequestContext, order: Order): Promise<void> {
         if (order.customerId && order.customer === undefined) {
             order.customer =
                 (await this.connection.getRepository(ctx, Customer).findOne({
                     where: { id: order.customerId },
                 })) ?? undefined;
         }
-        return this.configService.orderOptions.stockReservationStrategy.getReservationExpiry(ctx, order);
     }
 
     private async getWantedReservations(ctx: RequestContext, order: Order): Promise<WantedReservation[]> {
@@ -613,7 +607,7 @@ export class StockReservationService {
                 continue;
             }
             const quantity = Math.min(
-                await stockReservationStrategy.getReservedQuantity(ctx, order, line),
+                await stockReservationStrategy.getQuantityToReserve(ctx, order, line),
                 line.quantity,
             );
             if (quantity <= 0) {

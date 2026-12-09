@@ -44,7 +44,7 @@ your VendureConfig.
 ```ts title="Signature"
 interface StockReservationStrategy extends InjectableStrategy {
     getReservationExpiry(ctx: RequestContext, order: Order): Date | undefined | Promise<Date | undefined>;
-    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -60,13 +60,14 @@ interface StockReservationStrategy extends InjectableStrategy {
 Returns when the stock which the given active Order reserves stops counting, or `undefined`
 to reserve nothing for the Order. All the reservations of the Order get this expiry. The
 `customer` of the Order, with its `user`, is loaded when the Order has one.
-### getReservedQuantity
+### getQuantityToReserve
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => number | Promise<number>`}   />
 
 Returns the number of units which the given line of an active Order reserves. It can be less
 than the quantity of the line, for example to limit how much one cart can hold. Values above
-the quantity of the line are reduced to it, and 0 reserves nothing for the line.
+the quantity of the line are reduced to it, and 0 reserves nothing for the line. The
+`customer` of the Order, with its `user`, is loaded when the Order has one.
 
 
 </div>
