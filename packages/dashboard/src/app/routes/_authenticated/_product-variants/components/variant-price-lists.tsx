@@ -40,8 +40,10 @@ export function VariantPriceLists({ productVariantId }: Readonly<VariantPriceLis
     }
     return (
         <div data-testid="variant-price-lists" aria-busy={isLoading || undefined}>
-            {/* Fixed widths, so the columns keep their place when the rows replace the skeleton */}
-            <Table className="table-fixed">
+            {/* Fixed widths on all but the first column, so the columns keep their place when the
+                rows replace the skeleton. Not `table-fixed`: with it the row's edge cells take a share
+                of the width and push the first column into the second. */}
+            <Table>
                 <TableHeader>
                     <TableRow>
                         <TableHead>
@@ -78,22 +80,29 @@ export function VariantPriceLists({ productVariantId }: Readonly<VariantPriceLis
                         ))}
                     {entries.map(entry => (
                         <TableRow key={entry.id}>
-                            <TableCell>
-                                {entry.priceList ? (
-                                    <Button
-                                        variant="ghost"
-                                        render={
-                                            <Link to="/price-lists/$id" params={{ id: entry.priceList.id }} />
-                                        }
-                                    >
-                                        {entry.priceList.name}
-                                    </Button>
-                                ) : null}
-                                {entry.priceList?.isBase ? (
-                                    <Badge variant="outline">
-                                        <Trans>Base</Trans>
-                                    </Badge>
-                                ) : null}
+                            {/* max-w-0 lets a long name shrink to its column and end in an ellipsis */}
+                            <TableCell className="max-w-0" data-content-inset-cell="">
+                                <div className="flex min-w-0 items-center gap-2">
+                                    {entry.priceList ? (
+                                        <Button
+                                            variant="ghost"
+                                            className="min-w-0 shrink"
+                                            render={
+                                                <Link
+                                                    to="/price-lists/$id"
+                                                    params={{ id: entry.priceList.id }}
+                                                />
+                                            }
+                                        >
+                                            <span className="truncate">{entry.priceList.name}</span>
+                                        </Button>
+                                    ) : null}
+                                    {entry.priceList?.isBase ? (
+                                        <Badge variant="outline" className="shrink-0">
+                                            <Trans>Base</Trans>
+                                        </Badge>
+                                    ) : null}
+                                </div>
                             </TableCell>
                             <TableCell>{entry.priceList?.currencyCode}</TableCell>
                             <TableCell>

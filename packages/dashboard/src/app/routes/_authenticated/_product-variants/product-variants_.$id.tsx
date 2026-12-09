@@ -43,6 +43,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { VariablesOf } from 'gql.tada';
 import { Settings2, Trash } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -802,10 +803,10 @@ function ProductVariantDetailPage() {
                             />
                         ) : null}
                         {entity && (
-                            <p className="text-sm text-muted-foreground mt-4">
-                                <a href="#variant-price-lists" className="underline">
+                            <p className="text-sm mt-4">
+                                <TextLink href="#variant-price-lists">
                                     <Trans>Prices in other price lists</Trans>
-                                </a>
+                                </TextLink>
                             </p>
                         )}
                     </div>
