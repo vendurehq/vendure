@@ -12,6 +12,10 @@ import { ActiveOrderStrategy } from './active-order-strategy';
  * the active Order, and requires no additional input in the Shop API since it is based on the
  * session which is part of the RequestContext.
  *
+ * There is one active Order per Store. The Session's Order is used only when it belongs to the
+ * Store of the request. Otherwise the active Order of the logged-in Customer in that Store is
+ * used, or none.
+ *
  * @since 1.9.0
  * @docsCategory orders
  */
@@ -39,15 +43,16 @@ export class DefaultActiveOrderStrategy implements ActiveOrderStrategy {
         if (!ctx.session) {
             throw new InternalServerError('error.no-active-session');
         }
-        let order = ctx.session.activeOrderId
-            ? await this.connection
-                  .getRepository(ctx, Order)
-                  .createQueryBuilder('order')
-                  .leftJoin('order.channels', 'channel')
-                  .where('order.id = :orderId', { orderId: ctx.session.activeOrderId })
-                  .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
-                  .getOne()
-            : undefined;
+        // The active Order belongs to a Store: the Session's Order counts only in its own Store,
+        // whichever SalesChannel of the Store the request comes through
+        // TODO(v4-channels P6-6): provisional: a Session's Order of another Store is not used, so an anonymous Session starts a new cart there.
+        let order =
+            ctx.session.activeOrderId && ctx.store
+                ? await this.connection.getRepository(ctx, Order).findOne({
+                      where: { id: ctx.session.activeOrderId, storeId: ctx.storeId },
+                      loadEagerRelations: false,
+                  })
+                : undefined;
         if (order && order.active === false) {
             // edge case where an inactive order may not have been
             // removed from the session, i.e. the regular process was interrupted

@@ -1,44 +1,99 @@
-import { AdjustmentType, TaxLine } from '@vendure/common/lib/generated-types';
+import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import type { OrderCalculator } from '../../service/helpers/order-calculator/order-calculator';
+import { summate } from '@vendure/common/lib/shared-utils';
+import type { TransactionalConnection } from '../../connection/transactional-connection';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
+import type { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
+import type { SellerService } from '../../service/services/seller.service';
 import type { ConfigService } from '../config.service';
+import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
-import { readWithFrozenPriceInputs } from '../../common/order-pricing/frozen-price-reads';
-import { PricedAdjustment, SnapshotTaxLine } from '../../common/order-pricing/order-price-snapshot-types';
 import {
-    OrderLinePricingInput,
+    groupRoundedTax,
+    largestRemainder,
+    priceChargesFromRates,
+    PricedPart,
+    splitTax,
+} from '../../common/order-pricing/group-rounded-tax';
+import {
+    ChargeTaxLines,
+    isTaxedLikeLine,
+    PricedAdjustment,
+    PricedCharge,
+    SnapshotTaxLine,
+    TaxRateLine,
+} from '../../common/order-pricing/order-price-snapshot-types';
+import { cachedPriceValues } from '../../common/order-pricing/part-price-cache';
+import {
     orderLinePrice,
     orderLinePriceValues,
+    pricingInputOf,
     shippingLinePriceValues,
     surchargePriceValues,
 } from '../../common/order-pricing/price-arithmetic';
+import {
+    recalculatePricingRunLine,
+    recalculatePricingRunTotals,
+} from '../../common/order-pricing/pricing-run-totals';
+import {
+    reconcileGrossAmounts,
+    spreadTaxOverLevels,
+} from '../../common/order-pricing/reconcile-gross-amounts';
+import { storedLineValues } from '../../common/order-pricing/stored-line-values';
 import { roundMoney } from '../../common/round-money';
-import { withoutTaxAmounts } from '../../common/tax-utils';
+import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
-import { OrderLevelTaxCalculationStrategy } from '../tax/order-level-tax-calculation-strategy';
+import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
+import { isUnsavedSurchargeKey } from '../../service/helpers/order-pricing/order-price-snapshot';
+import { Logger } from '../logger/vendure-logger';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
+import type { OrderItemPriceCalculationStrategy } from './order-item-price-calculation-strategy';
 import {
     OrderLevelDiscount,
     OrderLinePriceResult,
     OrderPriceResult,
     OrderPricingInput,
     OrderPricingProblem,
+    OrderPricingProblemCode,
     OrderPricingStrategy,
     ShippingLinePriceResult,
     SurchargePriceResult,
 } from './order-pricing-strategy';
 
+export { largestRemainder, splitTax };
+
 type StepsModule = typeof import('../../service/helpers/order-pricing/order-pricing-steps');
+
+/**
+ * @description
+ * Options of {@link DefaultOrderPricingStrategy}.
+ *
+ * @since 4.0.0
+ * @docsCategory orders
+ */
+export interface DefaultOrderPricingStrategyOptions {
+    /**
+     * @description
+     * Strategies that this instance uses instead of the configured ones, for example the built-in
+     * ones to price an estimate while an external price service is down. The instance calls their
+     * `init()` and `destroy()`.
+     */
+    stepStrategies?: {
+        /** Replaces `orderOptions.orderItemPriceCalculationStrategy` in step 1. */
+        orderItemPriceCalculationStrategy?: OrderItemPriceCalculationStrategy;
+        /** Replaces `taxOptions.taxLineCalculationStrategy` in steps 2 and 5. */
+        taxLineCalculationStrategy?: TaxLineCalculationStrategy;
+    };
+}
 
 /**
  * @description
@@ -47,151 +102,129 @@ type StepsModule = typeof import('../../service/helpers/order-pricing/order-pric
  *
  * 1. Line prices: `orderOptions.orderItemPriceCalculationStrategy`.
  * 2. Tax for promotions: `taxOptions.taxLineCalculationStrategy.calculate()`, rates only.
- * 3. Promotions.
- * 4. Shipping, then the shipping promotions.
- * 5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the rates.
- * 6. Tax summary: Vendure groups the tax lines.
+ * 3. Promotions: `promotionOptions.promotionConditions` and `promotionActions`, with
+ *    `orderOptions.orderLineDiscountDistributionStrategy` and `orderOptions.promotionFreezeStrategy`.
+ * 4. Shipping, then the shipping promotions: the ShippingMethod's checker and calculator, from
+ *    `shippingOptions.shippingEligibilityCheckers` and `shippingCalculators`.
+ * 5. Final tax: `taxLineCalculationStrategy.calculateOrderTaxLines()`, or the amounts from the
+ *    rates, rounded as `taxOptions.taxRounding` sets.
+ * 6. Tax summary: Vendure groups the tax lines by description, rate and code.
  *
- * Vendure recomputes the totals on the working copy after each step.
+ * Vendure recomputes the totals on the working copy after each step. The `stepStrategies` option
+ * replaces the strategies of steps 1, 2 and 5 for this instance.
+ *
+ * The lines of a {@link Seller} are taxed at the tax target that the {@link TaxZoneStrategy}
+ * gives for the Seller's {@link TaxOrigin}. That target is not stored on the Order, so on a
+ * placed Order, when one line of a Seller changes, every line of that Seller is taxed again at
+ * the current rates, rather than only the changed one. For the same reason, when a Seller's tax
+ * origin changes, the lines of a cart are taxed at the new rates, but with tax-inclusive prices
+ * their prices are not converted between gross and net, as they are when the Order's own tax
+ * target changes. A Seller's shipping lines are taxed at the rate of their ShippingMethod's
+ * calculator, not from the Seller's origin.
  *
  * @docsCategory orders
  * @since 4.0.0
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private configService: ConfigService;
-    private orderCalculator: OrderCalculator;
+    private connection: TransactionalConnection;
+    private orderTaxTargetResolver: OrderTaxTargetResolver;
     private productVariantService: ProductVariantService;
+    private sellerService: SellerService;
     private stepDeps: OrderPricingStepDeps;
     private steps: StepsModule;
 
+    constructor(private readonly options: DefaultOrderPricingStrategyOptions = {}) {}
+
     async init(injector: Injector) {
+        const { orderItemPriceCalculationStrategy, taxLineCalculationStrategy } =
+            this.options.stepStrategies ?? {};
+        await orderItemPriceCalculationStrategy?.init?.(injector);
+        await taxLineCalculationStrategy?.init?.(injector);
         const { ConfigService: ConfigServiceType } = await import('../config.service.js');
-        const { OrderCalculator: OrderCalculatorType } =
-            await import('../../service/helpers/order-calculator/order-calculator.js');
+        const { OrderTaxTargetResolver: OrderTaxTargetResolverType } =
+            await import('../../service/helpers/order-pricing/order-tax-target-resolver.js');
         const { ProductVariantService: ProductVariantServiceType } =
             await import('../../service/services/product-variant.service.js');
+        const { SellerService: SellerServiceType } = await import('../../service/services/seller.service.js');
         const { ShippingMethodService } = await import('../../service/services/shipping-method.service.js');
         const { ShippingCalculator } =
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         this.steps = await import('../../service/helpers/order-pricing/order-pricing-steps.js');
         this.configService = injector.get(ConfigServiceType);
-        this.orderCalculator = injector.get(OrderCalculatorType);
+        const { TransactionalConnection: TransactionalConnectionType } =
+            await import('../../connection/transactional-connection.js');
+        this.connection = injector.get(TransactionalConnectionType);
+        this.orderTaxTargetResolver = injector.get(OrderTaxTargetResolverType);
         this.productVariantService = injector.get(ProductVariantServiceType);
+        this.sellerService = injector.get(SellerServiceType);
         this.stepDeps = {
             configService: this.configService,
             shippingMethodService: injector.get(ShippingMethodService),
             shippingCalculator: injector.get(ShippingCalculator),
-            recalculateTotals: order => this.recalculateTotals(order),
+            recalculateTotals: (order, changedLine) =>
+                changedLine
+                    ? recalculatePricingRunLine(order, changedLine, this.configService.taxOptions.taxRounding)
+                    : this.recalculateTotals(order),
             convertEveryPromotionAmount: true,
         };
+    }
+
+    async destroy() {
+        const { orderItemPriceCalculationStrategy, taxLineCalculationStrategy } =
+            this.options.stepStrategies ?? {};
+        await orderItemPriceCalculationStrategy?.destroy?.();
+        await taxLineCalculationStrategy?.destroy?.();
+    }
+
+    private taxLineCalculationStrategy(): TaxLineCalculationStrategy {
+        return (
+            this.options.stepStrategies?.taxLineCalculationStrategy ??
+            this.configService.taxOptions.taxLineCalculationStrategy
+        );
     }
 
     async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
         const { order, options } = input;
         const freezePromotions = options.freezePromotions === true;
         const orderLevelDiscounts: OrderLevelDiscount[] = [];
-        const problems: OrderPricingProblem[] = [];
         const deps: OrderPricingStepDeps = {
             ...this.stepDeps,
             onOrderLevelDiscount: (adjustmentSource, amount) =>
                 orderLevelDiscounts.push({ adjustmentSource, amount }),
         };
 
+        // The charges as stored, before step 1 replaces them with the strategy's new answer, so an
+        // unchanged line of a placed order keeps the tax its charges were paid with.
+        const storedCharges = new Map(order.lines.map(line => [line, line.charges ?? []]));
         // Step 1: line prices
         if (input.priceLines !== false) {
             await this.priceLines(ctx, order, input.changedLineIds);
         }
-
-        // The tax target, resolved as OrderCalculator resolves it
-        const { zone, countryCode } = await this.orderCalculator.determineTaxTarget(ctx, order);
-        const taxTargetChanged = this.orderCalculator.taxTargetChanged(order, zone, countryCode);
-        if (taxTargetChanged || order.taxCountryCode == null) {
-            order.taxZoneId = zone.id;
-            order.taxCountryCode = countryCode ?? '';
-        }
-
+        const taxTarget = await this.resolveTaxTarget(ctx, order);
+        // Read before step 2 sets the rates of every part without their amounts.
+        const paidParts = this.keepsPaidTax(input, taxTarget) ? paidPartTaxes(order) : new Map();
         // Step 2: tax for promotions, from the rates
-        const getTaxRate = this.orderCalculator.createTaxRateGetter(ctx, zone, countryCode);
-        const { taxLineCalculationStrategy } = this.configService.taxOptions;
-        // A placed order keeps the rates it was paid with: only the lines that changed, and lines
-        // without a rate, are rated again, unless `recalculateTax` is set or the tax target
-        // changed. A cart takes the current rates on every line.
-        const keepPaidRates = !!order.orderPlacedAt && options.recalculateTax !== true && !taxTargetChanged;
-        for (const line of order.lines) {
-            if (
-                keepPaidRates &&
-                line.taxLines?.length &&
-                !input.changedLineIds.some(id => idsAreEqual(id, line.id))
-            ) {
-                line.taxLines = withoutTaxAmounts(line.taxLines);
-                continue;
-            }
-            const applicableTaxRate = await getTaxRate(line.taxCategoryId);
-            const taxLines = await taxLineCalculationStrategy.calculate({
-                ctx,
-                applicableTaxRate,
-                order,
-                orderLine: line,
-            });
-            line.taxLines = withoutTaxAmounts(taxLines);
-        }
-        for (const item of [...(order.shippingLines ?? []), ...(order.surcharges ?? [])]) {
-            item.taxLines = withoutTaxAmounts(item.taxLines ?? []);
-        }
-        this.recalculateTotals(order);
-
-        // Step 3: promotions. Every promotion is tested again, so the list is rebuilt even for an
-        // Order without lines.
-        if (!freezePromotions) {
-            order.promotions = [];
-        }
-        if (order.lines.length && !freezePromotions) {
-            await this.steps.applyPromotions(deps, ctx, order, input.promotions);
-            this.recalculateTotals(order);
-        }
-
+        const keepsPaidRates = this.paidRateKeeper(input, taxTarget);
+        const paidTaxLines = await this.applyRates(ctx, input, taxTarget, keepsPaidRates, storedCharges);
+        const keptLines = this.keptLinesBeforePromotions(input, taxTarget, keepsPaidRates);
+        // Step 3: promotions
+        await this.applyPromotionsStep(deps, ctx, input, freezePromotions);
         // Step 4: shipping, then the shipping promotions
-        const recalculateShipping = options.recalculateShipping !== false;
-        const priceChosenOptions = !recalculateShipping && input.shippingSelectionChanged === true;
-        const recalculateShippingPromotions =
-            options.recalculateShippingPromotions ?? (recalculateShipping || priceChosenOptions);
-        if (recalculateShipping) {
-            await this.steps.applyShipping(deps, ctx, order);
-        } else if (priceChosenOptions) {
-            problems.push(...(await this.priceChosenShippingOptions(ctx, order)));
-        }
-        if (freezePromotions) {
-            this.steps.capShippingDiscounts(order);
-        } else if (recalculateShippingPromotions) {
-            await this.steps.applyShippingPromotions(deps, ctx, order, input.promotions);
-        }
-        this.recalculateTotals(order);
-        this.steps.removeIneffectivePromotions(order);
-
+        const problems = await this.applyShippingStep(deps, ctx, input, freezePromotions, paidParts);
         // Step 5: final tax
-        const provided = taxLineCalculationStrategy.calculateOrderTaxLines
-            ? matchOrderTaxLines(order, await taxLineCalculationStrategy.calculateOrderTaxLines(ctx, order))
-            : undefined;
-        // OSS-1824 replaces calculateOrderTotals; until then only OrderLevelTaxCalculationStrategy
-        // changes the stored tax, and other OrderTaxCalculationStrategy implementations affect
-        // only the totals that promotions and shipping see during the run.
-        const groupRounded = !provided && this.isOrderLevelTax() ? this.groupRoundedTax(order) : undefined;
-        const strategyTax = provided ?? groupRounded;
-        // A gross-priced part with tax from the strategy keeps its gross and its net moves: the
-        // strategy's tax is inside the gross price.
-        const lines = order.lines.map(line => this.priceLine(line, strategyTax?.get(line), !!strategyTax));
-        const shippingLines = (order.shippingLines ?? []).map(shippingLine =>
-            this.priceShippingLine(shippingLine, strategyTax?.get(shippingLine)),
-        );
-        const surcharges = (order.surcharges ?? []).map(surcharge =>
-            this.priceSurcharge(surcharge, strategyTax?.get(surcharge)),
-        );
+        const priced = await this.applyFinalTax(ctx, order, paidTaxLines, paidParts);
+        // A line that a modification lowered keeps its stored values, unless the promotions
+        // changed its adjustments
+        priced.lines = priced.lines.map(result => {
+            const line = order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+            const kept = line && keptLines.get(line);
+            return kept && kept.adjustments === adjustmentsKey(line) ? structuredClone(kept.result) : result;
+        });
 
         // Step 6: the tax summary is left to Vendure, which groups the tax lines.
         return {
-            lines,
-            shippingLines,
-            surcharges,
+            ...priced,
             promotions: order.promotions ?? [],
             status: 'final',
             orderLevelDiscounts,
@@ -200,46 +233,331 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
-     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line whenever any
-     * line changes. Otherwise only the changed lines are priced.
+     * The lines that keep their stored values (`input.keptLines`), with their adjustments before
+     * the promotions step. None when the tax is recalculated or the tax target changed, and no
+     * line of a Seller whose lines are rated again.
+     */
+    private keptLinesBeforePromotions(
+        input: OrderPricingInput,
+        taxTarget: TaxTarget,
+        keepsPaidRates: (line: OrderLine) => boolean,
+    ): Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }> {
+        const kept = new Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }>();
+        if (input.options.recalculateTax === true || taxTarget.changed) {
+            return kept;
+        }
+        for (const result of input.keptLines ?? []) {
+            const line = input.order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
+            if (line && (line.sellerId == null || keepsPaidRates(line))) {
+                kept.set(line, { result, adjustments: adjustmentsKey(line) });
+            }
+        }
+        return kept;
+    }
+
+    /**
+     * A placed order keeps the tax it was paid with on the parts that didn't change, unless
+     * `recalculateTax` is set or the tax target changed. A cart takes the current tax everywhere.
+     */
+    private keepsPaidTax(input: OrderPricingInput, taxTarget: TaxTarget): boolean {
+        return !!input.order.orderPlacedAt && input.options.recalculateTax !== true && !taxTarget.changed;
+    }
+
+    /**
+     * Whether a line of a placed order keeps the rates it was paid with: a line that didn't change
+     * and has rates, when the order keeps its paid tax. A Seller's lines are taxed from the
+     * Seller's tax origin, whose tax target is not stored on the Order, so a change of the origin
+     * since the order was placed can't be seen. When one line of a Seller is rated again, every
+     * line of that Seller is, so that they all have the rates of the current origin.
+     */
+    private paidRateKeeper(input: OrderPricingInput, taxTarget: TaxTarget): (line: OrderLine) => boolean {
+        if (!this.keepsPaidTax(input, taxTarget)) {
+            return () => false;
+        }
+        const keepsOwnRates = (line: OrderLine) =>
+            !!line.taxLines?.length && !input.changedLineIds.some(id => idsAreEqual(id, line.id));
+        const reratedSellers = new Set(
+            input.order.lines
+                .filter(line => line.sellerId != null && !keepsOwnRates(line))
+                .map(line => String(line.sellerId)),
+        );
+        return line =>
+            keepsOwnRates(line) && (line.sellerId == null || !reratedSellers.has(String(line.sellerId)));
+    }
+
+    /** The tax target, resolved by OrderTaxTargetResolver, and stored on the Order when it changed. */
+    private async resolveTaxTarget(ctx: RequestContext, order: Order): Promise<TaxTarget> {
+        const { zone, countryCode } = await this.orderTaxTargetResolver.determineTaxTarget(ctx, order);
+        const changed = this.orderTaxTargetResolver.taxTargetChanged(order, zone, countryCode);
+        if (changed || order.taxCountryCode == null) {
+            order.taxZoneId = zone.id;
+            order.taxCountryCode = countryCode ?? '';
+        }
+        return { zone, countryCode, changed };
+    }
+
+    /**
+     * Step 2. Sets the rates of every part, for promotions and shipping to see, with the tax that
+     * they give on the current values.
+     * Returns the tax that the unchanged lines of a placed order were paid with, read from their
+     * stored charges.
+     */
+    private async applyRates(
+        ctx: RequestContext,
+        input: OrderPricingInput,
+        taxTarget: TaxTarget,
+        keepsPaidRates: (line: OrderLine) => boolean,
+        storedCharges: Map<OrderLine, PricedCharge[]>,
+    ): Promise<Map<OrderLine, PaidTax>> {
+        const { order } = input;
+        const getTaxRate = this.taxRateGetter(ctx, order, taxTarget);
+        const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
+        // A placed order keeps the rates it was paid with: only the lines that changed, and lines
+        // without a rate, are rated again, unless `recalculateTax` is set or the tax target
+        // changed. A cart takes the current rates on every line. See paidRateKeeper().
+        const paidTaxLines = new Map<OrderLine, PaidTax>();
+        // The rates are set on the parts once all are known, so that `calculate()` sees the
+        // Order's tax lines as they were, each with its amount.
+        const rates = new Map<PricedPart, TaxRateLine[]>();
+        for (const line of order.lines) {
+            if (keepsPaidRates(line) && line.taxLines?.length) {
+                const paid = paidTax(line, storedCharges.get(line) ?? []);
+                if (paid) {
+                    paidTaxLines.set(line, paid);
+                }
+                rates.set(line, withoutTaxAmounts(line.taxLines));
+                continue;
+            }
+            const applicableTaxRate = await getTaxRate(line);
+            const taxLines = await taxLineCalculationStrategy.calculate({
+                ctx,
+                applicableTaxRate,
+                order,
+                orderLine: line,
+            });
+            if (!taxLineCalculationStrategy.calculateOrderTaxLines) {
+                warnIfAmountsIgnored(taxLineCalculationStrategy, taxLines);
+            }
+            rates.set(line, withoutTaxAmounts(taxLines));
+        }
+        for (const item of [...(order.shippingLines ?? []), ...(order.surcharges ?? [])]) {
+            rates.set(item, withoutTaxAmounts(item.taxLines ?? []));
+        }
+        this.recalculateTotals(order, rates);
+        return paidTaxLines;
+    }
+
+    /**
+     * Returns the TaxRate of a line: from the Order's tax target, or for a Seller's line from the
+     * target that the TaxZoneStrategy gives for the Seller's tax origin.
+     */
+    private taxRateGetter(
+        ctx: RequestContext,
+        order: Order,
+        taxTarget: TaxTarget,
+    ): (line: OrderLine) => Promise<TaxRate> {
+        const shopGetter = this.orderTaxTargetResolver.createTaxRateGetter(
+            ctx,
+            taxTarget.zone,
+            taxTarget.countryCode,
+        );
+        const sellerGetters = new Map<string, Promise<(taxCategoryId: ID) => Promise<TaxRate>>>();
+        const sellerGetter = async (sellerId: ID) => {
+            const countryCode = await this.sellerService.getTaxOriginCountryCode(ctx, sellerId);
+            const { zone, countryCode: taxCountryCode } = await this.orderTaxTargetResolver.determineTaxTarget(
+                ctx,
+                order,
+                { sellerId, countryCode },
+            );
+            return this.orderTaxTargetResolver.createTaxRateGetter(ctx, zone, taxCountryCode);
+        };
+        return async line => {
+            if (line.sellerId == null) {
+                return shopGetter(line.taxCategoryId);
+            }
+            const key = String(line.sellerId);
+            let getter = sellerGetters.get(key);
+            if (!getter) {
+                getter = sellerGetter(line.sellerId);
+                sellerGetters.set(key, getter);
+            }
+            return (await getter)(line.taxCategoryId);
+        };
+    }
+
+    /**
+     * Step 3. Every promotion is tested again, so the list is rebuilt even for an Order without
+     * lines.
+     */
+    private async applyPromotionsStep(
+        deps: OrderPricingStepDeps,
+        ctx: RequestContext,
+        input: OrderPricingInput,
+        freezePromotions: boolean,
+    ) {
+        if (freezePromotions) {
+            return;
+        }
+        const { order } = input;
+        order.promotions = [];
+        if (order.lines.length) {
+            // applyPromotions recalculates the totals after its last change.
+            await this.steps.applyPromotions(deps, ctx, order, input.promotions);
+        }
+    }
+
+    /** Step 4. Prices shipping, then applies the shipping promotions. */
+    private async applyShippingStep(
+        deps: OrderPricingStepDeps,
+        ctx: RequestContext,
+        input: OrderPricingInput,
+        freezePromotions: boolean,
+        paidParts: Map<PricedPart, PaidPartTax>,
+    ): Promise<OrderPricingProblem[]> {
+        const { order, options } = input;
+        const problems: OrderPricingProblem[] = [];
+        // Checkout prices the options the customer chose, and never switches methods.
+        const checkout = input.reason === 'checkout';
+        const recalculateShipping = !checkout && options.recalculateShipping !== false;
+        const priceChosenOptions =
+            checkout || (!recalculateShipping && input.shippingSelectionChanged === true);
+        const recalculateShippingPromotions =
+            options.recalculateShippingPromotions ?? (recalculateShipping || priceChosenOptions);
+        if (recalculateShipping) {
+            await this.steps.applyShipping(deps, ctx, order);
+        } else if (priceChosenOptions) {
+            problems.push(...(await this.priceChosenShippingOptions(deps, ctx, order)));
+        }
+        this.keepPaidShippingRates(order, paidParts);
+        if (freezePromotions) {
+            this.steps.capShippingDiscounts(order);
+        } else if (recalculateShippingPromotions) {
+            await this.steps.applyShippingPromotions(deps, ctx, order, input.promotions);
+        }
+        this.recalculateTotals(order);
+        this.steps.removeIneffectivePromotions(order);
+        return problems;
+    }
+
+    /**
+     * Gives a shipping line that kept its ShippingMethod and option the rates it was paid with,
+     * after step 4 priced shipping again with the current rates. A changed selection takes the
+     * current rates.
+     */
+    private keepPaidShippingRates(order: Order, paidParts: Map<PricedPart, PaidPartTax>) {
+        const rates = new Map<PricedPart, TaxRateLine[]>();
+        for (const shippingLine of order.shippingLines ?? []) {
+            const paid = paidParts.get(shippingLine);
+            if (paid && paid.selection === shippingSelectionKey(shippingLine)) {
+                rates.set(shippingLine, paid.rates);
+            }
+        }
+        if (rates.size) {
+            this.recalculateTotals(order, rates);
+        }
+    }
+
+    /**
+     * Step 5. Prices every part with its final tax: from calculateOrderTaxLines, rounded once
+     * per rate group when the `taxRounding` is `'rate-group'`, or from the rates. With
+     * calculateOrderTaxLines, an unchanged part of a placed order keeps the tax it was paid with.
+     */
+    private async applyFinalTax(
+        ctx: RequestContext,
+        order: Order,
+        paidTaxLines: Map<OrderLine, PaidTax>,
+        paidParts: Map<PricedPart, PaidPartTax>,
+    ): Promise<Pick<OrderPriceResult, 'lines' | 'shippingLines' | 'surcharges'>> {
+        const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
+        const provided = taxLineCalculationStrategy.calculateOrderTaxLines
+            ? matchOrderTaxLines(order, await taxLineCalculationStrategy.calculateOrderTaxLines(ctx, order))
+            : undefined;
+        const groupRounded = !provided && this.isGroupRoundedTax() ? groupRoundedTax(order) : undefined;
+        const strategyTax = provided?.taxLines ?? groupRounded?.parts;
+        const partTax = (part: ShippingLine | Surcharge, key: string) => {
+            const paid = provided ? paidParts.get(part) : undefined;
+            return paid?.taxLines && paid.key === key ? paid.taxLines : strategyTax?.get(part);
+        };
+        const lines = order.lines.map(line => {
+            const paid = provided ? paidTaxLines.get(line) : undefined;
+            if (paid && paid.key === pricedStateKey(line)) {
+                return this.priceLine(line, { taxLines: paid.taxLines, charges: paid.charges });
+            }
+            if (provided) {
+                return this.priceLine(line, {
+                    taxLines: provided.taxLines.get(line) ?? [],
+                    charges: provided.charges.get(line) ?? [],
+                });
+            }
+            const rounded = groupRounded?.parts.get(line);
+            return this.priceLine(
+                line,
+                rounded ? { taxLines: rounded, charges: groupRounded?.charges.get(line) } : undefined,
+            );
+        });
+        return {
+            lines,
+            shippingLines: (order.shippingLines ?? []).map(shippingLine =>
+                this.priceShippingLine(
+                    shippingLine,
+                    partTax(shippingLine, shippingLineStateKey(shippingLine)),
+                ),
+            ),
+            surcharges: (order.surcharges ?? []).map(surcharge =>
+                this.priceSurcharge(surcharge, partTax(surcharge, surchargeStateKey(surcharge))),
+            ),
+        };
+    }
+
+    /**
+     * Step 1. When the strategy implements `calculateLinePrices`, it gets every line of an active
+     * Order on every run, because a change anywhere, such as to the shipping address or the
+     * customer, can change an external system's price of any line. On a placed Order it gets every
+     * line whenever a line changes. Otherwise only the changed lines are priced.
      */
     private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
-        const { orderItemPriceCalculationStrategy, changedPriceHandlingStrategy } =
-            this.configService.orderOptions;
+        const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
+            await import('../../service/helpers/utils/order-line-price-entries.js');
+        const { changedPriceHandlingStrategy } = this.configService.orderOptions;
+        const orderItemPriceCalculationStrategy =
+            this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
+            this.configService.orderOptions.orderItemPriceCalculationStrategy;
         const currencyChanged = ctx.currencyCode !== order.currencyCode;
         if (currencyChanged) {
-            order.currencyCode = ctx.currencyCode;
+            order.currencyCode = ctx.requireCurrencyCode();
         }
+        // TODO(v4-channels P6-5): a Seller's tax target is not stored, so a change of its origin doesn't price its tax-inclusive cart lines again.
         const taxTargetChanged =
-            ctx.channel.pricesIncludeTax &&
-            (await this.orderCalculator.taxTargetChangedSinceLastCalculation(ctx, order));
+            ctx.requireMarket().pricesIncludeTax &&
+            (await this.orderTaxTargetResolver.taxTargetChangedSinceLastCalculation(ctx, order));
         let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
-        if (
-            currencyChanged ||
-            taxTargetChanged ||
-            (lines.length && orderItemPriceCalculationStrategy.calculateLinePrices)
-        ) {
+        const quotesEveryLine =
+            (lines.length > 0 || !order.orderPlacedAt) &&
+            !!orderItemPriceCalculationStrategy?.calculateLinePrices;
+        if (currencyChanged || taxTargetChanged || quotesEveryLine) {
             lines = order.lines;
         }
         if (!lines.length) {
             return;
         }
-        const entries = [];
-        for (const line of lines) {
-            const variant = await this.productVariantService.applyChannelPriceAndTax(
-                line.productVariant,
-                ctx,
-                order,
-            );
-            entries.push({ line, variant, isNewLine: line.initialListPrice == null });
-        }
+        // A Seller's line is priced with the Seller's offer
+        const entries = await getOrderLinePriceEntries(
+            ctx,
+            this.connection,
+            withOtherLinesOfGroups(order, lines),
+            (variant, sellerId) =>
+                sellerId == null
+                    ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+                    : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
+            line => line.initialListPrice == null,
+        );
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
             changedPriceHandling: changedPriceHandlingStrategy,
             currencyChanged,
             beforePriceComparison:
                 taxTargetChanged && !currencyChanged
-                    ? (line, price) => this.orderCalculator.convertInitialListPrice(ctx, line, price)
+                    ? (line, price) => this.orderTaxTargetResolver.convertInitialListPrice(ctx, line, price)
                     : undefined,
         });
     }
@@ -250,6 +568,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * shipping. An ineligible method keeps its line: the caller rejects the modification.
      */
     private async priceChosenShippingOptions(
+        deps: OrderPricingStepDeps,
         ctx: RequestContext,
         order: Order,
     ): Promise<OrderPricingProblem[]> {
@@ -264,15 +583,22 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             if (shippingLine.shippingMethodId == null) {
                 continue;
             }
-            const shippingMethod = shippingLine.shippingMethod;
-            if (!shippingMethod) {
-                throw new InternalServerError(
-                    `ShippingLine ${String(shippingLine.id)} was priced without its ShippingMethod relation`,
-                );
-            }
-            if (!(await shippingMethod.test(ctx, order))) {
+            // The ShippingMethod relation is not always loaded, as on the move to ArrangingPayment.
+            // A method that can no longer be found is not offered. As in pricing, a Seller's
+            // method, which is assigned to no Channel, is found too.
+            const shippingMethod =
+                shippingLine.shippingMethod ??
+                (await deps.shippingMethodService.findOne(
+                    ctx,
+                    shippingLine.shippingMethodId,
+                    false,
+                    [],
+                    true,
+                ));
+            if (!shippingMethod || !(await shippingMethod.test(ctx, order))) {
                 problems.push({
                     shippingLineId: shippingLine.id,
+                    code: OrderPricingProblemCode.SHIPPING_METHOD_INELIGIBLE,
                     message: 'The chosen ShippingMethod is not eligible for the Order',
                 });
                 continue;
@@ -284,6 +610,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             } else {
                 problems.push({
                     shippingLineId: shippingLine.id,
+                    code: OrderPricingProblemCode.SHIPPING_OPTION_UNAVAILABLE,
                     message: 'The chosen shipping option is not offered for the Order',
                 });
             }
@@ -293,65 +620,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * The order totals on the working copy, so that promotions and shipping eligibility see
-     * current values. Uses the configured `OrderTaxCalculationStrategy`. With
-     * `OrderLevelTaxCalculationStrategy` the totals follow the rule of the stored prices: a
-     * gross-priced part keeps its gross and the group-rounded tax moves its net.
+     * current values. They are rounded as `taxOptions.taxRounding` says, as the stored prices
+     * are. The line charges are left out,
+     * so a promotion tests and discounts the goods only, while the stored `subTotal` includes the
+     * charges.
+     *
+     * The amount of every tax line is set to the tax of its part's current value, from the rates,
+     * so that every tax line has an amount at every step. With `rates`, the parts get those rates
+     * first. The final amounts are set when the price calculation ends.
      */
-    private recalculateTotals(order: Order) {
-        if (this.isOrderLevelTax()) {
-            const tax = this.groupRoundedTax(order);
-            const totals = (
-                parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number; gross: number }>,
-            ) =>
-                parts.reduce(
-                    (t, { part, net, gross }) => {
-                        const partTax = (tax.get(part) ?? []).reduce((total, l) => total + l.amount, 0);
-                        return part.listPriceIncludesTax
-                            ? { net: t.net + gross - partTax, gross: t.gross + gross }
-                            : { net: t.net + net, gross: t.gross + net + partTax };
-                    },
-                    { net: 0, gross: 0 },
-                );
-            const sub = totals([
-                ...order.lines.map(part => {
-                    const v = orderLinePriceValues(part);
-                    return { part, net: v.proratedLinePrice, gross: v.proratedLinePriceWithTax };
-                }),
-            ]);
-            const shipping = totals(
-                (order.shippingLines ?? []).map(part => {
-                    const v = shippingLinePriceValues(part);
-                    return { part, net: v.discountedPrice, gross: v.discountedPriceWithTax };
-                }),
-            );
-            order.subTotal = sub.net;
-            order.subTotalWithTax = sub.gross;
-            order.shipping = shipping.net;
-            order.shippingWithTax = shipping.gross;
-            return;
-        }
-        const strategy = this.configService.taxOptions.orderTaxCalculationStrategy;
-        const result = readWithFrozenPriceInputs(order, () => strategy.calculateOrderTotals(order));
-        order.subTotal = result.subTotal;
-        order.subTotalWithTax = result.subTotalWithTax;
-        order.shipping = result.shipping;
-        order.shippingWithTax = result.shippingWithTax;
+    private recalculateTotals(order: Order, rates?: Map<PricedPart, TaxRateLine[]>) {
+        recalculatePricingRunTotals(order, this.configService.taxOptions.taxRounding, rates);
     }
 
-    private isOrderLevelTax(): boolean {
-        return (
-            this.configService.taxOptions.orderTaxCalculationStrategy instanceof
-            OrderLevelTaxCalculationStrategy
-        );
+    private isGroupRoundedTax(): boolean {
+        return this.configService.taxOptions.taxRounding === 'rate-group';
     }
 
     /** See {@link priceLineFromRates}. */
-    priceLine(
-        line: OrderLine,
-        providedTaxLines?: SnapshotTaxLine[],
-        keepGross = false,
-    ): OrderLinePriceResult {
-        return priceLineFromRates(line, providedTaxLines, keepGross);
+    priceLine(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
+        return priceLineFromRates(line, tax);
     }
 
     priceShippingLine(
@@ -364,64 +652,32 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     priceSurcharge(surcharge: Surcharge, providedTaxLines?: SnapshotTaxLine[]): SurchargePriceResult {
         return priceSurchargeFromRates(surcharge, providedTaxLines);
     }
-
-    /**
-     * `OrderLevelTaxCalculationStrategy` rounds the tax once per rate group. Every cent must be on
-     * a part, so the group's tax is spread over its parts by largest remainder. Lines and
-     * surcharges form one set of groups and shipping lines another, as that strategy groups them.
-     */
-    private groupRoundedTax(order: Order): Map<OrderLine | ShippingLine | Surcharge, SnapshotTaxLine[]> {
-        type Entry = { part: OrderLine | ShippingLine | Surcharge; taxLine: TaxLine; exact: number };
-        const result = new Map<OrderLine | ShippingLine | Surcharge, SnapshotTaxLine[]>();
-        const run = (parts: Array<{ part: OrderLine | ShippingLine | Surcharge; net: number }>) => {
-            const groups = new Map<string, Entry[]>();
-            for (const { part, net } of parts) {
-                result.set(part, []);
-                for (const taxLine of part.taxLines ?? []) {
-                    const key = `${taxLine.description}:${taxLine.taxRate}`;
-                    const entries = groups.get(key) ?? [];
-                    entries.push({ part, taxLine, exact: (net * taxLine.taxRate) / 100 });
-                    groups.set(key, entries);
-                }
-            }
-            for (const entries of groups.values()) {
-                const target = Math.round(entries.reduce((total, e) => total + e.exact, 0));
-                const amounts = largestRemainder(
-                    entries.map(e => e.exact),
-                    target,
-                );
-                entries.forEach((e, i) =>
-                    result.get(e.part)?.push({
-                        description: e.taxLine.description,
-                        taxRate: e.taxLine.taxRate,
-                        amount: amounts[i],
-                    }),
-                );
-            }
-        };
-        run([
-            ...order.lines.map(part => ({ part, net: orderLinePriceValues(part).proratedLinePrice })),
-            ...(order.surcharges ?? []).map(part => ({ part, net: surchargePriceValues(part).price })),
-        ]);
-        run(
-            (order.shippingLines ?? []).map(part => ({
-                part,
-                net: shippingLinePriceValues(part).discountedPrice,
-            })),
-        );
-        return result;
-    }
 }
 
-type PricedPart = OrderLine | ShippingLine | Surcharge;
+/**
+ * Tax amounts for an order line. `taxLines` is the tax of the line and of the charges taxed like
+ * it. `charges` holds the tax lines of the charges with their own tax that the source gives; a
+ * charge with its own tax lines that it leaves out is taxed from its rates.
+ *
+ * @internal
+ */
+export interface LineTax {
+    taxLines: SnapshotTaxLine[];
+    charges?: ChargeTaxLines[];
+}
 
 /**
  * Matches the result of `calculateOrderTaxLines` to the parts of the Order. It must return every
  * order line, shipping line and surcharge once, and nothing else: a missing part would silently
- * get the tax from the rates, so both throw.
+ * get the tax from the rates, so both throw. The charges with their own tax lines must be charges
+ * of their line, each listed once.
  */
-function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<PricedPart, SnapshotTaxLine[]> {
+function matchOrderTaxLines(
+    order: Order,
+    result: OrderTaxLinesResult,
+): { taxLines: Map<PricedPart, SnapshotTaxLine[]>; charges: Map<OrderLine, ChargeTaxLines[]> } {
     const matched = new Map<PricedPart, SnapshotTaxLine[]>();
+    const charges = new Map<OrderLine, ChargeTaxLines[]>();
     const problems: string[] = [];
     const match = <T extends PricedPart>(
         kind: string,
@@ -449,6 +705,13 @@ function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<Pric
         order.lines,
         result.lines.map(l => ({ id: l.orderLineId, taxLines: l.taxLines })),
     );
+    for (const entry of result.lines) {
+        const line = order.lines.find(l => idsAreEqual(l.id, entry.orderLineId));
+        if (line && entry.charges?.length && !charges.has(line)) {
+            problems.push(...matchCharges(line, entry.charges));
+            charges.set(line, entry.charges);
+        }
+    }
     match(
         'ShippingLine',
         order.shippingLines ?? [],
@@ -464,90 +727,29 @@ function matchOrderTaxLines(order: Order, result: OrderTaxLinesResult): Map<Pric
             `calculateOrderTaxLines() must return each part of the Order once: ${problems.join('; ')}`,
         );
     }
-    return matched;
+    return { taxLines: matched, charges };
 }
 
-/**
- * Splits a part's tax over its tax lines by rate, by largest remainder, so the amounts add up to
- * the tax exactly (I2).
- */
-export function splitTax(taxLines: TaxLine[] | undefined, tax: number): SnapshotTaxLine[] {
-    const lines = taxLines ?? [];
-    if (!lines.length) {
-        return [];
-    }
-    const totalRate = lines.reduce((total, t) => total + t.taxRate, 0);
-    const exact = lines.map(t => (totalRate === 0 ? tax / lines.length : (tax * t.taxRate) / totalRate));
-    const amounts = largestRemainder(exact, tax);
-    return lines.map((t, i) => ({ description: t.description, taxRate: t.taxRate, amount: amounts[i] }));
-}
-
-/**
- * Rounds each value down, then gives the remaining units to the largest remainders, so the
- * results add up to `target`. Works for negative values.
- */
-export function largestRemainder(exact: number[], target: number): number[] {
-    const floors = exact.map(value => Math.floor(value + 1e-9));
-    let remaining = target - floors.reduce((total, value) => total + value, 0);
-    const order = exact
-        .map((value, i) => ({ i, remainder: value - floors[i] }))
-        .sort(
-            (a, b) => (remaining >= 0 ? b.remainder - a.remainder : a.remainder - b.remainder) || a.i - b.i,
-        );
-    const result = [...floors];
-    let k = 0;
-    while (remaining !== 0 && order.length) {
-        const { i } = order[k % order.length];
-        result[i] += remaining > 0 ? 1 : -1;
-        remaining += remaining > 0 ? -1 : 1;
-        k++;
-    }
-    return result;
-}
-
-/**
- * The tax at each level of a part (its price, then after each adjustment) when the part's tax
- * comes from the strategy rather than from the rates. The tax is spread in proportion to the
- * kept side (the net for a net price, the gross for a gross price that keeps its gross), so the
- * final level gets exactly the strategy's tax and no single adjustment carries the difference.
- * A part discounted to zero has nothing to spread over: its earlier levels keep the rate tax.
- */
-function taxAtLevels(kept: number[], rateTax: number[], tax: number): number[] {
-    const last = kept[kept.length - 1];
-    return kept.map((value, i) => {
-        if (i === kept.length - 1) {
-            return tax;
+function matchCharges(line: OrderLine, entries: ChargeTaxLines[]): string[] {
+    const problems: string[] = [];
+    const seen = new Set<string>();
+    for (const { adjustmentSource } of entries) {
+        if (!(line.charges ?? []).some(c => c.adjustmentSource === adjustmentSource)) {
+            problems.push(`charge ${adjustmentSource} is not on OrderLine ${String(line.id)}`);
+        } else if (seen.has(adjustmentSource)) {
+            problems.push(
+                `charge ${adjustmentSource} of OrderLine ${String(line.id)} is returned more than once`,
+            );
         }
-        return last === 0 ? rateTax[i] : roundMoney((tax * value) / last);
-    });
-}
-
-/**
- * The net and gross values of a part at each level. Without tax lines from the strategy they are
- * the values from the rates. With them, the kept side stays and the other side is the kept side
- * plus or minus the tax at that level.
- */
-function levelValues(
-    rateNet: number[],
-    rateGross: number[],
-    providedTaxLines: SnapshotTaxLine[] | undefined,
-    keepGross: boolean,
-): { net: number[]; gross: number[] } {
-    if (!providedTaxLines) {
-        return { net: rateNet, gross: rateGross };
+        seen.add(adjustmentSource);
     }
-    const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-    const rateTax = rateGross.map((g, i) => g - rateNet[i]);
-    if (keepGross) {
-        const grossTaxes = taxAtLevels(rateGross, rateTax, tax);
-        return { net: rateGross.map((g, i) => g - grossTaxes[i]), gross: rateGross };
-    }
-    const taxes = taxAtLevels(rateNet, rateTax, tax);
-    return { net: rateNet, gross: rateNet.map((n, i) => n + taxes[i]) };
+    return problems;
 }
 
 function steppedAdjustments(
-    adjustments: Array<{ adjustmentSource: string; type: AdjustmentType; description: string; data?: any }>,
+    adjustments: Array<
+        Pick<PricedAdjustment, 'adjustmentSource' | 'type' | 'description' | 'data' | 'funder' | 'source'>
+    >,
     net: number[],
     gross: number[],
 ): PricedAdjustment[] {
@@ -558,6 +760,8 @@ function steppedAdjustments(
         amount: net[i + 1] - net[i],
         amountWithTax: gross[i + 1] - gross[i],
         ...(adjustment.data != null ? { data: adjustment.data } : {}),
+        ...(adjustment.funder != null ? { funder: adjustment.funder } : {}),
+        ...(adjustment.source ? { source: adjustment.source } : {}),
     }));
 }
 
@@ -567,30 +771,19 @@ function steppedAdjustments(
  * discounted and prorated values that Vendure derives from the parts equal the line's own totals
  * (cumulative rounding).
  *
- * `providedTaxLines` with amounts (from `calculateOrderTaxLines` or the group rounding of
- * `OrderLevelTaxCalculationStrategy`) set the tax of the prorated value. With `keepGross`, a
- * gross-priced line keeps its gross values and its net values move; otherwise the net values are
- * kept and the gross values move. The tax is spread over the line price and every adjustment
- * step in proportion to the kept values.
+ * `tax` with amounts (from `calculateOrderTaxLines` or the group rounding of a
+ * `'rate-group'` `taxRounding`) sets the tax of the prorated value, spread by
+ * {@link reconcileGrossAmounts}. A gross-priced line keeps its gross values and its net values
+ * move, because the tax is inside the gross price; a net-priced line keeps its net values.
+ *
+ * The line's charges are priced by {@link priceChargesFromRates}. The prorated unit prices include
+ * them, as the prorated line price does.
  *
  * It reads only the line, so it can price a stored line without a pricing run.
  */
-export function priceLineFromRates(
-    line: OrderLine,
-    providedTaxLines?: SnapshotTaxLine[],
-    keepGross = false,
-): OrderLinePriceResult {
-    const v = orderLinePriceValues(line);
-    const input: OrderLinePricingInput = {
-        listPrice: line.listPrice,
-        listPriceIncludesTax: line.listPriceIncludesTax,
-        quantity: line.quantity,
-        orderPlacedQuantity: line.orderPlacedQuantity,
-        adjustments: [],
-        taxLines: line.taxLines,
-        quotedLinePrice: line.quotedLinePrice,
-        quotedQuantity: line.quotedQuantity,
-    };
+export function priceLineFromRates(line: OrderLine, tax?: LineTax): OrderLinePriceResult {
+    const v = cachedPriceValues(line, orderLinePriceValues);
+    const input = pricingInputOf(line, []);
     const ordered = [
         ...(line.adjustments ?? []).filter(a => a.type === AdjustmentType.PROMOTION),
         ...(line.adjustments ?? []).filter(a => a.type !== AdjustmentType.PROMOTION),
@@ -608,40 +801,51 @@ export function priceLineFromRates(
             rateGross.push(orderLinePrice(partial, true, line.quantity, 'all'));
         }
     });
-    const keptIsGross = keepGross && line.listPriceIncludesTax;
-    const { net, gross } = levelValues(rateNet, rateGross, providedTaxLines, keptIsGross);
-    const last = net.length - 1;
-    const taxLines = providedTaxLines ?? splitTax(line.taxLines, gross[last] - net[last]);
-    // The display unit prices of the side that moved follow the line totals.
-    const unit = (keptUnit: number, level: number) => {
-        if (!providedTaxLines || !line.quantity) {
-            return undefined;
-        }
-        const levelTax = gross[level] - net[level];
-        return keptIsGross
-            ? keptUnit - roundMoney(levelTax / line.quantity)
-            : keptUnit + roundMoney(levelTax / line.quantity);
-    };
-    const promotionLevel = ordered.filter(a => a.type === AdjustmentType.PROMOTION).length;
-    const keptUnits = keptIsGross
-        ? [v.unitPriceWithTax, v.discountedUnitPriceWithTax, v.proratedUnitPriceWithTax]
-        : [v.unitPrice, v.discountedUnitPrice, v.proratedUnitPrice];
-    const moved = [unit(keptUnits[0], 0), unit(keptUnits[1], promotionLevel), unit(keptUnits[2], last)];
-    const pick = (keptSide: boolean, rate: number, i: number) => (keptSide ? rate : (moved[i] ?? rate));
-    return {
+    const last = rateNet.length - 1;
+    const charges = priceChargesFromRates(line);
+    const lineTaxed = charges.filter(isTaxedLikeLine);
+    const rateResult: OrderLinePriceResult = {
         orderLineId: line.id,
-        linePrice: net[0],
-        linePriceWithTax: gross[0],
-        adjustments: steppedAdjustments(ordered, net, gross),
-        charges: [],
-        taxLines,
-        unitPrice: pick(!keptIsGross, v.unitPrice, 0),
-        unitPriceWithTax: pick(keptIsGross, v.unitPriceWithTax, 0),
-        discountedUnitPrice: pick(!keptIsGross, v.discountedUnitPrice, 1),
-        discountedUnitPriceWithTax: pick(keptIsGross, v.discountedUnitPriceWithTax, 1),
-        proratedUnitPrice: pick(!keptIsGross, v.proratedUnitPrice, 2),
-        proratedUnitPriceWithTax: pick(keptIsGross, v.proratedUnitPriceWithTax, 2),
+        linePrice: rateNet[0],
+        linePriceWithTax: rateGross[0],
+        adjustments: steppedAdjustments(ordered, rateNet, rateGross),
+        charges,
+        taxLines: splitTax(
+            line.taxLines,
+            rateGross[last] -
+                rateNet[last] +
+                summate(lineTaxed, 'amountWithTax') -
+                summate(lineTaxed, 'amount'),
+        ),
+        unitPrice: v.unitPrice,
+        unitPriceWithTax: v.unitPriceWithTax,
+        discountedUnitPrice: v.discountedUnitPrice,
+        discountedUnitPriceWithTax: v.discountedUnitPriceWithTax,
+        // The prorated unit prices include the charges, as the prorated line price does.
+        proratedUnitPrice: v.proratedUnitPrice + perUnit(summate(charges, 'amount'), line.quantity),
+        proratedUnitPriceWithTax:
+            v.proratedUnitPriceWithTax + perUnit(summate(charges, 'amountWithTax'), line.quantity),
     };
+    if (!tax) {
+        return rateResult;
+    }
+    // A charge with its own tax lines that the tax amounts don't cover keeps the tax from its rates.
+    const listed = new Set((tax.charges ?? []).map(c => c.adjustmentSource));
+    const chargeTax: ChargeTaxLines[] = [
+        ...(tax.charges ?? []),
+        ...charges
+            .filter(c => !isTaxedLikeLine(c) && !listed.has(c.adjustmentSource))
+            .map(c => ({ adjustmentSource: c.adjustmentSource, taxLines: c.taxLines ?? [] })),
+    ];
+    return reconcileGrossAmounts(rateResult, tax.taxLines, {
+        quantity: line.quantity,
+        basis: line.listPriceIncludesTax ? 'gross' : 'net',
+        charges: chargeTax,
+    });
+}
+
+function perUnit(total: number, quantity: number): number {
+    return quantity ? roundMoney(total / quantity) : 0;
 }
 
 /**
@@ -672,12 +876,14 @@ export function priceShippingLineFromRates(
             rateGross.push(partial.discountedPriceWithTax);
         }
     });
-    const { net, gross } = levelValues(
-        rateNet,
-        rateGross,
-        providedTaxLines,
-        shippingLine.listPriceIncludesTax,
-    );
+    const { net, gross } = providedTaxLines
+        ? spreadTaxOverLevels(
+              rateNet,
+              rateGross,
+              sumTaxAmounts(providedTaxLines),
+              shippingLine.listPriceIncludesTax,
+          )
+        : { net: rateNet, gross: rateGross };
     const last = net.length - 1;
     return {
         shippingLineId: shippingLine.id,
@@ -697,21 +903,18 @@ export function priceSurchargeFromRates(
     providedTaxLines?: SnapshotTaxLine[],
 ): SurchargePriceResult {
     const v = surchargePriceValues(surcharge);
-    let price = v.price;
-    let priceWithTax = v.priceWithTax;
-    let taxLines: SnapshotTaxLine[];
-    if (providedTaxLines) {
-        const tax = providedTaxLines.reduce((total, t) => total + t.amount, 0);
-        // A gross-priced surcharge keeps its gross and its net moves, as a line does.
-        if (surcharge.listPriceIncludesTax) {
-            price = priceWithTax - tax;
-        } else {
-            priceWithTax = price + tax;
-        }
-        taxLines = providedTaxLines;
-    } else {
-        taxLines = splitTax(surcharge.taxLines, v.priceWithTax - v.price);
-    }
+    // A gross-priced surcharge keeps its gross and its net moves, as a line does.
+    const { net, gross } = providedTaxLines
+        ? spreadTaxOverLevels(
+              [v.price],
+              [v.priceWithTax],
+              sumTaxAmounts(providedTaxLines),
+              surcharge.listPriceIncludesTax,
+          )
+        : { net: [v.price], gross: [v.priceWithTax] };
+    const price = net[0];
+    const priceWithTax = gross[0];
+    const taxLines = providedTaxLines ?? splitTax(surcharge.taxLines, v.priceWithTax - v.price);
     return {
         surchargeId: surcharge.id,
         type: surcharge.type ?? 'surcharge',
@@ -721,4 +924,177 @@ export function priceSurchargeFromRates(
         priceWithTax,
         taxLines,
     };
+}
+
+const loggerCtx = 'DefaultOrderPricingStrategy';
+const warnedStrategies = new WeakSet<object>();
+
+/**
+ * Warns once per strategy when `calculate()` returns tax amounts: they are ignored, and the tax
+ * comes from the rates. In 3.9 a strategy set its tax amounts this way.
+ */
+function warnIfAmountsIgnored(strategy: object, taxLines: readonly StoredTaxLine[]) {
+    if (warnedStrategies.has(strategy) || !taxLines.some(t => t.amount != null)) {
+        return;
+    }
+    warnedStrategies.add(strategy);
+    Logger.warn(
+        `${strategy.constructor.name}.calculate() returns tax amounts, which are ignored: the tax ` +
+            'comes from the rates. Return the amounts from calculateOrderTaxLines() instead.',
+        loggerCtx,
+    );
+}
+
+/** The stored tax lines with their amounts. The caller has checked that each has one. */
+function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
+    return taxLines.map(taxLine => ({
+        ...withoutTaxAmounts([taxLine])[0],
+        amount: taxLine.amount as number,
+    }));
+}
+
+/** The tax target of the Order, and whether it changed since the Order was last priced. */
+type TaxTarget = Awaited<ReturnType<OrderTaxTargetResolver['determineTaxTarget']>> & { changed: boolean };
+
+/** The tax that a line of a placed order was paid with, and the priced state it was paid for. */
+interface PaidTax {
+    taxLines: SnapshotTaxLine[];
+    charges: ChargeTaxLines[];
+    key: string;
+}
+
+/**
+ * The tax that an unlisted line of a placed order was paid with, which it keeps while its value
+ * doesn't change. Two checks decide that: `hasStoredValue()` rejects a line whose value changed
+ * before the run, such as a quantity change that the caller didn't list, and `pricedStateKey()`
+ * rejects a line whose value the run changed, such as a new promotion share. A cancellation stores
+ * the remaining units' share of the paid tax, and 0 for a line with no units left, so a partially
+ * or fully cancelled line keeps it. A quoted line keeps it too: the next run prices it from the
+ * line price that the cancellation stored.
+ */
+function paidTax(line: OrderLine, storedCharges: PricedCharge[]): PaidTax | undefined {
+    if (!line.taxLines.every(t => t.amount != null) || !hasStoredValue(line, storedCharges)) {
+        return undefined;
+    }
+    return {
+        taxLines: paidAmounts(line.taxLines),
+        charges: storedCharges
+            .filter(c => !isTaxedLikeLine(c))
+            .map(c => ({ adjustmentSource: c.adjustmentSource, taxLines: c.taxLines ?? [] })),
+        key: pricedStateKey(line, storedCharges),
+    };
+}
+
+/**
+ * Whether the line's prorated value on the kept side of its price is the one it was stored with.
+ * The stored value includes the line's charges, as the snapshot defines it, so they are added to
+ * the price arithmetic, which leaves them out.
+ */
+function hasStoredValue(line: OrderLine, storedCharges: PricedCharge[]): boolean {
+    const stored = storedLineValues(line);
+    if (!stored) {
+        return false;
+    }
+    const v = orderLinePriceValues(line);
+    return line.listPriceIncludesTax
+        ? v.proratedLinePriceWithTax + summate(storedCharges, 'amountWithTax') ===
+              stored.proratedLinePriceWithTax
+        : v.proratedLinePrice + summate(storedCharges, 'amount') === stored.proratedLinePrice;
+}
+
+/**
+ * What the tax of a line depends on, apart from its rates: its quantity, its prorated value and its
+ * charges, each with its value on the kept side and its own tax rates. A placed line keeps the
+ * rates it was paid with, but its charges come from the strategy's latest answer, so a charge
+ * quoted at another rate takes the new tax. A renamed charge keeps its paid tax.
+ */
+function pricedStateKey(line: OrderLine, charges: PricedCharge[] = line.charges ?? []): string {
+    // The prorated value on the kept side of the line's price, read through the price arithmetic,
+    // so a stored line and the same line after the promotions are tested again compare equal.
+    const v = orderLinePriceValues(line);
+    const gross = !!line.listPriceIncludesTax;
+    return JSON.stringify([
+        line.quantity,
+        gross ? v.proratedLinePriceWithTax : v.proratedLinePrice,
+        charges.map(c => [
+            c.adjustmentSource,
+            gross ? c.amountWithTax : c.amount,
+            (c.taxLines ?? []).map(t => t.taxRate),
+        ]),
+    ]);
+}
+
+/** The tax that a shipping line or surcharge of a placed order was paid with, and the state it was paid for. */
+interface PaidPartTax {
+    /** The rates it was paid with. */
+    rates: TaxRateLine[];
+    /** The amounts it was paid with; missing when a stored tax line has no amount. */
+    taxLines?: SnapshotTaxLine[];
+    key: string;
+    /** For a shipping line: its ShippingMethod and option, which keep the paid rates. */
+    selection?: string;
+}
+
+/**
+ * The tax that each shipping line and surcharge of a placed order was paid with, read from its
+ * stored tax lines, with its state before the run: the rates of a part with tax lines, and the
+ * amounts when each has one. A surcharge added in this run, which isn't saved yet, has none, and
+ * neither has a shipping line whose method or option the caller changed, as OrderModifier clears
+ * its tax lines.
+ */
+function paidPartTaxes(order: Order): Map<PricedPart, PaidPartTax> {
+    const paid = new Map<PricedPart, PaidPartTax>();
+    const add = (part: ShippingLine | Surcharge, key: string, selection?: string) => {
+        const taxLines = part.taxLines ?? [];
+        if (taxLines.length) {
+            paid.set(part, {
+                rates: withoutTaxAmounts(taxLines),
+                taxLines: taxLines.every(t => t.amount != null) ? paidAmounts(taxLines) : undefined,
+                key,
+                selection,
+            });
+        }
+    };
+    for (const shippingLine of order.shippingLines ?? []) {
+        add(shippingLine, shippingLineStateKey(shippingLine), shippingSelectionKey(shippingLine));
+    }
+    for (const surcharge of order.surcharges ?? []) {
+        if (!isUnsavedSurchargeKey(surcharge.id)) {
+            add(surcharge, surchargeStateKey(surcharge));
+        }
+    }
+    return paid;
+}
+
+function shippingSelectionKey(shippingLine: ShippingLine): string {
+    return JSON.stringify([
+        shippingLine.shippingMethodId == null ? null : String(shippingLine.shippingMethodId),
+        shippingLine.shippingOptionCode ?? null,
+    ]);
+}
+
+/**
+ * What the tax of a shipping line depends on, apart from its rates: its selection and its
+ * discounted value on the side of its list price, read through the price arithmetic.
+ */
+function shippingLineStateKey(shippingLine: ShippingLine): string {
+    const gross = !!shippingLine.listPriceIncludesTax;
+    const v = shippingLinePriceValues(shippingLine);
+    return JSON.stringify([
+        shippingSelectionKey(shippingLine),
+        gross,
+        gross ? v.discountedPriceWithTax : v.discountedPrice,
+    ]);
+}
+
+/** What the tax of a surcharge depends on, apart from its rates: its value on the side of its list price. */
+function surchargeStateKey(surcharge: Surcharge): string {
+    const gross = !!surcharge.listPriceIncludesTax;
+    const v = surchargePriceValues(surcharge);
+    return JSON.stringify([gross, gross ? v.priceWithTax : v.price]);
+}
+
+/** The adjustments of a working copy line, to tell whether the promotions step changed them. */
+function adjustmentsKey(line: OrderLine): string {
+    return JSON.stringify((line.adjustments ?? []).map(a => [a.adjustmentSource, a.type, a.amount]));
 }

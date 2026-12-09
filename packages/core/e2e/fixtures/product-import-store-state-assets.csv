@@ -1,0 +1,2 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
+Shared Kettle 2,shared-kettle,A better kettle,pps1.jpg|pps2.jpg,brand:Steam,colour,White,KETTLE-W,90,standard,5,false,,

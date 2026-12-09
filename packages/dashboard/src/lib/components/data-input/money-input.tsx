@@ -5,8 +5,8 @@ import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js
 
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 
 export interface MoneyInputProps extends DashboardFormComponentProps {
@@ -24,15 +24,15 @@ export interface MoneyInputProps extends DashboardFormComponentProps {
 /**
  * @description
  * A component for displaying a money value. The `currency` can be specified, but otherwise
- * will be taken from the active channel's default currency.
+ * will be taken from the active market's currency.
  *
  * @docsCategory form-components
  * @docsPage MoneyInput
  */
 export function MoneyInput(props: Readonly<MoneyInputProps>) {
     const { value, onChange, currency, suffix, ...rest } = props;
-    const { activeChannel } = useChannel();
-    const activeCurrency = currency ?? activeChannel?.defaultCurrencyCode;
+    const { market, store } = useScope();
+    const activeCurrency = currency ?? market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const readOnly = isFieldDisabled(props.disabled, props.fieldDef);
     const { bcp47Tag } = useDisplayLocale();
     const { toMinorUnits } = useLocalFormat();

@@ -1,64 +1,86 @@
-import { CurrencyCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { ProductVariantPrice } from '../../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
+    mirrorScopeOf,
     MockTaxRateService,
     taxCategoryStandard,
     zoneDefault,
     zoneOther,
 } from '../../../testing/order-test-utils';
+import { translateEntity } from '../utils/translate-entity';
 
 import { ProductPriceApplicator } from './product-price-applicator';
 
 /**
- * A stand-in for the price query of the applicator: returns the stored rows of the requested
- * variants and Channel, and records each query.
+ * A stand-in for the price-list resolver: returns the stored catalog prices of the requested variants
+ * in the Store of the scope, and records each call.
  */
-function createPriceConnection(stored: Array<{ variantId: string; price: ProductVariantPrice }>) {
-    const queries: Array<{ variantIds: string[]; channelId: string }> = [];
-    const connection = {
-        getRepository: () => ({
-            find: ({ where }: { where: { variantId: { value: string[] }; channelId: string } }) => {
-                const variantIds = where.variantId.value;
-                const { channelId } = where;
-                queries.push({ variantIds, channelId });
-                return Promise.resolve(
+function createResolver(stored: Array<{ variantId: string; storeId: string; price: number }>) {
+    const queries: Array<{ variantIds: string[]; storeId: string }> = [];
+    const resolver = {
+        resolveCatalogPrices: (_ctx: unknown, variantIds: string[], scope: { storeId: string }) => {
+            queries.push({ variantIds: [...variantIds], storeId: String(scope.storeId) });
+            return Promise.resolve(
+                new Map(
                     stored
-                        .filter(r => variantIds.includes(r.variantId) && r.price.channelId === channelId)
-                        .map(r => {
-                            r.price.variantId = r.variantId;
-                            return r.price;
-                        }),
-                );
-            },
-        }),
+                        .filter(r => variantIds.includes(r.variantId) && r.storeId === String(scope.storeId))
+                        .map(r => [
+                            r.variantId,
+                            {
+                                price: r.price,
+                                pricesIncludeTax: null,
+                                priceListId: 'list',
+                                priceListCode: 'base',
+                            },
+                        ]),
+                ),
+            );
+        },
     };
-    return { connection, queries };
+    return { resolver, queries };
+}
+
+type CatalogPricesResolver = {
+    resolveCatalogPrices: (...args: any[]) => Promise<Map<string, unknown>>;
+};
+
+/**
+ * Gives a stand-in that resolves the shop's catalog prices `resolveCatalogOffers()` too, with no
+ * Seller offers, as the applicator reads them.
+ */
+function withCatalogOffers(resolver: CatalogPricesResolver) {
+    return {
+        ...resolver,
+        resolveCatalogOffers: (...args: any[]) =>
+            resolver
+                .resolveCatalogPrices(...args)
+                .then(prices => new Map([...prices].map(([id, shop]) => [id, { shop, sellers: new Map() }]))),
+    };
 }
 
 describe('ProductPriceApplicator', () => {
-    function createApplicator(connection: unknown = createPriceConnection([]).connection) {
+    function createApplicator(
+        resolver: unknown = createResolver([
+            { variantId: 'variant-1', storeId: 'channel-a', price: 1000 },
+            { variantId: 'variant-1', storeId: 'channel-b', price: 1000 },
+        ]).resolver,
+    ) {
         const requestCache = new RequestContextCacheService();
         const mockConfigService = {
             taxOptions: {
                 taxZoneStrategy: new DefaultTaxZoneStrategy(),
             },
             catalogOptions: {
-                productVariantPriceSelectionStrategy: {
-                    selectPrice: (_ctx: any, prices: ProductVariantPrice[]) => {
-                        return prices.find(p => p.channelId === _ctx.channelId);
-                    },
-                },
                 productVariantPriceCalculationStrategy: {
-                    calculate: async ({ inputPrice, ctx }: any) => ({
+                    calculate: async ({ inputPrice, inputPriceIncludesTax, ctx }: any) => ({
                         price: inputPrice,
-                        priceIncludesTax: ctx.channel.pricesIncludeTax,
+                        priceIncludesTax: inputPriceIncludesTax ?? ctx.requireMarket().pricesIncludeTax,
                     }),
                 },
             },
@@ -72,7 +94,7 @@ describe('ProductPriceApplicator', () => {
             mockTaxRateService,
             mockZoneService,
             requestCache,
-            connection,
+            withCatalogOffers(resolver as CatalogPricesResolver),
         ) as ProductPriceApplicator;
 
         return applicator;
@@ -99,6 +121,7 @@ describe('ProductPriceApplicator', () => {
         const ctx = new MutableRequestContext({
             apiType: 'admin',
             channel: channelA,
+            ...mirrorScopeOf(channelA),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -108,28 +131,16 @@ describe('ProductPriceApplicator', () => {
             new ProductVariant({
                 id: 'variant-1',
                 taxCategory: taxCategoryStandard,
-                productVariantPrices: [
-                    new ProductVariantPrice({
-                        channelId: channelA.id,
-                        price: 1000,
-                        currencyCode: CurrencyCode.USD,
-                    }),
-                    new ProductVariantPrice({
-                        channelId: channelB.id,
-                        price: 1000,
-                        currencyCode: CurrencyCode.USD,
-                    }),
-                ],
             });
 
         // Apply price with channel A (zoneDefault = 20% standard tax)
-        ctx.setChannel(channelA);
+        ctx.setChannel(channelA, mirrorScopeOf(channelA));
         const variantA = createVariant();
         await applicator.applyChannelPriceAndTax(variantA, ctx);
         expect(variantA.taxRateApplied.value).toBe(20);
 
         // Switch to channel B (zoneOther = 15% standard tax)
-        ctx.setChannel(channelB);
+        ctx.setChannel(channelB, mirrorScopeOf(channelB));
         const variantB = createVariant();
         await applicator.applyChannelPriceAndTax(variantB, ctx);
 
@@ -137,13 +148,13 @@ describe('ProductPriceApplicator', () => {
         expect(variantB.taxRateApplied.value).toBe(15);
 
         // Switch back to channel A to verify its cache entry is intact
-        ctx.setChannel(channelA);
+        ctx.setChannel(channelA, mirrorScopeOf(channelA));
         const variantA2 = createVariant();
         await applicator.applyChannelPriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
     });
 
-    describe('loading the prices of the active channel', () => {
+    describe('resolving the catalog prices of the active Store', () => {
         const channelA = new Channel({
             id: 'channel-a',
             code: 'channel-a',
@@ -158,25 +169,24 @@ describe('ProductPriceApplicator', () => {
             defaultCurrencyCode: CurrencyCode.USD,
             pricesIncludeTax: false,
         });
-        const priceRow = (channelId: string, price: number) =>
-            new ProductVariantPrice({ channelId, price, currencyCode: CurrencyCode.USD });
         const stored = [
-            { variantId: 'v1', price: priceRow('channel-a', 1000) },
-            { variantId: 'v1', price: priceRow('channel-b', 2000) },
-            { variantId: 'v2', price: priceRow('channel-a', 3000) },
+            { variantId: 'v1', storeId: 'channel-a', price: 1000 },
+            { variantId: 'v1', storeId: 'channel-b', price: 2000 },
+            { variantId: 'v2', storeId: 'channel-a', price: 3000 },
         ];
         const createCtx = () =>
             new MutableRequestContext({
                 apiType: 'admin',
                 channel: channelA,
+                ...mirrorScopeOf(channelA),
                 authorizedAsOwnerOnly: false,
                 isAuthorized: true,
                 session: {} as any,
             });
 
-        it('loads the rows of the active channel for every variant priced in the same tick in one query', async () => {
-            const { connection, queries } = createPriceConnection(stored);
-            const applicator = createApplicator(connection);
+        it('resolves every variant priced in the same tick in one query', async () => {
+            const { resolver, queries } = createResolver(stored);
+            const applicator = createApplicator(resolver);
             const ctx = createCtx();
             const v1 = new ProductVariant({ id: 'v1', taxCategory: taxCategoryStandard });
             const v2 = new ProductVariant({ id: 'v2', taxCategory: taxCategoryStandard });
@@ -188,14 +198,13 @@ describe('ProductPriceApplicator', () => {
 
             expect(v1.listPrice).toBe(1000);
             expect(v2.listPrice).toBe(3000);
-            expect(queries).toEqual([{ variantIds: ['v1', 'v2'], channelId: 'channel-a' }]);
-            // Only the active channel's row is loaded.
-            expect(v1.productVariantPrices.map(p => p.channelId)).toEqual(['channel-a']);
+            expect(v1.listPriceList).toEqual({ id: 'list', code: 'base' });
+            expect(queries).toEqual([{ variantIds: ['v1', 'v2'], storeId: 'channel-a' }]);
         });
 
-        it('preloadChannelPrices() loads the rows for a list in one query', async () => {
-            const { connection, queries } = createPriceConnection(stored);
-            const applicator = createApplicator(connection);
+        it('preloadChannelPrices() resolves a list in one query', async () => {
+            const { resolver, queries } = createResolver(stored);
+            const applicator = createApplicator(resolver);
             const ctx = createCtx();
             const variants = ['v1', 'v2'].map(
                 id => new ProductVariant({ id, taxCategory: taxCategoryStandard }),
@@ -210,39 +219,74 @@ describe('ProductPriceApplicator', () => {
             expect(queries.length).toBe(1);
         });
 
-        it('does not query when the variant already carries the rows of the active channel', async () => {
-            const { connection, queries } = createPriceConnection(stored);
-            const applicator = createApplicator(connection);
-            const variant = new ProductVariant({
-                id: 'v1',
-                taxCategory: taxCategoryStandard,
-                productVariantPrices: [priceRow('channel-a', 1500)],
-            });
+        it('gives no price, and no query, without a price', async () => {
+            const { resolver } = createResolver(stored);
+            const applicator = createApplicator(resolver);
+            const variant = new ProductVariant({ id: 'v3', taxCategory: taxCategoryStandard });
 
             await applicator.applyChannelPriceAndTax(variant, createCtx());
 
-            expect(variant.listPrice).toBe(1500);
-            expect(queries).toEqual([]);
+            expect(variant.listPrice).toBeNull();
+            expect(variant.price).toBeNull();
+            expect(variant.listPriceList).toBeNull();
+        });
+
+        it('passes the list setting of pricesIncludeTax to the calculation strategy', async () => {
+            const resolver = {
+                resolveCatalogPrices: () =>
+                    Promise.resolve(
+                        new Map([
+                            [
+                                'v1',
+                                { price: 1200, pricesIncludeTax: true, priceListId: 'l', priceListCode: 'c' },
+                            ],
+                        ]),
+                    ),
+            };
+            const applicator = createApplicator(resolver);
+            const variant = new ProductVariant({ id: 'v1', taxCategory: taxCategoryStandard });
+
+            await applicator.applyChannelPriceAndTax(variant, createCtx());
+
+            expect(variant.listPriceIncludesTax).toBe(true);
+        });
+
+        // The field resolvers price the translated copy which a service returns.
+        it('carries the prices to a translated copy of the variant', async () => {
+            const { resolver, queries } = createResolver(stored);
+            const applicator = createApplicator(resolver);
+            const ctx = createCtx();
+            const variant = new ProductVariant({
+                id: 'v1',
+                taxCategory: taxCategoryStandard,
+                translations: [{ languageCode: LanguageCode.en, name: 'Variant 1' }],
+            });
+
+            await applicator.applyChannelPriceAndTax(variant, ctx);
+            const copy = translateEntity(variant, LanguageCode.en);
+            await applicator.applyChannelPriceAndTax(copy, ctx);
+
+            expect(copy.listPrice).toBe(1000);
+            expect(queries.length).toBe(1);
         });
 
         // The search indexer prices one variant object in every channel of its product in turn.
-        it('loads each channel in turn and keeps the rows of the other channels', async () => {
-            const { connection, queries } = createPriceConnection(stored);
-            const applicator = createApplicator(connection);
+        it('resolves each Store in turn, and carries the prices of each', async () => {
+            const { resolver, queries } = createResolver(stored);
+            const applicator = createApplicator(resolver);
             const ctx = createCtx();
             const variant = new ProductVariant({ id: 'v1', taxCategory: taxCategoryStandard });
 
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
-            ctx.setChannel(channelB);
+            ctx.setChannel(channelB, mirrorScopeOf(channelB));
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(2000);
+            ctx.setChannel(channelA, mirrorScopeOf(channelA));
+            await applicator.applyChannelPriceAndTax(variant, ctx);
+            expect(variant.listPrice).toBe(1000);
 
-            expect(queries.map(q => q.channelId)).toEqual(['channel-a', 'channel-b']);
-            expect(variant.productVariantPrices.map(p => p.channelId).sort()).toEqual([
-                'channel-a',
-                'channel-b',
-            ]);
+            expect(queries.map(q => q.storeId)).toEqual(['channel-a', 'channel-b']);
         });
     });
 });

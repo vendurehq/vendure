@@ -1,0 +1,244 @@
+import { CurrencySelector } from '@/vdb/components/shared/currency-selector.js';
+import { ErrorPage } from '@/vdb/components/shared/error-page.js';
+import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
+import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
+import { Button } from '@/vdb/components/ui/button.js';
+import { Input } from '@/vdb/components/ui/input.js';
+import { Switch } from '@/vdb/components/ui/switch.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
+import {
+    CustomFieldsPageBlock,
+    DetailFormGrid,
+    Page,
+    PageActionBar,
+    PageBlock,
+    PageLayout,
+    PageTitle,
+} from '@/vdb/framework/layout-engine/page-layout.js';
+import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
+import { Trans } from '@lingui/react/macro';
+import { createFileRoute, Link } from '@tanstack/react-router';
+
+import { CatalogItemLists } from '../../../common/catalog-item-lists/catalog-item-lists.js';
+import { withDefaultLanguage } from '../../../common/language-codes.js';
+import {
+    CountryMultiSelector,
+    StockLocationMultiSelector,
+} from '../../../common/relation-multi-selectors.js';
+import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
+import { StorePicker } from '../../../common/settings-store/store-picker.js';
+import { TaxCountrySelect } from '../../../common/tax-country-select.js';
+import { MARKET_DETAIL_PAGE_ID, useMarketDetail } from './hooks/use-market-detail.js';
+import { marketDetailDocument } from './markets.graphql.js';
+
+const pageId = MARKET_DETAIL_PAGE_ID;
+
+export const Route = createFileRoute('/_authenticated/_markets/markets_/$id')({
+    component: MarketDetailPage,
+    // The Store of a new Market, when it is not the active Store
+    validateSearch: validateStoreIdSearch,
+    loader: detailPageRouteLoader({
+        pageId,
+        queryDocument: marketDetailDocument,
+        breadcrumb(isNew, entity) {
+            return [
+                { path: '/markets', label: <Trans>Markets</Trans> },
+                isNew ? <Trans>New market</Trans> : entity?.code,
+            ];
+        },
+    }),
+    errorComponent: ({ error }) => <ErrorPage error={error} />,
+});
+
+function MarketDetailPage() {
+    const params = Route.useParams();
+    const search = Route.useSearch();
+    const navigate = Route.useNavigate();
+    const settingsStore = useSettingsStore(search.storeId);
+    const { form, submitHandler, entity, isPending, creatingNewEntity, canUpdate, exclusions } =
+        useMarketDetail(params.id, settingsStore.storeId);
+    const availableLanguageCodes = form.watch('availableLanguageCodes');
+
+    return (
+        <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
+            <PageTitle>{creatingNewEntity ? <Trans>New market</Trans> : (entity?.code ?? '')}</PageTitle>
+            <PageActionBar>
+                <ActionBarItem
+                    itemId="save-button"
+                    requiresPermission={
+                        creatingNewEntity
+                            ? ['CreateSettings', 'CreateMarket']
+                            : ['UpdateSettings', 'UpdateMarket']
+                    }
+                >
+                    <Button type="submit" disabled={!form.formState.isDirty || isPending}>
+                        {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
+                    </Button>
+                </ActionBarItem>
+            </PageActionBar>
+            <PageLayout>
+                <PageBlock column="main" blockId="main-form">
+                    <DetailFormGrid>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="code"
+                            label={<Trans>Code</Trans>}
+                            description={
+                                entity?.isDefault ? (
+                                    <Trans>The code of a Store's default market is the Store's code.</Trans>
+                                ) : undefined
+                            }
+                            render={({ field }) => <Input {...field} disabled={entity?.isDefault} />}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="currencyCode"
+                            label={<Trans>Currency</Trans>}
+                            render={({ field }) => (
+                                <CurrencySelector
+                                    value={field.value ?? ''}
+                                    onChange={field.onChange}
+                                    multiple={false}
+                                />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="availableLanguageCodes"
+                            label={<Trans>Available languages</Trans>}
+                            description={<Trans>Defaults to the default language.</Trans>}
+                            render={({ field }) => (
+                                <LanguageSelector
+                                    value={field.value ?? []}
+                                    onChange={field.onChange}
+                                    multiple={true}
+                                />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="defaultLanguageCode"
+                            label={<Trans>Default language</Trans>}
+                            render={({ field }) => (
+                                <LanguageSelector
+                                    value={field.value ?? ''}
+                                    onChange={field.onChange}
+                                    multiple={false}
+                                    availableLanguageCodes={withDefaultLanguage(
+                                        availableLanguageCodes,
+                                        field.value,
+                                    )}
+                                />
+                            )}
+                        />
+                    </DetailFormGrid>
+                </PageBlock>
+                <PageBlock column="main" blockId="market-tax" title={<Trans>Tax and zones</Trans>}>
+                    <DetailFormGrid>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="pricesIncludeTax"
+                            label={<Trans>Prices include tax for default tax zone</Trans>}
+                            render={({ field }) => (
+                                <Switch checked={field.value ?? false} onCheckedChange={field.onChange} />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="taxCountryCode"
+                            label={<Trans>Tax country</Trans>}
+                            description={
+                                <Trans>
+                                    The country whose tax rate the entered prices include, normally your own.
+                                    It should be in the default tax zone.
+                                </Trans>
+                            }
+                            render={({ field }) => (
+                                <TaxCountrySelect value={field.value} onChange={field.onChange} />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="defaultTaxZoneId"
+                            label={<Trans>Default tax zone</Trans>}
+                            render={({ field }) => (
+                                <ZoneSelector value={field.value ?? ''} onChange={field.onChange} />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="defaultShippingZoneId"
+                            label={<Trans>Default shipping zone</Trans>}
+                            render={({ field }) => (
+                                <ZoneSelector value={field.value ?? ''} onChange={field.onChange} />
+                            )}
+                        />
+                    </DetailFormGrid>
+                </PageBlock>
+                <PageBlock column="main" blockId="market-reach" title={<Trans>Countries and stock</Trans>}>
+                    <DetailFormGrid>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="countryIds"
+                            label={<Trans>Countries</Trans>}
+                            description={
+                                <Trans>The countries the Market sells into. None means every country.</Trans>
+                            }
+                            render={({ field }) => (
+                                <CountryMultiSelector value={field.value} onChange={field.onChange} />
+                            )}
+                        />
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="stockLocationIds"
+                            label={<Trans>Stock locations</Trans>}
+                            description={<Trans>None means all of the Store's stock locations.</Trans>}
+                            render={({ field }) => (
+                                <StockLocationMultiSelector
+                                    storeId={entity?.storeId ?? settingsStore.storeId}
+                                    value={field.value}
+                                    onChange={field.onChange}
+                                />
+                            )}
+                        />
+                    </DetailFormGrid>
+                </PageBlock>
+                <CustomFieldsPageBlock column="main" entityType="Market" control={form.control} />
+                {entity ? (
+                    <PageBlock column="main" blockId="market-exclusions" title={<Trans>Exclusions</Trans>}>
+                        <CatalogItemLists
+                            {...exclusions}
+                            canUpdate={canUpdate}
+                            description={
+                                <Trans>
+                                    The products and variants of the Store's catalog which are not sold in
+                                    this Market.
+                                </Trans>
+                            }
+                        />
+                    </PageBlock>
+                ) : null}
+                {creatingNewEntity && settingsStore.needsStore ? (
+                    <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
+                        <StorePicker
+                            value={settingsStore.storeId}
+                            onChange={storeId => navigate({ to: '.', search: { storeId } })}
+                        />
+                    </PageBlock>
+                ) : null}
+                {entity ? (
+                    <PageBlock column="side" blockId="market-store" title={<Trans>Store</Trans>}>
+                        <Link
+                            to="/stores/$id"
+                            params={{ id: entity.storeId }}
+                            className="text-sm hover:underline"
+                        >
+                            <Trans>Open the Store</Trans>
+                        </Link>
+                    </PageBlock>
+                ) : null}
+            </PageLayout>
+        </Page>
+    );
+}

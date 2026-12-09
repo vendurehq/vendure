@@ -3,8 +3,11 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UnpurchasableOrderLinesError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Administrator } from '../../entity/administrator/administrator.entity';
+import { Customer } from '../../entity/customer/customer.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -12,7 +15,6 @@ import { Payment } from '../../entity/payment/payment.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { OrderPlacedEvent } from '../../event-bus/events/order-placed-event';
 import { OrderState } from '../../service/helpers/order-state-machine/order-state';
-import { getOrderChannelContext } from '../../service/helpers/utils/order-channel-context';
 import {
     orderItemsAreDelivered,
     orderItemsArePartiallyDelivered,
@@ -23,6 +25,7 @@ import {
     totalCoveredByPayments,
 } from '../../service/helpers/utils/order-utils';
 
+import { DefaultOrderPricingStrategy } from './default-order-pricing-strategy';
 import { OrderProcess } from './order-process';
 
 declare module '../../service/helpers/order-state-machine/order-state' {
@@ -93,7 +96,10 @@ export interface DefaultOrderProcessOptions {
     /**
      * @description
      * Prevents transition to the `ArrangingPayment` state if the active Order has no shipping
-     * method set.
+     * method set, or if the `checkout` pricing run reports a problem for one of its ShippingLines,
+     * such as a ShippingMethod that is no longer eligible: see {@link OrderPricingReason}. With an
+     * {@link OrderPricingStrategy} other than the {@link DefaultOrderPricingStrategy}, the eligibility
+     * of the chosen ShippingMethods is also checked directly.
      *
      * @default true
      */
@@ -106,6 +112,29 @@ export interface DefaultOrderProcessOptions {
      * @default true
      */
     arrangingPaymentRequiresStock?: boolean;
+    /**
+     * @description
+     * Prevents the transition from `AddingItems` to `ArrangingPayment` while a line of the Order
+     * can't be bought, as `OrderService.checkOrderLines()` finds. Each such line records why in its
+     * `notPurchasableReason`, and `OrderService.transitionToState()` returns an
+     * `OrderLinesNotPurchasableError` listing them. A line with no saleable stock (`OUT_OF_STOCK`)
+     * blocks only while `arrangingPaymentRequiresStock` is on.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresPurchasableLines?: boolean;
+    /**
+     * @description
+     * Prevents transition to the `ArrangingPayment` state while the Order's `pricingStatus` is
+     * `estimate`, for example while an external price service is unavailable, or while the Order
+     * has a pricing problem that makes its prices an estimate. The prices are checked after the
+     * Order is priced for payment.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    arrangingPaymentRequiresFinalPrices?: boolean;
     /**
      * @description
      * Prevents transition to the `PaymentAuthorized` or `PaymentSettled` states if the order
@@ -170,9 +199,35 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let stockMovementService: import('../../service/index').StockMovementService;
     let stockLevelService: import('../../service/index').StockLevelService;
     let channelService: import('../../service/services/channel.service').ChannelService;
+    let requestContextService: import('../../service/helpers/request-context/request-context.service').RequestContextService;
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
     let orderService: import('../../service/index').OrderService;
+
+    /**
+     * DefaultOrderPricingStrategy reports an ineligible method or a withdrawn option as a pricing
+     * problem of the `checkout` run. Another strategy may not, so for one the eligibility is
+     * checked here: a chosen method that is no longer eligible, or a chosen option that is no
+     * longer offered. A class that extends DefaultOrderPricingStrategy is trusted to report them
+     * as the default does. When this check and the strategy disagree, the check wins: the move is
+     * refused even if the strategy reported no problem.
+     */
+    async function hasIneligibleShippingLine(ctx: RequestContext, order: Order): Promise<boolean> {
+        const { orderPricingStrategy } = configService.orderOptions;
+        const lines = (order.shippingLines ?? []).filter(line => line.shippingMethodId != null);
+        if (orderPricingStrategy instanceof DefaultOrderPricingStrategy || !lines.length) {
+            return false;
+        }
+        const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
+        return lines.some(line => {
+            const method = eligibleMethods.find(m => idsAreEqual(m.id, line.shippingMethodId));
+            return (
+                !method ||
+                (line.shippingOptionCode != null &&
+                    !method.options.some(option => option.code === line.shippingOptionCode))
+            );
+        });
+    }
 
     const orderProcess: OrderProcess<OrderState> = {
         transitions: {
@@ -254,6 +309,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             );
             const OrderService = await import('../../service/index.js').then(m => m.OrderService);
             const ChannelService = await import('../../service/index.js').then(m => m.ChannelService);
+            const RequestContextService = await import('../../service/index.js').then(
+                m => m.RequestContextService,
+            );
             connection = injector.get(TransactionalConnection);
             productVariantService = injector.get(ProductVariantService);
             configService = injector.get(ConfigService);
@@ -261,6 +319,7 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             stockMovementService = injector.get(StockMovementService);
             stockLevelService = injector.get(StockLevelService);
             channelService = injector.get(ChannelService);
+            requestContextService = injector.get(RequestContextService);
             historyService = injector.get(HistoryService);
             orderSplitter = injector.get(OrderSplitter);
             orderService = injector.get(OrderService);
@@ -333,35 +392,39 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 ) {
                     return 'message.cannot-transition-to-payment-without-shipping-method';
                 }
-                // Recalculate prices, promotions and shipping promotions for every transition to
-                // ArrangingPayment — including shipping-less checkouts — so payment always runs
-                // against fresh totals. This is done WITHOUT re-selecting the shipping method, so
-                // eligibility is judged (below) on current prices and the customer's chosen method
-                // is never swapped silently. Doing it before the eligibility check is essential:
-                // otherwise a recalculation that makes the chosen method ineligible slips past the
-                // guard and applyShipping would silently swap it to another method.
-                await orderService.applyPriceAdjustments(ctx, order, order.lines, undefined, {
-                    recalculateShipping: false,
-                    recalculateShippingPromotions: true,
-                });
-                if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    const eligibleMethods = await orderService.getEligibleShippingMethods(ctx, order.id);
-                    // A line is ineligible if its ShippingMethod is, or if the chosen
-                    // ShippingOption is no longer offered
-                    const hasIneligible = order.shippingLines.some(line => {
-                        if (line.shippingMethodId == null) {
-                            return false;
-                        }
-                        const method = eligibleMethods.find(m => idsAreEqual(m.id, line.shippingMethodId));
-                        return (
-                            !method ||
-                            (line.shippingOptionCode != null &&
-                                !method.options.some(option => option.code === line.shippingOptionCode))
-                        );
-                    });
-                    if (hasIneligible) {
-                        return 'message.cannot-transition-to-payment-with-ineligible-shipping-method';
+                if (
+                    options.arrangingPaymentRequiresPurchasableLines !== false &&
+                    fromState === 'AddingItems'
+                ) {
+                    const failingLines = await orderService.checkOrderLines(ctx, order);
+                    // TODO(v4-channels P6-6): provisional: no saleable stock fails the line check, giving OrderLinesNotPurchasableError, not the stock message.
+                    // Without the stock requirement, a line with no saleable stock does not block
+                    const blockingLines =
+                        options.arrangingPaymentRequiresStock === false
+                            ? failingLines.filter(line => line.notPurchasableReason !== 'OUT_OF_STOCK')
+                            : failingLines;
+                    if (blockingLines.length) {
+                        throw new UnpurchasableOrderLinesError(blockingLines);
                     }
+                }
+                // The move to ArrangingPayment is priced once, with the `checkout` reason: the
+                // chosen shipping options are priced again without switching methods, and the
+                // customer then pays exactly this snapshot. A chosen method or option which is no
+                // longer offered is stored as a pricing problem, and refuses the move.
+                // The coupons are checked first, under a lock, so a usage-limited coupon is
+                // claimed by one Order only. A coupon removed here is gone from the price the
+                // customer sees before paying.
+                await orderService.revalidateCouponCodes(ctx, order);
+                const checkedOut = await orderService.repriceOrder(ctx, order, {
+                    reason: 'checkout',
+                    changedLines: order.lines,
+                });
+                if (
+                    options.arrangingPaymentRequiresShipping !== false &&
+                    (checkedOut.pricingProblems?.some(problem => problem.shippingLineId != null) ||
+                        (await hasIneligibleShippingLine(ctx, checkedOut)))
+                ) {
+                    return 'message.cannot-transition-to-payment-with-ineligible-shipping-method';
                 }
                 if (options.arrangingPaymentRequiresStock !== false) {
                     // A write lock on the StockLevel rows only closes the gap between this check
@@ -381,22 +444,37 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     // Judged in the Order's Channel, not the Channel of whoever transitions it.
                     // The lock is taken in the same Channel, so it covers exactly the variants
                     // the check below treats as tracked.
-                    const stockCtx = await getOrderChannelContext(ctx, connection, channelService, order.id);
+                    const stockCtx = await requestContextService.forOrder(ctx, order.id);
                     if (lockStockLevels) {
                         await stockLevelService.lockStockLevelsForVariants(
                             stockCtx,
                             order.lines.map(line => line.productVariantId),
                         );
                     }
-                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    // A variant can be on several lines, for example a paid line and a free gift
+                    // of the same variant, so the stock is checked against their total.
+                    const quantityByVariant = new Map<
+                        string,
+                        { variant: ProductVariant; quantity: number }
+                    >();
                     for (const line of order.lines) {
+                        const key = String(line.productVariantId);
+                        const entry = quantityByVariant.get(key);
+                        quantityByVariant.set(key, {
+                            variant: line.productVariant,
+                            quantity: (entry?.quantity ?? 0) + line.quantity,
+                        });
+                    }
+                    const variantsWithInsufficientSaleableStock: ProductVariant[] = [];
+                    for (const { variant, quantity } of quantityByVariant.values()) {
                         const availableStock = await productVariantService.getSaleableStockLevel(
                             stockCtx,
-                            line.productVariant,
-                            { lockStockLevels },
+                            variant,
+                            // The Order's own stock reservations do not compete with it
+                            { lockStockLevels, orderId: order.id },
                         );
-                        if (line.quantity > availableStock) {
-                            variantsWithInsufficientSaleableStock.push(line.productVariant);
+                        if (quantity > availableStock) {
+                            variantsWithInsufficientSaleableStock.push(variant);
                         }
                     }
                     if (variantsWithInsufficientSaleableStock.length) {
@@ -410,11 +488,11 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         );
                     }
                 }
-                // All refusal guards passed — do a full recalculation (prices, promotions, taxes
-                // and shipping rate) before payment. The chosen method was verified eligible
-                // above, so applyShipping refreshes its rate without swapping the method.
-                if (options.arrangingPaymentRequiresShipping !== false && order.shippingLines?.length) {
-                    await orderService.applyPriceAdjustments(ctx, order, order.lines);
+                if (
+                    options.arrangingPaymentRequiresFinalPrices !== false &&
+                    order.pricingStatus === 'estimate'
+                ) {
+                    return 'message.cannot-transition-to-payment-with-estimated-prices';
                 }
             }
             if (options.checkPaymentsCoverTotal !== false) {
@@ -488,6 +566,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         }),
                     );
                     await eventBus.publish(new OrderPlacedEvent(fromState, toState, ctx, order));
+                    if (ctx.impersonatingAdministratorId != null) {
+                        await createPlacedOnBehalfEntry(ctx, order, ctx.impersonatingAdministratorId);
+                    }
                     await orderSplitter.createSellerOrders(ctx, order);
                 }
             }
@@ -502,6 +583,10 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             }
             if (toState === 'Cancelled') {
                 order.active = false;
+            }
+            if (fromState === 'ArrangingPayment' && toState === 'AddingItems') {
+                // The price was frozen in ArrangingPayment. Back in the cart, it is priced again.
+                await orderService.repriceOrder(ctx, order, { reason: 'cart', changedLines: order.lines });
             }
             if (fromState === 'Draft' && toState === 'ArrangingPayment') {
                 // Once we exit the Draft state, we can consider the order active,
@@ -519,6 +604,36 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             });
         },
     };
+
+    /**
+     * Records that an Administrator placed the Order in a session in which they were logged in as
+     * the Customer. The entry is not public, so the Customer does not see the Administrator's name.
+     */
+    async function createPlacedOnBehalfEntry(ctx: RequestContext, order: Order, administratorId: ID) {
+        const administrator = await connection
+            .getRepository(ctx, Administrator)
+            .findOne({ where: { id: administratorId } });
+        const customer =
+            order.customerId != null
+                ? await connection.getRepository(ctx, Customer).findOne({ where: { id: order.customerId } })
+                : null;
+        await historyService.createHistoryEntryForOrder(
+            {
+                orderId: order.id,
+                type: HistoryEntryType.ORDER_PLACED_ON_BEHALF,
+                ctx,
+                data: {
+                    administratorId,
+                    administratorName: administrator
+                        ? `${administrator.firstName} ${administrator.lastName}`.trim()
+                        : '',
+                    customerId: customer?.id ?? null,
+                    customerName: customer ? `${customer.firstName} ${customer.lastName}`.trim() : '',
+                },
+            },
+            false,
+        );
+    }
 
     async function findOrderWithFulfillments(ctx: RequestContext, id: ID): Promise<Order> {
         return await connection.getEntityOrThrow(ctx, Order, id, {

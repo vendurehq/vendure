@@ -4,7 +4,7 @@ import {
     defaultShippingEligibilityChecker,
     dummyPaymentHandler,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -25,7 +25,6 @@ import {
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCollectionDocument,
     createFacetDocument,
     createProductDocument,
@@ -38,6 +37,7 @@ import {
     removeProductOptionGroupsFromChannelDocument,
     removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
+import { globalScope, storeScope } from './utils/role-scope';
 
 const getCollectionByIdDocument = graphql(`
     query GetCollectionById($id: ID!) {
@@ -236,46 +236,40 @@ describe('assign-to-channel source Channel scoping', () => {
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-        const { createChannel: victimChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'victim-channel',
-                token: VICTIM_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: victimStoreId } = await createStore(adminClient, {
+            code: 'victim-channel',
+            token: VICTIM_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        victimChannelId = (victimChannel as { id: string }).id;
+        victimChannelId = victimStoreId;
 
-        const { createChannel: attackerChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'attacker-channel',
-                token: ATTACKER_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: attackerStoreId } = await createStore(adminClient, {
+            code: 'attacker-channel',
+            token: ATTACKER_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        attackerChannelId = (attackerChannel as { id: string }).id;
+        attackerChannelId = attackerStoreId;
 
         // A third Channel the victim-Channel Administrator also controls, used to prove that the fix
         // scopes to the active Channel rather than to the default Channel.
-        const { createChannel: partnerChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'partner-channel',
-                token: PARTNER_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId: partnerStoreId } = await createStore(adminClient, {
+            code: 'partner-channel',
+            token: PARTNER_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        partnerChannelId = (partnerChannel as { id: string }).id;
+        partnerChannelId = partnerStoreId;
 
         // Everything below is created in the default Channel and then assigned to the victim
         // Channel. The attacker's Channel has no relationship with any of it.
@@ -339,6 +333,8 @@ describe('assign-to-channel source Channel scoping', () => {
             input: { channelId: victimChannelId, productOptionGroupIds: [victimOptionGroupId] },
         });
 
+        // Created in the victim Channel, so that its Store owns it and sees it
+        adminClient.setChannelToken(VICTIM_CHANNEL_TOKEN);
         const { createPaymentMethod } = await adminClient.query(createPaymentMethodForScopeTestDocument, {
             input: {
                 code: 'victim-payment-method',
@@ -353,6 +349,7 @@ describe('assign-to-channel source Channel scoping', () => {
             },
         });
         victimPaymentMethodId = createPaymentMethod.id;
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
             input: {
@@ -432,7 +429,7 @@ describe('assign-to-channel source Channel scoping', () => {
                 password: VICTIM_ADMIN_PASSWORD,
                 roleAssignments: [victimChannelId, partnerChannelId].map(channelId => ({
                     roleId: victimAdminRole.id,
-                    channelId,
+                    scope: storeScope(channelId),
                 })),
             },
         });
@@ -470,7 +467,10 @@ describe('assign-to-channel source Channel scoping', () => {
                 lastName: 'Acker',
                 emailAddress: ATTACKER_EMAIL,
                 password: ATTACKER_PASSWORD,
-                roleAssignments: [attackerChannelId].map(channelId => ({ roleId: createRole.id, channelId })),
+                roleAssignments: [attackerChannelId].map(channelId => ({
+                    roleId: createRole.id,
+                    scope: storeScope(channelId),
+                })),
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -876,6 +876,73 @@ describe('assign-to-channel source Channel scoping', () => {
         expect(stockLocation?.id).toBe(victimStockLocationId);
     });
 
+    describe('a global Administrator who is not a SuperAdmin', () => {
+        const GLOBAL_ADMIN_EMAIL = 'global-catalog-admin@test.com';
+        const GLOBAL_READER_EMAIL = 'global-catalog-reader@test.com';
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const roles = [
+                {
+                    code: 'global-catalog-admin',
+                    email: GLOBAL_ADMIN_EMAIL,
+                    permissions: [
+                        Permission.ReadCatalog,
+                        Permission.UpdateCatalog,
+                        Permission.ReadProduct,
+                        Permission.UpdateProduct,
+                    ],
+                },
+                {
+                    code: 'global-catalog-reader',
+                    email: GLOBAL_READER_EMAIL,
+                    permissions: [Permission.ReadCatalog, Permission.ReadProduct],
+                },
+            ];
+            for (const { code, email, permissions } of roles) {
+                const { createRole } = await adminClient.query(createRoleDocument, {
+                    input: { code, description: code, permissions },
+                });
+                await adminClient.query(createAdministratorDocument, {
+                    input: {
+                        firstName: code,
+                        lastName: 'Global',
+                        emailAddress: email,
+                        password: 'test',
+                        roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
+                    },
+                });
+            }
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        it('can assign a Product to any Channel, as the permission is held in every Store', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asUserWithCredentials(GLOBAL_ADMIN_EMAIL, 'test');
+
+            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: attackerChannelId, productIds: [defaultOnlyProductId] },
+            });
+            expect(assignProductsToChannel.map(p => p.id)).toEqual([defaultOnlyProductId]);
+
+            // Restore the state the later tests expect
+            await adminClient.query(removeProductFromChannelDocument, {
+                input: { channelId: attackerChannelId, productIds: [defaultOnlyProductId] },
+            });
+        });
+
+        it('cannot assign a Product without the update permission', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asUserWithCredentials(GLOBAL_READER_EMAIL, 'test');
+
+            await expect(
+                adminClient.query(assignProductToChannelDocument, {
+                    input: { channelId: attackerChannelId, productIds: [defaultOnlyProductId] },
+                }),
+            ).rejects.toThrow(/not currently authorized|FORBIDDEN/i);
+        });
+    });
+
     it('SuperAdmin in the default Channel can still assign entities to another Channel', async () => {
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -949,7 +1016,8 @@ describe('assign-to-channel source Channel scoping', () => {
         const { paymentMethod } = await adminClient.query(getPaymentMethodByIdDocument, {
             id: victimPaymentMethodId,
         });
-        expect(paymentMethod?.id).toBe(victimPaymentMethodId);
+        // Assigned, but still owned by the victim's Store, which alone sees it
+        expect(paymentMethod).toBeNull();
     });
 
     it('removeProductsFromChannel removes a variant which is no longer in the active Channel', async () => {

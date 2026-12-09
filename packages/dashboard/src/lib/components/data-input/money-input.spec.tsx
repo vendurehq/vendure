@@ -15,8 +15,8 @@ vi.mock('@/vdb/hooks/use-server-config.js', () => ({
     useServerConfig: () => ({ moneyStrategyPrecision: MONEY_STRATEGY_PRECISION }),
 }));
 
-vi.mock('@/vdb/hooks/use-channel.js', () => ({
-    useChannel: () => ({ activeChannel: { defaultCurrencyCode: 'USD' } }),
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => ({ market: { currencyCode: 'USD' }, store: undefined }),
 }));
 
 vi.mock('@/vdb/hooks/use-display-locale.js', () => ({

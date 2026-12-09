@@ -106,7 +106,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *         // Scope the lookup to the active Channel, so that an Administrator cannot
  *         // duplicate an entity belonging to a Channel they have no access to.
  *         const original = await connection.getEntityOrThrow(ctx, Collection, id, {
- *             channelId: ctx.channelId,
+ *             storeId: ctx.storeId,
  *             relations: {
  *                 assets: true,
  *                 featuredAsset: true,
@@ -114,7 +114,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *         });
  *         const newCollection = await collectionService.create(ctx, {
  *             isPrivate: original.isPrivate,
- *             // Includes the original's channel-scoped custom fields in the active Channel
+ *             // Includes the original's Store-scoped custom fields in the active Channel
  *             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Collection, original),
  *             assetIds: original.assets.map(a => a.id),
  *             featuredAssetId: original.featuredAsset?.id,

@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { getGraphQlInputName } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { VariablesOf } from 'gql.tada';
 
@@ -87,10 +86,42 @@ export function canAddFulfillment(order: Order): boolean {
     );
 }
 
-export function getSeller<T>(order: { channels: Array<{ code: string; seller: T }> }) {
-    // Find the seller channel (non-default channel)
-    const sellerChannel = order.channels.find(channel => channel.code !== DEFAULT_CHANNEL_CODE);
-    return sellerChannel?.seller;
+export function getSeller<T extends { id: string }>(order: {
+    seller?: T | null;
+}): T | null | undefined {
+    return order.seller ?? undefined;
+}
+
+/**
+ * Maps the Seller faceted filter (`seller`) to `sellerId` in Store/global scopes, and strips any
+ * persisted `seller` filter clause when active in a Seller scope where the Seller filter is hidden.
+ */
+export function transformOrderListVariables<T extends { options?: { filter?: Record<string, any> } }>(
+    input: T,
+    options: { isSellerScope: boolean },
+): T {
+    const filter = input.options?.filter;
+    if (!filter?._and || !Array.isArray(filter._and)) {
+        return input;
+    }
+    const nextAnd = options.isSellerScope
+        ? filter._and.filter((clause: Record<string, any>) => !('seller' in clause))
+        : filter._and.map((clause: Record<string, any>) =>
+              'seller' in clause ? { sellerId: clause.seller } : clause,
+          );
+    const nextFilter = { ...filter };
+    if (nextAnd.length > 0) {
+        nextFilter._and = nextAnd;
+    } else {
+        delete nextFilter._and;
+    }
+    return {
+        ...input,
+        options: {
+            ...input.options,
+            filter: Object.keys(nextFilter).length > 0 ? nextFilter : undefined,
+        },
+    };
 }
 
 type CustomFieldInputConfig = Parameters<typeof getGraphQlInputName>[0];
@@ -224,12 +255,27 @@ export function computePendingOrder(
     }>,
     orderLineCustomFieldNames?: string[],
 ): Order {
+    // Adjust kits: each line of a kit changes with the kit
+    const groupQuantity = (groupId: string | undefined) =>
+        input.adjustOrderLineGroups?.find(g => g.orderLineGroupId === groupId)?.quantity;
+    const lineGroups = order.lineGroups?.map(group => {
+        const quantity = groupQuantity(group.id);
+        return quantity != null ? { ...group, quantity } : group;
+    });
+
     // Adjust lines
     const lines = order.lines.map(line => {
+        const kitQuantity = groupQuantity(line.group?.id);
+        if (kitQuantity != null) {
+            return { ...line, quantity: kitQuantity * (line.groupQuantity ?? 1), charges: [] };
+        }
         const adjust = input.adjustOrderLines?.find(l => l.orderLineId === line.id);
         const adjustCf = (adjust as WithCustomFields<typeof adjust>)?.customFields;
         const lineCf = (line as WithCustomFields<typeof line>).customFields;
-        return adjust ? { ...line, quantity: adjust.quantity, customFields: adjustCf ?? lineCf } : line;
+        // The stored charges are for the old quantity. The preview shows the charges of the new one.
+        return adjust
+            ? { ...line, quantity: adjust.quantity, customFields: adjustCf ?? lineCf, charges: [] }
+            : line;
     });
 
     const customFieldsTemplate =
@@ -267,6 +313,7 @@ export function computePendingOrder(
     return {
         ...order,
         lines: [...lines, ...(addedLines ?? [])],
+        lineGroups,
         couponCodes: input.couponCodes ?? [],
         shippingLines: shippingSelections
             ? shippingSelections
@@ -297,14 +344,41 @@ export function computePendingOrder(
 
 /**
  * The label for a ShippingLine: the ShippingMethod's name, followed by the chosen ShippingOption's
- * name if the ShippingMethod offers several options.
+ * name if the ShippingMethod offers several options. A ShippingLine without a ShippingMethod gives
+ * the option's name, or an empty string.
  */
 export function getShippingLineLabel(shippingLine: {
     shippingMethod?: { name: string } | null;
     shippingOptionName?: string | null;
 }): string {
-    const methodName = shippingLine.shippingMethod?.name ?? '';
-    return shippingLine.shippingOptionName ? `${methodName}: ${shippingLine.shippingOptionName}` : methodName;
+    const methodName = shippingLine.shippingMethod?.name;
+    const optionName = shippingLine.shippingOptionName;
+    if (!methodName) {
+        // An imported ShippingLine may have no ShippingMethod
+        return optionName ?? '';
+    }
+    return optionName ? `${methodName}: ${optionName}` : methodName;
+}
+
+/**
+ * The name of the OrderLine or ShippingLine that a pricing problem is about, or `undefined` when
+ * the problem is with the whole Order.
+ */
+export function getPricingProblemTarget(
+    order: {
+        lines: ReadonlyArray<{ id: string; productVariant: { name: string } }>;
+        shippingLines: ReadonlyArray<Parameters<typeof getShippingLineLabel>[0] & { id: string }>;
+    },
+    problem: { orderLineId?: string | null; shippingLineId?: string | null },
+): string | undefined {
+    if (problem.orderLineId) {
+        return order.lines.find(line => line.id === problem.orderLineId)?.productVariant.name;
+    }
+    if (problem.shippingLineId) {
+        const shippingLine = order.shippingLines.find(line => line.id === problem.shippingLineId);
+        return shippingLine ? getShippingLineLabel(shippingLine) || undefined : undefined;
+    }
+    return undefined;
 }
 
 /**
@@ -448,4 +522,43 @@ export function couponCodesChanged(current: string[], next: string[] | null | un
     const a = lower(current);
     const b = lower(next);
     return a.size !== b.size || [...a].some(code => !b.has(code));
+}
+
+/**
+ * What a draft order needs before it can be completed.
+ */
+export interface DraftCompletionState {
+    hasCustomer: boolean;
+    hasLines: boolean;
+    hasShippingMethod: boolean;
+    isDraftState: boolean;
+    /**
+     * The prices are an estimate. The default order process refuses to move such an order to
+     * payment, so the draft can't be completed until it is priced again.
+     */
+    isEstimate?: boolean;
+}
+
+export type DraftCompletionBlocker = 'customer' | 'lines' | 'shipping' | 'state' | 'estimate';
+
+/**
+ * The first reason why a draft order can't be completed, or `undefined` when it can.
+ */
+export function getDraftCompletionBlocker(state: DraftCompletionState): DraftCompletionBlocker | undefined {
+    if (!state.hasCustomer) {
+        return 'customer';
+    }
+    if (!state.hasLines) {
+        return 'lines';
+    }
+    if (!state.hasShippingMethod) {
+        return 'shipping';
+    }
+    if (!state.isDraftState) {
+        return 'state';
+    }
+    if (state.isEstimate) {
+        return 'estimate';
+    }
+    return undefined;
 }

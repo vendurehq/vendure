@@ -133,7 +133,7 @@ function useEntityTexts() {
                 Order: t`Search orders...`,
                 ShippingMethod: t`Search shipping methods...`,
                 PaymentMethod: t`Search payment methods...`,
-                Channel: t`Search channels...`,
+                Store: t`Search stores...`,
                 CustomerGroup: t`Search customer groups...`,
                 Promotion: t`Search promotions...`,
                 Administrator: t`Search administrators...`,
@@ -151,7 +151,7 @@ function useEntityTexts() {
                 Order: { single: t`Select order`, multiple: t`Select orders` },
                 ShippingMethod: { single: t`Select shipping method`, multiple: t`Select shipping methods` },
                 PaymentMethod: { single: t`Select payment method`, multiple: t`Select payment methods` },
-                Channel: { single: t`Select channel`, multiple: t`Select channels` },
+                Store: { single: t`Select store`, multiple: t`Select stores` },
                 CustomerGroup: { single: t`Select customer group`, multiple: t`Select customer groups` },
                 Promotion: { single: t`Select promotion`, multiple: t`Select promotions` },
                 Administrator: { single: t`Select administrator`, multiple: t`Select administrators` },
@@ -541,32 +541,44 @@ const createEntityConfigs = (
         ),
     }),
 
-    Channel: createRelationSelectorConfig({
-        ...createBaseEntityConfig(texts.search.Channel, 'code', 'code'),
+    Store: createRelationSelectorConfig({
+        ...createBaseEntityConfig(texts.search.Store, 'code', 'code'),
         listQuery: graphql(`
-            query GetChannelsForRelationSelector($options: ChannelListOptions) {
-                channels(options: $options) {
+            query GetStoresForRelationSelector($options: StoreListOptions) {
+                stores(options: $options) {
                     items {
                         id
                         code
-                        token
                         defaultLanguageCode
-                        defaultCurrencyCode
-                        pricesIncludeTax
+                        defaultMarket {
+                            currencyCode
+                            pricesIncludeTax
+                        }
                     }
                     totalItems
                 }
             }
         `),
-        label: (item: any) => (
-            <EntityLabel
-                title={item.code}
-                subtitle={`${item.defaultLanguageCode} • ${item.defaultCurrencyCode} • ${item.pricesIncludeTax ? texts.pricesIncludeTax : texts.pricesExcludeTax}`}
-                placeholderLetter="CH"
-                rounded
-                tooltipText={`${item.code} (${item.defaultLanguageCode}, ${item.defaultCurrencyCode})`}
-            />
-        ),
+        label: (item: any) => {
+            const currencyCode = item.defaultMarket?.currencyCode;
+            const taxLabel =
+                item.defaultMarket != null
+                    ? item.defaultMarket.pricesIncludeTax
+                        ? texts.pricesIncludeTax
+                        : texts.pricesExcludeTax
+                    : undefined;
+            const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
+            const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
+            return (
+                <EntityLabel
+                    title={item.code}
+                    subtitle={subtitle}
+                    placeholderLetter="ST"
+                    rounded
+                    tooltipText={tooltipDetails ? `${item.code} (${tooltipDetails})` : item.code}
+                />
+            );
+        },
     }),
 
     CustomerGroup: createRelationSelectorConfig({

@@ -1,0 +1,48 @@
+---
+title: "ProductStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.entities.ts" sourceLine="217" packageName="@vendure/core" since="4.0.0" />
+
+The assignment of a [Product](/reference/typescript-api/entities/product#product) to a [Store](/reference/typescript-api/entities/store#store). See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
+
+```ts title="Signature"
+class ProductStore extends StoreAssignment {
+    productId: ID;
+    product: Product;
+    @Column({ default: true })
+    enabled: boolean;
+    customFields: Partial<CustomProductFields>;
+}
+```
+* Extends: [`StoreAssignment`](/reference/typescript-api/entities/store-assignment#storeassignment)
+
+
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### product
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Whether the Product is enabled in this Store. It is available in the Store only if it is
+also enabled globally (`Product.enabled`): see [isEnabledInChannel](/reference/typescript-api/service-helpers/channel-enabled-checker#isenabledinchannel).
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomProductFields>`}  since="4.0.0"  />
+
+The values of the Product's Store-scoped custom fields in this Store. See
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+
+
+</div>

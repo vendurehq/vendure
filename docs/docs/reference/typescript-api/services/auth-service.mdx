@@ -2,13 +2,13 @@
 title: "AuthService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/auth.service.ts" sourceLine="37" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/auth.service.ts" sourceLine="38" packageName="@vendure/core" />
 
 Contains methods relating to [Session](/reference/typescript-api/entities/session#session), [AuthenticatedSession](/reference/typescript-api/entities/authenticated-session#authenticatedsession) & [AnonymousSession](/reference/typescript-api/entities/anonymous-session#anonymoussession) entities.
 
 ```ts title="Signature"
 class AuthService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, sessionService: SessionService, eventBus: EventBus)
+    constructor(connection: TransactionalConnection, configService: ConfigService, sessionService: SessionService, eventBus: EventBus, customerImpersonationService: CustomerImpersonationService)
     authenticate(ctx: RequestContext, apiType: ApiType, authenticationMethod: string, authenticationData: any) => Promise<AuthenticatedSession | InvalidCredentialsError | NotVerifiedError>;
     createAuthenticatedSessionForUser(ctx: RequestContext, user: User, authenticationStrategyName: string, apiType?: ApiType) => Promise<AuthenticatedSession | NotVerifiedError>;
     verifyUserPassword(ctx: RequestContext, userId: ID, password: string) => Promise<boolean | InvalidCredentialsError | ShopInvalidCredentialsError>;
@@ -42,6 +42,9 @@ the [NativeAuthenticationStrategy](/reference/typescript-api/auth/native-authent
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sessionToken: string) => Promise<void>`}   />
 
 Deletes all sessions for the user associated with the given session token.
+
+For an impersonation session, deletes only that session: the Customer's own sessions stay
+logged in.
 
 
 </div>

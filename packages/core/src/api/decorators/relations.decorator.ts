@@ -193,16 +193,12 @@ function getRelationPaths(
             const relationMetadata = relations.find(r => r.propertyName === property);
             if (relationMetadata) {
                 relationPaths.push(property);
-                const relatedEntity =
-                    typeof relationMetadata.type === 'function'
-                        ? // https://github.com/microsoft/TypeScript/issues/37663
-                          (relationMetadata.type as any)()
-                        : relationMetadata.type;
-                if (depth < maxDepth) {
+                const relatedEntity = resolveRelationTarget(relationMetadata.type);
+                if (relatedEntity && depth < maxDepth) {
                     depth++;
                     const subPaths = getRelationPaths(
                         value,
-                        relatedEntity as Type<VendureEntity>,
+                        relatedEntity,
                         maxDepth,
                         depth,
                     );
@@ -223,6 +219,21 @@ function getRelationPaths(
         }
     }
     return relationPaths;
+}
+
+/**
+ * The entity class of a relation. A relation may name its target instead of importing it (as the
+ * owner, Store record and pool-scoped column decorators do), so a name is looked up among the
+ * registered entities. `undefined` if no entity has that name.
+ */
+function resolveRelationTarget(type: unknown): Type<VendureEntity> | undefined {
+    if (typeof type === 'string') {
+        return getMetadataArgsStorage().tables.find(
+            table => typeof table.target === 'function' && table.target.name === type,
+        )?.target as Type<VendureEntity> | undefined;
+    }
+    // https://github.com/microsoft/TypeScript/issues/37663
+    return typeof type === 'function' ? (type as () => Type<VendureEntity>)() : undefined;
 }
 
 function isGraphQLResolveInfo(input: unknown): input is GraphQLResolveInfo {

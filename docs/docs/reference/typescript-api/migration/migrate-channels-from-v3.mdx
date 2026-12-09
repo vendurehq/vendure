@@ -1,0 +1,495 @@
+---
+title: "MigrateChannelsFromV3"
+generated: true
+---
+## migrateChannelsFromV3
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="538" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration of a v3 database with Channels, in one call. It runs every data-migration
+helper of the Channel redesign, in order, after the generated statements of the v4 migration:
+
+1. `migrateTrackInventoryToChannels` and `migrateOutOfStockThresholdToChannels`
+2. `migrateChannelsToStores`: a Store, Markets and a SalesChannel for each Channel
+3. `migrateCustomersToPools` and `migrateCustomerStoreLinks`
+4. `migrateRoleAssignmentData` and `narrowApiKeyRoleAssignments`
+5. `migrateCatalogAssignmentsToStores` and `migrateStoreCatalog`
+6. `migrateOrderLineSellers` and `migrateOrdersToStores`
+7. `migrateProductVariantPricesToPriceLists`
+8. `migrateStockLocationOwners`, `migratePaymentMethodOwners` and `migratePromotionAndShippingOwners`
+9. the plugin entities of the `entities` mapping
+
+It keeps the v3 tables, so that v3 servers keep working during a rolling deployment. Drop them
+with [removeLegacyChannelTables](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables): in the same migration once every v3 server has stopped,
+or in a later one.
+
+Before the first step it predicts the counts of the result with [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration),
+and after the last step it compares them with the database. It throws when they differ, so that
+the migration fails rather than passing with wrong data.
+
+Each helper skips work which is already done, so it can be run again. On MySQL and MariaDB a
+DDL statement commits on its own, so a migration which stops partway leaves the steps before it
+applied. The error names the step which failed and those which ran.
+
+`vendure migrate generate` writes the calls into the generated migration of a v3 database.
+Each helper stays exported, for a migration which needs another order.
+
+*Example*
+
+```ts
+import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
+import entities from '../vendure-v4-entities.json';
+
+export class V4Upgrade1234567890 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await prepareChannelsMigration(queryRunner);
+        // ... the generated statements
+        await migrateChannelsFromV3(queryRunner, { entities });
+        // For a rolling deployment, call this from a later migration instead
+        await removeLegacyChannelTables(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateChannelsFromV3(queryRunner: QueryRunner, options: ChannelsMigrationOptions = {}): Promise<ChannelsMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationoptions'>ChannelsMigrationOptions</a>`} />
+
+## PluginEntityShape
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="102" packageName="@vendure/core" since="4.0.0" />
+
+The v4 shape of a plugin entity which was `ChannelAware` in v3:
+
+- `PoolScoped`: the root of a pool, such as a buyer account. See [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity).
+- `Child`: a row which belongs to another entity, and is scoped through it. It has nothing to migrate.
+- `StoreAware`: assigned to Stores, as Products are. See [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity).
+- `StoreRecord`: belongs to exactly one Store, as an Order does. See [migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity).
+- `Owned`: owned by a Store, a Seller or nobody (global), as Facets are. See [migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity).
+
+```ts title="Signature"
+type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRecord' | 'Owned'
+```
+## PluginEntityMappingEntry
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="113" packageName="@vendure/core" since="4.0.0" />
+
+The v4 shape of a plugin entity, with the name of the v3 join table of its `channels`
+relation, for a relation which had `@JoinTable({ name })`.
+
+```ts title="Signature"
+interface PluginEntityMappingEntry {
+    shape: PluginEntityShape;
+    channelJoinTable?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### shape
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-channels-from-v3#pluginentityshape'>PluginEntityShape</a>`}   />
+
+
+### channelJoinTable
+
+<MemberInfo kind="property" type={`string`} default={`the name the naming strategy of the connection gives it, such as brand_channels_channel`}   />
+
+The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
+relation.
+
+
+</div>
+## PluginEntityMapping
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="136" packageName="@vendure/core" since="4.0.0" />
+
+The v4 shape of each plugin entity which was `ChannelAware` in v3, keyed by the entity's class
+name: a shape, or a [PluginEntityMappingEntry](/reference/typescript-api/migration/migrate-channels-from-v3#pluginentitymappingentry) for a join table with another name. It is
+the content of the `vendure-v4-entities.json` file in the project root, which
+`vendure codemod channels` writes and reads. `null` means not decided yet.
+
+```ts title="Signature"
+type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappingEntry | null>
+```
+## ChannelsMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="155" packageName="@vendure/core" since="4.0.0" />
+
+Options of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) and [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration). Each is passed to
+the helpers which take it.
+
+```ts title="Signature"
+interface ChannelsMigrationOptions {
+    defaultChannelAssignments?: DefaultChannelAssignments;
+    poolForChannel?: CustomerPoolsMigrationOptions['poolForChannel'];
+    onCustomerSplit?: CustomerPoolsMigrationOptions['onCustomerSplit'];
+    defaultChannelIsStorefront?: boolean;
+    allStores?: StoreCatalogMigrationOptions['allStores'];
+    entities?: PluginEntityMapping;
+    sellerChannels?: SellerChannelDetectionOptions['sellerChannels'];
+    verify?: boolean;
+    log?: { info: (message: string) => void; warn: (message: string) => void };
+}
+```
+
+<div className="members-wrapper">
+
+### defaultChannelAssignments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-role-assignment-data#defaultchannelassignments'>DefaultChannelAssignments</a>`} default={`'global'`}   />
+
+Where the role grants on the default Channel go. See [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata).
+### poolForChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#customerpoolsmigrationoptions'>CustomerPoolsMigrationOptions</a>['poolForChannel']`}   />
+
+The CustomerPool of the Store of each Channel. See [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
+### onCustomerSplit
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#customerpoolsmigrationoptions'>CustomerPoolsMigrationOptions</a>['onCustomerSplit']`}   />
+
+Called for each Customer copy written by a pool split. See [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
+### defaultChannelIsStorefront
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Whether Customers shop in the default Channel. Passed to [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) and
+[migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks). When it is not set, each helper uses its own default.
+### allStores
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions'>StoreCatalogMigrationOptions</a>['allStores']`} default={`'detect'`}   />
+
+Which Stores list the whole global catalog. See [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog).
+### entities
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-channels-from-v3#pluginentitymapping'>PluginEntityMapping</a>`}   />
+
+The v4 shape of each plugin entity which was `ChannelAware` in v3: the content of
+`vendure-v4-entities.json`. Every entity must have a shape. The mapping is checked before
+anything is written.
+### sellerChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchanneldetectionoptions'>SellerChannelDetectionOptions</a>['sellerChannels']`}   />
+
+Sets the kind of a Channel by its code, instead of the kind which
+[detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels) detects: `'store'`, `'seller'` or `'seller-and-store'`.
+### verify
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+Compares the counts after the migration with the counts that [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration)predicted from the v3 data, and throws when they differ. Turn it off only to re-run the
+migration on a database which v4 servers have changed since the first run.
+### log
+
+<MemberInfo kind="property" type={`{ info: (message: string) => void; warn: (message: string) => void }`}   />
+
+Receives the messages of the helpers which take a log, and of this one. By default they go
+to the Vendure Logger, as info and warnings.
+
+
+</div>
+## PluginEntityStepResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="287" packageName="@vendure/core" since="4.0.0" />
+
+The result of the migration of one plugin entity by [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3): that of
+[migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity) for a `PoolScoped` entity, that of [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity),
+[migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) or [migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity) for the other shapes, and `null`
+for a `Child`, which has nothing to migrate.
+
+```ts title="Signature"
+type PluginEntityStepResult = PoolScopedEntityMigrationResult | PluginEntityMigrationResult | null
+```
+## ChannelsMigrationStepResults
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="298" packageName="@vendure/core" since="4.0.0" />
+
+The result of each step of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), by step. A step which did not run is
+missing.
+
+```ts title="Signature"
+interface ChannelsMigrationStepResults {
+    trackInventory: TrackInventoryMigrationResult;
+    outOfStockThreshold: OutOfStockThresholdMigrationResult;
+    channelsToStores: ChannelsToStoresMigrationResult;
+    customerPools: CustomerPoolsMigrationResult;
+    customerStoreLinks: CustomerStoreLinksMigrationResult;
+    roleAssignments: number;
+    apiKeys: NarrowApiKeyRoleAssignmentsResult;
+    catalogAssignments: CatalogAssignmentsMigrationResult;
+    storeCatalog: StoreCatalogMigrationResult;
+    orderLineSellers: OrderLineSellersMigrationResult;
+    ordersToStores: OrderStoresMigrationResult;
+    prices: ProductVariantPricesMigrationResult;
+    stockLocationOwners: StockLocationOwnersMigrationResult;
+    paymentMethodOwners: PaymentMethodOwnersMigrationResult;
+    promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
+    sellerChannels: SellerChannelConversionResult;
+    pluginEntities: Record<string, PluginEntityStepResult>;
+}
+```
+
+<div className="members-wrapper">
+
+### trackInventory
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/track-inventory-migration-result#trackinventorymigrationresult'>TrackInventoryMigrationResult</a>`}   />
+
+
+### outOfStockThreshold
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/out-of-stock-threshold-migration-result#outofstockthresholdmigrationresult'>OutOfStockThresholdMigrationResult</a>`}   />
+
+
+### channelsToStores
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/channels-to-stores-migration-result#channelstostoresmigrationresult'>ChannelsToStoresMigrationResult</a>`}   />
+
+
+### customerPools
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#customerpoolsmigrationresult'>CustomerPoolsMigrationResult</a>`}   />
+
+
+### customerStoreLinks
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/customer-store-links-migration-result#customerstorelinksmigrationresult'>CustomerStoreLinksMigrationResult</a>`}   />
+
+
+### roleAssignments
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### apiKeys
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/narrow-api-key-role-assignments#narrowapikeyroleassignmentsresult'>NarrowApiKeyRoleAssignmentsResult</a>`}   />
+
+
+### catalogAssignments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/catalog-assignments-migration-result#catalogassignmentsmigrationresult'>CatalogAssignmentsMigrationResult</a>`}   />
+
+
+### storeCatalog
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/store-catalog-migration-result#storecatalogmigrationresult'>StoreCatalogMigrationResult</a>`}   />
+
+
+### orderLineSellers
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/order-line-sellers-migration-result#orderlinesellersmigrationresult'>OrderLineSellersMigrationResult</a>`}   />
+
+
+### ordersToStores
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/order-stores-migration-result#orderstoresmigrationresult'>OrderStoresMigrationResult</a>`}   />
+
+
+### prices
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/product-variant-prices-migration-result#productvariantpricesmigrationresult'>ProductVariantPricesMigrationResult</a>`}   />
+
+
+### stockLocationOwners
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/stock-location-owners-migration-result#stocklocationownersmigrationresult'>StockLocationOwnersMigrationResult</a>`}   />
+
+
+### paymentMethodOwners
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/payment-method-owners-migration-result#paymentmethodownersmigrationresult'>PaymentMethodOwnersMigrationResult</a>`}   />
+
+
+### promotionAndShippingOwners
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/promotion-and-shipping-owners-migration-result#promotionandshippingownersmigrationresult'>PromotionAndShippingOwnersMigrationResult</a>`}   />
+
+
+### sellerChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/detect-seller-channels#sellerchannelconversionresult'>SellerChannelConversionResult</a>`}   />
+
+
+### pluginEntities
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/migration/migrate-channels-from-v3#pluginentitystepresult'>PluginEntityStepResult</a>>`}   />
+
+
+
+
+</div>
+## ChannelsMigrationResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="326" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
+
+```ts title="Signature"
+interface ChannelsMigrationResult {
+    preview: ChannelsMigrationPreview;
+    after: ChannelsMigrationCounts;
+    stepsRun: Array<keyof ChannelsMigrationStepResults>;
+    stepsSkipped: Array<keyof ChannelsMigrationStepResults>;
+    steps: Partial<ChannelsMigrationStepResults>;
+}
+```
+
+<div className="members-wrapper">
+
+### preview
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-channels-migration#channelsmigrationpreview'>ChannelsMigrationPreview</a>`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/preview-channels-migration#channelsmigrationcounts'>ChannelsMigrationCounts</a>`}   />
+
+
+### stepsRun
+
+<MemberInfo kind="property" type={`Array<keyof <a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationstepresults'>ChannelsMigrationStepResults</a>>`}   />
+
+
+### stepsSkipped
+
+<MemberInfo kind="property" type={`Array<keyof <a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationstepresults'>ChannelsMigrationStepResults</a>>`}   />
+
+
+### steps
+
+<MemberInfo kind="property" type={`Partial<<a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationstepresults'>ChannelsMigrationStepResults</a>>`}   />
+
+
+
+
+</div>
+## ChannelsMigrationPreparationResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="349" packageName="@vendure/core" since="4.0.0" />
+
+The result of [prepareChannelsMigration](/reference/typescript-api/migration/migrate-channels-from-v3#preparechannelsmigration).
+
+```ts title="Signature"
+interface ChannelsMigrationPreparationResult {
+    entityIdForeignKeys: EntityIdForeignKeyMigrationResult;
+    orderLineSellers: number;
+}
+```
+
+<div className="members-wrapper">
+
+### entityIdForeignKeys
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/entity-id-foreign-key-migration-result#entityidforeignkeymigrationresult'>EntityIdForeignKeyMigrationResult</a>`}   />
+
+
+### orderLineSellers
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## LegacyChannelTablesRemovalResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="363" packageName="@vendure/core" since="4.0.0" />
+
+The result of [removeLegacyChannelTables](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables).
+
+```ts title="Signature"
+interface LegacyChannelTablesRemovalResult {
+    catalogAssignments: LegacyCatalogAssignmentRemovalResult;
+    prices: LegacyProductVariantPriceRemovalResult;
+    customerStoreLinks: CustomerStoreLinksMigrationResult;
+    customerChannels: LegacyCustomerChannelTableRemovalResult;
+    apiKeyChannelsDropped: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### catalogAssignments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/legacy-catalog-assignment-removal-result#legacycatalogassignmentremovalresult'>LegacyCatalogAssignmentRemovalResult</a>`}   />
+
+
+### prices
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/legacy-product-variant-price-removal-result#legacyproductvariantpriceremovalresult'>LegacyProductVariantPriceRemovalResult</a>`}   />
+
+
+### customerStoreLinks
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/customer-store-links-migration-result#customerstorelinksmigrationresult'>CustomerStoreLinksMigrationResult</a>`}   />
+
+
+### customerChannels
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/legacy-customer-channel-table-removal-result#legacycustomerchanneltableremovalresult'>LegacyCustomerChannelTableRemovalResult</a>`}   />
+
+
+### apiKeyChannelsDropped
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## prepareChannelsMigration
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="479" packageName="@vendure/core" since="4.0.0" />
+
+The first part of the v4.0 data migration of Channels, which runs **before** the generated
+statements of the v4 migration: [prepareEntityIdForeignKeys](/reference/typescript-api/migration/prepare-entity-id-foreign-keys#prepareentityidforeignkeys), then
+[prepareOrderLineSellers](/reference/typescript-api/migration/prepare-order-line-sellers#prepareorderlinesellers). `vendure migrate generate` writes the call.
+
+```ts title="Signature"
+function prepareChannelsMigration(queryRunner: QueryRunner): Promise<ChannelsMigrationPreparationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+## removeLegacyChannelTables
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="615" packageName="@vendure/core" since="4.0.0" />
+
+The last part of the v4.0 data migration of Channels: drops the v3 tables which
+[migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) keeps for v3 servers. It runs [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata),
+[removeLegacyCatalogAssignmentTables](/reference/typescript-api/migration/remove-legacy-catalog-assignment-tables#removelegacycatalogassignmenttables), [removeLegacyProductVariantPriceTable](/reference/typescript-api/migration/remove-legacy-product-variant-price-table#removelegacyproductvariantpricetable), then
+[migrateCustomerStoreLinks](/reference/typescript-api/migration/migrate-customer-store-links#migratecustomerstorelinks) and [removeLegacyCustomerChannelTable](/reference/typescript-api/migration/remove-legacy-customer-channel-table#removelegacycustomerchanneltable), and drops
+`api_key_channels_channel`. Each helper first applies or lists what v3 servers changed since the
+first step, see its guide.
+
+Call it once no v3 server or worker is running: after `migrateChannelsFromV3` in the same
+migration, or from a later migration for a rolling deployment.
+
+```ts title="Signature"
+function removeLegacyChannelTables(queryRunner: QueryRunner, options: Pick<ChannelsMigrationOptions, 'defaultChannelIsStorefront' | 'log'> = {}): Promise<LegacyChannelTablesRemovalResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`Pick<<a href='/reference/typescript-api/migration/migrate-channels-from-v3#channelsmigrationoptions'>ChannelsMigrationOptions</a>, 'defaultChannelIsStorefront' | 'log'>`} />
+

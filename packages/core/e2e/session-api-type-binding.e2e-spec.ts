@@ -1,4 +1,4 @@
-import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
     SUPER_ADMIN_USER_IDENTIFIER,
@@ -13,7 +13,7 @@ import {
     NativeAuthenticationStrategy,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -140,9 +140,9 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         }
         return adminReaderRole;
     }
-    const baseUrl = `http://localhost:${config.apiOptions.port}`;
-    const adminApiUrl = `${baseUrl}/${String(config.apiOptions.adminApiPath)}`;
-    const shopApiUrl = `${baseUrl}/${String(config.apiOptions.shopApiPath)}`;
+    const baseUrl = () => `http://localhost:${config.apiOptions.port}`;
+    const adminApiUrl = () => `${baseUrl()}/${String(config.apiOptions.adminApiPath)}`;
+    const shopApiUrl = () => `${baseUrl()}/${String(config.apiOptions.shopApiPath)}`;
 
     let shopMintedAdminToken: string;
 
@@ -170,7 +170,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         // Asserted on the returned payload rather than on a thrown message, so that a run on an
         // unpatched build fails by naming the leaked administrator rows.
         const result = await postJson(
-            adminApiUrl,
+            adminApiUrl(),
             { Authorization: `Bearer ${shopMintedAdminToken}` },
             ADMINISTRATORS_QUERY,
         );
@@ -230,13 +230,13 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         // A REST controller has apiType 'custom', but it authenticated against the Shop API strategy
         // list, so the session belongs to the Shop API and must not be honoured on the Admin API.
         const { token } = (await fetch(
-            `${baseUrl}/test-session/shop-sso-callback?email=rest-sso-admin@test.com`,
+            `${baseUrl()}/test-session/shop-sso-callback?email=rest-sso-admin@test.com`,
         ).then(res => res.json())) as { token: string };
         expect(typeof token).toBe('string');
         expect(token.length).toBeGreaterThan(0);
 
         const adminResult = await postJson(
-            adminApiUrl,
+            adminApiUrl(),
             { Authorization: `Bearer ${token}` },
             ADMINISTRATORS_QUERY,
         );
@@ -244,7 +244,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         expect(adminResult.data?.administrators ?? null).toBeNull();
 
         const shopResult = await postJson(
-            shopApiUrl,
+            shopApiUrl(),
             { Authorization: `Bearer ${token}` },
             '{ me { identifier } }',
         );
@@ -254,7 +254,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
     it('an Admin-minted session is accepted on a REST route', async () => {
         adminClient.setAuthToken('');
         await adminClient.asSuperAdmin();
-        const response = await fetch(`${baseUrl}/test-session/restricted`, {
+        const response = await fetch(`${baseUrl()}/test-session/restricted`, {
             headers: { Authorization: `Bearer ${adminClient.getAuthToken()}` },
         });
         expect(response.status).toBe(200);
@@ -279,7 +279,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('works on the Admin API', async () => {
             const result = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: apiKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -293,7 +293,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // The key is created by an Admin API mutation, so its session records apiType 'admin'.
             // Nothing rejects it on the Shop API, which is where the one-way rule matters.
             const result = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: apiKey },
                 '{ me { identifier } }',
             );
@@ -325,7 +325,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                 .update({ token: String(keyEntity?.apiKeyHash) }, { apiType: null });
             await server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear();
             const result = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: apiKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -345,7 +345,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // The Shop-minted administrator session holds the SuperAdmin role, so it may grant
             // role 1 to the key.
             const result = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { Authorization: `Bearer ${shopMintedAdminToken}` },
                 'mutation { createTestShopApiKey }',
             );
@@ -369,7 +369,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('works on the Shop API it was created from', async () => {
             const result = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: shopContextApiKey },
                 '{ me { identifier } }',
             );
@@ -379,7 +379,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('is refused by the Admin API', async () => {
             const result = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: shopContextApiKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -395,7 +395,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         // a REST route. Only 'admin' is accepted on the Admin API, so this is the behaviour change a
         // plugin author sees if they do not pass the argument.
         const { token } = (await fetch(
-            `${baseUrl}/test-session/custom-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+            `${baseUrl()}/test-session/custom-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
         ).then(res => res.json())) as { token: string | null };
         expect(typeof token).toBe('string');
 
@@ -407,7 +407,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         expect(session?.apiType).toBe('custom');
 
         const adminResult = await postJson(
-            adminApiUrl,
+            adminApiUrl(),
             { Authorization: `Bearer ${customToken}` },
             ADMINISTRATORS_QUERY,
         );
@@ -422,12 +422,12 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('records shop and is rejected by the Admin API', async () => {
             const { token } = (await fetch(
-                `${baseUrl}/test-session/synthetic-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+                `${baseUrl()}/test-session/synthetic-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
             ).then(res => res.json())) as { token: string };
             expect(token).toBeTruthy();
 
             const adminResult = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { Authorization: `Bearer ${token}` },
                 ADMINISTRATORS_QUERY,
             );
@@ -445,7 +445,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             // The session is refused on the Admin API, not broken: it works on the API it records.
             const shopResult = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { Authorization: `Bearer ${token}` },
                 '{ me { identifier } }',
             );
@@ -454,7 +454,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('records shop when the context comes from RequestContext.empty()', async () => {
             const { token } = (await fetch(
-                `${baseUrl}/test-session/empty-context-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+                `${baseUrl()}/test-session/empty-context-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
             ).then(res => res.json())) as { token: string };
             expect(token).toBeTruthy();
 
@@ -469,12 +469,12 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // The escape hatch the auth guide documents for a plugin which authenticates against the
             // Admin API outside the request-response cycle.
             const { token } = (await fetch(
-                `${baseUrl}/test-session/synthetic-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}&apiType=admin`,
+                `${baseUrl()}/test-session/synthetic-session?identifier=${SUPER_ADMIN_USER_IDENTIFIER}&apiType=admin`,
             ).then(res => res.json())) as { token: string };
             expect(token).toBeTruthy();
 
             const result = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { Authorization: `Bearer ${token}` },
                 ADMINISTRATORS_QUERY,
             );
@@ -500,13 +500,13 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
         it('a key created outside the request-response cycle records shop and is refused by the Admin API', async () => {
             const { apiKey } = (await fetch(
-                `${baseUrl}/test-session/synthetic-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+                `${baseUrl()}/test-session/synthetic-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
             ).then(res => res.json())) as { apiKey: string };
             expect(apiKey).toBeTruthy();
             expect((await sessionOfKey(apiKey))?.apiType).toBe('shop');
 
             const result = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: apiKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -519,7 +519,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // ApiKeyService serves every context which is not an Admin API request with the shop
             // api-key strategy, so 'custom' must not reach the session.
             const { apiKey } = (await fetch(
-                `${baseUrl}/test-session/rest-context-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+                `${baseUrl()}/test-session/rest-context-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
             ).then(res => res.json())) as { apiKey: string };
             expect(apiKey).toBeTruthy();
             expect((await sessionOfKey(apiKey))?.apiType).toBe('shop');
@@ -529,7 +529,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             // rotateApiKey is exposed on the Admin API only. Taking the API from the rotating caller
             // would turn every rotated Shop API key into an Admin API key.
             const created = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { Authorization: `Bearer ${shopMintedAdminToken}` },
                 'mutation { createTestShopApiKey }',
             );
@@ -550,7 +550,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             expect((await sessionOfKey(rotatedKey))?.apiType).toBe('shop');
 
             const adminResult = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: rotatedKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -558,11 +558,41 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             expect(adminResult.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
 
             const shopResult = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: rotatedKey },
                 '{ me { identifier } }',
             );
             expect(shopResult.errors).toBeUndefined();
+        });
+
+        it('a Shop API key is not tied to a Channel and holds only what its assignments give it', async () => {
+            // A key belongs to no Channel, so the lookup does not filter by one. The key minted here
+            // holds a global Role, which applies in every Channel.
+            const { apiKey } = (await fetch(
+                `${baseUrl()}/test-session/synthetic-api-key?identifier=${SUPER_ADMIN_USER_IDENTIFIER}`,
+            ).then(res => res.json())) as { apiKey: string };
+            adminClient.setAuthToken('');
+            await adminClient.asSuperAdmin();
+            const store = await createStore(adminClient, {
+                code: 'shop-key-channel',
+                token: 'shop-key-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            expect(store.token).toBe('shop-key-channel-token');
+
+            for (const channelToken of [E2E_DEFAULT_CHANNEL_TOKEN, 'shop-key-channel-token']) {
+                const result = await postJson(
+                    shopApiUrl(),
+                    { [DEFAULT_APIKEY_HEADER_KEY]: apiKey, 'vendure-token': channelToken },
+                    '{ me { identifier } }',
+                );
+                expect(result.errors).toBeUndefined();
+                expect(result.data?.me?.identifier).toBe(`apikey-user-${apiKey.split(':')[0]}`);
+            }
         });
 
         it('recovering the session of an Admin API key on the Shop API keeps it an Admin API key', async () => {
@@ -590,7 +620,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             await server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear();
 
             const shopResult = await postJson(
-                shopApiUrl,
+                shopApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: adminKey },
                 '{ me { identifier } }',
             );
@@ -598,7 +628,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             expect((await sessionOfKey(adminKey))?.apiType).toBe('admin');
 
             const adminResult = await postJson(
-                adminApiUrl,
+                adminApiUrl(),
                 { [DEFAULT_APIKEY_HEADER_KEY]: adminKey },
                 ADMINISTRATORS_QUERY,
             );
@@ -611,7 +641,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         // Documented gap: the check runs on the Admin API only, not on REST routes, because a REST
         // request cannot say which API it belongs to. A plugin REST route gated by an administrator
         // permission must check ctx.session.apiType itself. This test pins that decision.
-        const response = await fetch(`${baseUrl}/test-session/admin-restricted`, {
+        const response = await fetch(`${baseUrl()}/test-session/admin-restricted`, {
             headers: { Authorization: `Bearer ${shopMintedAdminToken}` },
         });
         expect(response.status).toBe(200);
@@ -638,7 +668,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         const SHOP_ONLY_ADMIN_EMAIL = 'shop-only-sso-admin@test.com';
         const ROLE_ONLY_EMAIL = 'role-only-sso@test.com';
         const ADMIN_ME_QUERY = '{ me { identifier } }';
-        const AUTHENTICATED_ONLY_QUERY = '{ activeChannel { code } globalSettings { availableLanguages } }';
+        const AUTHENTICATED_ONLY_QUERY = '{ activeScope { store { code } } globalSettings { availableLanguages } }';
 
         function adminAuthenticateQuery(field: string, email: string) {
             return `mutation { authenticate(input: { ${field}: { email: "${email}" } }) { ... on CurrentUser { identifier } ... on ErrorResult { errorCode } } }`;
@@ -674,7 +704,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused by the Admin API me query, which checks for an Administrator row', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     { Authorization: `Bearer ${customerToken}` },
                     ADMIN_ME_QUERY,
                 );
@@ -683,11 +713,11 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused by Admin API queries gated by Permission.Authenticated', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     { Authorization: `Bearer ${customerToken}` },
                     AUTHENTICATED_ONLY_QUERY,
                 );
-                expectForbiddenWithNullData(result, 'activeChannel');
+                expectForbiddenWithNullData(result, 'activeScope');
                 expect(result.data?.globalSettings ?? null).toBeNull();
             });
         });
@@ -709,7 +739,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
                 // The AuthenticationInput union is built per API from that API's strategy list, so
                 // the Admin API cannot issue this session at all.
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     {},
                     adminAuthenticateQuery('test_sso_strategy_shop_only_admin', SHOP_ONLY_ADMIN_EMAIL),
                 );
@@ -729,7 +759,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused when the Shop-minted session is replayed on the Admin API', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     { Authorization: `Bearer ${shopOnlyToken}` },
                     ADMINISTRATORS_QUERY,
                 );
@@ -753,7 +783,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused a session by the Admin API authenticate mutation, even though the strategy is on the admin list', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     {},
                     adminAuthenticateQuery('test_sso_strategy_role_only', ROLE_ONLY_EMAIL),
                 );
@@ -763,7 +793,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused by the Admin API me query', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     { Authorization: `Bearer ${roleOnlyToken}` },
                     ADMIN_ME_QUERY,
                 );
@@ -772,7 +802,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('is refused when the Shop-minted session is replayed on a permission-gated Admin API query', async () => {
                 const result = await postJson(
-                    adminApiUrl,
+                    adminApiUrl(),
                     { Authorization: `Bearer ${roleOnlyToken}` },
                     ADMINISTRATORS_QUERY,
                 );
@@ -782,7 +812,7 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
 
             it('still works on the Shop API it was created on', async () => {
                 const result = await postJson(
-                    shopApiUrl,
+                    shopApiUrl(),
                     { Authorization: `Bearer ${roleOnlyToken}` },
                     '{ me { identifier } }',
                 );

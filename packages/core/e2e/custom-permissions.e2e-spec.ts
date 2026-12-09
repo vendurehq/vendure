@@ -18,13 +18,26 @@ import {
     crudUpdateDocument,
     syncCustomPermissionsDocument,
 } from './graphql/admin-definitions';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
     createRoleDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+
+const permissionScopesDocument = graphql(`
+    query PermissionScopes {
+        globalSettings {
+            serverConfig {
+                permissions {
+                    name
+                    scopes
+                }
+            }
+        }
+    }
+`);
 
 describe('Custom permissions', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -68,6 +81,20 @@ describe('Custom permissions', () => {
 
     afterAll(async () => {
         await server.destroy();
+    });
+
+    it('serverConfig exposes the scopes of each permission', async () => {
+        await adminClient.asSuperAdmin();
+        const { globalSettings } = await adminClient.query(permissionScopesDocument);
+        const scopes = Object.fromEntries(
+            globalSettings.serverConfig.permissions.map(p => [p.name, p.scopes]),
+        );
+
+        expect(scopes.CreateStore).toEqual(['GLOBAL']);
+        expect(scopes.UpdateStore).toEqual(['GLOBAL', 'STORE']);
+        expect(scopes.UpdateListing).toEqual(['GLOBAL', 'STORE', 'SELLER']);
+        // A custom permission without scopes applies everywhere
+        expect(scopes.CreateWishlist).toEqual(['GLOBAL', 'STORE', 'SELLER']);
     });
 
     describe('superadmin has custom permissions automatically', () => {

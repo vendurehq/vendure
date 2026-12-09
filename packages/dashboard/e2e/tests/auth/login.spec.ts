@@ -66,7 +66,9 @@ test.describe('Administrator without access to any channel', () => {
                     lastName: 'Channel',
                     emailAddress,
                     password,
-                    roleAssignments: channelId ? [{ roleId: createRole.id, channelId }] : [],
+                    roleAssignments: channelId
+                        ? [{ roleId: createRole.id, scope: { kind: 'STORE', storeId: channelId } }]
+                        : [],
                 },
             },
         );
@@ -147,11 +149,16 @@ test.describe('Administrator without access to any channel', () => {
     }) => {
         const client = new VendureAdminClient(page);
         await client.login();
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
-        const administrator = await createAdministrator(client, activeChannel.id);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
+        const administrator = await createAdministrator(client, defaultStoreId);
         const assignment = {
             userId: administrator.userId,
-            assignments: [{ roleId: administrator.roleId, channelId: activeChannel.id }],
+            assignments: [
+                { roleId: administrator.roleId, scope: { kind: 'STORE', storeId: defaultStoreId } },
+            ],
         };
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
         try {
@@ -247,34 +254,13 @@ test.describe('Switching user', () => {
         // instead of the SuperAdmin which the other tests use. Its role is on the default
         // channel rather than the SuperAdmin role: the SuperAdmin role gains every channel
         // which a parallel test creates, and then this client's session may not grant it.
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
-        const { zones } = await client.gql(
-            `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
         );
-        const zoneId = zones.items[0]?.id as string;
-        expect(zoneId).toBeTruthy();
-        const { createChannel } = await client.gql(
-            `mutation ($input: CreateChannelInput!) {
-                createChannel(input: $input) {
-                    ... on Channel { id }
-                    ... on ErrorResult { errorCode message }
-                }
-            }`,
-            {
-                input: {
-                    code: `switch-user-${suffix}`,
-                    token: `switch-user-${suffix}`,
-                    defaultLanguageCode: 'en',
-                    pricesIncludeTax: false,
-                    defaultCurrencyCode: 'USD',
-                    availableCurrencyCodes: ['USD'],
-                    defaultTaxZoneId: zoneId,
-                    defaultShippingZoneId: zoneId,
-                },
-            },
-        );
-        const channelId = createChannel.id as string;
-        expect(channelId).toBeTruthy();
+        const defaultStoreId = stores.items[0].id as string;
+        const createdStore = await client.createStore(`switch-user-${suffix}`);
+        const secondStoreId = createdStore.id;
+        expect(secondStoreId).toBeTruthy();
         const roleIds: string[] = [];
         const administratorIds: string[] = [];
         const createAdministrator = async (
@@ -302,7 +288,9 @@ test.describe('Switching user', () => {
                         lastName,
                         emailAddress: administratorEmailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: roleChannelId }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: roleChannelId } },
+                        ],
                     },
                 },
             );
@@ -316,9 +304,9 @@ test.describe('Switching user', () => {
                 `switch-first-user-${suffix}`,
                 'FirstUser',
                 firstEmailAddress,
-                activeChannel.id,
+                defaultStoreId,
             );
-            await createAdministrator(`switch-user-${suffix}`, 'User', emailAddress, channelId);
+            await createAdministrator(`switch-user-${suffix}`, 'User', emailAddress, secondStoreId);
 
             const userPage = await context.newPage();
             const loginPage = new LoginPage(userPage);
@@ -352,9 +340,7 @@ test.describe('Switching user', () => {
             await client
                 .gql(`mutation ($ids: [ID!]!) { deleteRoles(ids: $ids) { result } }`, { ids: roleIds })
                 .catch(() => {});
-            await client
-                .gql(`mutation ($id: ID!) { deleteChannel(id: $id) { result } }`, { id: channelId })
-                .catch(() => {});
+            await client.deleteStore(secondStoreId).catch(() => {});
         }
     });
 });
@@ -368,8 +354,8 @@ test.describe('Stored user settings on login', () => {
      * The e2e server has no DashboardPlugin, so the user settings store is emulated here. Each
      * request still goes to the server first, so that the server decides whether the session
      * may read the settings: without a valid session it answers FORBIDDEN, as with the plugin.
-     * The emulated stored value has no `activeChannelId`, so the Dashboard writes the settings
-     * back soon after the login, once it has set the active channel. `stores` holds one stored
+     * The emulated stored value has no `activeScope`, so the Dashboard writes the settings
+     * back soon after the login, once it has chosen the active scope. `stores` holds one stored
      * value per administrator, and `currentStore` names the one the current session reads and writes.
      */
     async function emulateUserSettingsStore(
@@ -467,7 +453,10 @@ test.describe('Stored user settings on login', () => {
         const password = 'test-password';
         const client = new VendureAdminClient(page);
         await client.login();
-        const { activeChannel } = await client.gql(`query { activeChannel { id } }`);
+        const { stores } = await client.gql(
+            `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const defaultStoreId = stores.items[0].id as string;
         const roleIds: string[] = [];
         const administratorIds: string[] = [];
         const createAdministrator = async (name: string) => {
@@ -491,7 +480,9 @@ test.describe('Stored user settings on login', () => {
                         lastName: name,
                         emailAddress,
                         password,
-                        roleAssignments: [{ roleId: createRole.id, channelId: activeChannel.id }],
+                        roleAssignments: [
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: defaultStoreId } },
+                        ],
                     },
                 },
             );

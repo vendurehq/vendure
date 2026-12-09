@@ -2,7 +2,7 @@
 title: "OrderPricingOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/order-pricing-strategy.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
 
 How a pricing run treats shipping and the promotions already on the Order.
 
@@ -57,6 +57,11 @@ Asks the TaxLineCalculationStrategy again for the tax rates of every OrderLine o
 Order, including the lines that did not change. Use it when the tax may differ for an
 unchanged line, for example after a change of address. Defaults to `false`, so a placed
 Order keeps the tax rates it was paid with. A cart always takes the current rates.
+
+The same applies to the ShippingLines and Surcharges of a placed Order: a ShippingLine that
+keeps its ShippingMethod and option keeps the rates it was paid with. A ShippingLine or
+Surcharge whose value is unchanged also keeps the tax amounts it was paid with, even when
+`calculateOrderTaxLines` now answers differently.
 
 
 </div>

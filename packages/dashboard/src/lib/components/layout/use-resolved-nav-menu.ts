@@ -45,8 +45,8 @@ export function useResolvedNavMenu(items: Array<NavMenuSection | NavMenuItem>) {
     // Until the permissions load, every entry that requires one would be hidden,
     // and appear a moment later: the sections below would move down. The entries
     // of the last visit stand in for them meanwhile. The menu is resolved from
-    // `ctx`, whose permissions are known once it has the active channel.
-    const settled = !!ctx.activeChannel && (!hasUserDependentRules || ready);
+    // `ctx`, whose permissions are known once it has the active scope.
+    const settled = !!ctx.scope && (!hasUserDependentRules || ready);
     const [remembered] = React.useState(readRememberedNavEntries);
     React.useEffect(() => {
         if (settled) rememberNavEntries(navMenuEntryIds(resolved));

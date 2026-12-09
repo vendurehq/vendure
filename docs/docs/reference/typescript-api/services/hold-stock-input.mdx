@@ -1,0 +1,45 @@
+---
+title: "HoldStockInput"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+
+The input of `StockReservationService.holdStock`.
+
+```ts title="Signature"
+interface HoldStockInput {
+    holder: string;
+    expiresAt: Date;
+    lines: Array<{
+        productVariantId: ID;
+        /**
+         * @description
+         * The {@link Seller} of the offer, or `null` (the default) for the shop's own offer.
+         */
+        sellerId?: ID | null;
+        quantity: number;
+    }>;
+}
+```
+
+<div className="members-wrapper">
+
+### holder
+
+<MemberInfo kind="property" type={`string`}   />
+
+A key which identifies the hold, for example `quote:42`. Holding stock again with the same
+key replaces the hold, and `StockReservationService.releaseHold` releases it.
+### expiresAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+When the hold stops counting.
+### lines
+
+<MemberInfo kind="property" type={`Array<{         productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>;         /**          * @description          * The {@link <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>} of the offer, or \`null\` (the default) for the shop's own offer.          */         sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null;         quantity: number;     }>`}   />
+
+
+
+
+</div>

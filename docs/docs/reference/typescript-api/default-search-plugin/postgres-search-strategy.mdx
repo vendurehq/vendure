@@ -2,48 +2,57 @@
 title: "PostgresSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="28" packageName="@vendure/core" />
 
 A weighted fulltext search for PostgeSQL.
 
+The indexer writes the text of each row into a `tsvector` column, `tsv`. On init, the strategy
+creates a GIN index on the owner Store of the row and `tsv`, with the `btree_gin` extension, so
+that a Store which owns its catalogue searches only its own rows. Global rows have the owner key
+of 0 (or an empty string with UUID ids) in that index. If the extension can't be created, the
+index covers `tsv` alone.
+
 ```ts title="Signature"
-class PostgresSearchStrategy implements SearchStrategy {
+class PostgresSearchStrategy extends SqlSearchStrategy {
+    protected readonly dialect: SearchSqlDialect = {
+        term: (term, col, param) => {
+            // join multiple words with the logical AND operator
+            const query = term
+                .replace(/['":\\!|&()]/g, ' ')
+                .split(/\s+/g)
+                .filter(t => t.length > 0)
+                .map(t => `'${t}':*`)
+                .join(' & ');
+            const tsQuery = `to_tsquery(${param(query)})`;
+            return {
+                condition: `${col('tsv')} @@ ${tsQuery}`,
+                score: `(ts_rank_cd(CAST(${param(RANK_WEIGHTS)} AS float4[]), ${col('tsv')}, ${tsQuery}) * 10)`,
+            };
+        },
+        idArray: expression => `json_agg(DISTINCT CAST(${expression} AS varchar))`,
+        boolOr: expression => `bool_or(${expression})`,
+        jsonPairs: (id, count) => `json_agg(json_build_array(${id}, ${count}))`,
+        nameOrder: expression => expression,
+        ownerCondition: (col, param, storeId: ID) =>
+            `COALESCE(${col('ownerStoreId')}, ${param(this.ownerSentinel)}) IN (${param(this.ownerSentinel)}, ${param(storeId)})`,
+    };
     init(injector: Injector) => ;
-    getFacetValueIds(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<Map<ID, number>>;
-    getCollectionIds(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<Map<ID, number>>;
-    getSearchResults(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<SearchResult[]>;
-    getTotalCount(ctx: RequestContext, input: SearchInput, enabledOnly: boolean) => Promise<number>;
 }
 ```
-* Implements: [`SearchStrategy`](/reference/typescript-api/default-search-plugin/search-strategy#searchstrategy)
+* Extends: [`SqlSearchStrategy`](/reference/typescript-api/default-search-plugin/sql-search-strategy#sqlsearchstrategy)
 
 
 
 <div className="members-wrapper">
 
+### dialect
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-sql-dialect#searchsqldialect'>SearchSqlDialect</a>`}   />
+
+
 ### init
 
 <MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
-
-
-### getFacetValueIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<Map<<a href='/reference/typescript-api/common/id#id'>ID</a>, number>>`}   />
-
-
-### getCollectionIds
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<Map<<a href='/reference/typescript-api/common/id#id'>ID</a>, number>>`}   />
-
-
-### getSearchResults
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<SearchResult[]>`}   />
-
-
-### getTotalCount
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, enabledOnly: boolean) => Promise<number>`}   />
 
 
 

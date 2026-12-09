@@ -1,0 +1,237 @@
+---
+title: "Plugin Entity Migrations"
+generated: true
+---
+## migrateStoreAwareEntity
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="163" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [StoreAware](/reference/typescript-api/entities/interfaces#storeaware)in v4. Each v3 Channel assignment becomes an assignment to the Channel's Store, which has the
+Channel's id. The default Channel's assignments are copied too, so the default Store lists what
+the default Channel did.
+
+A row in a Channel without a Store is listed in the result's `conflicts`, and that assignment is
+not copied. The assignments to the Channel of a pure Seller (see `detectSellerChannels()`) are
+not copied either: the Seller sells in the marketplace's Stores through its Listings. Call it
+after `migrateChannelsToStores()`. It can be run again: it copies only the assignments which are
+missing. It leaves the v3 join table in place.
+
+*Example*
+
+```ts
+await migrateChannelsToStores(queryRunner);
+const { conflicts } = await migrateStoreAwareEntity(queryRunner, Brand);
+```
+
+```ts title="Signature"
+function migrateStoreAwareEntity(queryRunner: QueryRunner, entity: Type<any>, options: PluginEntityMigrationOptions = {}): Promise<PluginEntityMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### entity
+
+<MemberInfo kind="parameter" type={`Type<any>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/plugin-entity-migrations#pluginentitymigrationoptions'>PluginEntityMigrationOptions</a>`} />
+
+## PluginEntityMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+
+Options for [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity), [migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) and
+[migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity).
+
+```ts title="Signature"
+interface PluginEntityMigrationOptions {
+    channelJoinTable?: string;
+    log?: { info: (message: string) => void; warn: (message: string) => void };
+}
+```
+
+<div className="members-wrapper">
+
+### channelJoinTable
+
+<MemberInfo kind="property" type={`string`} default={`the name the naming strategy of the connection gives the join table of a channels relation, such as brand_channels_channel`}   />
+
+The name, without the `entityPrefix`, of the v3 join table of the entity's `channels`
+relation. Besides `channelId` it has one column, with the id of the entity. Pass it when the
+relation had `@JoinTable({ name })`. When the table does not exist, the helper logs a warning
+and does nothing, as on a re-run after the v3 tables were dropped.
+### log
+
+<MemberInfo kind="property" type={`{ info: (message: string) => void; warn: (message: string) => void }`} default={`the Vendure <a href='/reference/typescript-api/logger/#logger'>Logger</a>`}   />
+
+Where the helper writes its messages, such as the `log` of `migrateChannelsFromV3()`.
+
+
+</div>
+## PluginEntityConflictReason
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
+
+Why a row was left as it was by a plugin entity migration:
+
+- `severalChannels`: a Store record in more than one Channel other than the default Channel.
+- `noChannel`: a Store record in no Channel at all.
+- `channelWithoutStore`: a row in a Channel which has no Store. Call `migrateChannelsToStores()`
+  first.
+- `pureSellerChannelOnly`: a StoreAware row which is only in the Channels of pure Sellers (see
+  `detectSellerChannels()`), so it gets no Store assignment. Assign it to the Stores which need it.
+
+```ts title="Signature"
+type PluginEntityConflictReason = | 'severalChannels'
+    | 'noChannel'
+    | 'channelWithoutStore'
+    | 'pureSellerChannelOnly'
+```
+## PluginEntityConflict
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
+
+A row which a plugin entity migration left as it was. Decide what to do with it yourself.
+
+```ts title="Signature"
+interface PluginEntityConflict {
+    id: string;
+    reason: PluginEntityConflictReason;
+    channelIds: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### reason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/plugin-entity-migrations#pluginentityconflictreason'>PluginEntityConflictReason</a>`}   />
+
+
+### channelIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## PluginEntityMigrationResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="108" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity), [migrateStoreRecordEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) and
+[migrateOwnedEntity](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity).
+
+```ts title="Signature"
+interface PluginEntityMigrationResult {
+    migrated: number;
+    conflicts: PluginEntityConflict[];
+}
+```
+
+<div className="members-wrapper">
+
+### migrated
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### conflicts
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/plugin-entity-migrations#pluginentityconflict'>PluginEntityConflict</a>[]`}   />
+
+
+
+
+</div>
+## migrateStoreRecordEntity
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="237" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is a
+[StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) in v4. Each row without a `storeId` gets the Store of its one Channel:
+
+- The default Channel is ignored, as v3 gave every entity to it, unless it is the row's only
+  Channel. Then the row goes to the default Channel's Store.
+- A row in the Channel of a pure Seller (see `detectSellerChannels()`) goes to the Store of the
+  marketplace, which the Seller's SalesChannel moved to.
+- A row in several other Channels, in none, or in a Channel without a Store, is not given a
+  Store. It is listed in the result's `conflicts`, without a guess.
+
+The v4 schema migration must add the `storeId` column nullable: add it so in the generated
+migration, call this helper, and make the column NOT NULL once `conflicts` is empty. Call it
+after `migrateChannelsToStores()`. It can be run again: it fills only the rows without a
+`storeId`. It leaves the v3 join table in place.
+
+*Example*
+
+```ts
+await migrateChannelsToStores(queryRunner);
+const { conflicts } = await migrateStoreRecordEntity(queryRunner, ShoppingList);
+```
+
+```ts title="Signature"
+function migrateStoreRecordEntity(queryRunner: QueryRunner, entity: Type<any>, options: PluginEntityMigrationOptions = {}): Promise<PluginEntityMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### entity
+
+<MemberInfo kind="parameter" type={`Type<any>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/plugin-entity-migrations#pluginentitymigrationoptions'>PluginEntityMigrationOptions</a>`} />
+
+## migrateOwnedEntity
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_plugin_entities.ts" sourceLine="305" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [Owned](/reference/typescript-api/entities/interfaces#owned) in
+v4. It applies the rule of the catalog (see `migrateStoreCatalog()`): a row in exactly one
+Channel other than the default Channel becomes owned by that Channel's Store, or by its Seller
+when the Channel was converted to a Seller (see `detectSellerChannels()`). Every other row stays
+global.
+
+Only global rows are changed. A row in a Channel without a Store stays global, and is listed in
+the result's `conflicts`. Call it after `migrateChannelsToStores()`. It can be run again: a row
+it made owned is not global any more. It leaves the v3 join table in place.
+
+*Example*
+
+```ts
+await migrateChannelsToStores(queryRunner);
+await migrateOwnedEntity(queryRunner, Warranty);
+```
+
+```ts title="Signature"
+function migrateOwnedEntity(queryRunner: QueryRunner, entity: Type<any>, options: PluginEntityMigrationOptions = {}): Promise<PluginEntityMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### entity
+
+<MemberInfo kind="parameter" type={`Type<any>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/plugin-entity-migrations#pluginentitymigrationoptions'>PluginEntityMigrationOptions</a>`} />
+

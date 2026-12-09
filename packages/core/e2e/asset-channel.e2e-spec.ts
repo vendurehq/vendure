@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -12,7 +12,6 @@ import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
     createAssetsDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -39,20 +38,16 @@ beforeAll(async () => {
         customerCount: 1,
     });
     await adminClient.asSuperAdmin();
-    const { createChannel } = await adminClient.query(createChannelDocument, {
-        input: {
-            code: 'second-channel',
-            token: SECOND_CHANNEL_TOKEN,
-            defaultLanguageCode: LanguageCode.en,
-            defaultCurrencyCode: CurrencyCode.GBP,
-            pricesIncludeTax: true,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        },
+    const store = await createStore(adminClient, {
+        code: 'second-channel',
+        token: SECOND_CHANNEL_TOKEN,
+        defaultLanguageCode: LanguageCode.en,
+        currencyCode: CurrencyCode.GBP,
+        pricesIncludeTax: true,
+        defaultShippingZoneId: 'T_1',
+        defaultTaxZoneId: 'T_1',
     });
-    if ('id' in createChannel) {
-        channel2Id = createChannel.id;
-    }
+    channel2Id = store.storeId;
 }, TEST_SETUP_TIMEOUT_MS);
 
 afterAll(async () => {
@@ -606,16 +601,14 @@ describe('cross-channel update protection', () => {
             ['asset-cross-a', CHANNEL_A_TOKEN],
             ['asset-cross-b', CHANNEL_B_TOKEN],
         ]) {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
         }
         // Create an Asset in Channel A via file upload

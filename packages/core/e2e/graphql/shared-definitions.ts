@@ -2410,7 +2410,11 @@ export const assignRolesToUserDocument = graphql(`
             id
             roleAssignments {
                 roleId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
                 role {
                     code
                 }
@@ -2425,8 +2429,28 @@ export const removeRolesFromUserDocument = graphql(`
             id
             roleAssignments {
                 roleId
-                channelId
+                scope {
+                    kind
+                    storeId
+                    sellerId
+                }
                 role {
+                    code
+                }
+            }
+        }
+    }
+`);
+
+export const getOrderLinePriceListsDocument = graphql(`
+    query GetOrderLinePriceLists($id: ID!) {
+        order(id: $id) {
+            id
+            lines {
+                id
+                unitPrice
+                appliedPriceList {
+                    id
                     code
                 }
             }

@@ -1,0 +1,42 @@
+---
+title: "MigrateOrdersToStores"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="79" packageName="@vendure/core" since="4.0.0" />
+
+Gives each v3 Order its Store, Market and SalesChannel. Run it after `migrateChannelsToStores()`.
+
+In v3 an Order was assigned to the default Channel and to the Channel it was placed in. Its
+Store is the Store of that Channel, leaving out the Channels of the sellers of its lines: the
+default Channel's Store when it has no other, and the Channel with the lowest id when it has
+several. The Market is the Store's default Market if it has the Order's currency, else the
+Store's first Market in that currency, and the SalesChannel is the Store's first. An Order whose
+Store has no Market in its currency keeps a `null` Market, and is listed in the result.
+
+A seller Order, which v3 assigned to its seller's Channel, gets the Store, Market and
+SalesChannel of its aggregate Order, where the customer bought. The seller of its lines is
+recorded by `migrateOrderLineSellers()`, which may run before or after this helper.
+
+Orders which already have a Store and a Market are left alone, so it is safe to run again, for
+example after a rolling deployment in which v3 servers still created Orders, or after creating a
+Market for Orders which had none.
+
+*Example*
+
+```ts
+import { migrateChannelsToStores, migrateOrdersToStores } from '@vendure/core';
+
+// In the v4 migration, after the generated statements
+await migrateChannelsToStores(queryRunner);
+await migrateOrdersToStores(queryRunner);
+```
+
+```ts title="Signature"
+function migrateOrdersToStores(queryRunner: QueryRunner): Promise<OrderStoresMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

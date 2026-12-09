@@ -11,7 +11,7 @@ import { camelCase, pascalCase } from '../../../utilities/case-utils.js';
 export function scaffoldJobQueue(serviceRef: ServiceRef, jobQueueName: string): { triggerMethod: string } {
     addImportsToFile(serviceRef.classDeclaration.getSourceFile(), {
         moduleSpecifier: '@vendure/core',
-        namedImports: ['JobQueue', 'JobQueueService', 'SerializedRequestContext'],
+        namedImports: ['JobQueue', 'JobQueueService', 'RequestContextService', 'SerializedRequestContext'],
     });
 
     addImportsToFile(serviceRef.classDeclaration.getSourceFile(), {
@@ -27,6 +27,11 @@ export function scaffoldJobQueue(serviceRef: ServiceRef, jobQueueName: string): 
     serviceRef.injectDependency({
         name: 'jobQueueService',
         type: 'JobQueueService',
+    });
+
+    serviceRef.injectDependency({
+        name: 'requestContextService',
+        type: 'RequestContextService',
     });
 
     const jobQueuePropertyName = camelCase(jobQueueName) + 'Queue';
@@ -60,8 +65,9 @@ export function scaffoldJobQueue(serviceRef: ServiceRef, jobQueueName: string): 
                     `this.${jobQueuePropertyName} = await this.jobQueueService.createQueue({
                 name: '${jobQueueName}',
                 process: async job => {
-                    // Deserialize the RequestContext from the job data
-                    const ctx = RequestContext.deserialize(job.data.ctx);
+                    // Rebuild the RequestContext from the job data, with the full Store,
+                    // Market and SalesChannel
+                    const ctx = await this.requestContextService.deserialize(job.data.ctx);
                     // The "someArg" property is passed in when the job is triggered
                     const someArg = job.data.someArg;
 

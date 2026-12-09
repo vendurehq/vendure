@@ -207,7 +207,7 @@ describe('DefaultStockLocationStrategy', () => {
             expect(result).toEqual([{ location: stockLocation, quantity: 7, tracked: true }]);
         });
 
-        it('sums the StockLevels of every StockLocation, as getAvailableStock() does', async () => {
+        it('sums the StockLevels of every given StockLocation, as getAvailableStock() does', async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
                 stockLevels: [
@@ -226,7 +226,12 @@ describe('DefaultStockLocationStrategy', () => {
                 ],
             });
 
-            const result = await strategy.forAllocation(ctx, [stockLocation], orderLine, 10);
+            const result = await strategy.forAllocation(
+                ctx,
+                [stockLocation, new StockLocation({ id: 2 })],
+                orderLine,
+                10,
+            );
 
             expect(result).toEqual([{ location: stockLocation, quantity: 4, tracked: true }]);
         });

@@ -41,8 +41,9 @@ import {
     getCustomerListDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
-import { setCurrencyCodeForOrderDocument } from './graphql/shop-definitions';
+import { setOrderMarketDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
@@ -57,6 +58,32 @@ const getVariantsDocument = graphql(`
                 sku
                 price
                 priceWithTax
+            }
+        }
+    }
+`);
+
+const getPurchasableDocument = graphql(`
+    query GetPurchasableForBuyerPrice($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+            }
+        }
+    }
+`);
+
+const getAdminPurchasableDocument = adminGraphql(`
+    query GetAdminPurchasableForBuyerPrice($id: ID!) {
+        productVariant(id: $id) {
+            price
+            purchasable {
+                isPurchasable
+                reason
             }
         }
     }
@@ -127,6 +154,9 @@ const addItemDocument = graphql(
                     errorCode
                     message
                 }
+                ... on VariantNotPurchasableError {
+                    reason
+                }
             }
         }
     `,
@@ -143,6 +173,19 @@ const getActiveOrderLinesDocument = graphql(
     `,
     [orderLinesFragment],
 );
+
+const lineReasonsDocument = graphql(`
+    query ActiveOrderLineReasonsForBuyerPrice {
+        activeOrder {
+            lines {
+                productVariant {
+                    id
+                }
+                notPurchasableReason
+            }
+        }
+    }
+`);
 
 const setCustomerForOrderDocument = graphql(`
     mutation SetGuestCustomerForBuyerPrice($input: CreateCustomerInput!) {
@@ -277,6 +320,9 @@ const modifyOrderDocument = adminGraphql(`
                 errorCode
                 message
             }
+            ... on VariantNotPurchasableError {
+                reason
+            }
         }
     }
 `);
@@ -338,7 +384,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
     /** The variants of the first product, with the channel prices. */
     let channelPrices: VariantPrices;
 
-    async function addToCart(
+    async function addToCartResult(
         client: SimpleGraphQLClient,
         variantId: string,
         quantity: number,
@@ -349,6 +395,16 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             quantity,
             customFields: customFields && customFieldsInput(customFields),
         });
+        return addItemToOrder;
+    }
+
+    async function addToCart(
+        client: SimpleGraphQLClient,
+        variantId: string,
+        quantity: number,
+        customFields?: Record<string, unknown>,
+    ) {
+        const addItemToOrder = await addToCartResult(client, variantId, quantity, customFields);
         orderGuard.assertSuccess(addItemToOrder);
         const line = addItemToOrder.lines.find(l => l.productVariant.id === variantId);
         if (!line) {
@@ -512,9 +568,11 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
     it('does not add an item to the cart when the strategy has no price for the buyer', async () => {
         const { activeOrder: before } = await shopClient.query(getActiveOrderLinesDocument);
 
-        await expect(addToCart(shopClient, channelPrices[0].id, 1, { unitCode: 'NONE' })).rejects.toThrow(
-            'has no price for this buyer',
-        );
+        expect(await addToCartResult(shopClient, channelPrices[0].id, 1, { unitCode: 'NONE' })).toEqual({
+            errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+            message: 'The ProductVariant cannot be bought: its price is on request',
+            reason: 'PRICE_ON_REQUEST',
+        });
 
         const { activeOrder: after } = await shopClient.query(getActiveOrderLinesDocument);
         expect(after!.lines).toEqual(before!.lines);
@@ -648,6 +706,23 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             noPriceSkus.clear();
         });
 
+        it('makes the variant not purchasable: price on request', async () => {
+            const { product } = await shopClient.query(getPurchasableDocument, { id: 'T_1' });
+            const { productVariant } = await adminClient.query(getAdminPurchasableDocument, {
+                id: channelPrices[3].id,
+            });
+
+            expect(product!.variants.find(v => v.id === channelPrices[3].id)!.purchasable).toEqual({
+                isPurchasable: false,
+                reason: 'PRICE_ON_REQUEST',
+            });
+            // The Admin API names the reason, and its price stays the catalog price
+            expect(productVariant).toEqual({
+                price: channelPrices[3].price,
+                purchasable: { isPurchasable: false, reason: 'NO_BUYER_PRICE' },
+            });
+        });
+
         it('keeps its price when the shipping address is set', async () => {
             const { setOrderShippingAddress } = await shopClient.query(setShippingAddressDocument, {
                 input: { streetLine1: '1 Test Street', countryCode: 'GB' },
@@ -689,23 +764,29 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             const before = await getLinePrices();
 
             // Other custom fields, so that the item does not go into the existing line
-            await expect(addToCart(shopClient, channelPrices[3].id, 1, { unitCode: 'BOX' })).rejects.toThrow(
-                'has no price for this buyer',
+            expect(await addToCartResult(shopClient, channelPrices[3].id, 1, { unitCode: 'BOX' })).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'PRICE_ON_REQUEST',
+                }),
             );
 
             expect(await getLinePrices()).toEqual(before);
         });
 
-        it('is not kept after a currency change, so the currency change fails', async () => {
+        it('is not kept after a currency change, so the Market change fails', async () => {
             const before = await getLinePrices();
             await adminClient.query(updateChannelDocument, {
                 input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
             });
             try {
                 // The current price is in the old currency
-                await expect(
-                    shopClient.query(setCurrencyCodeForOrderDocument, { currencyCode: CurrencyCode.GBP }),
-                ).rejects.toThrow('has no price for this buyer');
+                const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: currencyMarketCode(CurrencyCode.GBP),
+                });
+                expect(setOrderMarket).toEqual(
+                    expect.objectContaining({ errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR' }),
+                );
             } finally {
                 await adminClient.query(updateChannelDocument, {
                     input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
@@ -763,9 +844,10 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
         });
 
-        it('is not merged when a login merges the guest order into the order of the customer', async () => {
+        it('is kept with its reason when a login merges the guest order into the order of the customer', async () => {
             // The login customer has an active order from an earlier test. The guest line without
-            // a price is a new line in that order, so it is not added. The other guest line is merged.
+            // a price for the customer is kept at the guest's price, with its reason, and blocks the
+            // checkout until it is removed. The other guest line is merged at the customer's price.
             const { product } = await shopClient.query(getVariantsDocument, { id: 'T_2' });
             const [withPrice, withoutPrice] = product!.variants;
             noPriceSkusForFixedPriceCustomers.add(withoutPrice.sku);
@@ -783,6 +865,13 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             expect(activeOrder!.lines.map(l => [l.productVariant.id, l.unitPrice])).toEqual([
                 [channelPrices[0].id, FIXED_UNIT_PRICE],
                 [withPrice.id, FIXED_UNIT_PRICE],
+                [withoutPrice.id, withoutPrice.price],
+            ]);
+            const { activeOrder: reasons } = await shopClient.query(lineReasonsDocument);
+            expect(reasons!.lines.map(l => [l.productVariant.id, l.notPurchasableReason])).toEqual([
+                [channelPrices[0].id, null],
+                [withPrice.id, null],
+                [withoutPrice.id, 'PRICE_ON_REQUEST'],
             ]);
         });
     });
@@ -872,15 +961,18 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         it('rejects a new line that has no price', async () => {
             noPriceSkus.add(channelPrices[2].sku);
 
-            await expect(
-                adminClient.query(modifyOrderDocument, {
-                    input: {
-                        orderId,
-                        dryRun: true,
-                        addItems: [{ productVariantId: channelPrices[2].id, quantity: 1 }],
-                    },
-                }),
-            ).rejects.toThrow('has no price for this buyer');
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    orderId,
+                    dryRun: true,
+                    addItems: [{ productVariantId: channelPrices[2].id, quantity: 1 }],
+                },
+            });
+            expect(modifyOrder).toEqual({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                message: 'The ProductVariant cannot be bought: it has no price for this buyer',
+                reason: 'NO_BUYER_PRICE',
+            });
         });
 
         it('fails for a line that has no price after a currency change', async () => {
@@ -889,19 +981,21 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
             });
             try {
                 // The current price of the line is in the currency of the order
-                await expect(
-                    adminClient.query(
-                        modifyOrderDocument,
-                        {
-                            input: {
-                                orderId,
-                                dryRun: true,
-                                adjustOrderLines: [{ orderLineId: lineWithoutPriceId, quantity: 2 }],
-                            },
+                const { modifyOrder } = await adminClient.query(
+                    modifyOrderDocument,
+                    {
+                        input: {
+                            orderId,
+                            dryRun: true,
+                            adjustOrderLines: [{ orderLineId: lineWithoutPriceId, quantity: 2 }],
                         },
-                        { currencyCode: CurrencyCode.GBP },
-                    ),
-                ).rejects.toThrow('has no price for this buyer');
+                    },
+                    inCurrencyMarket(CurrencyCode.GBP),
+                );
+                // There is no GBP price, so the reason is the missing price
+                expect(modifyOrder).toEqual(
+                    expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
+                );
             } finally {
                 await adminClient.query(updateChannelDocument, {
                     input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },

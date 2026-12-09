@@ -62,12 +62,12 @@ export const e2eCustomFields: CustomFields = {
             type: 'datetime',
             label: [{ languageCode: LanguageCode.en, value: 'Release Date' }],
         },
-        // #490 — a separate value per channel
+        // #490 — a separate value per Store
         {
             name: 'channelNote',
             type: 'string',
             nullable: true,
-            scope: 'channel',
+            scope: 'store',
             label: [{ languageCode: LanguageCode.en, value: 'Channel Note' }],
         },
         {

@@ -11,6 +11,7 @@ import {
     RotateCcw,
     SquarePen,
     Truck,
+    UserCog,
     UserX,
 } from 'lucide-react';
 
@@ -44,8 +45,12 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
                 return <Edit3 />;
             case 'ORDER_CUSTOMER_UPDATED':
                 return <UserX />;
+            case 'ORDER_PLACED_ON_BEHALF':
+                return <UserCog />;
             case 'ORDER_CANCELLATION': {
-                const lines = entry.data.lines as Array<{ orderLineId: string; quantity: number }> | undefined;
+                const lines = entry.data.lines as
+                    | Array<{ orderLineId: string; quantity: number }>
+                    | undefined;
                 const hasRefundData = (lines && lines.length > 0) || entry.data.reason;
                 if (hasRefundData) {
                     return <RotateCcw />;
@@ -106,8 +111,20 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
                 return <Trans>Order modified</Trans>;
             case 'ORDER_CUSTOMER_UPDATED':
                 return <Trans>Customer updated</Trans>;
+            case 'ORDER_SALES_CHANNEL_UPDATED':
+                return <Trans>Sales channel changed</Trans>;
+            case 'ORDER_PLACED_ON_BEHALF': {
+                const { administratorName, customerName } = entry.data;
+                return (
+                    <Trans>
+                        Placed by {administratorName} on behalf of {customerName}
+                    </Trans>
+                );
+            }
             case 'ORDER_CANCELLATION': {
-                const lines = entry.data.lines as Array<{ orderLineId: string; quantity: number }> | undefined;
+                const lines = entry.data.lines as
+                    | Array<{ orderLineId: string; quantity: number }>
+                    | undefined;
                 const hasPartialCancellation = lines && lines.length > 0;
                 if (hasPartialCancellation || entry.data.reason) {
                     return <Trans>Items refunded</Trans>;
@@ -139,6 +156,11 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
     };
 
     const getActorName = (entry: HistoryEntryItem) => {
+        // The order is placed in the storefront session of the Customer, so the entry has no
+        // administrator. The administrator who was logged in as the Customer is in the data.
+        if (entry.type === 'ORDER_PLACED_ON_BEHALF') {
+            return entry.data.administratorName;
+        }
         if (entry.administrator) {
             return `${entry.administrator.firstName} ${entry.administrator.lastName}`;
         } else if (order?.customer) {
@@ -165,6 +187,7 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
             case 'ORDER_NOTE':
             case 'ORDER_MODIFIED':
             case 'ORDER_CUSTOMER_UPDATED':
+            case 'ORDER_PLACED_ON_BEHALF':
             case 'ORDER_CANCELLATION':
                 return true;
             default:

@@ -6,15 +6,19 @@ Playwright-based end-to-end tests for the Vendure dashboard.
 
 ```bash
 # From packages/dashboard/
-CI=true VITE_TEST_PORT=5176 npx playwright test --config e2e/playwright.config.ts --reporter=list
+CI=true npx playwright test --config e2e/playwright.config.ts --reporter=list
 
 # Run a single test file
-CI=true VITE_TEST_PORT=5176 npx playwright test --config e2e/playwright.config.ts e2e/tests/components/form-inputs.spec.ts --reporter=list
+CI=true npx playwright test --config e2e/playwright.config.ts e2e/tests/components/form-inputs.spec.ts --reporter=list
 ```
 
-To run the tests in a second worktree at the same time, give that run its own Vendure port (`E2E_VENDURE_PORT`, default 3050) and Dashboard port (`VITE_TEST_PORT`, default 5174): `E2E_VENDURE_PORT=3060 VITE_TEST_PORT=5184 bun run e2e:pw`.
-Set both: without `CI`, Playwright reuses whatever already listens on the Dashboard port, which can be the other worktree's build.
-The run then prints `Reusing the server on http://localhost:<port>` before the tests start.
+The ports come from the e2e slot that the run leases (see `e2e-common/e2e-slot.js`), so the e2e
+tests of several checkouts, such as git worktrees, can run at the same time. The run holds the slot
+until Playwright exits, so `--ui` holds it the whole time. `E2E_VENDURE_PORT` sets the Vendure port
+and `VITE_TEST_PORT` sets the Vite port, but a fixed value makes two runs clash. Only with
+`VITE_TEST_PORT` set (and without `CI`) does Playwright reuse a server that already runs on that port,
+which can be another worktree's build. The run then prints
+`Reusing the server on http://localhost:<port>` before the tests start.
 
 ## How it works
 
@@ -30,10 +34,10 @@ The E2E test infrastructure has two independent servers:
 
 These two servers use separate configurations:
 
-| Server | Config | Purpose |
-|--------|--------|---------|
-| Vendure backend | `global-setup.ts` (imports `e2e-shared-config.ts`) | Starts the Vendure server with test DB, CORS, custom fields, and server-only plugins |
-| Vite preview server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load |
+| Server              | Config                                                       | Purpose                                                                              |
+| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Vendure backend     | `global-setup.ts` (imports `e2e-shared-config.ts`)           | Starts the Vendure server with test DB, CORS, custom fields, and server-only plugins |
+| Vite preview server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load                             |
 
 **Important:** Custom fields belong only in `global-setup.ts` (via
 `e2e-shared-config.ts`), NOT in `e2e-vendure-config.ts`. The Vite plugin
@@ -144,9 +148,7 @@ export function MyTestPage() {
         <Page pageId="my-test-page">
             <PageTitle>My Test Page</PageTitle>
             <PageLayout>
-                <FullWidthPageBlock blockId="my-test-page">
-                    {/* test content */}
-                </FullWidthPageBlock>
+                <FullWidthPageBlock blockId="my-test-page">{/* test content */}</FullWidthPageBlock>
             </PageLayout>
         </Page>
     );

@@ -2,9 +2,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -29,7 +29,8 @@ interface MetricsWidgetConfig extends Record<string, unknown> {
 export function MetricsWidget() {
     const { t } = useLingui();
     const { formatDate, formatCurrency } = useLocalFormat();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const { dateRange } = useWidgetFilters();
     const [config, setConfig] = useWidgetConfig<MetricsWidgetConfig>();
     const dataType = config.dataType;
@@ -129,7 +130,7 @@ export function MetricsWidget() {
                             return value;
                         }
 
-                        return formatCurrency(value, activeChannel?.defaultCurrencyCode ?? 'USD', 0);
+                        return formatCurrency(value, currencyCode, 0);
                     }}
                     chartData={chartData.values}
                     dataLabel={dataTypeLabel}

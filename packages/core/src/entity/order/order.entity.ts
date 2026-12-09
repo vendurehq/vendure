@@ -27,12 +27,18 @@ import { CustomOrderFields } from '../custom-entity-fields';
 import { Customer } from '../customer/customer.entity';
 import { EntityId } from '../entity-id.decorator';
 import { Fulfillment } from '../fulfillment/fulfillment.entity';
+import { Market } from '../market/market.entity';
 import { Money } from '../money.decorator';
+import { OrderLineGroup } from '../order-line-group/order-line-group.entity';
 import { OrderLine } from '../order-line/order-line.entity';
 import { OrderModification } from '../order-modification/order-modification.entity';
 import { Payment } from '../payment/payment.entity';
 import { Promotion } from '../promotion/promotion.entity';
+import { SalesChannel } from '../sales-channel/sales-channel.entity';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { StockLocation } from '../stock-location/stock-location.entity';
+import { Store } from '../store/store.entity';
 import { Surcharge } from '../surcharge/surcharge.entity';
 import { Zone } from '../zone/zone.entity';
 
@@ -56,6 +62,68 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
 
+    /**
+     * @description
+     * The {@link Store} the Order belongs to. It is set when the Order is created, from the Store
+     * of the context. A seller Order belongs to the seller's Store.
+     *
+     * The column is nullable only so that the v4 migration can add it to a v3 database before
+     * the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+     *
+     * @since 4.0.0
+     */
+    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns, once Order reads filter on the Store instead of the Channel join.
+    @Index()
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
+    store?: Store | null;
+
+    @EntityId({ nullable: true })
+    storeId?: ID | null;
+
+    /**
+     * @description
+     * The {@link Market} of the Order. Its prices, promotions, shipping and taxes are those of
+     * this Market, and its `currencyCode` is the Market's currency. It is the Market of the context
+     * the Order is created in, and follows the context's Market until the Order has lines. After
+     * that, only `OrderService.setOrderMarket()` moves it to another Market.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
+    market?: Market | null;
+
+    @EntityId({ nullable: true })
+    marketId?: ID | null;
+
+    /**
+     * @description
+     * The {@link SalesChannel} the Order was placed through, if the context it was created in had
+     * one. It is `null` once that SalesChannel is deleted.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    salesChannel?: SalesChannel | null;
+
+    @EntityId({ nullable: true })
+    salesChannelId?: ID | null;
+
+    /**
+     * @description
+     * Where the customer collects the Order. Stock for the Order is then allocated from this
+     * StockLocation only. Set with `OrderService.setCollectAtStockLocation()`.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => StockLocation, { nullable: true, onDelete: 'SET NULL' })
+    collectAtStockLocation?: StockLocation | null;
+
+    @EntityId({ nullable: true })
+    collectAtStockLocationId?: ID | null;
+
     @OneToMany(type => Order, sellerOrder => sellerOrder.aggregateOrder)
     sellerOrders: Order[];
 
@@ -65,6 +133,21 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @EntityId({ nullable: true })
     aggregateOrderId?: ID;
+
+    /**
+     * @description
+     * The {@link Seller} of a seller Order, which holds the lines of that Seller split from its
+     * aggregate Order. A seller Order belongs to the Store and Market of its aggregate Order. `null`
+     * for any other Order.
+     *
+     * @since 4.0.0
+     */
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
+
+    @EntityId({ nullable: true })
+    sellerId?: ID | null;
 
     /**
      * @description
@@ -101,7 +184,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
     /**
      * @description
      * The date & time that the Order's prices, promotions and taxes were last recalculated via
-     * {@link OrderService.applyPriceAdjustments}. Used by the configured {@link OrderRecalculationStrategy}
+     * {@link OrderService.repriceOrder}. Used by the configured {@link OrderRecalculationStrategy}
      * to determine whether an active Order is stale and should be recalculated on read.
      * Shipping method eligibility and rates are NOT included in read-time recalculation.
      *
@@ -124,6 +207,15 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];
+
+    /**
+     * @description
+     * The kits on the Order (see {@link VariantComponentStrategy}). Their components are in `lines`.
+     *
+     * @since 4.0.0
+     */
+    @OneToMany(type => OrderLineGroup, group => group.order)
+    lineGroups: OrderLineGroup[];
 
     /**
      * @description
@@ -175,7 +267,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * Returns the values of the Order's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Order's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. An Order loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
@@ -290,17 +382,14 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     /**
      * @description
-     * The charges of the lines and shipping lines.
+     * The charges of the lines.
      *
      * @since 4.0.0
      */
-    @Calculated({ relations: ['lines', 'shippingLines'] })
+    @Calculated({ relations: ['lines'] })
     get charges(): PricedCharge[] {
         this.throwIfLinesNotJoined('charges');
-        return [
-            ...(this.lines ?? []).flatMap(line => line.charges ?? []),
-            ...(this.shippingLines ?? []).flatMap(shippingLine => shippingLine.charges ?? []),
-        ];
+        return (this.lines ?? []).flatMap(line => line.charges ?? []);
     }
 
     /**
@@ -354,6 +443,17 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      */
     @Column('simple-json', { nullable: true })
     pricingMeta: Record<string, any> | null;
+
+    /**
+     * @description
+     * The `pricingKey`s of the lines that the {@link OrderPricingStrategy} owns and that the
+     * customer removed. Vendure doesn't add these lines again while the strategy asks for them in
+     * `afterPricing`, and forgets a key once the strategy stops asking for it.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    refusedPricingKeys: string[] | null;
 
     /**
      * @description

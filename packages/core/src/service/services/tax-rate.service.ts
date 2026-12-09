@@ -3,6 +3,7 @@ import {
     CreateTaxRateInput,
     DeletionResponse,
     DeletionResult,
+    Permission,
     TaxRateFilterParameter,
     UpdateTaxRateInput,
 } from '@vendure/common/lib/generated-types';
@@ -18,8 +19,8 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Region } from '../../entity/region/region.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -28,6 +29,13 @@ import { EventBus } from '../../event-bus/event-bus';
 import { TaxRateEvent } from '../../event-bus/events/tax-rate-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
+import {
+    getReadableOwners,
+    isOwnedBySameOwnerOrGlobal,
+    isReadableOwned,
+    isVisibleInStore,
+} from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 
 /**
@@ -61,15 +69,31 @@ export interface ZoneTaxRateOverlap {
 }
 
 /**
- * The enabled TaxRates, indexed by target and TaxCategory so that a lookup does not scan the list.
- * When several rates share a key, the first rate in the list wins.
+ * The enabled TaxRates, indexed by owner, target and TaxCategory so that a lookup does not scan the
+ * list. When several rates share a key, the first rate in the list wins.
  */
 interface ActiveTaxRates {
     rates: TaxRate[];
-    /** Keyed by `${countryCode}:${categoryId}` */
+    /** Keyed by `rateKey(ownerStoreId, countryCode, categoryId)` */
     byCountry: Map<string, TaxRate>;
-    /** Keyed by `${zoneId}:${categoryId}` */
+    /** Keyed by `rateKey(ownerStoreId, zoneId, categoryId)` */
     byZone: Map<string, TaxRate>;
+}
+
+/** The key of a rate in the index. A global rate has no Store id. */
+function rateKey(storeId: ID | null | undefined, target: ID | string, categoryId: ID): string {
+    return `${String(storeId ?? '')}:${String(target)}:${String(categoryId)}`;
+}
+
+/** The Store's own rate for the target, otherwise the global one. */
+function lookupRate(
+    map: Map<string, TaxRate>,
+    storeId: ID | undefined,
+    target: ID | string,
+    categoryId: ID,
+): TaxRate | undefined {
+    const own = storeId == null ? undefined : map.get(rateKey(storeId, target, categoryId));
+    return own ?? map.get(rateKey(null, target, categoryId));
 }
 
 function indexActiveTaxRates(rates: TaxRate[]): ActiveTaxRates {
@@ -81,11 +105,15 @@ function indexActiveTaxRates(rates: TaxRate[]): ActiveTaxRates {
         }
     };
     for (const rate of rates) {
+        // A Seller owns no TaxRates
+        if (rate.ownerSellerId != null) {
+            continue;
+        }
         if (rate.region?.type === 'country') {
-            setFirst(byCountry, `${rate.region.code}:${String(rate.categoryId)}`, rate);
+            setFirst(byCountry, rateKey(rate.ownerStoreId, rate.region.code, rate.categoryId), rate);
         }
         if (rate.zoneId != null) {
-            setFirst(byZone, `${String(rate.zoneId)}:${String(rate.categoryId)}`, rate);
+            setFirst(byZone, rateKey(rate.ownerStoreId, rate.zoneId, rate.categoryId), rate);
         }
     }
     return { rates, byCountry, byZone };
@@ -114,6 +142,7 @@ export class TaxRateService {
         private listQueryBuilder: ListQueryBuilder,
         private configService: ConfigService,
         private customFieldRelationService: CustomFieldRelationService,
+        private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     /**
@@ -169,6 +198,7 @@ export class TaxRateService {
                 relations: effectiveRelations,
                 ctx,
                 customPropertyMap,
+                owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({
@@ -190,15 +220,20 @@ export class TaxRateService {
                     relations ?? ['category', 'zone', 'region', 'customerGroup'],
                 ),
             })
-            .then(result => result ?? undefined);
+            .then(result => (result && isReadableOwned(ctx, result) ? result : undefined));
     }
 
     async create(ctx: RequestContext, input: CreateTaxRateInput): Promise<TaxRate> {
-        const taxRate = new TaxRate(input);
+        const { owner: ownerInput, ...taxRateInput } = input;
+        const owner = await this.ownerAccessChecker.resolveCreateOwner(ctx, ownerInput, [
+            Permission.CreateSettings,
+            Permission.CreateTaxRate,
+        ]);
+        const taxRate = new TaxRate({ ...taxRateInput, ...owner });
         taxRate.category = await this.connection.getEntityOrThrow(ctx, TaxCategory, input.categoryId);
         this.assertSingleTarget(input.zoneId, input.regionId);
         if (input.zoneId) {
-            taxRate.zone = await this.connection.getEntityOrThrow(ctx, Zone, input.zoneId);
+            taxRate.zone = await this.getUsableZoneOrThrow(ctx, input.zoneId, taxRate);
         }
         if (input.regionId) {
             taxRate.region = await this.getCountryOrThrow(ctx, input.regionId);
@@ -222,6 +257,10 @@ export class TaxRateService {
         if (!taxRate) {
             throw new EntityNotFoundError('TaxRate', input.id);
         }
+        await this.ownerAccessChecker.getEditableOrThrow(ctx, taxRate, [
+            Permission.UpdateSettings,
+            Permission.UpdateTaxRate,
+        ]);
         const previousTarget = { zoneId: taxRate.zoneId ?? null, regionId: taxRate.regionId ?? null };
         // Setting one target clears the other, so check the targets the rate has after the update.
         const nextZoneId = input.zoneId !== undefined ? input.zoneId : input.regionId ? null : taxRate.zoneId;
@@ -237,7 +276,7 @@ export class TaxRateService {
             );
         }
         if (input.zoneId) {
-            updatedTaxRate.zone = await this.connection.getEntityOrThrow(ctx, Zone, input.zoneId);
+            updatedTaxRate.zone = await this.getUsableZoneOrThrow(ctx, input.zoneId, updatedTaxRate);
         } else if (nextZoneId == null) {
             updatedTaxRate.zone = null;
             updatedTaxRate.zoneId = null;
@@ -270,6 +309,10 @@ export class TaxRateService {
 
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const taxRate = await this.connection.getEntityOrThrow(ctx, TaxRate, id);
+        await this.ownerAccessChecker.getEditableOrThrow(ctx, taxRate, [
+            Permission.DeleteSettings,
+            Permission.DeleteTaxRate,
+        ]);
         const deletedTaxRate = new TaxRate(taxRate);
         try {
             await this.connection.getRepository(ctx, TaxRate).remove(taxRate);
@@ -293,6 +336,9 @@ export class TaxRateService {
      * Returns the applicable TaxRate based on the specified target and TaxCategory. Used when calculating Order
      * prices. The most specific rate wins: a country rate for `target.countryCode`, then a rate for
      * `target.zone`, then a default rate with a value of 0.
+     *
+     * Only global rates and those of the context's Store apply. For the same target, the Store's own
+     * rate wins over a global one.
      *
      * Passing a Zone or zone ID instead of a target finds zone rates only.
      */
@@ -318,30 +364,34 @@ export class TaxRateService {
     ): Promise<TaxRate | undefined> {
         const target = this.isTarget(targetOrZone) ? targetOrZone : { zone: targetOrZone };
         const { byCountry, byZone } = await this.getActiveTaxRates(ctx);
-        const categoryId = String(this.idOf(taxCategory));
+        const categoryId = this.idOf(taxCategory);
+        const storeId = ctx.store?.id;
         const countryRate = target.countryCode
-            ? byCountry.get(`${target.countryCode}:${categoryId}`)
+            ? lookupRate(byCountry, storeId, target.countryCode, categoryId)
             : undefined;
-        return countryRate ?? byZone.get(`${String(this.idOf(target.zone))}:${categoryId}`);
+        return countryRate ?? lookupRate(byZone, storeId, this.idOf(target.zone), categoryId);
     }
 
     /**
      * @description
-     * Returns the TaxRate that a tax-inclusive price in the Channel includes: the country rate of the
-     * Channel's `taxCountryCode` when it is set, otherwise the zone rate of its default tax Zone.
+     * Returns the TaxRate that a tax-inclusive price in the Market includes: the country rate of the
+     * Market's `taxCountryCode` when it is set, otherwise the zone rate of its default tax Zone.
      * With a tax country but no country rate for it, the default tax Zone's zone rate is used.
-     * Returns `undefined` when neither exists.
+     * Returns `undefined` when neither exists, or the Market has no default tax Zone.
      *
      * @since 4.0.0
      */
     async findIncludedTaxRate(
         ctx: RequestContext,
-        channel: Channel,
+        market: Pick<Market, 'taxCountryCode' | 'defaultTaxZone'>,
         taxCategory: TaxCategory | ID,
     ): Promise<TaxRate | undefined> {
+        if (!market.defaultTaxZone) {
+            return undefined;
+        }
         return this.findApplicableTaxRate(
             ctx,
-            { countryCode: channel.taxCountryCode ?? undefined, zone: channel.defaultTaxZone },
+            { countryCode: market.taxCountryCode ?? undefined, zone: market.defaultTaxZone },
             taxCategory,
         );
     }
@@ -351,15 +401,29 @@ export class TaxRateService {
      * Returns the countries which two or more zone rates of the same TaxCategory match, and which
      * have no country rate for that TaxCategory. For such a country, the rate depends on which Zone
      * the {@link TaxZoneStrategy} returns; {@link AddressBasedTaxZoneStrategy} returns the first.
-     * Nothing is changed.
+     * Only global rates and those of `storeId` (by default the context's Store, and none if `null`)
+     * are considered, and a global rate which the Store's own rate for the same Zone replaces is left
+     * out. Nothing is changed.
      */
-    async findOverlappingZoneRates(ctx: RequestContext): Promise<ZoneTaxRateOverlap[]> {
+    async findOverlappingZoneRates(
+        ctx: RequestContext,
+        storeId: ID | null = ctx.store?.id ?? null,
+    ): Promise<ZoneTaxRateOverlap[]> {
         const { rates, byCountry } = await this.getActiveTaxRates(ctx);
         const zones = await this.connection.getRepository(ctx, Zone).find({ relations: { members: true } });
         const result: ZoneTaxRateOverlap[] = [];
         const byKey = new Map<string, ZoneTaxRateOverlap>();
-        for (const rate of rates) {
-            if (rate.zoneId == null) {
+        const visibleRates = rates.filter(rate => isVisibleInStore(rate, storeId));
+        const replaced = new Set(
+            visibleRates
+                .filter(rate => rate.ownerStoreId != null && rate.zoneId != null)
+                .map(rate => rateKey(null, rate.zoneId as ID, rate.categoryId)),
+        );
+        for (const rate of visibleRates) {
+            if (
+                rate.zoneId == null ||
+                (rate.ownerStoreId == null && replaced.has(rateKey(null, rate.zoneId, rate.categoryId)))
+            ) {
                 continue;
             }
             const zone = zones.find(z => idsAreEqual(z.id, rate.zoneId));
@@ -377,7 +441,12 @@ export class TaxRateService {
             }
         }
         for (const entry of byKey.values()) {
-            const hasCountryRate = byCountry.has(`${entry.countryCode}:${String(entry.taxCategoryId)}`);
+            const hasCountryRate = !!lookupRate(
+                byCountry,
+                storeId ?? undefined,
+                entry.countryCode,
+                entry.taxCategoryId,
+            );
             if (entry.taxRates.length > 1 && !hasCountryRate) {
                 result.push(entry);
             }
@@ -397,6 +466,20 @@ export class TaxRateService {
         if ((zoneId && regionId) || (!zoneId && !regionId)) {
             throw new UserInputError('error.tax-rate-requires-exactly-one-target');
         }
+    }
+
+    /**
+     * A Zone which a rate with this owner may target: a global one, or one of the same Store.
+     */
+    private async getUsableZoneOrThrow(ctx: RequestContext, zoneId: ID, taxRate: TaxRate): Promise<Zone> {
+        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
+        if (!isReadableOwned(ctx, zone)) {
+            throw new EntityNotFoundError('Zone', zoneId);
+        }
+        if (!isOwnedBySameOwnerOrGlobal(zone, taxRate)) {
+            throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
+        }
+        return zone;
     }
 
     private async getCountryOrThrow(ctx: RequestContext, regionId: ID): Promise<Region> {

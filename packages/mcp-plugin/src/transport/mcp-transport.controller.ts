@@ -22,12 +22,12 @@ import {
 } from '@nestjs/common';
 import {
     ChannelNotFoundError,
-    ChannelService,
     ConfigService,
     ExceptionLoggerFilter,
     I18nRequest,
     Logger,
     RequestContext,
+    RequestContextService,
 } from '@vendure/core';
 import { McpToolset } from '@vendure/mcp-sdk';
 import type { Request, Response } from 'express';
@@ -43,6 +43,7 @@ import { McpOauthMetadataService } from '../oauth/oauth-metadata.service';
 import { McpOauthService } from '../oauth/oauth.service';
 import { McpRateLimiterService, McpRateLimitExceeded } from '../rate-limit/mcp-rate-limiter.service';
 import { McpToolRegistryService } from '../registry/mcp-tool-registry.service';
+import { withRequestContextOverrides } from '../request-context-overrides';
 import { McpShopSessionService } from '../shop-session/mcp-shop-session.service';
 
 import { createMcpServerForRequest } from './mcp-server.factory';
@@ -71,7 +72,8 @@ export class McpChannelTokenExceptionFilter extends ExceptionLoggerFilter {
 
     constructor(configService: ConfigService) {
         super(configService);
-        this.channelTokenHeader = configService.apiOptions.channelTokenKey;
+        const { salesChannelTokenKey, channelTokenKey } = configService.apiOptions;
+        this.channelTokenHeader = salesChannelTokenKey ?? channelTokenKey;
     }
 
     catch(exception: ChannelNotFoundError, host: ArgumentsHost) {
@@ -106,9 +108,9 @@ export class McpTransportController {
         private readonly configService: ConfigService,
         @Inject(MCP_PLUGIN_OPTIONS) private readonly options: ResolvedMcpPluginOptions,
         private readonly shopSession: McpShopSessionService,
-        private readonly channelService: ChannelService,
         private readonly oauthMetadata: McpOauthMetadataService,
         private readonly localTrust: LocalTrustService,
+        private readonly requestContextService: RequestContextService,
     ) {
         const handler = createMcpHandler(
             async mcpCtx => {
@@ -513,16 +515,19 @@ export class McpTransportController {
         if (resolution.kind === 'refused') {
             throw new UnauthorizedException(resolution.message);
         }
-        const channel = await this.channelService.getChannelFromToken(channelToken ?? '');
-        return new RequestContext({
+        // The token may name any SalesChannel, as in a Shop API request. The context has its Store,
+        // its SalesChannel and that SalesChannel's default Market, in the requested language.
+        const base = await this.requestContextService.create({
+            req,
             apiType: 'shop',
-            channel,
+            channelOrToken: channelToken || undefined,
             languageCode: getLanguageCodeFromQuery(req),
+        });
+        return withRequestContextOverrides(base, {
+            req,
             session: resolution.session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
-            req,
-            translationFn: req.t,
         });
     }
 
@@ -540,15 +545,24 @@ export class McpTransportController {
         }
     }
 
-    /** Same precedence as core's RequestContextService: the query parameter wins over the header. */
+    /**
+     * Same precedence as core's RequestContextService: the SalesChannel token key, then the
+     * deprecated Channel token key, and for each the query parameter before the header.
+     */
     private getChannelToken(req: I18nRequest): string | undefined {
-        const key = this.configService.apiOptions.channelTokenKey;
-        const fromQuery = req.query?.[key];
-        if (typeof fromQuery === 'string' && fromQuery) {
-            return fromQuery;
+        const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
+        for (const key of [salesChannelTokenKey, channelTokenKey]) {
+            if (!key) {
+                continue;
+            }
+            const fromQuery = req.query?.[key];
+            const value =
+                typeof fromQuery === 'string' && fromQuery ? fromQuery : this.getHeader(req.headers, key);
+            if (value) {
+                return value;
+            }
         }
-        const value = this.getHeader(req.headers, key);
-        return value || undefined;
+        return undefined;
     }
 
     private getHeader(

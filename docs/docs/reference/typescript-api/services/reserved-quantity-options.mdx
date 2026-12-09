@@ -1,0 +1,32 @@
+---
+title: "ReservedQuantityOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+
+Options for `StockReservationService.getReservedQuantity`.
+
+```ts title="Signature"
+interface ReservedQuantityOptions {
+    sellerId?: ID | null;
+    excludeOrderId?: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+Only count the reservations of the offer of this [Seller](/reference/typescript-api/entities/seller#seller), or of the shop's own offer
+when `null`. When omitted, the reservations of every offer count, or in a Seller context
+those of its Seller.
+### excludeOrderId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The reservations of this Order do not count.
+
+
+</div>

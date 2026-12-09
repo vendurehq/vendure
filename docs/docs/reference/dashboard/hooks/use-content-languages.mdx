@@ -1,0 +1,14 @@
+---
+title: "UseContentLanguages"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-content-languages.ts" sourceLine="18" packageName="@vendure/dashboard" since="4.0.0" />
+
+The content languages the user can edit in, without rendering: those of the active Market, or
+the languages of the GlobalSettings without one, as in a global scope or a Seller scope outside
+a Store. When the content language is not one of them, it is set to the Market's default
+language, or the first one.
+
+```ts title="Signature"
+function useContentLanguages(): void
+```

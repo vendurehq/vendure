@@ -10,14 +10,14 @@ import { ManageLanguagesDialog } from './manage-languages-dialog.js';
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { query, mutate: vi.fn() } }));
 vi.mock('@/vdb/hooks/use-permissions.js', () => ({ usePermissions: () => ({ hasPermissions: () => true }) }));
-vi.mock('@/vdb/hooks/use-channel.js', () => {
-    const activeChannel = {
+vi.mock('@/vdb/hooks/use-scope.js', () => {
+    const market = {
         id: '1',
         code: 'default',
         availableLanguageCodes: ['en'],
         defaultLanguageCode: 'en',
     };
-    return { useChannel: () => ({ activeChannel }) };
+    return { useScope: () => ({ scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} }) };
 });
 vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({ useSortedLanguages: () => [] }));
 vi.mock('@/vdb/components/shared/channel-code-label.js', () => ({ ChannelCodeLabel: () => null }));

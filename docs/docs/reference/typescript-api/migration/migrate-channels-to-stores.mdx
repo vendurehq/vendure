@@ -1,0 +1,63 @@
+---
+title: "MigrateChannelsToStores"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="120" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for the Store, Market, SalesChannel and CustomerPool entities.
+
+In v4, a Channel's jobs are split between a Store (the order book, team and merchandising), a
+Market (the region, currency, languages and tax settings) and a SalesChannel (the storefront
+token). Until the Channel entity is removed, Vendure keeps one Store, one Market and one
+SalesChannel per Channel, each with the Channel's primary key, and every Store on one default
+CustomerPool. This helper writes those rows for the Channels of an existing database. It
+inserts the missing ones and sets the mirrored columns of the existing ones from their Channel.
+Rows without a Channel which hold the code or token of a Channel are deleted and logged. Other
+rows without a Channel are logged and left in place.
+
+Each Store also gets a base [PriceList](/reference/typescript-api/entities/price-list#pricelist) for each currency of its Channel (the default
+currency and the available ones): public, owned by the Store, with priority 0 and the Channel's
+`pricesIncludeTax`. The Channel's prices are moved into these lists by a later helper.
+
+When it creates the Store of a Channel and the v3 `product_channels_channel` and
+`collection_channels_channel` tables exist, it copies that Channel's rows of those tables to
+`product_store` and `collection_store`. Vendure does the same whenever it writes a missing Store
+later, on startup or when a Channel is saved, so the assignments of a Channel which a v3 server
+creates during a rolling deployment are copied too.
+
+Call it from your v4 migration, after the generated statements, which create the tables, and
+after the other data-migration helpers, which set Channel values that it copies (such as
+`trackInventory`).
+
+Vendure v4 refuses to start until it has run, unless `synchronize` is enabled. Writing the rows
+of every Channel for the first time belongs in a migration that you review and run once, not in
+every server and worker as it boots. After that, Vendure writes any rows which are missing or
+differ from their Channel on startup, and logs a warning. The helper can be run again: it only
+writes what differs.
+
+*Example*
+
+```ts
+import { migrateChannelsToStores } from '@vendure/core';
+
+export class V4Migration implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ... the generated statements
+        await migrateChannelsToStores(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateChannelsToStores(queryRunner: QueryRunner, options: ChannelsToStoresMigrationOptions = {}): Promise<ChannelsToStoresMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/channels-to-stores-migration-options#channelstostoresmigrationoptions'>ChannelsToStoresMigrationOptions</a>`} />
+

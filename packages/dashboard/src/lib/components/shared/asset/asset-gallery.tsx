@@ -26,6 +26,7 @@ import { PageActionBar } from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
 import { assetFragment, AssetFragment } from '@/vdb/graphql/fragments.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { formatFileSize } from '@/vdb/lib/utils.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -56,6 +57,11 @@ const getAssetListDocument = graphql(
             assets(options: $options) {
                 items {
                     ...Asset
+                    owner {
+                        kind
+                        storeId
+                        sellerId
+                    }
                 }
                 totalItems
             }
@@ -1081,17 +1087,19 @@ function AssetListDataTable({
     onSelectionChange,
 }: Readonly<AssetListDataTableProps>) {
     const { t } = useLingui();
+    const owner = useOwnerColumn();
 
     return (
         <div data-asset-gallery>
             <PaginatedListDataTable
                 listQuery={getAssetListDocument}
                 transformVariables={variables => {
-                    const filter = variables.options?.filter;
+                    const withOwner = owner.transformVariables(variables);
+                    const filter = withOwner.options?.filter;
                     const conditions = filter?._and ?? [];
                     const tagFilter = conditions.find((condition: Record<string, any>) => condition.assetTags);
                     if (!tagFilter) {
-                        return variables;
+                        return withOwner;
                     }
 
                     const tags = tagFilter.assetTags.in ?? [];
@@ -1105,15 +1113,16 @@ function AssetListDataTable({
                     }
 
                     return {
-                        ...variables,
+                        ...withOwner,
                         options: {
-                            ...variables.options,
+                            ...withOwner.options,
                             filter: nextFilter,
                             ...(tags.length > 0 ? { tags, tagsOperator: 'AND' as const } : {}),
                         },
                     };
                 }}
                 customizeColumns={{
+                    ...owner.customizeColumns,
                     name: {
                         header: t`Name`,
                         cell: ({ row }) => (
@@ -1152,6 +1161,7 @@ function AssetListDataTable({
                     createdAt: { header: t`Created` },
                 }}
                 additionalColumns={{
+                    ...owner.additionalColumns,
                     previewImage: {
                         header: '',
                         enableSorting: false,
@@ -1204,6 +1214,7 @@ function AssetListDataTable({
                     'type',
                     'fileSize',
                     'dimensions',
+                    'owner',
                     'createdAt',
                     'openAsset',
                 ]}
@@ -1219,6 +1230,7 @@ function AssetListDataTable({
                     focalPoint: false,
                     translations: false,
                     assetTags: false,
+                    ...owner.defaultVisibility,
                 }}
                 page={page}
                 itemsPerPage={itemsPerPage}
@@ -1227,11 +1239,12 @@ function AssetListDataTable({
                 onSortChange={(_, nextSorting) => onSortChange(nextSorting)}
                 columnFilters={columnFilters}
                 onFilterChange={(_, nextColumnFilters) => onFilterChange(nextColumnFilters)}
-                selectedItems={selectedItems}
+                selectedItems={selectedItems as Array<Asset & { owner: null }>}
                 onSelectionChange={onSelectionChange}
                 onSearchTermChange={searchTerm => ({ name: { contains: searchTerm } })}
                 searchPlaceholder={t`Search assets...`}
                 facetedFilters={{
+                    ...owner.facetedFilters,
                     assetTags: {
                         title: t`Tags`,
                         component: AssetTagFacetedFilter,

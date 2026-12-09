@@ -51,12 +51,12 @@ describe('Channel assignment entities with UuidIdStrategy', () => {
             .save(new TestChannelThing({ name: 'uuid', channels: [channel as any] }));
         const rows = dataSource.getRepository(TestChannelThingChannel);
         await rows.update({ testChannelThingId: thing.id }, { note: 'kept' });
-        const productRowsBefore = await dataSource.getRepository('ProductChannel').count();
+        const productRowsBefore = await dataSource.getRepository('ProductStore').count();
 
         await dataSource.synchronize();
         await dataSource.synchronize();
 
-        expect(await dataSource.getRepository('ProductChannel').count()).toBe(productRowsBefore);
+        expect(await dataSource.getRepository('ProductStore').count()).toBe(productRowsBefore);
         expect((await rows.findOneByOrFail({ testChannelThingId: thing.id })).note).toBe('kept');
     });
 });

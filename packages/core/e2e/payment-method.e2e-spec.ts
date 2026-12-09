@@ -15,6 +15,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -27,7 +28,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { FragmentOf, graphql } from './graphql/graphql-admin';
 import { ResultOf as ResultOfShop } from './graphql/graphql-shop';
-import { createChannelDocument, createShippingMethodDocument } from './graphql/shared-definitions';
+import { createShippingMethodDocument } from './graphql/shared-definitions';
 import {
     activePaymentMethodsQueryDocument,
     addItemToOrderDocument,
@@ -345,27 +346,23 @@ describe('PaymentMethod resolver', () => {
         const THIRD_CHANNEL_TOKEN = 'THIRD_CHANNEL_TOKEN';
 
         beforeAll(async () => {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code: 'second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'third-channel',
-                    token: THIRD_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code: 'third-channel',
+                token: THIRD_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
         });
 
@@ -456,10 +453,8 @@ describe('PaymentMethod resolver', () => {
             expect(eligiblePayment.map(m => m.code)).toEqual(['channel-2-method']);
             const activeShipping = await shippingMethodService.getActiveShippingMethods(secondCtx);
             expect(activeShipping.map(m => m.code)).toEqual(['channel-2-shipping']);
-            expect(activeShipping[0].channels.map(c => c.code).sort()).toEqual([
-                '__default_channel__',
-                'second-channel',
-            ]);
+            // A ShippingMethod is assigned to its owner Store's Channel only
+            expect(activeShipping[0].channels.map(c => c.code)).toEqual(['second-channel']);
 
             const thirdCtx = await ctxFor(THIRD_CHANNEL_TOKEN);
             expect(await paymentMethodService.getEligiblePaymentMethods(thirdCtx, new Order({}))).toEqual([]);
@@ -495,7 +490,8 @@ describe('PaymentMethod resolver', () => {
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { paymentMethods: checkDefault } = await adminClient.query(getPaymentMethodListDocument);
-            expect(checkDefault.totalItems).toBe(4);
+            // The Channel's Store owned the method, so it is deleted, not just removed from the Channel
+            expect(checkDefault.totalItems).toBe(3);
         });
 
         it('delete from default channel', async () => {
@@ -529,7 +525,7 @@ describe('PaymentMethod resolver', () => {
             );
 
             const { paymentMethods: check1 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check1.totalItems).toBe(5);
+            expect(check1.totalItems).toBe(4);
 
             const { deletePaymentMethod: delete2 } = await adminClient.query(deletePaymentMethodDocument, {
                 id: createPaymentMethod.id,
@@ -539,7 +535,7 @@ describe('PaymentMethod resolver', () => {
             expect(delete2.result).toBe(DeletionResult.DELETED);
 
             const { paymentMethods: check2 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check2.totalItems).toBe(4);
+            expect(check2.totalItems).toBe(3);
         });
     });
 
@@ -654,16 +650,14 @@ describe('PaymentMethod resolver', () => {
                 ['cross-channel-a', CHANNEL_A_TOKEN],
                 ['cross-channel-b', CHANNEL_B_TOKEN],
             ]) {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code,
-                        token,
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code,
+                    token,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }
         });

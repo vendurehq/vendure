@@ -28,8 +28,9 @@ describe('McpPlugin OAuth CIMD client registration', () => {
         ],
     });
     const { server, adminClient } = createTestEnvironment(config);
-    // The issuer the plugin derives when none is configured: localhost on the configured API port.
-    const issuer = `http://localhost:${config.apiOptions.port}`;
+    // The issuer the plugin derives when none is configured: localhost on the port that the test
+    // server listens on.
+    let issuer: string;
     let baseUrl: string;
     let documentServer: CimdTestServer;
     let superAdminToken: string;
@@ -72,6 +73,7 @@ describe('McpPlugin OAuth CIMD client registration', () => {
     beforeAll(async () => {
         await server.init(testServerInit);
         baseUrl = `http://localhost:${config.apiOptions.port}`;
+        issuer = baseUrl;
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
         documentServer = await startCimdTestServer();

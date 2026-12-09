@@ -1,9 +1,10 @@
 import { CreateCustomerInput, SetCustomerForOrderResult } from '@vendure/common/lib/generated-shop-types';
 import {
-    ChannelService,
     Customer,
     CustomerService,
+    CustomerStoreLinkService,
     ErrorResultUnion,
+    getActivePoolId,
     GuestCheckoutError,
     GuestCheckoutStrategy,
     Injector,
@@ -42,12 +43,12 @@ class TestGuestCheckoutStrategy implements GuestCheckoutStrategy {
 
     private customerService: CustomerService;
     private connection: TransactionalConnection;
-    private channelService: ChannelService;
+    private customerStoreLinkService: CustomerStoreLinkService;
 
     init(injector: Injector) {
         this.customerService = injector.get(CustomerService);
         this.connection = injector.get(TransactionalConnection);
-        this.channelService = injector.get(ChannelService);
+        this.customerStoreLinkService = injector.get(CustomerStoreLinkService);
     }
 
     async setCustomerForOrder(
@@ -63,16 +64,19 @@ class TestGuestCheckoutStrategy implements GuestCheckoutStrategy {
         }
         if (TestGuestCheckoutStrategy.createNewCustomerOnEmailAddressConflict === true) {
             const existing = await this.connection.getRepository(ctx, Customer).findOne({
-                relations: { channels: true },
                 where: {
                     emailAddress: input.emailAddress,
                     deletedAt: IsNull(),
                 },
             });
             if (existing) {
-                const newCustomer = new Customer(input);
-                await this.channelService.assignToCurrentChannel(newCustomer, ctx);
-                return this.connection.getRepository(ctx, Customer).save(newCustomer);
+                const newCustomer = new Customer({
+                    ...input,
+                    poolId: await getActivePoolId(ctx, this.connection),
+                });
+                const saved = await this.connection.getRepository(ctx, Customer).save(newCustomer);
+                await this.customerStoreLinkService.linkToStore(ctx, saved.id);
+                return saved;
             }
         }
         const errorOnExistingUser = !TestGuestCheckoutStrategy.allowGuestCheckoutForRegisteredCustomers;

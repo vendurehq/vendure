@@ -3,8 +3,7 @@ import { ModuleResolutionKind, Project, QuoteKind, ScriptKind, ScriptTarget } fr
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Messages } from './core-entities.js';
-import { FLAG_PREFIX } from './flags.js';
-import { transformSourceFile } from './role-assignments-migration.js';
+import { FLAG_PREFIX, transformSourceFile } from './role-assignments-migration.js';
 import { stripRoleChannelsFromGraphql } from './transforms/graphql-documents.js';
 
 vi.mock('@clack/prompts', () => ({
@@ -39,7 +38,14 @@ export interface Repository<T> {
 }
 export declare class VendureEntity { id: ID }
 export declare class Channel extends VendureEntity { code: string }
-export declare class Role extends VendureEntity { constructor(input?: DeepPartial<Role>); code: string; permissions: string[] }
+export declare class Role extends VendureEntity {
+    constructor(input?: DeepPartial<Role>); code: string; permissions: string[]; ownerStoreId: ID | null; ownerSellerId: ID | null;
+}
+export declare class RoleAssignment extends VendureEntity { roleId: ID; storeId: ID | null; sellerId: ID | null }
+export interface RoleAssignmentPair { roleId: ID; scope: { storeId: ID | null; sellerId: ID | null } }
+export declare class RoleAssignmentService {
+    assign(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]): Promise<RoleAssignment[]>;
+}
 export declare class User extends VendureEntity { constructor(input?: DeepPartial<User>); identifier: string }
 export declare class Administrator extends VendureEntity { user: User; emailAddress: string }
 export declare class Customer extends VendureEntity { user?: User; channels: Channel[] }
@@ -73,9 +79,11 @@ const project = new Project({
 project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE);
 
 const PREAMBLE = `import {
-    Administrator, ChannelService, Customer, DeepPartial, Product, RequestContext, Role, RoleService,
-    TransactionalConnection, User, UserService,
+    Administrator, ChannelService, Customer, DeepPartial, Product, RequestContext, Role, RoleAssignment,
+    RoleAssignmentService, RoleService, TransactionalConnection, User, UserService,
 } from '@vendure/core';
+declare const roleAssignmentService: RoleAssignmentService;
+declare const assignment: RoleAssignment;
 declare const ctx: RequestContext;
 declare const connection: TransactionalConnection;
 declare const user: User;
@@ -256,6 +264,62 @@ repo.query('SELECT * FROM user_roles_role');
 });
 
 // ─── GraphQL ─────────────────────────────────────────────────────────
+
+describe('interim v4 role assignment shapes', () => {
+    it('rewrites { roleId, channelId } pairs to Store scopes', () => {
+        const { text, changes, flagged } = transform(`
+async function grant(roleId: string, channelId: string) {
+    await roleAssignmentService.assign(ctx, 1, [{ roleId, channelId }]);
+    await roleAssignmentService.assign(ctx, 1, [{ roleId: 'T_2', channelId: 'T_1' }]);
+}
+`);
+        expect(changes).toBe(2);
+        expect(flagged).toBe(0);
+        expect(text).toContain(`[{ roleId, scope: { storeId: channelId, sellerId: null } }]`);
+        expect(text).toContain(`[{ roleId: 'T_2', scope: { storeId: 'T_1', sellerId: null } }]`);
+    });
+
+    it('leaves a pair which already has a scope, and objects of other types, alone', () => {
+        const { changes } = transform(`
+const other: { roleId: string; channelId: string } = { roleId: '1', channelId: '2' };
+async function grant() {
+    await roleAssignmentService.assign(ctx, 1, [{ roleId: '1', scope: { storeId: '2', sellerId: null } }]);
+}
+`);
+        expect(changes).toBe(0);
+    });
+
+    it('flags a RoleAssignmentInput with channelId', () => {
+        const { text, flagged } = transform(`
+interface RoleAssignmentInput { roleId: string; scope: { kind: string; storeId?: string } }
+const input: RoleAssignmentInput[] = [{ roleId: '1', channelId: '2' } as any];
+const typed: RoleAssignmentInput = { roleId: '1', channelId: '2' };
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain(todo(Messages.RoleAssignmentInputChannelId));
+    });
+
+    it('flags Role.channel, Role.channelId and RoleAssignment.channelId', () => {
+        const { text, flagged } = transform(`
+const ownerChannel = (role as any as Role).channelId;
+const owner = role.channel;
+const scope = assignment.channelId;
+`);
+        expect(flagged).toBe(3);
+        expect(text).toContain(todo(Messages.RoleOwner));
+        expect(text).toContain(todo(Messages.RoleAssignmentChannel));
+    });
+
+    it('removes Role.channel from relations', () => {
+        const { text, changes } = transform(`
+async function load() {
+    await connection.getRepository(ctx, Role).find({ relations: ['channel'] });
+}
+`);
+        expect(changes).toBe(1);
+        expect(text).toContain(`find({ relations: [] })`);
+    });
+});
 
 describe('stripRoleChannelsFromGraphql', () => {
     it('removes channels from Role selections only', () => {

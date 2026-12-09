@@ -1,6 +1,7 @@
 import { LocalizedString, Permission } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UserInputError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 
 /**
@@ -186,8 +187,46 @@ export const SettingsStoreScopes = {
 
     /**
      * @description
+     * Store-specific scoping - separate values per Store.
+     * Throws in a global context where no Store is active.
+     *
+     * @since 4.0.0
+     */
+    store: ({ ctx }: { ctx: RequestContext }): string => {
+        if (ctx.store?.id == null) {
+            throw new UserInputError(
+                'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
+            );
+        }
+        return `store:${ctx.store.id}`;
+    },
+
+    /**
+     * @description
+     * User and Store specific scoping - separate values per user per Store.
+     * Throws when no authenticated user or no Store is active (e.g. in a global context).
+     *
+     * @since 4.0.0
+     */
+    userAndStore: ({ ctx }: { ctx: RequestContext }): string => {
+        if (!ctx.activeUserId) {
+            throw new UserInputError(
+                'SettingsStoreScopes.userAndStore requires an authenticated user in RequestContext',
+            );
+        }
+        if (ctx.store?.id == null) {
+            throw new UserInputError(
+                'SettingsStoreScopes.userAndStore requires a Store-scoped RequestContext (not available in a global context)',
+            );
+        }
+        return `user:${ctx.activeUserId}:store:${ctx.store.id}`;
+    },
+
+    /**
+     * @description
      * Channel-specific scoping - separate values per channel.
      */
+    // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
     channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
 
     /**
@@ -195,6 +234,7 @@ export const SettingsStoreScopes = {
      * User and channel specific scoping - separate values per user per channel.
      */
     userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
+        // TODO(v4-channels P11-2): remove legacy userAndChannel scope after cutover.
         `user:${ctx.activeUserId || ''}:channel:${ctx.channelId || ''}`,
 };
 

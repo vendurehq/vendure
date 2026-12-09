@@ -1,0 +1,70 @@
+---
+title: "UseEditableBaseData"
+generated: true
+---
+## useEditableBaseData
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-editable-base-data.ts" sourceLine="45" packageName="@vendure/dashboard" since="4.0.0" />
+
+Decides whether the base data of an owned entity, such as a Product, Collection or Facet, may be
+edited in the active scope. Only the owner may edit it, or an administrator whose global role
+assignment grants one of the `permissions`: the server's rule. Other scopes may still set the
+per-Store values, such as the Store-scoped custom fields, prices and stock.
+
+A new entity, whose `owner` is undefined, is always editable.
+
+*Example*
+
+```tsx
+const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateProduct']);
+
+<Input {...field} disabled={isReadOnly} />
+```
+
+```ts title="Signature"
+function useEditableBaseData(owner: RoleScope | null | undefined, permissions: readonly string[]): EditableBaseData
+```
+Parameters
+
+### owner
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a> | null | undefined`} />
+
+### permissions
+
+<MemberInfo kind="parameter" type={`readonly string[]`} />
+
+## EditableBaseData
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-editable-base-data.ts" sourceLine="15" packageName="@vendure/dashboard" since="4.0.0" />
+
+What [useEditableBaseData](/reference/dashboard/hooks/use-editable-base-data#useeditablebasedata) returns.
+
+```ts title="Signature"
+interface EditableBaseData {
+    isEditable: boolean;
+    isReadOnly: boolean;
+    owner: RoleScope | null | undefined;
+}
+```
+
+<div className="members-wrapper">
+
+### isEditable
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### isReadOnly
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### owner
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a> | null | undefined`}   />
+
+
+
+
+</div>

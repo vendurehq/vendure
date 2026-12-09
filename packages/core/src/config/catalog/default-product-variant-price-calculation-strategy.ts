@@ -14,8 +14,9 @@ import {
  * @description
  * A default ProductVariant price calculation function.
  *
- * When the Channel's prices include tax, an entered price includes the rate that
- * {@link TaxRateService} `findIncludedTaxRate()` returns: the country rate of the Channel's
+ * When the prices include tax (the price list's setting, else the Market's), an entered price
+ * includes the rate that {@link TaxRateService} `findIncludedTaxRate()` returns: the country rate of
+ * the Market's
  * `taxCountryCode` when it is set, otherwise the zone rate of its default tax Zone. The price is kept
  * as the gross price where that rate applies. Elsewhere the net price is taken out at the included
  * rate, and the applicable rate is then added to it. When the applicable rate and the included rate
@@ -41,12 +42,14 @@ export class DefaultProductVariantPriceCalculationStrategy implements ProductVar
         let price = inputPrice;
         let priceIncludesTax = false;
 
-        if (ctx.channel.pricesIncludeTax) {
-            const includedRate = await this.taxRateService.findIncludedTaxRate(ctx, ctx.channel, taxCategory);
+        const market = ctx.requireMarket();
+        // A list without a pricesIncludeTax setting has the tax basis of the Market
+        if (args.inputPriceIncludesTax ?? market.pricesIncludeTax) {
+            const includedRate = await this.taxRateService.findIncludedTaxRate(ctx, market, taxCategory);
             const keepsGrossPrice =
                 taxRate && includedRate
                     ? this.isSameTax(taxRate, includedRate)
-                    : idsAreEqual(activeTaxZone.id, ctx.channel.defaultTaxZone.id);
+                    : idsAreEqual(activeTaxZone.id, market.defaultTaxZone?.id);
             if (keepsGrossPrice) {
                 priceIncludesTax = true;
             } else if (includedRate) {

@@ -6,6 +6,7 @@ import {
     DashboardHistoryEntryComponent,
     DashboardLoginExtensions,
     DashboardPageBlockDefinition,
+    DashboardPriceListTargetInputDefinition,
     DashboardRefundDestinationDefinition,
     DashboardToolbarItemDefinition,
     DashboardWidgetDefinition,
@@ -37,6 +38,7 @@ export interface GlobalRegistryContents {
     loginExtensions: DashboardLoginExtensions;
     historyEntries: Map<string, DashboardHistoryEntryComponent['component']>;
     refundDestinations: Map<string, DashboardRefundDestinationDefinition>;
+    priceListTargetInputs: Map<string, DashboardPriceListTargetInputDefinition>;
     navMenuModifiers: Array<(config: NavMenuConfig) => NavMenuConfig>;
     dashboardToolbarItemRegistry: Map<string, DashboardToolbarItemDefinition>;
     commandPaletteItemRegistry: Map<string, DashboardCommandPaletteItemDefinition>;

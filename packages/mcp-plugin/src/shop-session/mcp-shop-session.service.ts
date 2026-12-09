@@ -137,7 +137,6 @@ function trimmed(token: string | undefined): string | undefined {
     return token?.trim() || undefined;
 }
 
-// Core swaps a private field the same way (see `_currencyCode` in order.service.ts).
 function withSession(ctx: RequestContext, session: CachedSession): RequestContext {
     const copy = ctx.copy();
     (copy as any)._session = session;

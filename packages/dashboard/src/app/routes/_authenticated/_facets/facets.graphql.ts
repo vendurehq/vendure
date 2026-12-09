@@ -27,6 +27,11 @@ export const facetWithValuesFragment = graphql(
     `
         fragment FacetWithValueList on Facet {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             name
@@ -61,6 +66,11 @@ export const facetDetailDocument = graphql(`
     query FacetDetail($id: ID!) {
         facet(id: $id) {
             id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
             createdAt
             updatedAt
             name
@@ -98,27 +108,6 @@ export const deleteFacetDocument = graphql(`
         deleteFacet(id: $id) {
             result
             message
-        }
-    }
-`);
-
-export const assignFacetsToChannelDocument = graphql(`
-    mutation AssignFacetsToChannel($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeFacetsFromChannelDocument = graphql(`
-    mutation RemoveFacetsFromChannel($input: RemoveFacetsFromChannelInput!) {
-        removeFacetsFromChannel(input: $input) {
-            ... on Facet {
-                id
-            }
-            ... on ErrorResult {
-                message
-            }
         }
     }
 `);

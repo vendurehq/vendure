@@ -18,6 +18,8 @@ import { Fragment, ReactNode, useMemo } from 'react';
 import { orderDetailDocument, orderLineFragment } from '../orders.graphql.js';
 
 import { MoneyGrossNet } from './money-gross-net.js';
+import { OrderCharges } from './order-charges.js';
+import { getOrderTableRowData, renderKitProductCell } from './order-kit-rows.js';
 import { OrderTableTotals } from './order-table-totals.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
@@ -60,12 +62,20 @@ function createCustomizeColumns(currencyCode: string) {
                 const fallbackAsset =
                     row.original.productVariant?.featuredAsset ??
                     row.original.productVariant?.product?.featuredAsset;
-                return <VendureImage asset={asset ?? fallbackAsset} preset="tiny" />;
+                return (
+                    <div className={row.original.isKitLine ? 'ps-6' : undefined}>
+                        <VendureImage asset={asset ?? fallbackAsset} preset="tiny" />
+                    </div>
+                );
             },
         },
         productVariant: {
             header: () => <Trans>Product</Trans>,
             cell: ({ row }: { row: any }) => {
+                const kitCell = renderKitProductCell(row.original, { link: true, showSku: true });
+                if (kitCell) {
+                    return kitCell;
+                }
                 const productVariant = row.original.productVariant;
                 return (
                     <DetailPageButton
@@ -160,15 +170,26 @@ function createCustomizeColumns(currencyCode: string) {
                 </NumericCell>
             ),
             accessorKey: 'linePriceWithTax',
-            cell: ({ row }: { row: any }) => {
+            cell: ({ row, table }: { row: any; table: any }) => {
                 const value = row.original.linePriceWithTax;
                 const netValue = row.original.linePrice;
+                // The charges column, when shown, lists the charges instead
+                const showCharges = !table.getColumn('charges')?.getIsVisible();
                 return (
                     <NumericCell>
                         <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                        {showCharges && (
+                            <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
+                        )}
                     </NumericCell>
                 );
             },
+        },
+        charges: {
+            header: () => <Trans>Charges</Trans>,
+            cell: ({ row }: { row: any }) => (
+                <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
+            ),
         },
         discountedLinePriceWithTax: {
             cell: ({ row }: { row: any }) => (
@@ -177,6 +198,9 @@ function createCustomizeColumns(currencyCode: string) {
                 </NumericCell>
             ),
         },
+        // The kit of a line is shown by the rows of the table
+        group: { meta: { disabled: true } },
+        groupQuantity: { meta: { disabled: true } },
         discounts: {
             header: () => <Trans>Discounts</Trans>,
             cell: ({ row }: { row: any }) => {
@@ -221,12 +245,10 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
     ];
     const currencyCode = order.currencyCode;
 
-    // `orderDetailFragment` selects `lines.taxLines` to tell whether the order has tax amounts from
-    // a tax strategy. It is not a column of this table.
     const fields = getFieldsFromDocumentNode(
         addCustomFields(orderDetailDocument, { includeNestedFragments: ['OrderLine'] }),
         ['order', 'lines'],
-    ).filter(field => field.name !== 'taxLines');
+    );
 
     const customizeColumns = useMemo(() => createCustomizeColumns(currencyCode), [currencyCode]);
 
@@ -242,7 +264,7 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
     });
 
     const columnVisibility = getColumnVisibility(columns, defaultColumnVisibility, customFieldColumnNames);
-    const data = order.lines;
+    const data = useMemo(() => getOrderTableRowData(order.lines, order.lineGroups), [order]);
 
     return (
         <div className="w-full">
