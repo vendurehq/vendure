@@ -27,15 +27,15 @@ async function openShippingTestCountrySelect(page: Page) {
     await lp.expectLoaded();
     await lp.search('Standard Shipping');
     await lp.clickEntity('Standard Shipping');
-    const testSheet = page.getByRole('dialog', { name: 'Test Shipping Method' });
-    // The CRUD block runs against the same server in a parallel worker, and a list
-    // refetch landing mid-click leaves the sheet closed with the click consumed.
-    // Retry the click rather than the whole test.
-    await expect(async () => {
-        await page.getByRole('button', { name: 'Test' }).click();
-        await expect(testSheet).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 15_000 });
+    // The list page stays on screen for up to 200 ms (`defaultPendingMs`) while the detail
+    // route loads, and it has its own "Test" button. A sheet opened there closes when the
+    // navigation finishes.
+    // The timeout is the one the page objects use for a detail page load.
+    await expect(page.getByTestId('page-heading')).toHaveText('Standard Shipping', { timeout: 10_000 });
+    await page.getByRole('button', { name: 'Test' }).click();
 
+    // `exact`, or the name also matches the list page's "Test shipping methods" sheet.
+    const testSheet = page.getByRole('dialog', { name: 'Test Shipping Method', exact: true });
     return testSheet.getByRole('combobox', { name: 'Country' });
 }
 
