@@ -615,9 +615,7 @@ describe('Administrator resolver', () => {
                     username: SUPER_ADMIN_USER_IDENTIFIER,
                     password: 'superadmin',
                 });
-                expect(login).toEqual(
-                    expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }),
-                );
+                expect(login).toEqual(expect.objectContaining({ identifier: SUPER_ADMIN_USER_IDENTIFIER }));
                 const secondSuperAdmin = await userRepository.findOneByOrFail({
                     id: secondSuperAdminUser.id,
                 });
