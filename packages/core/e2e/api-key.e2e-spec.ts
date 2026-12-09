@@ -321,7 +321,7 @@ describe('ApiKey resolver', () => {
         ).createApiKey;
 
         const readActiveChannel = async () =>
-            (await fetch(adminApiUrl, {
+            (await fetch(adminApiUrl(), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
