@@ -138,15 +138,12 @@ export function AssignToChannelDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
-                // This dialog is rendered by a bulk-action menu item, so it sits inside
-                // the menu popup in the React tree (the menu closes but stays mounted).
-                // React bubbles synthetic keyboard events through the component tree, not
-                // the DOM tree. Without stopping propagation here, the menu's own keydown
-                // handling (typeahead and roving focus) could intercept keystrokes typed
-                // into the channel search input below — the same defect as #5393
-                // (Collections Move). Escape-to-close is unaffected: Base UI merges its own
-                // dismiss handler onto this same element, and that handler still runs.
-                onKeyDown={e => e.stopPropagation()}
+                // Keep the bulk menu's typeahead out of the search field. Stopping the React
+                // event also stops the native one, so Base UI's document Escape listener would
+                // never run. Let Escape through: the combobox closes an open list first.
+                onKeyDown={event => {
+                    if (event.key !== 'Escape') event.stopPropagation();
+                }}
             >
                 <DialogHeader>
                     <DialogTitle>
