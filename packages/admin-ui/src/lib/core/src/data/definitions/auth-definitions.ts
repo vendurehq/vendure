@@ -26,6 +26,34 @@ export const ATTEMPT_LOGIN = gql`
     ${ERROR_RESULT_FRAGMENT}
 `;
 
+export const GET_ADMINISTRATOR_INVITE = gql`
+    query GetAdministratorInvite($token: String!) {
+        administratorInvite(token: $token) {
+            ... on InvitedAdministrator {
+                emailAddress
+                firstName
+                lastName
+            }
+            ...ErrorResult
+        }
+    }
+    ${ERROR_RESULT_FRAGMENT}
+`;
+
+export const ACCEPT_ADMINISTRATOR_INVITE = gql`
+    mutation AcceptAdministratorInvite($token: String!, $password: String!) {
+        acceptAdministratorInvite(token: $token, password: $password) {
+            ...CurrentUser
+            ...ErrorResult
+            ... on PasswordValidationError {
+                validationErrorMessage
+            }
+        }
+    }
+    ${CURRENT_USER_FRAGMENT}
+    ${ERROR_RESULT_FRAGMENT}
+`;
+
 export const LOG_OUT = gql`
     mutation LogOut {
         logout {

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { FormBuilder, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker';
 import { ResultOf } from '@graphql-typed-document-node/core';
 import {
@@ -20,12 +20,24 @@ import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { gql } from 'apollo-angular';
 import { Observable } from 'rxjs';
-import { mergeMap, take } from 'rxjs/operators';
+
+import { mergeMap, take, takeUntil } from 'rxjs/operators';
+
+import {
+    AdministratorSignInMethod,
+    getAdministratorSignInOptions,
+    getInviteDaysLeft,
+} from '../administrator-invite/administrator-invite-utils';
 
 export interface PermissionsByChannel {
     channelId: string;
     channelCode: string;
     permissions: { [K in Permission]: boolean };
+}
+
+function passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+    const password = control.parent?.get('password')?.value;
+    return control.value && control.value !== password ? { passwordMismatch: true } : null;
 }
 
 export const GET_ADMINISTRATOR_DETAIL = gql`
@@ -54,6 +66,7 @@ export class AdminDetailComponent
         firstName: ['', Validators.required],
         lastName: ['', Validators.required],
         password: [''],
+        confirmPassword: ['', passwordsMatchValidator],
         roles: [
             [] as NonNullable<
                 ResultOf<typeof GetAdministratorDetailDocument>['administrator']
@@ -66,6 +79,21 @@ export class AdminDetailComponent
     selectedRoles: RoleFragment[] = [];
     selectedRolePermissions: { [channelId: string]: PermissionsByChannel } = {} as any;
     selectedChannelId: string | null = null;
+    readonly signInOptions = getAdministratorSignInOptions(this.serverConfigService);
+    signInMethod: AdministratorSignInMethod = this.signInOptions.canInvite ? 'invite' : 'password';
+    readonly signInMethods: Array<{ id: AdministratorSignInMethod; label: string; description: string }> = [
+        {
+            id: 'invite',
+            label: _('admin.sign-in-method-invite'),
+            description: _('admin.sign-in-method-invite-description'),
+        },
+        {
+            id: 'password',
+            label: _('admin.sign-in-method-password'),
+            description: _('admin.sign-in-method-password-description'),
+        },
+    ];
+    readonly signInMethodIdFn = (item: { id: AdministratorSignInMethod }) => item.id;
 
     getAvailableChannels(): PermissionsByChannel[] {
         return Object.values(this.selectedRolePermissions);
@@ -82,6 +110,15 @@ export class AdminDetailComponent
 
     ngOnInit() {
         this.init();
+        this.isNew$.pipe(take(1)).subscribe(isNew => {
+            if (isNew) {
+                this.updatePasswordValidators(true);
+            }
+        });
+        this.detailForm
+            .get('password')
+            ?.valueChanges.pipe(takeUntil(this.destroy$))
+            .subscribe(() => this.detailForm.get('confirmPassword')?.updateValueAndValidity());
         this.allRoles$ = this.dataService.administrator
             .getRoles(999)
             .mapStream(item => item.roles.items.filter(i => i.code !== CUSTOMER_ROLE_CODE));
@@ -128,27 +165,61 @@ export class AdminDetailComponent
         return [];
     }
 
+    get availableSignInMethods() {
+        return this.signInMethods.filter(method =>
+            method.id === 'invite' ? this.signInOptions.canInvite : this.signInOptions.canSetPassword,
+        );
+    }
+
+    get inviting(): boolean {
+        return this.signInMethod === 'invite';
+    }
+
+    get passwordIncomplete(): boolean {
+        const { password, confirmPassword } = this.detailForm.value;
+        return !this.inviting && (!password || password !== confirmPassword);
+    }
+
+    setSignInMethod(method: AdministratorSignInMethod) {
+        this.signInMethod = method;
+        if (method === 'invite') {
+            this.detailForm.patchValue({ password: '', confirmPassword: '' });
+        }
+        this.updatePasswordValidators(true);
+        this.detailForm.markAsDirty();
+    }
+
     create() {
         const { emailAddress, firstName, lastName, password, customFields, roles } = this.detailForm.value;
-        if (!emailAddress || !firstName || !lastName || !password) {
+        const inviting = this.inviting;
+        if (!emailAddress || !firstName || !lastName || (!inviting && (!password || this.passwordIncomplete))) {
             return;
         }
         const administrator: CreateAdministratorInput = {
             emailAddress,
             firstName,
             lastName,
-            password,
+            ...(inviting ? {} : { password }),
             customFields,
             roleIds: roles?.map(role => role.id).filter(notNullOrUndefined) ?? [],
         };
         this.dataService.administrator.createAdministrator(administrator).subscribe(
             data => {
+                const created = data.createAdministrator;
+                this.detailForm.markAsPristine();
+                this.changeDetector.markForCheck();
+                if (created.invite) {
+                    this.notificationService.success(_('admin.notify-invite-sent'), {
+                        emailAddress: created.emailAddress,
+                        days: getInviteDaysLeft(created.invite.expiresAt),
+                    });
+                    this.router.navigate(['../'], { relativeTo: this.route });
+                    return;
+                }
                 this.notificationService.success(_('common.notify-create-success'), {
                     entity: 'Administrator',
                 });
-                this.detailForm.markAsPristine();
-                this.changeDetector.markForCheck();
-                this.router.navigate(['../', data.createAdministrator.id], { relativeTo: this.route });
+                this.router.navigate(['../', created.id], { relativeTo: this.route });
             },
             err => {
                 this.notificationService.error(_('common.notify-create-error'), {
@@ -205,15 +276,21 @@ export class AdminDetailComponent
         if (this.customFields.length) {
             this.setCustomFieldFormValues(this.customFields, this.detailForm.get(['customFields']), entity);
         }
+        this.updatePasswordValidators(!entity.id);
+        this.buildPermissionsMap();
+    }
+
+    onInviteRevoked() {
+        this.detailForm.markAsPristine();
+        this.router.navigate(['../'], { relativeTo: this.route });
+    }
+
+    private updatePasswordValidators(isNew: boolean) {
         const passwordControl = this.detailForm.get('password');
         if (passwordControl) {
-            if (!entity.id) {
-                passwordControl.setValidators([Validators.required]);
-            } else {
-                passwordControl.setValidators([]);
-            }
+            passwordControl.setValidators(isNew && !this.inviting ? [Validators.required] : []);
+            passwordControl.updateValueAndValidity();
         }
-        this.buildPermissionsMap();
     }
 
     private buildPermissionsMap() {

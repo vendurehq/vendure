@@ -2,3 +2,18 @@ ul.nav {
     overflow-x: auto;
     overflow-y: hidden;
 }
+
+.sign-in-method-label {
+    display: block;
+    margin-bottom: calc(var(--space-unit) * 1);
+    font-weight: 600;
+}
+
+.sign-in-method-title {
+    font-weight: 600;
+}
+
+.sign-in-method-description {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-200);
+}

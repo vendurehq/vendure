@@ -1,9 +1,13 @@
 import { Injectable } from '@angular/core';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { Observable, of } from 'rxjs';
+import { from, Observable, of } from 'rxjs';
 import { catchError, map, mergeMap, switchMap, tap } from 'rxjs/operators';
 
-import { AttemptLoginMutation, CurrentUserFragment } from '../../common/generated-types';
+import {
+    AcceptAdministratorInviteMutation,
+    AttemptLoginMutation,
+    CurrentUserFragment,
+} from '../../common/generated-types';
 import { DataService } from '../../data/providers/data.service';
 import { ServerConfigService } from '../../data/server-config';
 import { LocalStorageService } from '../local-storage/local-storage.service';
@@ -34,37 +38,24 @@ export class AuthService {
         password: string,
         rememberMe: boolean,
     ): Observable<AttemptLoginMutation['login']> {
-        return this.dataService.auth.attemptLogin(username, password, rememberMe).pipe(
-            switchMap(response => {
-                if (response.login.__typename === 'CurrentUser') {
-                    this.setChannelToken(response.login.channels);
-                }
-                return this.serverConfigService.getServerConfig().then(() => response.login);
-            }),
-            switchMap(login => {
-                if (login.__typename === 'CurrentUser') {
-                    const activeChannel = this.getActiveChannel(login.channels);
-                    this.permissionsService.setCurrentUserPermissions(activeChannel.permissions);
-                    return this.dataService.administrator.getActiveAdministrator().single$.pipe(
-                        switchMap(({ activeAdministrator }) => {
-                            if (activeAdministrator) {
-                                return this.dataService.client
-                                    .loginSuccess(
-                                        activeAdministrator.id,
-                                        `${activeAdministrator.firstName} ${activeAdministrator.lastName}`,
-                                        activeChannel.id,
-                                        login.channels,
-                                    )
-                                    .pipe(map(() => login));
-                            } else {
-                                return of(login);
-                            }
-                        }),
-                    );
-                }
-                return of(login);
-            }),
-        );
+        return this.dataService.auth
+            .attemptLogin(username, password, rememberMe)
+            .pipe(switchMap(response => this.handleLoginResult(response.login)));
+    }
+
+    /**
+     * Accepts an administrator invite by setting the password, and updates the app
+     * state on success, because accepting the invite also signs the administrator in.
+     *
+     * @since 3.9.0
+     */
+    acceptAdministratorInvite(
+        token: string,
+        password: string,
+    ): Observable<AcceptAdministratorInviteMutation['acceptAdministratorInvite']> {
+        return this.dataService.auth
+            .acceptAdministratorInvite(token, password)
+            .pipe(switchMap(response => this.handleLoginResult(response.acceptAdministratorInvite)));
     }
 
     /**
@@ -136,6 +127,35 @@ export class AuthService {
             }),
             map(() => true),
             catchError(err => of(false)),
+        );
+    }
+
+    private handleLoginResult<T extends { __typename?: string }>(result: T): Observable<T> {
+        if (result.__typename !== 'CurrentUser') {
+            return of(result);
+        }
+        const currentUser = result as unknown as CurrentUserFragment;
+        this.setChannelToken(currentUser.channels);
+        return from(this.serverConfigService.getServerConfig()).pipe(
+            switchMap(() => {
+                const activeChannel = this.getActiveChannel(currentUser.channels);
+                this.permissionsService.setCurrentUserPermissions(activeChannel.permissions);
+                return this.dataService.administrator.getActiveAdministrator().single$;
+            }),
+            switchMap(({ activeAdministrator }) => {
+                if (!activeAdministrator) {
+                    return of(result);
+                }
+                const activeChannel = this.getActiveChannel(currentUser.channels);
+                return this.dataService.client
+                    .loginSuccess(
+                        activeAdministrator.id,
+                        `${activeAdministrator.firstName} ${activeAdministrator.lastName}`,
+                        activeChannel.id,
+                        currentUser.channels,
+                    )
+                    .pipe(map(() => result));
+            }),
         );
     }
 

@@ -94,6 +94,11 @@ export class DefaultInterceptor implements HttpInterceptor {
 
                 if (firstCode === 'FORBIDDEN') {
                     this.authService.logOut().subscribe(() => {
+                        // The accept-invite page is public: a signed-out administrator opens it from the invite email.
+                        if (window.location.pathname.endsWith('/login/accept-invite')) {
+                            return;
+                        }
+
                         const { loginUrl } = getAppConfig();
                         // If there is a `loginUrl` which is external to the AdminUI, redirect to it (with no query parameters)
                         if (loginUrl && !this.areUrlsOnSameOrigin(loginUrl, window.location.origin)) {

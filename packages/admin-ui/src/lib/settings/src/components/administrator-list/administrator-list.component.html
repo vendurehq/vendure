@@ -3,14 +3,16 @@
         <vdr-ab-left> </vdr-ab-left>
         <vdr-ab-right>
             <vdr-action-bar-items locationId="administrator-list" />
-            <a
-                class="btn btn-primary"
-                *vdrIfPermissions="['CreateAdministrator']"
-                [routerLink]="['./', 'create']"
-            >
-                <clr-icon shape="plus"></clr-icon>
-                {{ 'admin.create-new-administrator' | translate }}
-            </a>
+            <ng-container *ngIf="canCreate">
+                <a
+                    class="btn btn-primary"
+                    *vdrIfPermissions="['CreateAdministrator']"
+                    [routerLink]="['./', 'create']"
+                >
+                    <clr-icon shape="plus"></clr-icon>
+                    {{ 'admin.create-new-administrator' | translate }}
+                </a>
+            </ng-container>
             <vdr-action-bar-dropdown-menu locationId="administrator-list" />
         </vdr-ab-right>
     </vdr-action-bar>
@@ -75,6 +77,21 @@
     <vdr-dt2-column [heading]="'settings.roles' | translate" id="roles">
         <ng-template let-administrator="item">
             <vdr-chip *ngFor="let role of administrator.user.roles">{{ role.description }}</vdr-chip>
+        </ng-template>
+    </vdr-dt2-column>
+    <vdr-dt2-column [heading]="'admin.status' | translate" id="invite-status">
+        <ng-template let-administrator="item">
+            <vdr-administrator-invite-status [invite]="administrator.invite" />
+        </ng-template>
+    </vdr-dt2-column>
+    <vdr-dt2-column [heading]="'admin.invite' | translate" id="invite-actions">
+        <ng-template let-administrator="item">
+            <vdr-administrator-invite-actions
+                *ngIf="administrator.invite"
+                [administratorId]="administrator.id"
+                (resent)="refresh()"
+                (revoked)="refresh()"
+            />
         </ng-template>
     </vdr-dt2-column>
     <vdr-dt2-custom-field-column

@@ -1,0 +1,65 @@
+.accept-invite-wrapper {
+    background: var(--color-weight-100);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 20px;
+}
+
+.accept-invite-card {
+    background: var(--login-wrapper-inner-bg);
+    width: 100%;
+    max-width: 420px;
+    padding: 40px;
+    border-radius: var(--border-radius);
+    border: 1px solid var(--color-weight-150);
+    box-shadow: 0px 20px 25px rgba(0, 0, 0, 0.1);
+}
+
+.accept-invite-loading {
+    display: flex;
+    justify-content: center;
+}
+
+.accept-invite-title {
+    font-weight: bold;
+    font-size: 1.2rem;
+    margin-top: 0;
+    color: var(--color-weight-600);
+}
+
+.accept-invite-text {
+    color: var(--color-text-200);
+    margin-bottom: 20px;
+}
+
+.accept-invite-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin: 0;
+        padding: 0;
+    }
+
+    .error-message {
+        color: var(--color-error-500);
+        font-size: var(--font-size-xs);
+    }
+}
+
+.accept-invite-button {
+    width: 100%;
+    margin-top: 8px;
+}
+
+.accept-invite-logo {
+    width: 120px;
+}
