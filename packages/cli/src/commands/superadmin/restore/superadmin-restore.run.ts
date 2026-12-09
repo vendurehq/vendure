@@ -47,6 +47,9 @@ export async function run(
                 case 'invalid-password':
                     return fail(passwordInvalid, { message: result.message, generated });
                 case 'restored':
+                    if (!result.created) {
+                        noteCachedSessions(app, core, ctx);
+                    }
                     return {
                         identifier: result.administrator.emailAddress,
                         administratorId: String(result.administrator.id),
@@ -78,6 +81,21 @@ function warnWithoutNativeAdminLogin(app: ProjectApp, core: ProjectCore, ctx: Co
                 'The administrator holds the SuperAdmin role through any other strategy it logs in with.',
         );
     }
+}
+
+/**
+ * The sessions are deleted in the database and in the session cache of this process. A running
+ * server whose session cache is in its own memory, as with the default cache, does not see that
+ * and accepts the cached sessions until `sessionCacheTTL` expires.
+ */
+function noteCachedSessions(app: ProjectApp, core: ProjectCore, ctx: CommandContext) {
+    const ttl = app.get(core.ConfigService).authOptions.sessionCacheTTL ?? 300;
+    ctx.notice(
+        'info',
+        `A running server that keeps its session cache in memory, as it does by default, accepts the ` +
+            `administrator's old sessions for up to ${typeof ttl === 'number' ? `${ttl} seconds` : ttl} ` +
+            '(sessionCacheTTL). Restart it to end them now. A shared cache, such as Redis, is already cleared.',
+    );
 }
 
 /** 24 characters from 144 random bits, using only letters, digits, `-` and `_`. */

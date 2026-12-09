@@ -8,7 +8,7 @@ export function render(output: RestoreSuperadminOutput): void {
         output.created ? 'created the administrator' : undefined,
         output.undeleted ? 'restored the deleted administrator' : undefined,
         'set a new password',
-        'ended its sessions',
+        output.created ? undefined : 'ended its sessions',
         output.roleAssigned ? 'assigned the SuperAdmin role' : 'it already held the SuperAdmin role',
     ].filter(Boolean);
     log.success(`SuperAdmin access restored for ${output.identifier}: ${changes.join(', ')}.`);

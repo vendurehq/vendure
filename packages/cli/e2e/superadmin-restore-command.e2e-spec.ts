@@ -115,6 +115,10 @@ describe('Restore SuperAdmin command E2E', { timeout: 120_000 }, () => {
             roleAssigned: false,
         });
         expect(await passwordMatches('superadmin', 'new-password')).toBe(true);
+        // The fixture uses the default in-memory cache, which a running server keeps for itself
+        expect(result.envelope.notices).toEqual([
+            expect.objectContaining({ level: 'info', message: expect.stringContaining('300 seconds') }),
+        ]);
     });
 
     it('creates a SuperAdmin with a generated password, kept out of the output', async () => {
@@ -127,6 +131,10 @@ describe('Restore SuperAdmin command E2E', { timeout: 120_000 }, () => {
             roleAssigned: true,
             generatedPassword: { secretFile: path.join(PROJECT_DIR, 'secret-1') },
         });
+        // A new administrator has no sessions to end
+        expect(result.envelope.notices.map(n => n.message)).not.toContainEqual(
+            expect.stringContaining('sessionCacheTTL'),
+        );
         expect(secrets).toEqual([{ field: 'generatedPassword', value: expect.any(String) }]);
         expect(secrets[0].value).toHaveLength(24);
         expect(await passwordMatches('ops@example.com', secrets[0].value)).toBe(true);
